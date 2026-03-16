@@ -1,0 +1,658 @@
+Failed to load resource: the server responded with a status of 400 ()
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+partners?_rsc=vldsb:1   Failed to load resource: the server responded with a status of 404 ()
+users?_rsc=vldsb:1   Failed to load resource: the server responded with a status of 404 ()
+1255-aebc29113a908d03.js:1  ReferenceError: FileText is not defined
+    at Z (page-87bb6c7b77a4ce0e.js:1:9851)
+    at l9 (4bd1b696-182b6b13bdad92e3.js:1:51130)
+    at o_ (4bd1b696-182b6b13bdad92e3.js:1:70990)
+    at oq (4bd1b696-182b6b13bdad92e3.js:1:82020)
+    at ik (4bd1b696-182b6b13bdad92e3.js:1:114682)
+    at 4bd1b696-182b6b13bdad92e3.js:1:114527
+    at ib (4bd1b696-182b6b13bdad92e3.js:1:114535)
+    at iu (4bd1b696-182b6b13bdad92e3.js:1:111618)
+    at iX (4bd1b696-182b6b13bdad92e3.js:1:132934)
+    at MessagePort.w (1255-aebc29113a908d03.js:1:64169)
+s @ 1255-aebc29113a908d03.js:1
+error-dfe5e734cc0a4c69.js:1  [RouteError] ReferenceError: FileText is not defined
+    at Z (page-87bb6c7b77a4ce0e.js:1:9851)
+    at l9 (4bd1b696-182b6b13bdad92e3.js:1:51130)
+    at o_ (4bd1b696-182b6b13bdad92e3.js:1:70990)
+    at oq (4bd1b696-182b6b13bdad92e3.js:1:82020)
+    at ik (4bd1b696-182b6b13bdad92e3.js:1:114682)
+    at 4bd1b696-182b6b13bdad92e3.js:1:114527
+    at ib (4bd1b696-182b6b13bdad92e3.js:1:114535)
+    at iu (4bd1b696-182b6b13bdad92e3.js:1:111618)
+    at iX (4bd1b696-182b6b13bdad92e3.js:1:132934)
+    at MessagePort.w (1255-aebc29113a908d03.js:1:64169)
+(anonymous) @ error-dfe5e734cc0a4c69.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+[NEW] Explain Console errors by using Copilot in Edge: click
+         
+         to explain an error. 
+        Learn more
+        Don't show again
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+9829-26589a794b7c82f8.js:1  WebSocket connection to 'wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket' failed: Error during WebSocket handshake: Unexpected response code: 308
+createSocket @ 9829-26589a794b7c82f8.js:1
+doOpen @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+_open @ 9829-26589a794b7c82f8.js:1
+te @ 9829-26589a794b7c82f8.js:1
+ts @ 9829-26589a794b7c82f8.js:1
+tr @ 9829-26589a794b7c82f8.js:1
+open @ 9829-26589a794b7c82f8.js:1
+(anonymous) @ 9829-26589a794b7c82f8.js:1
+layout-38e75ec3e7db9217.js:1  [EataSync] Connection error: websocket error
+(anonymous) @ layout-38e75ec3e7db9217.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onerror @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+i @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+_onError @ 9829-26589a794b7c82f8.js:1
+A.emit @ 9829-26589a794b7c82f8.js:1
+onError @ 9829-26589a794b7c82f8.js:1
+ws.onerror @ 9829-26589a794b7c82f8.js:1
+
+You’re facing multiple different issues, but the main blocker is the WebSocket handshake failing with HTTP 308. Let’s break this down clearly and fix it step-by-step. ⚙️
+
+1️⃣ Main Problem — WebSocket 308 Redirect
+
+Error:
+
+WebSocket connection to 
+wss://eatalyft.cm/socket.io/?EIO=4&transport=websocket
+failed: Unexpected response code: 308
+What 308 Means
+
+308 = Permanent Redirect
+
+Something is redirecting your WebSocket request before it reaches your Socket.IO server.
+
+Most common causes:
+
+Cloudflare redirect rules
+
+HTTP → HTTPS redirect
+
+domain → www redirect
+
+Next.js middleware redirect
+
+proxy not supporting WebSocket upgrade
+
+Since you said Cloudflare is your proxy, this is very likely the cause.
+
+2️⃣ Check Cloudflare WebSocket Support
+
+In Cloudflare
+
+Go to:
+
+Network → WebSockets
+
+Make sure:
+
+WebSockets = ON
+
+Cloudflare supports WebSockets but it must be enabled.
+
+3️⃣ Disable Redirect Rules for /socket.io
+
+Check Cloudflare Rules → Redirect Rules
+
+Look for rules like:
+
+http → https
+domain redirect
+www redirect
+
+If they apply to:
+
+/socket.io/*
+
+they will break the handshake.
+
+Create an exception rule.
+
+Example:
+
+If URL Path starts with /socket.io
+Then Skip redirect rules
+4️⃣ If Your Backend Runs on Another Port
+
+Example architecture:
+
+Frontend
+eatalyft.cm
+
+Backend
+localhost:3001
+
+Cloudflare cannot proxy random ports.
+
+You must use:
+
+443
+8443
+2083
+2087
+2096
+2053
+
+If your socket server runs on:
+
+3000
+3001
+5000
+
+Cloudflare will break it.
+
+Solution:
+
+Use same server port as your Next.js app.
+
+5️⃣ Correct Socket.IO Client Setup
+
+Your frontend should look like this:
+
+import { io } from "socket.io-client";
+
+const socket = io("https://eatalyft.cm", {
+  path: "/socket.io",
+  transports: ["websocket"],
+});
+
+Do NOT include /socket.io in the URL.
+
+❌ Wrong
+
+io("https://eatalyft.cm/socket.io")
+
+✔ Correct
+
+io("https://eatalyft.cm")
+6️⃣ Ensure Socket.IO Server Path Matches
+
+Your backend should be:
+
+const io = new Server(server, {
+  path: "/socket.io",
+  cors: {
+    origin: "*",
+    methods: ["GET", "POST"]
+  }
+});
+7️⃣ Second Error — FileText is not defined
+
+Error:
+
+ReferenceError: FileText is not defined
+
+This is likely from lucide-react icons.
+
+You forgot to import the icon.
+
+Fix:
+
+import { FileText } from "lucide-react";
+8️⃣ Third Error — API 404
+
+Errors:
+
+partners?_rsc=vldsb 404
+users?_rsc=vldsb 404
+
+This means your Next.js route does not exist.
+
+Make sure you have:
+
+/app/partners/page.tsx
+/app/users/page.tsx
+
+or
+
+/pages/partners.tsx
+/pages/users.tsx
+9️⃣ 400 Error (Payment / API)
+Failed to load resource: status 400
+
+Usually means:
+
+bad request body
+
+missing parameter
+
+wrong API route
+
+Check Network tab → Request payload.
+
+🔥 The Most Likely Real Problem
+
+Given your infrastructure for EataLyft, the real cause is probably:
+
+Cloudflare redirect rule breaking websocket handshake
+✔️ Quick Fix (90% Success Rate)
+
+1️⃣ Cloudflare
+
+Network → WebSockets → ON
+
+2️⃣ Disable proxy temporarily
+
+DNS record:
+
+eatalyft.cm
+
+Change:
+
+Proxied (orange cloud)
+
+to
+
+DNS only (gray cloud)
+
+3️⃣ Test WebSocket again.
+
+If it works → Cloudflare is the issue.
+
+🚀 If you want, I can also show you a much stronger architecture for EataLyft realtime:
+
+Instead of raw Socket.IO you can run:
+
+Redis Pub/Sub
+
+WebSocket Gateway
+
+Worker Queue
+
+Real-time driver tracking
+
+This is the exact architecture used by Uber-like systems for:
+
+live driver location
+
+ride updates
+
+notifications
+
+dispatching
+
+It would massively improve EataLyft’s scalability.
+
+WebSockets
+Allow WebSockets connections to your origin server.
+Concurrent connection guidelines for your plan: low.
+
+
+APIHelp
+Get WebSockets setting
+Get https://api.cloudflare.com/client/v4/zones/77f7ca288e1760e008b2666ca9b74762/settings/websockets
+Change WebSockets setting
+Patch https://api.cloudflare.com/client/v4/zones/77f7ca288e1760e008b2666ca9b74762/settings/websockets  now in cloudfare sockets are on
+
+Good — since WebSockets are already ON in Cloudflare, the 308 error means Cloudflare is redirecting the request before it reaches your Socket.IO server. WebSockets cannot follow redirects, so the handshake fails.
+
+Your error confirms this:
+
+WebSocket handshake: Unexpected response code: 308
+
+That almost always comes from one of these three things:
+
+HTTP → HTTPS redirect
+
+www → non-www redirect
+
+Next.js / server redirect rule
+
+Let’s fix it systematically. 🔧
+
+1️⃣ Check if Cloudflare is Redirecting /socket.io
+
+Open Cloudflare → Rules → Redirect Rules
+
+Look for rules like:
+
+http://* → https://*
+www → eatalyft.cm
+
+If they apply globally, they will also redirect:
+
+/socket.io/
+
+That breaks the WebSocket handshake.
+
+Fix
+
+Create an exception rule.
+
+Condition:
+
+URI Path starts with /socket.io
+
+Action:
+
+Skip Redirect Rules
+2️⃣ Make Sure the Socket Server Uses HTTPS Correctly
+
+Your frontend connects using:
+
+wss://eatalyft.cm/socket.io
+
+Your server must allow that path.
+
+Correct Socket.IO server setup:
+
+import { Server } from "socket.io";
+
+const io = new Server(server, {
+  path: "/socket.io",
+  cors: {
+    origin: "*",
+    methods: ["GET", "POST"]
+  }
+});
+3️⃣ Fix Client Connection
+
+Do not include /socket.io in the URL when connecting.
+
+Wrong:
+
+io("https://eatalyft.cm/socket.io");
+
+Correct:
+
+import { io } from "socket.io-client";
+
+const socket = io("https://eatalyft.cm", {
+  path: "/socket.io",
+  transports: ["websocket"]
+});
+4️⃣ Test if Cloudflare Proxy is the Problem
+
+Go to Cloudflare → DNS
+
+Find your record:
+
+eatalyft.cm
+
+Change:
+
+Proxied (orange cloud)
+
+to
+
+DNS only (gray cloud)
+
+Wait 1–2 minutes and reload the site.
+
+If WebSocket works now → the problem is definitely Cloudflare routing.
+
+Then we configure a proper bypass.
+
+5️⃣ Recommended Production Architecture for EataLyft
+
+For a real-time platform like EataLyft, the best practice is to run WebSockets on a separate subdomain.
+
+Example:
+
+ws.eatalyft.cm
+Cloudflare DNS
+Type: A
+Name: ws
+Content: YOUR_SERVER_IP
+Proxy: OFF
+
+Then connect like this:
+
+const socket = io("https://ws.eatalyft.cm", {
+  transports: ["websocket"]
+});
+
+This avoids Cloudflare redirect conflicts completely.
+
+6️⃣ Fix the Other Error You Posted
+
+You also have:
+
+ReferenceError: FileText is not defined
+
+This is from **Lucide icons.
+
+Add the missing import:
+
+import { FileText } from "lucide-react";
+7️⃣ Your 404 Errors
+partners?_rsc=vldsb 404
+users?_rsc=vldsb 404
+
+This means the Next.js routes are missing.
+
+Make sure these exist:
+
+/app/partners/page.tsx
+/app/users/page.tsx
