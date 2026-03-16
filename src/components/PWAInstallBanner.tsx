@@ -1,23 +1,36 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { usePWAInstall } from '@/hooks/use-pwa-install';
-import { X, Download, Smartphone, RefreshCw, CheckCircle2, Bell, ChevronUp } from 'lucide-react';
+import { X, Download, Smartphone, RefreshCw, CheckCircle2, Bell, ChevronUp, Monitor } from 'lucide-react';
 
-const DISMISS_KEY = 'eatalyft_pwa_dismissed_until';
-const DISMISS_DAYS = 7;
+const SNOOZE_KEY = 'eatalyft_pwa_snoozed_until';
+const SNOOZE_MS = 2 * 60 * 1000; // 2 minutes
 
 export default function PWAInstallBanner() {
   const { isInstallable, isStandalone, justInstalled, promptInstall } = usePWAInstall();
   const [visible, setVisible] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [showAndroidGuide, setShowAndroidGuide] = useState(false);
+  const [showDesktopGuide, setShowDesktopGuide] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const snoozeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleReshowAfterSnooze = useCallback(() => {
+    if (snoozeTimerRef.current) clearTimeout(snoozeTimerRef.current);
+    snoozeTimerRef.current = setTimeout(() => {
+      if (!window.matchMedia('(display-mode: standalone)').matches) {
+        localStorage.removeItem(SNOOZE_KEY);
+        setVisible(true);
+      }
+    }, SNOOZE_MS);
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -28,23 +41,38 @@ export default function PWAInstallBanner() {
       !(window as any).MSStream &&
       !(window.navigator as any).standalone;
     const android = /android/i.test(ua) && !ios;
+    const desktop = !ios && !android;
     setIsIOS(ios);
     setIsAndroid(android);
+    setIsDesktop(desktop);
 
-    const dismissedUntil = parseInt(localStorage.getItem(DISMISS_KEY) || '0');
-    const isDismissed = Date.now() < dismissedUntil;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true;
+    if (standalone) return;
 
-    if (!isDismissed && (ios || android)) {
-      const timer = setTimeout(() => setVisible(true), 3500);
+    const snoozedUntil = parseInt(localStorage.getItem(SNOOZE_KEY) || '0');
+    const isSnoozed = Date.now() < snoozedUntil;
+
+    if (!isSnoozed) {
+      const timer = setTimeout(() => setVisible(true), 1000);
       return () => clearTimeout(timer);
+    } else {
+      const remaining = snoozedUntil - Date.now();
+      snoozeTimerRef.current = setTimeout(() => {
+        localStorage.removeItem(SNOOZE_KEY);
+        setVisible(true);
+      }, remaining);
     }
+
+    return () => {
+      if (snoozeTimerRef.current) clearTimeout(snoozeTimerRef.current);
+    };
   }, []);
 
-  // Show banner when prompt becomes available on Android
+  // Show immediately when the install prompt becomes available
   useEffect(() => {
     if (isInstallable && !isStandalone) {
-      const dismissedUntil = parseInt(localStorage.getItem(DISMISS_KEY) || '0');
-      if (Date.now() >= dismissedUntil) setVisible(true);
+      const snoozedUntil = parseInt(localStorage.getItem(SNOOZE_KEY) || '0');
+      if (Date.now() >= snoozedUntil) setVisible(true);
     }
   }, [isInstallable, isStandalone]);
 
@@ -91,18 +119,29 @@ export default function PWAInstallBanner() {
     }
     if (isInstallable) {
       const accepted = await promptInstall();
-      if (accepted) setVisible(false);
+      if (!accepted) {
+        // User dismissed the system prompt — snooze and re-show in 2 minutes
+        const until = Date.now() + SNOOZE_MS;
+        localStorage.setItem(SNOOZE_KEY, String(until));
+        setVisible(false);
+        scheduleReshowAfterSnooze();
+      } else {
+        setVisible(false);
+      }
     } else if (isAndroid) {
       setShowAndroidGuide(true);
+    } else if (isDesktop) {
+      setShowDesktopGuide(true);
     }
   };
 
   const handleDismiss = useCallback(() => {
-    const until = Date.now() + DISMISS_DAYS * 24 * 60 * 60 * 1000;
-    localStorage.setItem(DISMISS_KEY, String(until));
+    const until = Date.now() + SNOOZE_MS;
+    localStorage.setItem(SNOOZE_KEY, String(until));
     setVisible(false);
     setShowIOSGuide(false);
-  }, []);
+    scheduleReshowAfterSnooze();
+  }, [scheduleReshowAfterSnooze]);
 
   const handleUpdate = useCallback(() => {
     if (waitingWorker) {
@@ -201,8 +240,8 @@ export default function PWAInstallBanner() {
         </div>
       )}
 
-      {/* 📲 Install Banner */}
-      {visible && !isStandalone && !justInstalled && (isInstallable || isIOS) && (
+      {/* 📲 Install Banner — shown on ALL devices when not in standalone mode */}
+      {visible && !isStandalone && !justInstalled && (
         <div
           className="fixed bottom-5 left-4 right-4 z-[9998] max-w-lg mx-auto"
           style={{ animation: 'slideUp 0.4s cubic-bezier(0.34,1.56,0.64,1)' }}
@@ -216,16 +255,21 @@ export default function PWAInstallBanner() {
                 <span className="text-xl font-black italic text-white">E</span>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-white leading-tight">Install EataLyft</p>
+                <p className="text-sm font-bold text-white leading-tight">
+                  {isDesktop ? '💻 Install EataLyft on your PC' : isIOS ? '📱 Add EataLyft to Home Screen' : '📱 Install EataLyft App'}
+                </p>
                 <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
                   {isIOS
-                    ? 'Add to Home Screen for the full app experience'
+                    ? 'Add to Home Screen for offline access & push alerts'
+                    : isDesktop
+                    ? 'Faster access · Offline mode · No browser bar'
                     : 'Offline ready · Push alerts · Instant access'}
                 </p>
               </div>
               <button
                 onClick={handleDismiss}
                 className="flex-shrink-0 p-1.5 text-zinc-500 hover:text-zinc-300 transition-colors rounded-full"
+                aria-label="Dismiss"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -243,6 +287,8 @@ export default function PWAInstallBanner() {
               >
                 {isIOS ? (
                   <><ChevronUp className="w-3.5 h-3.5" /> How to Install</>
+                ) : isDesktop ? (
+                  <><Monitor className="w-3.5 h-3.5" /> Install App</>
                 ) : (
                   <><Download className="w-3.5 h-3.5" /> Install App</>
                 )}
@@ -287,6 +333,50 @@ export default function PWAInstallBanner() {
             <div className="p-4 pt-0">
               <button
                 onClick={() => setShowAndroidGuide(false)}
+                className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl transition-colors text-sm"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 💻 Desktop Guide (when prompt is not available) */}
+      {showDesktopGuide && (
+        <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-end justify-center p-4">
+          <div
+            className="bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-zinc-700/60"
+            style={{ animation: 'slideUp 0.3s ease-out' }}
+          >
+            <div className="flex items-center justify-between p-5 border-b border-zinc-700/60">
+              <div className="flex items-center gap-2">
+                <Monitor className="w-5 h-5 text-red-500" />
+                <h3 className="font-bold text-white text-sm">Install EataLyft on Desktop</h3>
+              </div>
+              <button onClick={() => setShowDesktopGuide(false)} className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors rounded-full">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-zinc-400 mb-1">Works in <strong className="text-zinc-200">Chrome</strong>, <strong className="text-zinc-200">Edge</strong>, and <strong className="text-zinc-200">Brave</strong>:</p>
+              {[
+                { step: 1, icon: '⋮', text: 'Click the <strong>menu (⋮)</strong> or look for the <strong>install icon</strong> in your browser address bar' },
+                { step: 2, icon: '➕', text: 'Click <strong>"Install EataLyft"</strong> or <strong>"Install App"</strong>' },
+                { step: 3, icon: '✓', text: 'Click <strong>"Install"</strong> — EataLyft opens in its own window like a desktop app' },
+              ].map(({ step, icon, text }) => (
+                <div key={step} className="flex items-start gap-3">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-600/20 border border-red-600/30 text-red-400 font-bold text-xs flex items-center justify-center">
+                    {step}
+                  </div>
+                  <span className="flex-1 pt-1 text-xs text-zinc-300 leading-relaxed" dangerouslySetInnerHTML={{ __html: text }} />
+                  <span className="text-lg">{icon}</span>
+                </div>
+              ))}
+            </div>
+            <div className="p-4 pt-0">
+              <button
+                onClick={() => setShowDesktopGuide(false)}
                 className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl transition-colors text-sm"
               >
                 Got it
