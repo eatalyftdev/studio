@@ -1,47 +1,69 @@
 import { MetadataRoute } from 'next';
 
 /**
- * @fileOverview Universal Crawler Manifest (robots.txt).
- * Grants access to public discovery nodes while securing administrative 
- * and mission-specific corridors from unauthorized indexing.
+ * @fileOverview EataLyft Horizon — Robots.txt Generator
+ * Grants crawlers access to all public-facing pages while blocking
+ * role-specific dashboards, APIs, and sensitive user routes.
  */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: {
-      userAgent: '*',
-      allow: [
-        '/', 
-        '/services', 
-        '/food', 
-        '/ride', 
-        '/parcel', 
-        '/bus', 
-        '/handyman', 
-        '/nanny', 
-        '/travel', 
-        '/contact', 
-        '/track', 
-        '/faq',
-        '/terms', 
-        '/privacy',
-        '/launch'
-      ],
-      disallow: [
-        '/admin/',
-        '/agent/',
-        '/driver/',
-        '/vendor/',
-        '/agency/',
-        '/hotel/',
-        '/dashboard/',
-        '/profile/',
-        '/chat/',
-        '/api/',
-        '/checkout/',
-        '/settle/',
-        '/verify-email'
-      ],
-    },
+    rules: [
+      {
+        // Allow all crawlers on public routes
+        userAgent: '*',
+        allow: [
+          '/',
+          '/services',
+          '/food',
+          '/ride',
+          '/parcel',
+          '/bus',
+          '/handyman',
+          '/nanny',
+          '/travel',
+          '/contact',
+          '/track',
+          '/faq',
+          '/terms',
+          '/privacy',
+          '/cookie-policy',
+          '/launch',
+        ],
+        disallow: [
+          '/admin/',
+          '/agent/',
+          '/driver/',
+          '/vendor/',
+          '/agency/',
+          '/hotel/',
+          '/handyman/dashboard',
+          '/nanny/dashboard',
+          '/dashboard',
+          '/profile',
+          '/chat/',
+          '/api/',
+          '/checkout/',
+          '/settle/',
+          '/wallet',
+          '/verify-email',
+          '/auth/',
+          '/_next/',
+          '/static/',
+        ],
+      },
+      {
+        // GPTBot — allow marketing content, block everything else
+        userAgent: 'GPTBot',
+        allow: ['/', '/services', '/food', '/ride', '/parcel', '/handyman', '/nanny', '/travel'],
+        disallow: ['/api/', '/admin/', '/dashboard/', '/chat/', '/wallet'],
+      },
+      {
+        // CCBot — block entirely (content scraping prevention)
+        userAgent: 'CCBot',
+        disallow: ['/'],
+      },
+    ],
     sitemap: 'https://eatalyft.cm/sitemap.xml',
+    host: 'https://eatalyft.cm',
   };
 }

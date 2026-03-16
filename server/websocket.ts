@@ -84,11 +84,17 @@ const httpServer = createServer((req, res) => {
     req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
       try {
-        const { event, data } = JSON.parse(body);
+        const { event, data, room } = JSON.parse(body);
         if (!event) throw new Error("Missing event");
-        io.emit(event, data);
+        // If a room name is provided, emit only to that room (role-specific delivery).
+        // Otherwise broadcast to all connected clients.
+        if (room && typeof room === "string") {
+          io.to(room).emit(event, data);
+        } else {
+          io.emit(event, data);
+        }
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, event, clients: io.engine.clientsCount }));
+        res.end(JSON.stringify({ ok: true, event, room: room || "all", clients: io.engine.clientsCount }));
       } catch (e: any) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: e.message }));

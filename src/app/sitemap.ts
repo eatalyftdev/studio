@@ -1,35 +1,57 @@
 import { MetadataRoute } from 'next';
 
 /**
- * @fileOverview Universal Ecosystem Sitemap Generator.
- * Dynamically registers all primary service corridors and marketing nodes
- * for high-fidelity indexing in search engine registries.
+ * @fileOverview EataLyft Horizon — Sitemap Generator
+ * Registers all public routes with accurate priorities and change frequencies
+ * so search engines index the most important pages first.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://eatalyft.cm';
-  
-  const routes = [
-    '',
-    '/services',
-    '/food',
-    '/ride',
-    '/parcel',
-    '/bus',
-    '/handyman',
-    '/nanny',
-    '/travel',
-    '/contact',
-    '/terms',
-    '/privacy',
-    '/cookie-policy',
-    '/track',
-    '/faq'
-  ].map((route) => ({
-    url: `${baseUrl}${route}`,
-    lastModified: new Date(),
-    changeFrequency: 'daily' as const,
-    priority: route === '' ? 1 : 0.8,
-  }));
+  const base = 'https://eatalyft.cm';
 
-  return routes;
+  type Entry = {
+    url: string;
+    lastModified: Date;
+    changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'];
+    priority: number;
+  };
+
+  const now = new Date();
+
+  // Helper to build a single sitemap entry
+  const e = (
+    path: string,
+    priority: number,
+    freq: Entry['changeFrequency']
+  ): Entry => ({
+    url: `${base}${path}`,
+    lastModified: now,
+    changeFrequency: freq,
+    priority,
+  });
+
+  return [
+    // ── Core landing / marketing ──────────────────────────────────────────
+    e('/',               1.0, 'daily'),
+    e('/services',       0.95, 'weekly'),
+    e('/launch',         0.9,  'monthly'),
+
+    // ── Primary service verticals ─────────────────────────────────────────
+    e('/ride',           0.9,  'daily'),
+    e('/food',           0.9,  'daily'),
+    e('/parcel',         0.9,  'daily'),
+    e('/bus',            0.85, 'daily'),
+    e('/handyman',       0.85, 'weekly'),
+    e('/nanny',          0.85, 'weekly'),
+    e('/travel',         0.85, 'weekly'),
+
+    // ── Tracking & support ────────────────────────────────────────────────
+    e('/track',          0.8,  'always'),
+    e('/faq',            0.7,  'monthly'),
+    e('/contact',        0.7,  'monthly'),
+
+    // ── Legal & policy ────────────────────────────────────────────────────
+    e('/terms',          0.4,  'yearly'),
+    e('/privacy',        0.4,  'yearly'),
+    e('/cookie-policy',  0.3,  'yearly'),
+  ];
 }

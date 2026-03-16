@@ -6,10 +6,10 @@
  * Responsibilities:
  *  1. Lazily connects to the Socket.IO server once the user is authenticated.
  *  2. Resolves the user's role from Firestore and registers with the server.
- *  3. Listens for incoming `notification` events and shows them via:
+ *  3. Listens for ALL mission + system notification events and shows them via:
  *       - In-app toast
  *       - Browser Notification API (if permission granted)
- *       - Service-worker push (background)
+ *       - Sound alert
  *  4. Exposes helpers: sendNotification, sendRoleNotification, broadcastAll,
  *     emitEvent, isConnected.
  */
@@ -30,9 +30,6 @@ import { useUser, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { playNotificationSound } from '@/lib/sound';
 
-// ─────────────────────────────────────────────
-// Role resolution map
-// ─────────────────────────────────────────────
 type AppRole =
   | 'admin'
   | 'user'
@@ -60,13 +57,11 @@ async function resolveRole(
   uid: string
 ): Promise<AppRole> {
   if (!firestore) return 'user';
-  for (const [collection, role] of Object.entries(ROLE_COLLECTIONS)) {
+  for (const [col, role] of Object.entries(ROLE_COLLECTIONS)) {
     try {
-      const snap = await getDoc(doc(firestore, collection, uid));
+      const snap = await getDoc(doc(firestore, col, uid));
       if (snap.exists()) return role;
-    } catch {
-      // continue
-    }
+    } catch { /* continue */ }
   }
   try {
     const snap = await getDoc(doc(firestore, 'users', uid));
@@ -76,15 +71,85 @@ async function resolveRole(
         return ROLE_COLLECTIONS[data.role + 's'];
       }
     }
-  } catch {
-    // ignore
-  }
+  } catch { /* ignore */ }
   return 'user';
 }
 
-// ─────────────────────────────────────────────
-// Context shape
-// ─────────────────────────────────────────────
+// ── Mission event → human-readable notification + deep-link ─────────────────
+interface MissionMeta { title: string; body: string; url: string; }
+
+function missionMeta(event: string, data: any): MissionMeta {
+  switch (event) {
+    // ── Rides ─────────────────────────────────────────────────────────────
+    case 'ride_request':
+      return { title: '🚗 New Ride Request', body: `Pickup: ${data?.pickupAddress || 'Nearby'}`, url: '/driver/dashboard' };
+    case 'ride_accept':
+      return { title: '✅ Driver Accepted', body: `${data?.driverName || 'Your driver'} is on the way`, url: data?.rideId ? `/ride/${data.rideId}` : '/dashboard' };
+    case 'ride_start':
+      return { title: '🚦 Ride Started', body: 'Your ride is now in progress', url: data?.rideId ? `/ride/${data.rideId}` : '/dashboard' };
+    case 'ride_complete':
+      return { title: '🏁 Ride Completed', body: `Fare: ${data?.fare ? `XAF ${data.fare}` : 'Check your wallet'}`, url: data?.rideId ? `/ride/${data.rideId}` : '/dashboard' };
+    case 'ride_cancelled':
+      return { title: '❌ Ride Cancelled', body: data?.reason || 'The ride has been cancelled', url: '/dashboard' };
+
+    // ── Food & Orders ─────────────────────────────────────────────────────
+    case 'order_created':
+      return { title: '🍔 New Food Order', body: `Order #${data?.orderId?.slice(-5) || '—'} just came in`, url: '/vendor/orders' };
+    case 'order_ready':
+      return { title: '✅ Order Ready', body: `Your order from ${data?.vendorName || 'restaurant'} is ready`, url: data?.orderId ? `/orders/${data.orderId}` : '/dashboard' };
+    case 'order_picked_up':
+      return { title: '🛵 Order Picked Up', body: 'Agent is heading to you', url: data?.orderId ? `/orders/${data.orderId}` : '/dashboard' };
+    case 'order_delivered':
+      return { title: '📦 Order Delivered', body: 'Your food has arrived. Enjoy!', url: '/dashboard' };
+
+    // ── Parcels ───────────────────────────────────────────────────────────
+    case 'parcel_pickup':
+      return { title: '📦 Parcel Picked Up', body: `Parcel #${data?.parcelId?.slice(-5) || '—'} collected`, url: data?.parcelId ? `/track/${data.parcelId}` : '/dashboard' };
+    case 'parcel_delivered':
+      return { title: '✅ Parcel Delivered', body: 'Your package has been delivered', url: data?.parcelId ? `/track/${data.parcelId}` : '/dashboard' };
+    case 'new_delivery_request':
+      return { title: '📬 New Delivery Request', body: `Pickup at ${data?.pickupLocation || 'nearby'}`, url: '/agent/dashboard' };
+
+    // ── Handyman ──────────────────────────────────────────────────────────
+    case 'service_assigned':
+      return { title: '🔧 New Job Assigned', body: `${data?.serviceType || 'Service'} request near you`, url: data?.jobId ? `/handyman/mission/${data.jobId}` : '/handyman/dashboard' };
+    case 'handyman_job_update':
+      return { title: '🔧 Job Update', body: data?.message || 'Your job status changed', url: data?.jobId ? `/handyman/mission/${data.jobId}` : '/handyman/dashboard' };
+
+    // ── Nanny ─────────────────────────────────────────────────────────────
+    case 'new_nanny_job':
+      return { title: '👶 New Childcare Request', body: `${data?.clientName || 'A client'} needs you`, url: '/nanny/dashboard' };
+    case 'nanny_job_update':
+      return { title: '👶 Job Update', body: data?.message || 'Your assignment status changed', url: data?.missionId ? `/nanny/mission/${data.missionId}` : '/nanny/dashboard' };
+
+    // ── Admin ─────────────────────────────────────────────────────────────
+    case 'admin_event':
+      return {
+        title: `⚡ ${data?.type === 'user_online' ? 'User Online' : data?.type === 'user_offline' ? 'User Offline' : 'System Event'}`,
+        body: data?.message || `${data?.userId || 'User'} — ${data?.role || ''}`,
+        url: '/admin/dashboard',
+      };
+
+    default:
+      return { title: 'EataLyft', body: 'You have a new update', url: '/dashboard' };
+  }
+}
+
+// ── Mission events that should show a push notification ──────────────────────
+const MISSION_EVENTS: Record<AppRole, string[]> = {
+  driver:   ['ride_request', 'ride_accept', 'ride_start', 'ride_complete', 'ride_cancelled'],
+  agent:    ['new_delivery_request', 'parcel_pickup', 'parcel_delivered', 'order_ready'],
+  vendor:   ['order_created', 'order_ready'],
+  handyman: ['service_assigned', 'handyman_job_update'],
+  nanny:    ['new_nanny_job', 'nanny_job_update'],
+  user:     ['ride_accept', 'ride_start', 'ride_complete', 'order_ready', 'order_picked_up', 'order_delivered', 'parcel_pickup', 'parcel_delivered'],
+  admin:    ['admin_event'],
+  agency:   ['service_assigned'],
+  dispatch: ['ride_request', 'new_delivery_request', 'admin_event'],
+};
+
+const ALL_MISSION_EVENTS = [...new Set(Object.values(MISSION_EVENTS).flat())];
+
 interface NotificationPayload {
   title: string;
   body: string;
@@ -114,9 +179,6 @@ const SocketContext = createContext<SocketContextValue>({
   emitEvent: () => {},
 });
 
-// ─────────────────────────────────────────────
-// Provider
-// ─────────────────────────────────────────────
 export function SocketProvider({ children }: { children: ReactNode }) {
   const { user } = useUser();
   const firestore = useFirestore();
@@ -125,68 +187,63 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [userRole, setUserRole] = useState<AppRole | null>(null);
+  const userRoleRef = useRef<AppRole | null>(null);
   const registeredRef = useRef(false);
 
-  // Show browser notification (when permission granted)
-  const showBrowserNotification = useCallback(
-    (title: string, body: string, url?: string) => {
-      if (typeof window === 'undefined') return;
-      if (Notification.permission === 'granted') {
-        const n = new Notification(title, {
-          body,
-          icon: '/favicon.png',
-          badge: '/favicon.png',
-          tag: 'eatalyft-ws',
-        });
-        if (url) n.onclick = () => window.open(url, '_blank');
-      }
-    },
-    []
-  );
+  const showBrowserNotification = useCallback((title: string, body: string, url?: string) => {
+    if (typeof window === 'undefined') return;
+    if (Notification.permission !== 'granted') return;
+    const n = new Notification(title, {
+      body,
+      icon: '/icons/icon-192x192.png',
+      badge: '/icons/icon-192x192.png',
+      tag: `eatalyft-${Date.now()}`,
+    });
+    if (url) n.onclick = () => { window.focus(); window.location.href = url; };
+  }, []);
 
-  // Handle incoming notification
   const handleNotification = useCallback(
     (payload: NotificationPayload & { timestamp?: number }) => {
       const title = payload.title || 'EataLyft';
       const body = payload.body || 'You have a new update.';
-
-      // In-app toast
       toast({ title, description: body });
-
-      // Sound
       playNotificationSound();
-
-      // Native notification
       showBrowserNotification(title, body, payload.url);
     },
     [toast, showBrowserNotification]
   );
 
-  // Handle admin-triggered system_update (cache clear + reload)
+  // ── Mission event handler — fires for all role-specific events ────────────
+  const handleMissionEvent = useCallback(
+    (event: string, data: any) => {
+      const role = userRoleRef.current;
+      const relevantEvents = role ? MISSION_EVENTS[role] : [];
+      if (!relevantEvents.includes(event)) return;
+
+      const { title, body, url } = missionMeta(event, data);
+      toast({ title, description: body });
+      playNotificationSound();
+      showBrowserNotification(title, body, url);
+    },
+    [toast, showBrowserNotification]
+  );
+
   const handleSystemUpdate = useCallback(
     async (data: { version: number; note?: string }) => {
       const stored = parseInt(localStorage.getItem('eatalyft_app_version') || '0', 10);
-      if (data.version <= stored) return; // already on this version
-
+      if (data.version <= stored) return;
       localStorage.setItem('eatalyft_app_version', String(data.version));
-
-      // 1. Tell the service worker to wipe its caches
       if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage('CLEAR_CACHE');
       }
-
-      // 2. Also clear Cache Storage directly from the page
       if ('caches' in window) {
         const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
+        await Promise.all(keys.map(k => caches.delete(k)));
       }
-
-      // 3. Show a toast, then reload after a short delay
       toast({
         title: '⚡ System Updated',
         description: `v${data.version} is live. Refreshing…${data.note ? ' ' + data.note : ''}`,
       });
-
       setTimeout(() => window.location.reload(), 2500);
     },
     [toast]
@@ -195,12 +252,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!user) {
-      // Disconnect when user logs out
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
         setIsConnected(false);
         setUserRole(null);
+        userRoleRef.current = null;
         registeredRef.current = false;
       }
       return;
@@ -210,11 +267,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     if (!socket) return;
     socketRef.current = socket;
 
-    // Wire up base listeners (idempotent — socket singleton)
+    // Base listeners (idempotent)
     socket.off('connect');
     socket.off('disconnect');
     socket.off('notification');
     socket.off('system_update');
+    ALL_MISSION_EVENTS.forEach(ev => socket.off(ev));
 
     socket.on('connect', () => setIsConnected(true));
     socket.on('disconnect', () => {
@@ -224,18 +282,22 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     socket.on('notification', handleNotification);
     socket.on('system_update', handleSystemUpdate);
 
-    // Connect if not already
+    // Mission events — each event calls handleMissionEvent with the event name
+    ALL_MISSION_EVENTS.forEach(ev => {
+      socket.on(ev, (data: any) => handleMissionEvent(ev, data));
+    });
+
     if (!socket.connected) {
       socket.connect();
     } else {
       setIsConnected(true);
     }
 
-    // Register once connected (and after role resolution)
     const register = async () => {
       if (registeredRef.current) return;
       const role = await resolveRole(firestore, user.uid);
       setUserRole(role);
+      userRoleRef.current = role;
       socket.emit('register', { userId: user.uid, role });
       registeredRef.current = true;
     };
@@ -249,22 +311,20 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     return () => {
       socket.off('notification', handleNotification);
       socket.off('system_update', handleSystemUpdate);
+      ALL_MISSION_EVENTS.forEach(ev => socket.off(ev));
     };
-  }, [user, firestore, handleNotification, handleSystemUpdate]);
+  }, [user, firestore, handleNotification, handleMissionEvent, handleSystemUpdate]);
 
-  // ── Helpers ──────────────────────────────
   const sendNotification = useCallback(
     (targetId: string, message: NotificationPayload) => {
       socketRef.current?.emit('sendNotification', { targetId, message });
-    },
-    []
+    }, []
   );
 
   const sendRoleNotification = useCallback(
     (role: AppRole, message: NotificationPayload) => {
       socketRef.current?.emit('sendRoleNotification', { role, message });
-    },
-    []
+    }, []
   );
 
   const broadcastAll = useCallback((message: NotificationPayload) => {
@@ -293,9 +353,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// ─────────────────────────────────────────────
-// Hook
-// ─────────────────────────────────────────────
 export function useSocket() {
   return useContext(SocketContext);
 }
