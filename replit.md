@@ -261,4 +261,4 @@ Core module: `src/lib/health-checker.ts`
 ### Responsiveness (`src/app/globals.css`)
 - Added utility classes: `.page-container`, `.text-fluid-*`, `.grid-auto-fit-*`, `.safe-top`, `.safe-bottom`
 - All images/videos/iframes capped at `max-width: 100%`
-- Touch targets enforced at `min-height: 44px` on small screens
+- Touch targets enforced at `min-height: 44px` on small screens  
