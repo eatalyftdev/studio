@@ -38,6 +38,12 @@ const ALLOWED_ORIGINS = [
   /\.spock\.replit\.dev$/,
   'https://eatalyft.cm',
   'https://www.eatalyft.cm',
+  // Vercel preview & production deployments
+  /\.vercel\.app$/,
+  // Allow any origin specified via env var (for custom domains)
+  ...(process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())
+    : []),
 ];
 
 const httpServer = createServer((req, res) => {

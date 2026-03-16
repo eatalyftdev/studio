@@ -30,7 +30,8 @@ import {
   PieChart,
   BarChart3,
   Scale,
-  RefreshCw
+  RefreshCw,
+  FileText
 } from 'lucide-react';
 import {
   Card,
