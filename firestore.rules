@@ -269,13 +269,26 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow read, write: if isSignedIn() && (uid() in resource.data.participants || isAdmin() || isDispatch());
-      allow read: if isSignedIn() && (isAccountant());
-      allow create: if isSignedIn() && (uid() in request.resource.data.participants);
+      allow create: if isSignedIn() && uid() in request.resource.data.participants;
+      allow read: if isSignedIn() && (
+        uid() in resource.data.participants ||
+        isAdmin() || isDispatch() || isAccountant()
+      );
+      allow update, delete: if isSignedIn() && (
+        uid() in resource.data.participants ||
+        isAdmin() || isDispatch()
+      );
       
       match /messages/{messageId} {
-        allow read, write: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin() || isDispatch());
-        allow read: if isSignedIn() && (isAccountant());
+        allow read, create: if isSignedIn() && (
+          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants ||
+          isAdmin() || isDispatch()
+        );
+        allow update, delete: if isSignedIn() && (
+          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants ||
+          isAdmin()
+        );
+        allow read: if isSignedIn() && isAccountant();
       }
     }
 

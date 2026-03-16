@@ -70,6 +70,10 @@ type HandymanProfile = {
     isOnline: boolean;
     bio?: string;
     address?: string;
+    experience?: number;
+    availability?: string;
+    phone?: string;
+    skills?: string[];
 };
 
 type Review = {
@@ -127,7 +131,11 @@ export default function HandymanProfilePage() {
         specialty: '',
         ratePerHour: 0,
         bio: '',
-        address: ''
+        address: '',
+        experience: 0,
+        availability: '',
+        phone: '',
+        skills: ''
     });
 
     useEffect(() => {
@@ -140,7 +148,11 @@ export default function HandymanProfilePage() {
                 specialty: pro.specialty || 'repair',
                 ratePerHour: pro.ratePerHour || 0,
                 bio: pro.bio || '',
-                address: pro.address || ''
+                address: pro.address || '',
+                experience: pro.experience || 0,
+                availability: pro.availability || '',
+                phone: pro.phone || '',
+                skills: (pro.skills || []).join(', ')
             });
         }
     }, [pro]);
@@ -158,8 +170,10 @@ export default function HandymanProfilePage() {
         if (!proRef) return;
         setIsSaving(true);
         try {
+            const { skills, ...rest } = formData;
             await updateDoc(proRef, {
-                ...formData,
+                ...rest,
+                skills: skills.split(',').map(s => s.trim()).filter(Boolean),
                 updatedAt: serverTimestamp()
             });
             toast({ title: "Intelligence Synchronized", description: "Your profile node has been updated." });
@@ -406,23 +420,53 @@ export default function HandymanProfilePage() {
                             </Button>
                         </div>
 
-                        <form onSubmit={handleSaveProfile} className="space-y-8">
-                            <div className="grid grid-cols-2 gap-6">
-                                <div className="space-y-3">
-                                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Legal First Name</Label>
-                                    <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6 shadow-inner" value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} />
+                        <form onSubmit={handleSaveProfile} className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">First Name</Label>
+                                    <Input className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} />
                                 </div>
-                                <div className="space-y-3">
-                                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Legal Last Name</Label>
-                                    <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6 shadow-inner" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Last Name</Label>
+                                    <Input className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
                                 </div>
                             </div>
-                            <div className="space-y-3">
-                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Professional Narrative</Label>
-                                <Textarea className="rounded-[2rem] bg-secondary/50 border-none font-medium text-sm leading-relaxed min-h-[150px] p-6 shadow-inner" value={formData.bio} onChange={e => setFormData({...formData, bio: e.target.value})} />
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Specialty / Trade</Label>
+                                <Input className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" placeholder="e.g. Electrician, Plumber, Painter" value={formData.specialty} onChange={e => setFormData({...formData, specialty: e.target.value})} />
                             </div>
-                            <Button type="submit" disabled={isSaving} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-3xl shadow-2xl transition-all active:scale-95">
-                                {isSaving ? 'SYNCHRONIZING...' : 'COMMIT PROTOCOL UPDATE'}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Hourly Rate (₣)</Label>
+                                    <Input type="number" className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" value={formData.ratePerHour} onChange={e => setFormData({...formData, ratePerHour: Number(e.target.value)})} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Experience (Years)</Label>
+                                    <Input type="number" className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" value={formData.experience} onChange={e => setFormData({...formData, experience: Number(e.target.value)})} />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Phone Number</Label>
+                                <Input className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" placeholder="+237 6XX XXX XXX" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Location / Address</Label>
+                                <Input className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" placeholder="e.g. Akwa, Douala" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Availability</Label>
+                                <Input className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" placeholder="e.g. Mon-Sat 7am-7pm" value={formData.availability} onChange={e => setFormData({...formData, availability: e.target.value})} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Skills / Services (comma-separated)</Label>
+                                <Input className="h-12 rounded-2xl bg-secondary/50 border-none font-bold px-5 shadow-inner" placeholder="Wiring, Plumbing, Tiling, Painting" value={formData.skills} onChange={e => setFormData({...formData, skills: e.target.value})} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Professional Bio</Label>
+                                <Textarea className="rounded-[2rem] bg-secondary/50 border-none font-medium text-sm leading-relaxed min-h-[100px] p-5 shadow-inner" value={formData.bio} onChange={e => setFormData({...formData, bio: e.target.value})} />
+                            </div>
+                            <Button type="submit" disabled={isSaving} className="w-full h-14 bg-primary hover:bg-red-600 text-white font-black rounded-3xl shadow-2xl transition-all active:scale-95">
+                                {isSaving ? 'SYNCHRONIZING...' : 'COMMIT PROFILE UPDATE'}
                             </Button>
                         </form>
                     </div>
