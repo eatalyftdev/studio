@@ -118,9 +118,9 @@ export default function PWAInstallBanner() {
       return;
     }
     if (isInstallable) {
+      // Native prompt available — this installs the real PWA, not a shortcut
       const accepted = await promptInstall();
       if (!accepted) {
-        // User dismissed the system prompt — snooze and re-show in 2 minutes
         const until = Date.now() + SNOOZE_MS;
         localStorage.setItem(SNOOZE_KEY, String(until));
         setVisible(false);
@@ -129,8 +129,10 @@ export default function PWAInstallBanner() {
         setVisible(false);
       }
     } else if (isAndroid) {
+      // No native prompt yet — guide them to the address bar icon (real install), not Chrome menu
       setShowAndroidGuide(true);
     } else if (isDesktop) {
+      // No native prompt yet — guide them to the address bar install icon
       setShowDesktopGuide(true);
     }
   };
@@ -200,7 +202,7 @@ export default function PWAInstallBanner() {
         </div>
       )}
 
-      {/* 🔄 App Update Notification — shown in both browser and installed PWA */}
+      {/* 🔄 App Update Notification */}
       {updateAvailable && (
         <div
           className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-sm"
@@ -298,7 +300,7 @@ export default function PWAInstallBanner() {
         </div>
       )}
 
-      {/* 🤖 Android Guide (when prompt is not available) */}
+      {/* 🤖 Android Guide — points to address bar install icon (real PWA install, not a shortcut) */}
       {showAndroidGuide && (
         <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-end justify-center p-4">
           <div
@@ -315,11 +317,13 @@ export default function PWAInstallBanner() {
               </button>
             </div>
             <div className="p-5 space-y-4">
-              <p className="text-xs text-zinc-400">Open this page in <strong className="text-zinc-200">Chrome</strong> for the best experience, then:</p>
+              <p className="text-xs text-zinc-400">
+                Open this page in <strong className="text-zinc-200">Chrome</strong>, then use the address bar install icon — <em className="text-zinc-300">not</em> the Chrome menu shortcut option.
+              </p>
               {[
-                { step: 1, icon: '⋮', text: 'Tap the <strong>menu button</strong> (⋮) in the top-right corner of Chrome' },
-                { step: 2, icon: '➕', text: 'Tap <strong>"Add to Home Screen"</strong> or <strong>"Install App"</strong>' },
-                { step: 3, icon: '✓',  text: 'Tap <strong>"Add"</strong> — EataLyft opens like a native app' },
+                { step: 1, icon: '🌐', text: 'Open this page in <strong>Chrome</strong> on your Android device' },
+                { step: 2, icon: '📲', text: 'Look for the <strong>install icon</strong> (phone with a down-arrow ↓) in the <strong>address bar</strong> on the right side — tap it' },
+                { step: 3, icon: '✓',  text: 'Tap <strong>"Install"</strong> — EataLyft opens as a standalone app, not a browser shortcut' },
               ].map(({ step, icon, text }) => (
                 <div key={step} className="flex items-start gap-3">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-600/20 border border-red-600/30 text-red-400 font-bold text-xs flex items-center justify-center">
@@ -329,6 +333,9 @@ export default function PWAInstallBanner() {
                   <span className="text-lg">{icon}</span>
                 </div>
               ))}
+              <p className="text-[11px] text-zinc-500 mt-2">
+                If the icon isn&apos;t showing yet, reload the page once in Chrome — it appears when the browser confirms the app is installable.
+              </p>
             </div>
             <div className="p-4 pt-0">
               <button
@@ -342,7 +349,7 @@ export default function PWAInstallBanner() {
         </div>
       )}
 
-      {/* 💻 Desktop Guide (when prompt is not available) */}
+      {/* 💻 Desktop Guide — points to address bar install icon */}
       {showDesktopGuide && (
         <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-end justify-center p-4">
           <div
@@ -361,9 +368,9 @@ export default function PWAInstallBanner() {
             <div className="p-5 space-y-4">
               <p className="text-xs text-zinc-400 mb-1">Works in <strong className="text-zinc-200">Chrome</strong>, <strong className="text-zinc-200">Edge</strong>, and <strong className="text-zinc-200">Brave</strong>:</p>
               {[
-                { step: 1, icon: '⋮', text: 'Click the <strong>menu (⋮)</strong> or look for the <strong>install icon</strong> in your browser address bar' },
-                { step: 2, icon: '➕', text: 'Click <strong>"Install EataLyft"</strong> or <strong>"Install App"</strong>' },
-                { step: 3, icon: '✓', text: 'Click <strong>"Install"</strong> — EataLyft opens in its own window like a desktop app' },
+                { step: 1, icon: '🖥️', text: 'Look for the <strong>install icon</strong> in your <strong>browser address bar</strong> (a monitor or download symbol on the far right)' },
+                { step: 2, icon: '➕', text: 'Click it and select <strong>"Install EataLyft"</strong>' },
+                { step: 3, icon: '✓', text: 'Click <strong>"Install"</strong> — EataLyft opens in its own window like a native desktop app' },
               ].map(({ step, icon, text }) => (
                 <div key={step} className="flex items-start gap-3">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-600/20 border border-red-600/30 text-red-400 font-bold text-xs flex items-center justify-center">
@@ -373,6 +380,9 @@ export default function PWAInstallBanner() {
                   <span className="text-lg">{icon}</span>
                 </div>
               ))}
+              <p className="text-[11px] text-zinc-500 mt-2">
+                No icon? Reload the page once in Chrome or Edge — it appears when the browser confirms the app is installable.
+              </p>
             </div>
             <div className="p-4 pt-0">
               <button
@@ -386,7 +396,7 @@ export default function PWAInstallBanner() {
         </div>
       )}
 
-      {/* 🍎 iOS Guide */}
+      {/* 🍎 iOS Guide — Safari share sheet is the only way to install on iPhone/iPad */}
       {showIOSGuide && (
         <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-end justify-center p-4">
           <div
@@ -396,17 +406,21 @@ export default function PWAInstallBanner() {
             <div className="flex items-center justify-between p-5 border-b border-zinc-700/60">
               <div className="flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-red-500" />
-                <h3 className="font-bold text-white text-sm">Add to Home Screen</h3>
+                <h3 className="font-bold text-white text-sm">Add to Home Screen — iOS</h3>
               </div>
               <button onClick={handleDismiss} className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors rounded-full">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-5 space-y-4">
+              <p className="text-xs text-zinc-400">
+                Apple requires using <strong className="text-zinc-200">Safari</strong> to install web apps on iPhone and iPad.
+              </p>
               {[
-                { step: 1, icon: '⎋', text: 'Tap the <strong>Share</strong> button at the bottom of Safari' },
-                { step: 2, icon: '➕', text: 'Scroll and tap <strong>"Add to Home Screen"</strong>' },
-                { step: 3, icon: '✓',  text: 'Tap <strong>"Add"</strong> in the top-right corner' },
+                { step: 1, icon: '🧭', text: 'Open this page in <strong>Safari</strong> (not Chrome or Firefox)' },
+                { step: 2, icon: '⎋',  text: 'Tap the <strong>Share</strong> button at the bottom of Safari (the box with an arrow pointing up)' },
+                { step: 3, icon: '➕', text: 'Scroll down and tap <strong>"Add to Home Screen"</strong>' },
+                { step: 4, icon: '✓',  text: 'Tap <strong>"Add"</strong> in the top-right corner — the EataLyft icon appears on your home screen and opens as a full app' },
               ].map(({ step, icon, text }) => (
                 <div key={step} className="flex items-start gap-3">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-600/20 border border-red-600/30 text-red-400 font-bold text-xs flex items-center justify-center">

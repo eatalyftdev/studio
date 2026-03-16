@@ -2,10 +2,10 @@
   "name": "EataLyft",
   "short_name": "EataLyft",
   "description": "One App, Infinite Moves. Ride-hailing, food delivery, and smart logistics across Cameroon.",
-  "start_url": "/",
-  "id": "/",
+  "start_url": "/?source=pwa",
+  "id": "/?source=pwa",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui", "browser"],
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#0d0505",
   "theme_color": "#f20d0d",
   "orientation": "portrait-primary",
@@ -37,6 +37,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "EataLyft Home"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "EataLyft Dashboard"
     }
   ],
   "shortcuts": [
