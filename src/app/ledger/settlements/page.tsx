@@ -7,7 +7,7 @@
  * Synchronized with the EataSync financial grid.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -24,8 +24,10 @@ import {
     Building,
     History,
     Zap,
-    CreditCard
+    CreditCard,
+    Clock
 } from 'lucide-react';
+import { Card } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { adminUpdateDocument, adminAdjustWalletAction } from '@/app/admin/admin-actions';
