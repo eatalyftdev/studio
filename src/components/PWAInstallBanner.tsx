@@ -11,7 +11,9 @@ export default function PWAInstallBanner() {
   const { isInstallable, isStandalone, justInstalled, promptInstall } = usePWAInstall();
   const [visible, setVisible] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showAndroidGuide, setShowAndroidGuide] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
@@ -25,16 +27,26 @@ export default function PWAInstallBanner() {
       /iphone|ipad|ipod/i.test(ua) &&
       !(window as any).MSStream &&
       !(window.navigator as any).standalone;
+    const android = /android/i.test(ua) && !ios;
     setIsIOS(ios);
+    setIsAndroid(android);
 
     const dismissedUntil = parseInt(localStorage.getItem(DISMISS_KEY) || '0');
     const isDismissed = Date.now() < dismissedUntil;
 
-    if (!isDismissed) {
+    if (!isDismissed && (ios || android)) {
       const timer = setTimeout(() => setVisible(true), 3500);
       return () => clearTimeout(timer);
     }
   }, []);
+
+  // Show banner when prompt becomes available on Android
+  useEffect(() => {
+    if (isInstallable && !isStandalone) {
+      const dismissedUntil = parseInt(localStorage.getItem(DISMISS_KEY) || '0');
+      if (Date.now() >= dismissedUntil) setVisible(true);
+    }
+  }, [isInstallable, isStandalone]);
 
   // Show success animation when app is freshly installed
   useEffect(() => {
@@ -77,8 +89,12 @@ export default function PWAInstallBanner() {
       setShowIOSGuide(true);
       return;
     }
-    const accepted = await promptInstall();
-    if (accepted) setVisible(false);
+    if (isInstallable) {
+      const accepted = await promptInstall();
+      if (accepted) setVisible(false);
+    } else if (isAndroid) {
+      setShowAndroidGuide(true);
+    }
   };
 
   const handleDismiss = useCallback(() => {
@@ -230,6 +246,50 @@ export default function PWAInstallBanner() {
                 ) : (
                   <><Download className="w-3.5 h-3.5" /> Install App</>
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🤖 Android Guide (when prompt is not available) */}
+      {showAndroidGuide && (
+        <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-end justify-center p-4">
+          <div
+            className="bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-zinc-700/60"
+            style={{ animation: 'slideUp 0.3s ease-out' }}
+          >
+            <div className="flex items-center justify-between p-5 border-b border-zinc-700/60">
+              <div className="flex items-center gap-2">
+                <Smartphone className="w-5 h-5 text-red-500" />
+                <h3 className="font-bold text-white text-sm">Install EataLyft on Android</h3>
+              </div>
+              <button onClick={() => setShowAndroidGuide(false)} className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors rounded-full">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-zinc-400">Open this page in <strong className="text-zinc-200">Chrome</strong> for the best experience, then:</p>
+              {[
+                { step: 1, icon: '⋮', text: 'Tap the <strong>menu button</strong> (⋮) in the top-right corner of Chrome' },
+                { step: 2, icon: '➕', text: 'Tap <strong>"Add to Home Screen"</strong> or <strong>"Install App"</strong>' },
+                { step: 3, icon: '✓',  text: 'Tap <strong>"Add"</strong> — EataLyft opens like a native app' },
+              ].map(({ step, icon, text }) => (
+                <div key={step} className="flex items-start gap-3">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-600/20 border border-red-600/30 text-red-400 font-bold text-xs flex items-center justify-center">
+                    {step}
+                  </div>
+                  <span className="flex-1 pt-1 text-xs text-zinc-300 leading-relaxed" dangerouslySetInnerHTML={{ __html: text }} />
+                  <span className="text-lg">{icon}</span>
+                </div>
+              ))}
+            </div>
+            <div className="p-4 pt-0">
+              <button
+                onClick={() => setShowAndroidGuide(false)}
+                className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl transition-colors text-sm"
+              >
+                Got it
               </button>
             </div>
           </div>

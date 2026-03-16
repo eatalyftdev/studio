@@ -104,6 +104,20 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={`${notoSans.variable} ${plusJakarta.variable}`}>
       <head suppressHydrationWarning>
+        {/* Capture beforeinstallprompt before ANY React code mounts */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          window.__pwa_install_prompt = null;
+          window.__pwa_install_listeners = [];
+          window.addEventListener('beforeinstallprompt', function(e) {
+            e.preventDefault();
+            window.__pwa_install_prompt = e;
+            window.__pwa_install_listeners.forEach(function(fn) { fn(e); });
+          });
+          window.addEventListener('appinstalled', function() {
+            window.__pwa_just_installed = true;
+            window.__pwa_install_prompt = null;
+          });
+        `.trim() }} />
         <link
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
           rel="stylesheet"
