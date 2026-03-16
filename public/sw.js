@@ -44,10 +44,18 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Message: handle skipWaiting from client update banners
-self.addEventListener('message', (event) => {
+// Message: handle skipWaiting from client update banners + admin-triggered cache clear
+self.addEventListener('message', async (event) => {
   if (event.data === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+
+  if (event.data === 'CLEAR_CACHE') {
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames.map((name) => caches.delete(name)));
+    // Notify the client that cleared, so it can reload
+    event.source?.postMessage({ type: 'CACHE_CLEARED' });
   }
 });
 

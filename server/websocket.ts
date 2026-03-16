@@ -59,7 +59,6 @@ const ALLOWED_ORIGINS = [
 const httpServer = createServer((req, res) => {
   if (req.url === "/" || req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
-
     res.end(
       JSON.stringify({
         service: "EataLyft WebSocket Engine",
@@ -68,7 +67,33 @@ const httpServer = createServer((req, res) => {
         uptime: process.uptime(),
       })
     );
+    return;
+  }
 
+  // ── Internal emit endpoint — called by Next.js API routes ──────────────
+  // POST /internal/emit  { event: string, data: any }
+  // Protected by WEBSOCKET_SECRET env var.
+  if (req.url === "/internal/emit" && req.method === "POST") {
+    const secret = process.env.WEBSOCKET_SECRET || "eatalyft-ws-secret";
+    if (req.headers["x-ws-secret"] !== secret) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    let body = "";
+    req.on("data", (chunk) => { body += chunk; });
+    req.on("end", () => {
+      try {
+        const { event, data } = JSON.parse(body);
+        if (!event) throw new Error("Missing event");
+        io.emit(event, data);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, event, clients: io.engine.clientsCount }));
+      } catch (e: any) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
     return;
   }
 

@@ -162,6 +162,36 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     [toast, showBrowserNotification]
   );
 
+  // Handle admin-triggered system_update (cache clear + reload)
+  const handleSystemUpdate = useCallback(
+    async (data: { version: number; note?: string }) => {
+      const stored = parseInt(localStorage.getItem('eatalyft_app_version') || '0', 10);
+      if (data.version <= stored) return; // already on this version
+
+      localStorage.setItem('eatalyft_app_version', String(data.version));
+
+      // 1. Tell the service worker to wipe its caches
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage('CLEAR_CACHE');
+      }
+
+      // 2. Also clear Cache Storage directly from the page
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+
+      // 3. Show a toast, then reload after a short delay
+      toast({
+        title: '⚡ System Updated',
+        description: `v${data.version} is live. Refreshing…${data.note ? ' ' + data.note : ''}`,
+      });
+
+      setTimeout(() => window.location.reload(), 2500);
+    },
+    [toast]
+  );
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!user) {
@@ -184,6 +214,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     socket.off('connect');
     socket.off('disconnect');
     socket.off('notification');
+    socket.off('system_update');
 
     socket.on('connect', () => setIsConnected(true));
     socket.on('disconnect', () => {
@@ -191,6 +222,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       registeredRef.current = false;
     });
     socket.on('notification', handleNotification);
+    socket.on('system_update', handleSystemUpdate);
 
     // Connect if not already
     if (!socket.connected) {
@@ -216,8 +248,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     return () => {
       socket.off('notification', handleNotification);
+      socket.off('system_update', handleSystemUpdate);
     };
-  }, [user, firestore, handleNotification]);
+  }, [user, firestore, handleNotification, handleSystemUpdate]);
 
   // ── Helpers ──────────────────────────────
   const sendNotification = useCallback(
