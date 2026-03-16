@@ -1,4 +1,4 @@
-# EataLyft  – Next.js Super App on Replit
+# EataLyft  – Next.js Super App 
 
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
