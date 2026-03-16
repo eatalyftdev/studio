@@ -167,6 +167,49 @@ Key source files:
 - `src/app/api/payments/initiate/route.ts` — delegates to microservice
 - `src/app/api/webhook/mesomb/route.ts` — comprehensive Firestore update handler
 
+### PWA System (Splash, Install, Notifications)
+
+**Splash Screen** (`src/components/SplashScreen.tsx`):
+- Shows once per browser session on cold start (uses `sessionStorage` flag to avoid re-showing)
+- Animated EataLyft logo: red glowing "E" badge + pulsing rings + brand name + progress bar
+- Waits for Firebase auth to resolve before fading out (minimum 2 seconds display)
+- Fades out smoothly in 600ms; z-index 99999 so it covers everything
+
+**Install Banner** (`src/components/PWAInstallBanner.tsx` + `src/hooks/use-pwa-install.ts`):
+- Bottom sliding banner for Android/Desktop (uses `beforeinstallprompt` event)
+- iOS Safari step-by-step guide popup (Share → Add to Home Screen → Add)
+- Install button in the public-facing header (`src/components/header.tsx`) — visible when installable or on iOS
+
+**Install Success Animation** (inside `PWAInstallBanner`):
+- Full-screen overlay with green checkmark animation triggered by `appinstalled` event
+- Three pulsing rings + animated brand name + push-alert hint
+- Auto-dismisses after 4.5 seconds
+
+**App Update Notification** (inside `PWAInstallBanner`):
+- Detects service worker updates via `updatefound` + `statechange` events
+- Slide-down banner with "Reload Now" button — posts `SKIP_WAITING` to SW
+- Shows in both browser AND standalone (installed) mode
+
+**Background Push Notifications** (`public/firebase-messaging-sw.js`):
+- Full deep-link routing for all mission types: rides, deliveries, food, handyman, nanny, chat
+- `requireInteraction: true` for high-priority job requests
+- Click-through navigation opens the correct in-app page
+
+**Foreground Notifications** (`src/hooks/use-notifications.ts`):
+- FCM `onMessage` listener shows actionable toast + plays notification sound
+- Toast "Open" action button navigates to the relevant mission page
+
+**VAPID Key Setup (required for push notifications):**
+1. Firebase Console → Project Settings → Cloud Messaging tab
+2. Under "Web Push certificates", generate or copy your VAPID key
+3. Add it as an environment secret: `NEXT_PUBLIC_FCM_VAPID_KEY = <your_key>`
+Without this key, FCM token registration is skipped and push notifications are disabled.
+
+**iOS PWA meta tags** (in `src/app/layout.tsx`):
+- `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style: black-translucent`
+- `apple-touch-icon` links for home screen icon
+- `mask-icon` for Safari pinned tabs
+
 ### Real-Time Chat System (WebSocket + FCM)
 
 **Architecture:**

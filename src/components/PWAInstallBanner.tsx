@@ -145,8 +145,8 @@ export default function PWAInstallBanner() {
         </div>
       )}
 
-      {/* 🔄 App Update Notification */}
-      {updateAvailable && !isStandalone && (
+      {/* 🔄 App Update Notification — shown in both browser and installed PWA */}
+      {updateAvailable && (
         <div
           className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-sm"
           style={{ animation: 'slideDown 0.35s cubic-bezier(0.34,1.56,0.64,1)' }}

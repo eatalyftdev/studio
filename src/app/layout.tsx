@@ -108,6 +108,18 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
           rel="stylesheet"
         />
+        {/* iOS PWA — full standalone mode support */}
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-title" content="EataLyft" />
+        <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192x192.png" />
+        <link rel="apple-touch-icon" sizes="512x512" href="/icons/icon-512x512.png" />
+        {/* Mask icon for Safari pinned tabs */}
+        <link rel="mask-icon" href="/favicon.png" color="#f20d0d" />
+        {/* MS Tile */}
+        <meta name="msapplication-TileColor" content="#f20d0d" />
+        <meta name="msapplication-TileImage" content="/icons/icon-192x192.png" />
         <StructuredData />
       </head>
       <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-screen w-full" suppressHydrationWarning>

@@ -10,6 +10,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useNotifications } from '@/hooks/use-notifications';
 import { useFCM } from '@/hooks/use-fcm';
 import PWAInstallBanner from '@/components/PWAInstallBanner';
+import SplashScreen from '@/components/SplashScreen';
 
 /**
  * @fileOverview Role-Based Redirection Node.
@@ -149,6 +150,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
   
   return (
     <>
+      <SplashScreen />
       <PwaRedirect />
       {children}
       <PWAInstallBanner />
