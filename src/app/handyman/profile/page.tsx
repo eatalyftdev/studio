@@ -52,6 +52,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 import HandymanNav from '@/components/handyman/handyman-nav';
 import Image from 'next/image';
 import { PWAInstallButton } from '@/components/pwa-install-button';
@@ -281,7 +282,8 @@ export default function HandymanProfilePage() {
                                             <AvatarImage src={pro.profileImageUrl} className="object-cover" />
                                             <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{pro.firstName[0]}</AvatarFallback>
                                         </Avatar>
-                                        <div className="absolute bottom-1 right-1 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform">
+                                        {pro.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20 border-4 border-background size-10" />}
+                                        <div className="absolute bottom-1 right-1 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-30 hover:scale-110 transition-transform">
                                             {isFileLoading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
                                         </div>
                                     </Label>
@@ -310,6 +312,11 @@ export default function HandymanProfilePage() {
                                 <div className="w-full flex flex-col gap-4">
                                     <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-[1.5rem] shadow-xl shadow-primary/20 uppercase tracking-widest text-xs gap-3" onClick={() => setIsEditDialogOpen(true)}>
                                         <Edit size={18} /> Edit Manifest
+                                    </Button>
+                                    <Button asChild variant="outline" className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white transition-all gap-2">
+                                        <Link href={`/handyman/${user?.uid}/portfolio`}>
+                                            <Briefcase size={18} /> View Portfolio
+                                        </Link>
                                     </Button>
                                     <PWAInstallButton
                                         label="Install EataLyft"

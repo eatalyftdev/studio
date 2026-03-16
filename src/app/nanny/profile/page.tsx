@@ -323,6 +323,11 @@ export default function NannyProfilePage() {
                                             <Wallet size={18} /> EataPay Ledger
                                         </Link>
                                     </Button>
+                                    <Button asChild variant="outline" className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white transition-all gap-2">
+                                        <Link href={`/nanny/${user?.uid}/portfolio`}>
+                                            <Baby size={18} /> View My Portfolio
+                                        </Link>
+                                    </Button>
                                     <PWAInstallButton
                                         label="Install EataLyft"
                                         fullWidth

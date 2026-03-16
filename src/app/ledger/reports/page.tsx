@@ -138,6 +138,7 @@ export default function AccountingReportsHub() {
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
                 toast({ title: "Manifest Synchronized", description: `Financial node for ${cycleId} exported successfully.` });
             } else {
                 throw new Error("Cluster data retrieval failure.");
