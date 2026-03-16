@@ -68,7 +68,7 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: 'EataLyft',
     appleWebApp: {
       capable: true,
-      statusBarStyle: 'black-translacent',
+      statusBarStyle: 'black-translucent',
       title: 'EataLyft',
     },
     icons: {

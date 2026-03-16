@@ -4,7 +4,7 @@
  * Supports push notifications, background sync, and update flow.
  */
 
-const CACHE_NAME = 'eatalyft-hub-v3';
+const CACHE_NAME = 'eatalyft-hub-v4';
 const ASSETS_TO_CACHE = [
   '/',
   '/favicon.png',
@@ -12,6 +12,8 @@ const ASSETS_TO_CACHE = [
   '/bike-icon.svg',
   '/notification.mp3',
   '/manifest.json',
+  '/icons/icon-192x192.png',
+  '/icons/icon-512x512.png',
 ];
 
 // Install: pre-cache critical assets

@@ -144,7 +144,7 @@ export default function AgentLayout({
   return (
     <>
       <Head>
-        <link rel="manifest" href="/manifest.json" />
+        <link rel="manifest" href="/agent-manifest.json" />
         <meta name="theme-color" content="#1a0c0c" />
       </Head>
       <div className="min-h-screen bg-background text-foreground font-display transition-colors duration-700">
