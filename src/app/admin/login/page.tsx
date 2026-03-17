@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { useAdmin } from '@/hooks/use-admin';
+import { useAdmin, writeSessionCache } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
 import { doc, getDoc } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
@@ -34,13 +34,14 @@ export default function AdminLoginPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Use a ref so the security hook always sees the latest email without a render cycle
+  const emailRef = React.useRef('');
   const [emailForLock, setEmailForLock] = useState('');
   const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: emailForLock,
     onLockout: async () => {
       if (auth) await auth.signOut();
       toast({ variant: 'destructive', title: 'Account Locked', description: 'Too many failed attempts. Please wait 15 minutes.' });
-      setTimeout(() => router.replace('/'), 2000);
     },
   });
   
@@ -72,6 +73,7 @@ export default function AdminLoginPage() {
 
      // Super admin always gets immediate access
      if (user.uid === SUPER_ADMIN_UID) {
+       writeSessionCache(true);
        router.replace('/admin/dashboard');
        return;
      }
@@ -97,6 +99,8 @@ export default function AdminLoginPage() {
        userRole === 'accountant';
 
      if (hasAccess) {
+       // Write session cache immediately so the dashboard guard doesn't flash
+       writeSessionCache(true);
        router.replace('/admin/dashboard');
      } else {
        if (auth) await auth.signOut();
@@ -110,9 +114,14 @@ export default function AdminLoginPage() {
 
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
+    // Update both ref (synchronous) and state (for hook re-render) so
+    // the lockout check below always uses the current email value.
+    emailRef.current = email;
     setEmailForLock(email);
-    if (isLocked) {
-      toast({ variant: 'destructive', title: 'Account Locked', description: `Try again in ${countdown}.` });
+    const { isLockedOut, formatRemainingTime } = await import('@/lib/auth-rate-limiter');
+    const lockStatus = isLockedOut(email);
+    if (lockStatus.locked) {
+      toast({ variant: 'destructive', title: 'Account Locked', description: `Try again in ${formatRemainingTime(lockStatus.remainingMs)}.` });
       return;
     }
     const captchaOk = await verifyRecaptcha('admin_login');

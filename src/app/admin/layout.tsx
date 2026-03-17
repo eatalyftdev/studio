@@ -401,14 +401,22 @@ const AdminTopHeader = () => {
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin, isLoading } = useAdmin();
   const router = useRouter();
+  const [ready, setReady] = React.useState(false);
+
+  // Give the auth check a brief window to complete before deciding
+  // to redirect. This prevents false redirects during token initialisation.
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 600);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
-    if (!isLoading && !isAdmin) {
+    if (ready && !isLoading && !isAdmin) {
       router.replace('/admin/login');
     }
-  }, [isLoading, isAdmin, router]);
+  }, [ready, isLoading, isAdmin, router]);
 
-  if (isLoading) {
+  if (isLoading || !ready) {
     return <LoadingSpinner />;
   }
 
