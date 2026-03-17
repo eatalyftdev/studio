@@ -58,7 +58,7 @@ export default function AgentLayout({
         }
 
         const checkAgentRole = async () => {
-            if (!firestore) { setIsCheckingRole(false); return; }
+            if (!firestore) { return; } // Firestore not ready yet — effect will re-run when it initialises
             const agentDocRef = doc(firestore, 'agents', user.uid);
             try {
               const agentDoc = await getDoc(agentDocRef);

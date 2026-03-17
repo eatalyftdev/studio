@@ -76,38 +76,34 @@ export default function AdminLoginPage() {
        return;
      }
 
-     try {
-       const [adminDoc, accountantDoc, userDoc] = await Promise.all([
-         getDoc(doc(firestore, 'admins', user.uid)),
-         getDoc(doc(firestore, 'accountants', user.uid)),
-         getDoc(doc(firestore, 'users', user.uid)),
-       ]);
+     // Use allSettled so a permission-denied on one collection doesn't block the others
+     const [adminResult, accountantResult, userResult] = await Promise.allSettled([
+       getDoc(doc(firestore, 'admins', user.uid)),
+       getDoc(doc(firestore, 'accountants', user.uid)),
+       getDoc(doc(firestore, 'users', user.uid)),
+     ]);
 
-       const userRole = userDoc.exists() ? userDoc.data()?.role : '';
-       const hasAccess =
-         adminDoc.exists() ||
-         accountantDoc.exists() ||
-         userRole === 'admin' ||
-         userRole === 'accountant';
+     const adminExists = adminResult.status === 'fulfilled' && adminResult.value.exists();
+     const accountantExists = accountantResult.status === 'fulfilled' && accountantResult.value.exists();
+     const userRole =
+       userResult.status === 'fulfilled' && userResult.value.exists()
+         ? userResult.value.data()?.role ?? ''
+         : '';
 
-       if (hasAccess) {
-         router.replace('/admin/dashboard');
-       } else {
-         if (auth) await auth.signOut();
-         toast({
-             variant: 'destructive',
-             title: 'Permission Denied',
-             description: 'This account does not have admin privileges.',
-         });
-       }
-     } catch (error: any) {
-       console.error('[AdminLogin] Permission check error:', error);
-       // On Firestore error, deny access to be safe
+     const hasAccess =
+       adminExists ||
+       accountantExists ||
+       userRole === 'admin' ||
+       userRole === 'accountant';
+
+     if (hasAccess) {
+       router.replace('/admin/dashboard');
+     } else {
        if (auth) await auth.signOut();
        toast({
            variant: 'destructive',
-           title: 'Verification Error',
-           description: 'Could not verify admin privileges. Please try again.',
+           title: 'Permission Denied',
+           description: 'This account does not have admin privileges.',
        });
      }
   }

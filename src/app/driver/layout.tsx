@@ -70,7 +70,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
 
         const checkDriverRole = async () => {
             if (!firestore) {
-                setIsCheckingRole(false);
+                // Firestore not ready yet — effect will re-run when it initialises
                 return;
             }
             const driverDocRef = doc(firestore, 'drivers', user.uid);

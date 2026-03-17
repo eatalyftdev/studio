@@ -34,7 +34,7 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
 
         const checkDispatchRole = async () => {
             if (!firestore) {
-                setIsCheckingRole(false);
+                // Firestore not ready yet — effect will re-run when it initialises
                 return;
             }
             

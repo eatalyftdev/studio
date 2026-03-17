@@ -35,7 +35,7 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
 
         const checkVendorRole = async () => {
             if (!firestore) {
-                setIsCheckingRole(false);
+                // Firestore not ready yet — effect will re-run when it initialises
                 return;
             }
             const vendorDocRef = doc(firestore, 'vendors', user.uid);

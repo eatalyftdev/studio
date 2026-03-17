@@ -28,7 +28,7 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
 
         const checkAgencyRole = async () => {
             if (!firestore) {
-                setIsCheckingRole(false);
+                // Firestore not ready yet — effect will re-run when it initialises
                 return;
             }
             

@@ -38,7 +38,7 @@ export default function LedgerLayout({ children }: { children: ReactNode }) {
 
         const checkRole = async () => {
             if (!firestore) {
-                setIsCheckingRole(false);
+                // Firestore not ready yet — effect will re-run when it initialises
                 return;
             }
             try {

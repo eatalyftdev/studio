@@ -16,7 +16,23 @@ import { MapPin, Bell } from 'lucide-react';
 import { hasRequestedPermissions, setPermissionsRequested } from '@/lib/permissions-store';
 import { useFCM } from '@/hooks/use-fcm';
 
-const PERMISSION_EXEMPT_PATHS = ['/status', '/launch'];
+const PERMISSION_EXEMPT_PATHS = [
+  '/status',
+  '/launch',
+  '/admin',
+  '/driver',
+  '/agent',
+  '/vendor',
+  '/ledger',
+  '/dispatch',
+  '/agency',
+  '/hotel',
+  '/influencer',
+  '/signup',
+  '/login',
+  '/forgot-password',
+  '/verify-email',
+];
 
 export default function PermissionGate({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();

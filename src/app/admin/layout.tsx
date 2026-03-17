@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
@@ -401,14 +401,19 @@ const AdminTopHeader = () => {
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin, isLoading } = useAdmin();
   const router = useRouter();
+  // Only redirect after the first complete check — never on initial mount flash
+  const hasCheckedRef = useRef(false);
 
   useEffect(() => {
-    if (!isLoading && !isAdmin) {
+    if (!isLoading) {
+      hasCheckedRef.current = true;
+    }
+    if (hasCheckedRef.current && !isLoading && !isAdmin) {
       router.replace('/admin/login');
     }
   }, [isLoading, isAdmin, router]);
 
-  if (isLoading) {
+  if (isLoading || !hasCheckedRef.current) {
     return <LoadingSpinner />;
   }
 
