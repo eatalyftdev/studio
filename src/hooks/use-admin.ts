@@ -75,19 +75,24 @@ export function useAdmin() {
 
     const checkAuthStatus = async () => {
       try {
-        const [adminSnap, accountantSnap, userSnap] = await Promise.all([
+        // allSettled so a permission-denied on one doc never blocks the others
+        const [adminResult, accountantResult, userResult] = await Promise.allSettled([
           getDoc(doc(firestore, 'admins', user.uid)),
           getDoc(doc(firestore, 'accountants', user.uid)),
           getDoc(doc(firestore, 'users', user.uid)),
         ]);
 
-        const userData = userSnap.exists() ? userSnap.data() : {};
-        const role = userData.role || '';
+        const adminSnap = adminResult.status === 'fulfilled' ? adminResult.value : null;
+        const accountantSnap = accountantResult.status === 'fulfilled' ? accountantResult.value : null;
+        const userSnap = userResult.status === 'fulfilled' ? userResult.value : null;
+
+        const userData = userSnap?.exists() ? userSnap.data() : {};
+        const role = userData?.role || '';
 
         const adminResolved =
-          adminSnap.exists() || role === 'admin' || user.uid === SUPER_ADMIN_UID;
+          (adminSnap?.exists() ?? false) || role === 'admin' || user.uid === SUPER_ADMIN_UID;
         const accountantResolved =
-          accountantSnap.exists() || role === 'accountant';
+          (accountantSnap?.exists() ?? false) || role === 'accountant';
 
         const hasAccess = adminResolved || accountantResolved;
         setIsAdmin(hasAccess);
@@ -101,12 +106,11 @@ export function useAdmin() {
           writeSessionCache(false);
         }
 
-        if (adminSnap.exists()) setAdminProfile(adminSnap.data());
-        else if (accountantSnap.exists()) setAdminProfile(accountantSnap.data());
+        if (adminSnap?.exists()) setAdminProfile(adminSnap.data());
+        else if (accountantSnap?.exists()) setAdminProfile(accountantSnap.data());
       } catch (error) {
         console.error('[AdminAuth] Error checking administrative status:', error);
-        // On Firestore error, preserve the last known confirmed state.
-        // If previously confirmed, keep admin access — don't log them out on a transient error.
+        // On unexpected error, preserve last known state — don't log out on transient failures
         if (!confirmedAdminRef.current) {
           setIsAdmin(false);
           setIsAccountant(false);
