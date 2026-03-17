@@ -347,3 +347,68 @@ export async function adminDeleteDocument(collection: string, id: string) {
     await db.collection(collection).doc(id).delete();
     return { success: true };
 }
+
+// ── Fleet Asset Management (nested path: fleet/{agencyId}/assets/{assetId}) ──
+
+export async function adminUpdateFleetAsset(agencyId: string, assetId: string, data: any) {
+    const db = getDb(); if (!db) return { success: false };
+    try {
+        await db.collection('fleet').doc(agencyId).collection('assets').doc(assetId).update({
+            ...data,
+            updatedAt: Timestamp.now(),
+            lastAdminAction: Timestamp.now(),
+        });
+        return { success: true };
+    } catch (err: any) {
+        return { success: false, error: err.message };
+    }
+}
+
+export async function adminApproveFleetAsset(agencyId: string, assetId: string) {
+    return adminUpdateFleetAsset(agencyId, assetId, { status: 'available', approvedAt: Timestamp.now() });
+}
+
+export async function adminRejectFleetAsset(agencyId: string, assetId: string, reason: string) {
+    return adminUpdateFleetAsset(agencyId, assetId, { status: 'rejected', rejectionReason: reason, rejectedAt: Timestamp.now() });
+}
+
+export async function adminDeleteFleetAsset(agencyId: string, assetId: string) {
+    const db = getDb(); if (!db) return { success: false };
+    try {
+        await db.collection('fleet').doc(agencyId).collection('assets').doc(assetId).delete();
+        return { success: true };
+    } catch (err: any) {
+        return { success: false, error: err.message };
+    }
+}
+
+// Fetch all fleet assets across all agencies with full agency enrichment
+export async function getAllFleetAssetsAction() {
+    const db = getDb(); if (!db) return { success: false, assets: [] };
+    try {
+        const snap = await db.collectionGroup('assets').orderBy('createdAt', 'desc').limit(500).get();
+        const agencyCache: Record<string, any> = {};
+        const assets: any[] = [];
+        for (const doc of snap.docs) {
+            const agencyId = doc.ref.parent.parent?.id || 'unknown';
+            if (!agencyCache[agencyId]) {
+                try {
+                    const agSnap = await db.collection('agencies').doc(agencyId).get();
+                    agencyCache[agencyId] = agSnap.exists ? agSnap.data() : { name: 'Unknown Agency' };
+                } catch {
+                    agencyCache[agencyId] = { name: 'Unknown Agency' };
+                }
+            }
+            assets.push({
+                id: doc.id,
+                agencyId,
+                agencyName: agencyCache[agencyId]?.name || 'Unknown Agency',
+                agencyLogo: agencyCache[agencyId]?.logoUrl || null,
+                ...doc.data(),
+            });
+        }
+        return { success: true, assets };
+    } catch (err: any) {
+        return { success: false, assets: [], error: err.message };
+    }
+}

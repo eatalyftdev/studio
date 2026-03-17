@@ -95,6 +95,7 @@ const EditAssetForm = ({ asset, onComplete, agencyId }: { asset: FleetAsset, onC
         const updates = {
             firstName: formData.get('model') as string,
             photoUrl: syncedUrl || asset.photoUrl || '',
+            agencyId,
             vehicleDetails: {
                 ...asset.vehicleDetails,
                 model: formData.get('model') as string,

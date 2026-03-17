@@ -1,266 +1,505 @@
-
 'use client';
 
 /**
- * @fileOverview High-Authority Fleet Audit Terminal.
- * Administrator-level oversight for all transport agency assets.
- * Synchronizes with the /fleet root collection via Admin SDK.
- * Utilizes collectionGroup('assets') for global searching.
+ * @fileOverview EataLyft Horizon — High-Authority Fleet Audit Terminal.
+ * Admin-level oversight for ALL transport agency fleet assets.
+ * Uses server-side getAllFleetAssetsAction to read fleet/{agencyId}/assets
+ * and adminApproveFleetAsset / adminRejectFleetAsset for correct nested writes.
  */
 
-import React, { useState, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collectionGroup, query, orderBy, doc, getDoc } from 'firebase/firestore';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
-import { DataTable } from '../users/data-table';
-import { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { 
-    Bus, 
-    ShieldCheck, 
-    CheckCircle2, 
-    XCircle, 
-    Activity, 
-    Clock, 
-    Building2,
-    Eye,
-    ChevronRight,
-    Search,
-    Filter,
-    ShieldAlert
+import { Input } from '@/components/ui/input';
+import {
+  Bus, ShieldCheck, CheckCircle2, XCircle, Activity, Clock,
+  Building2, Search, RefreshCw, Loader2, AlertTriangle,
+  Users, Calendar, Hash, ChevronRight, X
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { adminUpdateDocument, adminDeleteDocument } from '../../admin-actions';
+import {
+  adminApproveFleetAsset,
+  adminRejectFleetAsset,
+  adminUpdateFleetAsset,
+  getAllFleetAssetsAction,
+} from '../../admin-actions';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import Image from 'next/image';
+import { format } from 'date-fns';
 
 type FleetAsset = {
-    id: string;
-    firstName: string; // Model
-    agencyId: string;
-    photoUrl?: string;
-    status: string;
-    vehicleDetails: {
-        model: string;
-        licensePlate: string;
-        type: string;
-        seater: number;
-        year?: string;
-    };
-    createdAt: any;
+  id: string;
+  agencyId: string;
+  agencyName?: string;
+  photoUrl?: string;
+  status: string;
+  vehicleDetails: {
+    model: string;
+    licensePlate: string;
+    type: string;
+    seater: number;
+    year?: string;
+  };
+  createdAt?: any;
+  rejectionReason?: string;
 };
 
-const AgencyDisplay = ({ agencyId }: { agencyId: string }) => {
-    const firestore = useFirestore();
-    const [name, setName] = useState('...');
+const STATUS_CFG: Record<string, { color: string; icon: React.ElementType; label: string }> = {
+  available:            { color: 'bg-green-500/10 text-green-600 border-green-500/20',   icon: CheckCircle2,  label: 'Available' },
+  pending_verification: { color: 'bg-orange-500/10 text-orange-500 border-orange-500/20', icon: Clock,         label: 'Pending Review' },
+  maintenance:          { color: 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20', icon: AlertTriangle, label: 'Maintenance' },
+  occupied:             { color: 'bg-blue-500/10 text-blue-600 border-blue-500/20',       icon: Activity,      label: 'In Service' },
+  rejected:             { color: 'bg-red-500/10 text-red-600 border-red-500/20',          icon: XCircle,       label: 'Rejected' },
+};
 
-    React.useEffect(() => {
-        if (!firestore || !agencyId) return;
-        getDoc(doc(firestore, 'agencies', agencyId)).then(snap => {
-            if (snap.exists()) setName(snap.data().name);
-            else setName('Unknown Hub');
-        });
-    }, [firestore, agencyId]);
+const getStatusCfg = (s: string) =>
+  STATUS_CFG[s] ?? { color: 'bg-secondary text-muted-foreground border-border/50', icon: Clock, label: s };
 
-    return (
-        <div className="flex items-center gap-2">
-            <Building2 size={12} className="text-primary opacity-40" />
-            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground truncate max-w-[120px]">{name}</span>
-        </div>
-    );
+const safeDate = (val: any): Date | null => {
+  if (!val) return null;
+  if (typeof val.toDate === 'function') return val.toDate();
+  if (val._seconds) return new Date(val._seconds * 1000);
+  try { return new Date(val); } catch { return null; }
 };
 
 export default function AdminFleetAuditPage() {
-    const firestore = useFirestore();
-    const { toast } = useToast();
-    const [selectedAsset, setSelectedAsset] = useState<FleetAsset | null>(null);
-    const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const { toast } = useToast();
+  const [assets, setAssets]               = useState<FleetAsset[]>([]);
+  const [isLoading, setIsLoading]         = useState(true);
+  const [selectedAsset, setSelectedAsset] = useState<FleetAsset | null>(null);
+  const [isDialogOpen, setIsDialogOpen]   = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery]     = useState('');
+  const [filterStatus, setFilterStatus]   = useState('all');
+  const [rejectReason, setRejectReason]   = useState('');
+  const [showRejectInput, setShowRejectInput] = useState(false);
 
-    // Fetch all assets across all agencies via CollectionGroup
-    const fleetQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collectionGroup(firestore, 'assets'), orderBy('createdAt', 'desc'));
-    }, [firestore]);
+  const loadAssets = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const result = await getAllFleetAssetsAction();
+      if (result.success) {
+        setAssets(result.assets as FleetAsset[]);
+      } else {
+        toast({ variant: 'destructive', title: 'Sync Failed', description: (result as any).error || 'Could not load fleet assets.' });
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Network Error', description: err.message });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
 
-    const { data: assets, isLoading } = useCollection<FleetAsset>(fleetQuery);
+  useEffect(() => { loadAssets(); }, [loadAssets]);
 
-    const handleAction = async (asset: FleetAsset, status: string) => {
-        if (!firestore) return;
-        try {
-            // Path structure: fleet/{agencyId}/assets/{assetId}
-            const assetRefPath = `fleet/${asset.agencyId}/assets/${asset.id}`;
-            await adminUpdateDocument(assetRefPath.split('/')[0], asset.id, { status, updatedAt: new Date() });
-            toast({ title: "Node Protocol Updated", description: `Asset set to ${status.toUpperCase()}.` });
-            setIsAuditOpen(false);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Sync failure", description: error.message });
-        }
-    };
+  const filtered = useMemo(() => {
+    let list = assets;
+    if (filterStatus !== 'all') list = list.filter(a => a.status === filterStatus);
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(a =>
+        a.vehicleDetails?.model?.toLowerCase().includes(q) ||
+        a.vehicleDetails?.licensePlate?.toLowerCase().includes(q) ||
+        (a.agencyName || '').toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [assets, filterStatus, searchQuery]);
 
-    const columns: ColumnDef<FleetAsset>[] = [
-        {
-            accessorKey: 'photoUrl',
-            header: 'Visual Node',
-            cell: ({ row }) => (
-                <div className="size-12 rounded-xl bg-secondary overflow-hidden border border-border/50 relative shadow-inner">
-                    {row.original.photoUrl ? (
-                        <Image src={row.original.photoUrl} alt="" fill className="object-cover" sizes="48px" unoptimized />
-                    ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted-foreground opacity-20"><Bus size={20} /></div>
-                    )}
-                </div>
-            )
-        },
-        {
-            accessorKey: 'vehicleDetails.licensePlate',
-            header: 'Plate ID',
-            cell: ({ row }) => (
-                <span className="font-mono text-[10px] font-black uppercase text-primary tracking-widest">
-                    {row.original.vehicleDetails.licensePlate}
-                </span>
-            )
-        },
-        {
-            accessorKey: 'vehicleDetails.model',
-            header: 'Model manifest',
-            cell: ({ row }) => (
-                <div className="flex flex-col">
-                    <span className="font-black text-sm uppercase tracking-tighter text-foreground">{row.original.vehicleDetails.model}</span>
-                    <AgencyDisplay agencyId={row.original.agencyId} />
-                </div>
-            )
-        },
-        {
-            accessorKey: 'status',
-            header: 'Audit State',
-            cell: ({ row }) => {
-                const s = row.original.status || 'pending_verification';
-                const colors: Record<string, string> = {
-                    available: 'bg-green-500/10 text-green-500 border-green-500/20',
-                    pending_verification: 'bg-orange-500/10 text-orange-500 border-orange-500/20',
-                    maintenance: 'bg-destructive/10 text-destructive border-destructive/20',
-                    occupied: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-                };
-                return (
-                    <Badge variant="outline" className={cn("capitalize h-5 text-[8px] font-black px-2 tracking-widest", colors[s])}>
-                        {s.replace('_', ' ')}
-                    </Badge>
-                );
-            }
-        },
-        {
-            id: 'actions',
-            cell: ({ row }) => (
-                <div className="flex justify-end">
-                    <Button variant="ghost" size="icon" className="rounded-xl hover:bg-secondary" onClick={() => { setSelectedAsset(row.original); setIsAuditOpen(true); }}>
-                        <ChevronRight size={18} />
-                    </Button>
-                </div>
-            )
-        }
-    ];
+  const counts = useMemo(() => ({
+    total:    assets.length,
+    pending:  assets.filter(a => a.status === 'pending_verification').length,
+    approved: assets.filter(a => a.status === 'available').length,
+    rejected: assets.filter(a => a.status === 'rejected').length,
+  }), [assets]);
 
-    const filteredAssets = assets?.filter(a => a.id !== '_init') || [];
+  const updateLocalAsset = (id: string, patch: Partial<FleetAsset>) =>
+    setAssets(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a));
 
-    return (
-        <div className="w-full space-y-10 animate-in fade-in duration-1000">
-            <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-                <div className="flex items-center gap-4">
-                    <div className="size-14 rounded-[1.5rem] bg-primary/10 flex items-center justify-center text-primary shadow-xl border border-primary/10">
-                        <Bus size={28} />
-                    </div>
-                    <div>
-                        <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground">Fleet Audit</h2>
-                        <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">Global Transport Registry Oversight</p>
-                    </div>
-                </div>
-                <Badge variant="outline" className="h-12 px-5 rounded-2xl font-black text-[9px] uppercase tracking-[0.3em] bg-background border-primary/20 text-primary">
-                    <ShieldCheck size={14} className="mr-2 animate-pulse" /> ADMIN SDK ACTIVE
-                </Badge>
-            </header>
+  const handleApprove = async (asset: FleetAsset) => {
+    if (!asset.agencyId || asset.agencyId === 'unknown') {
+      toast({ variant: 'destructive', title: 'Cannot Approve', description: 'Agency ID is missing from this asset record. Ask the agency to re-save their fleet manifest.' });
+      return;
+    }
+    setActionLoading('approve');
+    try {
+      const res = await adminApproveFleetAsset(asset.agencyId, asset.id);
+      if (res.success) {
+        toast({ title: '✓ Asset Approved', description: `${asset.vehicleDetails?.model} is now active in the fleet.` });
+        updateLocalAsset(asset.id, { status: 'available' });
+        setIsDialogOpen(false);
+      } else {
+        throw new Error((res as any).error || 'Update failed');
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Approval Failed', description: err.message });
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
-            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
-                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 px-8 flex flex-row items-center justify-between">
-                    <div>
-                        <CardTitle className="text-xl font-black uppercase tracking-tight">Vehicle Registry</CardTitle>
-                        <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Audit across all synchronized agencies</CardDescription>
-                    </div>
-                    <div className="size-10 rounded-xl bg-background flex items-center justify-center border border-border/50 shadow-inner">
-                        <Activity className="size-5 text-primary animate-pulse" />
-                    </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                    {isLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
-                        <div className="overflow-x-auto no-scrollbar">
-                            <DataTable columns={columns} data={filteredAssets} filterColumn="vehicleDetails_licensePlate" />
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+  const handleReject = async (asset: FleetAsset) => {
+    if (!showRejectInput) { setShowRejectInput(true); return; }
+    if (!rejectReason.trim()) {
+      toast({ variant: 'destructive', title: 'Reason Required', description: 'Please enter a rejection reason before confirming.' });
+      return;
+    }
+    if (!asset.agencyId || asset.agencyId === 'unknown') {
+      toast({ variant: 'destructive', title: 'Cannot Reject', description: 'Agency ID is missing from this asset.' });
+      return;
+    }
+    setActionLoading('reject');
+    try {
+      const res = await adminRejectFleetAsset(asset.agencyId, asset.id, rejectReason);
+      if (res.success) {
+        toast({ title: 'Asset Rejected', description: 'Agency will be notified.' });
+        updateLocalAsset(asset.id, { status: 'rejected', rejectionReason: rejectReason });
+        setIsDialogOpen(false);
+        setRejectReason('');
+        setShowRejectInput(false);
+      } else {
+        throw new Error((res as any).error || 'Update failed');
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Rejection Failed', description: err.message });
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
-            <Dialog open={isAuditOpen} onOpenChange={setIsAuditOpen}>
-                <DialogContent className="max-w-2xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
-                    <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
-                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
-                            <ShieldAlert className="text-primary size-6 animate-pulse" /> Asset Audit manifest
-                        </DialogTitle>
-                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Verify technical parameters before grid activation.</DialogDescription>
-                    </DialogHeader>
-                    
-                    <div className="p-8 space-y-10">
-                        {selectedAsset && (
-                            <>
-                                <div className="aspect-video relative rounded-[2rem] overflow-hidden border border-border/50 shadow-inner group">
-                                    <Image src={selectedAsset.photoUrl || "https://picsum.photos/seed/bus/800/450"} alt="" fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
-                                    <div className="absolute bottom-6 left-6 right-6">
-                                        <Badge className="bg-background/90 backdrop-blur-md text-foreground border-none font-black text-[10px] uppercase tracking-widest px-4 h-8 shadow-2xl">
-                                            PLATE: {selectedAsset.vehicleDetails.licensePlate}
-                                        </Badge>
-                                    </div>
-                                </div>
+  const handleMarkMaintenance = async (asset: FleetAsset) => {
+    if (!asset.agencyId || asset.agencyId === 'unknown') return;
+    setActionLoading('maint');
+    try {
+      const res = await adminUpdateFleetAsset(asset.agencyId, asset.id, { status: 'maintenance' });
+      if (res.success) {
+        toast({ title: 'Status Updated', description: 'Asset marked as under maintenance.' });
+        updateLocalAsset(asset.id, { status: 'maintenance' });
+        setIsDialogOpen(false);
+      } else {
+        throw new Error((res as any).error || 'Update failed');
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: err.message });
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                                    <div className="flex flex-col gap-1">
-                                        <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest">Model node</span>
-                                        <p className="text-sm font-black uppercase truncate">{selectedAsset.vehicleDetails.model}</p>
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest">Capacity</span>
-                                        <p className="text-sm font-black uppercase">{selectedAsset.vehicleDetails.seater} Seats</p>
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest">Vector Year</span>
-                                        <p className="text-sm font-black uppercase">{selectedAsset.vehicleDetails.year || 'N/A'}</p>
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest">Audit State</span>
-                                        <Badge variant="outline" className="w-fit h-5 text-[8px] font-black uppercase">{selectedAsset.status}</Badge>
-                                    </div>
-                                </div>
+  const openAsset = (asset: FleetAsset) => {
+    setSelectedAsset(asset);
+    setIsDialogOpen(true);
+    setShowRejectInput(false);
+    setRejectReason('');
+  };
 
-                                <div className="flex gap-4">
-                                    <Button 
-                                        variant="outline" 
-                                        className="flex-1 h-16 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white transition-all shadow-sm"
-                                        onClick={() => handleAction(selectedAsset, 'maintenance')}
-                                    >
-                                        Mark Inactive
-                                    </Button>
-                                    <Button 
-                                        className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20 gap-3 transition-all active:scale-[0.98]"
-                                        onClick={() => handleAction(selectedAsset, 'available')}
-                                    >
-                                        <CheckCircle2 size={18} /> Synchronize Authorization
-                                    </Button>
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </DialogContent>
-            </Dialog>
+  if (isLoading) return <LoadingSpinner />;
+
+  return (
+    <div className="flex flex-col h-full bg-background animate-in fade-in duration-700">
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-card border-b border-border/50 px-8 py-4 flex items-center justify-between shrink-0 gap-4">
+        <div className="flex items-center gap-4">
+          <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-lg border border-primary/5">
+            <Bus size={24} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black uppercase tracking-tighter leading-none">Fleet Audit Terminal</h1>
+            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-1 opacity-60">
+              {counts.total} vehicles · {counts.pending} awaiting review
+            </p>
+          </div>
         </div>
-    );
+        <div className="flex items-center gap-3">
+          <div className="relative group w-64 hidden md:block">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Input
+              className="h-11 pl-11 rounded-2xl bg-secondary/50 border-none text-[10px] font-black uppercase tracking-widest"
+              placeholder="Model, plate, or agency..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <Button onClick={loadAssets} variant="ghost" size="icon" className="size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
+            <RefreshCw size={18} />
+          </Button>
+        </div>
+      </header>
+
+      {/* KPI + filter bar */}
+      <div className="border-b border-border/50 bg-card px-8 py-3 flex items-center gap-6 overflow-x-auto no-scrollbar">
+        {[
+          { label: 'Total',   value: counts.total,    color: 'text-foreground' },
+          { label: 'Pending', value: counts.pending,  color: 'text-orange-500' },
+          { label: 'Active',  value: counts.approved, color: 'text-green-600' },
+          { label: 'Rejected',value: counts.rejected, color: 'text-destructive' },
+        ].map(({ label, value, color }, i) => (
+          <React.Fragment key={label}>
+            <div>
+              <p className={cn('text-2xl font-black tracking-tighter leading-none', color)}>{value}</p>
+              <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground opacity-60">{label}</p>
+            </div>
+            {i < 3 && <div className="w-px h-8 bg-border/50" />}
+          </React.Fragment>
+        ))}
+        <div className="ml-auto flex items-center gap-2 shrink-0 flex-wrap">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'pending_verification', label: 'Pending' },
+            { id: 'available', label: 'Active' },
+            { id: 'maintenance', label: 'Maintenance' },
+            { id: 'rejected', label: 'Rejected' },
+          ].map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => setFilterStatus(id)}
+              className={cn(
+                'px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all',
+                filterStatus === id ? 'bg-primary text-white' : 'bg-secondary text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <main className="flex-1 overflow-y-auto p-8">
+        {counts.pending > 0 && filterStatus === 'all' && (
+          <div className="mb-6 p-4 rounded-2xl bg-orange-500/10 border border-orange-500/20 flex items-center gap-4">
+            <div className="size-10 rounded-xl bg-orange-500/20 flex items-center justify-center shrink-0">
+              <Clock size={20} className="text-orange-500" />
+            </div>
+            <div className="flex-1">
+              <p className="font-black text-sm uppercase tracking-tighter text-orange-600">
+                {counts.pending} Fleet Asset{counts.pending !== 1 ? 's' : ''} Awaiting Admin Review
+              </p>
+              <p className="text-[10px] font-bold text-muted-foreground mt-0.5">
+                Agencies have submitted vehicles pending your verification and approval.
+              </p>
+            </div>
+            <button onClick={() => setFilterStatus('pending_verification')} className="text-[10px] font-black uppercase tracking-widest text-orange-500 hover:underline shrink-0">
+              Show Pending →
+            </button>
+          </div>
+        )}
+
+        {filtered.length === 0 ? (
+          <div className="py-40 text-center opacity-20 grayscale flex flex-col items-center gap-6">
+            <Bus size={64} />
+            <h3 className="text-xl font-black uppercase tracking-[0.4em]">
+              {filterStatus !== 'all' ? `No ${filterStatus.replace('_', ' ')} assets` : 'No fleet assets registered yet'}
+            </h3>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            {filtered.map(asset => {
+              const cfg = getStatusCfg(asset.status);
+              const StatusIcon = cfg.icon;
+              const isPending = asset.status === 'pending_verification';
+              const createdDate = safeDate(asset.createdAt);
+
+              return (
+                <div
+                  key={`${asset.agencyId}-${asset.id}`}
+                  onClick={() => openAsset(asset)}
+                  className={cn(
+                    'group relative flex flex-col gap-5 p-6 rounded-[2.5rem] bg-card border hover:border-primary/30 transition-all duration-500 shadow-sm hover:shadow-xl cursor-pointer active:scale-[0.98] overflow-hidden',
+                    isPending ? 'border-orange-500/30' : 'border-border/50'
+                  )}
+                >
+                  {isPending && <div className="absolute top-0 left-0 w-full h-1 bg-orange-500 opacity-60" />}
+
+                  <div className="aspect-video rounded-2xl overflow-hidden bg-secondary border border-border/50 relative">
+                    {asset.photoUrl ? (
+                      <Image src={asset.photoUrl} alt={asset.vehicleDetails?.model || ''} fill className="object-cover" />
+                    ) : (
+                      <div className="flex items-center justify-center h-full">
+                        <Bus size={40} className="text-muted-foreground opacity-20" />
+                      </div>
+                    )}
+                    <div className="absolute top-2 right-2">
+                      <Badge variant="outline" className={cn('text-[8px] font-black uppercase border px-2 h-5', cfg.color)}>
+                        <StatusIcon size={8} className="mr-1" />{cfg.label}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-black text-base uppercase tracking-tighter leading-none text-foreground truncate">
+                          {asset.vehicleDetails?.model || 'Unknown Model'}
+                        </h3>
+                        <p className="font-mono text-[10px] font-black text-primary mt-1 tracking-widest">
+                          {asset.vehicleDetails?.licensePlate || '—'}
+                        </p>
+                      </div>
+                      <ChevronRight size={16} className="opacity-20 group-hover:opacity-60 shrink-0 mt-1 transition-opacity" />
+                    </div>
+
+                    <div className="flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                      <Building2 size={10} />
+                      <span className="truncate">{asset.agencyName || 'Unknown Agency'}</span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-50 flex items-center gap-1">
+                        <Users size={9} /> {asset.vehicleDetails?.seater || '?'}
+                      </span>
+                      {asset.vehicleDetails?.year && (
+                        <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-50 flex items-center gap-1">
+                          <Calendar size={9} /> {asset.vehicleDetails.year}
+                        </span>
+                      )}
+                      {createdDate && (
+                        <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-50 flex items-center gap-1">
+                          <Hash size={9} /> {format(createdDate, 'MMM d')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      {/* Asset Audit Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={open => {
+        setIsDialogOpen(open);
+        if (!open) { setShowRejectInput(false); setRejectReason(''); }
+      }}>
+        <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Fleet Asset Audit</DialogTitle>
+            <DialogDescription>Review and manage this fleet vehicle</DialogDescription>
+          </DialogHeader>
+          {selectedAsset && (
+            <div>
+              {/* Hero */}
+              <div className="relative h-52 bg-secondary overflow-hidden">
+                {selectedAsset.photoUrl ? (
+                  <Image src={selectedAsset.photoUrl} alt="" fill className="object-cover opacity-90" />
+                ) : (
+                  <div className="flex items-center justify-center h-full"><Bus size={64} className="text-muted-foreground opacity-20" /></div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                <div className="absolute bottom-4 left-6 right-14">
+                  <Badge variant="outline" className={cn('text-[8px] font-black uppercase border px-2 h-5 mb-2', getStatusCfg(selectedAsset.status).color)}>
+                    {getStatusCfg(selectedAsset.status).label}
+                  </Badge>
+                  <h2 className="text-white text-2xl font-black uppercase tracking-tighter leading-none">
+                    {selectedAsset.vehicleDetails?.model}
+                  </h2>
+                  <p className="text-white/60 font-mono text-xs tracking-widest mt-1">{selectedAsset.vehicleDetails?.licensePlate}</p>
+                </div>
+                <button onClick={() => setIsDialogOpen(false)} className="absolute top-4 right-4 size-8 rounded-full bg-black/50 flex items-center justify-center text-white hover:bg-black/70">
+                  <X size={14} />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-4">
+                {/* Agency */}
+                <div className="flex items-center gap-4 p-4 rounded-2xl bg-secondary/30 border border-border/50">
+                  <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                    <Building2 size={20} className="text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Agency</p>
+                    <p className="font-black text-sm uppercase tracking-tighter truncate">{selectedAsset.agencyName || 'Unknown Agency'}</p>
+                    <p className="text-[9px] font-mono text-muted-foreground opacity-60 truncate">{selectedAsset.agencyId}</p>
+                  </div>
+                  {(!selectedAsset.agencyId || selectedAsset.agencyId === 'unknown') && (
+                    <div className="ml-auto flex items-center gap-2 px-3 py-2 rounded-xl bg-yellow-500/10 border border-yellow-500/20">
+                      <AlertTriangle size={14} className="text-yellow-500" />
+                      <span className="text-[9px] font-black uppercase tracking-widest text-yellow-600">Missing ID</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Specs */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {[
+                    { label: 'Model',    value: selectedAsset.vehicleDetails?.model },
+                    { label: 'Capacity', value: `${selectedAsset.vehicleDetails?.seater} seats` },
+                    { label: 'Year',     value: selectedAsset.vehicleDetails?.year || 'N/A' },
+                    { label: 'Type',     value: selectedAsset.vehicleDetails?.type || 'Bus' },
+                  ].map(({ label, value }) => (
+                    <div key={label} className="p-3 rounded-xl bg-secondary/30 border border-border/50">
+                      <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest mb-1">{label}</p>
+                      <p className="text-sm font-black uppercase tracking-tight truncate">{value}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Existing rejection reason */}
+                {selectedAsset.status === 'rejected' && selectedAsset.rejectionReason && (
+                  <div className="p-4 rounded-2xl bg-destructive/5 border border-destructive/20">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-destructive mb-1">Rejection Reason on File</p>
+                    <p className="text-sm font-medium">{selectedAsset.rejectionReason}</p>
+                  </div>
+                )}
+
+                {/* Reject reason input */}
+                {showRejectInput && (
+                  <div className="p-4 rounded-2xl bg-destructive/5 border border-destructive/20 space-y-3 animate-in slide-in-from-top-2">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-destructive">Enter Rejection Reason</p>
+                    <Input
+                      value={rejectReason}
+                      onChange={e => setRejectReason(e.target.value)}
+                      placeholder="e.g. Missing vehicle registration, Poor condition..."
+                      className="h-11 rounded-xl bg-background border-destructive/20 font-medium"
+                    />
+                  </div>
+                )}
+
+                {/* Maintenance note for agencyId missing */}
+                {(!selectedAsset.agencyId || selectedAsset.agencyId === 'unknown') && (
+                  <div className="p-4 rounded-2xl bg-yellow-500/5 border border-yellow-500/20">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-yellow-600 mb-1">⚠ Agency ID Missing</p>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      This asset was saved before the agencyId field was tracked. Ask the agency to open their Fleet Manager and save any update — this will automatically add the agencyId field, enabling approval.
+                    </p>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex gap-3 pt-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => handleReject(selectedAsset)}
+                    disabled={!!actionLoading}
+                    className="flex-1 h-14 rounded-2xl border-destructive/30 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white transition-all"
+                  >
+                    {actionLoading === 'reject' ? <Loader2 className="size-4 animate-spin mr-2" /> : <XCircle size={16} className="mr-2" />}
+                    {showRejectInput ? 'Confirm Reject' : 'Reject'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => handleMarkMaintenance(selectedAsset)}
+                    disabled={!!actionLoading}
+                    className="h-14 rounded-2xl font-black uppercase tracking-widest text-[10px] transition-all px-5"
+                  >
+                    {actionLoading === 'maint' ? <Loader2 className="size-4 animate-spin" /> : <AlertTriangle size={16} />}
+                  </Button>
+                  <Button
+                    onClick={() => handleApprove(selectedAsset)}
+                    disabled={!!actionLoading}
+                    className="flex-[2] h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl gap-2 transition-all active:scale-[0.98]"
+                  >
+                    {actionLoading === 'approve' ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 size={16} />}
+                    {selectedAsset.status === 'available' ? 'Re-Activate' : 'Approve & Activate'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }
