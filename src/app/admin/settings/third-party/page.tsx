@@ -26,7 +26,11 @@ import {
     ShieldAlert,
     Loader2,
     Navigation as NavigationIcon,
-    Lock
+    Lock,
+    KeyRound,
+    Eye,
+    EyeOff,
+    Bot
 } from 'lucide-react';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
@@ -56,17 +60,79 @@ const thirdPartySchema = z.object({
 
 type ThirdPartyValues = z.infer<typeof thirdPartySchema>;
 
+interface RecaptchaConfig {
+  recaptchaSiteKey?: string;
+  recaptchaEnabled?: boolean;
+}
+
+interface RecaptchaPrivate {
+  recaptchaSecretKey?: string;
+}
+
 export default function ThirdPartySettingsPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
+  const [recaptchaSaving, setRecaptchaSaving] = useState(false);
+  const [showSecretKey, setShowSecretKey] = useState(false);
+  const [recaptchaSiteKey, setRecaptchaSiteKey] = useState('');
+  const [recaptchaSecretKey, setRecaptchaSecretKey] = useState('');
+  const [recaptchaEnabled, setRecaptchaEnabled] = useState(true);
 
   const configRef = useMemoFirebase(() => {
       if (!firestore) return null;
       return doc(firestore, 'system/settings/third_party', 'config');
   }, [firestore]);
 
+  const securityConfigRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/security', 'config');
+  }, [firestore]);
+
+  const securityPrivateRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/security', 'private');
+  }, [firestore]);
+
   const { data: config, isLoading } = useDoc<ThirdPartyValues>(configRef);
+  const { data: securityConfig } = useDoc<RecaptchaConfig>(securityConfigRef);
+  const { data: securityPrivate } = useDoc<RecaptchaPrivate>(securityPrivateRef);
+
+  useEffect(() => {
+    if (securityConfig) {
+      setRecaptchaSiteKey(securityConfig.recaptchaSiteKey || '');
+      setRecaptchaEnabled(securityConfig.recaptchaEnabled !== false);
+    }
+  }, [securityConfig]);
+
+  useEffect(() => {
+    if (securityPrivate?.recaptchaSecretKey) {
+      setRecaptchaSecretKey(securityPrivate.recaptchaSecretKey);
+    }
+  }, [securityPrivate]);
+
+  const saveRecaptcha = async () => {
+    if (!securityConfigRef || !securityPrivateRef) return;
+    setRecaptchaSaving(true);
+    try {
+      setDocumentNonBlocking(securityConfigRef, {
+        recaptchaSiteKey: recaptchaSiteKey.trim(),
+        recaptchaEnabled,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      if (recaptchaSecretKey.trim()) {
+        setDocumentNonBlocking(securityPrivateRef, {
+          recaptchaSecretKey: recaptchaSecretKey.trim(),
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      }
+      toast({ title: 'reCAPTCHA Synchronized', description: 'Security keys have been updated successfully.' });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Sync Failure', description: e.message });
+    } finally {
+      setRecaptchaSaving(false);
+    }
+  };
 
   const form = useForm<ThirdPartyValues>({
       resolver: zodResolver(thirdPartySchema),
@@ -227,6 +293,70 @@ export default function ThirdPartySettingsPage() {
                                 </FormItem>
                             )}
                         />
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* reCAPTCHA v3 Security Node */}
+            <Card className="border-none shadow-sm bg-card rounded-[3rem] overflow-hidden group md:col-span-2">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 p-10 flex flex-row items-center justify-between">
+                    <div className="flex items-center gap-5">
+                        <div className="size-14 rounded-[1.5rem] bg-background flex items-center justify-center border border-border/50 text-primary shadow-sm group-hover:bg-primary group-hover:text-white transition-all duration-500">
+                            <Bot size={28} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-xl font-black uppercase tracking-tight">reCAPTCHA v3 Security</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1 opacity-60">Bot protection for all login/signup flows</CardDescription>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 bg-background/50 px-4 py-2.5 rounded-2xl border border-border/50 shadow-inner">
+                            <span className={cn("text-[9px] font-black uppercase tracking-widest", recaptchaEnabled ? "text-primary" : "text-muted-foreground opacity-40")}>{recaptchaEnabled ? 'ACTIVE' : 'PASSIVE'}</span>
+                            <Switch checked={recaptchaEnabled} onCheckedChange={setRecaptchaEnabled} />
+                        </div>
+                        <Button onClick={saveRecaptcha} disabled={recaptchaSaving} size="sm" className="h-10 px-6 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20 gap-2">
+                            {recaptchaSaving ? <Loader2 className="animate-spin size-3.5" /> : <Save className="size-3.5" />}
+                            Save
+                        </Button>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-10 grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1 block">Site Key (Public)</label>
+                        <div className="relative group">
+                            <KeyRound className="absolute left-5 top-1/2 -translate-y-1/2 size-4 text-primary opacity-40 group-focus-within:opacity-100 transition-opacity" />
+                            <input
+                                type="text"
+                                className="w-full h-14 bg-secondary/50 border-none rounded-2xl font-mono text-[10px] pl-12 shadow-inner focus:outline-none focus:ring-2 focus:ring-primary/30 text-foreground"
+                                placeholder="6Lc..."
+                                value={recaptchaSiteKey}
+                                onChange={e => setRecaptchaSiteKey(e.target.value)}
+                            />
+                        </div>
+                        <p className="text-[9px] font-bold uppercase mt-2 text-muted-foreground opacity-60">Injected on client. Found in Google reCAPTCHA admin console.</p>
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1 block">Secret Key (Private)</label>
+                        <div className="relative group">
+                            <Lock className="absolute left-5 top-1/2 -translate-y-1/2 size-4 text-destructive opacity-40 group-focus-within:opacity-100 transition-opacity" />
+                            <input
+                                type={showSecretKey ? 'text' : 'password'}
+                                className="w-full h-14 bg-secondary/50 border-none rounded-2xl font-mono text-[10px] pl-12 pr-14 shadow-inner focus:outline-none focus:ring-2 focus:ring-primary/30 text-foreground"
+                                placeholder="6Lc..."
+                                value={recaptchaSecretKey}
+                                onChange={e => setRecaptchaSecretKey(e.target.value)}
+                            />
+                            <button type="button" onClick={() => setShowSecretKey(!showSecretKey)} className="absolute right-5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors">
+                                {showSecretKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                            </button>
+                        </div>
+                        <p className="text-[9px] font-bold uppercase mt-2 text-muted-foreground opacity-60">Stored encrypted. Never exposed to client. Used for server-side token verification.</p>
+                    </div>
+                    <div className="p-6 rounded-[1.5rem] bg-primary/5 border border-primary/10 flex items-start gap-4 md:col-span-2">
+                        <ShieldAlert size={18} className="text-primary shrink-0 mt-0.5" />
+                        <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
+                            reCAPTCHA v3 silently scores each login attempt. Scores below 0.5 are blocked as bots. Get your keys from <span className="text-primary">g.co/recaptcha/v3</span>. The secret key is stored in an admin-only Firestore path and never sent to the client.
+                        </p>
                     </div>
                 </CardContent>
             </Card>

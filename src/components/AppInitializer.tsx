@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useAuth } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import MaintenancePage from '@/app/maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -11,6 +12,61 @@ import { useNotifications } from '@/hooks/use-notifications';
 import { useFCM } from '@/hooks/use-fcm';
 import PWAInstallBanner from '@/components/PWAInstallBanner';
 import SplashScreen from '@/components/SplashScreen';
+
+/**
+ * Maps URL prefixes to the required role(s).
+ * If a user on a protected prefix doesn't have the right role, they are signed out.
+ */
+const ROLE_ROUTE_MAP: Record<string, string[]> = {
+  '/driver/': ['driver'],
+  '/vendor/': ['vendor'],
+  '/agent/': ['agent'],
+  '/dispatch/': ['dispatch'],
+  '/handyman/': ['handyman'],
+  '/nanny/': ['nanny'],
+  '/hotel/': ['hotel_manager'],
+  '/agency/': ['agency_manager', 'sub_agent'],
+  '/influencer/': ['influencer'],
+  '/admin/': ['admin'],
+};
+
+function RoleGuard() {
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (isUserLoading || !user || !firestore) return;
+
+    const requiredRoles = Object.entries(ROLE_ROUTE_MAP).find(([prefix]) =>
+      pathname.startsWith(prefix)
+    )?.[1];
+
+    if (!requiredRoles) return;
+
+    const verify = async () => {
+      try {
+        const snap = await getDoc(doc(firestore, 'users', user.uid));
+        if (!snap.exists()) {
+          if (auth) await auth.signOut();
+          router.replace('/');
+          return;
+        }
+        const role = snap.data().role || 'user';
+        if (!requiredRoles.includes(role)) {
+          if (auth) await auth.signOut();
+          router.replace('/');
+        }
+      } catch { /* silently skip on network errors */ }
+    };
+
+    verify();
+  }, [user, isUserLoading, firestore, pathname, auth, router]);
+
+  return null;
+}
 
 /**
  * @fileOverview Role-Based Redirection Node.
@@ -152,6 +208,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     <>
       <SplashScreen />
       <PwaRedirect />
+      <RoleGuard />
       {children}
       <PWAInstallBanner />
     </>

@@ -15,7 +15,8 @@ import { useAdmin } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
 import { doc, getDoc } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
-import { Mail, Lock, ArrowRight } from 'lucide-react';
+import { Mail, Lock, ArrowRight, ShieldAlert, Clock } from 'lucide-react';
+import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -33,6 +34,15 @@ export default function AdminLoginPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [emailForLock, setEmailForLock] = useState('');
+  const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
+    identifier: emailForLock,
+    onLockout: async () => {
+      if (auth) await auth.signOut();
+      toast({ variant: 'destructive', title: 'Account Locked', description: 'Too many failed attempts. Please wait 15 minutes.' });
+      setTimeout(() => router.replace('/'), 2000);
+    },
+  });
   
   const { user, isUserLoading } = useUser();
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
@@ -71,21 +81,34 @@ export default function AdminLoginPage() {
   }
 
   const onSubmit = async (data: UserFormValue) => {
+    const email = data.email.toLowerCase().trim();
+    setEmailForLock(email);
+    if (isLocked) {
+      toast({ variant: 'destructive', title: 'Account Locked', description: `Try again in ${countdown}.` });
+      return;
+    }
+    const captchaOk = await verifyRecaptcha('admin_login');
+    if (!captchaOk) {
+      toast({ variant: 'destructive', title: 'Security Check Failed', description: 'Bot detection triggered.' });
+      return;
+    }
     setLoading(true);
     if (!auth) {
         toast({ variant: 'destructive', title: 'Auth Error', description: 'Auth not initialized.' });
         setLoading(false);
         return;
     }
-
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+      const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
+      recordSuccess(email);
       await handleAdminLogin(userCredential.user);
     } catch (error: any) {
-       toast({
-          variant: 'destructive',
-          title: 'Login Failed',
-          description: error.message,
+      const result = handleLoginFailure(email);
+      if (result.locked) return;
+      toast({
+        variant: 'destructive',
+        title: 'Login Failed',
+        description: result.attemptsLeft > 0 ? `${error.message} — ${result.attemptsLeft} attempt${result.attemptsLeft !== 1 ? 's' : ''} remaining.` : error.message,
       });
     } finally {
       setLoading(false);
@@ -98,6 +121,15 @@ export default function AdminLoginPage() {
 
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+      {isLocked && (
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive">
+          <ShieldAlert className="size-5 shrink-0" />
+          <div>
+            <p className="text-xs font-black uppercase tracking-widest">Account Temporarily Locked</p>
+            <p className="text-xs mt-0.5 font-medium opacity-80 flex items-center gap-1"><Clock className="size-3" /> Try again in {countdown}</p>
+          </div>
+        </div>
+      )}
         <FormField
           control={form.control}
           name="email"
