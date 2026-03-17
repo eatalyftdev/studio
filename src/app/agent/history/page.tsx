@@ -73,12 +73,18 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
 );
 
 const MissionHistoryCard = ({ job }: { job: CompletedJob }) => {
+    const router = useRouter();
     const isFood = job.orderType === 'food';
     const dateVal = job.createdAt?.toDate ? job.createdAt.toDate() : (job.orderDate?.toDate ? job.orderDate.toDate() : new Date());
     const yieldAmount = job.agentYield || Math.floor((job.price || job.totalAmount || 0) * 0.8);
 
+    const handleClick = () => {
+        const detailType = isFood ? 'food' : 'parcel';
+        router.push(`/history/${detailType}/${job.id}`);
+    };
+
     return (
-        <div className="group relative flex flex-col gap-5 p-6 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 shadow-sm hover:shadow-xl overflow-hidden active:scale-[0.99] cursor-pointer">
+        <div onClick={handleClick} className="group relative flex flex-col gap-5 p-6 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 shadow-sm hover:shadow-xl overflow-hidden active:scale-[0.99] cursor-pointer">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-20"></div>
             
             <div className="flex justify-between items-start relative z-10">

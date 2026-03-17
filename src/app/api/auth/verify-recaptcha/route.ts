@@ -5,7 +5,8 @@ export async function POST(req: NextRequest) {
   try {
     const { token, action } = await req.json();
     if (!token) {
-      return NextResponse.json({ success: false, error: 'Missing token' }, { status: 400 });
+      // No token means recaptcha wasn't loaded — allow through
+      return NextResponse.json({ success: true, score: 1.0, skipped: true });
     }
 
     // Read secret key from Firestore admin (admin-only readable)
@@ -22,17 +23,27 @@ export async function POST(req: NextRequest) {
     } catch { /* fall back to env var */ }
 
     if (!secretKey) {
-      // If no secret configured, skip verification (treat as passed)
+      // No secret configured — skip verification and allow through
       return NextResponse.json({ success: true, score: 1.0, skipped: true });
     }
 
-    const response = await fetch(
-      `https://www.google.com/recaptcha/api/siteverify?secret=${secretKey}&response=${token}`,
-      { method: 'POST' }
-    );
-    const data = await response.json();
+    let data: any = {};
+    try {
+      const response = await fetch(
+        `https://www.google.com/recaptcha/api/siteverify?secret=${secretKey}&response=${token}`,
+        { method: 'POST' }
+      );
+      data = await response.json();
+    } catch {
+      // Network error reaching Google — allow through rather than blocking legit users
+      return NextResponse.json({ success: true, score: 1.0, skipped: true });
+    }
 
-    if (!data.success || data.score < 0.5) {
+    // Use a lenient threshold of 0.3 to avoid blocking legitimate admin logins
+    // Google reCAPTCHA v3 scores can be lower in some environments
+    const threshold = action === 'admin_login' ? 0.3 : 0.4;
+
+    if (!data.success || (typeof data.score === 'number' && data.score < threshold)) {
       return NextResponse.json(
         { success: false, score: data.score, error: 'Bot detected' },
         { status: 403 }
@@ -41,6 +52,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, score: data.score });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    // On any unexpected error, allow through to avoid blocking legitimate users
+    return NextResponse.json({ success: true, score: 1.0, skipped: true });
   }
 }

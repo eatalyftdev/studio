@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -78,6 +79,7 @@ const IdentityNode = ({ uid, collectionName = 'users', role = 'Client' }: { uid:
 
 export default function DispatchHistoryPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState('all');
 
@@ -194,7 +196,7 @@ export default function DispatchHistoryPage() {
                             const partnerRole = log.type === 'ride' ? 'Pilot' : (log.type === 'food' || log.type === 'parcel' ? 'Agent' : 'Pro');
 
                             return (
-                                <div key={log.id} className="grid grid-cols-12 px-8 py-6 items-center group hover:bg-secondary/30 transition-all duration-500">
+                                <div key={log.id} onClick={() => router.push(`/history/${log.type}/${log.id}`)} className="grid grid-cols-12 px-8 py-6 items-center group hover:bg-secondary/30 transition-all duration-500 cursor-pointer">
                                     <div className="col-span-2 flex items-center gap-3">
                                         <div className="size-9 rounded-xl bg-primary/5 flex items-center justify-center text-primary border border-primary/10 shadow-sm"><Icon size={18} /></div>
                                         <div className="flex flex-col min-w-0">

@@ -39,7 +39,9 @@ export default function MissionDetailPage() {
     };
 
     useEffect(() => {
-        if (!user || !firestore || !id || !type || isAdminLoading) return;
+        if (!firestore || !id || !type || isAdminLoading) return;
+        // Allow admin access without requiring user login, but require user for non-admin
+        if (!user && !isAdmin) return;
 
         const fetchData = async () => {
             setIsLoading(true);
@@ -52,50 +54,22 @@ export default function MissionDetailPage() {
 
                 // ── Map type → collection & invoice label ──────────────────────
                 const TYPE_MAP: Record<string, { col: string; label: InvoiceData['type'] }> = {
-                    ride:       { col: 'rides',          label: 'Ride'     },
-                    parcel:     { col: 'parcels',         label: 'Parcel'   },
-                    delivery:   { col: 'parcels',         label: 'Parcel'   },
-                    bus:        { col: 'bus',             label: 'Bus'      },
-                    food:       { col: 'food_orders',     label: 'Food'     },
-                    order:      { col: 'food_orders',     label: 'Food'     },
-                    flight:     { col: 'flights',         label: 'Ride'     },
-                    hotel:      { col: 'hotel_bookings',  label: 'Ride'     },
-                    handyman:   { col: 'handyman_jobs',   label: 'Ride'     },
-                    nanny:      { col: 'nanny_jobs',      label: 'Ride'     },
-                    transaction:{ col: 'transactions',    label: 'Transaction' },
-                    payment:    { col: 'transactions',    label: 'Transaction' },
+                    ride:        { col: 'rides',          label: 'Ride'        },
+                    parcel:      { col: 'parcels',         label: 'Parcel'      },
+                    delivery:    { col: 'parcels',         label: 'Parcel'      },
+                    bus:         { col: 'bus',             label: 'Bus'         },
+                    food:        { col: 'food_orders',     label: 'Food'        },
+                    order:       { col: 'food_orders',     label: 'Food'        },
+                    flight:      { col: 'flights',         label: 'Ride'        },
+                    hotel:       { col: 'hotel_bookings',  label: 'Ride'        },
+                    handyman:    { col: 'handyman_jobs',   label: 'Ride'        },
+                    nanny:       { col: 'nanny_jobs',      label: 'Ride'        },
+                    transaction: { col: 'transactions',    label: 'Transaction' },
+                    payment:     { col: 'transactions',    label: 'Transaction' },
                 };
 
-<<<<<<< HEAD
-                if (type === 'ride') {
-                    collectionName = 'rides';
-                    normalizedType = 'Ride';
-                } else if (type === 'parcel') {
-                    collectionName = 'parcels';
-                    normalizedType = 'Parcel';
-                } else if (type === 'bus') {
-                    collectionName = 'bus';
-                    normalizedType = 'Bus';
-                } else if (type === 'food') {
-                    collectionName = 'food_orders';
-                    normalizedType = 'Food';
-                } else if (type === 'flight') {
-                    collectionName = 'flights';
-                    normalizedType = 'Ride';
-                } else if (type === 'hotel') {
-                    collectionName = 'hotel_bookings';
-                    normalizedType = 'Ride';
-                } else if (type === 'nanny') {
-                    collectionName = 'nanny_jobs';
-                    normalizedType = 'Transaction';
-                } else if (type === 'handyman') {
-                    collectionName = 'handyman_jobs';
-                    normalizedType = 'Transaction';
-                }
-=======
                 const mapping = TYPE_MAP[type];
                 if (!mapping) throw new Error(`Unknown mission type: ${type}`);
->>>>>>> cbdd28e (Add nanny portfolio and enhance ledger exports and transaction details)
 
                 const { col: collectionName, label: normalizedType } = mapping;
 
@@ -109,10 +83,10 @@ export default function MissionDetailPage() {
 
                 if (!isFinalized && !isAdmin) {
                     const redirects: Record<string, string> = {
-                        food:  `/food/track/${id}`,
-                        order: `/food/track/${id}`,
-                        ride:  `/ride/${id}`,
-                        parcel: `/track/${id}`,
+                        food:     `/food/track/${id}`,
+                        order:    `/food/track/${id}`,
+                        ride:     `/ride/${id}`,
+                        parcel:   `/track/${id}`,
                         delivery: `/track/${id}`,
                     };
                     const dest = redirects[type];
@@ -177,7 +151,7 @@ export default function MissionDetailPage() {
                 }
 
                 // ── Resolve customer name ──────────────────────────────────────
-                let customerName = data.customerName || data.userName || user.displayName || 'Ecosystem User';
+                let customerName = data.customerName || data.userName || user?.displayName || 'Ecosystem User';
                 if (data.userId && data.userId !== user?.uid) {
                     try {
                         const uSnap = await getDoc(doc(firestore, 'users', data.userId));
@@ -211,7 +185,7 @@ export default function MissionDetailPage() {
                     type:   normalizedType,
                     customer: {
                         name:    customerName,
-                        email:   data.userEmail || user.email || '',
+                        email:   data.userEmail || user?.email || '',
                         phone:   data.userPhone || '',
                         address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || data.address || 'Ecosystem Corridor',
                     },

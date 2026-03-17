@@ -21,6 +21,7 @@ interface SecurityConfig {
 
 export function useRecaptchaV3() {
   const [ready, setReady] = useState(false);
+  const [configLoaded, setConfigLoaded] = useState(false);
   const firestore = useFirestore();
 
   const securityRef = useMemoFirebase(() => {
@@ -28,10 +29,15 @@ export function useRecaptchaV3() {
     return doc(firestore, 'system/settings/security', 'config');
   }, [firestore]);
 
-  const { data: securityConfig } = useDoc<SecurityConfig>(securityRef as any);
+  const { data: securityConfig, isLoading: isConfigLoading } = useDoc<SecurityConfig>(securityRef as any);
 
   const siteKey = securityConfig?.recaptchaSiteKey || '';
-  const enabled = securityConfig?.recaptchaEnabled !== false;
+  // Only enable when BOTH recaptchaEnabled is explicitly true AND a siteKey is provided
+  const enabled = securityConfig?.recaptchaEnabled === true && !!siteKey;
+
+  useEffect(() => {
+    if (!isConfigLoading) setConfigLoaded(true);
+  }, [isConfigLoading]);
 
   useEffect(() => {
     if (!siteKey || !enabled) return;
@@ -79,5 +85,10 @@ export function useRecaptchaV3() {
     }
   }, [ready, siteKey, enabled]);
 
-  return { executeRecaptcha, ready, enabled: enabled && !!siteKey };
+  return {
+    executeRecaptcha,
+    ready,
+    enabled,
+    configLoaded,
+  };
 }

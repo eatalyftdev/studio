@@ -15,7 +15,7 @@ interface UseAuthSecurityOptions {
 }
 
 export function useAuthSecurity({ identifier, onLockout }: UseAuthSecurityOptions) {
-  const { executeRecaptcha, enabled: recaptchaEnabled } = useRecaptchaV3();
+  const { executeRecaptcha, enabled: recaptchaEnabled, configLoaded } = useRecaptchaV3();
   const [lockoutInfo, setLockoutInfo] = useState<{ locked: boolean; remainingMs: number }>({ locked: false, remainingMs: 0 });
   const [countdown, setCountdown] = useState('');
 
@@ -43,21 +43,25 @@ export function useAuthSecurity({ identifier, onLockout }: UseAuthSecurityOption
   }, [identifier, refreshLockout]);
 
   const verifyRecaptcha = useCallback(async (action: string): Promise<boolean> => {
-    if (!recaptchaEnabled) return true;
+    // If config hasn't loaded yet or reCAPTCHA is not enabled, always allow through
+    if (!configLoaded || !recaptchaEnabled) return true;
     try {
       const token = await executeRecaptcha(action);
-      if (!token) return true; // Skip if token unavailable
+      // If token is null (script not ready or other issue), allow through
+      if (!token) return true;
       const res = await fetch('/api/auth/verify-recaptcha', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, action }),
       });
+      if (!res.ok) return true; // On HTTP error, don't block legitimate users
       const data = await res.json();
       return data.success === true || data.skipped === true;
     } catch {
-      return true; // On network error, don't block the user
+      // On any network or parsing error, allow through
+      return true;
     }
-  }, [executeRecaptcha, recaptchaEnabled]);
+  }, [executeRecaptcha, recaptchaEnabled, configLoaded]);
 
   const handleLoginSuccess = useCallback((id: string) => {
     resetAttempts(id || identifier);
