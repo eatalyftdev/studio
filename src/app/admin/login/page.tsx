@@ -61,23 +61,55 @@ export default function AdminLoginPage() {
     }
   }, [isAdmin, isAdminLoading, router]);
 
+  const SUPER_ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+
   const handleAdminLogin = async (user: User) => {
      if (!firestore) {
          toast({ variant: 'destructive', title: 'Error', description: 'Firestore unavailable.' });
          if (auth) await auth.signOut();
          return;
      }
-      const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
-      if (adminDoc.exists()) {
-        router.replace('/admin/dashboard');
-      } else {
-        if (auth) await auth.signOut();
-        toast({
-            variant: 'destructive',
-            title: 'Permission Denied',
-            description: 'This account does not have admin privileges.',
-        });
-      }
+
+     // Super admin always gets immediate access
+     if (user.uid === SUPER_ADMIN_UID) {
+       router.replace('/admin/dashboard');
+       return;
+     }
+
+     try {
+       const [adminDoc, accountantDoc, userDoc] = await Promise.all([
+         getDoc(doc(firestore, 'admins', user.uid)),
+         getDoc(doc(firestore, 'accountants', user.uid)),
+         getDoc(doc(firestore, 'users', user.uid)),
+       ]);
+
+       const userRole = userDoc.exists() ? userDoc.data()?.role : '';
+       const hasAccess =
+         adminDoc.exists() ||
+         accountantDoc.exists() ||
+         userRole === 'admin' ||
+         userRole === 'accountant';
+
+       if (hasAccess) {
+         router.replace('/admin/dashboard');
+       } else {
+         if (auth) await auth.signOut();
+         toast({
+             variant: 'destructive',
+             title: 'Permission Denied',
+             description: 'This account does not have admin privileges.',
+         });
+       }
+     } catch (error: any) {
+       console.error('[AdminLogin] Permission check error:', error);
+       // On Firestore error, deny access to be safe
+       if (auth) await auth.signOut();
+       toast({
+           variant: 'destructive',
+           title: 'Verification Error',
+           description: 'Could not verify admin privileges. Please try again.',
+       });
+     }
   }
 
   const onSubmit = async (data: UserFormValue) => {
