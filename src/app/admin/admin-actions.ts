@@ -383,30 +383,57 @@ export async function adminDeleteFleetAsset(agencyId: string, assetId: string) {
 }
 
 // Fetch all fleet assets across all agencies with full agency enrichment
+// Uses direct fleet collection scan to ensure ONLY fleet assets are returned (not other 'assets' subcollections)
 export async function getAllFleetAssetsAction() {
     const db = getDb(); if (!db) return { success: false, assets: [] };
     try {
-        const snap = await db.collectionGroup('assets').orderBy('createdAt', 'desc').limit(500).get();
+        // Primary strategy: scan all known agencies from fleet collection directly
+        // This is more reliable than collectionGroup('assets') which spans ALL subcollections named 'assets'
+        const fleetSnap = await db.collection('fleet').get();
         const agencyCache: Record<string, any> = {};
         const assets: any[] = [];
-        for (const doc of snap.docs) {
-            const agencyId = doc.ref.parent.parent?.id || 'unknown';
+
+        for (const fleetDoc of fleetSnap.docs) {
+            const agencyId = fleetDoc.id;
+            // Resolve agency name from agencies collection
             if (!agencyCache[agencyId]) {
                 try {
                     const agSnap = await db.collection('agencies').doc(agencyId).get();
-                    agencyCache[agencyId] = agSnap.exists ? agSnap.data() : { name: 'Unknown Agency' };
+                    if (agSnap.exists) {
+                        agencyCache[agencyId] = agSnap.data();
+                    } else {
+                        // Fallback: check users collection for agency manager display name
+                        const userSnap = await db.collection('users').doc(agencyId).get();
+                        agencyCache[agencyId] = userSnap.exists
+                            ? { name: userSnap.data()?.displayName || userSnap.data()?.name || 'Unknown Agency', ...userSnap.data() }
+                            : { name: 'Unknown Agency' };
+                    }
                 } catch {
                     agencyCache[agencyId] = { name: 'Unknown Agency' };
                 }
             }
-            assets.push({
-                id: doc.id,
-                agencyId,
-                agencyName: agencyCache[agencyId]?.name || 'Unknown Agency',
-                agencyLogo: agencyCache[agencyId]?.logoUrl || null,
-                ...doc.data(),
-            });
+            // Fetch all assets for this agency
+            const assetsSnap = await db.collection('fleet').doc(agencyId).collection('assets')
+                .orderBy('createdAt', 'desc').limit(200).get();
+
+            for (const assetDoc of assetsSnap.docs) {
+                assets.push({
+                    id: assetDoc.id,
+                    agencyId,
+                    agencyName: agencyCache[agencyId]?.name || agencyCache[agencyId]?.displayName || 'Unknown Agency',
+                    agencyLogo: agencyCache[agencyId]?.logoUrl || agencyCache[agencyId]?.photoUrl || null,
+                    ...assetDoc.data(),
+                });
+            }
         }
+
+        // Sort all assets by createdAt descending
+        assets.sort((a, b) => {
+            const aTime = a.createdAt?._seconds || 0;
+            const bTime = b.createdAt?._seconds || 0;
+            return bTime - aTime;
+        });
+
         return { success: true, assets };
     } catch (err: any) {
         return { success: false, assets: [], error: err.message };

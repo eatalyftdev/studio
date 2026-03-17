@@ -310,11 +310,18 @@ export default function Header() {
                     </div>
 
                     {/* PWA Install in mobile menu */}
-                    <PWAInstallButton
-                      label="Install EataLyft App"
-                      fullWidth
-                      className="h-12 rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20"
-                    />
+                    {!isStandalone && (isInstallable || isIOS) && (
+                      <button
+                        onClick={async () => {
+                          if (isIOS) { setShowIOSGuide(true); return; }
+                          await promptInstall();
+                        }}
+                        className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm bg-primary text-white flex items-center justify-center gap-2 shadow-lg shadow-primary/20 active:scale-95 transition-transform"
+                      >
+                        <Download className="w-4 h-4" />
+                        Install EataLyft App
+                      </button>
+                    )}
 
                     <div className="flex flex-col gap-3">
                         {user ? (
@@ -343,6 +350,49 @@ export default function Header() {
             </Sheet>
         )}
       </div>
+
+      {/* iOS Install Guide Modal */}
+      {showIOSGuide && (
+        <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-end justify-center p-4" onClick={() => setShowIOSGuide(false)}>
+          <div
+            className="bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-zinc-700/60"
+            style={{ animation: 'iosSlideUp 0.3s ease-out' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-5 border-b border-zinc-700/60">
+              <div className="flex items-center gap-2">
+                <Smartphone className="w-5 h-5 text-red-500" />
+                <h3 className="font-bold text-white text-sm">Add EataLyft to Home Screen</h3>
+              </div>
+              <button onClick={() => setShowIOSGuide(false)} className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors rounded-full">
+                ✕
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              {[
+                { step: 1, icon: '⎋', text: 'Tap the <strong>Share</strong> button at the bottom of Safari' },
+                { step: 2, icon: '➕', text: 'Scroll and tap <strong>"Add to Home Screen"</strong>' },
+                { step: 3, icon: '✓',  text: 'Tap <strong>"Add"</strong> in the top-right corner' },
+              ].map(({ step, icon, text }) => (
+                <div key={step} className="flex items-start gap-3">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-600/20 border border-red-600/30 text-red-400 font-bold text-xs flex items-center justify-center">{step}</div>
+                  <span className="flex-1 pt-1 text-xs text-zinc-300 leading-relaxed" dangerouslySetInnerHTML={{ __html: text }} />
+                  <span className="text-lg">{icon}</span>
+                </div>
+              ))}
+            </div>
+            <div className="p-4 pt-0">
+              <button onClick={() => setShowIOSGuide(false)} className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl transition-colors text-sm">Got it</button>
+            </div>
+          </div>
+        </div>
+      )}
+      <style>{`
+        @keyframes iosSlideUp {
+          from { opacity: 0; transform: translateY(24px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </header>
   );
 }
