@@ -61,3 +61,8 @@ externalPort = 8080
 [[ports]]
 localPort = 9005
 externalPort = 3000
+
+[userenv]
+
+[userenv.shared]
+NEXT_PUBLIC_RECAPTCHA_SITE_KEY = "6LcIvI4sAAAAAFanY6q9GMgQLem_2HyaL6Kzn-UP"
