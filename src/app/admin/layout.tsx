@@ -401,25 +401,20 @@ const AdminTopHeader = () => {
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin, isLoading } = useAdmin();
   const router = useRouter();
-  const [ready, setReady] = React.useState(false);
-
-  // Give the auth check a brief window to complete before deciding
-  // to redirect. This prevents false redirects during token initialisation.
-  useEffect(() => {
-    const timer = setTimeout(() => setReady(true), 600);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
-    if (ready && !isLoading && !isAdmin) {
+    // Only redirect once Firebase has fully resolved and confirmed no user
+    if (!isLoading && !isAdmin) {
       router.replace('/admin/login');
     }
-  }, [ready, isLoading, isAdmin, router]);
+  }, [isLoading, isAdmin, router]);
 
-  if (isLoading || !ready) {
+  // Show spinner while Firebase is determining auth state
+  if (isLoading) {
     return <LoadingSpinner />;
   }
 
+  // Firebase resolved: no user → render nothing (redirect fires above)
   if (!isAdmin) {
     return null;
   }
