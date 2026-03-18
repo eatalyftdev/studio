@@ -3,7 +3,7 @@
 
 One App, Infinite Moves. Cameroon's premier integrated smart mobility ecosystem.
 
-## Payment Integration Manifest (Vercel Native)
+## Payment Integration Manifest 
 
 The ecosystem uses a self-contained MeSomb protocol. To ensure financial finality and real-time synchronization, you must configure the following webhook in your MeSomb Dashboard:
 
