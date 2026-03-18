@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { getDb } from '@/ai/firebase';
 import BlogClientPage from './blog-client';
 
 export const metadata: Metadata = {
@@ -29,31 +28,9 @@ export const metadata: Metadata = {
     description: 'Tips, news, and guides from the #1 mobility super-app in Cameroon.',
   },
   alternates: { canonical: 'https://eatalyft.cm/blog' },
+  robots: { index: true, follow: true },
 };
 
-export const revalidate = 60;
-
-async function getBlogPosts() {
-  try {
-    const db = getDb();
-    if (!db) return [];
-    const timeout = new Promise<null>(r => setTimeout(() => r(null), 4000));
-    const query = db
-      .collection('blog_posts')
-      .orderBy('publishedAt', 'desc')
-      .limit(50)
-      .get();
-    const snap = await Promise.race([query, timeout]);
-    if (!snap) return [];
-    return snap.docs
-      .map((d: any) => ({ id: d.id, ...(d.data() as any) }))
-      .filter((p: any) => p.id !== '_init');
-  } catch {
-    return [];
-  }
-}
-
-export default async function BlogPage() {
-  const posts = await getBlogPosts();
-  return <BlogClientPage initialPosts={posts} />;
+export default function BlogPage() {
+  return <BlogClientPage />;
 }

@@ -14,7 +14,6 @@
 
 import { useEffect, useState } from 'react';
 import { useUser } from '@/firebase';
-import { usePathname } from 'next/navigation';
 
 const SPLASH_KEY = 'eatalyft_splash_shown';
 const MIN_DISPLAY_MS = 2000;
@@ -22,14 +21,12 @@ const FADE_MS = 600;
 
 export default function SplashScreen() {
   const { isUserLoading } = useUser();
-  const pathname = usePathname();
   const [phase, setPhase] = useState<'idle' | 'visible' | 'fading' | 'done'>('idle');
 
-  const isPublicPage = pathname === '/blog' || pathname?.startsWith('/blog/');
-
   useEffect(() => {
-    // Skip splash on public blog pages entirely
-    if (isPublicPage) {
+    // Skip splash on public pages (blog, etc.)
+    const path = typeof window !== 'undefined' ? window.location.pathname : '';
+    if (path === '/blog' || path.startsWith('/blog/')) {
       setPhase('done');
       return;
     }
