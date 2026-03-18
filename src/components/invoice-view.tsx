@@ -126,9 +126,9 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
                     </div>
                 </div>
                 <div className="space-y-1 text-sm font-medium text-muted-foreground">
-                    <p className="flex items-center gap-2 uppercase tracking-widest text-[10px]"><MapPin size={12} className="text-primary"/> Akwa Hub, Douala, CM</p>
+                    <p className="flex items-center gap-2 uppercase tracking-widest text-[10px]"><MapPin size={12} className="text-primary"/> Commercial ave, Bamenda, CM</p>
                     <p className="flex items-center gap-2 uppercase tracking-widest text-[10px]"><Phone size={12} className="text-primary"/> +237 676 998 732</p>
-                    <p className="flex items-center gap-2 uppercase tracking-widest text-[10px]"><Globe size={12} className="text-primary"/> WWW.EATALYFT.CM</p>
+                    <p className="flex items-center gap-2 uppercase tracking-widest text-[10px]"><Globe size={12} className="text-primary"/> eatalyft.cm</p>
                 </div>
             </div>
 

@@ -19,7 +19,7 @@ export default function Footer() {
         <div className="flex flex-col gap-4">
           <Link href="#" className="flex items-center gap-2" prefetch={false}>
             <span className="text-xl md:text-2xl font-bold font-headline text-primary">
-              EataLyft Technologies Ltd
+              EataLyft
             </span>
           </Link>
           <p className="text-sm leading-relaxed">
@@ -44,6 +44,9 @@ export default function Footer() {
           <h3 className="text-lg font-bold font-headline uppercase tracking-tighter">{t('footer_company')}</h3>
           <Link href="#about" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             Mission & Purpose
+          </Link>
+          <Link href="/blog" className="text-sm hover:text-primary transition-colors" prefetch={false}>
+           Our Blog
           </Link>
           <Link href="#services" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             {t('footer_services')}
