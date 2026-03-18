@@ -206,7 +206,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
   
   return (
     <>
-      <SplashScreen />
+      {!isPublicUnblockedPath && <SplashScreen />}
       <PwaRedirect />
       <RoleGuard />
       {children}
