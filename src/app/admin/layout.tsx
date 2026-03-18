@@ -147,6 +147,12 @@ const AdminSidebar = () => {
         ],
       },
       {
+        label: 'Access Control',
+        items: [
+          { href: '/admin/management/admins', label: 'Admin Registry', icon: Shield },
+        ],
+      },
+      {
         label: 'Core Infrastructure',
         items: [
           { href: '/admin/management/assets', label: 'Asset Audit', icon: ShieldCheck },

@@ -123,12 +123,17 @@ function missionMeta(event: string, data: any): MissionMeta {
       return { title: '👶 Job Update', body: data?.message || 'Your assignment status changed', url: data?.missionId ? `/nanny/mission/${data.missionId}` : '/nanny/dashboard' };
 
     // ── Admin ─────────────────────────────────────────────────────────────
-    case 'admin_event':
+    case 'admin_event': {
+      const roleLabel = data?.role === 'driver' ? 'Pilot' : data?.role === 'agent' ? 'Agent' : (data?.role || 'Partner');
+      let eventTitle = 'System Event';
+      if (data?.type === 'partner_online')  eventTitle = `${roleLabel} Online`;
+      if (data?.type === 'partner_offline') eventTitle = `${roleLabel} Offline`;
       return {
-        title: `⚡ ${data?.type === 'user_online' ? 'User Online' : data?.type === 'user_offline' ? 'User Offline' : 'System Event'}`,
-        body: data?.message || `${data?.userId || 'User'} — ${data?.role || ''}`,
-        url: '/admin/dashboard',
+        title: `⚡ ${eventTitle}`,
+        body: data?.message || `${data?.userId?.slice(0, 8) || '—'} • ${roleLabel}`,
+        url: data?.role === 'driver' ? '/admin/management/drivers' : '/admin/management/delivery-agents',
       };
+    }
 
     default:
       return { title: 'EataLyft', body: 'You have a new update', url: '/dashboard' };

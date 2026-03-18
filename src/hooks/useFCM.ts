@@ -63,17 +63,28 @@ export const useFCM = () => {
             if (currentToken) {
               setFcmToken(currentToken);
 
+              // Only save FCM tokens for operational roles (drivers, agents, admins, handymen,
+              // nannies, vendors, dispatch). Skip regular users — they don't receive push alerts.
               let userDocRef;
               if (isAdmin) {
                 userDocRef = doc(firestore, 'users', user.uid);
               } else {
-                // Check if user is an agent
-                const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
-                if (agentDoc.exists()) {
-                    userDocRef = doc(firestore, 'agents', user.uid);
-                } else {
-                    userDocRef = doc(firestore, 'users', user.uid);
+                const OPERATIONAL_COLLECTIONS = [
+                  { col: 'drivers',   ref: (uid: string) => doc(firestore, 'drivers',  uid) },
+                  { col: 'agents',    ref: (uid: string) => doc(firestore, 'agents',   uid) },
+                  { col: 'handymen',  ref: (uid: string) => doc(firestore, 'handymen', uid) },
+                  { col: 'nannies',   ref: (uid: string) => doc(firestore, 'nannies',  uid) },
+                  { col: 'vendors',   ref: (uid: string) => doc(firestore, 'vendors',  uid) },
+                  { col: 'dispatch',  ref: (uid: string) => doc(firestore, 'users',    uid) },
+                ];
+                for (const { col, ref } of OPERATIONAL_COLLECTIONS) {
+                  const snap = await getDoc(doc(firestore, col, user.uid));
+                  if (snap.exists()) {
+                    userDocRef = ref(user.uid);
+                    break;
+                  }
                 }
+                // Regular users are deliberately excluded — no token saved
               }
 
               if (userDocRef) {

@@ -203,12 +203,15 @@ io.on("connection", (socket: Socket) => {
         socketId: socket.id,
       });
 
-      io.to("admin").emit("admin_event", {
-        type: "user_online",
-        userId,
-        role,
-        timestamp: Date.now(),
-      });
+      // Only notify admin about operational field roles (drivers & agents), not regular users
+      if (role === "driver" || role === "agent") {
+        io.to("admin").emit("admin_event", {
+          type: "partner_online",
+          userId,
+          role,
+          timestamp: Date.now(),
+        });
+      }
     }
   );
 
@@ -359,12 +362,15 @@ io.on("connection", (socket: Socket) => {
       if (identity?.socketId === socket.id) {
         registry.delete(uid);
 
-        io.to("admin").emit("admin_event", {
-          type: "user_offline",
-          userId: uid,
-          role: identity.role,
-          timestamp: Date.now(),
-        });
+        // Only notify admin about operational field roles (drivers & agents) going offline
+        if (identity.role === "driver" || identity.role === "agent") {
+          io.to("admin").emit("admin_event", {
+            type: "partner_offline",
+            userId: uid,
+            role: identity.role,
+            timestamp: Date.now(),
+          });
+        }
       }
 
       socketToUid.delete(socket.id);
