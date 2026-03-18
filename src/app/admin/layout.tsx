@@ -69,7 +69,6 @@ import {
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
-import LoadingSpinner from '@/components/loading-spinner';
 import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
@@ -399,26 +398,6 @@ const AdminTopHeader = () => {
 };
 
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
-  const { isAdmin, isLoading } = useAdmin();
-  const router = useRouter();
-
-  useEffect(() => {
-    // Only redirect once Firebase has fully resolved and confirmed no user
-    if (!isLoading && !isAdmin) {
-      router.replace('/admin/login');
-    }
-  }, [isLoading, isAdmin, router]);
-
-  // Show spinner while Firebase is determining auth state
-  if (isLoading) {
-    return <LoadingSpinner />;
-  }
-
-  // Firebase resolved: no user → render nothing (redirect fires above)
-  if (!isAdmin) {
-    return null;
-  }
-
   return <>{children}</>;
 }
 
