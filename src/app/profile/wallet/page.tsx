@@ -25,6 +25,7 @@ import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
 import { initiateRailwayPayment } from '@/lib/payment';
 import TransactionLedger from '@/components/shared/transaction-ledger';
+import { redeemStarsAction } from '@/app/admin/admin-actions';
 
 type Transaction = {
     id: string;
@@ -67,6 +68,8 @@ export default function WalletPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [starsToRedeem, setStarsToRedeem] = useState<number>(500);
+  const [isRedeeming, setIsRedeeming] = useState(false);
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
@@ -132,6 +135,19 @@ export default function WalletPage() {
         toast({ variant: 'destructive', title: 'Error', description: error.message });
         setIsProcessing(false);
     }
+  };
+
+  const handleRedeemStars = async () => {
+    if (!user) return;
+    setIsRedeeming(true);
+    const res = await redeemStarsAction(user.uid, starsToRedeem);
+    if (res.success) {
+        toast({ title: 'Stars redeemed!', description: `₣${(res as any).creditAmount?.toLocaleString()} credited to your wallet.` });
+        setStarsToRedeem(500);
+    } else {
+        toast({ variant: 'destructive', title: 'Redemption failed', description: (res as any).error });
+    }
+    setIsRedeeming(false);
   };
 
   if (isUserLoading || isWalletLoading) return <LoadingSpinner />;
@@ -249,6 +265,69 @@ export default function WalletPage() {
             </div>
 
             <div className="lg:col-span-5 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
+
+                {/* Stars Redemption */}
+                <section className="space-y-6">
+                    <div className="flex items-center gap-3 px-1">
+                        <div className="size-9 rounded-xl bg-amber-500/10 flex items-center justify-center">
+                            <Star className="size-4 text-amber-500" />
+                        </div>
+                        <div>
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Stars Redemption</h3>
+                            <p className="text-[9px] text-muted-foreground opacity-60">Convert loyalty stars to wallet balance</p>
+                        </div>
+                    </div>
+                    <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm space-y-5 relative overflow-hidden">
+                        <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-transparent via-amber-500/50 to-transparent"></div>
+                        <div className="flex items-center justify-between p-4 rounded-2xl bg-amber-500/5 border border-amber-500/10">
+                            <div className="flex items-center gap-3">
+                                <Star className="size-5 text-amber-500" />
+                                <div>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stars Balance</p>
+                                    <p className="text-xl font-black text-foreground">{(walletData?.stars ?? walletData?.points ?? 0).toLocaleString()}</p>
+                                </div>
+                            </div>
+                            <Badge variant="outline" className="text-amber-500 border-amber-500/20 bg-amber-500/5 text-[9px] font-black uppercase">Redeemable</Badge>
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Stars to Redeem</label>
+                            <Input
+                                type="number"
+                                value={starsToRedeem}
+                                onChange={e => setStarsToRedeem(Math.max(0, parseInt(e.target.value) || 0))}
+                                className="bg-secondary/50 border-none rounded-2xl h-14 font-black text-2xl text-center focus:ring-1 focus:ring-amber-500 shadow-inner"
+                                min={100}
+                                step={100}
+                            />
+                            <div className="flex gap-2">
+                                {[100, 500, 1000, 2000].map(v => (
+                                    <button
+                                        key={v}
+                                        onClick={() => setStarsToRedeem(v)}
+                                        className={cn(
+                                            'flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase border transition-all',
+                                            starsToRedeem === v ? 'bg-amber-500 text-white border-amber-500' : 'bg-secondary/30 text-muted-foreground border-border/50 hover:border-amber-500/50'
+                                        )}
+                                    >{v}</button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="flex justify-between items-center text-sm px-1">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Est. Credit</span>
+                            <span className="font-black text-foreground text-lg">≈ ₣{Math.floor(starsToRedeem / 100).toLocaleString()}</span>
+                        </div>
+                        <Button
+                            onClick={handleRedeemStars}
+                            disabled={isRedeeming || starsToRedeem < 100}
+                            className="w-full h-14 rounded-2xl text-sm font-black uppercase tracking-widest gap-3 bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-500/30 transition-all active:scale-[0.98]"
+                        >
+                            {isRedeeming ? <Loader2 className="animate-spin size-5" /> : <Star size={16} />}
+                            {isRedeeming ? 'Redeeming...' : `Redeem ${starsToRedeem.toLocaleString()} Stars`}
+                        </Button>
+                        <p className="text-[9px] text-muted-foreground text-center opacity-50 uppercase tracking-widest">100 stars = ₣1 · Minimum 100 stars</p>
+                    </div>
+                </section>
+
                 <section className="space-y-6">
                     <div className="flex items-center justify-between px-1">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Mission Ledger</h3>

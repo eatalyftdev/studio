@@ -112,6 +112,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus },
           { href: '/admin/management/menu', label: 'Global Menu', icon: LayoutGrid },
           { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket },
+          { href: '/admin/management/subscriptions', label: 'Ride Subscriptions', icon: CreditCard },
         ],
       },
       {

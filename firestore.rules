@@ -473,7 +473,23 @@ service cloud.firestore {
     }
 
     /* =====================================================
-       🛡️ 5. AUDIT & COLLECTION GROUP OVERRIDES
+       🎫 5. SUBSCRIPTIONS
+    ===================================================== */
+
+    match /subscription_plans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /ride_subscriptions/{userId} {
+      allow read: if isOwner(userId) || isAdmin() || isAccountant();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    /* =====================================================
+       🛡️ 6. AUDIT & COLLECTION GROUP OVERRIDES
     ===================================================== */
 
     match /{path=**}/rides/{rideId} {
