@@ -195,7 +195,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
       }
   }, [launch, isLaunchLoading, isAdmin, isAccountant, pathname, router]);
 
-  const isPublicUnblockedPath = pathname === '/' || pathname === '/launch' || pathname === '/status' || pathname.startsWith('/status/');
+  const isPublicUnblockedPath = pathname === '/' || pathname === '/launch' || pathname === '/status' || pathname.startsWith('/status/') || pathname === '/blog' || pathname.startsWith('/blog/');
   if ((isMainLoading || isLaunchLoading || !themeLoaded) && !isPublicUnblockedPath) {
     return <LoadingSpinner />;
   }

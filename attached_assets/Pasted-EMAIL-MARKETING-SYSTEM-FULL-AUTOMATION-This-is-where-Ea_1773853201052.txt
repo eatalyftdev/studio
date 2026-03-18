@@ -1,0 +1,226 @@
+EMAIL MARKETING SYSTEM (FULL AUTOMATION)
+
+This is where EataLyft starts printing growth 💰
+
+🔁 CORE EMAIL SEQUENCES
+🚀 1. USER WELCOME SEQUENCE
+
+Trigger: New signup
+
+Day	Email
+Day 0	Welcome to EataLyft
+Day 1	How to Book a Ride
+Day 2	Explore Services
+Day 3	First Order Incentive
+💰 2. EARN WITH EATALYFT SEQUENCE
+
+Trigger: Click “Earn”
+
+Day	Email
+Day 0	Start Earning Today
+Day 1	Driver / Delivery Guide
+Day 2	Earnings Potential
+Day 3	Apply Now CTA
+🔥 3. ENGAGEMENT / RETENTION
+
+Trigger: Inactive user
+
+Day	Email
+Day 3	We Miss You
+Day 5	Discount Offer
+Day 7	Come Back Bonus
+📢 4. PROMO / BROADCAST EMAILS
+
+New features
+
+Discounts
+
+Announcements
+
+✉️ EMAIL TEMPLATE (REUSABLE)
+🧾 MASTER TEMPLATE
+Email
+Subject
+
+Hi {{user_name}},
+
+Welcome to EataLyft — your all-in-one platform for transportation, delivery, and earning opportunities.
+
+With EataLyft, you can:
+• Book rides instantly 🚗
+• Order food and groceries 🍔
+• Send parcels بسهولة 📦
+• Earn money on your own schedule 💰
+
+👉 Get started now:
+[ Start Using EataLyft ]
+
+We’re excited to have you onboard.
+
+— The EataLyft Team
+
+💰 EARNING EMAIL
+Email
+Subject
+
+Hi {{user_name}},
+
+Did you know you can earn daily income with EataLyft?
+
+Here’s how:
+• Drive with LyftGo 🚗
+• Deliver packages 📦
+• Share your promo code 📢
+
+The more you use EataLyft, the more you earn.
+
+👉 Apply now:
+[ Start Earning ]
+
+Your journey to financial freedom starts today.
+
+— EataLyft Team
+
+🛠️ ADMIN DASHBOARD EMAIL SYSTEM
+FEATURES YOU NEED
+
+Create Email Campaign
+
+Select Audience:
+
+All users
+
+Drivers
+
+Vendors
+
+Schedule or Send Now
+
+Track:
+
+Open rate
+
+Click rate
+
+📡 BACKEND FLOW
+Create Campaign
+ → Save to DB
+ → Queue Emails
+ → Send via Mailgun / SendGrid
+ → Track Events (open/click)
+🤖 AI BUILDER PROMPT (EMAIL + BLOG SYSTEM)
+Writing
+
+Act as a senior SaaS product engineer and build a complete blog and email marketing system for a platform called EataLyft.
+
+Requirements:
+
+Blog System:
+
+Responsive blog page with hero, featured post, blog grid, sidebar, and CTA sections
+
+Dynamic blog rendering from database
+
+Category filtering and search functionality
+
+SEO-friendly URLs (/blog/eatalyft-future-transport)
+
+Admin dashboard to create, edit, and publish blog posts
+
+Email Marketing System:
+
+Build email campaign manager inside admin dashboard
+
+Allow admin to:
+• Create email templates
+• Schedule campaigns
+• Select audience segments
+
+Integrate Mailgun or SendGrid API for sending emails
+
+Implement tracking:
+• Open rate
+• Click rate
+
+Automation:
+
+Trigger emails based on:
+• User signup
+• Inactivity
+• Role (driver, customer, vendor)
+
+Queue email sending using background jobs
+
+UI:
+
+Clean modern UI using EataLyft colors (red, white, black)
+
+Dashboard analytics for email performance
+
+Security:
+
+Protect admin routes
+
+Validate all inputs
+
+Prevent spam or abuse
+
+Return:
+
+Frontend components
+
+Backend API structure
+
+Database schema
+
+Email templates
+
+Integration steps
+
+🔍 3. SEO SYSTEM (RANK EATALYFT BLOG)
+
+This is CRITICAL for growth in Cameroon & Africa 🌍
+
+🎯 TARGET KEYWORDS
+
+Focus on:
+
+ride booking in Bamenda
+
+delivery services Cameroon
+
+taxi app Cameroon
+
+earn money driving Cameroon
+
+food delivery Bamenda
+
+🧱 ON-PAGE SEO STRUCTURE
+
+Every blog must include:
+
+<title>EataLyft - Ride Booking in Bamenda</title>
+<meta name="description" content="Book rides, order food, and earn with EataLyft in Cameroon.">
+<h1>Main Keyword</h1>
+<h2>Subtopics</h2>
+🔗 INTERNAL LINKING
+
+Link posts like:
+
+Blog → Signup page
+
+Blog → Services
+
+Blog → Earn page
+
+⚡ TECHNICAL SEO
+
+Fast loading ⚡
+
+Mobile optimized 📱
+
+HTTPS 🔒
+
+Sitemap.xml
+
+Robots.txt

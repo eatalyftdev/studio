@@ -44,6 +44,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     e('/nanny',          0.85, 'weekly'),
     e('/travel',         0.85, 'weekly'),
 
+    // ── Blog ─────────────────────────────────────────────────────────────
+    e('/blog',           0.9,  'daily'),
+
     // ── Tracking & support ────────────────────────────────────────────────
     e('/track',          0.8,  'always'),
     e('/faq',            0.7,  'monthly'),

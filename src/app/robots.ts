@@ -13,6 +13,8 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: [
           '/',
+          '/blog',
+          '/blog/',
           '/services',
           '/food',
           '/ride',
@@ -54,7 +56,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         // GPTBot — allow marketing content, block everything else
         userAgent: 'GPTBot',
-        allow: ['/', '/services', '/food', '/ride', '/parcel', '/handyman', '/nanny', '/travel'],
+        allow: ['/', '/blog', '/blog/', '/services', '/food', '/ride', '/parcel', '/handyman', '/nanny', '/travel'],
         disallow: ['/api/', '/admin/', '/dashboard/', '/chat/', '/wallet'],
       },
       {

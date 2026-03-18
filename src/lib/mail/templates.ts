@@ -1,42 +1,67 @@
 /**
- * @fileOverview Universal Email Template Registry.
- * Brand-aligned HTML nodes for the Horizon 2.0 ecosystem.
+ * @fileOverview Universal Email Template Registry — EataLyft Horizon 2.0
+ * Brand-aligned HTML nodes for all communication sequences.
+ * Covers onboarding, retention, earning, promotions, and transactional emails.
  */
 
-const ACCENT_COLOR = "#f20d0d";
+const ACCENT = "#f20d0d";
+const DARK = "#1c2434";
 
-const baseLayout = (content: string) => `
+const baseLayout = (content: string, previewText = '') => `
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  ${previewText ? `<meta name="description" content="${previewText}">` : ''}
   <style>
-    body { font-family: 'Plus Jakarta Sans', Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1c2434; }
-    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 24px; overflow: hidden; margin-top: 40px; margin-bottom: 40px; border: 1px solid #e2e8f0; }
-    .header { padding: 40px; text-align: center; background-color: #1c2434; color: white; }
-    .content { padding: 40px; line-height: 1.6; }
-    .footer { padding: 24px; text-align: center; font-size: 10px; color: #64748b; background-color: #f1f5f9; text-transform: uppercase; letter-spacing: 0.1em; }
-    .button { display: inline-block; padding: 16px 32px; background-color: ${ACCENT_COLOR}; color: white !important; text-decoration: none; border-radius: 12px; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; margin-top: 24px; }
-    .badge { display: inline-block; padding: 4px 12px; background: #fef2f2; color: ${ACCENT_COLOR}; border-radius: 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; margin-bottom: 16px; }
-    h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; }
-    p { margin: 0 0 16px; color: #475569; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Plus Jakarta Sans', Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f0f4f8; color: ${DARK}; }
+    .wrapper { padding: 40px 16px; }
+    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 24px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 40px rgba(0,0,0,0.06); }
+    .header { padding: 40px; text-align: center; background-color: ${DARK}; }
+    .header-logo { font-size: 22px; font-weight: 900; color: #fff; letter-spacing: -0.03em; text-transform: uppercase; }
+    .header-sub { color: rgba(255,255,255,0.5); font-size: 10px; letter-spacing: 0.2em; margin: 8px 0 0; text-transform: uppercase; }
+    .content { padding: 40px; line-height: 1.7; }
+    .footer { padding: 24px; text-align: center; font-size: 10px; color: #64748b; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-transform: uppercase; letter-spacing: 0.1em; }
+    .btn { display: inline-block; padding: 16px 36px; background-color: ${ACCENT}; color: #ffffff !important; text-decoration: none; border-radius: 12px; font-weight: 900; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; margin-top: 28px; }
+    .btn-outline { display: inline-block; padding: 14px 32px; border: 2px solid ${DARK}; color: ${DARK} !important; text-decoration: none; border-radius: 12px; font-weight: 900; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; margin-top: 12px; }
+    .badge { display: inline-block; padding: 5px 14px; background: #fef2f2; color: ${ACCENT}; border-radius: 8px; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 20px; }
+    .badge-dark { display: inline-block; padding: 5px 14px; background: ${DARK}; color: #fff; border-radius: 8px; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 20px; }
+    h2 { font-size: 26px; font-weight: 900; margin: 0 0 16px; color: ${DARK}; letter-spacing: -0.02em; }
+    p { margin: 0 0 16px; color: #475569; font-size: 15px; }
+    ul { margin: 0 0 20px; padding-left: 0; list-style: none; }
+    li { padding: 8px 0; color: #475569; font-size: 14px; border-bottom: 1px solid #f1f5f9; }
+    li:last-child { border-bottom: none; }
     .ledger-table { width: 100%; border-collapse: collapse; margin: 24px 0; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
-    .ledger-row td { padding: 12px 24px; font-size: 12px; border-bottom: 1px solid #f1f5f9; }
-    .label { font-weight: 800; color: #64748b; text-transform: uppercase; font-size: 10px; }
+    .ledger-row td { padding: 14px 24px; font-size: 12px; border-bottom: 1px solid #f1f5f9; }
+    .label { font-weight: 900; color: #64748b; text-transform: uppercase; font-size: 10px; letter-spacing: 0.1em; }
     .value { text-align: right; font-weight: 800; }
+    .divider { height: 1px; background: #f1f5f9; margin: 28px 0; }
+    .highlight-box { background: #fef2f2; border-left: 4px solid ${ACCENT}; padding: 16px 20px; border-radius: 0 12px 12px 0; margin: 20px 0; }
+    .highlight-box p { color: ${DARK}; margin: 0; font-weight: 700; }
+    .feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 24px 0; }
+    .feature-item { background: #f8fafc; border-radius: 16px; padding: 20px; text-align: center; }
+    .feature-emoji { font-size: 28px; margin-bottom: 8px; }
+    .feature-label { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: ${DARK}; }
+    .unsubscribe { color: #94a3b8; text-decoration: underline; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <h1>EATALYFT</h1>
-      <p style="color: rgba(255,255,255,0.6); font-size: 10px; letter-spacing: 0.2em; margin: 8px 0 0;">One App, Infinite Moves.</p>
-    </div>
-    <div class="content">
-      ${content}
-    </div>
-    <div class="footer">
-      © ${new Date().getFullYear()} EATALYFT TECHNOLOGIES LTD • HORIZON PROTOCOL AM-04
+  <div class="wrapper">
+    <div class="container">
+      <div class="header">
+        <div class="header-logo">⚡ EATALYFT</div>
+        <p class="header-sub">One App. Infinite Moves.</p>
+      </div>
+      <div class="content">
+        ${content}
+      </div>
+      <div class="footer">
+        © ${new Date().getFullYear()} EataLyft Technologies Ltd — Cameroon<br/>
+        <a href="https://eatalyft.cm/unsubscribe" class="unsubscribe">Unsubscribe</a> · 
+        <a href="https://eatalyft.cm/privacy" style="color:#94a3b8; text-decoration:underline;">Privacy Policy</a>
+      </div>
     </div>
   </div>
 </body>
@@ -44,36 +69,198 @@ const baseLayout = (content: string) => `
 `;
 
 export const templates = {
+  // ─── TRANSACTIONAL ───────────────────────────────────────────────────────
+
   welcome: (name: string) => baseLayout(`
     <div class="badge">Ecosystem Entry</div>
     <h2>Welcome to the Hub, ${name}!</h2>
-    <p>Your unique node in the Eatalyft ecosystem is now active. Whether you need an elite ride, a gourmet meal, or precision logistics, your city is now at your command.</p>
-    <p>Access your dashboard to synchronize your identity and top-up your EataPay wallet.</p>
-    <a href="https://eatalyft.cm/dashboard" class="button">Access Terminal</a>
-  `),
+    <p>Your unique node in the EataLyft ecosystem is now active. Whether you need an elite ride, a gourmet meal, or precision logistics, your city is now at your command.</p>
+    <div class="feature-grid">
+      <div class="feature-item"><div class="feature-emoji">🚗</div><div class="feature-label">Book Rides</div></div>
+      <div class="feature-item"><div class="feature-emoji">🍔</div><div class="feature-label">Order Food</div></div>
+      <div class="feature-item"><div class="feature-emoji">📦</div><div class="feature-label">Send Parcels</div></div>
+      <div class="feature-item"><div class="feature-emoji">💰</div><div class="feature-label">Earn Money</div></div>
+    </div>
+    <a href="https://eatalyft.cm/dashboard" class="btn">Access Terminal →</a>
+  `, `Welcome to EataLyft, ${name}! Your city is now at your command.`),
 
   passwordReset: (resetUrl: string) => baseLayout(`
     <div class="badge">Security Protocol</div>
     <h2>Reset Your Master Key</h2>
     <p>A request was received to re-initialize the security manifest for your account. Click the button below to establish a new access key.</p>
-    <p>If you did not request this, please ignore this alert. Your current node remains secure.</p>
-    <a href="${resetUrl}" class="button">Reset Access Key</a>
-  `),
+    <div class="highlight-box"><p>⚠️ This link expires in 1 hour. If you did not request this, your account remains secure.</p></div>
+    <a href="${resetUrl}" class="btn">Reset Access Key →</a>
+  `, 'Reset your EataLyft password.'),
 
   invoice: (data: { type: string, id: string, amount: number, tax?: number, fees?: number, date: string, route?: string }) => baseLayout(`
     <div class="badge">Financial Finality</div>
     <h2>Mission Complete: #${data.id.substring(0,8).toUpperCase()}</h2>
     <p>A settlement for your ${data.type} mission has been verified and recorded in the global ledger.</p>
-    <div class="ledger-table">
-      <table style="width: 100%; border-collapse: collapse;">
-        <tr class="ledger-row"><td class="label">Vertical</td><td class="value">${data.type.toUpperCase()}</td></tr>
-        <tr class="ledger-row"><td class="label">Manifest Sync</td><td class="value">${data.date}</td></tr>
-        ${data.route ? `<tr class="ledger-row"><td class="label">Corridor</td><td class="value">${data.route}</td></tr>` : ''}
-        ${data.tax ? `<tr class="ledger-row"><td class="label">Platform Tax</td><td class="value" style="color: ${ACCENT_COLOR};">₣${data.tax.toLocaleString()}</td></tr>` : ''}
-        ${data.fees ? `<tr class="ledger-row"><td class="label">Logistics & Insurance</td><td class="value">₣${data.fees.toLocaleString()}</td></tr>` : ''}
-        <tr style="background: #f8fafc;"><td style="padding: 20px 24px; font-weight: 900; color: #1c2434;">TOTAL SETTLEMENT</td><td style="padding: 20px 24px; text-align: right; font-weight: 900; color: ${ACCENT_COLOR}; font-size: 20px;">₣${data.amount.toLocaleString()}</td></tr>
-      </table>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Vertical</td><td class="value">${data.type.toUpperCase()}</td></tr>
+      <tr class="ledger-row"><td class="label">Manifest Sync</td><td class="value">${data.date}</td></tr>
+      ${data.route ? `<tr class="ledger-row"><td class="label">Corridor</td><td class="value">${data.route}</td></tr>` : ''}
+      ${data.tax ? `<tr class="ledger-row"><td class="label">Platform Tax</td><td class="value" style="color:${ACCENT};">₣${data.tax.toLocaleString()}</td></tr>` : ''}
+      ${data.fees ? `<tr class="ledger-row"><td class="label">Fees</td><td class="value">₣${data.fees.toLocaleString()}</td></tr>` : ''}
+      <tr style="background:#f8fafc;"><td style="padding:20px 24px; font-weight:900; color:${DARK};">TOTAL SETTLEMENT</td><td style="padding:20px 24px; text-align:right; font-weight:900; color:${ACCENT}; font-size:20px;">₣${data.amount.toLocaleString()}</td></tr>
+    </table>
+    <a href="https://eatalyft.cm/history/${data.type.toLowerCase()}/${data.id}" class="btn">View Official Manifest →</a>
+  `),
+
+  // ─── ONBOARDING SEQUENCE ─────────────────────────────────────────────────
+
+  welcomeDay0: (name: string) => baseLayout(`
+    <div class="badge">Welcome — Day 0</div>
+    <h2>Hi ${name}, welcome to EataLyft! 🚀</h2>
+    <p>You've just joined Cameroon's most powerful mobility super-app. We're excited to have you onboard.</p>
+    <p>Here's what you can do right now:</p>
+    <ul>
+      <li>🚗 <strong>Book a ride</strong> in seconds across Bamenda & major cities</li>
+      <li>🍔 <strong>Order food</strong> from top restaurants near you</li>
+      <li>📦 <strong>Send parcels</strong> reliably and affordably</li>
+      <li>💰 <strong>Earn money</strong> by joining our driver or delivery fleet</li>
+    </ul>
+    <a href="https://eatalyft.cm/dashboard" class="btn">Start Using EataLyft →</a>
+  `, `Welcome to EataLyft, ${name}!`),
+
+  welcomeDay1: (name: string) => baseLayout(`
+    <div class="badge">Quick Guide — Day 1</div>
+    <h2>How to Book Your First Ride, ${name}</h2>
+    <p>Getting a ride with EataLyft is fast and simple. Here's how:</p>
+    <ul>
+      <li>1️⃣ Open the app and tap <strong>"Book a Ride"</strong></li>
+      <li>2️⃣ Enter your pickup and destination locations</li>
+      <li>3️⃣ Choose your vehicle type and confirm fare</li>
+      <li>4️⃣ Track your driver in real-time</li>
+      <li>5️⃣ Pay securely via EataPay (MTN/Orange Money)</li>
+    </ul>
+    <a href="https://eatalyft.cm/ride" class="btn">Book Your First Ride →</a>
+    <div class="divider"></div>
+    <p style="font-size:13px; color:#94a3b8;">Questions? Reply to this email or visit our <a href="https://eatalyft.cm/faq">FAQ Hub</a>.</p>
+  `),
+
+  welcomeDay2: (name: string) => baseLayout(`
+    <div class="badge">Explore — Day 2</div>
+    <h2>There's More to EataLyft, ${name}</h2>
+    <p>Beyond rides, EataLyft is a full mobility ecosystem built for Cameroon:</p>
+    <div class="feature-grid">
+      <div class="feature-item"><div class="feature-emoji">🍔</div><div class="feature-label">Food Delivery</div></div>
+      <div class="feature-item"><div class="feature-emoji">📦</div><div class="feature-label">Parcel Logistics</div></div>
+      <div class="feature-item"><div class="feature-emoji">🚌</div><div class="feature-label">Bus Tickets</div></div>
+      <div class="feature-item"><div class="feature-emoji">🔧</div><div class="feature-label">Handyman Pro</div></div>
     </div>
-    <a href="https://eatalyft.cm/history/${data.type.toLowerCase()}/${data.id}" class="button">View Official Manifest</a>
-  `)
+    <a href="https://eatalyft.cm/services" class="btn">Explore All Services →</a>
+  `),
+
+  welcomeDay3: (name: string) => baseLayout(`
+    <div class="badge">Special Offer — Day 3</div>
+    <h2>Your First Order Awaits, ${name} 🎁</h2>
+    <p>As a new member, we're giving you a special discount on your first food order or ride.</p>
+    <div class="highlight-box"><p>🎉 Use code <strong>WELCOME10</strong> for 10% off your first order. Valid for 7 days.</p></div>
+    <a href="https://eatalyft.cm/food" class="btn">Claim Your Discount →</a>
+  `),
+
+  // ─── EARNING SEQUENCE ────────────────────────────────────────────────────
+
+  earnDay0: (name: string) => baseLayout(`
+    <div class="badge-dark">Earn — Day 0</div>
+    <h2>Start Earning Today, ${name} 💰</h2>
+    <p>Thousands of drivers and delivery agents are already earning daily income with EataLyft. You can too.</p>
+    <ul>
+      <li>🚗 <strong>Drive with LyftGo</strong> — earn per trip, daily payouts</li>
+      <li>📦 <strong>Deliver packages</strong> — flexible hours, great pay</li>
+      <li>📢 <strong>Share your promo code</strong> — earn referral bonuses</li>
+    </ul>
+    <a href="https://eatalyft.cm/launch#driver" class="btn">Apply to Earn →</a>
+  `),
+
+  earnDay1: (name: string) => baseLayout(`
+    <div class="badge-dark">Earn Guide — Day 1</div>
+    <h2>Your Earning Journey Starts Here</h2>
+    <p>Hi ${name}, here's everything you need to know to start earning with EataLyft:</p>
+    <ul>
+      <li>✅ Complete your identity verification (ID + selfie)</li>
+      <li>✅ Add your vehicle or bike details</li>
+      <li>✅ Accept your first mission via the driver app</li>
+      <li>✅ Get paid daily to your Mobile Money account</li>
+    </ul>
+    <a href="https://eatalyft.cm/driver/dashboard" class="btn">Access Driver Hub →</a>
+  `),
+
+  earnDay2: (name: string) => baseLayout(`
+    <div class="badge-dark">Earnings — Day 2</div>
+    <h2>How Much Can You Earn? 📊</h2>
+    <p>Hi ${name}, here's what our top drivers earn on EataLyft:</p>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Part-time (3 hrs/day)</td><td class="value">₣15,000 – ₣25,000/day</td></tr>
+      <tr class="ledger-row"><td class="label">Full-time (8 hrs/day)</td><td class="value">₣40,000 – ₣70,000/day</td></tr>
+      <tr class="ledger-row"><td class="label">Top earner bonus</td><td class="value">+₣10,000/week</td></tr>
+    </table>
+    <a href="https://eatalyft.cm/launch#driver" class="btn">Start Earning Now →</a>
+  `),
+
+  // ─── RETENTION SEQUENCE ──────────────────────────────────────────────────
+
+  retentionDay3: (name: string) => baseLayout(`
+    <div class="badge">We Miss You</div>
+    <h2>Hey ${name}, We Miss You! 👋</h2>
+    <p>It's been a few days since your last activity. We wanted to check in and remind you that EataLyft is here whenever you need us.</p>
+    <ul>
+      <li>🚗 Need a ride? Your city is one tap away.</li>
+      <li>🍔 Craving food? Fast delivery from top restaurants.</li>
+      <li>📦 Got a package? Send it anywhere in Cameroon.</li>
+    </ul>
+    <a href="https://eatalyft.cm" class="btn">Come Back →</a>
+  `),
+
+  retentionDay5: (name: string) => baseLayout(`
+    <div class="badge">Special Offer</div>
+    <h2>A Discount Just for You, ${name} 🎁</h2>
+    <p>We've missed having you around. Here's a special discount to welcome you back:</p>
+    <div class="highlight-box"><p>🔥 Use code <strong>COMEBACK15</strong> for 15% off your next ride or food order. Expires in 48 hours.</p></div>
+    <a href="https://eatalyft.cm" class="btn">Claim Discount →</a>
+  `),
+
+  retentionDay7: (name: string) => baseLayout(`
+    <div class="badge">Come Back Bonus</div>
+    <h2>Last Chance — Bonus Waiting for You, ${name} ⚡</h2>
+    <p>This is our final reminder — your special comeback bonus expires today!</p>
+    <div class="highlight-box"><p>🎉 Use code <strong>EATABACK</strong> for 20% off + double loyalty points on your next order. Today only!</p></div>
+    <a href="https://eatalyft.cm" class="btn">Activate Bonus Now →</a>
+  `),
+
+  // ─── BROADCAST / PROMO ───────────────────────────────────────────────────
+
+  promoAnnouncement: (data: { name: string; title: string; body: string; ctaUrl: string; ctaText: string; code?: string }) => baseLayout(`
+    <div class="badge">Announcement</div>
+    <h2>Hi ${data.name} — ${data.title}</h2>
+    <p>${data.body}</p>
+    ${data.code ? `<div class="highlight-box"><p>🔥 Use code <strong>${data.code}</strong> to activate your offer.</p></div>` : ''}
+    <a href="${data.ctaUrl}" class="btn">${data.ctaText} →</a>
+  `),
+
+  driverWelcome: (name: string) => baseLayout(`
+    <div class="badge-dark">LyftGo Fleet</div>
+    <h2>Welcome to the Fleet, ${name}! 🚗</h2>
+    <p>Your LyftGo pilot account is now active and ready. Here's what to do next:</p>
+    <ul>
+      <li>1️⃣ Download the EataLyft Driver App</li>
+      <li>2️⃣ Complete your vehicle verification</li>
+      <li>3️⃣ Go online and accept your first mission</li>
+      <li>4️⃣ Get paid daily to your Mobile Money account</li>
+    </ul>
+    <a href="https://eatalyft.cm/driver/dashboard" class="btn">Access Driver Dashboard →</a>
+  `),
+
+  vendorWelcome: (name: string) => baseLayout(`
+    <div class="badge-dark">Vendor Hub</div>
+    <h2>Your Restaurant is Now Live, ${name}! 🍽️</h2>
+    <p>Congratulations! Your vendor profile on EataLyft is now active. Thousands of users can now discover and order from your menu.</p>
+    <ul>
+      <li>🍔 Update your menu with prices and photos</li>
+      <li>📊 Track orders and revenue in real-time</li>
+      <li>💰 Receive daily payouts to your account</li>
+    </ul>
+    <a href="https://eatalyft.cm/vendor/dashboard" class="btn">Access Vendor Dashboard →</a>
+  `),
 };
