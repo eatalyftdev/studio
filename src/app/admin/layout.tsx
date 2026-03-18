@@ -149,7 +149,7 @@ const AdminSidebar = () => {
       {
         label: 'Access Control',
         items: [
-          { href: '/admin/management/admins', label: 'Admin Registry', icon: Shield },
+          { href: '/admin/management/admins', label: 'Admins Management', icon: Shield },
         ],
       },
       {

@@ -55,17 +55,23 @@ export const useFCM = () => {
           if (currentToken) {
             setFcmToken(currentToken);
 
-            // 🛡️ ROLE-BASED IDENTITY SYNC
-            // Identify the correct collection node to store the token for mission critical dispatch
-            const roles = ['admins', 'drivers', 'agents', 'vendors', 'handymen', 'nannies', 'hotels', 'agencies', 'users'];
-            let resolvedCollection = 'users';
+            // 🛡️ OPERATIONAL ROLE-BASED IDENTITY SYNC
+            // Only persist FCM tokens for field operatives and admin staff.
+            // Regular users are excluded — availability tracking is for operational roles only.
+            const operationalRoles = ['admins', 'drivers', 'agents', 'vendors', 'handymen', 'nannies', 'hotels', 'agencies'];
+            let resolvedCollection: string | null = null;
 
-            for (const role of roles) {
+            for (const role of operationalRoles) {
                 const snap = await getDoc(doc(firestore, role, user.uid));
                 if (snap.exists()) {
                     resolvedCollection = role;
                     break;
                 }
+            }
+
+            if (!resolvedCollection) {
+                console.log('[EataSync] Regular user — FCM token persistence skipped (non-operational role).');
+                return;
             }
 
             const identityRef = doc(firestore, resolvedCollection, user.uid);
