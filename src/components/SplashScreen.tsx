@@ -13,20 +13,25 @@
  */
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useUser } from '@/firebase';
 
 const SPLASH_KEY = 'eatalyft_splash_shown';
 const MIN_DISPLAY_MS = 2000;
 const FADE_MS = 600;
 
+const isPublicPath = (path: string) =>
+  path === '/blog' || path.startsWith('/blog/');
+
 export default function SplashScreen() {
   const { isUserLoading } = useUser();
+  const pathname = usePathname();
   const [phase, setPhase] = useState<'idle' | 'visible' | 'fading' | 'done'>('idle');
 
   useEffect(() => {
     // Skip splash on public pages (blog, etc.)
     const path = typeof window !== 'undefined' ? window.location.pathname : '';
-    if (path === '/blog' || path.startsWith('/blog/')) {
+    if (isPublicPath(path)) {
       setPhase('done');
       return;
     }
@@ -48,6 +53,14 @@ export default function SplashScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Dismiss splash immediately when navigating to a public path (client-side routing)
+  useEffect(() => {
+    if (pathname && isPublicPath(pathname) && phase !== 'done') {
+      setPhase('done');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
   // Once auth resolves (and minimum time has passed), start fade-out
   useEffect(() => {
     if (phase !== 'visible') return;
@@ -65,6 +78,7 @@ export default function SplashScreen() {
   };
 
   if (phase === 'idle' || phase === 'done') return null;
+  if (pathname && isPublicPath(pathname)) return null;
 
   return (
     <div
