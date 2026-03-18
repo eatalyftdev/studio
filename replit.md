@@ -240,6 +240,29 @@ Without this key, FCM token registration is skipped and push notifications are d
 - Auto-creates chat session, chat button navigates to universal chat page
 - Handyman dashboard "Next Up" card now links to `/handyman/mission/[jobId]`
 
+### Ledger Hub — Accountant Terminal
+Routes under `/ledger/` are for accountant-role users. Sidebar defined at `src/components/ledger/ledger-sidebar.tsx`.
+
+| Route | Page | Description |
+|-------|------|-------------|
+| `/ledger/dashboard` | Accounting Dashboard | Live GMV, revenue, commission, service breakdowns |
+| `/ledger/transactions` | Global Ledger | All transactions with filters, invoice view, CSV export |
+| `/ledger/settlements` | Payout Authority | Approve/reject payout requests from partners |
+| `/ledger/reports` | Audit Reports | PDF/CSV generation for accountants |
+| `/ledger/partners` | Partner Wallets | All partner wallet balances (drivers, agents, nannies, handymen, vendors, agencies, hotels) |
+| `/ledger/users` | Client Nodes | All user wallet balances with search, balance adjustment |
+
+### Super Admin Bootstrap
+The hardcoded super admin UID is `pIjFp8ajD0ZLIE4rCqucJQFMQwZ2` (email: `admin@eatalyft.cm`).
+The `useAdmin` hook grants super admin access to that UID **without a Firestore check**.
+
+To bootstrap the Firestore `admins` + `users` documents:
+1. Set Firebase Admin SDK secrets: `FB_PROJECT_ID`, `FB_CLIENT_EMAIL`, `FB_PRIVATE_KEY`
+2. Then call `POST /api/admin/bootstrap` (no auth required on that route)
+3. Or click "Bootstrap Super Admin" on `/admin/management/admins` (requires Admin SDK too)
+
+Without Firebase Admin SDK credentials set, Firestore document creation is unavailable from server actions.
+
 ### Health Monitoring System
 Endpoints available for UptimeRobot polling (no auth required):
 
