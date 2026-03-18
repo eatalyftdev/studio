@@ -4,11 +4,14 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { format } from 'date-fns';
-import { Search, ArrowRight, Clock, User, Tag, ChevronRight, Rss } from 'lucide-react';
+import { Search, ArrowRight, Clock, User, ChevronRight, Rss } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, where } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
 
 type BlogPost = {
   id: string;
@@ -20,10 +23,11 @@ type BlogPost = {
   category?: string;
   tags?: string[];
   slug?: string;
+  status?: string;
   publishedAt: any;
 };
 
-const CATEGORIES = ['All', 'Rides', 'Food', 'Delivery', 'Earning', 'News', 'Tips'];
+const CATEGORIES = ['All', 'Rides', 'Food', 'Delivery', 'Earning', 'News', 'Tips', 'Guide', 'Announcement'];
 
 function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boolean }) {
   const href = `/blog/${post.slug || post.id}`;
@@ -33,8 +37,8 @@ function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boole
   if (featured) {
     return (
       <Link href={href} className="group block col-span-full">
-        <div className="relative rounded-[2.5rem] overflow-hidden bg-foreground aspect-[21/9] sm:aspect-[16/7]">
-          {post.imageUrl && (
+        <div className="relative rounded-[2.5rem] overflow-hidden bg-foreground" style={{ aspectRatio: '21/9' }}>
+          {post.imageUrl ? (
             <Image
               src={post.imageUrl}
               alt={post.title}
@@ -42,6 +46,8 @@ function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boole
               className="object-cover opacity-60 group-hover:opacity-70 group-hover:scale-105 transition-all duration-700"
               priority
             />
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/60 to-primary/20" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
           <div className="absolute bottom-0 left-0 right-0 p-8 sm:p-12">
@@ -80,9 +86,9 @@ function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boole
   }
 
   return (
-    <Link href={href} className="group block">
-      <article className="h-full rounded-[2rem] border border-border/50 bg-card overflow-hidden hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5 transition-all duration-500">
-        <div className="relative aspect-video overflow-hidden bg-secondary">
+    <Link href={href} className="group block h-full">
+      <article className="h-full rounded-[2rem] border border-border/50 bg-card overflow-hidden hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5 transition-all duration-500 flex flex-col">
+        <div className="relative aspect-video overflow-hidden bg-secondary flex-shrink-0">
           {post.imageUrl ? (
             <Image
               src={post.imageUrl}
@@ -92,7 +98,7 @@ function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boole
             />
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
-              <span className="text-primary font-black text-4xl opacity-30">{post.title.charAt(0)}</span>
+              <span className="text-primary font-black text-4xl opacity-30">{post.title?.charAt(0)}</span>
             </div>
           )}
           {post.category && (
@@ -137,15 +143,32 @@ function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boole
   );
 }
 
-export default function BlogClientPage({ initialPosts }: { initialPosts: BlogPost[] }) {
+export default function BlogClientPage() {
+  const firestore = useFirestore();
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
 
+  const blogQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(
+      collection(firestore, 'blog_posts'),
+      orderBy('publishedAt', 'desc')
+    );
+  }, [firestore]);
+
+  const { data: allPosts, isLoading } = useCollection<BlogPost>(blogQuery);
+
+  const posts = useMemo(() =>
+    (allPosts || []).filter(p => p.id !== '_init' && p.status !== 'draft'),
+    [allPosts]
+  );
+
   const filtered = useMemo(() => {
-    return initialPosts.filter(post => {
+    if (!posts?.length) return [];
+    return posts.filter(post => {
       const matchSearch =
         !search ||
-        post.title.toLowerCase().includes(search.toLowerCase()) ||
+        post.title?.toLowerCase().includes(search.toLowerCase()) ||
         post.excerpt?.toLowerCase().includes(search.toLowerCase()) ||
         post.author?.toLowerCase().includes(search.toLowerCase());
       const matchCategory =
@@ -153,7 +176,7 @@ export default function BlogClientPage({ initialPosts }: { initialPosts: BlogPos
         post.category?.toLowerCase() === activeCategory.toLowerCase();
       return matchSearch && matchCategory;
     });
-  }, [initialPosts, search, activeCategory]);
+  }, [posts, search, activeCategory]);
 
   const featured = filtered[0];
   const grid = filtered.slice(1);
@@ -198,7 +221,7 @@ export default function BlogClientPage({ initialPosts }: { initialPosts: BlogPos
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 justify-center flex-wrap">
           {CATEGORIES.map(cat => (
             <button
               key={cat}
@@ -217,14 +240,26 @@ export default function BlogClientPage({ initialPosts }: { initialPosts: BlogPos
       </header>
 
       <main className="max-w-7xl mx-auto px-4 pb-20">
-        {filtered.length === 0 ? (
+        {isLoading ? (
+          <div className="py-32 flex justify-center">
+            <LoadingSpinner />
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="text-center py-32">
             <p className="text-6xl mb-6 opacity-20">📝</p>
-            <h3 className="text-2xl font-black uppercase tracking-tighter">No articles found</h3>
-            <p className="text-muted-foreground mt-2 font-medium">Try a different search or category.</p>
-            <Button onClick={() => { setSearch(''); setActiveCategory('All'); }} variant="outline" className="mt-6 font-black uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl">
-              Clear Filters
-            </Button>
+            <h3 className="text-2xl font-black uppercase tracking-tighter">
+              {posts.length === 0 ? 'No articles published yet' : 'No articles found'}
+            </h3>
+            <p className="text-muted-foreground mt-2 font-medium">
+              {posts.length === 0
+                ? 'Check back soon — great content is coming!'
+                : 'Try a different search or category.'}
+            </p>
+            {posts.length > 0 && (
+              <Button onClick={() => { setSearch(''); setActiveCategory('All'); }} variant="outline" className="mt-6 font-black uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl">
+                Clear Filters
+              </Button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -245,7 +280,7 @@ export default function BlogClientPage({ initialPosts }: { initialPosts: BlogPos
             <Button asChild className="bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] h-14 px-10 rounded-xl shadow-xl shadow-primary/30">
               <Link href="/ride">Book a Ride</Link>
             </Button>
-            <Button asChild variant="outline" className="border-white/20 text-foreground/80 hover:bg-white/5 font-black uppercase tracking-widest text-[10px] h-14 px-10 rounded-xl">
+            <Button asChild variant="outline" className="border-foreground/20 text-foreground/80 hover:bg-foreground/5 font-black uppercase tracking-widest text-[10px] h-14 px-10 rounded-xl">
               <Link href="/food">Order Food</Link>
             </Button>
           </div>
