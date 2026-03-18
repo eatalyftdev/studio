@@ -81,7 +81,7 @@ import { doc } from 'firebase/firestore';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
-    const { user } = useAdmin();
+    const { user, hasPermission, isSuperAdmin } = useAdmin();
     const firestore = useFirestore();
 
     // Dynamic Branding Sync

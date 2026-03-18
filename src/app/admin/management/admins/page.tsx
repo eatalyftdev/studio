@@ -1,250 +1,646 @@
-
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { useForm, Controller } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Trash } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, serverTimestamp, writeBatch, query } from 'firebase/firestore';
-import { deleteDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel,
+  DropdownMenuItem, DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  MoreHorizontal, PlusCircle, Trash2, ShieldCheck, RefreshCw,
+  Eye, EyeOff, Loader2, Shield, ShieldAlert, Users, Copy, Check,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useAdmin, SUPER_ADMIN_UID } from '@/hooks/use-admin';
+import {
+  bootstrapSuperAdminAction, createAdminAction, updateAdminPermissionsAction,
+  deleteAdminAction, listAdminsAction,
+} from '../../admin-actions';
 
-type Admin = {
-  id: string;
-  email: string;
-  role: 'super_admin' | 'admin';
-  displayName?: string;
-  createdAt: { toDate: () => Date };
-};
-
-const adminSchema = z.object({
-  displayName: z.string().min(1, 'Display name is required'),
-  email: z.string().email('Invalid email address'),
-  // We can't set password from here for security reasons, so we remove it.
-  // The system would typically send an invite email.
-  role: z.enum(['admin', 'super_admin']),
-});
-
-type AdminFormValue = z.infer<typeof adminSchema>;
-
-function AddAdminForm({ onFormSubmit }: { onFormSubmit: () => void }) {
-    const { toast } = useToast();
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    // In a real app, this would call a Cloud Function to create an auth user
-    // and send an invite, then create the Firestore docs.
-    const handleCreateAdmin = async (data: AdminFormValue) => {
-        setIsSubmitting(true);
-        toast({
-            title: "Action Disabled",
-            description: `Admin creation is currently disabled. This requires a secure server-side function.`,
-            variant: "destructive"
-        });
-        console.log("Simulating admin creation with data:", data);
-        setTimeout(() => {
-            setIsSubmitting(false);
-            onFormSubmit();
-        }, 1000);
-    };
-    
-    const form = useForm<AdminFormValue>({
-        resolver: zodResolver(adminSchema),
-        defaultValues: {
-            displayName: '',
-            email: '',
-            role: 'admin',
-        }
-    });
-
-    return (
-       <Form {...form}>
-           <form onSubmit={form.handleSubmit(handleCreateAdmin)} className="space-y-4">
-                <FormField control={form.control} name="displayName" render={({ field }) => (
-                    <FormItem><FormLabel>Display Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem>
-                )}/>
-                 <FormField control={form.control} name="email" render={({ field }) => (
-                    <FormItem><FormLabel>Email</FormLabel><FormControl><Input placeholder="admin@example.com" type="email" {...field} /></FormControl><FormMessage /></FormItem>
-                )}/>
-                <Controller
-                    name="role"
-                    control={form.control}
-                    render={({ field }) => (
-                        <FormItem className="space-y-3">
-                        <FormLabel>Role</FormLabel>
-                        <FormControl>
-                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-1">
-                                <FormItem className="flex items-center space-x-3 space-y-0">
-                                    <FormControl><RadioGroupItem value="admin" /></FormControl>
-                                    <FormLabel className="font-normal">Admin (Limited Permissions)</FormLabel>
-                                </FormItem>
-                                <FormItem className="flex items-center space-x-3 space-y-0">
-                                    <FormControl><RadioGroupItem value="super_admin" /></FormControl>
-                                    <FormLabel className="font-normal">Super Admin (Full Access)</FormLabel>
-                                </FormItem>
-                            </RadioGroup>
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <Button type="submit" disabled={isSubmitting} className="w-full">
-                   {isSubmitting ? 'Creating...' : 'Create Admin'}
-                </Button>
-            </form>
-       </Form>
-    )
-}
-
-const getColumns = (openDeleteDialog: (adminId: string, adminName: string) => void): ColumnDef<Admin>[] => [
-    { accessorKey: 'displayName', header: 'Name' },
-    { accessorKey: 'email', header: 'Email' },
-    { 
-        accessorKey: 'role', 
-        header: 'Role',
-        cell: ({ row }) => <Badge variant={row.original.role === 'super_admin' ? 'default' : 'secondary'} className="capitalize">{row.original.role.replace('_', ' ')}</Badge>
-    },
-    { 
-        accessorKey: 'createdAt', 
-        header: 'Created At',
-        cell: ({ row }) => row.original.createdAt ? new Date(row.original.createdAt.toDate()).toLocaleDateString() : 'N/A'
-    },
-    {
-      id: 'actions',
-      cell: ({ row }) => {
-        const admin = row.original;
-        // Prevent deleting the main super admin
-        if (admin.id === 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2') {
-            return null;
-        }
-
-        return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Actions</DropdownMenuLabel>
-              <DropdownMenuItem disabled>Edit Permissions</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive flex items-center gap-2"
-                onSelect={() => openDeleteDialog(admin.id, admin.displayName || 'this admin')}
-              >
-                <Trash className="h-4 w-4" />
-                Delete Admin
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
-      },
-    },
+/* ─────────────────────────────────────────────────────────────
+   Permission sections definition
+───────────────────────────────────────────────────────────── */
+const PERMISSION_GROUPS = [
+  {
+    label: 'Fleet & Personnel',
+    sections: [
+      { id: 'users', label: 'Users' },
+      { id: 'dispatch', label: 'Dispatch Hub' },
+      { id: 'accountants', label: 'Ledger Personnel' },
+      { id: 'drivers', label: 'Pilots' },
+      { id: 'agents', label: 'Delivery Agents' },
+      { id: 'vendors', label: 'Vendors' },
+      { id: 'influencers', label: 'Influencers' },
+    ],
+  },
+  {
+    label: 'Services & Booking',
+    sections: [
+      { id: 'hotels', label: 'Hotels' },
+      { id: 'rooms', label: 'Room Registry' },
+      { id: 'hotel_bookings', label: 'Stay Manifests' },
+      { id: 'handymen', label: 'Technicians' },
+      { id: 'nannies', label: 'Caregivers' },
+      { id: 'agencies', label: 'Agencies' },
+      { id: 'trips', label: 'Inter-City Missions' },
+      { id: 'menu', label: 'Global Menu' },
+      { id: 'bus_tickets', label: 'Bus Tickets' },
+    ],
+  },
+  {
+    label: 'Mission History',
+    sections: [
+      { id: 'rides', label: 'Mobility Log' },
+      { id: 'food_orders', label: 'Food Orders' },
+      { id: 'parcels', label: 'Parcels' },
+      { id: 'handyman_jobs', label: 'FixHub Log' },
+      { id: 'nanny_jobs', label: 'LyftCare Log' },
+    ],
+  },
+  {
+    label: 'Finance & Communication',
+    sections: [
+      { id: 'transactions', label: 'Ledger Audit' },
+      { id: 'payouts', label: 'Payout Hub' },
+      { id: 'promotions', label: 'Promo Codes' },
+      { id: 'broadcasts', label: 'Push Hub' },
+      { id: 'tickets', label: 'Support Nexus' },
+      { id: 'email_logs', label: 'Email Registry' },
+      { id: 'messages', label: 'Inter-App Comms' },
+    ],
+  },
+  {
+    label: 'Content & Infrastructure',
+    sections: [
+      { id: 'content', label: 'Content Management' },
+      { id: 'assets', label: 'Asset Audit' },
+      { id: 'fleet', label: 'Fleet Audit' },
+      { id: 'settings', label: 'System Settings' },
+    ],
+  },
 ];
 
-export default function AdminsPage() {
-    const { toast } = useToast();
-    const firestore = useFirestore();
-    const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const [adminToDelete, setAdminToDelete] = useState<{ id: string; name: string } | null>(null);
+const ALL_SECTION_IDS = PERMISSION_GROUPS.flatMap(g => g.sections.map(s => s.id));
 
-    const adminsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'admins'));
-    }, [firestore]);
-    const { data: admins, isLoading } = useCollection<Admin>(adminsQuery);
+/* ─────────────────────────────────────────────────────────────
+   Types
+───────────────────────────────────────────────────────────── */
+type AdminRecord = {
+  id: string;
+  email: string;
+  displayName: string;
+  role: 'super_admin' | 'admin';
+  permissions: string[];
+  isSuperAdmin: boolean;
+  createdAt: string | null;
+  createdBy: string;
+};
 
-    const handleDeleteAdmin = useCallback(async () => {
-        if (!adminToDelete || !firestore) return;
-        
-        // This is a simplified deletion. In a real app, this should be a Cloud Function
-        // that also deletes the user from Firebase Authentication. Deleting from client-side is risky.
-        const adminRef = doc(firestore, 'admins', adminToDelete.id);
-        deleteDocumentNonBlocking(adminRef);
+/* ─────────────────────────────────────────────────────────────
+   Permissions grid component
+───────────────────────────────────────────────────────────── */
+function PermissionsGrid({
+  selected, onChange, disabled,
+}: { selected: string[]; onChange: (ids: string[]) => void; disabled?: boolean }) {
+  const toggle = (id: string) => {
+    if (selected.includes(id)) onChange(selected.filter(s => s !== id));
+    else onChange([...selected, id]);
+  };
 
-        // Also remove their user doc to revoke role-based access if any
-        const userRef = doc(firestore, 'users', adminToDelete.id);
-        deleteDocumentNonBlocking(userRef);
+  const toggleGroup = (sections: { id: string }[]) => {
+    const ids = sections.map(s => s.id);
+    const allOn = ids.every(id => selected.includes(id));
+    if (allOn) onChange(selected.filter(id => !ids.includes(id)));
+    else onChange([...new Set([...selected, ...ids])]);
+  };
 
-        toast({ title: 'Admin Removed', description: `${adminToDelete.name} has been removed. Remember to delete their auth account.` });
-        setAdminToDelete(null);
-    }, [firestore, adminToDelete, toast]);
-    
-    const openDeleteDialog = (id: string, name: string) => {
-        setAdminToDelete({ id, name });
-    };
-
-    const tableColumns = useMemo(() => getColumns(openDeleteDialog), []);
-    const filteredAdmins = admins?.filter(a => a.id !== '_init') || [];
+  const toggleAll = () => {
+    if (selected.length === ALL_SECTION_IDS.length) onChange([]);
+    else onChange([...ALL_SECTION_IDS]);
+  };
 
   return (
-    <>
-      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-              <Card>
-                  <CardHeader className="flex flex-row items-center justify-between">
-                      <div>
-                        <CardTitle>Admin Management</CardTitle>
-                        <CardDescription>Create, view, and manage administrator accounts.</CardDescription>
-                      </div>
-                       <Button onClick={() => setIsCreateOpen(true)}>Add New Admin</Button>
-                  </CardHeader>
-                  <CardContent>
-                      {isLoading ? <p>Loading admins...</p> : (
-                          <DataTable 
-                              columns={tableColumns} 
-                              data={filteredAdmins}
-                              filterColumn='email'
-                          />
-                      )}
-                  </CardContent>
-              </Card>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          {selected.length} / {ALL_SECTION_IDS.length} sections enabled
+        </span>
+        <button
+          type="button"
+          onClick={toggleAll}
+          disabled={disabled}
+          className="text-xs font-bold text-primary hover:underline disabled:opacity-50"
+        >
+          {selected.length === ALL_SECTION_IDS.length ? 'Deselect All' : 'Select All'}
+        </button>
+      </div>
+      {PERMISSION_GROUPS.map(group => {
+        const allOn = group.sections.every(s => selected.includes(s.id));
+        const someOn = group.sections.some(s => selected.includes(s.id));
+        return (
+          <div key={group.label} className="border rounded-xl overflow-hidden">
+            <div className={cn(
+              'flex items-center justify-between px-4 py-2.5 border-b',
+              'bg-muted/40 cursor-pointer hover:bg-muted/60 transition-colors',
+            )}
+              onClick={() => !disabled && toggleGroup(group.sections)}
+            >
+              <span className="text-[11px] font-black uppercase tracking-widest text-foreground">
+                {group.label}
+              </span>
+              <div className={cn(
+                'size-4 rounded flex items-center justify-center border transition-colors',
+                allOn ? 'bg-primary border-primary' : someOn ? 'bg-primary/40 border-primary/40' : 'border-muted-foreground/30',
+              )}>
+                {allOn && <Check className="size-3 text-white" strokeWidth={3} />}
+                {someOn && !allOn && <div className="size-1.5 bg-primary rounded-full" />}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-3">
+              {group.sections.map(section => (
+                <label key={section.id} className={cn(
+                  'flex items-center gap-2 p-2 rounded-lg cursor-pointer text-xs font-medium transition-colors',
+                  selected.includes(section.id) ? 'bg-primary/10 text-primary' : 'hover:bg-muted/60 text-muted-foreground',
+                  disabled && 'cursor-not-allowed opacity-60',
+                )}>
+                  <Checkbox
+                    checked={selected.includes(section.id)}
+                    onCheckedChange={() => !disabled && toggle(section.id)}
+                    disabled={disabled}
+                    className="size-3.5"
+                  />
+                  {section.label}
+                </label>
+              ))}
+            </div>
           </div>
-          <DialogContent>
-              <DialogHeader>
-                  <DialogTitle>Add New Administrator</DialogTitle>
-              </DialogHeader>
-              <AddAdminForm onFormSubmit={() => setIsCreateOpen(false)} />
-          </DialogContent>
-      </Dialog>
-      <AlertDialog open={!!adminToDelete} onOpenChange={(open) => !open && setAdminToDelete(null)}>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Create Admin Dialog
+───────────────────────────────────────────────────────────── */
+function CreateAdminDialog({
+  open, onClose, onCreated, creatorUid,
+}: { open: boolean; onClose: () => void; onCreated: () => void; creatorUid: string }) {
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+  const [showPw, setShowPw] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [selectedPerms, setSelectedPerms] = useState<string[]>([]);
+  const [form, setForm] = useState({ displayName: '', email: '', password: '' });
+  const [copied, setCopied] = useState(false);
+
+  const reset = () => {
+    setForm({ displayName: '', email: '', password: '' });
+    setSelectedPerms([]);
+    setIsSuperAdmin(false);
+    setShowPw(false);
+  };
+
+  const generatePassword = () => {
+    const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$';
+    const pw = Array.from({ length: 12 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    setForm(f => ({ ...f, password: pw }));
+  };
+
+  const copyPassword = () => {
+    navigator.clipboard.writeText(form.password).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.displayName || !form.email || !form.password) {
+      toast({ title: 'All fields are required', variant: 'destructive' });
+      return;
+    }
+    if (!isSuperAdmin && selectedPerms.length === 0) {
+      toast({ title: 'Select at least one permission', variant: 'destructive' });
+      return;
+    }
+    startTransition(async () => {
+      const res = await createAdminAction({
+        email: form.email,
+        password: form.password,
+        displayName: form.displayName,
+        role: isSuperAdmin ? 'super_admin' : 'admin',
+        permissions: isSuperAdmin ? ['*'] : selectedPerms,
+        createdBy: creatorUid,
+      });
+      if (res.success) {
+        toast({ title: 'Admin Created', description: `${form.displayName} can now log in to the admin panel.` });
+        reset();
+        onCreated();
+        onClose();
+      } else {
+        toast({ title: 'Failed to create admin', description: res.error, variant: 'destructive' });
+      }
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={v => { if (!v) { reset(); onClose(); } }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <PlusCircle className="size-5 text-primary" /> Add New Administrator
+          </DialogTitle>
+          <DialogDescription>
+            Create a Firebase Auth account and assign role + section access.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-5 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="cn-name">Display Name</Label>
+              <Input id="cn-name" placeholder="Jane Doe" value={form.displayName}
+                onChange={e => setForm(f => ({ ...f, displayName: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cn-email">Email Address</Label>
+              <Input id="cn-email" type="email" placeholder="jane@eatalyft.cm" value={form.email}
+                onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cn-pw">Temporary Password</Label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Input id="cn-pw" type={showPw ? 'text' : 'password'} placeholder="Min. 8 characters"
+                  value={form.password}
+                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  className="pr-10"
+                />
+                <button type="button" onClick={() => setShowPw(s => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={generatePassword} className="shrink-0">
+                Generate
+              </Button>
+              <Button type="button" variant="outline" size="icon" onClick={copyPassword}
+                className="shrink-0" disabled={!form.password}>
+                {copied ? <Check className="size-4 text-green-500" /> : <Copy className="size-4" />}
+              </Button>
+            </div>
+          </div>
+
+          <div className="rounded-xl border p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-bold text-sm">Super Admin (God Mode)</p>
+                <p className="text-xs text-muted-foreground">Full access to all sections. Cannot be restricted.</p>
+              </div>
+              <Switch checked={isSuperAdmin} onCheckedChange={setIsSuperAdmin} />
+            </div>
+          </div>
+
+          {!isSuperAdmin && (
+            <div className="space-y-2">
+              <Label className="text-sm font-bold">Section Permissions</Label>
+              <PermissionsGrid selected={selectedPerms} onChange={setSelectedPerms} />
+            </div>
+          )}
+
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={() => { reset(); onClose(); }}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending} className="gap-2">
+              {isPending && <Loader2 className="size-4 animate-spin" />}
+              {isPending ? 'Creating...' : 'Create Admin'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Edit Permissions Dialog
+───────────────────────────────────────────────────────────── */
+function EditPermissionsDialog({
+  admin, onClose, onSaved,
+}: { admin: AdminRecord | null; onClose: () => void; onSaved: () => void }) {
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [selectedPerms, setSelectedPerms] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (admin) {
+      const sa = admin.role === 'super_admin';
+      setIsSuperAdmin(sa);
+      setSelectedPerms(sa ? ALL_SECTION_IDS : (admin.permissions.includes('*') ? ALL_SECTION_IDS : admin.permissions));
+    }
+  }, [admin]);
+
+  const handleSave = () => {
+    if (!admin) return;
+    startTransition(async () => {
+      const perms = isSuperAdmin ? ['*'] : selectedPerms;
+      const role = isSuperAdmin ? 'super_admin' : 'admin';
+      const res = await updateAdminPermissionsAction(admin.id, perms, role);
+      if (res.success) {
+        toast({ title: 'Permissions Updated' });
+        onSaved();
+        onClose();
+      } else {
+        toast({ title: 'Failed to update', description: res.error, variant: 'destructive' });
+      }
+    });
+  };
+
+  return (
+    <Dialog open={!!admin} onOpenChange={v => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldCheck className="size-5 text-primary" />
+            Edit Permissions — {admin?.displayName}
+          </DialogTitle>
+          <DialogDescription>{admin?.email}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 pt-2">
+          <div className="rounded-xl border p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-bold text-sm">Super Admin (God Mode)</p>
+                <p className="text-xs text-muted-foreground">Full access to all sections.</p>
+              </div>
+              <Switch checked={isSuperAdmin} onCheckedChange={setIsSuperAdmin} />
+            </div>
+          </div>
+          {!isSuperAdmin && (
+            <PermissionsGrid selected={selectedPerms} onChange={setSelectedPerms} />
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave} disabled={isPending} className="gap-2">
+            {isPending && <Loader2 className="size-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Admin Row Card
+───────────────────────────────────────────────────────────── */
+function AdminCard({
+  admin, onEdit, onDelete,
+}: { admin: AdminRecord; onEdit: (a: AdminRecord) => void; onDelete: (a: AdminRecord) => void }) {
+  const isSA = admin.isSuperAdmin || admin.role === 'super_admin';
+  const permCount = admin.permissions.includes('*') ? 'All sections' : `${admin.permissions.length} section${admin.permissions.length !== 1 ? 's' : ''}`;
+  const isProtected = admin.id === SUPER_ADMIN_UID;
+
+  return (
+    <div className={cn(
+      'flex items-center justify-between gap-4 p-4 rounded-xl border transition-colors',
+      isSA ? 'bg-primary/5 border-primary/20' : 'bg-card hover:bg-muted/30',
+    )}>
+      <div className="flex items-center gap-3 min-w-0">
+        <div className={cn(
+          'size-10 rounded-xl flex items-center justify-center shrink-0 font-black text-base',
+          isSA ? 'bg-primary text-white' : 'bg-muted text-muted-foreground',
+        )}>
+          {isSA ? <Shield className="size-5" /> : (admin.displayName?.[0]?.toUpperCase() || 'A')}
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="font-bold text-sm truncate">{admin.displayName || 'Unnamed'}</p>
+            {isSA ? (
+              <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-black px-2">
+                SUPER ADMIN
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="text-[10px] font-bold px-2">ADMIN</Badge>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground truncate">{admin.email}</p>
+          <p className="text-[10px] text-muted-foreground/70 mt-0.5 font-medium">{permCount}</p>
+        </div>
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="size-8 shrink-0">
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="rounded-xl">
+          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+          <DropdownMenuItem
+            className="gap-2 cursor-pointer"
+            onSelect={() => onEdit(admin)}
+            disabled={isProtected}
+          >
+            <ShieldCheck className="size-4" /> Edit Permissions
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="text-destructive focus:text-destructive gap-2 cursor-pointer"
+            onSelect={() => onDelete(admin)}
+            disabled={isProtected}
+          >
+            <Trash2 className="size-4" /> Remove Admin
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Main Page
+───────────────────────────────────────────────────────────── */
+export default function AdminsPage() {
+  const { toast } = useToast();
+  const { user, isSuperAdmin: viewerIsSuperAdmin } = useAdmin();
+  const [admins, setAdmins] = useState<AdminRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isBootstrapping, startBootstrap] = useTransition();
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<AdminRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminRecord | null>(null);
+  const [isDeleting, startDelete] = useTransition();
+  const [filter, setFilter] = useState<'all' | 'super_admin' | 'admin'>('all');
+
+  const loadAdmins = useCallback(async () => {
+    setIsLoading(true);
+    const res = await listAdminsAction();
+    if (res.success) setAdmins(res.admins as AdminRecord[]);
+    else toast({ title: 'Failed to load admins', description: res.error, variant: 'destructive' });
+    setIsLoading(false);
+  }, [toast]);
+
+  useEffect(() => { loadAdmins(); }, [loadAdmins]);
+
+  const handleBootstrap = () => {
+    startBootstrap(async () => {
+      const res = await bootstrapSuperAdminAction();
+      if (res.success) {
+        toast({ title: 'Super Admin Bootstrapped', description: 'Firestore document created via Admin SDK.' });
+        loadAdmins();
+      } else {
+        toast({ title: 'Bootstrap Failed', description: res.error, variant: 'destructive' });
+      }
+    });
+  };
+
+  const handleDelete = () => {
+    if (!deleteTarget) return;
+    startDelete(async () => {
+      const res = await deleteAdminAction(deleteTarget.id);
+      if (res.success) {
+        toast({ title: 'Admin Removed', description: `${deleteTarget.displayName} has been removed.` });
+        setDeleteTarget(null);
+        loadAdmins();
+      } else {
+        toast({ title: 'Delete Failed', description: res.error, variant: 'destructive' });
+      }
+    });
+  };
+
+  const filtered = admins.filter(a => filter === 'all' || a.role === filter);
+  const superAdminCount = admins.filter(a => a.role === 'super_admin').length;
+  const hasBootstrapped = admins.some(a => a.id === SUPER_ADMIN_UID);
+
+  return (
+    <div className="flex-1 space-y-6 p-4 pt-6 md:p-8">
+      {/* Bootstrap Banner */}
+      {!hasBootstrapped && !isLoading && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3">
+          <ShieldAlert className="size-5 text-amber-500 shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-sm text-amber-700 dark:text-amber-400">Super Admin Not Registered</p>
+            <p className="text-xs text-amber-600 dark:text-amber-500 mt-0.5">
+              The super admin Firestore document doesn&apos;t exist yet. Click below to bootstrap it using the Admin SDK (bypasses all rules).
+            </p>
+          </div>
+          <Button size="sm" onClick={handleBootstrap} disabled={isBootstrapping}
+            className="shrink-0 bg-amber-500 hover:bg-amber-600 text-white border-none gap-2">
+            {isBootstrapping && <Loader2 className="size-3 animate-spin" />}
+            Bootstrap Now
+          </Button>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Users className="size-5 text-primary" /> Admin Management
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Create sub-admins and control which sections they can access.
+              {admins.length > 0 && ` ${admins.length} admin${admins.length !== 1 ? 's' : ''} registered.`}
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant="outline" size="icon" onClick={loadAdmins} disabled={isLoading} title="Refresh">
+              <RefreshCw className={cn('size-4', isLoading && 'animate-spin')} />
+            </Button>
+            <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+              <PlusCircle className="size-4" /> Add Admin
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Tabs value={filter} onValueChange={v => setFilter(v as any)}>
+            <TabsList className="h-9">
+              <TabsTrigger value="all" className="text-xs font-bold">All ({admins.length})</TabsTrigger>
+              <TabsTrigger value="super_admin" className="text-xs font-bold">Super Admins ({superAdminCount})</TabsTrigger>
+              <TabsTrigger value="admin" className="text-xs font-bold">Admins ({admins.length - superAdminCount})</TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {isLoading ? (
+            <div className="flex items-center justify-center py-16 text-muted-foreground gap-3">
+              <Loader2 className="size-5 animate-spin" />
+              <span className="text-sm font-medium">Loading admins...</span>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
+              <Shield className="size-10 opacity-20" />
+              <p className="text-sm font-bold uppercase tracking-widest">No admins found</p>
+              <p className="text-xs opacity-60">Click &quot;Add Admin&quot; to get started</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {filtered.map(admin => (
+                <AdminCard
+                  key={admin.id}
+                  admin={admin}
+                  onEdit={setEditTarget}
+                  onDelete={setDeleteTarget}
+                />
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <CreateAdminDialog
+        open={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onCreated={loadAdmins}
+        creatorUid={user?.uid || SUPER_ADMIN_UID}
+      />
+
+      <EditPermissionsDialog
+        admin={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={loadAdmins}
+      />
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={open => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    This will permanently delete the admin account for <strong>{adminToDelete?.name}</strong>. This action cannot be undone.
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteAdmin} className="bg-destructive hover:bg-destructive/80">Delete</AlertDialogAction>
-            </AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Admin Account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete <strong>{deleteTarget?.displayName}</strong>&apos;s admin account
+              from Firebase Auth and Firestore. They will immediately lose all access.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={isDeleting}
+              className="bg-destructive hover:bg-destructive/90 gap-2"
+            >
+              {isDeleting && <Loader2 className="size-4 animate-spin" />}
+              Remove Admin
+            </AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }

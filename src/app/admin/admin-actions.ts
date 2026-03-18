@@ -10,6 +10,139 @@ import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+const SUPER_ADMIN_EMAIL = 'admin@eatalyft.cm';
+
+/* ========================================================
+   🔐 SUPER ADMIN BOOTSTRAP
+   Creates the Firestore document for the super admin user.
+   Call once from the admin panel — bypasses all rules.
+======================================================== */
+export async function bootstrapSuperAdminAction() {
+    const db = getDb();
+    if (!db) return { success: false, error: 'Database offline' };
+    try {
+        await db.collection('admins').doc(ADMIN_UID).set({
+            id: ADMIN_UID,
+            email: SUPER_ADMIN_EMAIL,
+            displayName: 'Super Administrator',
+            role: 'super_admin',
+            permissions: ['*'],
+            isSuperAdmin: true,
+            createdAt: Timestamp.now(),
+            createdBy: ADMIN_UID,
+        }, { merge: true });
+        await db.collection('users').doc(ADMIN_UID).set({
+            uid: ADMIN_UID,
+            id: ADMIN_UID,
+            email: SUPER_ADMIN_EMAIL,
+            displayName: 'Super Administrator',
+            role: 'admin',
+        }, { merge: true });
+        return { success: true };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
+}
+
+/* ========================================================
+   👤 ADMIN ROLE MANAGEMENT
+======================================================== */
+export async function createAdminAction(data: {
+    email: string;
+    password: string;
+    displayName: string;
+    role: 'super_admin' | 'admin';
+    permissions: string[];
+    createdBy: string;
+}) {
+    const authAdmin = getAuth();
+    const db = getDb();
+    if (!authAdmin || !db) return { success: false, error: 'Admin SDK offline' };
+    try {
+        const userRecord = await authAdmin.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: data.displayName,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('admins').doc(uid), {
+            id: uid,
+            email: data.email,
+            displayName: data.displayName,
+            role: data.role,
+            permissions: data.role === 'super_admin' ? ['*'] : data.permissions,
+            isSuperAdmin: data.role === 'super_admin',
+            createdAt: Timestamp.now(),
+            createdBy: data.createdBy,
+        });
+        batch.set(db.collection('users').doc(uid), {
+            uid,
+            id: uid,
+            email: data.email,
+            displayName: data.displayName,
+            role: 'admin',
+            createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
+}
+
+export async function updateAdminPermissionsAction(uid: string, permissions: string[], role?: string) {
+    const db = getDb();
+    if (!db) return { success: false, error: 'Database offline' };
+    if (uid === ADMIN_UID) return { success: false, error: 'Cannot modify the super admin.' };
+    try {
+        const updates: any = { permissions, updatedAt: Timestamp.now() };
+        if (role) { updates.role = role; updates.isSuperAdmin = role === 'super_admin'; }
+        await db.collection('admins').doc(uid).update(updates);
+        return { success: true };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
+}
+
+export async function deleteAdminAction(uid: string) {
+    const authAdmin = getAuth();
+    const db = getDb();
+    if (!authAdmin || !db) return { success: false, error: 'Admin SDK offline' };
+    if (uid === ADMIN_UID) return { success: false, error: 'Cannot delete the super admin.' };
+    try {
+        await authAdmin.deleteUser(uid).catch(() => {});
+        await db.collection('admins').doc(uid).delete();
+        await db.collection('users').doc(uid).delete().catch(() => {});
+        return { success: true };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
+}
+
+export async function listAdminsAction() {
+    const db = getDb();
+    if (!db) return { success: false, admins: [], error: 'Database offline' };
+    try {
+        const snap = await db.collection('admins').orderBy('createdAt', 'desc').get();
+        const admins = snap.docs.map(d => {
+            const data = d.data();
+            return {
+                id: d.id,
+                email: data.email || '',
+                displayName: data.displayName || '',
+                role: data.role || 'admin',
+                permissions: data.permissions || [],
+                isSuperAdmin: data.isSuperAdmin || false,
+                createdAt: data.createdAt?._seconds ? new Date(data.createdAt._seconds * 1000).toISOString() : null,
+                createdBy: data.createdBy || '',
+            };
+        });
+        return { success: true, admins };
+    } catch (e: any) {
+        return { success: false, admins: [], error: e.message };
+    }
+}
 
 export async function refundMissionAction(missionId: string, missionType: 'Ride' | 'Parcel' | 'Food', reason?: string) {
     return cancelMissionAndRefund({ missionId, missionType, reason: reason || 'Administrative termination' });
