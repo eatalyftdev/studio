@@ -64,7 +64,8 @@ import {
     MapPin,
     Mail,
     UserCog,
-    Calculator
+    Calculator,
+    ServerCrash,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -166,6 +167,7 @@ const AdminSidebar = () => {
           { href: '/admin/settings/seo', label: 'SEO & Metadata', icon: Globe },
           { href: '/admin/settings/third-party', label: 'Third-Party Hub', icon: Boxes },
           { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles },
+          { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash },
           { href: '/status', label: 'System Status', icon: ActivityIcon },
         ]
       }

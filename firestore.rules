@@ -467,6 +467,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /server_logs/{logId} {
+      allow create: if isSignedIn();
+      allow read, update, delete: if isAdmin() || isAccountant();
+    }
+
     /* =====================================================
        🛡️ 5. AUDIT & COLLECTION GROUP OVERRIDES
     ===================================================== */

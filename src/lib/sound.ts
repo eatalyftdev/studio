@@ -1,16 +1,47 @@
 'use client';
 
 /**
- * Global utility to play the platform notification sound.
- * Handles audio context and browser restrictions gracefully.
+ * @fileOverview EataLyft Horizon — Audio Feedback System
+ * Three distinct sounds:
+ *  - playNotificationSound()  general alerts (mission events, messages)
+ *  - playSuccessSound()       successful operations
+ *  - playErrorSound()         failed operations (+ haptic on mobile)
+ *
+ * All calls are safe and fire-and-forget — browser auto-play restrictions
+ * are handled gracefully.
  */
-export const playNotificationSound = () => {
-  if (typeof window === 'undefined') return;
 
-  const audio = new Audio('/notification.mp3');
-  audio.play().catch((error) => {
-    // Browsers often block audio until the user interacts with the page.
-    // We log this silently as it's a known restriction for auto-play.
-    console.debug('Notification sound playback blocked by browser until user interaction:', error);
-  });
+function tryPlay(src: string): void {
+  try {
+    const audio = new Audio(src);
+    audio.volume = 0.6;
+    audio.play().catch(() => {
+      /* Auto-play blocked — user hasn't interacted yet. Silently skip. */
+    });
+  } catch {
+    /* Silently skip on environments where Audio isn't available. */
+  }
+}
+
+/** General mission / message notification. */
+export const playNotificationSound = (): void => {
+  if (typeof window === 'undefined') return;
+  tryPlay('/notification.mp3');
+};
+
+/** Played when an action succeeds. */
+export const playSuccessSound = (): void => {
+  if (typeof window === 'undefined') return;
+  tryPlay('/online.mp3');
+};
+
+/** Played when an action fails. Also triggers device haptics. */
+export const playErrorSound = (): void => {
+  if (typeof window === 'undefined') return;
+  tryPlay('/offline.mp3');
+
+  /* Haptic feedback: two short pulses to signal "denied / error". */
+  if ('vibrate' in navigator) {
+    navigator.vibrate([180, 80, 180]);
+  }
 };
