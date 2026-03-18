@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Area, AreaChart, CartesianGrid, XAxis, ResponsiveContainer, Bar, BarChart } from 'recharts';
+import { Area, AreaChart, CartesianGrid, XAxis, ResponsiveContainer, Bar, BarChart, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import {
   Card,
   CardContent,
@@ -27,6 +27,13 @@ import {
   MousePointerClick,
   Globe,
   TrendingUp,
+  Car,
+  Utensils,
+  Bus,
+  Hotel,
+  Wrench,
+  Baby,
+  MapPin,
 } from 'lucide-react';
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
@@ -34,7 +41,7 @@ import { Button } from '@/components/ui/button';
 import { format, subDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
-import { getAdminDashboardStats } from './admin-actions';
+import { getAdminDashboardStats, getServiceUsageStatsAction, getLocationUsageStatsAction } from './admin-actions';
 
 const chartConfig = {
   sales: {
@@ -50,6 +57,36 @@ const chartConfig = {
     color: "hsl(140, 60%, 50%)",
   },
 } satisfies ChartConfig;
+
+const SERVICE_COLORS = [
+  'hsl(var(--primary))',
+  '#3b82f6',
+  '#f97316',
+  '#10b981',
+  '#8b5cf6',
+  '#f59e0b',
+  '#ec4899',
+];
+
+const SERVICE_ICONS: Record<string, React.ElementType> = {
+  rides: Car,
+  food: Utensils,
+  parcels: Package,
+  hotels: Hotel,
+  bus: Bus,
+  handyman: Wrench,
+  nanny: Baby,
+};
+
+const SERVICE_LABELS: Record<string, string> = {
+  rides: 'Ride Missions',
+  food: 'Food Orders',
+  parcels: 'Parcels',
+  hotels: 'Hotel Stays',
+  bus: 'Bus Tickets',
+  handyman: 'FixHub Jobs',
+  nanny: 'LyftCare Jobs',
+};
 
 const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
     <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group bg-card h-full">
@@ -79,16 +116,40 @@ const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: s
     </Card>
 );
 
+const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }: any) => {
+    if (percent < 0.05) return null;
+    const RADIAN = Math.PI / 180;
+    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+    return (
+        <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" className="text-[9px] font-black">
+            {`${(percent * 100).toFixed(0)}%`}
+        </text>
+    );
+};
+
 export default function DesktopAdminDashboard() {
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const [adminStats, setAdminStats] = useState<any>(null);
   const [isStatsLoading, setIsStatsLoading] = useState(true);
+  const [serviceStats, setServiceStats] = useState<any>(null);
+  const [locationStats, setLocationStats] = useState<Array<{ city: string; count: number; pct: number }>>([]);
+  const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(true);
 
   useEffect(() => {
       if (isAdmin) {
           getAdminDashboardStats().then(result => {
               if (result.success) setAdminStats(result.stats);
               setIsStatsLoading(false);
+          });
+          Promise.all([
+              getServiceUsageStatsAction(),
+              getLocationUsageStatsAction(),
+          ]).then(([svc, loc]) => {
+              if (svc.success) setServiceStats(svc.stats);
+              if (loc.success) setLocationStats(loc.stats as any);
+              setIsAnalyticsLoading(false);
           });
       }
   }, [isAdmin]);
@@ -120,6 +181,19 @@ export default function DesktopAdminDashboard() {
   const conversionRate = adminStats?.totalPWAClicks > 0
     ? ((adminStats.totalPWAInstalls / adminStats.totalPWAClicks) * 100).toFixed(1)
     : '0.0';
+
+  const serviceChartData = serviceStats
+    ? Object.entries(serviceStats)
+        .filter(([, v]) => (v as number) > 0)
+        .map(([key, value], i) => ({
+            name: SERVICE_LABELS[key] || key,
+            value: value as number,
+            fill: SERVICE_COLORS[i % SERVICE_COLORS.length],
+            key,
+        }))
+    : [];
+
+  const totalServices = serviceChartData.reduce((s, d) => s + d.value, 0) || 1;
 
   return (
     <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
@@ -226,6 +300,131 @@ export default function DesktopAdminDashboard() {
         <div className="lg:col-span-4">
             <ActivityFeed />
         </div>
+      </div>
+
+      {/* Service Usage + Location Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+        {/* Service Usage Donut */}
+        <Card className="lg:col-span-5 border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10">
+                <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                        <TrendingUp className="size-5" />
+                    </div>
+                    <div>
+                        <CardTitle className="text-lg font-black">Service Usage</CardTitle>
+                        <CardDescription className="text-xs font-medium uppercase tracking-wider mt-0.5">Mission type breakdown</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent className="p-4">
+                {isAnalyticsLoading ? (
+                    <div className="flex items-center justify-center h-[220px]">
+                        <div className="size-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    </div>
+                ) : serviceChartData.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-[220px] text-center text-muted-foreground">
+                        <TrendingUp className="size-10 opacity-20 mb-2" />
+                        <p className="text-xs font-bold uppercase tracking-widest">No service data yet</p>
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-4">
+                        <div className="flex justify-center">
+                            <PieChart width={200} height={200}>
+                                <Pie
+                                    data={serviceChartData}
+                                    cx={95}
+                                    cy={95}
+                                    innerRadius={55}
+                                    outerRadius={90}
+                                    paddingAngle={2}
+                                    dataKey="value"
+                                    labelLine={false}
+                                    label={CustomPieLabel}
+                                >
+                                    {serviceChartData.map((entry, index) => (
+                                        <Cell key={index} fill={entry.fill} />
+                                    ))}
+                                </Pie>
+                                <Tooltip
+                                    formatter={(value: number, name: string) => [`${value} (${Math.round((value / totalServices) * 100)}%)`, name]}
+                                    contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12, fontSize: 11, fontWeight: 700 }}
+                                />
+                            </PieChart>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                            {serviceChartData.map((item, i) => {
+                                const Icon = SERVICE_ICONS[item.key] || Package;
+                                return (
+                                    <div key={i} className="flex items-center gap-2 p-2 rounded-xl bg-secondary/30">
+                                        <div className="size-6 rounded-lg flex items-center justify-center" style={{ backgroundColor: item.fill + '20' }}>
+                                            <Icon className="size-3.5" style={{ color: item.fill }} />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground truncate">{item.name}</p>
+                                            <p className="text-xs font-black text-foreground">{item.value.toLocaleString()}</p>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+
+        {/* Usage Location Chart */}
+        <Card className="lg:col-span-7 border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10">
+                <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500">
+                        <MapPin className="size-5" />
+                    </div>
+                    <div>
+                        <CardTitle className="text-lg font-black">Usage by Location</CardTitle>
+                        <CardDescription className="text-xs font-medium uppercase tracking-wider mt-0.5">Top Cameroon cities — rides, food & parcels</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent className="p-4">
+                {isAnalyticsLoading ? (
+                    <div className="flex items-center justify-center h-[280px]">
+                        <div className="size-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    </div>
+                ) : locationStats.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-[280px] text-center text-muted-foreground">
+                        <MapPin className="size-10 opacity-20 mb-2" />
+                        <p className="text-xs font-bold uppercase tracking-widest">No location data yet</p>
+                        <p className="text-[10px] mt-1 opacity-60">Starts tracking once rides/orders are placed</p>
+                    </div>
+                ) : (
+                    <div className="space-y-3 pt-2">
+                        {locationStats.map((item, i) => (
+                            <div key={i} className="flex items-center gap-3">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground w-24 shrink-0 truncate">{item.city}</span>
+                                <div className="flex-1 h-7 bg-secondary/50 rounded-lg overflow-hidden relative">
+                                    <div
+                                        className="h-full rounded-lg transition-all duration-1000 flex items-center px-3"
+                                        style={{
+                                            width: `${item.pct}%`,
+                                            background: `linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary)/0.7))`,
+                                            minWidth: item.pct > 0 ? '2rem' : 0,
+                                        }}
+                                    />
+                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] font-black text-muted-foreground">
+                                        {item.count} ({item.pct}%)
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                        <p className="text-[9px] text-muted-foreground uppercase tracking-widest pt-2 opacity-50">
+                            Extracted from address strings across all service types
+                        </p>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
       </div>
 
       {/* PWA Install Analytics Chart */}

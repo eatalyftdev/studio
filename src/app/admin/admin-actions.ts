@@ -572,3 +572,208 @@ export async function getAllFleetAssetsAction() {
         return { success: false, assets: [], error: err.message };
     }
 }
+
+/* ========================================================
+   📊 ANALYTICS: SERVICE USAGE & LOCATION BREAKDOWN
+======================================================== */
+export async function getServiceUsageStatsAction() {
+    const db = getDb();
+    if (!db) return { success: false, stats: null };
+    try {
+        const [ridesSnap, foodSnap, parcelsSnap, hotelsSnap, busSnap, handymanSnap, nannySnap] = await Promise.all([
+            db.collection('rides').limit(1000).get(),
+            db.collection('food_orders').limit(1000).get(),
+            db.collection('parcels').limit(1000).get(),
+            db.collection('hotel_bookings').limit(1000).get(),
+            db.collection('bus').limit(1000).get(),
+            db.collection('handyman_jobs').limit(1000).get(),
+            db.collection('nanny_jobs').limit(1000).get(),
+        ]);
+        return {
+            success: true,
+            stats: {
+                rides: ridesSnap.size,
+                food: foodSnap.size,
+                parcels: parcelsSnap.size,
+                hotels: hotelsSnap.size,
+                bus: busSnap.size,
+                handyman: handymanSnap.size,
+                nanny: nannySnap.size,
+            }
+        };
+    } catch (e: any) {
+        return { success: false, stats: null, error: e.message };
+    }
+}
+
+export async function getLocationUsageStatsAction() {
+    const db = getDb();
+    if (!db) return { success: false, stats: [] };
+    const CITIES = ['Yaoundé', 'Douala', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 'Nkongsamba', 'Kumba', 'Bertoua', 'Ebolowa'];
+    try {
+        const [ridesSnap, foodSnap, parcelsSnap] = await Promise.all([
+            db.collection('rides').limit(500).get(),
+            db.collection('food_orders').limit(500).get(),
+            db.collection('parcels').limit(500).get(),
+        ]);
+        const cityCount: Record<string, number> = {};
+        const extractCity = (addr: string) => {
+            if (!addr) return null;
+            const lower = addr.toLowerCase();
+            return CITIES.find(c => lower.includes(c.toLowerCase())) || null;
+        };
+        ridesSnap.docs.forEach(d => {
+            const city = extractCity(d.data().pickupAddress || '');
+            if (city) cityCount[city] = (cityCount[city] || 0) + 1;
+        });
+        foodSnap.docs.forEach(d => {
+            const city = extractCity(d.data().deliveryAddress || d.data().pickupAddress || '');
+            if (city) cityCount[city] = (cityCount[city] || 0) + 1;
+        });
+        parcelsSnap.docs.forEach(d => {
+            const city = extractCity(d.data().pickupAddress || d.data().senderAddress || '');
+            if (city) cityCount[city] = (cityCount[city] || 0) + 1;
+        });
+        const total = Object.values(cityCount).reduce((s, v) => s + v, 0) || 1;
+        return {
+            success: true,
+            stats: Object.entries(cityCount)
+                .map(([city, count]) => ({ city, count, pct: Math.round((count / total) * 100) }))
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 8),
+        };
+    } catch (e: any) {
+        return { success: false, stats: [], error: e.message };
+    }
+}
+
+/* ========================================================
+   🎫 SUBSCRIPTION PLAN MANAGEMENT
+======================================================== */
+export async function getSubscriptionPlansAction() {
+    const db = getDb();
+    if (!db) return { success: false, plans: [] };
+    try {
+        const snap = await db.collection('subscription_plans').orderBy('price', 'asc').get();
+        return {
+            success: true,
+            plans: snap.docs.map(d => ({ id: d.id, ...d.data() })),
+        };
+    } catch (e: any) {
+        return { success: false, plans: [], error: e.message };
+    }
+}
+
+export async function saveSubscriptionPlanAction(planData: {
+    id?: string;
+    name: string;
+    description: string;
+    price: number;
+    ridesPerMonth: number;
+    durationDays: number;
+    features: string[];
+    isActive: boolean;
+    badge?: string;
+}) {
+    const db = getDb();
+    if (!db) return { success: false, error: 'Database offline' };
+    try {
+        const { id, ...data } = planData;
+        const payload = { ...data, updatedAt: Timestamp.now() };
+        if (id) {
+            await db.collection('subscription_plans').doc(id).set(payload, { merge: true });
+            return { success: true, id };
+        } else {
+            const ref = await db.collection('subscription_plans').add({ ...payload, createdAt: Timestamp.now() });
+            return { success: true, id: ref.id };
+        }
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
+}
+
+export async function deleteSubscriptionPlanAction(planId: string) {
+    const db = getDb();
+    if (!db) return { success: false, error: 'Database offline' };
+    try {
+        await db.collection('subscription_plans').doc(planId).delete();
+        return { success: true };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
+}
+
+export async function getAllUserSubscriptionsAction(opts?: { status?: string; limit?: number }) {
+    const db = getDb();
+    if (!db) return { success: false, subscriptions: [] };
+    try {
+        let q: any = db.collection('ride_subscriptions').orderBy('createdAt', 'desc');
+        if (opts?.status) q = q.where('status', '==', opts.status);
+        const snap = await q.limit(opts?.limit || 200).get();
+        return {
+            success: true,
+            subscriptions: snap.docs.map((d: any) => ({ id: d.id, ...d.data() })),
+        };
+    } catch (e: any) {
+        return { success: false, subscriptions: [], error: e.message };
+    }
+}
+
+export async function updateSubscriptionStatusAction(subscriptionId: string, status: 'active' | 'cancelled' | 'expired') {
+    const db = getDb();
+    if (!db) return { success: false, error: 'Database offline' };
+    try {
+        await db.collection('ride_subscriptions').doc(subscriptionId).update({ status, updatedAt: Timestamp.now() });
+        return { success: true };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
+}
+
+/* ========================================================
+   ⭐ STARS REDEMPTION
+======================================================== */
+export async function redeemStarsAction(userId: string, starsToRedeem: number) {
+    const db = getDb();
+    if (!db) return { success: false, error: 'Database offline' };
+    try {
+        const configSnap = await db.doc('system/settings/loyalty/config').get();
+        const config = configSnap.exists ? configSnap.data()! : { redemptionRate: 100, minRedemption: 100 };
+        const redemptionRate: number = config.redemptionRate || 100;
+        const minRedemption: number = config.minRedemption || 100;
+        if (starsToRedeem < minRedemption) {
+            return { success: false, error: `Minimum redemption is ${minRedemption} stars.` };
+        }
+        const walletRef = db.collection('wallets').doc(userId);
+        const walletSnap = await walletRef.get();
+        const currentStars: number = walletSnap.data()?.stars || walletSnap.data()?.points || 0;
+        if (currentStars < starsToRedeem) {
+            return { success: false, error: 'Insufficient stars balance.' };
+        }
+        const creditAmount = Math.floor(starsToRedeem / redemptionRate);
+        if (creditAmount <= 0) {
+            return { success: false, error: 'Stars amount too small to redeem.' };
+        }
+        const batch = db.batch();
+        batch.update(walletRef, {
+            balance: FieldValue.increment(creditAmount),
+            stars: FieldValue.increment(-starsToRedeem),
+            points: FieldValue.increment(-starsToRedeem),
+        });
+        const txRef = db.collection('users').doc(userId).collection('transactions').doc();
+        batch.set(txRef, {
+            userId,
+            amount: creditAmount,
+            stars: starsToRedeem,
+            type: 'redemption',
+            status: 'completed',
+            details: `Redeemed ${starsToRedeem} stars for ₣${creditAmount}`,
+            serviceType: 'loyalty',
+            transactionDate: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, creditAmount };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
+}
