@@ -1,19 +1,20 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { useFirebaseUser } from '@/hooks/use-firebase-user';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { getSubscriptionPlansAction } from '@/app/admin/admin-actions';
-import { useFirestore, useDocument } from '@/firebase';
+import { doc, collection, addDoc, updateDoc, getDoc, setDoc, increment, serverTimestamp, Timestamp } from 'firebase/firestore';
 import {
-    Car, CheckCircle2, Clock, Ticket, Loader2, AlertTriangle, Star, Zap, ShieldCheck, RefreshCw, XCircle,
+    Car, CheckCircle2, Clock, Ticket, Loader2, AlertTriangle, Star, Zap, ShieldCheck, RefreshCw, XCircle, ArrowLeft,
 } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { doc, collection, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
+import BottomNav from '@/components/bottom-nav';
 
 type Plan = {
     id: string;
@@ -27,32 +28,31 @@ type Plan = {
     badge?: string;
 };
 
-type UserSubscription = {
-    planId: string;
-    planName: string;
-    status: 'active' | 'cancelled' | 'expired';
-    startDate: any;
-    endDate: any;
-    ridesRemaining: number;
-    totalRides: number;
-    createdAt: any;
-};
-
 const PLAN_ICONS = [Ticket, Zap, ShieldCheck, Star];
 
 export default function SubscriptionsPage() {
     const { toast } = useToast();
-    const { user } = useFirebaseUser();
-    const db = useFirestore();
+    const router = useRouter();
+    const { user, isUserLoading } = useUser();
+    const firestore = useFirestore();
 
     const [plans, setPlans] = useState<Plan[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [buying, setBuying] = useState<string | null>(null);
 
-    const walletDoc = useDocument(user?.uid ? `wallets/${user.uid}` : null);
-    const walletBalance: number = (walletDoc as any)?.balance || 0;
-    const currentSubDoc = useDocument(user?.uid ? `ride_subscriptions/${user.uid}` : null);
-    const currentSub = currentSubDoc as UserSubscription | null;
+    const walletRef = useMemoFirebase(
+        () => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null,
+        [firestore, user],
+    );
+    const subRef = useMemoFirebase(
+        () => (firestore && user) ? doc(firestore, 'ride_subscriptions', user.uid) : null,
+        [firestore, user],
+    );
+
+    const { data: walletData } = useDoc<any>(walletRef);
+    const { data: currentSub } = useDoc<any>(subRef);
+
+    const walletBalance: number = walletData?.balance || 0;
 
     const loadPlans = useCallback(async () => {
         setIsLoading(true);
@@ -64,7 +64,7 @@ export default function SubscriptionsPage() {
     useEffect(() => { loadPlans(); }, [loadPlans]);
 
     const handleSubscribe = async (plan: Plan) => {
-        if (!user || !db) return;
+        if (!user || !firestore) return;
         if (walletBalance < plan.price) {
             toast({
                 variant: 'destructive',
@@ -73,17 +73,18 @@ export default function SubscriptionsPage() {
             });
             return;
         }
-        if (currentSub?.status === 'active') {
+        const isActive = currentSub?.status === 'active';
+        const endDateMs = currentSub?.endDate?.seconds ? currentSub.endDate.seconds * 1000 : null;
+        const isExpired = endDateMs && endDateMs < Date.now();
+        if (isActive && !isExpired) {
             toast({ variant: 'destructive', title: 'Already subscribed', description: 'Cancel your current subscription before subscribing to a new plan.' });
             return;
         }
 
         setBuying(plan.id);
         try {
-            const { getDoc, setDoc, doc: firestoreDoc, updateDoc, increment, collection: col, addDoc: addDocument, serverTimestamp: srvTs } = await import('firebase/firestore');
-
-            const walletRef = firestoreDoc(db, 'wallets', user.uid);
-            const walletSnap = await getDoc(walletRef);
+            const walletDocRef = doc(firestore, 'wallets', user.uid);
+            const walletSnap = await getDoc(walletDocRef);
             const balance = walletSnap.data()?.balance || 0;
 
             if (balance < plan.price) {
@@ -96,7 +97,7 @@ export default function SubscriptionsPage() {
             const endDate = Timestamp.fromDate(addDays(new Date(), plan.durationDays));
 
             await Promise.all([
-                setDoc(firestoreDoc(db, 'ride_subscriptions', user.uid), {
+                setDoc(doc(firestore, 'ride_subscriptions', user.uid), {
                     userId: user.uid,
                     userEmail: user.email,
                     userName: user.displayName || user.email,
@@ -111,8 +112,8 @@ export default function SubscriptionsPage() {
                     createdAt: startDate,
                     updatedAt: startDate,
                 }),
-                updateDoc(walletRef, { balance: increment(-plan.price) }),
-                addDocument(col(db, 'users', user.uid, 'transactions'), {
+                updateDoc(walletDocRef, { balance: increment(-plan.price) }),
+                addDoc(collection(firestore, 'users', user.uid, 'transactions'), {
                     userId: user.uid,
                     amount: -plan.price,
                     type: 'subscription',
@@ -125,7 +126,10 @@ export default function SubscriptionsPage() {
                 }),
             ]);
 
-            toast({ title: 'Subscription activated!', description: `You now have ${plan.ridesPerMonth === -1 ? 'unlimited' : plan.ridesPerMonth} rides until ${format(addDays(new Date(), plan.durationDays), 'dd MMM yyyy')}.` });
+            toast({
+                title: 'Subscription activated!',
+                description: `You now have ${plan.ridesPerMonth === -1 ? 'unlimited' : plan.ridesPerMonth} rides until ${format(addDays(new Date(), plan.durationDays), 'dd MMM yyyy')}.`,
+            });
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Failed to subscribe', description: err.message });
         }
@@ -133,10 +137,12 @@ export default function SubscriptionsPage() {
     };
 
     const handleCancel = async () => {
-        if (!user || !db || !currentSub) return;
+        if (!user || !firestore || !currentSub) return;
         try {
-            const { doc: firestoreDoc, updateDoc, serverTimestamp: srvTs } = await import('firebase/firestore');
-            await updateDoc(firestoreDoc(db, 'ride_subscriptions', user.uid), { status: 'cancelled', updatedAt: srvTs() });
+            await updateDoc(doc(firestore, 'ride_subscriptions', user.uid), {
+                status: 'cancelled',
+                updatedAt: serverTimestamp(),
+            });
             toast({ title: 'Subscription cancelled' });
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Error', description: err.message });
@@ -146,19 +152,28 @@ export default function SubscriptionsPage() {
     const isActive = currentSub?.status === 'active';
     const endDateMs = currentSub?.endDate?.seconds ? currentSub.endDate.seconds * 1000 : null;
     const isExpired = endDateMs && endDateMs < Date.now();
+    const hasActiveSub = isActive && !isExpired;
+
+    if (isUserLoading) return null;
 
     return (
-        <div className="min-h-screen bg-background pb-24">
-            <div className="max-w-2xl mx-auto px-4 pt-6 space-y-6 animate-in fade-in duration-500">
-
-                {/* Header */}
-                <div className="flex items-center justify-between">
+        <div className="flex min-h-screen flex-col bg-background">
+            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md px-6 py-4 flex items-center justify-between border-b border-border/50">
+                <div className="flex items-center gap-4">
+                    <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
+                        <ArrowLeft size={20} />
+                    </Button>
                     <div>
-                        <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">EataLyft Ride Pass</p>
-                        <h1 className="text-2xl font-black uppercase tracking-tight">Subscriptions</h1>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">EataLyft Ride Pass</span>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none text-foreground">Subscriptions</h1>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={loadPlans}><RefreshCw className="size-4" /></Button>
                 </div>
+                <Button variant="ghost" size="icon" onClick={loadPlans}>
+                    <RefreshCw className="size-4" />
+                </Button>
+            </header>
+
+            <main className="max-w-2xl mx-auto w-full p-6 pb-40 space-y-6 animate-in fade-in duration-500">
 
                 {/* Wallet Balance */}
                 <Card className="border-none shadow-sm bg-gradient-to-br from-primary/5 to-primary/10 overflow-hidden">
@@ -176,32 +191,32 @@ export default function SubscriptionsPage() {
 
                 {/* Current Subscription */}
                 {currentSub && (
-                    <Card className={cn('border-none shadow-sm overflow-hidden', isActive && !isExpired ? 'bg-gradient-to-br from-green-500/5 to-green-500/10' : 'bg-secondary/30')}>
+                    <Card className={cn('border-none shadow-sm overflow-hidden', hasActiveSub ? 'bg-gradient-to-br from-green-500/5 to-green-500/10' : 'bg-secondary/30')}>
                         <CardHeader className="pb-3">
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-base font-black uppercase tracking-tight">Current Subscription</CardTitle>
-                                <Badge variant="outline" className={cn('text-[9px] font-black uppercase', isActive && !isExpired ? 'text-green-500 bg-green-500/10 border-green-500/20' : 'text-muted-foreground')}>
-                                    {isActive && !isExpired ? <><CheckCircle2 className="size-3 mr-1" />Active</> : isExpired ? <><Clock className="size-3 mr-1" />Expired</> : <><XCircle className="size-3 mr-1" />Cancelled</>}
+                                <Badge variant="outline" className={cn('text-[9px] font-black uppercase', hasActiveSub ? 'text-green-500 bg-green-500/10 border-green-500/20' : 'text-muted-foreground')}>
+                                    {hasActiveSub ? <><CheckCircle2 className="size-3 mr-1" />Active</> : isExpired ? <><Clock className="size-3 mr-1" />Expired</> : <><XCircle className="size-3 mr-1" />Cancelled</>}
                                 </Badge>
                             </div>
                         </CardHeader>
                         <CardContent className="space-y-3">
                             <div className="flex items-center gap-3 p-3 rounded-xl bg-background/60">
                                 <Car className="size-5 text-primary shrink-0" />
-                                <div>
+                                <div className="flex-1 min-w-0">
                                     <p className="font-black text-sm">{currentSub.planName}</p>
                                     <p className="text-xs text-muted-foreground">
                                         {currentSub.ridesRemaining === -1 ? 'Unlimited rides' : `${currentSub.ridesRemaining} of ${currentSub.totalRides === -1 ? '∞' : currentSub.totalRides} rides remaining`}
                                     </p>
                                 </div>
                                 {endDateMs && (
-                                    <div className="ml-auto text-right">
+                                    <div className="text-right shrink-0">
                                         <p className="text-[10px] font-black text-muted-foreground uppercase">Expires</p>
                                         <p className="text-xs font-bold">{format(new Date(endDateMs), 'dd MMM yyyy')}</p>
                                     </div>
                                 )}
                             </div>
-                            {currentSub.totalRides !== -1 && (
+                            {currentSub.totalRides !== -1 && currentSub.totalRides > 0 && (
                                 <div className="space-y-1">
                                     <div className="flex justify-between text-[10px] font-bold text-muted-foreground">
                                         <span>RIDES USED</span>
@@ -215,7 +230,7 @@ export default function SubscriptionsPage() {
                                     </div>
                                 </div>
                             )}
-                            {isActive && !isExpired && (
+                            {hasActiveSub && (
                                 <Button variant="outline" size="sm" className="w-full text-destructive border-destructive/30 hover:bg-destructive/5" onClick={handleCancel}>
                                     <XCircle className="size-4 mr-2" /> Cancel Subscription
                                 </Button>
@@ -241,7 +256,8 @@ export default function SubscriptionsPage() {
                         <div className="space-y-4">
                             {plans.map((plan, i) => {
                                 const Icon = PLAN_ICONS[i % PLAN_ICONS.length];
-                                const isCurrentPlan = currentSub?.planId === plan.id && isActive && !isExpired;
+                                const isCurrentPlan = currentSub?.planId === plan.id && hasActiveSub;
+                                const canAfford = walletBalance >= plan.price;
                                 return (
                                     <Card key={plan.id} className={cn('border-none shadow-sm bg-card overflow-hidden transition-all', isCurrentPlan && 'ring-2 ring-primary')}>
                                         <CardContent className="p-5 space-y-4">
@@ -251,7 +267,7 @@ export default function SubscriptionsPage() {
                                                         <Icon className="size-5 text-primary" />
                                                     </div>
                                                     <div>
-                                                        <div className="flex items-center gap-2">
+                                                        <div className="flex items-center gap-2 flex-wrap">
                                                             <h3 className="font-black text-base">{plan.name}</h3>
                                                             {plan.badge && <Badge className="bg-primary text-white text-[9px] font-black uppercase">{plan.badge}</Badge>}
                                                             {isCurrentPlan && <Badge className="bg-green-500 text-white text-[9px] font-black">Current</Badge>}
@@ -280,7 +296,7 @@ export default function SubscriptionsPage() {
                                                 </ul>
                                             )}
 
-                                            {walletBalance < plan.price && !isCurrentPlan && (
+                                            {!canAfford && !isCurrentPlan && (
                                                 <div className="flex items-center gap-2 p-2 rounded-lg bg-orange-500/10 text-orange-600">
                                                     <AlertTriangle className="size-4 shrink-0" />
                                                     <p className="text-xs font-bold">Need ₣{(plan.price - walletBalance).toLocaleString()} more in wallet</p>
@@ -308,7 +324,8 @@ export default function SubscriptionsPage() {
                         </div>
                     )}
                 </div>
-            </div>
+            </main>
+            <BottomNav />
         </div>
     );
 }
