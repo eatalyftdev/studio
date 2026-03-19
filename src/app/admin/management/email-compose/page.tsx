@@ -43,7 +43,8 @@ import { DEFAULT_SENDERS, type EmailSender, type CustomSenderEntry } from '@/lib
 
 type UserResult = {
   uid: string;
-  email: string;
+  email: string;      // stored email (shown for identification)
+  sendEmail: string;  // derived @eatalyft.cm address (used for sending)
   name: string;
   role: string;
   photoURL?: string;
@@ -138,6 +139,16 @@ function RoleBadge({ role }: { role: string }) {
 
 // ─── User search component ─────────────────────────────────────────────────────
 
+// All Firestore collections that hold sendable users
+const SEARCHABLE_COLLECTIONS: { col: string; role: string }[] = [
+  { col: 'users',     role: 'user' },
+  { col: 'drivers',   role: 'driver' },
+  { col: 'vendors',   role: 'vendor' },
+  { col: 'agencies',  role: 'agent' },
+  { col: 'handymen',  role: 'handyman' },
+  { col: 'nannies',   role: 'nanny' },
+];
+
 function UserSearch({
   onSelect,
   selected,
@@ -155,41 +166,52 @@ function UserSearch({
     if (!firestore || term.length < 2) { setResults([]); return; }
     setSearching(true);
     try {
-      // Search by email prefix
-      const emailQ = query(
-        collection(firestore, 'users'),
-        orderBy('email'),
-        startAt(term.toLowerCase()),
-        endAt(term.toLowerCase() + '\uf8ff'),
-        limit(8)
-      );
-      // Search by displayName prefix
-      const nameQ = query(
-        collection(firestore, 'users'),
-        orderBy('displayName'),
-        startAt(term),
-        endAt(term + '\uf8ff'),
-        limit(8)
-      );
-      const [emailSnap, nameSnap] = await Promise.all([
-        getDocs(emailQ),
-        getDocs(nameQ),
+      const termLc = term.toLowerCase();
+
+      // Build queries across ALL role collections — 2 per collection (email + name)
+      const allQueries = SEARCHABLE_COLLECTIONS.flatMap(({ col }) => [
+        getDocs(query(
+          collection(firestore, col),
+          orderBy('email'), startAt(termLc), endAt(termLc + '\uf8ff'), limit(6)
+        )),
+        getDocs(query(
+          collection(firestore, col),
+          orderBy('displayName'), startAt(term), endAt(term + '\uf8ff'), limit(6)
+        )),
       ]);
 
+      const snaps = await Promise.all(allQueries);
+
       const map = new Map<string, UserResult>();
-      [...emailSnap.docs, ...nameSnap.docs].forEach(d => {
-        const data = d.data();
-        if (map.has(d.id)) return;
-        const storedEmail = data.email || '';
-        const name = data.displayName ||
-          `${data.firstName || ''} ${data.lastName || ''}`.trim() ||
-          storedEmail.split('@')[0] ||
-          d.id.slice(0, 8);
-        const email = deriveEatalyftEmail(storedEmail, name, d.id);
-        map.set(d.id, { uid: d.id, email, name, role: data.role || 'user', photoURL: data.photoURL });
+      snaps.forEach((snap, idx) => {
+        const colIdx = Math.floor(idx / 2);
+        const { col, role } = SEARCHABLE_COLLECTIONS[colIdx];
+        snap.docs.forEach(d => {
+          if (map.has(d.id)) return;
+          const data = d.data();
+          const storedEmail = data.email || '';
+          const name = data.displayName ||
+            `${data.firstName || ''} ${data.lastName || ''}`.trim() ||
+            storedEmail.split('@')[0] ||
+            d.id.slice(0, 8);
+          const sendEmail = deriveEatalyftEmail(storedEmail, name, d.id);
+          const resolvedRole = data.role || role;
+          map.set(d.id, {
+            uid: d.id,
+            email: storedEmail,
+            sendEmail,
+            name,
+            role: resolvedRole,
+            photoURL: data.photoURL,
+          });
+        });
       });
 
-      setResults([...map.values()].filter(u => !selected.find(s => s.uid === u.uid)));
+      setResults(
+        [...map.values()]
+          .filter(u => !selected.find(s => s.uid === u.uid))
+          .slice(0, 12)
+      );
     } catch (err) {
       setResults([]);
     } finally {
@@ -210,14 +232,14 @@ function UserSearch({
                    : <Search size={14} className="text-muted-foreground shrink-0" />}
         <input
           className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground"
-          placeholder="Search by name or email…"
+          placeholder="Search by name or email — all roles…"
           value={q}
           onChange={e => handleInput(e.target.value)}
         />
         {q && <button onClick={() => { setQ(''); setResults([]); }}><X size={12} className="text-muted-foreground" /></button>}
       </div>
       {results.length > 0 && (
-        <div className="absolute top-14 left-0 right-0 z-50 rounded-2xl border border-border/50 bg-card shadow-2xl overflow-hidden">
+        <div className="absolute top-14 left-0 right-0 z-50 rounded-2xl border border-border/50 bg-card shadow-2xl overflow-hidden max-h-80 overflow-y-auto">
           {results.map(u => (
             <button
               key={u.uid}
@@ -229,7 +251,16 @@ function UserSearch({
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm truncate">{u.name}</p>
-                <p className="text-[10px] text-muted-foreground truncate">{u.email}</p>
+                {/* Show stored email for identification */}
+                {u.email && (
+                  <p className="text-[10px] text-muted-foreground truncate opacity-70">{u.email}</p>
+                )}
+                {/* Show the send address (derived @eatalyft.cm) if different */}
+                {u.sendEmail !== u.email && (
+                  <p className="text-[9px] text-primary font-bold truncate flex items-center gap-1">
+                    <AtSign size={7} /> {u.sendEmail}
+                  </p>
+                )}
               </div>
               <RoleBadge role={u.role} />
             </button>
@@ -430,9 +461,9 @@ export default function EmailComposePage() {
   const previewVars: Record<string, string> = React.useMemo(() => {
     const now = new Date();
     const base: Record<string, string> = {
-      name:      selectedUsers[0]?.name  || 'Jean-Pierre Fotso',
+      name:      selectedUsers[0]?.name      || 'Jean-Pierre Fotso',
       firstName: selectedUsers[0]?.name?.split(' ')[0] || 'Jean-Pierre',
-      email:     selectedUsers[0]?.email || 'user@example.com',
+      email:     selectedUsers[0]?.sendEmail || selectedUsers[0]?.email || 'user@eatalyft.cm',
       year:      String(now.getFullYear()),
       date:      now.toLocaleDateString('en-GB'),
       // invoice defaults for preview
@@ -475,7 +506,12 @@ export default function EmailComposePage() {
         extraVars,
       };
       if (recipientMode === 'search') {
-        body.uids = selectedUsers.map(u => u.uid);
+        // Pass name + derived @eatalyft.cm send address directly — avoids
+        // re-lookup since users can come from different collections (drivers, vendors…)
+        body.rawRecipients = selectedUsers.map(u => ({
+          email: u.sendEmail,
+          name:  u.name,
+        }));
       } else {
         body.audience = audience;
       }
@@ -561,7 +597,14 @@ export default function EmailComposePage() {
                           </div>
                           <div>
                             <p className="text-[10px] font-black leading-none">{u.name}</p>
-                            <p className="text-[8px] text-muted-foreground">{u.email}</p>
+                            {/* Real stored email — for identification */}
+                            {u.email && (
+                              <p className="text-[8px] text-muted-foreground leading-none mt-0.5">{u.email}</p>
+                            )}
+                            {/* Derived @eatalyft.cm send address */}
+                            <p className="text-[8px] text-primary font-bold leading-none mt-0.5 flex items-center gap-0.5">
+                              <AtSign size={6} />{u.sendEmail}
+                            </p>
                           </div>
                           <button onClick={() => setSelectedUsers(prev => prev.filter(p => p.uid !== u.uid))}
                             className="ml-1 text-muted-foreground hover:text-destructive transition-colors">

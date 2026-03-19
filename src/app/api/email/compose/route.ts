@@ -147,15 +147,23 @@ export async function POST(request: NextRequest) {
     type Recipient = { email: string; vars: Record<string, string> };
     const recipients: Recipient[] = [];
 
-    // 1) Raw manual recipients
+    // 1) Raw / manually specified recipients (includes derived @eatalyft.cm addresses from search mode)
     if (rawRecipients && Array.isArray(rawRecipients)) {
       for (const r of rawRecipients) {
         if (!r.email) continue;
+        const rName = r.name || 'Customer';
         recipients.push({
           email: r.email,
-          vars: { name: r.name || 'Customer', firstName: r.name?.split(' ')[0] || 'Customer',
-                  year: String(new Date().getFullYear()), date: new Date().toLocaleDateString('en-GB'),
-                  ...invoiceVars, ...(extraVars || {}) },
+          vars: {
+            name:      rName,
+            firstName: rName.split(' ')[0] || rName,
+            lastName:  rName.split(' ').slice(1).join(' ') || '',
+            email:     r.email,
+            year:      String(new Date().getFullYear()),
+            date:      new Date().toLocaleDateString('en-GB'),
+            ...invoiceVars,
+            ...(extraVars || {}),
+          },
         });
       }
     }
