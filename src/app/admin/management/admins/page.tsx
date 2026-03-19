@@ -80,6 +80,7 @@ const PERMISSION_GROUPS = [
       { id: 'promotions', label: 'Promo Codes' },
       { id: 'broadcasts', label: 'Push Hub' },
       { id: 'tickets', label: 'Support Nexus' },
+      { id: 'email_compose', label: 'Email Composer' },
       { id: 'email_logs', label: 'Email Registry' },
       { id: 'email_templates', label: 'Template Builder' },
       { id: 'campaigns', label: 'Campaign Engine' },
