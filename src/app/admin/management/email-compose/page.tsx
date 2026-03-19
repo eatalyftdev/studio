@@ -347,7 +347,7 @@ function InvoiceBuilder({
 export default function EmailComposePage() {
   const { toast } = useToast();
   const firestore = useFirestore();
-  const { data: user } = useUser();
+  const { user } = useUser();
 
   // ── Recipients ────────────────────────────────────────────────────────────
   const [recipientMode, setRecipientMode] = useState<'search' | 'audience'>('search');
