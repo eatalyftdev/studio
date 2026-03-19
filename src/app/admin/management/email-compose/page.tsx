@@ -81,7 +81,7 @@ const AUDIENCE_SEGMENTS: AudienceSegment[] = [
 
 const SENDER_OPTIONS = Object.entries(DEFAULT_SENDERS).map(([key, val]) => ({
   value: key,
-  label: `${key}@domain`,
+  label: `${key}@eatalyft.cm`,
   description: val.description,
 }));
 
@@ -372,7 +372,7 @@ export default function EmailComposePage() {
   const allSenders = React.useMemo(() => {
     const builtIn = Object.entries(DEFAULT_SENDERS).map(([key, def]) => ({
       value: key,
-      label: `${key}@domain`,
+      label: `${key}@eatalyft.cm`,
       displayName: storedSenders?.[key]?.displayName || def.displayName,
       active: storedSenders?.[key]?.active ?? def.active,
       isCustom: false,
@@ -803,7 +803,7 @@ export default function EmailComposePage() {
                   { label: 'Recipients', value: recipientCount },
                   { label: 'Template', value: activeTemplate?.name || activeTemplate?.id || '—' },
                   { label: 'Subject', value: subject || '—' },
-                  { label: 'From', value: allSenders.find(s => s.value === fromSender)?.isCustom ? fromSender : `${fromSender}@domain` },
+                  { label: 'From', value: allSenders.find(s => s.value === fromSender)?.label || `${fromSender}@eatalyft.cm` },
                   { label: 'Invoice', value: invoiceMode ? `₣${invoice.amount || '0'}` : 'Off' },
                 ].map(row => (
                   <div key={row.label} className="flex items-center justify-between px-4 py-2.5">
