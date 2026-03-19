@@ -1,0 +1,103 @@
+now that we have our email system working can we structure the emails to be sent from various email addresses still in the same backend like the verify email have its own email, promotion have its own, support has its own, EataPay has its own so we can select create the template and send so it extracts the users names and actually send with the vital data needed so we have afull control email system so give a prompt for our ai builder to do that so we can input the email to send and use our current mailgun API and domain so sending of emails will work and we have a template edit page and do all we can with email and route the verify email sent by firebase to come now from the system not firebase with the email and name being received by the end user 
+
+Absolutely! We can fully structure your email system to be centralized, dynamic, and template-driven, while still supporting multiple sending addresses and integrating with your existing Mailgun API and domain. Here’s a detailed AI builder prompt you can give to your system or developer to generate this functionality:
+
+Prompt for AI Email Builder
+
+Objective:
+
+Create a robust email microservice that allows EataLyft to send emails from multiple addresses (verify, promotions, support, EataPay) with dynamic templates, extracting the user’s name and other variables, fully integrated with the existing Mailgun API.
+
+Prompt Text:
+
+Build a Node.js/Express Email Microservice for EataLyft with the following features:
+
+Multiple Sending Addresses:
+
+verify@eatalyft.cm → for account verification emails
+
+promotions@eatalyft.cm → for promotional campaigns
+
+support@eatalyft.cm → for support-related emails
+
+eatapay@eatalyft.cm → for wallet/payment emails
+
+Dynamic Template System:
+
+Allow creation and editing of HTML and text templates
+
+Templates must support variables like {name}, {link}, {amount}, {bookingRef}, etc.
+
+Admin can select template when sending an email
+
+Email Sending Routes:
+
+/api/email/send → POST request to send email
+
+Request body example:
+
+{
+  "to": "user@example.com",
+  "from": "verify@eatalyft.cm",
+  "template": "verify_account",
+  "variables": {
+    "name": "John Doe",
+    "link": "https://eatalyft.cm/verify?token=abc123"
+  }
+}
+
+Template Management Routes:
+
+/api/email/templates → GET/POST/PUT/DELETE templates
+
+Store templates in Firestore or local JSON files, including:
+
+templateName, subject, bodyHtml, bodyText, fromEmail
+
+Integration with Mailgun:
+
+Use the current Mailgun API key and domain
+
+Handle errors and retries
+
+Log sent emails in Firestore with fields: to, from, template, variables, status, timestamp
+
+Account Verification Emails:
+
+Intercept Firebase verification emails
+
+Send via this service instead using the verify@eatalyft.cm address
+
+Extract user’s email and name from Firebase event
+
+Optional Features:
+
+Support bulk promotional emails with CSV import
+
+Support attachments (PDF, images) for receipts or promo materials
+
+Support dynamic unsubscribe link for marketing emails
+
+Security:
+
+Require API key header x-api-key: eatalyft-secure-123 for all email routes
+
+Validate input variables against the template to prevent injection
+
+Logging & Monitoring:
+
+Log every email attempt and response from Mailgun
+
+Provide a /api/email/status/:id endpoint to check delivery status
+
+How it works in practice:
+
+Admin selects the type of email (verify, promo, support, wallet) and template.
+
+AI fills in the variables (name, link, amount, etc.) dynamically.
+
+Email is sent through Mailgun using the selected from-address.
+
+All sent emails are logged in Firestore with delivery info.
+
+Firebase verification links now pass through this system instead of sending from Firebase automatically.
