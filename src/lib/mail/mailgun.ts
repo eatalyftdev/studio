@@ -8,12 +8,10 @@
  *   eatapay@domain     → wallet / payment emails
  *   noreply@domain     → general transactional
  *
- * Variable substitution: {{variableName}} patterns are replaced from the
- * `variables` map before sending. Safe against injection — variables are
- * HTML-escaped before insertion.
- *
+ * Sender display names are configurable via Admin > Email Control > Sender Addresses.
+ * Persisted in Firestore at: system/settings/email/senders
+ * Variable substitution: {{variableName}} patterns — HTML-escaped before insertion.
  * Priority for credentials: Firestore config → Environment variables.
- * EU region: set MAILGUN_REGION=eu or configure via Admin > Comms Hub.
  */
 
 import Mailgun from 'mailgun.js';
@@ -30,12 +28,20 @@ export type EmailSender =
   | 'eatapay'
   | 'noreply';
 
+export type SenderRecord = {
+  displayName: string;
+  description: string;
+  active: boolean;
+};
+
+export type SendersMap = Record<EmailSender, SenderRecord>;
+
 export type EmailPayload = {
   to: string;
   subject: string;
   html: string;
   templateName: string;
-  /** Override the default from-address. Can be full "Name <email>" or EmailSender key. */
+  /** Override from-address. Can be a full "Name <email>" string or an EmailSender key. */
   from?: string | EmailSender;
   /** Handlebars-style {{variable}} substitution map */
   variables?: Record<string, string>;
@@ -47,28 +53,46 @@ type ResolvedConfig = {
   domain: string;
   url: string;
   defaultFrom: string;
+  senders: SendersMap;
+};
+
+// ─── Default sender display names (used as fallback if not overridden) ────────
+
+export const DEFAULT_SENDERS: SendersMap = {
+  noreply:    { displayName: 'EataLyft',            description: 'General transactional',    active: true },
+  verify:     { displayName: 'EataLyft Verify',     description: 'Account verification',     active: true },
+  promotions: { displayName: 'EataLyft Promotions', description: 'Marketing & campaigns',    active: true },
+  support:    { displayName: 'EataLyft Support',    description: 'Support replies',           active: true },
+  eatapay:    { displayName: 'EataPay',             description: 'Wallet & payment emails',  active: true },
 };
 
 // ─── Config resolution ───────────────────────────────────────────────────────
 
 async function resolveConfig(): Promise<ResolvedConfig> {
   const db = getDb();
-  let firestoreConfig: any = null;
+  let firestoreMailgun: any = null;
+  let firestoreSenders: Partial<SendersMap> = {};
 
   try {
-    const snap = await db.doc('system/settings/email/config').get();
-    firestoreConfig = snap.data()?.mailgun || null;
+    const [configSnap, sendersSnap] = await Promise.all([
+      db.doc('system/settings/email/config').get(),
+      db.doc('system/settings/email/senders').get(),
+    ]);
+    firestoreMailgun = configSnap.data()?.mailgun || null;
+    if (sendersSnap.exists) {
+      firestoreSenders = sendersSnap.data() as Partial<SendersMap>;
+    }
   } catch (err: any) {
     console.warn('[Mailgun] Could not read Firestore config, falling back to env vars:', err.message);
   }
 
-  const apiKey = firestoreConfig?.apiKey || process.env.MAILGUN_API_KEY || '';
-  const domain = firestoreConfig?.domain || process.env.MAILGUN_DOMAIN || '';
-  const region = firestoreConfig?.region || process.env.MAILGUN_REGION || 'us';
+  const apiKey = firestoreMailgun?.apiKey || process.env.MAILGUN_API_KEY || '';
+  const domain = firestoreMailgun?.domain || process.env.MAILGUN_DOMAIN || '';
+  const region = firestoreMailgun?.region || process.env.MAILGUN_REGION || 'us';
 
   let url: string;
-  if (firestoreConfig?.baseUrl) {
-    url = firestoreConfig.baseUrl;
+  if (firestoreMailgun?.baseUrl) {
+    url = firestoreMailgun.baseUrl;
   } else if (region.toLowerCase() === 'eu') {
     url = 'https://api.eu.mailgun.net';
   } else {
@@ -76,45 +100,47 @@ async function resolveConfig(): Promise<ResolvedConfig> {
   }
 
   const defaultFrom =
-    firestoreConfig?.fromEmail ||
+    firestoreMailgun?.fromEmail ||
     process.env.MAILGUN_FROM_EMAIL ||
     `EataLyft <noreply@${domain}>`;
 
-  return { apiKey, domain, url, defaultFrom };
+  // Merge defaults with any Firestore overrides
+  const senders: SendersMap = { ...DEFAULT_SENDERS };
+  (Object.keys(DEFAULT_SENDERS) as EmailSender[]).forEach(key => {
+    if (firestoreSenders[key]) {
+      senders[key] = { ...DEFAULT_SENDERS[key], ...firestoreSenders[key] };
+    }
+  });
+
+  return { apiKey, domain, url, defaultFrom, senders };
 }
 
 // ─── Sender address resolution ───────────────────────────────────────────────
 
 /**
- * Resolves the "from" address.
- * If a full email address is passed (contains @), it is used as-is.
- * If an EmailSender key is passed, it is expanded to `Name <key@domain>`.
- * Falls back to the default from-address from config.
+ * Resolves the "from" address using the loaded sender configs.
+ * - Full email address (contains @) → used as-is
+ * - EmailSender key → expanded to "DisplayName <key@domain>" from config
+ * - undefined → defaultFrom from mailgun config
  */
 export function resolveSender(
   from: string | EmailSender | undefined,
   domain: string,
-  defaultFrom: string
+  defaultFrom: string,
+  senders: SendersMap = DEFAULT_SENDERS
 ): string {
   if (!from) return defaultFrom;
-
-  // Already a full email address
   if (from.includes('@')) return from;
 
-  const senderMap: Record<EmailSender, string> = {
-    verify:     `EataLyft Verify <verify@${domain}>`,
-    promotions: `EataLyft Promotions <promotions@${domain}>`,
-    support:    `EataLyft Support <support@${domain}>`,
-    eatapay:    `EataPay <eatapay@${domain}>`,
-    noreply:    `EataLyft <noreply@${domain}>`,
-  };
+  const key = from as EmailSender;
+  const record = senders[key];
+  if (!record) return defaultFrom;
 
-  return senderMap[from as EmailSender] || defaultFrom;
+  return `${record.displayName} <${key}@${domain}>`;
 }
 
 // ─── Variable substitution ───────────────────────────────────────────────────
 
-/** HTML-escape a string to prevent variable injection */
 function escapeHtml(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -125,8 +151,7 @@ function escapeHtml(str: string): string {
 }
 
 /**
- * Replaces {{variableName}} patterns in the template with values from the map.
- * Variables are HTML-escaped to prevent injection.
+ * Replaces {{variableName}} patterns in the template with HTML-escaped values.
  * Unknown variables are left as-is.
  */
 export function applyVariables(
@@ -161,24 +186,34 @@ export async function sendEmail({
   const db = getDb();
 
   try {
-    const { apiKey, domain, url, defaultFrom } = await resolveConfig();
+    const { apiKey, domain, url, defaultFrom, senders } = await resolveConfig();
 
     if (!apiKey) {
-      console.error('[Mailgun] MISSING API KEY — set MAILGUN_API_KEY or configure via Admin > Comms Hub');
+      console.error('[Mailgun] MISSING API KEY — configure via Admin > Email Control or set MAILGUN_API_KEY');
       return { success: false, error: 'MAILGUN_API_KEY_MISSING' };
     }
     if (!domain) {
-      console.error('[Mailgun] MISSING DOMAIN — set MAILGUN_DOMAIN or configure via Admin > Comms Hub');
+      console.error('[Mailgun] MISSING DOMAIN — configure via Admin > Email Control or set MAILGUN_DOMAIN');
       return { success: false, error: 'MAILGUN_DOMAIN_MISSING' };
     }
 
-    const fromAddress = resolveSender(from, domain, defaultFrom);
+    // Check sender is active (if it's a sender key, not a raw address)
+    if (from && !from.includes('@')) {
+      const senderKey = from as EmailSender;
+      const senderRecord = senders[senderKey];
+      if (senderRecord && !senderRecord.active) {
+        console.warn(`[Mailgun] Sender "${from}" is disabled in Admin > Email Control. Using default.`);
+        from = undefined;
+      }
+    }
+
+    const fromAddress = resolveSender(from, domain, defaultFrom, senders);
     const processedHtml = applyVariables(html, variables);
 
     const mailgun = new Mailgun(FormData);
     const mg = mailgun.client({ username: 'api', key: apiKey, url });
 
-    console.log(`[Mailgun] Sending "${subject}" → ${to} (from: ${fromAddress}) via ${url}`);
+    console.log(`[Mailgun] Sending "${subject}" → ${to} from ${fromAddress} via ${url}`);
 
     const response = await mg.messages.create(domain, {
       from: fromAddress,
@@ -187,7 +222,7 @@ export async function sendEmail({
       html: processedHtml,
     });
 
-    console.log(`[Mailgun] Success — ID: ${response.id}`);
+    console.log(`[Mailgun] OK — message ID: ${response.id}`);
 
     await db.collection('email_logs').add({
       recipient: to,
@@ -205,17 +240,17 @@ export async function sendEmail({
 
   } catch (error: any) {
     const status: number | undefined = error?.status || error?.response?.status;
-    const body = error?.details || error?.response?.data || error?.message || 'Unknown error';
+    const body = error?.details || error?.response?.data || error?.message || 'Unknown';
 
     if (status === 401) {
       console.error(
-        '[Mailgun] 401 UNAUTHORIZED\n' +
-        '  1. API key wrong or revoked.\n' +
-        '  2. EU domain but MAILGUN_REGION not set to "eu".\n' +
+        '[Mailgun] 401 UNAUTHORIZED — Possible causes:\n' +
+        '  • API key is wrong or revoked\n' +
+        '  • Domain was created in EU but region is set to US\n' +
         `  Response: ${JSON.stringify(body)}`
       );
     } else if (status === 403) {
-      console.error(`[Mailgun] 403 FORBIDDEN — Domain not verified (SPF/DKIM/MX). Response: ${JSON.stringify(body)}`);
+      console.error(`[Mailgun] 403 FORBIDDEN — Domain not verified (check SPF/DKIM/MX). Response: ${JSON.stringify(body)}`);
     } else {
       console.error(`[Mailgun] Send failed (HTTP ${status || 'N/A'}):`, body);
     }
