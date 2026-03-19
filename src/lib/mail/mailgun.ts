@@ -18,23 +18,17 @@ import Mailgun from 'mailgun.js';
 import FormData from 'form-data';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
+import {
+  type EmailSender,
+  type SenderRecord,
+  type SendersMap,
+  DEFAULT_SENDERS,
+} from './types';
+
+export type { EmailSender, SenderRecord, SendersMap };
+export { DEFAULT_SENDERS };
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-
-export type EmailSender =
-  | 'verify'
-  | 'promotions'
-  | 'support'
-  | 'eatapay'
-  | 'noreply';
-
-export type SenderRecord = {
-  displayName: string;
-  description: string;
-  active: boolean;
-};
-
-export type SendersMap = Record<EmailSender, SenderRecord>;
 
 export type EmailPayload = {
   to: string;
@@ -54,16 +48,6 @@ type ResolvedConfig = {
   url: string;
   defaultFrom: string;
   senders: SendersMap;
-};
-
-// ─── Default sender display names (used as fallback if not overridden) ────────
-
-export const DEFAULT_SENDERS: SendersMap = {
-  noreply:    { displayName: 'EataLyft',            description: 'General transactional',    active: true },
-  verify:     { displayName: 'EataLyft Verify',     description: 'Account verification',     active: true },
-  promotions: { displayName: 'EataLyft Promotions', description: 'Marketing & campaigns',    active: true },
-  support:    { displayName: 'EataLyft Support',    description: 'Support replies',           active: true },
-  eatapay:    { displayName: 'EataPay',             description: 'Wallet & payment emails',  active: true },
 };
 
 // ─── Config resolution ───────────────────────────────────────────────────────
