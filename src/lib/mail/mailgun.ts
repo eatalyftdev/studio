@@ -1,7 +1,19 @@
 /**
- * Mailgun API Integration
- * Uses the Mailgun HTTP API (not SMTP) with EU region support.
- * Priority: Firestore config -> Environment variables.
+ * Mailgun API Integration — Multi-Sender + Variable Substitution
+ *
+ * Supports multiple sending addresses mapped to purpose:
+ *   verify@domain      → account verification
+ *   promotions@domain  → marketing / campaigns
+ *   support@domain     → support replies
+ *   eatapay@domain     → wallet / payment emails
+ *   noreply@domain     → general transactional
+ *
+ * Variable substitution: {{variableName}} patterns are replaced from the
+ * `variables` map before sending. Safe against injection — variables are
+ * HTML-escaped before insertion.
+ *
+ * Priority for credentials: Firestore config → Environment variables.
+ * EU region: set MAILGUN_REGION=eu or configure via Admin > Comms Hub.
  */
 
 import Mailgun from 'mailgun.js';
@@ -9,32 +21,43 @@ import FormData from 'form-data';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+export type EmailSender =
+  | 'verify'
+  | 'promotions'
+  | 'support'
+  | 'eatapay'
+  | 'noreply';
+
 export type EmailPayload = {
   to: string;
   subject: string;
   html: string;
   templateName: string;
+  /** Override the default from-address. Can be full "Name <email>" or EmailSender key. */
+  from?: string | EmailSender;
+  /** Handlebars-style {{variable}} substitution map */
+  variables?: Record<string, string>;
   metadata?: any;
 };
 
-type MailgunConfig = {
+type ResolvedConfig = {
   apiKey: string;
   domain: string;
-  fromEmail: string;
   url: string;
+  defaultFrom: string;
 };
 
-/**
- * Resolves Mailgun configuration from Firestore (priority) or environment variables (fallback).
- * Determines EU vs US endpoint based on MAILGUN_REGION env var or Firestore config.
- */
-async function resolveConfig(): Promise<MailgunConfig> {
+// ─── Config resolution ───────────────────────────────────────────────────────
+
+async function resolveConfig(): Promise<ResolvedConfig> {
   const db = getDb();
   let firestoreConfig: any = null;
 
   try {
-    const configSnap = await db.doc('system/settings/email/config').get();
-    firestoreConfig = configSnap.data()?.mailgun || null;
+    const snap = await db.doc('system/settings/email/config').get();
+    firestoreConfig = snap.data()?.mailgun || null;
   } catch (err: any) {
     console.warn('[Mailgun] Could not read Firestore config, falling back to env vars:', err.message);
   }
@@ -43,9 +66,6 @@ async function resolveConfig(): Promise<MailgunConfig> {
   const domain = firestoreConfig?.domain || process.env.MAILGUN_DOMAIN || '';
   const region = firestoreConfig?.region || process.env.MAILGUN_REGION || 'us';
 
-  // Resolve the correct API base URL
-  // EU customers must use https://api.eu.mailgun.net
-  // US customers use https://api.mailgun.net
   let url: string;
   if (firestoreConfig?.baseUrl) {
     url = firestoreConfig.baseUrl;
@@ -55,77 +75,128 @@ async function resolveConfig(): Promise<MailgunConfig> {
     url = 'https://api.mailgun.net';
   }
 
-  const fromEmail = firestoreConfig?.fromEmail || process.env.MAILGUN_FROM_EMAIL || `noreply@${domain}`;
+  const defaultFrom =
+    firestoreConfig?.fromEmail ||
+    process.env.MAILGUN_FROM_EMAIL ||
+    `EataLyft <noreply@${domain}>`;
 
-  console.debug(`[Mailgun] Config resolved — domain: ${domain}, region: ${region}, url: ${url}, from: ${fromEmail}`);
+  return { apiKey, domain, url, defaultFrom };
+}
 
-  return { apiKey, domain, fromEmail, url };
+// ─── Sender address resolution ───────────────────────────────────────────────
+
+/**
+ * Resolves the "from" address.
+ * If a full email address is passed (contains @), it is used as-is.
+ * If an EmailSender key is passed, it is expanded to `Name <key@domain>`.
+ * Falls back to the default from-address from config.
+ */
+export function resolveSender(
+  from: string | EmailSender | undefined,
+  domain: string,
+  defaultFrom: string
+): string {
+  if (!from) return defaultFrom;
+
+  // Already a full email address
+  if (from.includes('@')) return from;
+
+  const senderMap: Record<EmailSender, string> = {
+    verify:     `EataLyft Verify <verify@${domain}>`,
+    promotions: `EataLyft Promotions <promotions@${domain}>`,
+    support:    `EataLyft Support <support@${domain}>`,
+    eatapay:    `EataPay <eatapay@${domain}>`,
+    noreply:    `EataLyft <noreply@${domain}>`,
+  };
+
+  return senderMap[from as EmailSender] || defaultFrom;
+}
+
+// ─── Variable substitution ───────────────────────────────────────────────────
+
+/** HTML-escape a string to prevent variable injection */
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /**
- * Validates that the "from" email address belongs to the sending domain.
- * Mailgun requires the sender domain to match the verified domain.
+ * Replaces {{variableName}} patterns in the template with values from the map.
+ * Variables are HTML-escaped to prevent injection.
+ * Unknown variables are left as-is.
  */
-function validateFromDomain(fromEmail: string, domain: string): boolean {
-  const fromDomain = fromEmail.split('@')[1];
-  if (!fromDomain) return false;
-  // Allow subdomain matching: e.g. mg.example.com matches example.com
-  return fromDomain === domain || fromDomain.endsWith(`.${domain}`) || domain.endsWith(`.${fromDomain}`);
+export function applyVariables(
+  html: string,
+  variables?: Record<string, string>
+): string {
+  if (!variables || Object.keys(variables).length === 0) return html;
+  return html.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    return key in variables ? escapeHtml(String(variables[key])) : `{{${key}}}`;
+  });
 }
 
 /**
- * Sends an email via the Mailgun API and records the event in Firestore.
+ * Extracts all {{variable}} names from an HTML template string.
  */
-export async function sendEmail({ to, subject, html, templateName, metadata }: EmailPayload) {
+export function extractVariables(html: string): string[] {
+  const matches = html.match(/\{\{(\w+)\}\}/g) || [];
+  return [...new Set(matches.map(m => m.replace(/[{}]/g, '')))];
+}
+
+// ─── Core send function ───────────────────────────────────────────────────────
+
+export async function sendEmail({
+  to,
+  subject,
+  html,
+  templateName,
+  from,
+  variables,
+  metadata,
+}: EmailPayload) {
   const db = getDb();
 
   try {
-    const { apiKey, domain, fromEmail, url } = await resolveConfig();
+    const { apiKey, domain, url, defaultFrom } = await resolveConfig();
 
-    // Validate credentials exist
     if (!apiKey) {
-      console.error('[Mailgun] MISSING API KEY — set MAILGUN_API_KEY secret or configure via Admin > Comms Hub');
+      console.error('[Mailgun] MISSING API KEY — set MAILGUN_API_KEY or configure via Admin > Comms Hub');
       return { success: false, error: 'MAILGUN_API_KEY_MISSING' };
     }
     if (!domain) {
-      console.error('[Mailgun] MISSING DOMAIN — set MAILGUN_DOMAIN env var or configure via Admin > Comms Hub');
+      console.error('[Mailgun] MISSING DOMAIN — set MAILGUN_DOMAIN or configure via Admin > Comms Hub');
       return { success: false, error: 'MAILGUN_DOMAIN_MISSING' };
     }
 
-    // Validate from email domain matches sending domain
-    if (!validateFromDomain(fromEmail, domain)) {
-      console.warn(
-        `[Mailgun] DOMAIN MISMATCH — "from" address (${fromEmail}) does not match sending domain (${domain}). ` +
-        `Mailgun requires SPF/DKIM to pass for the sending domain. Attempting anyway, but delivery may fail.`
-      );
-    }
+    const fromAddress = resolveSender(from, domain, defaultFrom);
+    const processedHtml = applyVariables(html, variables);
 
-    // Build the Mailgun client with the correct endpoint
     const mailgun = new Mailgun(FormData);
-    const mg = mailgun.client({
-      username: 'api',
-      key: apiKey,
-      url,           // EU: https://api.eu.mailgun.net / US: https://api.mailgun.net
-    });
+    const mg = mailgun.client({ username: 'api', key: apiKey, url });
 
-    console.log(`[Mailgun] Sending "${subject}" to ${to} via ${url} / domain: ${domain}`);
+    console.log(`[Mailgun] Sending "${subject}" → ${to} (from: ${fromAddress}) via ${url}`);
 
     const response = await mg.messages.create(domain, {
-      from: fromEmail,
+      from: fromAddress,
       to: [to],
       subject,
-      html,
+      html: processedHtml,
     });
 
-    console.log(`[Mailgun] Success — message ID: ${response.id}`);
+    console.log(`[Mailgun] Success — ID: ${response.id}`);
 
-    // Log success to Firestore
     await db.collection('email_logs').add({
       recipient: to,
       subject,
       template: templateName,
+      from: fromAddress,
       status: 'SENT',
       messageId: response.id,
+      variables: variables || {},
       metadata: metadata || {},
       timestamp: Timestamp.now(),
     });
@@ -136,26 +207,19 @@ export async function sendEmail({ to, subject, html, templateName, metadata }: E
     const status: number | undefined = error?.status || error?.response?.status;
     const body = error?.details || error?.response?.data || error?.message || 'Unknown error';
 
-    // Specific diagnosis for Unauthorized errors
     if (status === 401) {
       console.error(
-        '[Mailgun] 401 UNAUTHORIZED — Possible causes:\n' +
-        '  1. API key is wrong or revoked. Check Mailgun dashboard > API Keys.\n' +
-        '  2. Using EU domain but MAILGUN_REGION is not set to "eu" (URL mismatch).\n' +
-        '  3. API key does not have send permissions for this domain.\n' +
-        `  Raw response: ${JSON.stringify(body)}`
+        '[Mailgun] 401 UNAUTHORIZED\n' +
+        '  1. API key wrong or revoked.\n' +
+        '  2. EU domain but MAILGUN_REGION not set to "eu".\n' +
+        `  Response: ${JSON.stringify(body)}`
       );
     } else if (status === 403) {
-      console.error(
-        '[Mailgun] 403 FORBIDDEN — The domain may not be verified. Check SPF, DKIM, and MX records.\n' +
-        `  Domain: ${error?.domain || 'unknown'}\n` +
-        `  Raw response: ${JSON.stringify(body)}`
-      );
+      console.error(`[Mailgun] 403 FORBIDDEN — Domain not verified (SPF/DKIM/MX). Response: ${JSON.stringify(body)}`);
     } else {
       console.error(`[Mailgun] Send failed (HTTP ${status || 'N/A'}):`, body);
     }
 
-    // Log failure to Firestore
     await db.collection('email_logs').add({
       recipient: to,
       subject,

@@ -144,6 +144,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone },
           { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy },
           { href: '/admin/management/email-logs', label: 'Email Registry', icon: Mail },
+          { href: '/admin/management/email-templates', label: 'Template Builder', icon: FileText },
           { href: '/admin/management/campaigns', label: 'Campaign Engine', icon: Send },
           { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText },

@@ -10,7 +10,7 @@ A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Ne
 - **Database/Auth**: Firebase (Firestore + Firebase Auth + Firebase Admin SDK)
 - **AI**: Google Genkit + Gemini
 - **Storage**: AWS S3 (af-south-1 region)
-- **Email**: Mailgun
+- **Email**: Mailgun (multi-sender: verify/promotions/support/eatapay/noreply, {{variable}} substitution)
 - **Payments**: MeSomb
 - **SMS/WhatsApp**: Twilio
 - **Maps**: Google Maps API

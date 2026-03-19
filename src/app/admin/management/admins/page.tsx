@@ -81,6 +81,8 @@ const PERMISSION_GROUPS = [
       { id: 'broadcasts', label: 'Push Hub' },
       { id: 'tickets', label: 'Support Nexus' },
       { id: 'email_logs', label: 'Email Registry' },
+      { id: 'email_templates', label: 'Template Builder' },
+      { id: 'campaigns', label: 'Campaign Engine' },
       { id: 'messages', label: 'Inter-App Comms' },
     ],
   },
