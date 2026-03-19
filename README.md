@@ -34,4 +34,3 @@ The Next.js app will:
 - Create/update `payment_requests/{paymentRequestId}` and `transactions/{paymentRequestId}` (including the 2% protocol fee)
 - Call `POST {MESOMB_PAYMENT_MICROSERVICE_URL}/api/payments/collect` to trigger the USSD prompt
 - Wait for Firestore status updates written by the microservice webhook handler
-Update 
