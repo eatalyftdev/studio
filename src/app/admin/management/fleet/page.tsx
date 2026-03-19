@@ -94,8 +94,16 @@ export default function AdminFleetAuditPage() {
 
   useEffect(() => { loadAssets(); }, [loadAssets]);
 
+  // Auto-refresh every 45s to surface newly submitted agency assets
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadAssets();
+    }, 45_000);
+    return () => clearInterval(interval);
+  }, [loadAssets]);
+
   const filtered = useMemo(() => {
-    let list = assets;
+    let list = assets.filter(a => a.id !== '_init');
     if (filterStatus !== 'all') list = list.filter(a => a.status === filterStatus);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -108,12 +116,15 @@ export default function AdminFleetAuditPage() {
     return list;
   }, [assets, filterStatus, searchQuery]);
 
-  const counts = useMemo(() => ({
-    total:    assets.length,
-    pending:  assets.filter(a => a.status === 'pending_verification').length,
-    approved: assets.filter(a => a.status === 'available').length,
-    rejected: assets.filter(a => a.status === 'rejected').length,
-  }), [assets]);
+  const counts = useMemo(() => {
+    const real = assets.filter(a => a.id !== '_init');
+    return {
+      total:    real.length,
+      pending:  real.filter(a => a.status === 'pending_verification').length,
+      approved: real.filter(a => a.status === 'available').length,
+      rejected: real.filter(a => a.status === 'rejected').length,
+    };
+  }, [assets]);
 
   const updateLocalAsset = (id: string, patch: Partial<FleetAsset>) =>
     setAssets(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a));

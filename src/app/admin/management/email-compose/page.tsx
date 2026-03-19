@@ -99,6 +99,24 @@ function applyPreview(html: string, vars: Record<string, string>): string {
   );
 }
 
+/**
+ * Derives an @eatalyft.cm email address from a user's display name or UID.
+ * If the stored email already ends with @eatalyft.cm, use it directly.
+ */
+function deriveEatalyftEmail(storedEmail: string, name: string, uid: string): string {
+  if (storedEmail && storedEmail.toLowerCase().endsWith('@eatalyft.cm')) return storedEmail.toLowerCase();
+  const sanitized = name
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('.');
+  return `${sanitized || uid.slice(0, 8)}@eatalyft.cm`;
+}
+
 // Role icon badge
 function RoleBadge({ role }: { role: string }) {
   const map: Record<string, { icon: React.ElementType; color: string }> = {
@@ -161,11 +179,13 @@ function UserSearch({
       const map = new Map<string, UserResult>();
       [...emailSnap.docs, ...nameSnap.docs].forEach(d => {
         const data = d.data();
-        const email = data.email;
-        if (!email || map.has(d.id)) return;
+        if (map.has(d.id)) return;
+        const storedEmail = data.email || '';
         const name = data.displayName ||
           `${data.firstName || ''} ${data.lastName || ''}`.trim() ||
-          email.split('@')[0];
+          storedEmail.split('@')[0] ||
+          d.id.slice(0, 8);
+        const email = deriveEatalyftEmail(storedEmail, name, d.id);
         map.set(d.id, { uid: d.id, email, name, role: data.role || 'user', photoURL: data.photoURL });
       });
 
