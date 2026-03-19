@@ -25,3 +25,16 @@ export const DEFAULT_SENDERS: SendersMap = {
   support:    { displayName: 'EataLyft Support',    description: 'Support replies',          active: true },
   eatapay:    { displayName: 'EataPay',             description: 'Wallet & payment emails', active: true },
 };
+
+/**
+ * Custom sender — an arbitrary full email address registered by the admin.
+ * Stored in Firestore: system/settings/email/custom_senders → { entries: CustomSenderEntry[] }
+ */
+export type CustomSenderEntry = {
+  id: string;
+  displayName: string;
+  email: string;
+  description: string;
+  active: boolean;
+  createdAt?: string;
+};

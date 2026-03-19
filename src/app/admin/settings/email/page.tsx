@@ -20,12 +20,14 @@ import LoadingSpinner from '@/components/loading-spinner';
 import {
   Mail, FileText, Send, ChevronRight, Sparkles, Zap, ShieldCheck,
   Key, Globe, AtSign, FlaskConical, CheckCircle2, XCircle, Eye,
-  EyeOff, Loader2, RefreshCw, LayoutTemplate,
+  EyeOff, Loader2, RefreshCw, LayoutTemplate, Plus, Trash2,
+  BookOpen, ExternalLink, Info, PlusCircle, Settings2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { DEFAULT_SENDERS, type EmailSender, type SenderRecord, type SendersMap } from '@/lib/mail/types';
+import { DEFAULT_SENDERS, type EmailSender, type SenderRecord, type SendersMap, type CustomSenderEntry } from '@/lib/mail/types';
+import { nanoid } from 'nanoid';
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -189,6 +191,12 @@ export default function EmailSettingsPage() {
   const [testEmailInput, setTestEmailInput] = useState('');
   const [testDialogSender, setTestDialogSender] = useState<EmailSender | null>(null);
 
+  // Custom senders state
+  const [customSenders, setCustomSenders] = useState<CustomSenderEntry[]>([]);
+  const [savingCustom, setSavingCustom] = useState(false);
+  const [showAddCustom, setShowAddCustom] = useState(false);
+  const [newCustom, setNewCustom] = useState({ displayName: '', email: '', description: '' });
+
   // ── Firestore refs ────────────────────────────────────────────────────────
   const configRef = useMemoFirebase(
     () => (firestore ? doc(firestore, 'system/settings/email', 'config') : null),
@@ -198,6 +206,10 @@ export default function EmailSettingsPage() {
     () => (firestore ? doc(firestore, 'system/settings/email', 'senders') : null),
     [firestore]
   );
+  const customSendersRef = useMemoFirebase(
+    () => (firestore ? doc(firestore, 'system/settings/email', 'custom_senders') : null),
+    [firestore]
+  );
   const templatesQuery = useMemoFirebase(
     () => (firestore ? query(collection(firestore, 'system/settings/email_templates')) : null),
     [firestore]
@@ -205,6 +217,7 @@ export default function EmailSettingsPage() {
 
   const { data: emailSettings, isLoading: isConfigLoading } = useDoc<any>(configRef);
   const { data: storedSenders, isLoading: isSendersLoading } = useDoc<any>(sendersRef);
+  const { data: storedCustomSenders } = useDoc<any>(customSendersRef);
   const { data: emailTemplates, isLoading: areTemplatesLoading } = useCollection<EmailTemplate>(templatesQuery);
 
   // ── Sender state (merge stored + defaults) ─────────────────────────────────
@@ -223,6 +236,12 @@ export default function EmailSettingsPage() {
       });
     }
   }, [storedSenders]);
+
+  React.useEffect(() => {
+    if (storedCustomSenders?.entries) {
+      setCustomSenders(storedCustomSenders.entries);
+    }
+  }, [storedCustomSenders]);
 
   // ── Mailgun form ──────────────────────────────────────────────────────────
   const mgForm = useForm<MailgunFormValue>({
@@ -306,6 +325,58 @@ export default function EmailSettingsPage() {
   const handleResetSenders = () => {
     setSenders({ ...DEFAULT_SENDERS });
     toast({ title: 'Reset to Defaults', description: 'Sender display names restored. Click Save to persist.' });
+  };
+
+  // ── Custom senders ─────────────────────────────────────────────────────────
+  const saveCustomSenders = async (entries: CustomSenderEntry[]) => {
+    if (!customSendersRef) return;
+    setSavingCustom(true);
+    try {
+      await setDoc(customSendersRef, { entries, updatedAt: serverTimestamp() });
+      toast({ title: 'Custom Senders Saved', description: `${entries.length} address${entries.length !== 1 ? 'es' : ''} saved.` });
+    } catch (err: any) {
+      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } finally {
+      setSavingCustom(false);
+    }
+  };
+
+  const handleAddCustomSender = async () => {
+    const { displayName, email, description } = newCustom;
+    if (!displayName.trim() || !email.trim()) {
+      toast({ title: 'Fill in Name and Email', variant: 'destructive' }); return;
+    }
+    if (!email.includes('@')) {
+      toast({ title: 'Invalid Email Address', variant: 'destructive' }); return;
+    }
+    if (customSenders.find(s => s.email === email.trim())) {
+      toast({ title: 'Address already registered', description: email, variant: 'destructive' }); return;
+    }
+    const entry: CustomSenderEntry = {
+      id: nanoid(10),
+      displayName: displayName.trim(),
+      email: email.trim().toLowerCase(),
+      description: description.trim() || 'Custom sender',
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [...customSenders, entry];
+    setCustomSenders(updated);
+    await saveCustomSenders(updated);
+    setNewCustom({ displayName: '', email: '', description: '' });
+    setShowAddCustom(false);
+  };
+
+  const handleToggleCustom = async (id: string, active: boolean) => {
+    const updated = customSenders.map(s => s.id === id ? { ...s, active } : s);
+    setCustomSenders(updated);
+    await saveCustomSenders(updated);
+  };
+
+  const handleDeleteCustom = async (id: string) => {
+    const updated = customSenders.filter(s => s.id !== id);
+    setCustomSenders(updated);
+    await saveCustomSenders(updated);
   };
 
   if (isConfigLoading || areTemplatesLoading || isSendersLoading) return <LoadingSpinner />;
@@ -468,6 +539,132 @@ export default function EmailSettingsPage() {
             </CardContent>
           </Card>
 
+          {/* ── Custom Sending Addresses ──────────────────────────────────── */}
+          <Card className="border-none shadow-sm bg-card rounded-[2.5rem] overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 p-8">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <PlusCircle className="text-primary size-5" /> Custom Sending Addresses
+                </CardTitle>
+                <button
+                  onClick={() => setShowAddCustom(p => !p)}
+                  className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-primary hover:underline"
+                >
+                  <Plus size={10} /> Add Address
+                </button>
+              </div>
+              <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest mt-1.5 opacity-60">
+                Register any full email address (e.g. invoices@yourcompany.com) to use as a sender. The address must be authorised in your Mailgun domain.
+              </p>
+            </CardHeader>
+            <CardContent className="p-8 space-y-5">
+
+              {/* Add form */}
+              {showAddCustom && (
+                <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 space-y-4">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-primary">New Sender Address</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] font-black uppercase tracking-widest opacity-60">Display Name</label>
+                      <Input
+                        value={newCustom.displayName}
+                        onChange={e => setNewCustom(p => ({ ...p, displayName: e.target.value }))}
+                        placeholder="EataLyft Invoices"
+                        className="h-11 rounded-xl bg-background border-none font-bold"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] font-black uppercase tracking-widest opacity-60">Email Address</label>
+                      <Input
+                        value={newCustom.email}
+                        onChange={e => setNewCustom(p => ({ ...p, email: e.target.value }))}
+                        placeholder="invoices@yourcompany.com"
+                        type="email"
+                        className="h-11 rounded-xl bg-background border-none font-mono text-xs"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <label className="text-[9px] font-black uppercase tracking-widest opacity-60">Description (optional)</label>
+                      <Input
+                        value={newCustom.description}
+                        onChange={e => setNewCustom(p => ({ ...p, description: e.target.value }))}
+                        placeholder="Invoice and billing emails"
+                        className="h-11 rounded-xl bg-background border-none font-medium"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-3">
+                    <Button variant="outline" onClick={() => { setShowAddCustom(false); setNewCustom({ displayName: '', email: '', description: '' }); }}
+                      className="flex-1 h-12 rounded-xl font-black uppercase text-[10px]">Cancel</Button>
+                    <Button onClick={handleAddCustomSender} disabled={savingCustom}
+                      className="flex-1 h-12 rounded-xl font-black uppercase text-[10px] gap-2 shadow-lg shadow-primary/20">
+                      {savingCustom ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                      Add Sender
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* List of custom senders */}
+              {customSenders.length === 0 && !showAddCustom ? (
+                <div className="text-center py-10 rounded-2xl border-2 border-dashed border-border space-y-3">
+                  <AtSign size={28} className="mx-auto opacity-20" />
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground opacity-60">
+                    No custom addresses yet
+                  </p>
+                  <Button onClick={() => setShowAddCustom(true)} variant="outline" size="sm"
+                    className="rounded-xl font-black text-[9px] uppercase tracking-widest gap-1">
+                    <Plus size={10} /> Add your first custom sender
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {customSenders.map(sender => (
+                    <div key={sender.id} className={cn(
+                      'flex items-center gap-4 p-5 rounded-2xl border border-border/50 bg-card transition-all',
+                      !sender.active && 'opacity-50'
+                    )}>
+                      <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                        <AtSign size={18} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-black text-sm uppercase tracking-tight truncate">{sender.displayName}</p>
+                        <p className="text-[9px] font-mono text-muted-foreground opacity-60 truncate">{sender.email}</p>
+                        {sender.description && (
+                          <p className="text-[9px] text-muted-foreground opacity-50 truncate">{sender.description}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <Switch
+                          checked={sender.active}
+                          onCheckedChange={v => handleToggleCustom(sender.id, v)}
+                          className="data-[state=checked]:bg-primary"
+                        />
+                        <button
+                          onClick={() => handleDeleteCustom(sender.id)}
+                          className="size-8 rounded-lg bg-destructive/10 flex items-center justify-center text-destructive hover:bg-destructive hover:text-white transition-all"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Mailgun note */}
+              <div className="rounded-2xl bg-amber-500/10 border border-amber-500/20 p-5 flex gap-3">
+                <Info size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-700">Important</p>
+                  <p className="text-[10px] font-medium text-amber-700/80 leading-relaxed">
+                    Each custom address must come from a domain verified in Mailgun. You can add any <code className="bg-amber-500/20 px-1 rounded">user@yourdomain.com</code> address as long as <code className="bg-amber-500/20 px-1 rounded">yourdomain.com</code> is an active sending domain in your Mailgun account with SPF and DKIM verified.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           {/* ── Email Templates quick list ─────────────────────────────────── */}
           <section className="space-y-6">
             <div className="flex items-center justify-between px-1">
@@ -571,6 +768,44 @@ export default function EmailSettingsPage() {
                   </div>
                 );
               })}
+            </CardContent>
+          </Card>
+
+          {/* Mailgun Setup Guide */}
+          <Card className="border-none shadow-sm bg-card rounded-[2.5rem] overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 px-8 py-6">
+              <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
+                <BookOpen size={14} className="text-primary" /> Mailgun Setup Guide
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-6 space-y-4 text-[10px] font-medium text-muted-foreground leading-relaxed">
+              <div className="space-y-3">
+                {[
+                  { step: '1', title: 'Create Account', desc: 'Sign up at mailgun.com. Choose the US or EU region — you cannot change this later.' },
+                  { step: '2', title: 'Add Domain', desc: 'Go to Sending → Domains → Add New Domain. Use a subdomain like mg.yourdomain.com.' },
+                  { step: '3', title: 'Add DNS Records', desc: 'Mailgun will show you SPF, DKIM, and MX records. Add them all to your DNS registrar.' },
+                  { step: '4', title: 'Verify Domain', desc: 'Click Verify DNS Settings in Mailgun. All records must show a green checkmark.' },
+                  { step: '5', title: 'Get API Key', desc: 'Profile → API Security → Private API Keys → Add new key. Starts with "key-".' },
+                  { step: '6', title: 'Fill In Above', desc: 'Paste your domain, API key, and region into the API Authorization form above.' },
+                  { step: '7', title: 'Add Senders', desc: 'Any address @yourdomain.com works once the domain is verified. Add custom ones in the Custom Sending Addresses section.' },
+                ].map(s => (
+                  <div key={s.step} className="flex gap-3">
+                    <span className="size-5 rounded-full bg-primary/10 text-primary text-[9px] font-black flex items-center justify-center shrink-0 mt-0.5">{s.step}</span>
+                    <div>
+                      <p className="font-black text-[10px] uppercase text-foreground">{s.title}</p>
+                      <p className="opacity-60">{s.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <a
+                href="https://app.mailgun.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 h-11 rounded-xl bg-primary/10 text-primary font-black uppercase text-[9px] tracking-widest hover:bg-primary hover:text-white transition-all"
+              >
+                <ExternalLink size={12} /> Open Mailgun Dashboard
+              </a>
             </CardContent>
           </Card>
 

@@ -22,10 +22,11 @@ import {
   type EmailSender,
   type SenderRecord,
   type SendersMap,
+  type CustomSenderEntry,
   DEFAULT_SENDERS,
 } from './types';
 
-export type { EmailSender, SenderRecord, SendersMap };
+export type { EmailSender, SenderRecord, SendersMap, CustomSenderEntry };
 export { DEFAULT_SENDERS };
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -48,6 +49,7 @@ type ResolvedConfig = {
   url: string;
   defaultFrom: string;
   senders: SendersMap;
+  customSenders: CustomSenderEntry[];
 };
 
 // ─── Config resolution ───────────────────────────────────────────────────────
@@ -56,15 +58,20 @@ async function resolveConfig(): Promise<ResolvedConfig> {
   const db = getDb();
   let firestoreMailgun: any = null;
   let firestoreSenders: Partial<SendersMap> = {};
+  let customSenders: CustomSenderEntry[] = [];
 
   try {
-    const [configSnap, sendersSnap] = await Promise.all([
+    const [configSnap, sendersSnap, customSnap] = await Promise.all([
       db.doc('system/settings/email/config').get(),
       db.doc('system/settings/email/senders').get(),
+      db.doc('system/settings/email/custom_senders').get(),
     ]);
     firestoreMailgun = configSnap.data()?.mailgun || null;
     if (sendersSnap.exists) {
       firestoreSenders = sendersSnap.data() as Partial<SendersMap>;
+    }
+    if (customSnap.exists) {
+      customSenders = (customSnap.data()?.entries || []) as CustomSenderEntry[];
     }
   } catch (err: any) {
     console.warn('[Mailgun] Could not read Firestore config, falling back to env vars:', err.message);
@@ -96,14 +103,14 @@ async function resolveConfig(): Promise<ResolvedConfig> {
     }
   });
 
-  return { apiKey, domain, url, defaultFrom, senders };
+  return { apiKey, domain, url, defaultFrom, senders, customSenders };
 }
 
 // ─── Sender address resolution ───────────────────────────────────────────────
 
 /**
  * Resolves the "from" address using the loaded sender configs.
- * - Full email address (contains @) → used as-is
+ * - Full email address (contains @) → looks up custom sender for display name, then uses as-is
  * - EmailSender key → expanded to "DisplayName <key@domain>" from config
  * - undefined → defaultFrom from mailgun config
  */
@@ -111,10 +118,17 @@ export function resolveSender(
   from: string | EmailSender | undefined,
   domain: string,
   defaultFrom: string,
-  senders: SendersMap = DEFAULT_SENDERS
+  senders: SendersMap = DEFAULT_SENDERS,
+  customSenders: CustomSenderEntry[] = []
 ): string {
   if (!from) return defaultFrom;
-  if (from.includes('@')) return from;
+
+  // If it's a full email address, check custom senders for display name
+  if (from.includes('@')) {
+    const custom = customSenders.find(s => s.email === from && s.active);
+    if (custom) return `${custom.displayName} <${from}>`;
+    return from;
+  }
 
   const key = from as EmailSender;
   const record = senders[key];
@@ -170,7 +184,7 @@ export async function sendEmail({
   const db = getDb();
 
   try {
-    const { apiKey, domain, url, defaultFrom, senders } = await resolveConfig();
+    const { apiKey, domain, url, defaultFrom, senders, customSenders } = await resolveConfig();
 
     if (!apiKey) {
       console.error('[Mailgun] MISSING API KEY — configure via Admin > Email Control or set MAILGUN_API_KEY');
@@ -191,7 +205,16 @@ export async function sendEmail({
       }
     }
 
-    const fromAddress = resolveSender(from, domain, defaultFrom, senders);
+    // Check custom sender is active
+    if (from && from.includes('@')) {
+      const customSender = customSenders.find(s => s.email === from);
+      if (customSender && !customSender.active) {
+        console.warn(`[Mailgun] Custom sender "${from}" is inactive. Using default.`);
+        from = undefined;
+      }
+    }
+
+    const fromAddress = resolveSender(from, domain, defaultFrom, senders, customSenders);
     const processedHtml = applyVariables(html, variables);
 
     const mailgun = new Mailgun(FormData);

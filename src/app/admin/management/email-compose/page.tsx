@@ -37,7 +37,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { DEFAULT_SENDERS, type EmailSender } from '@/lib/mail/types';
+import { DEFAULT_SENDERS, type EmailSender, type CustomSenderEntry } from '@/lib/mail/types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -361,17 +361,35 @@ export default function EmailComposePage() {
     () => firestore ? doc(firestore, 'system/settings/email', 'senders') : null,
     [firestore]
   );
+  const customSendersRef = useMemoFirebase(
+    () => firestore ? doc(firestore, 'system/settings/email', 'custom_senders') : null,
+    [firestore]
+  );
   const { data: storedSenders } = useDoc<any>(sendersRef);
+  const { data: storedCustomSenders } = useDoc<any>(customSendersRef);
 
-  // Build final senders list (defaults merged with Firestore overrides)
+  // Build final senders list (defaults merged with Firestore overrides + custom)
   const allSenders = React.useMemo(() => {
-    return Object.entries(DEFAULT_SENDERS).map(([key, def]) => ({
+    const builtIn = Object.entries(DEFAULT_SENDERS).map(([key, def]) => ({
       value: key,
       label: `${key}@domain`,
       displayName: storedSenders?.[key]?.displayName || def.displayName,
       active: storedSenders?.[key]?.active ?? def.active,
+      isCustom: false,
     })).filter(s => s.active);
-  }, [storedSenders]);
+
+    const custom: typeof builtIn = ((storedCustomSenders?.entries || []) as CustomSenderEntry[])
+      .filter(s => s.active)
+      .map(s => ({
+        value: s.email,
+        label: s.email,
+        displayName: s.displayName,
+        active: true,
+        isCustom: true,
+      }));
+
+    return [...builtIn, ...custom];
+  }, [storedSenders, storedCustomSenders]);
 
   // ── Active template HTML ──────────────────────────────────────────────────
   const activeTemplate = filteredTemplates.find(t => t.id === templateId) || null;
@@ -631,9 +649,25 @@ export default function EmailComposePage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {allSenders.map(s => (
+                    {allSenders.filter(s => !s.isCustom).length > 0 && (
+                      <div className="px-2 py-1.5">
+                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-50">System Aliases</p>
+                      </div>
+                    )}
+                    {allSenders.filter(s => !s.isCustom).map(s => (
                       <SelectItem key={s.value} value={s.value}>
                         <span className="font-bold">{s.label}</span>
+                        <span className="text-muted-foreground ml-2 text-xs">— {s.displayName}</span>
+                      </SelectItem>
+                    ))}
+                    {allSenders.filter(s => s.isCustom).length > 0 && (
+                      <div className="px-2 py-1.5 mt-1 border-t border-border/30">
+                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-50">Custom Addresses</p>
+                      </div>
+                    )}
+                    {allSenders.filter(s => s.isCustom).map(s => (
+                      <SelectItem key={s.value} value={s.value}>
+                        <span className="font-mono font-bold text-xs">{s.label}</span>
                         <span className="text-muted-foreground ml-2 text-xs">— {s.displayName}</span>
                       </SelectItem>
                     ))}
@@ -769,7 +803,7 @@ export default function EmailComposePage() {
                   { label: 'Recipients', value: recipientCount },
                   { label: 'Template', value: activeTemplate?.name || activeTemplate?.id || '—' },
                   { label: 'Subject', value: subject || '—' },
-                  { label: 'From', value: `${fromSender}@domain` },
+                  { label: 'From', value: allSenders.find(s => s.value === fromSender)?.isCustom ? fromSender : `${fromSender}@domain` },
                   { label: 'Invoice', value: invoiceMode ? `₣${invoice.amount || '0'}` : 'Off' },
                 ].map(row => (
                   <div key={row.label} className="flex items-center justify-between px-4 py-2.5">
