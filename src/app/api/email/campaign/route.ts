@@ -11,7 +11,8 @@ import { sendEmail } from '@/lib/mail/mailgun';
 
 export async function POST(req: NextRequest) {
   try {
-    const { campaignId } = await req.json();
+    const body = await req.json();
+    const { campaignId } = body;
     if (!campaignId) return NextResponse.json({ error: 'campaignId required' }, { status: 400 });
 
     const db = getDb();
