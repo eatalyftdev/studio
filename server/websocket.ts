@@ -47,6 +47,11 @@ const ALLOWED_ORIGINS = [
   "https://www.eatalyft.cm",
 
   /\.vercel\.app$/,
+  /\.replit\.dev$/,
+  /\.repl\.co$/,
+  /\.replit\.app$/,
+  /\.kirk\.replit\.dev$/,
+  /\.riker\.replit\.dev$/,
 
   ...(process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
