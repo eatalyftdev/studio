@@ -505,6 +505,14 @@ service cloud.firestore {
       allow read: if isSignedIn() && (isAdmin() || isAccountant());
     }
 
+    // Fleet assets collectionGroup — enables client-side collectionGroup('assets') queries
+    // and ensures admin can always read/write fleet assets across all agencies.
+    // Agency-specific writes are already handled in the /fleet/{agencyId}/assets/{assetId} rule.
+    match /{path=**}/assets/{assetId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /{path=**} {
       allow read: if isAccountant() || isInfluencer();
       allow read, write: if isAdmin();

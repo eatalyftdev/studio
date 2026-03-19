@@ -4,7 +4,7 @@
  * @fileOverview EataLyft Horizon — High-Authority Fleet Audit Terminal.
  * Admin-level oversight for ALL transport agency fleet assets.
  * Uses server-side getAllFleetAssetsAction to read fleet/{agencyId}/assets
- * and adminApproveFleetAsset / adminRejectFleetAsset for correct nested writes.
+ * and adminApproveFleetAsset / adminRejectFleetAsset / adminUpdateFleetAsset / adminDeleteFleetAsset.
  */
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
@@ -12,16 +12,18 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Bus, ShieldCheck, CheckCircle2, XCircle, Activity, Clock,
   Building2, Search, RefreshCw, Loader2, AlertTriangle,
-  Users, Calendar, Hash, ChevronRight, X
+  Users, Calendar, Hash, ChevronRight, X, Edit, Trash2, Save
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   adminApproveFleetAsset,
   adminRejectFleetAsset,
   adminUpdateFleetAsset,
+  adminDeleteFleetAsset,
   getAllFleetAssetsAction,
 } from '../../admin-actions';
 import { cn } from '@/lib/utils';
@@ -44,6 +46,13 @@ type FleetAsset = {
   };
   createdAt?: any;
   rejectionReason?: string;
+};
+
+type EditForm = {
+  model: string;
+  licensePlate: string;
+  year: string;
+  seater: string;
 };
 
 const STATUS_CFG: Record<string, { color: string; icon: React.ElementType; label: string }> = {
@@ -75,6 +84,8 @@ export default function AdminFleetAuditPage() {
   const [filterStatus, setFilterStatus]   = useState('all');
   const [rejectReason, setRejectReason]   = useState('');
   const [showRejectInput, setShowRejectInput] = useState(false);
+  const [isEditing, setIsEditing]         = useState(false);
+  const [editForm, setEditForm]           = useState<EditForm>({ model: '', licensePlate: '', year: '', seater: '' });
 
   const loadAssets = useCallback(async () => {
     setIsLoading(true);
@@ -94,11 +105,8 @@ export default function AdminFleetAuditPage() {
 
   useEffect(() => { loadAssets(); }, [loadAssets]);
 
-  // Auto-refresh every 45s to surface newly submitted agency assets
   useEffect(() => {
-    const interval = setInterval(() => {
-      loadAssets();
-    }, 45_000);
+    const interval = setInterval(() => { loadAssets(); }, 45_000);
     return () => clearInterval(interval);
   }, [loadAssets]);
 
@@ -129,9 +137,12 @@ export default function AdminFleetAuditPage() {
   const updateLocalAsset = (id: string, patch: Partial<FleetAsset>) =>
     setAssets(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a));
 
+  const removeLocalAsset = (id: string) =>
+    setAssets(prev => prev.filter(a => a.id !== id));
+
   const handleApprove = async (asset: FleetAsset) => {
     if (!asset.agencyId || asset.agencyId === 'unknown') {
-      toast({ variant: 'destructive', title: 'Cannot Approve', description: 'Agency ID is missing from this asset record. Ask the agency to re-save their fleet manifest.' });
+      toast({ variant: 'destructive', title: 'Cannot Approve', description: 'Agency ID is missing from this asset record.' });
       return;
     }
     setActionLoading('approve');
@@ -199,11 +210,68 @@ export default function AdminFleetAuditPage() {
     }
   };
 
+  const handleSaveEdit = async (asset: FleetAsset) => {
+    if (!asset.agencyId || asset.agencyId === 'unknown') return;
+    setActionLoading('edit');
+    try {
+      const updatedVehicleDetails = {
+        ...asset.vehicleDetails,
+        model: editForm.model,
+        licensePlate: editForm.licensePlate,
+        year: editForm.year,
+        seater: Number(editForm.seater),
+      };
+      const res = await adminUpdateFleetAsset(asset.agencyId, asset.id, {
+        firstName: editForm.model,
+        vehicleDetails: updatedVehicleDetails,
+      });
+      if (res.success) {
+        toast({ title: 'Asset Updated', description: 'Vehicle details have been saved.' });
+        updateLocalAsset(asset.id, { vehicleDetails: updatedVehicleDetails });
+        setSelectedAsset(prev => prev ? { ...prev, vehicleDetails: updatedVehicleDetails } : null);
+        setIsEditing(false);
+      } else {
+        throw new Error((res as any).error || 'Update failed');
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Edit Failed', description: err.message });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleDelete = async (asset: FleetAsset) => {
+    if (!asset.agencyId || asset.agencyId === 'unknown') return;
+    if (!confirm(`Permanently delete "${asset.vehicleDetails?.model}"? This cannot be undone.`)) return;
+    setActionLoading('delete');
+    try {
+      const res = await adminDeleteFleetAsset(asset.agencyId, asset.id);
+      if (res.success) {
+        toast({ title: 'Asset Deleted', description: 'Vehicle has been removed from the fleet registry.' });
+        removeLocalAsset(asset.id);
+        setIsDialogOpen(false);
+      } else {
+        throw new Error((res as any).error || 'Delete failed');
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Delete Failed', description: err.message });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const openAsset = (asset: FleetAsset) => {
     setSelectedAsset(asset);
     setIsDialogOpen(true);
     setShowRejectInput(false);
     setRejectReason('');
+    setIsEditing(false);
+    setEditForm({
+      model: asset.vehicleDetails?.model || '',
+      licensePlate: asset.vehicleDetails?.licensePlate || '',
+      year: asset.vehicleDetails?.year || '',
+      seater: String(asset.vehicleDetails?.seater || ''),
+    });
   };
 
   if (isLoading) return <LoadingSpinner />;
@@ -382,7 +450,7 @@ export default function AdminFleetAuditPage() {
       {/* Asset Audit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={open => {
         setIsDialogOpen(open);
-        if (!open) { setShowRejectInput(false); setRejectReason(''); }
+        if (!open) { setShowRejectInput(false); setRejectReason(''); setIsEditing(false); }
       }}>
         <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
           <DialogHeader className="sr-only">
@@ -408,9 +476,20 @@ export default function AdminFleetAuditPage() {
                   </h2>
                   <p className="text-white/60 font-mono text-xs tracking-widest mt-1">{selectedAsset.vehicleDetails?.licensePlate}</p>
                 </div>
-                <button onClick={() => setIsDialogOpen(false)} className="absolute top-4 right-4 size-8 rounded-full bg-black/50 flex items-center justify-center text-white hover:bg-black/70">
-                  <X size={14} />
-                </button>
+                <div className="absolute top-4 right-4 flex items-center gap-2">
+                  <button
+                    onClick={e => { e.stopPropagation(); setIsEditing(v => !v); }}
+                    className={cn(
+                      'size-8 rounded-full flex items-center justify-center text-white transition-colors',
+                      isEditing ? 'bg-primary' : 'bg-black/50 hover:bg-black/70'
+                    )}
+                  >
+                    <Edit size={14} />
+                  </button>
+                  <button onClick={() => setIsDialogOpen(false)} className="size-8 rounded-full bg-black/50 flex items-center justify-center text-white hover:bg-black/70">
+                    <X size={14} />
+                  </button>
+                </div>
               </div>
 
               <div className="p-6 space-y-4">
@@ -432,23 +511,74 @@ export default function AdminFleetAuditPage() {
                   )}
                 </div>
 
-                {/* Specs */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {[
-                    { label: 'Model',    value: selectedAsset.vehicleDetails?.model },
-                    { label: 'Capacity', value: `${selectedAsset.vehicleDetails?.seater} seats` },
-                    { label: 'Year',     value: selectedAsset.vehicleDetails?.year || 'N/A' },
-                    { label: 'Type',     value: selectedAsset.vehicleDetails?.type || 'Bus' },
-                  ].map(({ label, value }) => (
-                    <div key={label} className="p-3 rounded-xl bg-secondary/30 border border-border/50">
-                      <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest mb-1">{label}</p>
-                      <p className="text-sm font-black uppercase tracking-tight truncate">{value}</p>
+                {/* Edit Form */}
+                {isEditing ? (
+                  <div className="space-y-4 p-4 rounded-2xl bg-secondary/30 border border-primary/20 animate-in slide-in-from-top-2">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-primary">Edit Vehicle Details</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Model</Label>
+                        <Input
+                          value={editForm.model}
+                          onChange={e => setEditForm(f => ({ ...f, model: e.target.value }))}
+                          className="h-11 rounded-xl bg-background border-border/50 font-bold"
+                          placeholder="e.g. Marcopolo Paradiso"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">License Plate</Label>
+                        <Input
+                          value={editForm.licensePlate}
+                          onChange={e => setEditForm(f => ({ ...f, licensePlate: e.target.value }))}
+                          className="h-11 rounded-xl bg-background border-border/50 font-black uppercase tracking-widest"
+                          placeholder="LT-000-XX"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Year</Label>
+                        <Input
+                          value={editForm.year}
+                          onChange={e => setEditForm(f => ({ ...f, year: e.target.value }))}
+                          type="number"
+                          className="h-11 rounded-xl bg-background border-border/50 font-black"
+                          placeholder="2024"
+                        />
+                      </div>
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Capacity (Seats)</Label>
+                        <select
+                          value={editForm.seater}
+                          onChange={e => setEditForm(f => ({ ...f, seater: e.target.value }))}
+                          className="w-full h-11 rounded-xl bg-background border border-border/50 font-black text-sm px-3 outline-none focus:ring-1 focus:ring-primary"
+                        >
+                          <option value="75">75 Seats</option>
+                          <option value="65">65 Seats</option>
+                          <option value="50">50 Seats</option>
+                          <option value="30">30 Seats</option>
+                          <option value="18">18 Seats</option>
+                        </select>
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ) : (
+                  /* Specs */
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {[
+                      { label: 'Model',    value: selectedAsset.vehicleDetails?.model },
+                      { label: 'Capacity', value: `${selectedAsset.vehicleDetails?.seater} seats` },
+                      { label: 'Year',     value: selectedAsset.vehicleDetails?.year || 'N/A' },
+                      { label: 'Type',     value: selectedAsset.vehicleDetails?.type || 'Bus' },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="p-3 rounded-xl bg-secondary/30 border border-border/50">
+                        <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest mb-1">{label}</p>
+                        <p className="text-sm font-black uppercase tracking-tight truncate">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {/* Existing rejection reason */}
-                {selectedAsset.status === 'rejected' && selectedAsset.rejectionReason && (
+                {selectedAsset.status === 'rejected' && selectedAsset.rejectionReason && !isEditing && (
                   <div className="p-4 rounded-2xl bg-destructive/5 border border-destructive/20">
                     <p className="text-[9px] font-black uppercase tracking-widest text-destructive mb-1">Rejection Reason on File</p>
                     <p className="text-sm font-medium">{selectedAsset.rejectionReason}</p>
@@ -456,7 +586,7 @@ export default function AdminFleetAuditPage() {
                 )}
 
                 {/* Reject reason input */}
-                {showRejectInput && (
+                {showRejectInput && !isEditing && (
                   <div className="p-4 rounded-2xl bg-destructive/5 border border-destructive/20 space-y-3 animate-in slide-in-from-top-2">
                     <p className="text-[9px] font-black uppercase tracking-widest text-destructive">Enter Rejection Reason</p>
                     <Input
@@ -468,7 +598,7 @@ export default function AdminFleetAuditPage() {
                   </div>
                 )}
 
-                {/* Maintenance note for agencyId missing */}
+                {/* Missing agency ID warning */}
                 {(!selectedAsset.agencyId || selectedAsset.agencyId === 'unknown') && (
                   <div className="p-4 rounded-2xl bg-yellow-500/5 border border-yellow-500/20">
                     <p className="text-[10px] font-black uppercase tracking-widest text-yellow-600 mb-1">⚠ Agency ID Missing</p>
@@ -479,33 +609,62 @@ export default function AdminFleetAuditPage() {
                 )}
 
                 {/* Actions */}
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => handleReject(selectedAsset)}
-                    disabled={!!actionLoading}
-                    className="flex-1 h-14 rounded-2xl border-destructive/30 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white transition-all"
-                  >
-                    {actionLoading === 'reject' ? <Loader2 className="size-4 animate-spin mr-2" /> : <XCircle size={16} className="mr-2" />}
-                    {showRejectInput ? 'Confirm Reject' : 'Reject'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => handleMarkMaintenance(selectedAsset)}
-                    disabled={!!actionLoading}
-                    className="h-14 rounded-2xl font-black uppercase tracking-widest text-[10px] transition-all px-5"
-                  >
-                    {actionLoading === 'maint' ? <Loader2 className="size-4 animate-spin" /> : <AlertTriangle size={16} />}
-                  </Button>
-                  <Button
-                    onClick={() => handleApprove(selectedAsset)}
-                    disabled={!!actionLoading}
-                    className="flex-[2] h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl gap-2 transition-all active:scale-[0.98]"
-                  >
-                    {actionLoading === 'approve' ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 size={16} />}
-                    {selectedAsset.status === 'available' ? 'Re-Activate' : 'Approve & Activate'}
-                  </Button>
-                </div>
+                {isEditing ? (
+                  <div className="flex gap-3 pt-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => setIsEditing(false)}
+                      disabled={!!actionLoading}
+                      className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]"
+                    >
+                      <X size={16} className="mr-2" /> Cancel
+                    </Button>
+                    <Button
+                      onClick={() => handleDelete(selectedAsset)}
+                      disabled={!!actionLoading}
+                      variant="outline"
+                      className="h-14 rounded-2xl font-black uppercase tracking-widest text-[10px] border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive hover:text-white transition-all px-5"
+                    >
+                      {actionLoading === 'delete' ? <Loader2 className="size-4 animate-spin" /> : <Trash2 size={16} />}
+                    </Button>
+                    <Button
+                      onClick={() => handleSaveEdit(selectedAsset)}
+                      disabled={!!actionLoading}
+                      className="flex-[2] h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl gap-2 transition-all active:scale-[0.98]"
+                    >
+                      {actionLoading === 'edit' ? <Loader2 className="size-4 animate-spin" /> : <Save size={16} />}
+                      Save Changes
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-3 pt-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => handleReject(selectedAsset)}
+                      disabled={!!actionLoading}
+                      className="flex-1 h-14 rounded-2xl border-destructive/30 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white transition-all"
+                    >
+                      {actionLoading === 'reject' ? <Loader2 className="size-4 animate-spin mr-2" /> : <XCircle size={16} className="mr-2" />}
+                      {showRejectInput ? 'Confirm Reject' : 'Reject'}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => handleMarkMaintenance(selectedAsset)}
+                      disabled={!!actionLoading}
+                      className="h-14 rounded-2xl font-black uppercase tracking-widest text-[10px] transition-all px-5"
+                    >
+                      {actionLoading === 'maint' ? <Loader2 className="size-4 animate-spin" /> : <AlertTriangle size={16} />}
+                    </Button>
+                    <Button
+                      onClick={() => handleApprove(selectedAsset)}
+                      disabled={!!actionLoading}
+                      className="flex-[2] h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl gap-2 transition-all active:scale-[0.98]"
+                    >
+                      {actionLoading === 'approve' ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 size={16} />}
+                      {selectedAsset.status === 'available' ? 'Re-Activate' : 'Approve & Activate'}
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
           )}
