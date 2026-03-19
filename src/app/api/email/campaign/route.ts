@@ -10,21 +10,6 @@ import { getAuth, getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { sendEmail } from '@/lib/mail/mailgun';
 
-// ─── Helper — derive @eatalyft.cm address ─────────────────────────────────────
-function deriveEatalyftEmail(storedEmail: string, name: string, uid: string): string {
-  if (storedEmail && storedEmail.toLowerCase().endsWith('@eatalyft.cm')) return storedEmail.toLowerCase();
-  const sanitized = name
-    .toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9\s]/g, '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('.');
-  return `${sanitized || uid.slice(0, 8)}@eatalyft.cm`;
-}
-
 function extractName(data: any): string {
   if (data.displayName) return data.displayName;
   if (data.firstName || data.lastName) return `${data.firstName || ''} ${data.lastName || ''}`.trim();
@@ -89,10 +74,10 @@ export async function POST(req: NextRequest) {
     for (const d of usersSnap.docs) {
       if (d.id === '_init') continue;
       const data = d.data();
+      if (!data.email) continue;
       const name = extractName(data);
-      const toEmail = deriveEatalyftEmail(data.email || '', name, d.id);
-      if (!recipients.find(r => r.email === toEmail)) {
-        recipients.push({ email: toEmail, name });
+      if (!recipients.find(r => r.email === data.email)) {
+        recipients.push({ email: data.email, name });
       }
     }
 
@@ -103,6 +88,7 @@ export async function POST(req: NextRequest) {
       const vars: Record<string, string> = {
         name:      recipient.name,
         firstName: recipient.name.split(' ')[0] || recipient.name,
+        lastName:  recipient.name.split(' ').slice(1).join(' ') || '',
         email:     recipient.email,
         year:      String(new Date().getFullYear()),
         date:      new Date().toLocaleDateString('en-GB'),

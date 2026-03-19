@@ -39,34 +39,15 @@ function extractName(doc: any): string {
   return 'Valued Customer';
 }
 
-/**
- * Derives an @eatalyft.cm email from stored data.
- * If the stored email already ends @eatalyft.cm, use it directly.
- */
-function deriveEatalyftEmail(storedEmail: string, name: string, uid: string): string {
-  if (storedEmail && storedEmail.toLowerCase().endsWith('@eatalyft.cm')) return storedEmail.toLowerCase();
-  const sanitized = name
-    .toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9\s]/g, '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('.');
-  return `${sanitized || uid.slice(0, 8)}@eatalyft.cm`;
-}
-
 // ─── Build the base variable map from a user document ────────────────────────
-function buildVarsFromUser(data: any, uid: string, extra: Record<string, string> = {}): Record<string, string> {
+function buildVarsFromUser(data: any, extra: Record<string, string> = {}): Record<string, string> {
   const name = extractName(data);
-  const derivedEmail = deriveEatalyftEmail(data.email || '', name, uid);
   const now = new Date();
   return {
     name,
     firstName:   data.firstName   || name.split(' ')[0] || '',
     lastName:    data.lastName    || name.split(' ').slice(1).join(' ') || '',
-    email:       derivedEmail,
+    email:       data.email       || '',
     phone:       data.phoneNumber || '',
     role:        data.role        || '',
     city:        data.city        || data.location?.city || '',
@@ -177,10 +158,8 @@ export async function POST(request: NextRequest) {
         for (const snap of snaps) {
           if (!snap.exists) continue;
           const data = snap.data()!;
-          const uid = snap.id;
-          const name = extractName(data);
-          const toEmail = deriveEatalyftEmail(data.email || '', name, uid);
-          recipients.push({ email: toEmail, vars: buildVarsFromUser(data, uid, { ...invoiceVars, ...(extraVars || {}) }) });
+          if (!data.email) continue;
+          recipients.push({ email: data.email, vars: buildVarsFromUser(data, { ...invoiceVars, ...(extraVars || {}) }) });
         }
       }
     }
@@ -195,12 +174,9 @@ export async function POST(request: NextRequest) {
         const snap = await q.get();
         for (const d of snap.docs) {
           const data = d.data();
-          const uid = d.id;
-          const name = extractName(data);
-          const toEmail = deriveEatalyftEmail(data.email || '', name, uid);
-          // De-duplicate by derived email
-          if (!recipients.find(r => r.email === toEmail)) {
-            recipients.push({ email: toEmail, vars: buildVarsFromUser(data, uid, { ...invoiceVars, ...(extraVars || {}) }) });
+          if (!data.email) continue;
+          if (!recipients.find(r => r.email === data.email)) {
+            recipients.push({ email: data.email, vars: buildVarsFromUser(data, { ...invoiceVars, ...(extraVars || {}) }) });
           }
         }
       }

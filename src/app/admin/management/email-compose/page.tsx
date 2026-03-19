@@ -32,7 +32,7 @@ import {
 import LoadingSpinner from '@/components/loading-spinner';
 import {
   Mail, Send, Users, User, Search, X, ChevronDown, Eye, Code2, Variable,
-  ReceiptText, PlusCircle, Trash2, Loader2, CheckCircle2, AtSign,
+  ReceiptText, PlusCircle, Trash2, Loader2, CheckCircle2,
   Megaphone, UserCheck, Car, Truck, Utensils, Wrench, Baby, LayoutTemplate,
   AlertCircle,
 } from 'lucide-react';
@@ -43,8 +43,7 @@ import { DEFAULT_SENDERS, type EmailSender, type CustomSenderEntry } from '@/lib
 
 type UserResult = {
   uid: string;
-  email: string;      // stored email (shown for identification)
-  sendEmail: string;  // derived @eatalyft.cm address (used for sending)
+  email: string; // real registered email address — used for display and sending
   name: string;
   role: string;
   photoURL?: string;
@@ -98,24 +97,6 @@ function applyPreview(html: string, vars: Record<string, string>): string {
     k in vars ? vars[k]
       : `<span style="background:#fef3c7;color:#92400e;padding:1px 4px;border-radius:3px;font-size:10px">{{${k}}}</span>`
   );
-}
-
-/**
- * Derives an @eatalyft.cm email address from a user's display name or UID.
- * If the stored email already ends with @eatalyft.cm, use it directly.
- */
-function deriveEatalyftEmail(storedEmail: string, name: string, uid: string): string {
-  if (storedEmail && storedEmail.toLowerCase().endsWith('@eatalyft.cm')) return storedEmail.toLowerCase();
-  const sanitized = name
-    .toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9\s]/g, '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('.');
-  return `${sanitized || uid.slice(0, 8)}@eatalyft.cm`;
 }
 
 // Role icon badge
@@ -185,21 +166,19 @@ function UserSearch({
       const map = new Map<string, UserResult>();
       snaps.forEach((snap, idx) => {
         const colIdx = Math.floor(idx / 2);
-        const { col, role } = SEARCHABLE_COLLECTIONS[colIdx];
+        const { role } = SEARCHABLE_COLLECTIONS[colIdx];
         snap.docs.forEach(d => {
           if (map.has(d.id)) return;
           const data = d.data();
-          const storedEmail = data.email || '';
+          const email = data.email || '';
           const name = data.displayName ||
             `${data.firstName || ''} ${data.lastName || ''}`.trim() ||
-            storedEmail.split('@')[0] ||
+            email.split('@')[0] ||
             d.id.slice(0, 8);
-          const sendEmail = deriveEatalyftEmail(storedEmail, name, d.id);
           const resolvedRole = data.role || role;
           map.set(d.id, {
             uid: d.id,
-            email: storedEmail,
-            sendEmail,
+            email,
             name,
             role: resolvedRole,
             photoURL: data.photoURL,
@@ -251,16 +230,7 @@ function UserSearch({
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm truncate">{u.name}</p>
-                {/* Show stored email for identification */}
-                {u.email && (
-                  <p className="text-[10px] text-muted-foreground truncate opacity-70">{u.email}</p>
-                )}
-                {/* Show the send address (derived @eatalyft.cm) if different */}
-                {u.sendEmail !== u.email && (
-                  <p className="text-[9px] text-primary font-bold truncate flex items-center gap-1">
-                    <AtSign size={7} /> {u.sendEmail}
-                  </p>
-                )}
+                <p className="text-[10px] text-muted-foreground truncate">{u.email || '—'}</p>
               </div>
               <RoleBadge role={u.role} />
             </button>
@@ -463,7 +433,7 @@ export default function EmailComposePage() {
     const base: Record<string, string> = {
       name:      selectedUsers[0]?.name      || 'Jean-Pierre Fotso',
       firstName: selectedUsers[0]?.name?.split(' ')[0] || 'Jean-Pierre',
-      email:     selectedUsers[0]?.sendEmail || selectedUsers[0]?.email || 'user@eatalyft.cm',
+      email:     selectedUsers[0]?.email || 'user@example.com',
       year:      String(now.getFullYear()),
       date:      now.toLocaleDateString('en-GB'),
       // invoice defaults for preview
@@ -506,10 +476,9 @@ export default function EmailComposePage() {
         extraVars,
       };
       if (recipientMode === 'search') {
-        // Pass name + derived @eatalyft.cm send address directly — avoids
-        // re-lookup since users can come from different collections (drivers, vendors…)
+        // Pass name + registered email directly — users can be from any collection
         body.rawRecipients = selectedUsers.map(u => ({
-          email: u.sendEmail,
+          email: u.email,
           name:  u.name,
         }));
       } else {
@@ -597,14 +566,7 @@ export default function EmailComposePage() {
                           </div>
                           <div>
                             <p className="text-[10px] font-black leading-none">{u.name}</p>
-                            {/* Real stored email — for identification */}
-                            {u.email && (
-                              <p className="text-[8px] text-muted-foreground leading-none mt-0.5">{u.email}</p>
-                            )}
-                            {/* Derived @eatalyft.cm send address */}
-                            <p className="text-[8px] text-primary font-bold leading-none mt-0.5 flex items-center gap-0.5">
-                              <AtSign size={6} />{u.sendEmail}
-                            </p>
+                            <p className="text-[8px] text-muted-foreground leading-none mt-0.5">{u.email || '—'}</p>
                           </div>
                           <button onClick={() => setSelectedUsers(prev => prev.filter(p => p.uid !== u.uid))}
                             className="ml-1 text-muted-foreground hover:text-destructive transition-colors">
