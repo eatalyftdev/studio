@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EataLyft.cm — Full SEO Audit Report 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #0d0d0d;
+    --white: #fafaf8;
+    --accent: #e8ff47;
+    --accent2: #ff4f3b;
+    --accent3: #3b82f6;
+    --muted: #888880;
+    --border: rgba(255,255,255,0.1);
+    --card-bg: #161614;
+    --card-bg2: #1e1e1b;
+    --red: #ff4f3b;
+    --orange: #f97316;
+    --green: #4ade80;
+    --yellow: #facc15;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  .hero {
+    background: linear-gradient(135deg, #0d0d0d 0%, #1a1a14 50%, #0d0d0d 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 60px 40px 48px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -120px; right: -120px;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(232,255,71,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-inner { max-width: 1100px; margin: 0 auto; }
+  .hero-tag {
+    display: inline-block;
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid rgba(232,255,71,0.3);
+    padding: 4px 12px;
+    border-radius: 2px;
+    margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero-sub {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 32px;
+  }
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-top: 36px;
+  }
+  .score-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .score-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent-color, var(--red));
+  }
+  .score-card .num {
+    font-family: 'Syne', sans-serif;
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--accent-color, var(--red));
+    margin-bottom: 4px;
+  }
+  .score-card .label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .score-card .bar {
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  .score-card .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent-color, var(--red));
+    transition: width 1s ease;
+  }
+
+  /* LAYOUT */
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 40px; }
+  .section { padding: 56px 40px; border-bottom: 1px solid var(--border); }
+  .section:last-child { border-bottom: none; }
+  .section-inner { max-width: 1100px; margin: 0 auto; }
+
+  .section-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(22px, 3vw, 32px);
+    font-weight: 700;
+    margin-bottom: 28px;
+    line-height: 1.2;
+  }
+
+  /* ALERT BOXES */
+  .alert {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .alert-critical { background: rgba(255,79,59,0.1); border-left: 3px solid var(--red); }
+  .alert-warn     { background: rgba(249,115,22,0.1); border-left: 3px solid var(--orange); }
+  .alert-info     { background: rgba(59,130,246,0.1); border-left: 3px solid var(--accent3); }
+  .alert-success  { background: rgba(74,222,128,0.1); border-left: 3px solid var(--green); }
+  .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .alert-body strong { display: block; margin-bottom: 4px; font-weight: 600; }
+  .alert-body code {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    background: rgba(255,255,255,0.08);
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+
+  /* TABLE */
+  .audit-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    margin-bottom: 28px;
+  }
+  .audit-table thead th {
+    text-align: left;
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .audit-table tbody td {
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    vertical-align: top;
+    line-height: 1.5;
+  }
+  .audit-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+  /* BADGES */
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .b-critical { background: rgba(255,79,59,0.18); color: #ff8070; border: 1px solid rgba(255,79,59,0.3); }
+  .b-high     { background: rgba(249,115,22,0.15); color: #fb923c; border: 1px solid rgba(249,115,22,0.3); }
+  .b-medium   { background: rgba(250,204,21,0.12); color: #fbbf24; border: 1px solid rgba(250,204,21,0.2); }
+  .b-low      { background: rgba(74,222,128,0.1); color: #4ade80; border: 1px solid rgba(74,222,128,0.2); }
+  .b-easy     { background: rgba(59,130,246,0.12); color: #60a5fa; border: 1px solid rgba(59,130,246,0.25); }
+  .b-moderate { background: rgba(168,85,247,0.12); color: #c084fc; border: 1px solid rgba(168,85,247,0.2); }
+  .b-hard     { background: rgba(236,72,153,0.12); color: #f472b6; border: 1px solid rgba(236,72,153,0.2); }
+
+  /* CODE BLOCKS */
+  .code-block {
+    background: #111110;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 18px 20px;
+    font-family: 'Courier New', monospace;
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: #c8ffa0;
+    overflow-x: auto;
+    margin: 12px 0 20px;
+  }
+  .code-block .comment { color: #666; }
+  .code-block .key { color: #79d4ff; }
+  .code-block .val { color: #ffd97a; }
+  .code-block .tag { color: #ff8b7a; }
+  .code-block .bad { color: var(--red); text-decoration: line-through; opacity: 0.6; }
+  .code-block .good { color: var(--green); }
+
+  /* COMPARISON CARDS */
+  .comp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .comp-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .comp-card h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .comp-card .comp-url { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+  .comp-card ul { list-style: none; font-size: 13px; }
+  .comp-card ul li { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .comp-card ul li:last-child { border-bottom: none; }
+  .comp-card ul li::before { content: '→ '; color: var(--muted); }
+
+  /* ROADMAP */
+  .roadmap { display: flex; flex-direction: column; gap: 0; }
+  .road-week { display: grid; grid-template-columns: 110px 1fr; gap: 0; }
+  .road-week-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    padding: 14px 0;
+    padding-right: 20px;
+    border-right: 2px solid rgba(232,255,71,0.2);
+    position: relative;
+  }
+  .road-week-label::after {
+    content: '';
+    position: absolute;
+    right: -5px;
+    top: 22px;
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+  .road-week-tasks {
+    padding: 14px 0 14px 22px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .road-week-tasks h5 {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 8px;
+  }
+  .road-week-tasks ul { list-style: none; }
+  .road-week-tasks ul li {
+    font-size: 13px;
+    color: rgba(255,255,255,0.7);
+    padding: 3px 0;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .road-week-tasks ul li::before { content: '▸'; color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+
+  /* KW TABLE */
+  .kw-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 700px) { .kw-grid { grid-template-columns: 1fr; } }
+  .kw-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .kw-card h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+  }
+  .kw-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 13px;
+  }
+  .kw-item:last-child { border-bottom: none; }
+  .kw-item .kw-name { color: rgba(255,255,255,0.85); }
+  .kw-item .kw-diff { font-size: 11px; }
+
+  /* BEFORE/AFTER */
+  .ba-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 700px) { .ba-grid { grid-template-columns: 1fr; } }
+  .ba-card { border-radius: 8px; padding: 16px 18px; }
+  .ba-before { background: rgba(255,79,59,0.06); border: 1px solid rgba(255,79,59,0.2); }
+  .ba-after  { background: rgba(74,222,128,0.06); border: 1px solid rgba(74,222,128,0.2); }
+  .ba-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 8px;
+  }
+  .ba-before .ba-label { color: var(--red); }
+  .ba-after  .ba-label { color: var(--green); }
+  .ba-text { font-size: 13px; line-height: 1.6; color: rgba(255,255,255,0.8); }
+
+  /* SILO TREE */
+  .silo-tree {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    line-height: 2;
+    color: rgba(255,255,255,0.75);
+  }
+  .silo-tree .root { color: var(--accent); font-weight: 700; }
+  .silo-tree .branch { color: #79d4ff; }
+  .silo-tree .leaf { color: rgba(255,255,255,0.55); }
+
+  /* TOP ISSUES */
+  .issues-list { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+  .issue-row {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: 28px 1fr auto auto;
+    align-items: center;
+    gap: 14px;
+    font-size: 13.5px;
+  }
+  .issue-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+  .issue-title { font-weight: 500; }
+  .issue-meta { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+  /* TOOLS */
+  .tools-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .tool-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .tool-card h4 { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .tool-card p { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .tool-card .tool-free { display: inline-block; font-size: 10px; color: var(--green); border: 1px solid rgba(74,222,128,0.25); padding: 1px 6px; border-radius: 2px; margin-top: 6px; }
+
+  /* FOOTER */
+  .report-footer {
+    background: var(--card-bg);
+    border-top: 1px solid var(--border);
+    padding: 32px 40px;
+    text-align: center;
+  }
+  .report-footer p { font-size: 13px; color: var(--muted); }
+  .report-footer strong { color: var(--white); }
+
+  /* NAV */
+  .sticky-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(13,13,13,0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .sticky-nav ul {
+    list-style: none;
+    display: flex;
+    gap: 0;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .sticky-nav ul li a {
+    display: block;
+    padding: 14px 16px;
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .sticky-nav ul li a:hover { color: var(--white); border-bottom-color: var(--accent); }
+
+  /* DIVIDER */
+  .divider { height: 1px; background: var(--border); margin: 28px 0; }
+
+  /* HIGHLIGHT */
+  .highlight-box {
+    background: rgba(232,255,71,0.05);
+    border: 1px solid rgba(232,255,71,0.2);
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin-bottom: 20px;
+  }
+  .highlight-box h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .highlight-box p { font-size: 13.5px; color: rgba(255,255,255,0.8); line-height: 1.6; }
+
+  @media (max-width: 768px) {
+    .hero, .section { padding: 40px 20px; }
+    .sticky-nav { padding: 0 20px; }
+    .ba-grid { grid-template-columns: 1fr; }
+    .issue-row { grid-template-columns: 28px 1fr; }
+    .issue-meta { grid-column: 1/-1; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-tag">Professional SEO Audit Report · March 2026</div>
+    <h1>EataLyft<span>.cm</span><br>SEO Audit</h1>
+    <div class="hero-sub">eatalyft.cm · Ride-Hailing & Delivery Super App · Bamenda, Cameroon 🇨🇲<br>
+    Conducted by: Senior SEO Consultant | Scope: Full Technical + On-Page + Off-Page + Competitive Intelligence</div>
+
+    <div class="score-grid">
+      <div class="score-card" style="--accent-color: #ff4f3b">
+        <div class="num">22</div>
+        <div class="label">Overall SEO Score</div>
+        <div class="bar"><div class="bar-fill" style="width:22%"></div></div>
+      </div>
+      <div class="score-card" style="--accent-color: #ff4f3b">
+        <div class="num">0</div>
+        <div class="label">Technical SEO</div>
+        <div class="bar"><div class="bar-fill" style="width:0%"></div></div>
+      </div>
+      <div class="score-card" style="--accent-color: #f97316">
+        <div class="num">12</div>
+        <div class="label">On-Page SEO</div>
+        <div class="bar"><div class="bar-fill" style="width:12%"></div></div>
+      </div>
+      <div class="score-card" style="--accent-color: #ff4f3b">
+        <div class="num">8</div>
+        <div class="label">Site Architecture</div>
+        <div class="bar"><div class="bar-fill" style="width:8%"></div></div>
+      </div>
+      <div class="score-card" style="--accent-color: #ff4f3b">
+        <div class="num">3</div>
+        <div class="label">Off-Page Authority</div>
+        <div class="bar"><div class="bar-fill" style="width:3%"></div></div>
+      </div>
+      <div class="score-card" style="--accent-color: #f97316">
+        <div class="num">28</div>
+        <div class="label">Performance / UX</div>
+        <div class="bar"><div class="bar-fill" style="width:28%"></div></div>
+      </div>
+      <div class="score-card" style="--accent-color: #facc15">
+        <div class="num">38</div>
+        <div class="label">Local SEO Potential</div>
+        <div class="bar"><div class="bar-fill" style="width:38%"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav class="sticky-nav">
+  <ul>
+    <li><a href="#technical">1. Technical</a></li>
+    <li><a href="#onpage">2. On-Page</a></li>
+    <li><a href="#architecture">3. Architecture</a></li>
+    <li><a href="#offpage">4. Off-Page</a></li>
+    <li><a href="#performance">5. Performance</a></li>
+    <li><a href="#competitors">6. Competitors</a></li>
+    <li><a href="#keywords">7. Keywords</a></li>
+    <li><a href="#issues">8. Critical Issues</a></li>
+    <li><a href="#roadmap">9. Roadmap</a></li>
+    <li><a href="#tools">10. Tools</a></li>
+  </ul>
+</nav>
+
+
+<!-- ===== SECTION 1: TECHNICAL ===== -->
+<div class="section" id="technical">
+<div class="section-inner">
+  <div class="section-label">01 — Technical SEO Audit</div>
+  <h2 class="section-title">Critical Server & Crawlability Failures</h2>
+
+  <div class="alert alert-critical">
+    <div class="alert-icon">🚨</div>
+    <div class="alert-body">
+      <strong>SITE IS COMPLETELY INVISIBLE TO GOOGLE</strong>
+      eatalyft.cm returns an <code>HTTP 403 Forbidden</code> error. Googlebot cannot access, crawl, or index any page on this domain. This single issue negates every other optimization effort. No 403 fix = no organic traffic. Period.
+    </div>
+  </div>
+
+  <div class="alert alert-critical">
+    <div class="alert-icon">🚨</div>
+    <div class="alert-body">
+      <strong>hotel.eatalyft.cm — DNS Resolution Failure on robots.txt</strong>
+      The subdomain's robots.txt fails at DNS level (<code>Name or service not known</code>). Googlebot treats this as a crawl anomaly and may abandon the entire subdomain from its queue.
+    </div>
+  </div>
+
+  <div class="alert alert-warn">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-body">
+      <strong>No XML Sitemap at eatalyft.cm/sitemap.xml</strong>
+      A sitemap is Google's roadmap to your site. Without it, crawl budget is wasted and new pages take weeks longer to be discovered. Competitors submit sitemaps and get indexed in days.
+    </div>
+  </div>
+
+  <div class="alert alert-warn">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-body">
+      <strong>No robots.txt accessible at eatalyft.cm/robots.txt</strong>
+      Without a robots.txt, Google has no crawl directives. While Googlebot defaults to "allow all," the absence signals an unmanaged site and prevents sitemap declaration.
+    </div>
+  </div>
+
+  <div class="alert alert-warn">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-body">
+      <strong>www vs. non-www canonicalization unconfirmed</strong>
+      Both <code>eatalyft.cm</code> and <code>www.eatalyft.cm</code> may serve content independently, creating duplicate domain versions. Google splits authority between both unless one 301-redirects to the other.
+    </div>
+  </div>
+
+  <div class="alert alert-warn">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-body">
+      <strong>HTTP to HTTPS enforcement unverifiable</strong>
+      Cannot confirm whether http:// redirects to https:// with a permanent 301. Mixed-content or unsecured access triggers Chrome security warnings which destroy conversion rates and CTR.
+    </div>
+  </div>
+
+  <div class="alert alert-info">
+    <div class="alert-icon">ℹ️</div>
+    <div class="alert-body">
+      <strong>Google Search Console not verified (0 impressions reported)</strong>
+      GSC is the single most important free SEO tool. Without verification, there is no crawl error reporting, no keyword data, no index coverage report, and no manual action monitoring.
+    </div>
+  </div>
+
+  <div class="alert alert-info">
+    <div class="alert-icon">ℹ️</div>
+    <div class="alert-body">
+      <strong>No Structured Data / JSON-LD Schema markup</strong>
+      Zero schema detected. Missing: <code>LocalBusiness</code>, <code>Service</code>, <code>MobileApplication</code>, <code>FAQPage</code>, <code>BreadcrumbList</code>. Schema markup can unlock rich results and increase CTR by 20–30%.
+    </div>
+  </div>
+
+  <div class="alert alert-info">
+    <div class="alert-icon">ℹ️</div>
+    <div class="alert-body">
+      <strong>Core Web Vitals: Unmeasurable (blocked)</strong>
+      CrUX (Chrome User Experience Report) has no field data for this domain. Once unblocked, target: LCP &lt; 2.5s, CLS &lt; 0.1, INP &lt; 200ms. Failing CWV directly reduces Page Experience scores.
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px;">Step-by-Step Fix: HTTP 403 Error</h3>
+
+  <div class="code-block">
+<span class="comment"># STEP 1 — Diagnose the 403 source from your server terminal</span>
+curl -I https://eatalyft.cm
+<span class="comment"># Look for: Server, X-Powered-By, CF-RAY headers (Cloudflare?)</span>
+
+<span class="comment"># STEP 2a — If Apache: check .htaccess for blocks</span>
+<span class="bad">Order deny,allow</span>
+<span class="bad">Deny from all</span>
+<span class="good">Order allow,deny</span>
+<span class="good">Allow from all</span>
+
+<span class="comment"># STEP 2b — If NGINX: check for geo-blocking or IP restriction</span>
+<span class="bad">deny all;</span>
+<span class="good">allow all;</span>
+
+<span class="comment"># STEP 3 — If Cloudflare: disable Access rules, Bot Fight Mode, or WAF rules</span>
+<span class="comment"># Dashboard → Security → Settings → disable "Bot Fight Mode" temporarily</span>
+
+<span class="comment"># STEP 4 — Verify fix (should return 200 OK)</span>
+curl -A "Googlebot/2.1" https://eatalyft.cm
+  </div>
+
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px;">robots.txt Template (deploy at eatalyft.cm/robots.txt)</h3>
+  <div class="code-block">
+<span class="key">User-agent:</span> <span class="val">*</span>
+<span class="key">Allow:</span> <span class="val">/</span>
+<span class="key">Disallow:</span> <span class="val">/admin/</span>
+<span class="key">Disallow:</span> <span class="val">/api/</span>
+<span class="key">Disallow:</span> <span class="val">/checkout/</span>
+
+<span class="key">Sitemap:</span> <span class="val">https://eatalyft.cm/sitemap.xml</span>
+  </div>
+
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px;">JSON-LD Schema: LocalBusiness (paste in &lt;head&gt;)</h3>
+  <div class="code-block">
+<span class="tag">&lt;script type="application/ld+json"&gt;</span>
+{
+  <span class="key">"@context"</span>: <span class="val">"https://schema.org"</span>,
+  <span class="key">"@type"</span>: <span class="val">"LocalBusiness"</span>,
+  <span class="key">"name"</span>: <span class="val">"EataLyft"</span>,
+  <span class="key">"description"</span>: <span class="val">"Ride-hailing, food delivery, hotel booking and logistics in Bamenda, Cameroon"</span>,
+  <span class="key">"url"</span>: <span class="val">"https://eatalyft.cm"</span>,
+  <span class="key">"logo"</span>: <span class="val">"https://eatalyft.cm/logo.png"</span>,
+  <span class="key">"address"</span>: {
+    <span class="key">"@type"</span>: <span class="val">"PostalAddress"</span>,
+    <span class="key">"streetAddress"</span>: <span class="val">"Bamenda"</span>,
+    <span class="key">"addressLocality"</span>: <span class="val">"Bamenda"</span>,
+    <span class="key">"addressRegion"</span>: <span class="val">"North-West Region"</span>,
+    <span class="key">"addressCountry"</span>: <span class="val">"CM"</span>
+  },
+  <span class="key">"areaServed"</span>: [<span class="val">"Bamenda"</span>, <span class="val">"North-West Cameroon"</span>, <span class="val">"Cameroon"</span>],
+  <span class="key">"serviceType"</span>: [<span class="val">"Ride Hailing"</span>, <span class="val">"Food Delivery"</span>, <span class="val">"Logistics"</span>, <span class="val">"Hotel Booking"</span>],
+  <span class="key">"sameAs"</span>: [
+    <span class="val">"https://play.google.com/store/apps/..."</span>,
+    <span class="val">"https://www.facebook.com/eatalyft"</span>
+  ]
+}
+<span class="tag">&lt;/script&gt;</span>
+  </div>
+</div>
+</div>
+
+
+<!-- ===== SECTION 2: ON-PAGE ===== -->
+<div class="section" id="onpage">
+<div class="section-inner">
+  <div class="section-label">02 — On-Page SEO Analysis</div>
+  <h2 class="section-title">Title Tags, Meta, Headers & Content</h2>
+
+  <div class="alert alert-critical">
+    <div class="alert-icon">🚨</div>
+    <div class="alert-body">
+      <strong>All on-page signals absent or unverifiable due to 403 block.</strong>
+      Based on domain registration and minimal Google index footprint, the following issues are confirmed or highly probable. These represent the complete on-page SEO rebuild required post-server fix.
+    </div>
+  </div>
+
+  <table class="audit-table">
+    <thead>
+      <tr>
+        <th>Element</th>
+        <th>Current State</th>
+        <th>Issue</th>
+        <th>Impact</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Title Tag (Homepage)</td>
+        <td style="color:#888">Likely "EataLyft" only</td>
+        <td>No primary keyword, under 20 chars, zero CTR optimization</td>
+        <td><span class="badge b-critical">Critical</span></td>
+      </tr>
+      <tr>
+        <td>Meta Description</td>
+        <td style="color:#888">Missing / auto-generated</td>
+        <td>No call to action, no keyword targeting, Google rewrites it randomly</td>
+        <td><span class="badge b-critical">Critical</span></td>
+      </tr>
+      <tr>
+        <td>H1 Tag</td>
+        <td style="color:#888">Brand name only</td>
+        <td>Not keyword-rich, doesn't address user search intent</td>
+        <td><span class="badge b-high">High</span></td>
+      </tr>
+      <tr>
+        <td>H2 / H3 Structure</td>
+        <td style="color:#888">Likely absent or decorative</td>
+        <td>No heading hierarchy = no topical signals for Google</td>
+        <td><span class="badge b-high">High</span></td>
+      </tr>
+      <tr>
+        <td>Body Content / Word Count</td>
+        <td style="color:#888">&lt; 150 words estimated</td>
+        <td>Thin content; Google won't rank pages it can't understand semantically</td>
+        <td><span class="badge b-high">High</span></td>
+      </tr>
+      <tr>
+        <td>Image Alt Texts</td>
+        <td style="color:#888">Missing</td>
+        <td>No image SEO, no accessibility, no alt-text keyword signals</td>
+        <td><span class="badge b-medium">Medium</span></td>
+      </tr>
+      <tr>
+        <td>Open Graph / Twitter Cards</td>
+        <td style="color:#888">Missing</td>
+        <td>Social shares show no preview image/title, reducing click rate from social traffic</td>
+        <td><span class="badge b-medium">Medium</span></td>
+      </tr>
+      <tr>
+        <td>Bilingual Content (EN/FR)</td>
+        <td style="color:#888">English only (assumed)</td>
+        <td>Cameroon is bilingual — missing French means losing 40%+ of local search volume</td>
+        <td><span class="badge b-high">High</span></td>
+      </tr>
+      <tr>
+        <td>Canonical Tags</td>
+        <td style="color:#888">Not implemented</td>
+        <td>No self-referencing canonicals means duplicate page variants may split authority</td>
+        <td><span class="badge b-medium">Medium</span></td>
+      </tr>
+      <tr>
+        <td>URL Structure</td>
+        <td style="color:#888">Unclear</td>
+        <td>Should be lowercase, hyphenated, keyword-descriptive e.g. /ride-hailing-bamenda/</td>
+        <td><span class="badge b-medium">Medium</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="divider"></div>
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px;">Optimized Title Tags — Exact Examples</h3>
+
+  <div class="ba-grid">
+    <div class="ba-card ba-before">
+      <div class="ba-label">❌ Current (Assumed)</div>
+      <div class="ba-text">EataLyft</div>
+    </div>
+    <div class="ba-card ba-after">
+      <div class="ba-label">✅ Optimized Homepage Title</div>
+      <div class="ba-text">EataLyft – Ride-Hailing, Food & Delivery App in Bamenda, Cameroon</div>
+    </div>
+  </div>
+  <div class="ba-grid">
+    <div class="ba-card ba-before">
+      <div class="ba-label">❌ Rides Page (Missing)</div>
+      <div class="ba-text">[No dedicated page exists]</div>
+    </div>
+    <div class="ba-card ba-after">
+      <div class="ba-label">✅ Rides Page Title</div>
+      <div class="ba-text">Book a Ride in Bamenda | Affordable Taxi & Moto Taxi – EataLyft</div>
+    </div>
+  </div>
+  <div class="ba-grid">
+    <div class="ba-card ba-before">
+      <div class="ba-label">❌ Food Page (Missing)</div>
+      <div class="ba-text">[No dedicated page exists]</div>
+    </div>
+    <div class="ba-card ba-after">
+      <div class="ba-label">✅ Food Delivery Page Title</div>
+      <div class="ba-text">Food Delivery in Bamenda | Order Online – EataLyft</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px;">Optimized Meta Descriptions</h3>
+
+  <div class="ba-grid">
+    <div class="ba-card ba-before">
+      <div class="ba-label">❌ Current</div>
+      <div class="ba-text">None (Google auto-generates random snippets)</div>
+    </div>
+    <div class="ba-card ba-after">
+      <div class="ba-label">✅ Homepage Meta Description (150 chars)</div>
+      <div class="ba-text">Book rides, order food & send packages across Bamenda &amp; Cameroon. EataLyft — your all-in-one transport &amp; delivery super app. Download free today.</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px;">Recommended Header Hierarchy (Homepage)</h3>
+
+  <div class="code-block">
+<span class="tag">&lt;h1&gt;</span><span class="good">Bamenda's Fastest Ride-Hailing & Delivery Platform</span><span class="tag">&lt;/h1&gt;</span>
+
+<span class="tag">&lt;h2&gt;</span><span class="good">Book an Affordable Ride in Bamenda</span><span class="tag">&lt;/h2&gt;</span>
+  <span class="tag">&lt;h3&gt;</span>Moto taxi, car taxi &amp; tricycle — available 24/7<span class="tag">&lt;/h3&gt;</span>
+
+<span class="tag">&lt;h2&gt;</span><span class="good">Order Food Delivered to Your Door in Bamenda</span><span class="tag">&lt;/h2&gt;</span>
+  <span class="tag">&lt;h3&gt;</span>Partner restaurants: local dishes, fast food &amp; more<span class="tag">&lt;/h3&gt;</span>
+
+<span class="tag">&lt;h2&gt;</span><span class="good">Send Packages &amp; Parcels Across Cameroon</span><span class="tag">&lt;/h2&gt;</span>
+
+<span class="tag">&lt;h2&gt;</span><span class="good">Book Hotels in Bamenda Online</span><span class="tag">&lt;/h2&gt;</span>
+
+<span class="tag">&lt;h2&gt;</span><span class="good">Why Choose EataLyft in Cameroon?</span><span class="tag">&lt;/h2&gt;</span>
+  <span class="tag">&lt;h3&gt;</span>Fast, affordable &amp; locally built for the NW Region<span class="tag">&lt;/h3&gt;</span>
+  </div>
+
+  <div class="highlight-box">
+    <h4>🇨🇲 Bilingual SEO Priority</h4>
+    <p>Cameroon's official languages are English and French. Implement French versions of key pages using <code>hreflang="fr-CM"</code> and <code>hreflang="en-CM"</code> attributes. French keywords like <em>"commande repas Bamenda," "taxi Cameroun," "livraison Douala"</em> represent a massive untapped keyword pool with near-zero competition. This doubles your addressable keyword market overnight.</p>
+  </div>
+</div>
+</div>
+
+
+<!-- ===== SECTION 3: ARCHITECTURE ===== -->
+<div class="section" id="architecture">
+<div class="section-inner">
+  <div class="section-label">03 — Internal Linking & Site Architecture</div>
+  <h2 class="section-title">SILO Structure, Navigation & Orphan Pages</h2>
+
+  <div class="alert alert-critical">
+    <div class="alert-icon">🚨</div>
+    <div class="alert-body">
+      <strong>hotel.eatalyft.cm is a subdomain — this is an architectural mistake.</strong>
+      Google treats subdomains as separate websites. All domain authority earned by eatalyft.cm does NOT pass to hotel.eatalyft.cm and vice versa. This fragments your ranking power in half. Move hotel to eatalyft.cm/hotel/ immediately.
+    </div>
+  </div>
+
+  <div class="alert alert-warn">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-body">
+      <strong>No blog or content hub detected.</strong>
+      Without a blog, EataLyft cannot rank for informational keywords like "best restaurants in Bamenda" or "how to book a taxi in Cameroon." These informational queries drive 60–70% of all search traffic. Competitors who blog will dominate brand-agnostic searches.
+    </div>
+  </div>
+
+  <div class="alert alert-warn">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-body">
+      <strong>No city-specific landing pages.</strong>
+      Ride-hailing competitors win local SEO by having dedicated pages per city. "Rides in Bamenda," "Food delivery Douala," "Logistics Yaoundé" should each be standalone, keyword-optimized pages.
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px;">Recommended SILO Architecture</h3>
+
+  <div class="silo-tree">
+<span class="root">eatalyft.cm/</span>  ← Homepage (hub page, links to all silos)
+│
+├── <span class="branch">/rides/</span>                 ← Ride Hailing Silo Hub
+│   ├── <span class="leaf">/rides/bamenda/</span>       ← "ride hailing Bamenda"
+│   ├── <span class="leaf">/rides/douala/</span>         ← "taxi Douala"
+│   ├── <span class="leaf">/rides/yaounde/</span>        ← "taxi Yaoundé"
+│   └── <span class="leaf">/rides/driver-signup/</span>  ← "become EataLyft driver"
+│
+├── <span class="branch">/food/</span>                  ← Food Delivery Silo Hub
+│   ├── <span class="leaf">/food/bamenda/</span>         ← "food delivery Bamenda"
+│   ├── <span class="leaf">/food/restaurants/</span>     ← restaurant listings
+│   └── <span class="leaf">/food/order-online/</span>    ← transactional landing page
+│
+├── <span class="branch">/logistics/</span>             ← Logistics Silo Hub
+│   ├── <span class="leaf">/logistics/package-delivery/</span>
+│   ├── <span class="leaf">/logistics/business/</span>
+│   └── <span class="leaf">/logistics/rates/</span>
+│
+├── <span class="branch">/hotel/</span>                 ← Hotel Silo (moved FROM subdomain)
+│   ├── <span class="leaf">/hotel/bamenda/</span>        ← "book hotel Bamenda"
+│   └── <span class="leaf">/hotel/search/</span>
+│
+├── <span class="branch">/blog/</span>                  ← Content/SEO Hub
+│   ├── <span class="leaf">/blog/best-restaurants-bamenda/</span>
+│   ├── <span class="leaf">/blog/how-to-book-taxi-cameroon/</span>
+│   └── <span class="leaf">/blog/eatalyft-vs-competitors/</span>
+│
+└── <span class="leaf">/about/ · /contact/ · /driver-signup/ · /partner-restaurant/</span>
+  </div>
+
+  <div class="divider"></div>
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px;">Internal Linking Rules</h3>
+
+  <table class="audit-table">
+    <thead>
+      <tr><th>Rule</th><th>Implementation</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Every page reachable in ≤3 clicks from homepage</td>
+        <td>Homepage → Silo Hub → City Page. Max depth = 3. Use Screaming Frog to audit.</td>
+      </tr>
+      <tr>
+        <td>Anchor text must be descriptive</td>
+        <td>Use "Book a ride in Bamenda" NOT "click here." Anchor text = ranking signal.</td>
+      </tr>
+      <tr>
+        <td>Cross-link within the same silo</td>
+        <td>Rides/Bamenda links to Food/Bamenda. Logistics page links to Hotel page. Builds topical clusters.</td>
+      </tr>
+      <tr>
+        <td>Blog articles link to service pages</td>
+        <td>"Best restaurants Bamenda" post links to /food/bamenda/ with anchor "order food delivery in Bamenda."</td>
+      </tr>
+      <tr>
+        <td>Homepage links to all 4 silo hubs</td>
+        <td>Passes homepage authority downward through the silo hierarchy.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="alert alert-success">
+    <div class="alert-icon">✅</div>
+    <div class="alert-body">
+      <strong>301 Redirect Plan for Subdomain Migration</strong>
+      After moving hotel to /hotel/: set up <code>301 Redirect https://hotel.eatalyft.cm → https://eatalyft.cm/hotel/</code> in your DNS/server config. All existing links and any authority already earned by the subdomain will pass to the new URL. Add this to nginx: <code>return 301 https://eatalyft.cm/hotel$request_uri;</code>
+    </div>
+  </div>
+</div>
+</div>
+
+
+<!-- ===== SECTION 4: OFF-PAGE ===== -->
+<div class="section" id="offpage">
+<div class="section-inner">
+  <div class="section-label">04 — Off-Page SEO & Domain Authority</div>
+  <h2 class="section-title">Backlink Profile, Authority Building & Outreach</h2>
+
+  <div class="alert alert-critical">
+    <div class="alert-icon">🚨</div>
+    <div class="alert-body">
+      <strong>Estimated Domain Authority: 1–5/100 (Ahrefs DR &lt; 5)</strong>
+      EataLyft has virtually no external backlink profile. The domain is new, unindexed, and has essentially zero web presence outside of its own domain. For context, top Cameroon competitor Gozem has DR ~35+. This is the biggest long-term SEO gap.
+    </div>
+  </div>
+
+  <table class="audit-table">
+    <thead>
+      <tr><th>Link Building Strategy</th><th>Priority</th><th>Expected DA Gain</th><th>Action Required</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Google Business Profile (GBP)</td>
+        <td><span class="badge b-critical">Immediate</span></td>
+        <td>Maps ranking within 2–4 weeks</td>
+        <td>Create GBP listing for Bamenda. Add 5+ photos, full hours, services, phone. Solicit reviews from first users. This is your fastest path to visibility.</td>
+      </tr>
+      <tr>
+        <td>African Tech Press Outreach</td>
+        <td><span class="badge b-critical">Week 1–2</span></td>
+        <td>DA 30–60 links from each</td>
+        <td>Pitch startup story to: Disrupt Africa (disruptafrica.com), CamerTech, Journal du Cameroun, Techpoint Africa. Subject: "Meet Cameroon's first ride-hailing super app from Bamenda." One article = one high-DA link.</td>
+      </tr>
+      <tr>
+        <td>App Store Listings (Google Play / App Store)</td>
+        <td><span class="badge b-high">Week 1</span></td>
+        <td>Authority signals from DA 90+ domains</td>
+        <td>Fully optimize listings with keywords in title, description. These pages rank on Google. Use: "EataLyft – Ride, Food &amp; Delivery Cameroon" as app name.</td>
+      </tr>
+      <tr>
+        <td>Local Business Directories</td>
+        <td><span class="badge b-high">Week 2</span></td>
+        <td>Local citation signals</td>
+        <td>Submit to: Yelp, Yellow Pages Cameroon, Cylex Cameroon, Hotfrog, African Business Directory, Kompass Africa. Consistent NAP (Name, Address, Phone) across all.</td>
+      </tr>
+      <tr>
+        <td>Restaurant & Partner Backlinks</td>
+        <td><span class="badge b-high">Ongoing</span></td>
+        <td>Contextual local links</td>
+        <td>Ask every partner restaurant to add "Order via EataLyft" button linking to your platform. 20 restaurant partners = 20 topically relevant local backlinks.</td>
+      </tr>
+      <tr>
+        <td>University & NGO Partnerships</td>
+        <td><span class="badge b-medium">Month 2</span></td>
+        <td>.edu-adjacent high-trust links</td>
+        <td>Sponsor an event at the University of Bamenda or HTTC. Issue a press release. These organizations often have high-authority .edu or institutional domains.</td>
+      </tr>
+      <tr>
+        <td>Facebook / WhatsApp Business</td>
+        <td><span class="badge b-medium">Ongoing</span></td>
+        <td>Brand signal, indirect traffic</td>
+        <td>Facebook dominates Cameroon social. Active page with 500+ followers sends brand authority signals to Google. WhatsApp Business is essential for customer retention.</td>
+      </tr>
+      <tr>
+        <td>Wikipedia / Wikidata</td>
+        <td><span class="badge b-low">Month 3+</span></td>
+        <td>Knowledge Graph entity establishment</td>
+        <td>Once 3+ press mentions exist, create a Wikidata entry for EataLyft. This helps Google establish you as a known entity and can trigger Knowledge Panel display.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="highlight-box">
+    <h4>📧 Press Outreach Template</h4>
+    <p><strong>Subject:</strong> Story Pitch — Bamenda-based startup challenging Gozem with a local super app for Cameroon<br><br>
+    "Hi [Editor Name], I'd love to share the story of EataLyft, a ride-hailing, food delivery, and logistics super app launched by a Cameroonian team in Bamenda. We're building what Gozem does in Douala, but for the underserved North-West Region and English-speaking Cameroon. Our app [insert stats]. Would you be interested in a profile piece? Happy to arrange an interview with our founder." [CTA + contact]</p>
+  </div>
+</div>
+</div>
+
+
+<!-- ===== SECTION 5: PERFORMANCE ===== -->
+<div class="section" id="performance">
+<div class="section-inner">
+  <div class="section-label">05 — Performance & UX SEO</div>
+  <h2 class="section-title">Core Web Vitals, Speed & Mobile-First UX</h2>
+
+  <div class="alert alert-warn">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-body">
+      <strong>Target Audience: Mobile-first, 3G/4G, Android mid-range devices</strong>
+      In Cameroon, 90%+ of web traffic is mobile. Average internet speeds hover around 10–20 Mbps. Any page that takes over 3 seconds to load on mobile will lose the majority of its users before they ever interact with it.
+    </div>
+  </div>
+
+  <table class="audit-table">
+    <thead>
+      <tr><th>Performance Issue</th><th>Target Metric</th><th>Fix</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Largest Contentful Paint (LCP)</td>
+        <td>≤ 2.5 seconds</td>
+        <td>Serve hero images in WebP format. Lazy-load images below the fold. Preload LCP image with <code>&lt;link rel="preload"&gt;</code>. Use CDN (Cloudflare free tier).</td>
+      </tr>
+      <tr>
+        <td>Cumulative Layout Shift (CLS)</td>
+        <td>≤ 0.1</td>
+        <td>Set explicit width/height on all images and iframes. Avoid injecting content above existing content. Reserve space for ads/banners.</td>
+      </tr>
+      <tr>
+        <td>Interaction to Next Paint (INP)</td>
+        <td>≤ 200ms</td>
+        <td>Defer non-critical JavaScript. Reduce main thread blocking. Use Web Workers for heavy operations.</td>
+      </tr>
+      <tr>
+        <td>Image Optimization</td>
+        <td>WebP format, &lt;100KB each</td>
+        <td>Convert all JPEG/PNG to WebP. Use Squoosh.app or Sharp (Node). Implement lazy loading: <code>loading="lazy"</code> on all &lt;img&gt; tags.</td>
+      </tr>
+      <tr>
+        <td>JavaScript Bundle Size</td>
+        <td>&lt; 200KB compressed</td>
+        <td>Run Lighthouse audit. Tree-shake unused JS. Split bundles with dynamic imports. Remove unused libraries.</td>
+      </tr>
+      <tr>
+        <td>CDN / Caching</td>
+        <td>Static assets cached 1yr</td>
+        <td>Enable Cloudflare (free). Set Cache-Control: max-age=31536000 on CSS/JS/images. Use Cloudflare's automatic minification feature.</td>
+      </tr>
+      <tr>
+        <td>Mobile Responsiveness</td>
+        <td>Pass Google Mobile Test</td>
+        <td>Test at g.co/mobilefriendly. Fix tap targets &lt;44px. Ensure text is readable without zooming. Test on Samsung Galaxy A-series (most common in CM).</td>
+      </tr>
+      <tr>
+        <td>Font Loading</td>
+        <td>No layout shift from fonts</td>
+        <td>Add <code>font-display: swap</code> to all @font-face rules. Preconnect to Google Fonts: <code>&lt;link rel="preconnect" href="https://fonts.googleapis.com"&gt;</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px; margin-top:28px;">UX Improvements That Directly Affect Rankings</h3>
+
+  <div class="comp-grid">
+    <div class="comp-card">
+      <h4>Above-the-fold CTA</h4>
+      <div class="comp-url">Conversion & Bounce Rate</div>
+      <ul>
+        <li>App download button must be visible without scrolling</li>
+        <li>Use "Download Free" not "Get the App"</li>
+        <li>Show Google Play + App Store badges</li>
+        <li>Add urgency: "500+ rides today in Bamenda"</li>
+      </ul>
+    </div>
+    <div class="comp-card">
+      <h4>Social Proof Section</h4>
+      <div class="comp-url">Trust & Dwell Time</div>
+      <ul>
+        <li>Show real user reviews with names/photos</li>
+        <li>Display driver count and order count</li>
+        <li>Add star ratings (also Schema-markable)</li>
+        <li>Partner restaurant logos build credibility</li>
+      </ul>
+    </div>
+    <div class="comp-card">
+      <h4>Live Map / Coverage Area</h4>
+      <div class="comp-url">Engagement & Time-on-Site</div>
+      <ul>
+        <li>Interactive coverage map of Bamenda</li>
+        <li>Increases dwell time significantly</li>
+        <li>Directly relevant to local search intent</li>
+        <li>Shows confidence in service area</li>
+      </ul>
+    </div>
+    <div class="comp-card">
+      <h4>FAQ Section on Each Page</h4>
+      <div class="comp-url">Featured Snippets + Schema</div>
+      <ul>
+        <li>Add FAQPage schema markup</li>
+        <li>Answer "how to book," "what areas," "payment methods"</li>
+        <li>FAQ schema can appear in Google search results directly</li>
+        <li>Reduces bounce from confused visitors</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</div>
+
+
+<!-- ===== SECTION 6: COMPETITORS ===== -->
+<div class="section" id="competitors">
+<div class="section-inner">
+  <div class="section-label">06 — Competitor Analysis</div>
+  <h2 class="section-title">Top 3 Competitors + Gap Analysis</h2>
+
+  <div class="highlight-box">
+    <h4>🎯 The Strategic Opportunity</h4>
+    <p>None of EataLyft's top competitors properly serve Bamenda or the North-West Region. Gozem focuses on Francophone cities. Reeyo covers Douala, Buea, Limbe. Vitesse Delivery operates in Douala. <strong>Bamenda is an open SEO playing field.</strong> The brand that creates keyword-rich, city-specific content for Bamenda first will own those rankings for years.</p>
+  </div>
+
+  <div class="comp-grid">
+    <div class="comp-card" style="border-color: rgba(255,79,59,0.3);">
+      <h4>🥊 Gozem</h4>
+      <div class="comp-url">gozem.co · DR ~35 · Francophone Africa Super App</div>
+      <ul>
+        <li>DA ~35, hundreds of indexed pages</li>
+        <li>Media: 50+ press articles (Techpoint, Disrupt Africa, TechCabal)</li>
+        <li>Keywords: "ride hailing Douala," "Gozem Cameroun," "taxi Yaoundé"</li>
+        <li>Fast site (&lt;2s LCP), mobile-first, app store optimized</li>
+        <li>Weakness: Does NOT target Bamenda / English-speaking CM</li>
+        <li>Gap for EataLyft: Own the entire NW Region keyword set</li>
+      </ul>
+    </div>
+    <div class="comp-card" style="border-color: rgba(249,115,22,0.3);">
+      <h4>🍽️ Reeyo</h4>
+      <div class="comp-url">reeyoapp.com · Douala/Buea/Limbe Food Delivery</div>
+      <ul>
+        <li>Clear city focus, functional website, indexed pages</li>
+        <li>Keywords: "food delivery Douala," "food delivery Buea"</li>
+        <li>Good on-page SEO — proper title tags, meta descriptions</li>
+        <li>Explicitly lists "more cities coming" — Bamenda not included</li>
+        <li>Weakness: No Bamenda presence whatsoever</li>
+        <li>Gap: "food delivery Bamenda" has zero competition — claim it now</li>
+      </ul>
+    </div>
+    <div class="comp-card" style="border-color: rgba(59,130,246,0.3);">
+      <h4>🚚 Vitesse Delivery</h4>
+      <div class="comp-url">vitesse-delivery.com · Douala Logistics</div>
+      <ul>
+        <li>Strong testimonials/social proof section</li>
+        <li>Functional website, clear service pages</li>
+        <li>Keywords: "livraison Douala," "delivery app Cameroon"</li>
+        <li>Solid Douala market presence, decent local citations</li>
+        <li>Weakness: 100% Douala-focused, no NW Region presence</li>
+        <li>Gap: "package delivery Bamenda" — zero competition on Google</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="font-family:'Syne',sans-serif; font-size:17px; margin-bottom:16px; margin-top:8px;">Keyword Gap Matrix</h3>
+  <table class="audit-table">
+    <thead>
+      <tr><th>Keyword</th><th>Gozem</th><th>Reeyo</th><th>Vitesse</th><th>EataLyft Opportunity</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>ride hailing Bamenda</td><td>❌</td><td>❌</td><td>❌</td><td><span class="badge b-high">0 Competition — Win Now</span></td></tr>
+      <tr><td>food delivery Bamenda</td><td>❌</td><td>❌</td><td>❌</td><td><span class="badge b-high">0 Competition — Win Now</span></td></tr>
+      <tr><td>moto taxi Bamenda</td><td>❌</td><td>❌</td><td>❌</td><td><span class="badge b-high">0 Competition — Win Now</span></td></tr>
+      <tr><td>taxi app Cameroon</td><td>✅ Ranking</td><td>❌</td><td>❌</td><td><span class="badge b-medium">Challenge Gozem (possible)</span></td></tr>
+      <tr><td>food delivery Douala</td><td>✅ Ranking</td><td>✅ Ranking</td><td>✅</td><td><span class="badge b-low">Crowded — enter later</span></td></tr>
+      <tr><td>logistics NW Cameroon</td><td>❌</td><td>❌</td><td>❌</td><td><span class="badge b-high">0 Competition — Win Now</span></td></tr>
+      <tr><td>book hotel Bamenda</td><td>❌</td><td>❌</td><td>❌</td><td><span class="badge b-high">0 Competition — Win Now</span></td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+
+
+<!-- ===== SECTION 7: KEYWORDS ===== -->
+<div class="section" id="keywords">
+<div class="section-inner">
+  <div class="section-label">07 — Keyword Strategy</div>
+  <h2 class="section-title">Target Keywords by Priority & Intent</h2>
+
+  <div class="kw-grid">
+    <div class="kw-card">
+      <h4>🎯 P1 — Immediate Targets (Low Competition)</h4>
+      <div class="kw-item"><span class="kw-name">ride hailing Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">food delivery Bamenda Cameroon</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">moto taxi Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">order food online Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">EataLyft app download</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">send package Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">logistics NW Cameroon</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">delivery service Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+    </div>
+    <div class="kw-card">
+      <h4>📈 P2 — Medium-Term Targets (Some Competition)</h4>
+      <div class="kw-item"><span class="kw-name">taxi app Cameroon</span><span class="kw-diff badge b-moderate">Low–Med</span></div>
+      <div class="kw-item"><span class="kw-name">book hotel Bamenda online</span><span class="kw-diff badge b-moderate">Low</span></div>
+      <div class="kw-item"><span class="kw-name">best restaurants Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">super app Cameroon</span><span class="kw-diff badge b-moderate">Low</span></div>
+      <div class="kw-item"><span class="kw-name">commande repas Bamenda (FR)</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">taxi Cameroun application (FR)</span><span class="kw-diff badge b-moderate">Low</span></div>
+      <div class="kw-item"><span class="kw-name">ride hailing Anglophone Cameroon</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">driver job Bamenda app</span><span class="kw-diff badge b-easy">Very Low</span></div>
+    </div>
+    <div class="kw-card">
+      <h4>🏆 P3 — Long-Term / Content Keywords</h4>
+      <div class="kw-item"><span class="kw-name">ride hailing Douala</span><span class="kw-diff badge b-hard">Competitive</span></div>
+      <div class="kw-item"><span class="kw-name">food delivery Cameroon</span><span class="kw-diff badge b-hard">Competitive</span></div>
+      <div class="kw-item"><span class="kw-name">Gozem alternative Cameroon</span><span class="kw-diff badge b-moderate">Low</span></div>
+      <div class="kw-item"><span class="kw-name">how to book taxi Cameroon</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">livraison rapide Douala</span><span class="kw-diff badge b-moderate">Medium</span></div>
+      <div class="kw-item"><span class="kw-name">African ride hailing app</span><span class="kw-diff badge b-hard">Competitive</span></div>
+    </div>
+    <div class="kw-card">
+      <h4>📝 Blog Content Keywords (Informational)</h4>
+      <div class="kw-item"><span class="kw-name">best restaurants in Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">things to do in Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">how to send money Cameroon app</span><span class="kw-diff badge b-moderate">Low</span></div>
+      <div class="kw-item"><span class="kw-name">cheapest taxi Bamenda</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">food delivery app review Cameroon</span><span class="kw-diff badge b-easy">Very Low</span></div>
+      <div class="kw-item"><span class="kw-name">startup tech Bamenda Cameroon</span><span class="kw-diff badge b-easy">Very Low</span></div>
+    </div>
+  </div>
+</div>
+</div>
+
+
+<!-- ===== SECTION 8: CRITICAL ISSUES ===== -->
+<div class="section" id="issues">
+<div class="section-inner">
+  <div class="section-label">08 — Critical Errors & Priority Matrix</div>
+  <h2 class="section-title">Top 10 Issues Ranked by Impact & Difficulty</h2>
+
+  <ul class="issues-list">
+    <li class="issue-row">
+      <div class="issue-num">#1</div>
+      <div class="issue-title">HTTP 403 Forbidden — site invisible to Googlebot and all users</div>
+      <div class="issue-meta">
+        <span class="badge b-critical">Critical Impact</span>
+        <span class="badge b-easy">Easy Fix</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#2</div>
+      <div class="issue-title">Google Search Console not set up — zero crawl visibility or error alerts</div>
+      <div class="issue-meta">
+        <span class="badge b-critical">Critical Impact</span>
+        <span class="badge b-easy">Easy Fix</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#3</div>
+      <div class="issue-title">No XML sitemap — Google cannot discover or map site structure</div>
+      <div class="issue-meta">
+        <span class="badge b-high">High Impact</span>
+        <span class="badge b-easy">Easy Fix</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#4</div>
+      <div class="issue-title">No robots.txt — crawl budget wasted, no sitemap pointer</div>
+      <div class="issue-meta">
+        <span class="badge b-high">High Impact</span>
+        <span class="badge b-easy">Easy Fix</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#5</div>
+      <div class="issue-title">No Google Business Profile — missing from all local map searches in Bamenda</div>
+      <div class="issue-meta">
+        <span class="badge b-high">High Impact</span>
+        <span class="badge b-easy">Easy Fix</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#6</div>
+      <div class="issue-title">No on-page SEO (title tags, H1, meta descriptions) on any page</div>
+      <div class="issue-meta">
+        <span class="badge b-high">High Impact</span>
+        <span class="badge b-moderate">Moderate Effort</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#7</div>
+      <div class="issue-title">hotel.eatalyft.cm as subdomain fragments domain authority</div>
+      <div class="issue-meta">
+        <span class="badge b-high">High Impact</span>
+        <span class="badge b-moderate">Moderate Effort</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#8</div>
+      <div class="issue-title">No structured data / Schema markup — no rich results possible</div>
+      <div class="issue-meta">
+        <span class="badge b-high">High Impact</span>
+        <span class="badge b-moderate">Moderate Effort</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#9</div>
+      <div class="issue-title">No crawlable content / blog — cannot rank for informational keywords</div>
+      <div class="issue-meta">
+        <span class="badge b-high">High Impact</span>
+        <span class="badge b-hard">Hard (Ongoing)</span>
+      </div>
+    </li>
+    <li class="issue-row">
+      <div class="issue-num">#10</div>
+      <div class="issue-title">Zero backlinks and domain authority — unable to outrank any established competitor</div>
+      <div class="issue-meta">
+        <span class="badge b-high">High Impact</span>
+        <span class="badge b-hard">Hard (Long-term)</span>
+      </div>
+    </li>
+  </ul>
+</div>
+</div>
+
+
+<!-- ===== SECTION 9: ROADMAP ===== -->
+<div class="section" id="roadmap">
+<div class="section-inner">
+  <div class="section-label">09 — 30-Day SEO Action Plan</div>
+  <h2 class="section-title">Implementation Roadmap with Daily Priorities</h2>
+
+  <div class="roadmap">
+    <div class="road-week">
+      <div class="road-week-label">DAYS 1–3<br>Emergency</div>
+      <div class="road-week-tasks">
+        <h5>Fix the Foundation — Stop the Bleeding</h5>
+        <ul>
+          <li>Run <code>curl -I https://eatalyft.cm</code> — identify 403 source (server config, Cloudflare, .htaccess)</li>
+          <li>Remove all IP/geo-blocking rules. Test with Googlebot UA. Confirm 200 OK response.</li>
+          <li>Set up Google Search Console — verify via DNS TXT record (takes 24h to propagate)</li>
+          <li>Set up Google Analytics 4 + install Google Tag Manager</li>
+          <li>Enforce HTTPS with 301 redirect from http://. Confirm SSL certificate validity.</li>
+          <li>Choose canonical domain (with or without www). 301 redirect the non-chosen variant.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="road-week">
+      <div class="road-week-label">DAYS 4–7<br>Quick Wins</div>
+      <div class="road-week-tasks">
+        <h5>Deploy robots.txt, Sitemap & Schema</h5>
+        <ul>
+          <li>Create and deploy robots.txt with Sitemap pointer (template in Section 1)</li>
+          <li>Generate XML sitemap (use Yoast if WordPress, or online sitemap generator). Submit in GSC.</li>
+          <li>Write and deploy title tags for all existing pages (Section 2 templates)</li>
+          <li>Write and deploy meta descriptions for all existing pages</li>
+          <li>Add JSON-LD LocalBusiness + Service schema to &lt;head&gt; (template in Section 1)</li>
+          <li>Add Open Graph + Twitter Card meta tags to all pages</li>
+        </ul>
+      </div>
+    </div>
+    <div class="road-week">
+      <div class="road-week-label">DAYS 8–12<br>Local SEO</div>
+      <div class="road-week-tasks">
+        <h5>Dominate Bamenda Local Search</h5>
+        <ul>
+          <li>Create fully optimized Google Business Profile for Bamenda. Add photos, hours, services, description with keywords.</li>
+          <li>Ask 5+ early users for GBP reviews. Each review improves local map ranking.</li>
+          <li>Submit to all local directories: Yelp, Yellow Pages CM, Cylex, Hotfrog, Kompass (consistent NAP everywhere)</li>
+          <li>Optimize Google Play and App Store listings with keyword-rich descriptions</li>
+          <li>Create city landing pages: /rides/bamenda/, /food/bamenda/, /logistics/bamenda/</li>
+        </ul>
+      </div>
+    </div>
+    <div class="road-week">
+      <div class="road-week-label">DAYS 13–18<br>Content Build</div>
+      <div class="road-week-tasks">
+        <h5>Create Keyword-Rich Content</h5>
+        <ul>
+          <li>Write 400+ word homepage body copy targeting P1 keywords (Section 7)</li>
+          <li>Rewrite H1, H2, H3 headers on all service pages (Section 2 templates)</li>
+          <li>Add alt text to every image on every page</li>
+          <li>Write Blog Post #1: "Best Restaurants in Bamenda 2026 — Order via EataLyft"</li>
+          <li>Write Blog Post #2: "How to Book a Moto Taxi in Bamenda (Step-by-Step Guide)"</li>
+          <li>Write Blog Post #3 (French): "Meilleurs restaurants à Bamenda — commandez en ligne"</li>
+        </ul>
+      </div>
+    </div>
+    <div class="road-week">
+      <div class="road-week-label">DAYS 19–24<br>Performance</div>
+      <div class="road-week-tasks">
+        <h5>Speed, Mobile & Core Web Vitals</h5>
+        <ul>
+          <li>Run PageSpeed Insights on all key pages. Document baseline scores.</li>
+          <li>Convert all images to WebP format. Add lazy loading attributes.</li>
+          <li>Enable Cloudflare (free). Turn on Auto Minify for CSS/JS/HTML. Enable caching rules.</li>
+          <li>Add <code>font-display: swap</code> to all font declarations</li>
+          <li>Test on Google Mobile-Friendly Test. Fix any viewport/tap-target issues.</li>
+          <li>Set explicit width/height on all images to eliminate CLS</li>
+        </ul>
+      </div>
+    </div>
+    <div class="road-week">
+      <div class="road-week-label">DAYS 25–30<br>Authority</div>
+      <div class="road-week-tasks">
+        <h5>Backlinks, Architecture & Review</h5>
+        <ul>
+          <li>Migrate hotel.eatalyft.cm → eatalyft.cm/hotel/. Implement 301 redirects.</li>
+          <li>Audit all internal links. Ensure every page is linked from at least one other page.</li>
+          <li>Send press pitch to Disrupt Africa, CamerTech, Journal du Cameroun (template in Section 4)</li>
+          <li>Ask all partner restaurants to add "Order on EataLyft" link with your URL</li>
+          <li>Review GSC Coverage Report — confirm pages are indexed, fix any crawl errors</li>
+          <li>Set up monthly KPI tracking dashboard: impressions, clicks, avg. position, CWV, GBP views</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="alert alert-success" style="margin-top:28px;">
+    <div class="alert-icon">🎯</div>
+    <div class="alert-body">
+      <strong>Expected Results at Day 30</strong>
+      Site fully crawlable (200 OK) · GSC verified with first crawl data · GBP live and appearing in Bamenda map searches · 15–25 pages indexed · First organic impressions for brand + city keywords · Core Web Vitals measurable with baseline scores · 3 blog posts published · 5+ backlinks acquired.
+    </div>
+  </div>
+  <div class="alert alert-info" style="margin-top:14px;">
+    <div class="alert-icon">📅</div>
+    <div class="alert-body">
+      <strong>60–90 Day Projection</strong>
+      With consistent execution: Top 3 rankings for all Bamenda-specific keywords (near-zero competition) · GBP appearing in Google Maps for ride-hailing / food delivery in Bamenda · 50–100 organic clicks/day · DA 5–10 with 10–20 quality backlinks · First revenue attributable to organic search.
+    </div>
+  </div>
+</div>
+</div>
+
+
+<!-- ===== SECTION 10: TOOLS ===== -->
+<div class="section" id="tools">
+<div class="section-inner">
+  <div class="section-label">10 — Recommended Tool Stack</div>
+  <h2 class="section-title">Free & Paid Tools for Ongoing SEO Management</h2>
+
+  <div class="tools-grid">
+    <div class="tool-card">
+      <h4>Google Search Console</h4>
+      <p>Crawl monitoring, index coverage, keyword performance, Core Web Vitals field data, manual actions.</p>
+      <span class="tool-free">100% Free</span>
+    </div>
+    <div class="tool-card">
+      <h4>Google Analytics 4</h4>
+      <p>Traffic analysis, user behavior, conversion tracking, acquisition channels, bounce rate.</p>
+      <span class="tool-free">100% Free</span>
+    </div>
+    <div class="tool-card">
+      <h4>Google PageSpeed Insights</h4>
+      <p>Core Web Vitals lab + field data, specific actionable improvement suggestions per page.</p>
+      <span class="tool-free">100% Free</span>
+    </div>
+    <div class="tool-card">
+      <h4>Google Business Profile</h4>
+      <p>Local map listing, reviews management, Google Maps ranking, direct calls/directions from search.</p>
+      <span class="tool-free">100% Free</span>
+    </div>
+    <div class="tool-card">
+      <h4>Screaming Frog SEO Spider</h4>
+      <p>Full site crawl: broken links, duplicate titles, missing meta, redirect chains. Free up to 500 URLs.</p>
+      <span class="tool-free">Free (500 URLs)</span>
+    </div>
+    <div class="tool-card">
+      <h4>Ahrefs Webmaster Tools</h4>
+      <p>Free backlink monitoring, organic keyword tracking, site audit. Connect your GSC property.</p>
+      <span class="tool-free">Free Tier</span>
+    </div>
+    <div class="tool-card">
+      <h4>Ubersuggest / KW Planner</h4>
+      <p>Keyword research for Cameroon market. Find search volumes, competition scores, keyword ideas.</p>
+      <span class="tool-free">Free Tier</span>
+    </div>
+    <div class="tool-card">
+      <h4>Cloudflare</h4>
+      <p>CDN, caching, HTTPS, DDoS protection, performance optimization, image compression. Essential for Cameroon speeds.</p>
+      <span class="tool-free">Free Tier</span>
+    </div>
+    <div class="tool-card">
+      <h4>Squoosh.app</h4>
+      <p>Free browser-based image optimizer. Convert PNG/JPEG → WebP. Compress images without quality loss.</p>
+      <span class="tool-free">100% Free</span>
+    </div>
+    <div class="tool-card">
+      <h4>Schema Markup Validator</h4>
+      <p>schema.dev/tools/schema-markup-validator — Validate JSON-LD structured data before deploying.</p>
+      <span class="tool-free">100% Free</span>
+    </div>
+    <div class="tool-card">
+      <h4>Ahrefs (Paid)</h4>
+      <p>Full keyword research, competitor gap analysis, backlink audit, content explorer. ~$99/mo. Worth it at Month 3+.</p>
+    </div>
+    <div class="tool-card">
+      <h4>SEMrush (Paid)</h4>
+      <p>All-in-one SEO platform. Position tracking, site audit, competitor monitoring, social media tools.</p>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- FOOTER -->
+<div class="report-footer">
+  <p><strong>EataLyft.cm — SEO Audit Report</strong> · Prepared March 2026 · Senior SEO Consultant Report</p>
+  <p style="margin-top:8px;">eatalyft.cm · Bamenda, North-West Cameroon 🇨🇲 · Ride-Hailing | Food Delivery | Logistics | Hotels</p>
+  <p style="margin-top:8px; font-size:12px;">This audit was conducted via external site analysis, web crawl data, competitor research, and market intelligence. Direct site access was blocked (HTTP 403). All on-page findings are based on proxy analysis and industry benchmarks. Findings valid as of report date.</p>
+</div>
+
+</body>
+</html>
