@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EATALYFT | Discover Urban Flavors</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "tertiary-fixed": "#d6e3ff",
+              "primary-fixed": "#ffdad5",
+              "on-surface-variant": "#a1a1aa",
+              "background": "#121212",
+              "surface-container": "#1e1e1e",
+              "on-tertiary-fixed": "#001b3e",
+              "on-surface": "#ffffff",
+              "inverse-primary": "#f20d0d",
+              "tertiary-fixed-dim": "#aac7ff",
+              "secondary-fixed-dim": "#b5ccba",
+              "surface-container-highest": "#333333",
+              "on-secondary": "#ffffff",
+              "surface-dim": "#121212",
+              "on-primary-fixed": "#410000",
+              "outline-variant": "rgba(255, 255, 255, 0.1)",
+              "outline": "rgba(255, 255, 255, 0.05)",
+              "on-secondary-fixed": "#00210e",
+              "inverse-surface": "#f8f5f5",
+              "surface": "#121212",
+              "on-error-container": "#ffdad6",
+              "on-tertiary-fixed-variant": "#00458d",
+              "tertiary": "#1e1e1e",
+              "secondary-container": "rgba(34, 197, 94, 0.1)",
+              "primary-fixed-dim": "#ffb4a9",
+              "surface-container-low": "#181818",
+              "on-primary-container": "#ffffff",
+              "on-background": "#ffffff",
+              "inverse-on-surface": "#121212",
+              "surface-container-high": "#282828",
+              "tertiary-container": "rgba(255, 255, 255, 0.05)",
+              "on-tertiary": "#ffffff",
+              "secondary": "#22c55e",
+              "on-secondary-fixed-variant": "#00522c",
+              "surface-tint": "#f20d0d",
+              "primary": "#f20d0d",
+              "on-secondary-container": "#4ade80",
+              "surface-bright": "#1e1e1e",
+              "primary-container": "#f20d0d",
+              "surface-container-lowest": "#0a0a0a",
+              "secondary-fixed": "#d1e8d5",
+              "surface-variant": "#1e1e1e",
+              "on-tertiary-container": "#ffffff",
+              "error-container": "#410002",
+              "on-primary": "#ffffff",
+              "on-error": "#ffffff",
+              "on-primary-fixed-variant": "#930002",
+              "error": "#f20d0d"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Space Grotesk"],
+              "label": ["Space Grotesk"]
+            },
+            borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Space Grotesk', sans-serif; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full border-b border-white/5 bg-[#121212]/85 backdrop-blur-md flex justify-between items-center px-6 h-16 z-50 shadow-[0_0_15px_rgba(242,13,13,0.1)]">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#f20d0d] active:scale-95 duration-200">near_me</span>
+<span class="text-xl font-bold tracking-tighter text-[#f20d0d] uppercase font-['Space_Grotesk']">EATALYFT</span>
+</div>
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-zinc-400 hover:text-white transition-colors active:scale-95 duration-200">search</span>
+<div class="w-8 h-8 rounded-full border border-white/10 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="close-up portrait of a stylish young man with urban background in low light" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAOZ3VeZDXHkyJztHd2KRV_OZ-eFYEQJJiuV4plkjclAp8Qvz7Ku8APaQq1UjJEDbJgsVtsd90bGNuy9umii9hFgUVw1aP5Q6UGKgUrjFPJnZunBrxSFr6sL24wDqQFAibdb0Qu1TXrqILuFJvMpqI_jh3EgZ9JVkbvQyZhw8JGnw5LfSzJvYqVc2MbCkySQEIaO9Sp4pOo5eWGEMj4W3rJja3RiAznVk3kfj9oM-h_ZrMf-I4J7YmJ5R0Fs7lAA_3uymDGVtE8MQ"/>
+</div>
+</div>
+</header>
+<main class="pt-20 pb-24 px-4 max-w-5xl mx-auto">
+<!-- Search & Hero Search Interaction -->
+<div class="relative mb-8">
+<div class="bg-surface-container-low border border-outline p-4 rounded-xl flex items-center gap-3">
+<span class="material-symbols-outlined text-on-surface-variant">search</span>
+<input class="bg-transparent border-none outline-none w-full text-on-surface font-body placeholder:text-on-surface-variant/50 focus:ring-0" placeholder="Craving something fast?" type="text"/>
+<div class="bg-primary p-2 rounded-lg shadow-[0_0_10px_rgba(242,13,13,0.3)]">
+<span class="material-symbols-outlined text-white text-sm">tune</span>
+</div>
+</div>
+</div>
+<!-- Category Chips -->
+<div class="flex gap-3 overflow-x-auto no-scrollbar mb-8 pb-2">
+<button class="flex-shrink-0 bg-primary text-white px-5 py-2 rounded-full font-label text-[10px] uppercase tracking-widest font-bold shadow-[0_0_15px_rgba(242,13,13,0.4)]">All</button>
+<button class="flex-shrink-0 bg-surface-container-high border border-outline text-on-surface-variant px-5 py-2 rounded-full font-label text-[10px] uppercase tracking-widest font-medium hover:text-white transition-colors">Burger</button>
+<button class="flex-shrink-0 bg-surface-container-high border border-outline text-on-surface-variant px-5 py-2 rounded-full font-label text-[10px] uppercase tracking-widest font-medium hover:text-white transition-colors">Pizza</button>
+<button class="flex-shrink-0 bg-surface-container-high border border-outline text-on-surface-variant px-5 py-2 rounded-full font-label text-[10px] uppercase tracking-widest font-medium hover:text-white transition-colors">Sushi</button>
+<button class="flex-shrink-0 bg-surface-container-high border border-outline text-on-surface-variant px-5 py-2 rounded-full font-label text-[10px] uppercase tracking-widest font-medium hover:text-white transition-colors">Vegan</button>
+<button class="flex-shrink-0 bg-surface-container-high border border-outline text-on-surface-variant px-5 py-2 rounded-full font-label text-[10px] uppercase tracking-widest font-medium hover:text-white transition-colors">Ramen</button>
+</div>
+<!-- Trending Now - Horizontal Scroll -->
+<section class="mb-10">
+<div class="flex justify-between items-end mb-4 px-1">
+<h2 class="text-lg font-bold font-headline tracking-tight uppercase border-l-4 border-primary pl-3">Trending Now</h2>
+<span class="text-[10px] font-label uppercase tracking-widest text-primary font-bold">See All</span>
+</div>
+<div class="flex gap-4 overflow-x-auto no-scrollbar pb-4 -mx-1 px-1">
+<!-- Trending Card 1 -->
+<div class="relative flex-shrink-0 w-72 h-44 rounded-xl overflow-hidden group">
+<img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" data-alt="glamorous close-up of a premium beef burger with melting cheese and vibrant fresh vegetables on dark background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA6iB1O9TKRQziMtqqqHnPZ8pr-VcdqcbaQQYWT5qAQq2g_S-lMj-v08UgOavWfoB-5XmLcVkz1y-GroHWlrA55mmsLaokagShN8edqoEZypNahE7ZX_f2n1JGHWuKds7p_l4KjqTUIJIXTLovxEU1Frgs2wnPRwTzjICw5YfQb0RzawmvYrgqUoZRiCwxDnl_8o82AyIJhZddWgq9dwFVKRcqkWUVCE_7bd45EuH-a07jGKVzOW2e2vUg_i3fIXa-xVhEoCNECHQ"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-80"></div>
+<div class="absolute bottom-4 left-4">
+<p class="text-[10px] font-label uppercase text-primary font-bold tracking-[0.2em] mb-1">Night Market</p>
+<h3 class="text-white font-bold text-lg leading-tight">Cyber Buns</h3>
+<p class="text-white/60 text-[10px] font-body">₣ 12.50 • 15-20 min</p>
+</div>
+<div class="absolute top-3 right-3 bg-secondary/20 backdrop-blur-md border border-secondary/30 text-secondary text-[10px] px-2 py-1 rounded font-bold uppercase tracking-tighter">
+                        Live Offer
+                    </div>
+</div>
+<!-- Trending Card 2 -->
+<div class="relative flex-shrink-0 w-72 h-44 rounded-xl overflow-hidden group">
+<img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" data-alt="rustic italian pizza with bubbling mozzarella and fresh basil leaves on a dark stone surface" src="https://lh3.googleusercontent.com/aida-public/AB6AXuATaq5JGp756UGIFkftKNyyuR8hxsrUodEd0bEUifDcl67urlEPkcIYzliFfY334zTOwFGvciLS3n8i994wNevfzAeCdJ_mAF8PpKTbE6L4a_jiCbxGeLXBluARws2ttF_Ng1KtyQXGh3nRR87SsHFUE0mc12VIO6w2ODF9HqTaU5NX0GYj1aIOikJ4LDABiasi-doTXP88Lh3IdUBf7mKs88ZkhWxKDAn1rg5hLB6Pu0yzNesVNZA441_KD5JAJ95tKEsAya3fHA"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-80"></div>
+<div class="absolute bottom-4 left-4">
+<p class="text-[10px] font-label uppercase text-primary font-bold tracking-[0.2em] mb-1">Neon Crust</p>
+<h3 class="text-white font-bold text-lg leading-tight">Inferno Margherita</h3>
+<p class="text-white/60 text-[10px] font-body">₣ 18.00 • 25-30 min</p>
+</div>
+</div>
+<!-- Trending Card 3 -->
+<div class="relative flex-shrink-0 w-72 h-44 rounded-xl overflow-hidden group">
+<img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" data-alt="exquisite sushi platter with vibrant salmon and tuna nigiri arranged artfully on a dark platter" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDPXFf0MHPTK1JjJT_xff-Jj59oLlplzkM-1rWuGyYp8FiIeQowZV5OnyTeaT7wjJ6f03SD2vJOGDR3I_-kuEuMPuF8RzydfnGIqSbc74qxrumGUomLR2iYp3uJ9Z3tKDsDx6gsuLpEXLWzLLbN3FmSYYf7lYwemBrpabYWNEH8U8AbrBUCcNvxNmo4E5hXu-PemNNqf9J_o5ooUPAxoUdZM0cVrYnZvHoRX88PZgxYcG8xcbqA6PP6GoVXAuby6SgrTApGoqYg4A"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-80"></div>
+<div class="absolute bottom-4 left-4">
+<p class="text-[10px] font-label uppercase text-primary font-bold tracking-[0.2em] mb-1">Shogun X</p>
+<h3 class="text-white font-bold text-lg leading-tight">Zen Platter</h3>
+<p class="text-white/60 text-[10px] font-body">₣ 45.00 • 40 min</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Restaurants List -->
+<section class="space-y-6">
+<h2 class="text-lg font-bold font-headline tracking-tight uppercase border-l-4 border-primary pl-3 mb-6">Nearby Kitchens</h2>
+<!-- Restaurant Card 1 -->
+<div class="bg-surface-container-low border border-outline rounded-xl overflow-hidden flex items-center p-3 relative group active:scale-[0.98] duration-200">
+<div class="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="close-up of a high-end vegan bowl with avocado, seeds, and vibrant greens on a dark minimalist background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAH4p6Bs2678H-1FZ51fVichBpGWUGhb2dFzFMAELsf1O-IppxDfu0owvADVlHIGMtDpTcqKpj2tKYLPMRdFLfLr2J44JA_WixrDp-ufsa2KNiMO-LFMTuuMmhR4BeB2_deU9-WwejPfoqcFh8rAldWi64jM4WebvpX-tfA97f0NewjSgcOVN375FrrjyUT1mgwum5SfGlgt5b6XEreU160NUkJax5QVA4fCxe8DoMA36MB0AR6JFNhUgT2DWmtT1B3oFNJwfXclw"/>
+</div>
+<div class="ml-4 flex-1">
+<div class="flex justify-between items-start">
+<div>
+<h3 class="font-bold text-on-surface">V-Pulse Kitchen</h3>
+<p class="text-on-surface-variant text-[12px]">Healthy • Bowls • Fast</p>
+</div>
+<div class="bg-surface-container-highest px-2 py-1 rounded flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-yellow-500" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="text-[10px] font-bold">4.9</span>
+</div>
+</div>
+<div class="mt-3 flex items-center gap-3">
+<div class="flex items-center gap-1 text-[10px] text-on-surface-variant font-medium">
+<span class="material-symbols-outlined text-sm">schedule</span>
+                            12-18 min
+                        </div>
+<div class="bg-secondary/10 border border-secondary/20 text-secondary text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded">
+                            Free Delivery
+                        </div>
+</div>
+</div>
+<div class="absolute top-0 right-0 w-1 h-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_15px_rgba(242,13,13,0.5)]"></div>
+</div>
+<!-- Restaurant Card 2 -->
+<div class="bg-surface-container-low border border-outline rounded-xl overflow-hidden flex items-center p-3 relative group active:scale-[0.98] duration-200">
+<div class="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="close-up of spicy ramen noodles in a dark bowl with dramatic steam and red chili oil" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBg8XcW7jdkD9Z5oiRXSjrgazv7aEKISsXm1RTHCw9JTMdGC39u6DkINDcZ51ymUmsLl55zM09anjfCfxRiK8Zn-Y8VtD_wJA5VdStecAmZ1ltXdYBuWORW3-ZMNXX5u1U15gtKTWssD2KjzuAN9fL79U_cs8l4-hyylJflpzxPQIc561C4Ud93Fb7quEY1s00lu4RBxHOID4nuua5-WbjEBXY7QPEHy5FepWuAcrEgiJXxyhM1ij9InZT-oC6mc9AMr4RETDvn7g"/>
+</div>
+<div class="ml-4 flex-1">
+<div class="flex justify-between items-start">
+<div>
+<h3 class="font-bold text-on-surface">Neo Tokyo Ramen</h3>
+<p class="text-on-surface-variant text-[12px]">Japanese • Noodles • Spicy</p>
+</div>
+<div class="bg-surface-container-highest px-2 py-1 rounded flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-yellow-500" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="text-[10px] font-bold">4.7</span>
+</div>
+</div>
+<div class="mt-3 flex items-center gap-3">
+<div class="flex items-center gap-1 text-[10px] text-on-surface-variant font-medium">
+<span class="material-symbols-outlined text-sm">schedule</span>
+                            20-30 min
+                        </div>
+<div class="bg-secondary/10 border border-secondary/20 text-secondary text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded">
+                            Free Delivery
+                        </div>
+</div>
+</div>
+<div class="absolute top-0 right-0 w-1 h-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_15px_rgba(242,13,13,0.5)]"></div>
+</div>
+<!-- Restaurant Card 3 -->
+<div class="bg-surface-container-low border border-outline rounded-xl overflow-hidden flex items-center p-3 relative group active:scale-[0.98] duration-200">
+<div class="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="deep dish pizza with abundant melting cheese and pepperoni slices, steam rising, dark urban background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAFsYalMnh97QZI3o7eEKVHMvzvn_bPt0EamQYBLahVn3yZcy0f-SvSUM8HYIhnBUtBrJn2ufyc_kIEGst68Jv8oyW_pjxXme4xMCisZCzqqIKoPNG0EgoKhkk_yycG8IIpR1HHjr2XcrIkDF56ItXUv4tlUl91AN15v9ub3_xoUCAIvqdqv6KtXLjcPKZPmjdC6noT2AI4tj_Hy-USC8p5ntMevpoF5GK9uf1UCiqcAWeyK1XLbaOj3Wo9TJl_f9MpKos7zj3zOw"/>
+</div>
+<div class="ml-4 flex-1">
+<div class="flex justify-between items-start">
+<div>
+<h3 class="font-bold text-on-surface">Carbon Grill</h3>
+<p class="text-on-surface-variant text-[12px]">Grill • BBQ • Steaks</p>
+</div>
+<div class="bg-surface-container-highest px-2 py-1 rounded flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-yellow-500" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="text-[10px] font-bold">4.5</span>
+</div>
+</div>
+<div class="mt-3 flex items-center gap-3">
+<div class="flex items-center gap-1 text-[10px] text-on-surface-variant font-medium">
+<span class="material-symbols-outlined text-sm">schedule</span>
+                            25-35 min
+                        </div>
+</div>
+</div>
+<div class="absolute top-0 right-0 w-1 h-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_15px_rgba(242,13,13,0.5)]"></div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-20 px-4 pb-safe bg-[#181818]/85 backdrop-blur-md border-t border-white/5 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]">
+<a class="flex flex-col items-center justify-center text-[#f20d0d] drop-shadow-[0_0_8px_rgba(242,13,13,0.5)] active:scale-90 duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">home</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-[0.1em] font-medium mt-1">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-500 hover:text-zinc-200 transition-all active:scale-90 duration-200" href="#">
+<span class="material-symbols-outlined">confirmation_number</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-[0.1em] font-medium mt-1">Activity</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-500 hover:text-zinc-200 transition-all active:scale-90 duration-200" href="#">
+<span class="material-symbols-outlined">account_balance_wallet</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-[0.1em] font-medium mt-1">Wallet</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-500 hover:text-zinc-200 transition-all active:scale-90 duration-200" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-[0.1em] font-medium mt-1">Account</span>
+</a>
+</nav>
+<!-- FAB Action Logic (Contextual for Discovery) -->
+<button class="fixed bottom-24 right-6 w-14 h-14 bg-primary rounded-full shadow-[0_0_20px_rgba(242,13,13,0.5)] flex items-center justify-center text-white z-40 active:scale-90 transition-transform">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">shopping_cart</span>
+<div class="absolute -top-1 -right-1 w-5 h-5 bg-white text-primary text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-background">
+            2
+        </div>
+</button>
+</body></html>

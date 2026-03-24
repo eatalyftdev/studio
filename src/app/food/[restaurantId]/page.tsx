@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -6,14 +5,12 @@ import { doc, collection, query, where } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { Star, Plus, ArrowLeft, Search, MapPin, ShoppingBag, Minus, Clock, Share, Info } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Star, Plus, ArrowLeft, Search, MapPin, ShoppingBag, Minus, Clock, Share } from 'lucide-react';
 import { useEffect, useState, useMemo } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
+import BottomNav from '@/components/bottom-nav';
 
 type MenuItem = {
   id: string;
@@ -47,7 +44,6 @@ export default function RestaurantMenuPage() {
   const { addToCart, removeFromCart, getCartItemQuantity, cartCount, cartTotal } = useCart();
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
-  // 1. Fetch Vendor Profile
   const vendorRef = useMemoFirebase(() => {
     if (!firestore || !restaurantId) return null;
     return doc(firestore, 'vendors', restaurantId);
@@ -55,15 +51,13 @@ export default function RestaurantMenuPage() {
 
   const { data: restaurant, isLoading: isRestaurantLoading } = useDoc<Restaurant>(vendorRef);
 
-  // 2. Fetch Parcel Fare Config for Dynamic Delivery Fee
   const parcelConfigRef = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return doc(firestore, 'system/settings/parcels', 'config');
+    if (!firestore) return null;
+    return doc(firestore, 'system/settings/parcels', 'config');
   }, [firestore]);
 
   const { data: parcelConfig } = useDoc<any>(parcelConfigRef);
 
-  // 3. Fetch Menu from root collection
   const menuQuery = useMemoFirebase(() => {
     if (!firestore || !restaurantId) return null;
     return query(collection(firestore, 'menu'), where('vendorId', '==', restaurantId));
@@ -72,34 +66,29 @@ export default function RestaurantMenuPage() {
   const { data: menuItems, isLoading: isMenuLoading } = useCollection<MenuItem>(menuQuery);
 
   useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
+    if (!isUserLoading && !user) router.push('/login');
   }, [isUserLoading, user, router]);
 
   const menuByCategory = useMemo(() => {
     if (!menuItems) return {};
     return menuItems.reduce((acc, item) => {
-        if (item.id === '_init') return acc;
-        const category = item.category || 'General';
-        if (!acc[category]) acc[category] = [];
-        acc[category].push(item);
-        return acc;
+      if (item.id === '_init') return acc;
+      const category = item.category || 'General';
+      if (!acc[category]) acc[category] = [];
+      acc[category].push(item);
+      return acc;
     }, {} as Record<string, MenuItem[]>);
   }, [menuItems]);
 
   const categories = useMemo(() => Object.keys(menuByCategory).sort(), [menuByCategory]);
-  
+
   useEffect(() => {
-    if (!activeCategory && categories.length > 0) {
-      setActiveCategory(categories[0]);
-    }
+    if (!activeCategory && categories.length > 0) setActiveCategory(categories[0]);
   }, [categories, activeCategory]);
 
   const deliveryFee = useMemo(() => {
-      if (!parcelConfig?.weightTiers?.length) return 500;
-      // Default food delivery fee is set to the base fare of the first logistics weight tier
-      return parcelConfig.weightTiers[0].baseFare;
+    if (!parcelConfig?.weightTiers?.length) return 500;
+    return parcelConfig.weightTiers[0].baseFare;
   }, [parcelConfig]);
 
   const handleCheckout = () => {
@@ -112,9 +101,14 @@ export default function RestaurantMenuPage() {
 
   if (!restaurant) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center p-8 bg-background uppercase font-black text-muted-foreground text-center">
-        <p>Kitchen Protocol Not Found</p>
-        <Button onClick={() => router.back()} className="mt-6 rounded-xl">Initialize Recall</Button>
+      <div className="flex h-screen flex-col items-center justify-center p-8 bg-[#121212] text-zinc-500 text-center uppercase font-bold text-sm tracking-widest">
+        <p>Kitchen Not Found</p>
+        <button
+          onClick={() => router.back()}
+          className="mt-6 px-6 py-3 bg-[#f20d0d] text-white rounded-lg text-xs font-bold uppercase tracking-widest active:scale-95"
+        >
+          Go Back
+        </button>
       </div>
     );
   }
@@ -122,213 +116,216 @@ export default function RestaurantMenuPage() {
   const restaurantPhoto = restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl;
 
   return (
-    <div className="bg-background text-foreground font-display min-h-screen flex flex-col antialiased selection:bg-primary selection:text-white max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl pb-32 animate-in fade-in duration-1000">
-      
-      {/* Premium Hero Section */}
-      <div className="relative w-full h-[40vh] md:h-[50vh] shrink-0 group">
-        <div className="absolute inset-0 bg-cover bg-center overflow-hidden">
-          <Image 
-              src={restaurantPhoto} 
-              alt={restaurant.name} 
-              fill 
-              className="object-cover transition-transform duration-[length:3000ms] scale-110 group-hover:scale-100" 
-              priority
-              sizes="100vw"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
-          <div className="absolute inset-0 bg-black/20 mix-blend-overlay"></div>
-        </div>
+    <div className="min-h-screen bg-[#121212] text-white selection:bg-[#f20d0d] selection:text-white pb-32" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
 
-        <div className="absolute top-0 left-0 right-0 p-6 pt-12 flex items-center justify-between z-20">
-          <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-white/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95" onClick={() => router.back()}>
-            <ArrowLeft size={20} />
-          </Button>
-          <div className="flex gap-2">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-white/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95">
-              <Share size={18} />
-            </Button>
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-white/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95">
-              <Search size={18} />
-            </Button>
-          </div>
+      {/* Fixed Top App Bar */}
+      <header className="fixed top-0 w-full border-b border-white/5 bg-[#121212]/85 backdrop-blur-md flex justify-between items-center px-5 h-16 z-50 shadow-[0_0_15px_rgba(242,13,13,0.1)]">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => router.back()}
+            className="text-zinc-400 hover:text-white active:scale-95 duration-200 transition-colors"
+          >
+            <ArrowLeft size={22} />
+          </button>
+          <h1 className="text-base font-bold tracking-tighter text-[#f20d0d] uppercase">
+            EATALYFT
+          </h1>
         </div>
+        <div className="flex items-center gap-4">
+          <button className="text-zinc-400 hover:text-white active:scale-95 duration-200 transition-colors">
+            <Search size={20} />
+          </button>
+          <button className="text-zinc-400 hover:text-white active:scale-95 duration-200 transition-colors">
+            <Share size={20} />
+          </button>
+        </div>
+      </header>
 
-        <div className="absolute bottom-0 left-0 w-full px-6 md:px-12 pb-12 z-10">
-          <div className="max-w-4xl flex flex-col gap-3">
-            <div className="flex items-center gap-3">
-                <Badge className="bg-primary text-white border-none font-black text-[10px] px-3 py-1 uppercase tracking-widest border-none shadow-2xl shadow-primary/40">
-                    Verified Eatz Hub
-                </Badge>
-                {restaurant.cuisine && restaurant.cuisine.length > 0 && (
-                    <span className="text-white/80 text-[10px] font-black uppercase tracking-[0.2em] backdrop-blur-md px-2 py-1 rounded-lg bg-white/5 border border-white/10">
-                        {restaurant.cuisine.join(' • ')}
-                    </span>
-                )}
-            </div>
-            <h1 className="text-4xl md:text-6xl font-black text-white tracking-tighter leading-none uppercase drop-shadow-2xl">{restaurant.name}</h1>
-            <p className="text-white/70 text-sm font-bold uppercase tracking-widest opacity-80 flex items-center gap-2 mt-2">
-                <MapPin size={14} className="text-primary" />
-                {restaurant.address}
-            </p>
+      {/* Hero Section */}
+      <section className="relative h-[380px] w-full overflow-hidden mt-16">
+        <Image
+          src={restaurantPhoto}
+          alt={restaurant.name}
+          fill
+          className="object-cover"
+          priority
+          sizes="100vw"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#121212] via-[#121212]/40 to-transparent" />
+
+        {/* Restaurant Info Overlay */}
+        <div className="absolute bottom-0 left-0 w-full p-6 space-y-2">
+          <div className="inline-flex items-center px-2 py-1 bg-[#f20d0d] text-white text-[9px] font-bold uppercase tracking-widest rounded mb-1">
+            {restaurant.cuisine?.length > 0 ? restaurant.cuisine.join(' • ') : 'Verified Partner'}
           </div>
-        </div>
-      </div>
-      
-      {/* Information Overlay Bar */}
-      <div className="px-6 md:px-12 py-6 -mt-8 relative z-20">
-        <div className="bg-card/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] p-6 md:p-8 shadow-2xl flex flex-wrap items-center justify-around gap-8 md:gap-4">
-          <div className="flex flex-col items-center gap-2 min-w-[100px]">
-            <div className="flex items-center gap-2 text-primary">
-              <Star size={20} className="fill-current" />
-              <span className="text-foreground font-black text-2xl tracking-tighter">{restaurant.rating?.toFixed(1) || '4.8'}</span>
+          <h2 className="text-3xl font-bold tracking-tight text-white uppercase leading-none">
+            {restaurant.name}
+          </h2>
+          <p className="text-zinc-400 text-xs flex items-center gap-1.5">
+            <MapPin size={12} className="text-[#f20d0d]" />
+            {restaurant.address}
+          </p>
+          <div className="flex items-center gap-6 pt-3">
+            <div className="flex flex-col">
+              <span className="text-[9px] uppercase tracking-widest text-zinc-600 font-bold">Rating</span>
+              <div className="flex items-center gap-1 text-[#22c55e] mt-0.5">
+                <Star size={14} className="fill-current" />
+                <span className="font-bold text-sm">{restaurant.rating?.toFixed(1) || '4.8'}</span>
+              </div>
             </div>
-            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Trust Score</p>
-          </div>
-          
-          <div className="hidden md:block w-px h-12 bg-border/20"></div>
-          
-          <div className="flex flex-col items-center gap-2 min-w-[100px]">
-            <div className="flex items-center gap-2 text-foreground">
-              <Clock size={20} className="text-primary animate-pulse" />
-              <span className="text-foreground font-black text-2xl tracking-tighter">{restaurant.estimatedPrepTime || 25}m</span>
+            <div className="w-px h-8 bg-white/10" />
+            <div className="flex flex-col">
+              <span className="text-[9px] uppercase tracking-widest text-zinc-600 font-bold">Delivery</span>
+              <span className="text-white font-bold text-sm mt-0.5">₣ {deliveryFee.toLocaleString()}</span>
             </div>
-            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Prep Velocity</p>
-          </div>
-          
-          <div className="hidden md:block w-px h-12 bg-border/20"></div>
-          
-          <div className="flex flex-col items-center gap-2 min-w-[100px]">
-            <div className="flex items-center gap-2 text-foreground">
-              <ShoppingBag size={20} className="text-emerald-500" />
-              <span className="text-emerald-500 font-black text-2xl tracking-tighter">₣{deliveryFee.toLocaleString()}</span>
+            <div className="w-px h-8 bg-white/10" />
+            <div className="flex flex-col">
+              <span className="text-[9px] uppercase tracking-widest text-zinc-600 font-bold">ETA</span>
+              <span className="text-white font-bold text-sm mt-0.5">
+                {restaurant.estimatedPrepTime || 20}-{(restaurant.estimatedPrepTime || 20) + 10} MIN
+              </span>
             </div>
-            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">E-send Fare</p>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="flex-1 flex flex-col md:flex-row gap-10 p-6 md:p-12">
-        {/* Category Navigation */}
-        <aside className="md:w-64 shrink-0 space-y-8">
-            <div className="space-y-4 sticky top-28">
-                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] ml-1">Menu Registry</h3>
-                <nav className="flex flex-col gap-2">
-                    {categories.map(category => (
-                        <button
-                            key={category}
-                            onClick={() => {
-                                setActiveCategory(category);
-                                document.getElementById(category)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            }}
-                            className={cn(
-                                "flex items-center justify-between w-full p-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all text-left",
-                                activeCategory === category 
-                                    ? "bg-primary text-white shadow-xl shadow-primary/20" 
-                                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                            )}
-                        >
-                            {category}
-                            <span className="text-[10px] opacity-60">{menuByCategory[category].length}</span>
-                        </button>
-                    ))}
-                </nav>
-                <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 flex items-start gap-4">
-                    <Info className="size-5 text-primary shrink-0 mt-0.5" />
-                    <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest">
-                        Prices are synchronized with the national settlement pool. Delivery handled by verified Eatalyft agents.
-                    </p>
-                </div>
+      {/* Sticky Category Scroll */}
+      {categories.length > 0 && (
+        <nav className="sticky top-16 z-40 bg-[#121212]/95 backdrop-blur-md border-b border-white/5 px-5 py-3.5 overflow-x-auto no-scrollbar flex items-center gap-7">
+          {categories.map(cat => (
+            <button
+              key={cat}
+              onClick={() => {
+                setActiveCategory(cat);
+                document.getElementById(`cat-${cat}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className={cn(
+                'text-xs font-bold uppercase tracking-widest whitespace-nowrap transition-colors',
+                activeCategory === cat ? 'text-[#f20d0d]' : 'text-zinc-500 hover:text-white'
+              )}
+            >
+              {cat}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* Menu Content */}
+      <div className="px-4 max-w-5xl mx-auto mt-8 space-y-12 pb-6">
+        {categories.length === 0 && !isMenuLoading && (
+          <div className="py-24 text-center border-2 border-dashed border-white/5 rounded-xl">
+            <p className="text-zinc-600 text-sm font-bold uppercase tracking-widest">Menu coming soon</p>
+          </div>
+        )}
+
+        {categories.map(category => (
+          <section key={category} id={`cat-${category}`} className="space-y-4">
+            <div className="flex items-center gap-3 mb-5">
+              <h3 className="text-base font-bold tracking-tight uppercase border-l-4 border-[#f20d0d] pl-3">
+                {category}
+              </h3>
+              <div className="h-px flex-1 bg-white/5" />
             </div>
-        </aside>
 
-        {/* Menu Content */}
-        <div className="flex-1 space-y-16">
-            {categories.map(category => (
-                <div key={category} id={category} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-                    <div className="flex items-center gap-4">
-                        <h3 className="text-2xl font-black text-foreground uppercase tracking-tighter leading-none">{category}</h3>
-                        <div className="h-px flex-1 bg-border/50"></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {menuByCategory[category]?.map(item => {
+                const quantity = getCartItemQuantity(item.id);
+                const isInStock = item.inStock !== false;
+
+                return (
+                  <div
+                    key={item.id}
+                    className={cn(
+                      'group flex bg-[#181818] border border-white/5 rounded-xl overflow-hidden hover:border-[#f20d0d]/30 transition-all duration-300',
+                      !isInStock && 'opacity-50 grayscale'
+                    )}
+                  >
+                    {/* Item Image */}
+                    <div className="w-28 h-28 flex-shrink-0 relative">
+                      <Image
+                        src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl}
+                        alt={item.name}
+                        fill
+                        className="object-cover"
+                        sizes="112px"
+                      />
                     </div>
-                    
-                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                        {menuByCategory[category]?.map(item => {
-                        const quantity = getCartItemQuantity(item.id);
-                        const isInStock = item.inStock !== false;
-                        return (
-                            <Card key={item.id} className={cn("group relative flex gap-6 p-5 bg-card border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] active:scale-[0.99] shadow-sm overflow-hidden", !isInStock && "opacity-60 grayscale-[0.5]")}>
-                                <div className="flex-1 min-w-0 flex flex-col justify-between py-1">
-                                    <div>
-                                        <h4 className="text-lg font-black text-foreground uppercase tracking-tighter leading-tight mb-2 group-hover:text-primary transition-colors">{item.name}</h4>
-                                        <p className="text-xs text-muted-foreground font-medium line-clamp-2 leading-relaxed opacity-80">{item.description}</p>
-                                    </div>
-                                    <div className="mt-6 flex items-center justify-between">
-                                        <span className="text-2xl font-black text-primary tracking-tighter">₣ {item.price.toLocaleString()}</span>
-                                        
-                                        {!isInStock ? (
-                                            <Badge variant="secondary" className="text-[9px] font-black uppercase tracking-widest px-3 h-6">Node Depleted</Badge>
-                                        ) : quantity === 0 ? (
-                                            <Button 
-                                                className="h-12 px-6 rounded-2xl bg-secondary/50 hover:bg-primary border border-border/50 text-foreground hover:text-white shadow-sm transition-all active:scale-90 font-black uppercase tracking-widest text-[10px]" 
-                                                onClick={() => addToCart(item)}
-                                            >
-                                                Add to Mission
-                                            </Button>
-                                        ) : (
-                                            <div className="flex items-center gap-2 bg-secondary/80 rounded-2xl p-1.5 border border-primary/20 shadow-xl animate-in zoom-in-95 duration-300">
-                                                <button onClick={() => removeFromCart(item.id)} className="flex size-9 items-center justify-center rounded-xl bg-muted hover:bg-primary text-foreground hover:text-white transition-colors cursor-pointer shadow-sm">
-                                                    <Minus size={16} />
-                                                </button>
-                                                <span className="w-8 text-center font-black text-base text-foreground">{quantity}</span>
-                                                <button onClick={() => addToCart(item)} className="flex size-9 items-center justify-center rounded-xl bg-primary text-white hover:bg-red-600 transition-colors cursor-pointer shadow-sm shadow-primary/30">
-                                                    <Plus size={16} />
-                                                </button>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                                
-                                <div className="size-32 md:size-40 shrink-0 rounded-[2rem] bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
-                                    <Image 
-                                        src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} 
-                                        alt={item.name} 
-                                        fill 
-                                        className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110" 
-                                        sizes="(max-width: 768px) 128px, 160px"
-                                    />
-                                    <div className="absolute inset-0 bg-black/5 mix-blend-multiply"></div>
-                                </div>
-                                <div className="absolute -right-4 -bottom-4 size-20 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            </Card>
-                        )
-                        })}
+
+                    {/* Item Info */}
+                    <div className="p-3.5 flex flex-col justify-between flex-grow min-w-0">
+                      <div>
+                        <h4 className="text-white font-bold text-sm uppercase tracking-wide line-clamp-1">
+                          {item.name}
+                        </h4>
+                        <p className="text-zinc-500 text-[11px] mt-0.5 line-clamp-2 leading-relaxed">
+                          {item.description}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between mt-2">
+                        <span className="text-white font-bold text-sm">₣ {item.price.toLocaleString()}</span>
+
+                        {!isInStock ? (
+                          <span className="text-[9px] text-zinc-600 uppercase font-bold tracking-widest">Out of Stock</span>
+                        ) : quantity === 0 ? (
+                          <button
+                            onClick={() => addToCart(item)}
+                            className="w-8 h-8 bg-white/5 border border-white/10 rounded-full flex items-center justify-center hover:bg-[#f20d0d] hover:text-white hover:border-[#f20d0d] transition-all active:scale-90 duration-200"
+                          >
+                            <Plus size={14} />
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-1.5 bg-[#1e1e1e] rounded-full px-1 py-1 border border-white/10">
+                            <button
+                              onClick={() => removeFromCart(item.id)}
+                              className="size-6 rounded-full bg-white/5 hover:bg-[#f20d0d] flex items-center justify-center transition-colors active:scale-90"
+                            >
+                              <Minus size={11} />
+                            </button>
+                            <span className="w-5 text-center text-xs font-bold">{quantity}</span>
+                            <button
+                              onClick={() => addToCart(item)}
+                              className="size-6 rounded-full bg-[#f20d0d] flex items-center justify-center transition-colors active:scale-90"
+                            >
+                              <Plus size={11} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                </div>
-            ))}
-        </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
-      
+
+      {/* Checkout Bar */}
       {cartCount > 0 && (
-        <div className="fixed bottom-10 left-6 right-6 md:left-auto md:right-12 md:w-[400px] z-50 animate-in slide-in-from-bottom-10 duration-700">
-          <Button onClick={handleCheckout} className="w-full bg-primary hover:bg-red-600 text-white rounded-[2.5rem] h-20 px-8 flex items-center justify-between shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group overflow-hidden border border-white/10">
-            <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
-            
-            <div className="flex items-center gap-5 relative z-10">
-              <div className="bg-white/20 backdrop-blur-md size-11 rounded-2xl flex items-center justify-center text-lg font-black border border-white/20">{cartCount}</div>
+        <div className="fixed bottom-24 left-4 right-4 md:left-auto md:right-8 md:w-96 z-50 animate-in slide-in-from-bottom-6 duration-500">
+          <button
+            onClick={handleCheckout}
+            className="w-full bg-[#f20d0d] text-white rounded-2xl h-16 px-6 flex items-center justify-between shadow-[0_0_30px_rgba(242,13,13,0.4)] active:scale-[0.98] transition-all group relative overflow-hidden"
+          >
+            <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+            <div className="flex items-center gap-3 relative z-10">
+              <div className="bg-white/20 size-9 rounded-xl flex items-center justify-center text-sm font-bold border border-white/20">
+                {cartCount}
+              </div>
               <div className="flex flex-col items-start leading-none">
-                <span className="text-[10px] font-black text-white/60 uppercase tracking-widest mb-1">Mission Settlement</span>
-                <span className="text-2xl font-black tracking-tighter">₣{cartTotal.toLocaleString()}</span>
+                <span className="text-[9px] font-bold text-white/60 uppercase tracking-widest mb-0.5">Your Order</span>
+                <span className="text-lg font-bold tracking-tight">₣ {cartTotal.toLocaleString()}</span>
               </div>
             </div>
-            
-            <div className="flex items-center gap-3 font-black text-xs uppercase tracking-[0.2em] relative z-10">
+            <div className="flex items-center gap-2 font-bold text-[11px] uppercase tracking-widest relative z-10">
               Checkout
-              <div className="p-2 rounded-xl bg-white/10 group-hover:translate-x-1 transition-transform border border-white/10">
-                <ArrowLeft size={18} className="rotate-180" />
-              </div>
+              <ShoppingBag size={16} />
             </div>
-          </Button>
+          </button>
         </div>
       )}
+
+      <BottomNav />
     </div>
   );
 }

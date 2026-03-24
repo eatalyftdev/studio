@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EATALYFT | Restaurant Menu</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "tertiary-fixed": "#d6e3ff",
+              "primary-fixed": "#ffdad5",
+              "on-surface-variant": "#a1a1aa",
+              "background": "#121212",
+              "surface-container": "#1e1e1e",
+              "on-tertiary-fixed": "#001b3e",
+              "on-surface": "#ffffff",
+              "inverse-primary": "#f20d0d",
+              "tertiary-fixed-dim": "#aac7ff",
+              "secondary-fixed-dim": "#b5ccba",
+              "surface-container-highest": "#333333",
+              "on-secondary": "#ffffff",
+              "surface-dim": "#121212",
+              "on-primary-fixed": "#410000",
+              "outline-variant": "rgba(255, 255, 255, 0.1)",
+              "outline": "rgba(255, 255, 255, 0.05)",
+              "on-secondary-fixed": "#00210e",
+              "inverse-surface": "#f8f5f5",
+              "surface": "#121212",
+              "on-error-container": "#ffdad6",
+              "on-tertiary-fixed-variant": "#00458d",
+              "tertiary": "#1e1e1e",
+              "secondary-container": "rgba(34, 197, 94, 0.1)",
+              "primary-fixed-dim": "#ffb4a9",
+              "surface-container-low": "#181818",
+              "on-primary-container": "#ffffff",
+              "on-background": "#ffffff",
+              "inverse-on-surface": "#121212",
+              "surface-container-high": "#282828",
+              "tertiary-container": "rgba(255, 255, 255, 0.05)",
+              "on-tertiary": "#ffffff",
+              "secondary": "#22c55e",
+              "on-secondary-fixed-variant": "#00522c",
+              "surface-tint": "#f20d0d",
+              "primary": "#f20d0d",
+              "on-secondary-container": "#4ade80",
+              "surface-bright": "#1e1e1e",
+              "primary-container": "#f20d0d",
+              "surface-container-lowest": "#0a0a0a",
+              "secondary-fixed": "#d1e8d5",
+              "surface-variant": "#1e1e1e",
+              "on-tertiary-container": "#ffffff",
+              "error-container": "#410002",
+              "on-primary": "#ffffff",
+              "on-error": "#ffffff",
+              "on-primary-fixed-variant": "#930002",
+              "error": "#f20d0d"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Space Grotesk"],
+              "label": ["Space Grotesk"]
+            },
+            borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Space Grotesk', sans-serif; background-color: #121212; color: #ffffff; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .shadow-glow { box-shadow: 0 0 15px rgba(242, 13, 13, 0.3); }
+        .glass-panel { background: rgba(30, 30, 30, 0.85); backdrop-filter: blur(12px); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="antialiased selection:bg-primary selection:text-white">
+<!-- Top AppBar -->
+<header class="fixed top-0 w-full border-b border-white/5 bg-[#121212]/85 backdrop-blur-md flex justify-between items-center px-6 h-16 z-50 shadow-[0_0_15px_rgba(242,13,13,0.1)]">
+<div class="flex items-center gap-4">
+<button class="active:scale-95 duration-200 text-zinc-400 hover:text-white">
+<span class="material-symbols-outlined" data-icon="arrow_back">arrow_back</span>
+</button>
+<h1 class="text-xl font-bold tracking-tighter text-[#f20d0d] uppercase font-['Space_Grotesk']">EATALYFT</h1>
+</div>
+<div class="flex items-center gap-4">
+<button class="active:scale-95 duration-200 text-zinc-400 hover:text-white">
+<span class="material-symbols-outlined" data-icon="search">search</span>
+</button>
+<button class="active:scale-95 duration-200 text-zinc-400 hover:text-white">
+<span class="material-symbols-outlined" data-icon="share">share</span>
+</button>
+</div>
+</header>
+<main class="pt-16 pb-32">
+<!-- Hero Section -->
+<section class="relative h-[397px] w-full overflow-hidden">
+<img alt="Signature Dish" class="w-full h-full object-cover" data-alt="Gourmet fusion burger with melted cheese and crispy bacon on a dark textured plate with dramatic cinematic red lighting and smoke effects" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD7xd1s93DEmGdivyQMlpJMGo7wjIpNsa7_wH-wwgwahdv458XkTBn2ufuDWZXaONqm2en2_JG76ClA3-RejS7CuV7D4rKzkQL3G5RKylPn3YamSumLHe5mMrQQQjMnrM_WRFV9iCtupT0TyYDP2jMLTuLXGg0m9V9_2TOscUqNwPSmnbB01NxZBMCqL9t4XOo4hkj7Y-BrfYUvoogL0hU0nMjuRFzFXqJErOUIELiBk32OZsJfBhINmt8w-AOtsJuCEgXp6zY9Jw"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
+<div class="absolute bottom-0 left-0 w-full p-6 space-y-2">
+<div class="inline-flex items-center px-2 py-1 bg-primary text-white text-[10px] font-bold uppercase tracking-widest rounded-sm mb-2">
+                    Premium Partner
+                </div>
+<h2 class="text-4xl font-bold tracking-tight text-white uppercase">NEON KITCHEN</h2>
+<p class="text-on-surface-variant text-sm max-w-md">Fusion-inspired high-velocity urban cuisine crafted for the metropolitan pulse.</p>
+<div class="flex items-center gap-6 pt-4">
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold">Rating</span>
+<div class="flex items-center gap-1 text-secondary">
+<span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="font-bold">4.9</span>
+</div>
+</div>
+<div class="w-px h-8 bg-white/10"></div>
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold">Delivery</span>
+<span class="text-white font-bold">₣ 12.50</span>
+</div>
+<div class="w-px h-8 bg-white/10"></div>
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold">ETA</span>
+<span class="text-white font-bold">18-24 MIN</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Category Scroll -->
+<nav class="sticky top-16 z-40 bg-[#121212]/95 backdrop-blur-md border-b border-white/5 px-6 py-4 overflow-x-auto no-scrollbar flex items-center gap-8">
+<a class="text-primary font-bold text-xs uppercase tracking-widest whitespace-nowrap" href="#popular">Popular</a>
+<a class="text-zinc-500 hover:text-white font-bold text-xs uppercase tracking-widest whitespace-nowrap transition-colors" href="#main">Main Course</a>
+<a class="text-zinc-500 hover:text-white font-bold text-xs uppercase tracking-widest whitespace-nowrap transition-colors" href="#drinks">Drinks</a>
+<a class="text-zinc-500 hover:text-white font-bold text-xs uppercase tracking-widest whitespace-nowrap transition-colors" href="#sides">Sides</a>
+<a class="text-zinc-500 hover:text-white font-bold text-xs uppercase tracking-widest whitespace-nowrap transition-colors" href="#dessert">Dessert</a>
+</nav>
+<!-- Menu Content -->
+<div class="px-6 mt-8 space-y-12">
+<!-- Popular Section -->
+<section id="popular">
+<div class="flex items-center justify-between mb-6">
+<h3 class="text-lg font-bold tracking-tight uppercase border-l-4 border-primary pl-3">Popular Items</h3>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Item 1 Card -->
+<div class="group relative flex bg-surface-container-low border border-white/5 rounded-xl overflow-hidden hover:border-primary/30 transition-all duration-300">
+<div class="w-32 h-32 flex-shrink-0">
+<img alt="Signature Pizza" class="w-full h-full object-cover grayscale-[0.2] group-hover:grayscale-0 transition-all" data-alt="Close-up of a rustic wood-fired pizza with glowing red pepperoncini and melting cheese on a dark stone surface" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmuI6SO3iJi7X7jev1Yt76VS0ef9k_8gxzvpEE432S63uRkR_bTEhYuKWYbzNxkoef0crKW-3IYkvkuThtv9dsk_-UilR8fROYNScSP2vVJeNKEaPZTRAcZHQRa_6VCbqP38_V6dZEBS7TghPxRt4L6KyI9Lkx--hBSsRNaFJVySwXIiOyo3DH_zBRZYGziM3eY0U6KgSchcnJ6UjSjUvR6CCLak_hCIJslhmqj5p86ZIeHgMu4wJZOm67Gy9L5WpKo6ugxlJ_4A"/>
+</div>
+<div class="p-4 flex flex-col justify-between flex-grow">
+<div>
+<h4 class="text-white font-bold uppercase text-sm tracking-wide">Crimson Margherita</h4>
+<p class="text-zinc-500 text-xs mt-1 line-clamp-2">San Marzano tomatoes, fresh buffalo mozzarella, and spicy chili oil drift.</p>
+</div>
+<div class="flex items-center justify-between mt-2">
+<span class="text-white font-bold">₣ 42.00</span>
+<button class="w-8 h-8 bg-white/5 border border-white/10 rounded-full flex items-center justify-center hover:bg-primary hover:text-white transition-all active:scale-90">
+<span class="material-symbols-outlined text-sm" data-icon="add">add</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Item 2 Card -->
+<div class="group relative flex bg-surface-container-low border border-white/5 rounded-xl overflow-hidden hover:border-primary/30 transition-all duration-300">
+<div class="w-32 h-32 flex-shrink-0">
+<img alt="Gourmet Meatballs" class="w-full h-full object-cover grayscale-[0.2] group-hover:grayscale-0 transition-all" data-alt="Tender gourmet meatballs in a rich red sauce garnished with microgreens, served in a black ceramic bowl" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCacLDL3maQG6qAM9kN3BO8Me__zbxgVs9Xsg2zk8vfiH_TML_n9xEWlex83n6TyNtBXOt6Mie5tiukjzkHHAAzF80uH5290cYIqOpe4Kg_iWJnwxcpJ7uZBlH1dmItz37aE_S7UyiPyhPgT0VLuvcdKgbdN1gvNX1pJ4nYSv7egxKoeEr5f66TNhcB07BjTFhp9Y_w99_VAafOLH_cDnSmQ3up1zgdkvknvB45dY5Yda2OB2xiV857rfblnc_JVEEXk-k1vHc57A"/>
+</div>
+<div class="p-4 flex flex-col justify-between flex-grow">
+<div>
+<h4 class="text-white font-bold uppercase text-sm tracking-wide">Velocity Meatballs</h4>
+<p class="text-zinc-500 text-xs mt-1 line-clamp-2">Aged wagyu beef meatballs with a volcanic habanero reduction.</p>
+</div>
+<div class="flex items-center justify-between mt-2">
+<span class="text-white font-bold">₣ 38.50</span>
+<button class="w-8 h-8 bg-white/5 border border-white/10 rounded-full flex items-center justify-center hover:bg-primary hover:text-white transition-all active:scale-90">
+<span class="material-symbols-outlined text-sm" data-icon="add">add</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Main Course Section -->
+<section id="main">
+<div class="flex items-center justify-between mb-6">
+<h3 class="text-lg font-bold tracking-tight uppercase border-l-4 border-primary pl-3">Main Course</h3>
+</div>
+<div class="space-y-4">
+<!-- Item 3 - Full Width Bento -->
+<div class="group grid grid-cols-12 bg-surface-container-low border border-white/5 rounded-xl overflow-hidden hover:border-primary/30 transition-all duration-300">
+<div class="col-span-4 h-40">
+<img alt="Smoked Ribs" class="w-full h-full object-cover" data-alt="Smoked beef short ribs with a dark glazed crust, served on a black metal tray with red ambient lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBfYEO-1G5yjMnB7Ue9XJrC2UO41AgvjesXMqvwliaIwtZ_QwcmE-MJotPNsDXAeRjrGO5Iv4TUPWMxcFTT_1xkcjUf8K5iraTuIPRq5IGDiLAFTe0UyPszuEhCkIzeGIJite0FjRnCZgbXpF5FNhDzoK-qOG6b5v6n0ILZ1DzN13XTmKjoUqrdr60HC3cYzUWgMDNgOeBH6VoyZ-tEEkHnkG_LXGuH45zFkAO3PFg2kJqCw5Psrue0UEpkeTLF-nlvTDLY7O2tSQ"/>
+</div>
+<div class="col-span-8 p-6 flex flex-col justify-between">
+<div>
+<div class="flex justify-between">
+<h4 class="text-white font-bold uppercase text-base tracking-wide">Obsidian Ribs</h4>
+<span class="text-primary font-bold">₣ 85.00</span>
+</div>
+<p class="text-zinc-500 text-sm mt-2">12-hour smoked beef short ribs with black garlic glaze and charred leek ash.</p>
+</div>
+<div class="flex items-center gap-3 mt-4">
+<button class="flex-grow bg-white/5 border border-white/10 text-white text-[10px] font-bold uppercase tracking-widest py-2 rounded hover:bg-white/10 transition-colors active:scale-95">Customize</button>
+<button class="w-10 h-10 bg-primary text-white rounded flex items-center justify-center shadow-glow active:scale-90">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Item 4 - Compact List -->
+<div class="group flex items-center justify-between p-4 bg-surface-container-low border border-white/5 rounded-xl hover:bg-surface-container transition-all">
+<div class="flex gap-4 items-center">
+<div class="w-16 h-16 rounded-lg overflow-hidden bg-zinc-800">
+<img alt="Healthy Bowl" class="w-full h-full object-cover" data-alt="Modern healthy grain bowl with colorful vegetables and seeds, high contrast lighting on a dark background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB_kKl9587rrPuj2w2ljg4BYnqXF83cdps4xtsQbRyTMtp4As4qc_5wYnSdkZuUP7jC0s_0mfJySjz07K0BbsiPKGs4VVhtgeHUD8-I05SJSvVGPJXnPj9L45xeiNKnsK-XJVYhhUYx-JWooB7UuV0_NUHfBGu8VfTVpMGOjvjsZeuqnny3uYKKLtImVGw2k0tMEKJdXwYO6orwFjck0_-B-u2dYsI2zua1VqzwsyXappbMslZ__NWtN8tgH-0QVccDWnJbpgEgew"/>
+</div>
+<div>
+<h4 class="text-white font-bold uppercase text-xs">Horizon Power Bowl</h4>
+<span class="text-zinc-500 text-[10px]">₣ 55.00</span>
+</div>
+</div>
+<button class="w-8 h-8 bg-white/5 border border-white/10 rounded-full flex items-center justify-center hover:bg-primary hover:text-white transition-all">
+<span class="material-symbols-outlined text-sm" data-icon="add">add</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Drinks Section -->
+<section id="drinks">
+<div class="flex items-center justify-between mb-6">
+<h3 class="text-lg font-bold tracking-tight uppercase border-l-4 border-primary pl-3">Drinks</h3>
+</div>
+<div class="grid grid-cols-2 gap-4">
+<div class="bg-surface-container-low border border-white/5 p-4 rounded-xl flex flex-col items-center text-center">
+<img alt="Mocktail" class="w-24 h-24 object-cover rounded-full mb-4 shadow-lg" data-alt="A bright red futuristic cocktail in a crystal glass with a glowing neon garnish on a dark bar surface" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAGaU2uC_MmsIsgrPspSXQ7ZbwcGOnhf31wKmTQgGgdk24AlvnqstjC9AihfdeW10HejLWjdZO-Wl68D_0judRCr6QMYpzrAvN3C-Oi3yAplYHgy_6aav9MD9qCXezmIdecw1wnrbqI28QBUcA47KNb1E3OGKzUS9iIP6NSM9w8xmzPoJkDT_gYRm--14vkgyI6xfLfO5VWt_qSrN-z07IG-_CPGeInW95MnmxM1Qsx3raGzBmiyOgzdmEh00unYqdM9YCTUyEwqQ"/>
+<h4 class="text-white font-bold uppercase text-[10px] tracking-widest">Neon Spritz</h4>
+<span class="text-primary font-bold text-sm mt-1">₣ 18.00</span>
+<button class="mt-4 w-full py-2 bg-white/5 border border-white/10 rounded text-[10px] font-bold uppercase tracking-widest hover:bg-primary transition-colors">Add to Cart</button>
+</div>
+<div class="bg-surface-container-low border border-white/5 p-4 rounded-xl flex flex-col items-center text-center">
+<img alt="Cold Brew" class="w-24 h-24 object-cover rounded-full mb-4 shadow-lg" data-alt="Glass bottle of cold brew coffee with condensation, dramatic backlighting against a black wall" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBTp-3qkVOTluGReiLCVqQ85-5lQTz-mUosUtkZyu7gocbQB5U1tTrC1KUzXolD4kNvm6aJ4aBO3UZHsCdkLRbqbL6Hee3ouCqFeqlVsUC62W7NgBA19_bBJ6oGd5sBZnHNB_89CB2VVjorc54x05-LI3knM2MIh-eFPCtihMJzm9feKs-p8u0gbLR2CTEC-qbPs83RFm3Rsqs5lPcM8oEPSHOUuhDNpehKGHJU10X5v29ALN7hHhwuiRYsV2F34enFEjFlcpJb_g"/>
+<h4 class="text-white font-bold uppercase text-[10px] tracking-widest">Midnight Brew</h4>
+<span class="text-primary font-bold text-sm mt-1">₣ 14.00</span>
+<button class="mt-4 w-full py-2 bg-white/5 border border-white/10 rounded text-[10px] font-bold uppercase tracking-widest hover:bg-primary transition-colors">Add to Cart</button>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- Cart Floating Bar -->
+<div class="fixed bottom-24 left-1/2 -translate-x-1/2 w-[90%] max-w-md z-50">
+<button class="w-full bg-primary text-white h-14 rounded-full flex items-center justify-between px-8 shadow-glow active:scale-95 transition-all">
+<div class="flex items-center gap-3">
+<div class="bg-white/20 w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold">2</div>
+<span class="font-bold uppercase tracking-widest text-xs">View Cart</span>
+</div>
+<span class="font-bold text-sm">₣ 127.00</span>
+</button>
+</div>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-20 px-4 pb-safe bg-[#181818]/85 backdrop-blur-md border-t border-white/5 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]">
+<a class="flex flex-col items-center justify-center text-[#f20d0d] drop-shadow-[0_0_8px_rgba(242,13,13,0.5)]" href="#">
+<span class="material-symbols-outlined" data-icon="home" style="font-variation-settings: 'FILL' 1;">home</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-[0.1em] font-medium mt-1">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-500 hover:text-zinc-200 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="Confirmation_Number">confirmation_number</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-[0.1em] font-medium mt-1">Activity</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-500 hover:text-zinc-200 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="account_balance_wallet">account_balance_wallet</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-[0.1em] font-medium mt-1">Wallet</span>
+</a>
+<a class="flex flex-col items-center justify-center text-zinc-500 hover:text-zinc-200 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-[0.1em] font-medium mt-1">Account</span>
+</a>
+</nav>
+</body></html>
