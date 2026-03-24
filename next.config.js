@@ -27,13 +27,78 @@ const nextConfig = {
         ],
       },
       {
-        source: '/:path((?!admin|api|driver|vendor|agency|agent).*)',
+        // All pages: index by default
+        source: '/:path*',
         headers: [
           { key: 'X-Robots-Tag', value: 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' },
         ],
       },
       {
-        source: '/(admin|api|driver|vendor|agency|agent)(.*)',
+        // Block internal admin, dispatch, ledger, and API routes
+        source: '/(admin|dispatch|ledger|api|_next)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block private driver pages (allow login & signup)
+        source: '/driver/(dashboard|history|map|pending|wallet|profile|ride)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block private vendor pages (allow login & signup)
+        source: '/vendor/(dashboard|menu|orders|payouts|reports|reviews|wallet|profile)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block private agent pages (allow login)
+        source: '/agent/(dashboard|orders|history|payouts|wallet|profile|delivery|ride)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block all agency pages (signup is at /signup/agency)
+        source: '/agency/(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block private handyman pages (allow landing /handyman and portfolios)
+        source: '/handyman/(dashboard|chats|history|mission|wallet|profile)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block private nanny pages (allow landing /nanny and portfolios)
+        source: '/nanny/(dashboard|chats|history|mission|insights|wallet|profile)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block all hotel manager pages (allow /hotels public listing)
+        source: '/hotel/(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block all influencer pages (signup at /signup/influencer)
+        source: '/influencer/(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block private user pages
+        source: '/(dashboard|profile|chat|checkout|settle|wallet|notifications|payout|scan|cart|realty|accountants|history)(.*)',
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
