@@ -1,18 +1,8 @@
-import type { Metadata } from 'next';
+import { buildMetadata } from '@/lib/seo-config';
+import type { ReactNode } from 'react';
 
-export const metadata: Metadata = {
-  title: 'Food Delivery in Bamenda, Cameroon',
-  description: 'Order food from top restaurants and local kitchens in Bamenda with fast delivery to your door. Discover the best meals across Cameroon with EataLyft Food.',
-  keywords: ['food delivery Bamenda', 'order food Cameroon', 'restaurant delivery Bamenda', 'EataLyft food', 'livraison nourriture Bamenda', 'meilleur restaurant Cameroun', 'food app Cameroon'],
-  alternates: { canonical: 'https://eatalyft.cm/food' },
-  openGraph: {
-    title: 'Food Delivery in Bamenda, Cameroon | EataLyft',
-    description: 'Order from top restaurants and local kitchens in Bamenda with fast delivery to your door.',
-    url: 'https://eatalyft.cm/food',
-    type: 'website',
-  },
-};
+export const metadata = buildMetadata('food');
 
-export default function FoodLayout({ children }: { children: React.ReactNode }) {
+export default function FoodLayout({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }

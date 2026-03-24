@@ -62,7 +62,14 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description,
     keywords: typeof keywords === 'string' ? keywords.split(',').map((k: string) => k.trim()) : keywords,
-    alternates: { canonical: 'https://eatalyft.cm' },
+    alternates: {
+      canonical: 'https://eatalyft.cm',
+      languages: {
+        'en-CM': 'https://eatalyft.cm',
+        'fr-CM': 'https://eatalyft.cm',
+        'x-default': 'https://eatalyft.cm',
+      },
+    },
     authors: [{ name: 'EataLyft' }],
     metadataBase: new URL('https://eatalyft.cm'),
     applicationName: 'EataLyft',

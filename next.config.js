@@ -26,6 +26,31 @@ const nextConfig = {
           { key: 'Permissions-Policy',       value: 'camera=(), microphone=(), geolocation=(self)' },
         ],
       },
+      {
+        source: '/:path((?!admin|api|driver|vendor|agency|agent).*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' },
+        ],
+      },
+      {
+        source: '/(admin|api|driver|vendor|agency|agent)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/sitemap.xml',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=43200' },
+          { key: 'Content-Type', value: 'application/xml; charset=utf-8' },
+        ],
+      },
+      {
+        source: '/robots.txt',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400' },
+        ],
+      },
     ];
   },
   async redirects() {
