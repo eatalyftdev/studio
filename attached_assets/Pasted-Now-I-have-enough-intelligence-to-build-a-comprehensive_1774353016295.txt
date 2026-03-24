@@ -1,0 +1,60 @@
+Now I have enough intelligence to build a comprehensive, highly detailed SEO audit. Let me produce it.Now let me build the full audit report as an interactive widget alongside the detailed written analysis.
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.25s;
+    animation-timing-function: cubic-bezier(0.19, 1, 0.22, 1);
+  }
+VvisualizeVvisualize show_widgetHere is the full professional SEO audit for EataLyft.cm, structured as a senior consultant's findings. Use the tabbed dashboard above to navigate sections — below is the complete written analysis.
+
+The Headline Finding
+The most critical discovery is that eatalyft.cm returns an HTTP 403 Forbidden error to all external visitors, including Googlebot. This is a total SEO blackout — no indexing, no ranking, no organic traffic. Every other recommendation in this audit is secondary to fixing this single issue.
+
+1. Technical SEO Audit
+Crawlability — Score: 0/10
+The homepage is completely inaccessible. When attempting to fetch https://eatalyft.cm, the server returns a 403, meaning a firewall, IP restriction, or server misconfiguration is blocking all outside access. Google's crawler would have abandoned this domain after the first failed crawl and deprioritized it in its crawl queue. The subdomain hotel.eatalyft.cm has a DNS resolution failure on its robots.txt, compounding the problem.
+Step-by-step fix: Run curl -I https://eatalyft.cm from your server terminal to confirm the response code. Check your web server config (Apache .htaccess or NGINX nginx.conf) for any deny from all directives, geo-blocking rules, or Cloudflare Access rules that may be blocking the public. If using a hosting panel like cPanel, check the IP Blocker and Hotlink Protection settings and disable any rules that block general web traffic.
+Sitemap & Robots.txt — Missing
+No sitemap exists at eatalyft.cm/sitemap.xml. No robots.txt is accessible. Without these, Google has no roadmap of the site and no crawl instructions. Once the 403 is resolved, immediately create a robots.txt file with User-agent: * Allow: / and a pointer Sitemap: https://eatalyft.cm/sitemap.xml. Generate the sitemap using your CMS (WordPress Yoast, or an online generator for static sites) and submit it in Google Search Console.
+HTTPS & Security
+Enforce a 301 permanent redirect from http://eatalyft.cm to https://eatalyft.cm. Verify the SSL certificate is valid and not expiring. Add HSTS headers. Choose one canonical domain (www vs. non-www) and redirect the other permanently.
+Core Web Vitals
+Unmeasurable until the site is unblocked. After resolving access, test immediately in PageSpeed Insights and Chrome UX Report. For a mobile-first Cameroonian audience on 3G/4G connections, target LCP under 2.5 seconds — this requires aggressive image optimization (WebP format, lazy loading), minimal JavaScript, and a CDN. Cloudflare's free tier is suitable and easy to implement.
+Structured Data
+No schema markup exists. Add at minimum: LocalBusiness schema (with address in Bamenda, phone, hours, service area), Service schema for each offering, and MobileApplication schema linking to your app store listings. This unlocks rich results and enhances visibility in Google's knowledge panels.
+
+2. On-Page SEO Analysis
+Current state: Because the site is blocked, it is impossible to confirm existing tags. Based on the minimal Google index footprint (only one subdomain result found via site: search), it is clear no on-page optimization has been done.
+Title Tags
+Current: Likely just "EataLyft" or blank.
+Optimized homepage title: EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon (60 characters). Every page needs a unique title. Service pages should follow the pattern: [City] Food Delivery | Order Online – EataLyft and Book a Ride in Bamenda | EataLyft Ride-Hailing.
+Meta Descriptions
+Optimized homepage: "Book affordable rides, order food & send packages across Bamenda and Cameroon. Download EataLyft — your all-in-one transport and delivery super app." (154 characters). Include a call to action. Do not duplicate across pages.
+Header Hierarchy
+The H1 should be unique per page and keyword-forward. On the homepage: "Bamenda's Fastest Ride-Hailing & Delivery Platform". H2s should name each core service explicitly. H3s handle supporting detail. Never skip heading levels.
+Content Gaps
+The site appears to have minimal body copy. Google needs at least 300–500 words per page to understand topical relevance. Homepage copy should explicitly mention: Bamenda, North-West Cameroon, ride booking, food delivery, logistics, hotel booking, and the app download. Write in both English and French, since Cameroon is bilingual — this doubles your keyword coverage.
+
+3. Internal Linking & Site Architecture
+The decision to place the hotel service on a subdomain (hotel.eatalyft.cm) rather than a subfolder (eatalyft.cm/hotel/) is a significant architectural mistake. Subdomains are treated as separate websites by Google, so all the authority earned by the main domain does not pass to the hotel subdomain and vice versa. Consolidate everything under the root domain using subdirectories.
+The recommended SILO structure (visible in the Architecture tab above) groups pages into topic clusters — Transport, Food, Logistics, Hotel — with strong internal cross-linking within each cluster. Every page should be reachable from the homepage within three clicks. A blog at /blog/ is essential for capturing informational search intent and building topical authority over time.
+
+4. Off-Page SEO & Authority
+EataLyft was founded in January 2024 in Bamenda, making it a young startup LinkedIn with essentially no established backlink profile. The estimated Domain Authority is 1–5/100.
+The highest-ROI link-building activities at this stage are local directory listings (Google Business Profile is the single most important one), getting coverage from African tech media such as Disrupt Africa, CamerTech, and Journal du Cameroun, and having partner restaurants and businesses link back to EataLyft from their own sites. App store listings on Google Play and the App Store are indexed by Google and provide authoritative brand signals.
+Avoid any paid link schemes or directories of questionable quality. At this early stage, five high-quality contextual links from legitimate media will outperform 500 directory submissions.
+
+5. Performance & UX SEO
+For a ride-hailing and food delivery platform targeting Cameroon, the user base is overwhelmingly mobile, likely on mid-range Android devices with 3G or 4G connections. This demands a mobile-first, performance-first approach. Key actions: serve images in WebP format, use a CDN (Cloudflare free), defer non-critical JavaScript, and ensure tap targets are at least 44×44px. A slow site means users bounce, and Google's Core Web Vitals directly affect ranking.
+The UX must make the primary conversion action — downloading the app or booking a ride — immediately visible above the fold on mobile with a prominent CTA button.
+
+6. Competitor Landscape
+The three primary competitors are Gozem (the regional super-app leader, strong in Douala/Yaoundé), Flavrr (food delivery focused, Douala-centric), and Vitesse Delivery (logistics, Douala). Reeyo serves Douala, Buea, and Limbe Reeyoapp, and Spreeloop is positioned as the leading food delivery platform for Douala. Spreeloop Critically, none of these competitors are properly serving Bamenda or the North-West Region. This is EataLyft's primary SEO moat — own every local keyword for this geography before any of them expand.
+Cameroon's online food delivery market is experiencing a surge in demand as consumers increasingly rely on digital platforms for convenient and contactless meal delivery, and the market is still in its early stages but expected to grow rapidly. Statista This growth trajectory means the keyword competition will intensify — EataLyft must establish topical authority now.
+
+7. Top 10 Critical Issues — Priority Ranked
+RankIssueImpactDifficulty1Homepage returns 403 — site invisible to GoogleCriticalEasy2No Google Search Console setupCriticalEasy3No XML sitemapHighEasy4No robots.txt accessibleHighEasy5No on-page SEO (titles, H1, meta)HighModerate6Hotel service on subdomain (splitting authority)HighModerate7No Google Business ProfileHighEasy8No structured data / SchemaMediumModerate9No crawlable content / blogHighHard10No backlinks / zero domain authorityHighHard
+
+Key Tools to Use
+Free tier tools that cover everything needed for the first 90 days: Google Search Console (crawl monitoring, indexing), Google PageSpeed Insights (Core Web Vitals), Google Analytics 4 (traffic), Google Business Profile (local SEO), Screaming Frog SEO Spider (free up to 500 URLs — for site crawl), Ahrefs Webmaster Tools (free, for backlink monitoring), and Ubersuggest or Google Keyword Planner (keyword research).
+The entire situation is recoverable. EataLyft operates in an underserved market with minimal local competition. Fix the server access issue this week, and the path to page-one rankings for Bamenda-specific terms is realistic within 60–90 days of clean indexing.

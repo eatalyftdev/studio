@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 
 /**
@@ -30,7 +28,7 @@ export default function StructuredData() {
       image: `${BASE_URL}/og-image.png`,
       description:
         "Cameroon's premier integrated smart mobility super app. One platform for rides, food delivery, parcel logistics, and smart home services.",
-      foundingDate: '2023',
+      foundingDate: '2024',
       foundingLocation: {
         '@type': 'Place',
         name: 'Douala, Cameroon',

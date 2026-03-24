@@ -49,9 +49,9 @@ export async function generateMetadata(): Promise<Metadata> {
       console.warn("[Metadata Engine] Registry latent, using fallback nodes.");
   }
 
-  const title = seoData.title || 'EataLyft | One App, Infinite Moves, Unlimited Possibilities';
-  const description = seoData.description || 'The all-in-one ecosystem for ride-hailing, food delivery, and smart logistics.';
-  const keywords = seoData.keywords || 'ride-hailing, food delivery, cameroon, logistics';
+  const title = seoData.title || 'EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon';
+  const description = seoData.description || 'Book affordable rides, order food & send packages across Bamenda and Cameroon. EataLyft — your all-in-one transport and delivery super app.';
+  const keywords = seoData.keywords || 'ride-hailing Cameroon, food delivery Bamenda, parcel delivery Cameroon, EataLyft, taxi Bamenda, moto taxi Cameroon, livraison nourriture Cameroun, bus ticket Cameroon, handyman Bamenda, nanny service Cameroon';
   const ogImage = seoData.ogImage || '/favicon.png';
   const favicon = seoData.faviconUrl || '/favicon.ico';
 
@@ -78,12 +78,13 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     openGraph: {
       type: 'website',
-      locale: 'en_US',
+      locale: 'en_CM',
+      alternateLocale: ['fr_CM'],
       url: 'https://eatalyft.cm',
-      siteName: 'EataLyft Horizon',
+      siteName: 'EataLyft',
       title,
       description,
-      images: [{ url: ogImage }],
+      images: [{ url: ogImage, width: 1200, height: 630, alt: 'EataLyft – Cameroon Super App' }],
     },
     twitter: {
       card: 'summary_large_image',

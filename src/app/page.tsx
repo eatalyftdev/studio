@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Header from '@/components/header';
 import HeroSection from '@/components/sections/hero';
 import AboutSection from '@/components/sections/about';
@@ -19,6 +20,19 @@ import HandymenSection from '@/components/sections/handymen';
 import NanniesSection from '@/components/sections/nannies';
 import DestinationsSection from '@/components/sections/destinations';
 import CreatorsSection from '@/components/sections/creators';
+
+export const metadata: Metadata = {
+  title: 'EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon',
+  description: 'Book affordable rides, order food & send packages across Bamenda and Cameroon. Download EataLyft — your all-in-one transport and delivery super app.',
+  keywords: ['ride hailing Cameroon', 'food delivery Bamenda', 'parcel delivery Cameroon', 'EataLyft', 'taxi Bamenda', 'moto taxi Cameroon', 'livraison Cameroun', 'bus ticket Cameroon', 'super app Cameroon'],
+  alternates: { canonical: 'https://eatalyft.cm' },
+  openGraph: {
+    title: 'EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon',
+    description: 'Book affordable rides, order food & send packages across Bamenda and Cameroon. One app, infinite moves.',
+    url: 'https://eatalyft.cm',
+    type: 'website',
+  },
+};
 
 export default function Home() {
   const jsonLd = {
