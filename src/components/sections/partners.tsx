@@ -2,6 +2,7 @@
 'use client';
 
 import React from "react";
+import Image from "next/image";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy } from "firebase/firestore";
 import { Card, CardContent } from "@/components/ui/card";
@@ -47,10 +48,12 @@ export default function PartnersSection() {
                 <Card key={partner.id} className="bg-card border-border/50 hover:border-primary/30 transition-all duration-[length:700ms] group rounded-[2rem] shadow-sm overflow-hidden active:scale-[0.98]">
                     <CardContent className="p-8 flex flex-col items-center justify-center text-center gap-6">
                         <div className="relative h-16 w-full flex items-center justify-center transition-transform duration-[length:700ms] group-hover:scale-110">
-                            <img
+                            <Image
                                 src={partner.logoUrl}
                                 alt={`${partner.name} logo`}
-                                className="object-contain max-h-full w-auto grayscale group-hover:grayscale-0 transition-all duration-[length:700ms]"
+                                fill
+                                sizes="(max-width: 768px) 50vw, 25vw"
+                                className="object-contain p-2 grayscale group-hover:grayscale-0 transition-all duration-[length:700ms]"
                             />
                         </div>
                         <div className="space-y-1">

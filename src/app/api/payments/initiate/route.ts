@@ -72,8 +72,6 @@ export async function POST(request: NextRequest) {
     // mode: "synchronous" — microservice waits for USSD confirmation before returning
     const serviceType: string = paymentData.missionMetadata?.type || 'Wallet';
 
-    console.log(`[EataPay] Initiating ${serviceType} payment — ${totalToCharge} XAF via ${service}`);
-
     const msResult = await collectPayment({
       phone: phoneNumber,
       amount: totalToCharge,
@@ -157,8 +155,6 @@ export async function POST(request: NextRequest) {
     }
 
     await batch.commit();
-
-    console.log(`[EataPay] Payment settled — ref: ${msRef}, status: ${finalStatus}`);
 
     return NextResponse.json({
       success: true,

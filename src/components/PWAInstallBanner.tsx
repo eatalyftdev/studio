@@ -153,6 +153,7 @@ export default function PWAInstallBanner() {
       {/* ✅ Install Success Overlay */}
       {showSuccess && (
         <div
+          role="alert" aria-live="assertive"
           className="fixed inset-0 z-[10001] flex flex-col items-center justify-center bg-[#0d0d0d]/96 backdrop-blur-md"
           style={{ animation: 'successFadeIn 0.4s ease-out' }}
         >
@@ -178,7 +179,7 @@ export default function PWAInstallBanner() {
 
       {/* 🔄 App Update Notification */}
       {updateAvailable && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-sm" style={{ animation: 'slideDown 0.35s cubic-bezier(0.34,1.56,0.64,1)' }}>
+        <div role="status" aria-live="polite" className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-sm" style={{ animation: 'slideDown 0.35s cubic-bezier(0.34,1.56,0.64,1)' }}>
           <div className="bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-700/60 overflow-hidden">
             <div className="flex items-center gap-3 p-4">
               <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-blue-950 flex items-center justify-center">
@@ -202,7 +203,7 @@ export default function PWAInstallBanner() {
 
       {/* 📲 Install Banner */}
       {visible && !isStandalone && !justInstalled && (
-        <div className="fixed bottom-5 left-4 right-4 z-[9998] max-w-lg mx-auto" style={{ animation: 'slideUp 0.4s cubic-bezier(0.34,1.56,0.64,1)' }}>
+        <div role="region" aria-label="App Installation" className="fixed bottom-5 left-4 right-4 z-[9998] max-w-lg mx-auto" style={{ animation: 'slideUp 0.4s cubic-bezier(0.34,1.56,0.64,1)' }}>
           <div className="bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-700/60 overflow-hidden">
             <div className="flex items-center gap-3 p-4">
               <div className="flex-shrink-0 w-12 h-12 rounded-2xl bg-red-600 flex items-center justify-center shadow-lg" style={{ boxShadow: '0 4px 16px rgba(220,38,38,0.4)' }}>
@@ -241,12 +242,12 @@ export default function PWAInstallBanner() {
 
       {/* 🍎 iOS Guide — Safari share sheet (Apple's only supported install path) */}
       {showIOSGuide && (
-        <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-end justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="ios-guide-title" className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-end justify-center p-4">
           <div className="bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-zinc-700/60" style={{ animation: 'slideUp 0.3s ease-out' }}>
             <div className="flex items-center justify-between p-5 border-b border-zinc-700/60">
               <div className="flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-red-500" />
-                <h3 className="font-bold text-white text-sm">Add to Home Screen — iOS</h3>
+                <h3 id="ios-guide-title" className="font-bold text-white text-sm">Add to Home Screen — iOS</h3>
               </div>
               <button onClick={handleDismiss} className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors rounded-full">
                 <X className="w-4 h-4" />

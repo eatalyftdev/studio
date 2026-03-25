@@ -21,6 +21,9 @@ export default {
         body: ["Noto Sans", "sans-serif"],
         code: ['monospace'],
       },
+      padding: {
+        'safe': 'env(safe-area-inset-bottom)',
+      },
       colors: {
         background: 'hsl(var(--background))',
         'background-dark': '#221010',

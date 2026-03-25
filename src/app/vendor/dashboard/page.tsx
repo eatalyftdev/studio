@@ -8,7 +8,7 @@
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { AreaChart, Area, XAxis, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
+import dynamic from 'next/dynamic';
 import {
   DollarSign,
   ShoppingCart,
@@ -46,8 +46,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig } from '@/components/ui/chart';
+import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
+
+const VendorRevenueChart = dynamic(() => import('@/components/vendor-revenue-chart'), {
+    ssr: false,
+    loading: () => <Skeleton className="w-full h-full rounded-3xl" />
+});
 
 type Order = {
   id: string;
@@ -62,12 +67,7 @@ type Review = {
     rating: number;
 };
 
-const chartConfig = {
-  sales: {
-    label: "Sales",
-    color: "hsl(var(--primary))",
-  },
-} satisfies ChartConfig;
+
 
 const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
     <Card className="border-none shadow-sm hover:shadow-xl transition-all duration-700 group bg-card h-full rounded-[2.5rem] overflow-hidden relative">
@@ -271,40 +271,9 @@ export default function VendorDashboardPage() {
                                 </div>
                             </CardHeader>
                             <CardContent className="p-4 pt-10 min-h-[350px]">
-                                <ChartContainer config={chartConfig} className="w-full h-full">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <AreaChart data={chartData} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>
-                                            <defs>
-                                                <linearGradient id="fillSales" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
-                                                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                                                </linearGradient>
-                                            </defs>
-                                            <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/30" />
-                                            <XAxis
-                                                dataKey="date"
-                                                tickLine={false}
-                                                axisLine={false}
-                                                tickMargin={12}
-                                                tickFormatter={(value) => value.split(' ')[1]}
-                                                className="text-[10px] font-black text-muted-foreground uppercase tracking-widest"
-                                            />
-                                            <ChartTooltip
-                                                cursor={{ stroke: 'hsl(var(--primary))', strokeWidth: 1, strokeDasharray: '4 4' }}
-                                                content={<ChartTooltipContent indicator="line" className="bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl rounded-2xl p-4 font-black" />}
-                                            />
-                                            <Area
-                                                dataKey="sales"
-                                                type="monotone"
-                                                fill="url(#fillSales)"
-                                                stroke="hsl(var(--primary))"
-                                                strokeWidth={4}
-                                                dot={{ r: 4, strokeWidth: 2, fill: 'hsl(var(--background))', stroke: 'hsl(var(--primary))' }}
-                                                activeDot={{ r: 8, strokeWidth: 4, stroke: 'hsl(var(--background))', fill: 'hsl(var(--primary))' }}
-                                            />
-                                        </AreaChart>
-                                    </ResponsiveContainer>
-                                </ChartContainer>
+                                <div className="w-full h-full">
+                                    <VendorRevenueChart data={chartData} />
+                                </div>
                             </CardContent>
                         </Card>
 

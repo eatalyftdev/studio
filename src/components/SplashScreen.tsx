@@ -201,8 +201,7 @@ function RingAnim({ size, delay, opacity }: { size: number; delay: number; opaci
         transform: 'translate(-50%, -50%)',
         borderRadius: '50%',
         border: `1.5px solid rgba(242,13,13,${opacity})`,
-        // @ts-ignore
-        '--op': opacity,
+        ...({ '--op': opacity } as React.CSSProperties),
         animation: `splashRingPulse 2.5s ease-in-out ${delay}ms infinite`,
       }}
     />
