@@ -161,7 +161,7 @@ export default function HotelDetailPage() {
                     src={hotelPhoto} 
                     alt={hotel.name} 
                     fill 
-                    className="object-cover transition-transform duration-[5000ms] hover:scale-105"
+                    className="object-cover transition-transform [transition-duration:5000ms] hover:scale-105"
                     priority
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent"></div>
@@ -284,7 +284,7 @@ export default function HotelDetailPage() {
                                                 src={room.imageUrls?.[0] || "https://picsum.photos/seed/room/600/400"} 
                                                 alt={room.name} 
                                                 fill 
-                                                className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" 
+                                                className="object-cover transition-transform [transition-duration:3000ms] group-hover:scale-110" 
                                             />
                                             <div className="absolute inset-0 bg-gradient-to-r from-black/20 via-transparent to-transparent"></div>
                                             <div className="absolute top-6 left-6 flex flex-col gap-2">

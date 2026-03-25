@@ -150,7 +150,7 @@ export default function ProfessionalPortfolioPage() {
                         src={pro.profileImageUrl || 'https://picsum.photos/seed/handyman/800/1200'} 
                         alt={pro.firstName} 
                         fill 
-                        className="object-cover transition-transform duration-[3000ms] scale-110 hover:scale-100"
+                        className="object-cover transition-transform [transition-duration:3000ms] scale-110 hover:scale-100"
                         priority
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>

@@ -59,15 +59,15 @@ const busTripNotificationFlow = ai.defineFlow(
         
         if (userData?.fcmToken) {
           await sendNotification({
-            fcmToken: userData.fcmToken,
-            title,
-            body,
+            fcmToken: userData.fcmToken as string,
+            title: title as string,
+            body: body as string,
             sound: 'default',
             data: {
               type: 'bus_update',
-              tripId,
+              tripId: tripId,
               route: `/history/bus/${tripId}`
-            }
+            } as Record<string, string>
           }).catch(console.error);
           notifiedCount++;
         }
