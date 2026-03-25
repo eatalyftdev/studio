@@ -232,7 +232,7 @@ function RidePageContent() {
         });
         if (result.isValid) {
             setAppliedPromo(result);
-            toast({ title: "Promo synchronized" });
+            toast({ title: "Promo synchronized", variant: "success" });
         } else {
             toast({ variant: 'destructive', title: (result as { error?: string }).error });
         }

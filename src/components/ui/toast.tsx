@@ -14,10 +14,10 @@ const ToastViewport = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Viewport
     ref={ref}
-    className={cn(
-      "fixed bottom-0 right-0 z-[100] flex max-h-screen w-full flex-col gap-3 p-4 sm:max-w-[420px]",
-      className
-    )}
+  className={cn(
+    "fixed top-0 left-1/2 -translate-x-1/2 z-[100] flex max-h-screen w-full flex-col-reverse gap-3 p-4 sm:max-w-[420px]",
+    className
+  )}
     {...props}
   />
 ))
@@ -33,8 +33,8 @@ const toastVariants = cva(
     "data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)]",
     "data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)]",
     "data-[swipe=move]:transition-none",
-    "data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-4 data-[state=open]:fade-in-0",
-    "data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right-full data-[state=closed]:fade-out-80",
+  "data-[state=open]:animate-in data-[state=open]:slide-in-from-top-4 data-[state=open]:fade-in-0",
+  "data-[state=closed]:animate-out data-[state=closed]:slide-out-to-top-full data-[state=closed]:fade-out-80",
   ].join(" "),
   {
     variants: {

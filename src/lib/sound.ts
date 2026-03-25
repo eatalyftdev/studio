@@ -33,6 +33,11 @@ export const playNotificationSound = (): void => {
 export const playSuccessSound = (): void => {
   if (typeof window === 'undefined') return;
   tryPlay('/online.mp3');
+
+  /* Haptic pulse: a single short vibration to signal "confirmed". */
+  if ('vibrate' in navigator) {
+    navigator.vibrate(100);
+  }
 };
 
 /** Played when an action fails. Also triggers device haptics. */
