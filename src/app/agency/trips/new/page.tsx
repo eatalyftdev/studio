@@ -7,7 +7,7 @@ import { collection, query, where, doc, serverTimestamp, Timestamp, getDoc } fro
 import { addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
+import { z } from 'zod';
 import { 
     ArrowLeft as ArrowLeftIcon,
     MapPin,

@@ -42,8 +42,28 @@ declare module 'react' {
 
 declare module 'react-dom';
 declare module 'react/jsx-runtime';
-declare module 'next/server';
-declare module 'next/navigation';
+
+declare module 'next/server' {
+  export class NextRequest extends Request {
+    json(): Promise<any>;
+  }
+  export class NextResponse extends Response {
+    static json(body: any, init?: any): NextResponse;
+  }
+}
+
+declare module 'next/navigation' {
+  export const useRouter: any;
+  export const usePathname: any;
+  export const useSearchParams: any;
+  export const redirect: any;
+}
+
+declare module 'zod' {
+  export const z: any;
+  export type infer<T> = any;
+}
+
 declare module 'next/link';
 declare module 'next/dynamic';
 declare module '@radix-ui/react-slot';
