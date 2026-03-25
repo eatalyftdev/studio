@@ -308,9 +308,17 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       }
   };
 
-  const finalizeMissionRedirection = (missionId: string) => {
+  const finalizeMissionRedirection = async (missionId: string) => {
       if (serviceType === 'Food') clearCart();
+      if (serviceType === 'Parcel' && firestore && missionId && !missionId.startsWith('UNLINKED')) {
+          try {
+              await updateDoc(doc(firestore, 'parcels', missionId), {
+                  paymentStatus: 'paid', paymentMethod, paidAmount: netPayable, updatedAt: serverTimestamp()
+              });
+          } catch {}
+      }
       switch(serviceType) {
+          case 'Food': router.push(`/food/track/${missionId}`); break;
           case 'Ride': router.push(`/ride/${missionId}`); break;
           case 'Parcel': router.push(`/parcel/${missionId}`); break;
           case 'Bus': router.push(`/bus/success/${missionId}`); break;
