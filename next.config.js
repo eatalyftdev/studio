@@ -212,6 +212,18 @@ const nextConfig = {
         hostname: '**.s3.amazonaws.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'mesomb.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'http',
+        hostname: 'mesomb.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
