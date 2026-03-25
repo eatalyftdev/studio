@@ -122,7 +122,7 @@ function AddDriverForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 throw new Error(result.error);
             }
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }

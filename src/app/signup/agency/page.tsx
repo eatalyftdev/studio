@@ -165,7 +165,7 @@ export default function AgencySignupPage() {
       router.push('/agency/dashboard');
 
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     } finally {
       setLoading(false);
     }

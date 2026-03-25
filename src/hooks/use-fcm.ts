@@ -3,12 +3,13 @@
 import { useState, useEffect } from 'react';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { useFirebaseApp, useFirestore, useUser } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, arrayUnion, serverTimestamp } from 'firebase/firestore';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useAdmin } from './use-admin';
 
 /**
  * @fileOverview Hardened FCM Token Manager.
- * Optimized for role-based persistent identity nodes.
+ * Optimized for multi-device support and role-based operational nodes.
  */
 export const useFCM = () => {
   const [fcmToken, setFcmToken] = useState<string | null>(null);
@@ -18,6 +19,7 @@ export const useFCM = () => {
   const firebaseApp = useFirebaseApp();
   const firestore = useFirestore();
   const { user } = useUser();
+  const { isAdmin } = useAdmin();
 
   useEffect(() => {
     const retrieveToken = async () => {
@@ -57,27 +59,34 @@ export const useFCM = () => {
 
             // 🛡️ OPERATIONAL ROLE-BASED IDENTITY SYNC
             // Only persist FCM tokens for field operatives and admin staff.
-            // Regular users are excluded — availability tracking is for operational roles only.
-            const operationalRoles = ['admins', 'drivers', 'agents', 'vendors', 'handymen', 'nannies', 'hotels', 'agencies'];
+            const operationalRoles = ['drivers', 'agents', 'vendors', 'handymen', 'nannies', 'hotels', 'agencies'];
             let resolvedCollection: string | null = null;
 
-            for (const role of operationalRoles) {
-                const snap = await getDoc(doc(firestore, role, user.uid));
-                if (snap.exists()) {
-                    resolvedCollection = role;
-                    break;
+            if (isAdmin) {
+                resolvedCollection = 'users'; // Admins are in the users collection
+            } else {
+                for (const role of operationalRoles) {
+                    const snap = await getDoc(doc(firestore, role, user.uid));
+                    if (snap.exists()) {
+                        resolvedCollection = role;
+                        break;
+                    }
                 }
             }
 
             if (!resolvedCollection) {
-                console.log('[EataSync] Regular user — FCM token persistence skipped (non-operational role).');
+                console.log('[EataSync] Non-operational role — FCM persistence skipped.');
                 return;
             }
 
             const identityRef = doc(firestore, resolvedCollection, user.uid);
+            
+            // 🚀 MULTI-TOKEN EVOLUTION
+            // We use arrayUnion to support multiple devices, while keeping the legacy fcmToken for backward compatibility.
             updateDocumentNonBlocking(identityRef, { 
-                fcmToken: currentToken,
-                lastSeen: new Date(),
+                fcmToken: currentToken, // Legacy: last device registered
+                fcmTokens: arrayUnion(currentToken), // New: all active devices
+                lastSeen: serverTimestamp(),
                 pwaInstalled: window.matchMedia('(display-mode: standalone)').matches
             });
             
@@ -94,7 +103,8 @@ export const useFCM = () => {
         retrieveToken();
     }
 
-  }, [firebaseApp, firestore, user]);
+  }, [firebaseApp, firestore, user, isAdmin]);
 
   return { fcmToken, notificationPermission, error };
 };
+

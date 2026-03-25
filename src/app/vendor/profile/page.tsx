@@ -130,7 +130,7 @@ export default function VendorProfilePage() {
         }, { merge: true });
         toast({ title: 'Intelligence Updated', description: 'Business profile successfully synchronized.' });
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     } finally {
         setLoading(false);
     }
@@ -145,7 +145,7 @@ export default function VendorProfilePage() {
         toast({ title: "Identity Scrubbed", description: "All business records have been erased." });
         router.push('/');
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     } finally {
         setIsDeleting(false);
         setReauthPassword('');

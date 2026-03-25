@@ -109,7 +109,7 @@ export default function AccountingReportsHub() {
         description: `${cycleId} ledger exported successfully.`,
       });
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     } finally {
       setIsExporting(null);
     }

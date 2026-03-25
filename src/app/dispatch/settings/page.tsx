@@ -105,7 +105,7 @@ export default function DispatchSettingsPage() {
             });
             toast({ title: "Intelligence Synchronized", description: "Identity manifest has been updated." });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSaving(false);
         }

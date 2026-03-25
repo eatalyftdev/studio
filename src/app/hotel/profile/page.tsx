@@ -182,7 +182,7 @@ export default function HotelProfilePage() {
             });
             toast({ title: "Intelligence Synchronized", description: "Property profile node has been updated." });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSaving(false);
         }

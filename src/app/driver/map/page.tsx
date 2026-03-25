@@ -37,7 +37,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { playNotificationSound } from '@/lib/sound';
-import { useDriverActions } from '@/hooks/useDriverActions';
+import { useDriverActions } from '@/hooks/use-driver-actions';
 
 const mapContainerStyle = {
   width: '100%',

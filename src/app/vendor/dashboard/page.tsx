@@ -54,26 +54,7 @@ const VendorRevenueChart = dynamic(() => import('@/components/vendor-revenue-cha
     loading: () => <Skeleton className="w-full h-full rounded-3xl" />
 });
 
-type Order = {
-  id: string;
-  totalAmount: number;
-  status: 'pending' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
-  orderDate: Timestamp;
-  items?: { name: string; quantity: number }[];
-};
-
-type Review = {
-    id: string;
-    rating: number;
-};
-
-type Vendor = {
-    id: string;
-    name?: string;
-    photoUrl?: string;
-    isOpen?: boolean;
-    [key: string]: any;
-};
+import { Order, Review, Vendor, ChartDataPoint } from '@/types/dashboard';
 
 
 
@@ -138,7 +119,12 @@ export default function VendorDashboardPage() {
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewsQuery);
 
     // 2. Data Calculation Engine
-    const { totalRevenue, currentMonthOrders, chartData, recentOrders } = useMemo(() => {
+    const { totalRevenue, currentMonthOrders, chartData, recentOrders } = useMemo<{
+        totalRevenue: number;
+        currentMonthOrders: number;
+        chartData: ChartDataPoint[];
+        recentOrders: Order[];
+    }>(() => {
         if (!orders) return { totalRevenue: 0, currentMonthOrders: 0, chartData: [], recentOrders: [] };
 
         const now = new Date();

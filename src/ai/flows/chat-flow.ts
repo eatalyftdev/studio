@@ -8,7 +8,8 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getDb, getMessaging } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
+import { sendToMultipleTokens, extractTokens } from '../notifications';
 
 const ChatNotificationInputSchema = z.object({
   recipientId: z.string().describe('The UID of the user to notify.'),
@@ -30,66 +31,40 @@ const sendChatNotificationFlow = ai.defineFlow(
   },
   async ({ recipientId, senderName, message, chatId }) => {
     const db = getDb();
-    const messaging = getMessaging();
     
-    // 1. Get the recipient's FCM token from their user document
-    let fcmToken: string | null = null;
+    // 1. Extract tokens from multiple possible operational nodes
+    let tokens: string[] = [];
     
-    const userDoc = await db.collection('users').doc(recipientId).get();
-    if (userDoc.exists && userDoc.data()?.fcmToken) {
-      fcmToken = userDoc.data()?.fcmToken;
-    } else {
-      // If not found, try the 'agents' collection
-      const agentDoc = await db.collection('agents').doc(recipientId).get();
-      if (agentDoc.exists && agentDoc.data()?.fcmToken) {
-        fcmToken = agentDoc.data()?.fcmToken;
+    const collections = ['users', 'agents', 'drivers', 'vendors', 'handymen', 'nannies'];
+    for (const col of collections) {
+      const snap = await db.collection(col).doc(recipientId).get();
+      if (snap.exists) {
+        tokens = [...tokens, ...extractTokens(snap.data())];
       }
     }
     
-    if (!fcmToken) {
-        console.log(`No FCM token found for recipientId: ${recipientId}`);
+    // Deduplicate
+    tokens = Array.from(new Set(tokens));
+    
+    if (tokens.length === 0) {
+        console.log(`[EataChat] No FCM tokens found for recipientId: ${recipientId}`);
         return { success: false, error: 'NO_TOKEN' };
     }
 
-
-    // 2. Construct the FCM message payload
-    const notificationPayload = {
-      token: fcmToken,
-      notification: {
-        title: `New message from ${senderName}`,
-        body: message,
-      },
+    // 2. Dispatch via multi-token utility
+    const result = await sendToMultipleTokens({
+      tokens,
+      title: `New message from ${senderName}`,
+      body: message,
       data: {
           chatId: chatId,
-          type: 'chat_message', // Custom data to help client-side routing
-      },
-      // APNs (Apple) specific configuration for background notifications
-      apns: {
-        payload: {
-          aps: {
-            'content-available': 1,
-          },
-        },
-      },
-      // Android specific configuration
-      android: {
-        priority: 'high' as const,
-      },
-    };
-
-    // 3. Send the message
-    try {
-      const response = await messaging.send(notificationPayload);
-      console.log('Successfully sent message:', response);
-      return { success: true };
-    } catch (error) {
-      console.error('Error sending message:', error);
-      // Common errors: 'messaging/invalid-argument', 'messaging/registration-token-not-registered'
-      // Handle token cleanup if it's not registered anymore
-       if (error.code === 'messaging/registration-token-not-registered') {
-        // You might want to remove the invalid token from your database here
+          type: 'chat_message',
       }
-      return { success: false, error: error.message };
-    }
+    });
+
+    return { 
+      success: result.success, 
+      error: result.error 
+    };
   }
 );

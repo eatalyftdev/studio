@@ -119,7 +119,7 @@ export default function SettlementAuthorityHub() {
                 toast({ title: "Action Verified", description: `Request node marked as ${action.toUpperCase()}.` });
             }
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsProcessing(null);
         }

@@ -120,7 +120,7 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 throw new Error(result.error);
             }
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -319,7 +319,7 @@ export default function AgenciesManagementPage() {
             await updateDoc(agencyRef, { isVerified: !agency.isVerified });
             toast({ title: "Trust Score Updated", description: `${agency.name} verification status changed.` });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         }
     };
 
@@ -330,7 +330,7 @@ export default function AgenciesManagementPage() {
             await updateDoc(agencyRef, { status });
             toast({ title: "Lifecycle Synchronized", description: `Agency status has been set to ${status.toUpperCase()}.` });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         }
     };
 

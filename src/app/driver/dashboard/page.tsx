@@ -32,7 +32,7 @@ import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { playNotificationSound } from '@/lib/sound';
-import { useDriverActions } from '@/hooks/useDriverActions';
+import { useDriverActions } from '@/hooks/use-driver-actions';
 import { cn } from '@/lib/utils';
 
 type DriverProfile = {

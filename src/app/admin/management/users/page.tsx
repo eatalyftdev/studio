@@ -55,7 +55,7 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 throw new Error(result.error);
             }
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -155,7 +155,7 @@ export default function UsersPage() {
                 throw new Error(result.error);
             }
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setUserToDelete(null);
         }

@@ -8,7 +8,8 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getDb, getMessaging } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
+import { sendToMultipleTokens, extractTokens } from '../notifications';
 
 const RideAcceptedNotificationInputSchema = z.object({
   userId: z.string().describe("The UID of the user to notify."),
@@ -29,48 +30,30 @@ const sendRideAcceptedNotificationFlow = ai.defineFlow(
   },
   async ({ userId, rideId, driverName }) => {
     const db = getDb();
-    const messaging = getMessaging();
     
-    // 1. Get the user's FCM token from their document
+    // 1. Safely extract tokens from user profile
     const userDoc = await db.collection('users').doc(userId).get();
-    const fcmToken = userDoc.exists ? userDoc.data()?.fcmToken : null;
+    const tokens = extractTokens(userDoc.data());
 
-    if (!fcmToken) {
-      console.log("No FCM token found for user:", userId);
+    if (tokens.length === 0) {
+      console.log("[EataRide] No FCM tokens found for user:", userId);
       return { success: false, error: 'NO_TOKEN' };
     }
 
-    // 2. Construct the FCM message payload
-    const notificationPayload = {
-      token: fcmToken,
-      notification: {
-        title: 'Your Driver is on the way!',
-        body: `${driverName} has accepted your ride request.`,
-      },
+    // 2. Dispatch via multi-token utility
+    const result = await sendToMultipleTokens({
+      tokens,
+      title: 'Your Driver is on the way!',
+      body: `${driverName} has accepted your ride request.`,
       data: {
           rideId: rideId,
-          type: 'ride_accepted', // Custom data for client-side routing
-      },
-      apns: {
-        payload: {
-          aps: {
-            sound: 'default',
-          },
-        },
-      },
-      android: {
-        priority: 'high' as const,
-      },
-    };
+          type: 'ride_accepted',
+      }
+    });
 
-    // 3. Send the message
-    try {
-      const response = await messaging.send(notificationPayload);
-      console.log('Successfully sent ride accepted notification:', response);
-      return { success: true };
-    } catch (error) {
-      console.error('Error sending message:', error);
-      return { success: false, error: error.message };
-    }
+    return { 
+      success: result.success, 
+      error: result.error 
+    };
   }
 );

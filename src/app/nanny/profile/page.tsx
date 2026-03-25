@@ -188,7 +188,7 @@ export default function NannyProfilePage() {
             toast({ title: "Intelligence Synchronized", description: "Your care node has been updated." });
             setIsEditDialogOpen(false);
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSaving(false);
         }

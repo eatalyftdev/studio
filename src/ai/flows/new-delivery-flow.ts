@@ -8,7 +8,8 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getDb, getMessaging } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
+import { sendToMultipleTokens, extractTokens } from '../notifications';
 
 const NewDeliveryNotificationInputSchema = z.object({
   orderId: z.string().describe('The ID of the new order/parcel.'),
@@ -28,9 +29,8 @@ const sendNewDeliveryNotificationFlow = ai.defineFlow(
   },
   async ({ orderId, orderType }) => {
     const db = getDb();
-    const messaging = getMessaging();
     
-    let fcmTokens: string[] = [];
+    let allTokens: string[] = [];
     try {
       const agentsSnapshot = await db.collection('agents')
         .where('status', '==', 'online')
@@ -38,59 +38,44 @@ const sendNewDeliveryNotificationFlow = ai.defineFlow(
         .get();
         
       if (agentsSnapshot.empty) {
-        console.log('No online agents found to notify.');
+        console.log('[EataDelivery] No online agents found to notify.');
         return { success: true, notifiedCount: 0 };
       }
 
       agentsSnapshot.forEach(doc => {
-        const agentData = doc.data();
-        if (agentData.fcmToken && typeof agentData.fcmToken === 'string' && agentData.fcmToken.length > 10) {
-          fcmTokens.push(agentData.fcmToken);
-        }
+        allTokens = [...allTokens, ...extractTokens(doc.data())];
       });
       
-      if (fcmTokens.length === 0) {
-          console.log('Online agents found, but none have FCM tokens.');
+      // Deduplicate
+      allTokens = Array.from(new Set(allTokens));
+
+      if (allTokens.length === 0) {
+          console.log('[EataDelivery] Online agents found, but none have FCM tokens.');
           return { success: true, notifiedCount: 0 };
       }
 
-    } catch(error) {
-        console.error('Error fetching agent tokens:', error);
+    } catch(error: any) {
+        console.error('[EataDelivery] Error fetching agent tokens:', error);
         return { success: false, error: 'Could not retrieve agent tokens.', notifiedCount: 0 };
     }
 
-    const notificationPayload = {
-      notification: {
-        title: `New ${orderType} Delivery Request!`,
-        body: 'A new delivery is available nearby. Tap to view.',
-      },
+    // 2. Dispatch via multi-token utility
+    const result = await sendToMultipleTokens({
+      tokens: allTokens,
+      title: `New ${orderType} Delivery Request!`,
+      body: 'A new delivery is available nearby. Tap to view.',
       data: {
           orderId: orderId,
           orderType: orderType,
           type: 'new_delivery_request',
       },
-      apns: {
-        payload: {
-          aps: {
-            'content-available': 1,
-            sound: 'notification.mp3',
-          },
-        },
-      },
-      android: {
-        priority: 'high' as const,
-      },
+      sound: 'notification.mp3'
+    });
+
+    return { 
+      success: result.success, 
+      error: result.error,
+      notifiedCount: result.successCount || 0
     };
-
-    try {
-      const response = await messaging.sendToDevice(fcmTokens, notificationPayload);
-      console.log('Successfully sent notifications to agents:', response);
-      
-      return { success: true, notifiedCount: response.successCount };
-
-    } catch (error) {
-      console.error('Error sending multicast message to agents:', error);
-      return { success: false, error: (error as Error).message, notifiedCount: 0 };
-    }
   }
 );

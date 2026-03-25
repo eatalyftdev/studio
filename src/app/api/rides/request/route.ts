@@ -3,6 +3,7 @@ import { getDb, getAuth, getMessaging } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { haversineDistance } from '@/lib/utils';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
+import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -108,14 +109,13 @@ export async function POST(request: NextRequest) {
       createdAt: Timestamp.now(),
     });
 
-    const fcmToken = bestPilot.data.fcmToken;
-    if (messaging && fcmToken) {
-      messaging.send({
-        token: fcmToken as string,
-        notification: { title: "New Mission Alert! 🚕", body: `Ride requested to ${dropoffAddress.split(',')[0]}.` },
+    const tokens = extractTokens(bestPilot.data);
+    if (tokens.length > 0) {
+      sendToMultipleTokens({
+        tokens,
+        title: "New Mission Alert! 🚕",
+        body: `Ride requested to ${dropoffAddress.split(',')[0]}.`,
         data: { type: 'new_ride_request', rideId: rideRef.id, requestId: requestRef.id },
-        android: { priority: 'high' as const },
-        apns: { payload: { aps: { 'content-available': 1 } } }
       }).catch(e => console.warn('[FCM] Dispatch failed:', e.message));
     }
 

@@ -183,7 +183,7 @@ export default function AgencyDashboard() {
                 toast({ title: "Protocol Synced", description: `Dispatched ${type} alerts to passengers.` });
             } else throw new Error("Cluster failure.");
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsPinging(null);
         }

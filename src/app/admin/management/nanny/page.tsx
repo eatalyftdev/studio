@@ -99,7 +99,7 @@ export default function NanniesManagementPage() {
             setEditingPro(null);
         } else throw new Error(result.error);
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     }
   };
 

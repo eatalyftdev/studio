@@ -54,7 +54,7 @@ export default function NewSupportTicketPage() {
             });
             router.push('/profile/support');
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
             setIsSubmitting(false);
         }
     };

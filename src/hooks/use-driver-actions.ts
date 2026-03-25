@@ -1,111 +1,149 @@
 'use client';
 
 import { useState } from 'react';
-import { useFirestore, useUser } from '@/firebase';
-import { doc, runTransaction } from 'firebase/firestore';
+import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
-import { completeRideAction, startRideAction } from '@/ai/flows/new-ride-flow';
 
-type Ride = {
-  id: string;
-  userId: string;
-};
-
-type Driver = {
-    id: string;
-    firstName: string;
-};
-
+/**
+ * @fileOverview Universal Pilot Lifecycle Hook.
+ * Interfaces with the Authority node for secure mission management.
+ */
 export function useDriverActions() {
-    const { user: driverUser } = useUser();
-    const firestore = useFirestore();
+    const { user } = useUser();
     const { toast } = useToast();
     const [isActionLoading, setIsActionLoading] = useState(false);
 
-    const acceptRide = async (ride: Ride, driver: Driver) => {
-        if (!firestore || !driverUser) return;
-        setIsActionLoading(true);
+    const apiBase = '/api/rides';
 
-        const rideRef = doc(firestore, 'rides', ride.id);
-        const driverRef = doc(firestore, 'drivers', driverUser.uid);
-
+    const callApi = async (endpoint: string, body: any) => {
+        if (!user) {
+            toast({ title: 'Auth Error', description: 'Log in again to continue.', variant: 'destructive' });
+            return null;
+        }
+        
         try {
-            await runTransaction(firestore, async (tx) => {
-                const rideSnap = await tx.get(rideRef);
-                const driverSnap = await tx.get(driverRef);
-
-                if (!rideSnap.exists() || rideSnap.data()?.driverId) {
-                    throw new Error('Ride is no longer available.');
-                }
-                if (!driverSnap.exists() || driverSnap.data()?.availability !== 'available') {
-                    throw new Error('You are no longer available.');
-                }
-                
-                // Update ride
-                tx.update(rideRef, {
-                    driverId: driverUser.uid,
-                    status: 'matched',
-                    publicToDrivers: false,
-                });
-
-                // Update driver status
-                tx.update(driverRef, {
-                    availability: 'busy',
-                    currentJobId: ride.id,
-                });
+            const token = await user.getIdToken();
+            const response = await fetch(`${apiBase}/${endpoint}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(body),
             });
             
-            // Notify user after successful transaction
-            await sendRideAcceptedNotification({
-                userId: ride.userId,
-                rideId: ride.id,
-                driverName: driver.firstName,
-            });
+            const responseData = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(responseData.message || responseData.error || 'Gateway protocol mismatch');
+            }
+            
+            return responseData;
+        } catch (error) {
+            console.error(`[Authority Node] ${endpoint} Failure:`, (error as Error).message);
+            throw error;
+        }
+    };
 
-            toast({ title: 'Ride Accepted!', description: 'Head to the pickup location.' });
+    const acceptRide = async (rideId: string) => {
+        if (!rideId) return false;
+        setIsActionLoading(true);
+        try {
+            await callApi('accept', { rideId });
+            toast({ title: 'Mission Authorized!', description: 'Heading to the pickup location.' });
             return true;
         } catch (error) {
-            console.error('Failed to accept ride:', error);
-            toast({ title: 'Acceptance Failed', description: (error as Error).message, variant: 'destructive' });
+            toast({
+                title: 'Acceptance Failed',
+                description: (error as Error).message,
+                variant: 'destructive',
+            });
             return false;
         } finally {
             setIsActionLoading(false);
         }
     };
-    
+
+    const markArrived = async (rideId: string) => {
+        if (!rideId) return false;
+        setIsActionLoading(true);
+        try {
+            await callApi('arrived', { rideId });
+            toast({ title: 'Arrival Verified', description: 'Passenger has been notified.' });
+            return true;
+        } catch (error) {
+            toast({
+                title: 'Signal Error',
+                description: (error as Error).message,
+                variant: 'destructive',
+            });
+            return false;
+        } finally {
+            setIsActionLoading(false);
+        }
+    };
+
     const beginRide = async (rideId: string) => {
-        if (!driverUser) return;
+        if (!rideId) return false;
         setIsActionLoading(true);
         try {
-            await startRideAction(rideId, driverUser.uid);
-            toast({ title: 'Ride Started', description: 'Please drive safely to the destination.' });
+            await callApi('start', { rideId });
+            toast({ title: 'Mission In Progress', description: 'Drive safely to the dropoff node.' });
             return true;
         } catch (error) {
-            toast({ title: 'Failed to Start Ride', description: (error as Error).message, variant: 'destructive' });
+            toast({
+                title: 'Ignition Error',
+                description: (error as Error).message,
+                variant: 'destructive',
+            });
             return false;
         } finally {
             setIsActionLoading(false);
         }
     };
     
-     const finishRide = async (rideId: string, paymentMethod: 'wallet' | 'cash', distance: number, duration: number) => {
+    const finishRide = async (rideId: string, distanceMeters: number, durationMinutes: number) => {
+        if (!rideId) return false;
         setIsActionLoading(true);
         try {
-            const result = await completeRideAction({
-                rideId,
-                distanceMeters: distance * 1000,
-                durationMinutes: duration,
-            });
-            toast({ title: 'Ride Completed!', description: `Total fare: ₣${result.fare}` });
+            const result = await callApi('complete', { rideId, distanceMeters, durationMinutes });
+            
+            if (result.error === 'PAYMENT_REQUIRED') {
+                return result;
+            }
+
+            toast({ title: 'Mission Accomplished!', description: `Settlement: ₣${result.fare?.toLocaleString()}` });
             return true;
         } catch (error) {
-            toast({ title: 'Failed to Complete Ride', description: (error as Error).message, variant: 'destructive' });
+            toast({
+                title: 'Settlement Node Error',
+                description: (error as Error).message,
+                variant: 'destructive',
+            });
             return false;
         } finally {
             setIsActionLoading(false);
         }
     };
 
-    return { isActionLoading, acceptRide, beginRide, finishRide };
+    const cancelRide = async (rideId: string) => {
+        if (!rideId) return false;
+        setIsActionLoading(true);
+        try {
+            await callApi('cancel', { rideId });
+            toast({ title: 'Mission Terminated', description: 'The fleet has been updated.' });
+            return true;
+        } catch (error) {
+            toast({
+                title: 'Termination Error',
+                description: (error as Error).message,
+                variant: 'destructive',
+            });
+            return false;
+        } finally {
+            setIsActionLoading(false);
+        }
+    };
+
+    return { isActionLoading, acceptRide, markArrived, beginRide, finishRide, cancelRide };
 }

@@ -195,7 +195,7 @@ export default function AdminRoomManagementPage() {
             setSyncedImages([]);
             form.reset();
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }

@@ -132,7 +132,7 @@ export default function WalletPage() {
             });
         } else throw new Error(result.error);
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         setIsProcessing(false);
     }
   };

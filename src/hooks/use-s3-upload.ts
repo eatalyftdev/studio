@@ -137,7 +137,11 @@ export function useS3Upload() {
           toast({ title: "Asset Purged" });
           return true;
       } catch (error) {
-(error as Error).message });
+          toast({
+              title: 'Error',
+              description: (error as Error).message,
+              variant: 'destructive',
+          });
           return false;
       }
   };

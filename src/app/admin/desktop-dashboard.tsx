@@ -43,6 +43,8 @@ import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
 import { getAdminDashboardStats, getServiceUsageStatsAction, getLocationUsageStatsAction } from './admin-actions';
 
+import { AdminStats, ServiceStats, LocationStat } from '@/types/dashboard';
+
 const chartConfig = {
   sales: {
     label: "Sales",
@@ -116,7 +118,16 @@ const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: s
     </Card>
 );
 
-const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }: any) => {
+interface CustomPieLabelProps {
+    cx: number;
+    cy: number;
+    midAngle: number;
+    innerRadius: number;
+    outerRadius: number;
+    percent: number;
+}
+
+const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }: CustomPieLabelProps) => {
     if (percent < 0.05) return null;
     const RADIAN = Math.PI / 180;
     const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
@@ -131,10 +142,10 @@ const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }:
 
 export default function DesktopAdminDashboard() {
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
-  const [adminStats, setAdminStats] = useState<any>(null);
+  const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
   const [isStatsLoading, setIsStatsLoading] = useState(true);
-  const [serviceStats, setServiceStats] = useState<any>(null);
-  const [locationStats, setLocationStats] = useState<Array<{ city: string; count: number; pct: number }>>([]);
+  const [serviceStats, setServiceStats] = useState<ServiceStats | null>(null);
+  const [locationStats, setLocationStats] = useState<LocationStat[]>([]);
   const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(true);
 
   useEffect(() => {
@@ -147,8 +158,8 @@ export default function DesktopAdminDashboard() {
               getServiceUsageStatsAction(),
               getLocationUsageStatsAction(),
           ]).then(([svc, loc]) => {
-              if (svc.success) setServiceStats(svc.stats);
-              if (loc.success) setLocationStats(loc.stats as any);
+              if (svc.success) setServiceStats(svc.stats as ServiceStats);
+              if (loc.success) setLocationStats(loc.stats as LocationStat[]);
               setIsAnalyticsLoading(false);
           });
       }

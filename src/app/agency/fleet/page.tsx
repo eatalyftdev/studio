@@ -111,7 +111,7 @@ const EditAssetForm = ({ asset, onComplete, agencyId }: { asset: FleetAsset, onC
             toast({ title: "Asset Synchronized", description: "Vehicle manifest has been updated in the cloud registry." });
             onComplete();
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSaving(false);
         }
@@ -205,7 +205,7 @@ export default function AgencyFleetPage() {
             await deleteDoc(doc(firestore, 'fleet', user.uid, 'assets', assetId));
             toast({ title: "Node Erased", description: "Vehicle has been purged from the fleet registry." });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         }
     };
 

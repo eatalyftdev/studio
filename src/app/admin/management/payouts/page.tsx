@@ -117,7 +117,7 @@ export default function AdminPayoutsManagement() {
                 toast({ title: "Action Verified", description: `Request has been marked as ${action.toUpperCase()}.` });
             }
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsProcessing(null);
         }

@@ -352,7 +352,7 @@ export default function VendorOrdersPage() {
             
             toast({ title: "Status Synchronized", description: `Manifest state updated to ${status}.` });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         }
     };
 

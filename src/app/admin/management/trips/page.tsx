@@ -177,7 +177,7 @@ export default function AdminTripsManagementPage() {
             await updateDoc(doc(firestore, 'trips', id), { status });
             toast({ title: "Mission Updated", description: `Trip status set to ${status}.` });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         }
     };
 
@@ -187,7 +187,7 @@ export default function AdminTripsManagementPage() {
             await deleteDoc(doc(firestore, 'trips', id));
             toast({ title: "Mission Scrapped", description: "The trip node has been removed from the core." });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         }
     };
 

@@ -80,7 +80,7 @@ export default function AgencyMissionsPage() {
                 throw new Error("Communication node failure.");
             }
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsPinging(null);
         }
@@ -92,7 +92,7 @@ export default function AgencyMissionsPage() {
             await deleteDoc(doc(firestore, 'trips', tripId));
             toast({ title: "Mission Scrapped", description: "The trip has been removed from the registry." });
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         }
     };
 

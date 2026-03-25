@@ -124,7 +124,7 @@ export default function InfluencerDashboard() {
             toast({ title: "Campaign Deployed 🚀", description: "Your promo node is now live in the ecosystem." });
             setIsCreateOpen(false);
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSaving(false);
         }

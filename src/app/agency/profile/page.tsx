@@ -194,7 +194,7 @@ export default function AgencyProfilePage() {
             toast({ title: "Intelligence Synchronized", description: "Agency and Fleet nodes have been updated." });
             setIsEditDialogOpen(false);
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSaving(false);
         }

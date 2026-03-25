@@ -23,24 +23,27 @@ const AUDIENCE_COLLECTIONS: Record<string, string[]> = {
   admins:    ['admins'],
 };
 
+import { extractTokens, sendToMultipleTokens } from '@/ai/notifications';
+
 async function fetchTokens(collections: string[]): Promise<string[]> {
   const db = getDb();
   if (!db) return [];
 
-  const tokens: string[] = [];
+  const tokensSet = new Set<string>();
   for (const col of collections) {
     try {
-      const snap = await db.collection(col).where('fcmToken', '!=', '').get();
+      // We fetch all records in the collection and filter in memory.
+      // For large-scale broadcasts, this might need optimization (e.g. searching only where 'lastSeen' is recent).
+      const snap = await db.collection(col).get();
       snap.forEach((doc) => {
-        const t = doc.data().fcmToken;
-        if (t && typeof t === 'string' && t.length > 10) tokens.push(t);
+        const docTokens = extractTokens(doc.data());
+        docTokens.forEach(t => tokensSet.add(t));
       });
-    } catch {
-      // collection may not exist yet
+    } catch (err) {
+      console.warn(`[EataBroadcast] Error fetching from ${col}:`, err);
     }
   }
-  // Deduplicate — one user may appear in multiple collections (shouldn't happen, but guard anyway)
-  return [...new Set(tokens)];
+  return Array.from(tokensSet);
 }
 
 async function sendFCMBatch(

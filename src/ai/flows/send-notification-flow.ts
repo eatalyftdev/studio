@@ -9,10 +9,11 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getMessaging } from '@/ai/firebase';
+import { sendToMultipleTokens } from '../notifications';
 
 const NotificationInputSchema = z.object({
-  fcmToken: z.string().describe('The Firebase Cloud Messaging token of the device to notify.'),
+  fcmToken: z.string().optional().describe('Deprecated: Use fcmTokens instead.'),
+  fcmTokens: z.array(z.string()).optional().describe('List of target device tokens.'),
   title: z.string().describe('The title of the notification.'),
   body: z.string().describe('The body content of the notification.'),
   data: z.record(z.string()).optional().describe('Optional metadata for deep linking.'),
@@ -30,42 +31,23 @@ const sendNotificationFlow = ai.defineFlow(
     inputSchema: NotificationInputSchema,
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
-  async ({ fcmToken, title, body, data, sound }) => {
-    if (!fcmToken || typeof fcmToken !== 'string') return { success: false, error: 'Invalid or missing target token.' };
-    
-    const messaging = getMessaging();
-    
-    const message = {
-      token: fcmToken,
-      notification: {
-        title,
-        body,
-      },
-      data: data || {},
-      android: {
-        priority: 'high' as const,
-        notification: {
-            sound: sound || 'default',
-            clickAction: 'FLUTTER_NOTIFICATION_CLICK',
-        }
-      },
-      apns: {
-        payload: {
-          aps: {
-            sound: sound || 'default',
-            'content-available': 1,
-          },
-        },
-      },
-    };
+  async ({ fcmToken, fcmTokens, title, body, data, sound }) => {
+    const tokens = [...(fcmTokens || [])];
+    if (fcmToken) tokens.push(fcmToken);
 
-    try {
-      const response = await messaging.send(message);
-      console.log('FCM: Successfully sent message:', response);
-      return { success: true };
-    } catch (error) {
-      console.error('FCM: Error sending message:', error);
-      return { success: false, error: error.message };
-    }
+    if (tokens.length === 0) return { success: false, error: 'NO_TARGET_TOKENS' };
+    
+    const result = await sendToMultipleTokens({
+      tokens,
+      title,
+      body,
+      data,
+      sound,
+    });
+
+    return { 
+      success: result.success, 
+      error: result.error 
+    };
   }
 );

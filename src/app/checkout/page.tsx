@@ -219,7 +219,7 @@ function CheckoutFlow() {
                   toast({ title: "Settlement Confirmed" });
               } else throw new Error(result.error);
           } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
@@ -275,7 +275,7 @@ function CheckoutFlow() {
               finalizeMissionRedirection(missionId);
               toast({ title: "Cash Manifest Synchronized" });
           } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }

@@ -170,7 +170,7 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 throw new Error(result.error);
             }
         } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -462,7 +462,7 @@ export default function VendorsPage() {
 
         toast({ title: 'Partner Synchronized', description: `${vendor.name} verification status updated.` });
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     }
   };
 
@@ -495,7 +495,7 @@ export default function VendorsPage() {
 
         toast({ title: 'Account Synchronized', description: `Business status updated to ${status.replace('_', ' ')}.` });
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     }
   }
 
@@ -511,7 +511,7 @@ export default function VendorsPage() {
         await batch.commit();
         toast({ title: 'Vendor Nuclear Wipe Complete', description: `${vendorToDelete.name} has been scrubbed from the partner core.` });
     } catch (error) {
-(error as Error).message });
+toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     } finally {
         setVendorToDelete(null);
     }
