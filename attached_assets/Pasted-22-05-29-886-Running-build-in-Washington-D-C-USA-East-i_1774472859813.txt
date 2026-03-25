@@ -1,0 +1,40 @@
+22:05:29.886 Running build in Washington, D.C., USA (East) – iad1
+22:05:29.887 Build machine configuration: 2 cores, 8 GB
+22:05:30.046 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: ed212cb)
+22:05:31.273 Warning: Failed to fetch one or more git submodules
+22:05:31.274 Cloning completed: 1.227s
+22:05:32.938 Restored build cache from previous deployment (ELJ5sUS4oqcLL3yPZbiu3fhCXh1Y)
+22:05:33.296 Running "vercel build"
+22:05:34.083 Vercel CLI 50.35.0
+22:05:34.483 Installing dependencies...
+22:05:36.884 
+22:05:36.884 up to date in 2s
+22:05:36.885 
+22:05:36.885 133 packages are looking for funding
+22:05:36.886   run `npm fund` for details
+22:05:36.932 Detected Next.js version: 15.5.14
+22:05:36.941 Running "npm run build"
+22:05:37.091 
+22:05:37.091 > nextn@0.1.0 build
+22:05:37.091 > NODE_ENV=production next build
+22:05:37.092 
+22:05:38.027    ▲ Next.js 15.5.14
+22:05:38.028 
+22:05:38.141    Creating an optimized production build ...
+22:06:28.814  ✓ Compiled successfully in 46s
+22:06:28.819    Linting and checking validity of types ...
+22:07:12.237 Failed to compile.
+22:07:12.238 
+22:07:12.239 ./src/app/ride/page.tsx:466:53
+22:07:12.239 Type error: Type '{ className: string; }' is not assignable to type 'IntrinsicAttributes'.
+22:07:12.239   Property 'className' does not exist on type 'IntrinsicAttributes'.
+22:07:12.239 
+22:07:12.239 [0m [90m 464 |[39m                             {isBooking [33m?[39m (
+22:07:12.240  [90m 465 |[39m                                 [33m<[39m[33mdiv[39m className[33m=[39m[32m"flex items-center gap-2"[39m[33m>[39m
+22:07:12.240 [31m[1m>[22m[39m[90m 466 |[39m                                     [33m<[39m[33mLoadingSpinner[39m className[33m=[39m[32m"size-4"[39m [33m/[39m[33m>[39m
+22:07:12.240  [90m     |[39m                                                     [31m[1m^[22m[39m
+22:07:12.240  [90m 467 |[39m                                     [33m<[39m[33mspan[39m[33m>[39m[33mLOCKING[39m[33m...[39m[33m<[39m[33m/[39m[33mspan[39m[33m>[39m
+22:07:12.240  [90m 468 |[39m                                 [33m<[39m[33m/[39m[33mdiv[39m[33m>[39m
+22:07:12.241  [90m 469 |[39m                             ) [33m:[39m ([0m
+22:07:12.328 Next.js build worker exited with code: 1 and signal: null
+22:07:12.358 Error: Command "npm run build" exited with 1
