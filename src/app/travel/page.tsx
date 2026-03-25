@@ -11,7 +11,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -62,7 +61,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from '@/lib/utils';
-import BottomNav from '@/components/bottom-nav';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -650,7 +648,6 @@ function TravelPageContent() {
             )}
         </div>
       </main>
-      <div className="md:hidden"><BottomNav /></div>
     </div>
   );
 }

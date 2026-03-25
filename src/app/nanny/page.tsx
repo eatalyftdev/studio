@@ -50,7 +50,6 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
-import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -384,10 +383,6 @@ function NannyPageContent() {
                     </div>
                 </DialogContent>
             </Dialog>
-
-            <div className="md:hidden">
-                <BottomNav />
-            </div>
         </div>
     );
 }

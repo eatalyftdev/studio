@@ -22,7 +22,6 @@ import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useCart } from '@/context/cart-context';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import BottomNav from '@/components/bottom-nav';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
 import { initiateRailwayPayment } from '@/lib/payment';
@@ -497,7 +496,6 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
             </div>
         )}
       </main>
-      <BottomNav />
     </div>
   );
 }

@@ -26,8 +26,10 @@ import {
   Users,
   MessageSquare,
 } from 'lucide-react';
+import {    ArrowRight
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
-import BottomNav from '@/components/bottom-nav';
+
 
 const mockProperties = [
     {
@@ -51,7 +53,7 @@ const mockProperties = [
         baths: 2,
         sqft: 1100,
         isNew: true,
-        imageUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBU5aBxn0uDNczy9qVYicblPUEde3KPQdn_DrHcf1np8dCEU4j3jZ9ejEDimFMBhUCTbyOl0D24p8U2jdp9xM_iSZf21BjpdeR83_v5RnuvWQn-PWtJAh9AwdjdVxVCh0VCh5wgh4H17iRXgTqwoQ8JukP8qyN6m21pP0I3Mw3rT8D2zc95OpdMjmQsPG0maQsR6nwBDvD6lYk_0M6vSpr8lFix_9Abe1TxPCwoQYuTryuVk-FGZrvWcAZlcbPsy7TkQYhycf_VEg',
+        imageUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBU5aBxn0uDNczy9qVYicblPUEde3KPQdn_DrHcf1np8dCEU4j3jZ9ejEDimFMBhUCTbyOl0D24p8U2jdp9xM_iSZf21BjpdeR83_v5RnuvWQn-PWtJAh9AwdjdVxVCh0VCh5wgh4H17iRXgTqwoQ8JukP8qyN6m21pP0I3Mw3rT8D2zc95OpdMjmQsR6nwBDvD6lYk_0M6vSpr8lFix_9Abe1TxPCwoQYuTryuVk-FGZrvWcAZlcbPsy7TkQYhycf_VEg',
         mobility: '12 min to Airport'
     }
 ]
@@ -95,7 +97,7 @@ export default function RealtyPage() {
                 </div>
                  <div className="flex gap-2 px-4 py-2 overflow-x-auto no-scrollbar">
                     <Button variant="secondary" size="sm" className="h-8 shrink-0 rounded-full gap-1.5">Price Range <ChevronDown/></Button>
-                    <Button size="sm" className="h-8 shrink-0 rounded-full gap-1.5">Any Type <X className="h-3 w-3"/></Button>
+                    <Button size="sm" className="h-8 shrink-0 rounded-full">Any Type <X className="h-3 w-3"/></Button>
                     <Button variant="secondary" size="sm" className="h-8 shrink-0 rounded-full">3+ Bed</Button>
                     <Button variant="secondary" size="sm" className="h-8 shrink-0 rounded-full">Smart Home</Button>
                 </div>
@@ -187,8 +189,6 @@ export default function RealtyPage() {
                     </div>
                 </div>
             </main>
-            
-            <BottomNav />
-        </div>
+            </div>
     );
 }

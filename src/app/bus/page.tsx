@@ -30,7 +30,6 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { format } from 'date-fns';
 import {
@@ -319,10 +318,6 @@ export default function BusDiscoveryPage() {
                 </DialogContent>
             </Dialog>
 
-            <div className="md:hidden">
-                <BottomNav />
-            </div>
-        </div>
     );
 }
 

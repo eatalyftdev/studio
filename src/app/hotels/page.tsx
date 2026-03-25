@@ -36,8 +36,6 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import Link from 'next/link';
-import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { format, addDays } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -275,8 +273,6 @@ function HotelDiscoveryContent() {
                     </div>
                 </DialogContent>
             </Dialog>
-
-            <BottomNav />
         </div>
     );
 }
