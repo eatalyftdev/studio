@@ -162,9 +162,13 @@ export default function RestaurantsSection() {
                         </div>
                         
                         <div className="mt-6 pt-6 border-t border-border/50 flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-muted-foreground">
-                                <MapPin size={14} className="text-primary" />
-                                <span className="text-[10px] font-bold uppercase tracking-widest truncate max-w-[120px]">{restaurant.address?.split(',')[0]}</span>
+                            <div className="flex items-center gap-3 text-muted-foreground">
+                                <div className="flex items-center gap-1.5">
+                                  <div className={`w-2 h-2 rounded-full ${restaurant.status === 'open' ? 'bg-green-500' : restaurant.status === 'closed' ? 'bg-red-500' : 'bg-zinc-500'}`} />
+                                  <span className="text-[10px] font-bold uppercase tracking-widest">
+                                    {restaurant.status === 'open' ? 'Open' : restaurant.status === 'closed' ? 'Closed' : restaurant.address?.split(',')[0]}
+                                  </span>
+                                </div>
                             </div>
                             <Button size="icon" variant="secondary" className="size-10 rounded-xl group-hover/card:bg-primary group-hover/card:text-white transition-all">
                                 <ArrowRight size={18} />
