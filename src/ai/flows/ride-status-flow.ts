@@ -32,18 +32,12 @@ const sendRideAcceptedNotificationFlow = ai.defineFlow(
     const messaging = getMessaging();
     
     // 1. Get the user's FCM token from their document
-    let fcmToken: string | undefined;
-    try {
-      const userDoc = await db.collection('users').doc(userId).get();
-      if (userDoc.exists && userDoc.data()?.fcmToken) {
-        fcmToken = userDoc.data()?.fcmToken;
-      } else {
-        console.error(`FCM token not found for user: ${userId}`);
-        return { success: false, error: 'FCM token not found for user.' };
-      }
-    } catch(error: any) {
-        console.error('Error fetching user FCM token:', error);
-        return { success: false, error: 'Could not retrieve user FCM token.' };
+    const userDoc = await db.collection('users').doc(userId).get();
+    const fcmToken = userDoc.exists ? userDoc.data()?.fcmToken : null;
+
+    if (!fcmToken) {
+      console.log("No FCM token found for user:", userId);
+      return { success: false, error: 'NO_TOKEN' };
     }
 
     // 2. Construct the FCM message payload

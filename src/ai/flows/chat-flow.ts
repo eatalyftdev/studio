@@ -33,28 +33,22 @@ const sendChatNotificationFlow = ai.defineFlow(
     const messaging = getMessaging();
     
     // 1. Get the recipient's FCM token from their user document
-    let fcmToken: string | undefined;
-    try {
-      // First, try to get the token from the 'users' collection
-      const userDoc = await db.collection('users').doc(recipientId).get();
-      if (userDoc.exists && userDoc.data()?.fcmToken) {
-        fcmToken = userDoc.data()?.fcmToken;
-      } else {
-        // If not found, try the 'agents' collection
-        const agentDoc = await db.collection('agents').doc(recipientId).get();
-        if (agentDoc.exists && agentDoc.data()?.fcmToken) {
-          fcmToken = agentDoc.data()?.fcmToken;
-        }
+    let fcmToken: string | null = null;
+    
+    const userDoc = await db.collection('users').doc(recipientId).get();
+    if (userDoc.exists && userDoc.data()?.fcmToken) {
+      fcmToken = userDoc.data()?.fcmToken;
+    } else {
+      // If not found, try the 'agents' collection
+      const agentDoc = await db.collection('agents').doc(recipientId).get();
+      if (agentDoc.exists && agentDoc.data()?.fcmToken) {
+        fcmToken = agentDoc.data()?.fcmToken;
       }
-      
-      if (!fcmToken) {
-          console.error(`FCM token not found for recipientId: ${recipientId}`);
-          return { success: false, error: 'FCM token not found for recipient.' };
-      }
-
-    } catch(error: any) {
-        console.error('Error fetching FCM token:', error);
-        return { success: false, error: 'Could not retrieve FCM token.' };
+    }
+    
+    if (!fcmToken) {
+        console.log(`No FCM token found for recipientId: ${recipientId}`);
+        return { success: false, error: 'NO_TOKEN' };
     }
 
 

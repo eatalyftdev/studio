@@ -108,9 +108,10 @@ export async function POST(request: NextRequest) {
       createdAt: Timestamp.now(),
     });
 
-    if (messaging && bestPilot.data.fcmToken) {
+    const fcmToken = bestPilot.data.fcmToken;
+    if (messaging && fcmToken) {
       messaging.send({
-        token: bestPilot.data.fcmToken,
+        token: fcmToken as string,
         notification: { title: "New Mission Alert! 🚕", body: `Ride requested to ${dropoffAddress.split(',')[0]}.` },
         data: { type: 'new_ride_request', rideId: rideRef.id, requestId: requestRef.id },
         android: { priority: 'high' as const },
