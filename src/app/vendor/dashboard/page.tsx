@@ -37,7 +37,7 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, orderBy, limit, where, doc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, where, doc, Timestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
@@ -58,13 +58,21 @@ type Order = {
   id: string;
   totalAmount: number;
   status: 'pending' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
-  orderDate: any;
+  orderDate: Timestamp;
   items?: { name: string; quantity: number }[];
 };
 
 type Review = {
     id: string;
     rating: number;
+};
+
+type Vendor = {
+    id: string;
+    name?: string;
+    photoUrl?: string;
+    isOpen?: boolean;
+    [key: string]: any;
 };
 
 
@@ -114,7 +122,7 @@ export default function VendorDashboardPage() {
         return doc(firestore, 'vendors', user.uid);
     }, [user, firestore]);
 
-    const { data: vendor } = useDoc<any>(vendorRef);
+    const { data: vendor } = useDoc<Vendor>(vendorRef);
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;

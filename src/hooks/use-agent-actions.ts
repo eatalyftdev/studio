@@ -33,11 +33,11 @@ export function useAgentActions() {
                 });
 
                 const result = await response.json();
-                if (!response.ok) throw new Error(result.error || 'Gateway rejection.');
+                if (!response.ok) throw new Error(result.error || result.message || 'Gateway rejection.');
 
                 toast({ 
                     title: 'Mission Accomplished! 🏁', 
-                    description: `Settlement of ₣${result.yield.toLocaleString()} synchronized.` 
+                    description: `Settlement of ₣${(result.yield || result.data?.yield || 0).toLocaleString()} synchronized.` 
                 });
                 return true;
             } 
@@ -57,9 +57,12 @@ export function useAgentActions() {
             });
             return true;
 
-        } catch (error: any) {
-            console.error('[Agent Action] sync error:', error.message);
-            toast({ variant: 'destructive', title: 'Sync Error', description: error.message });
+            return true;
+
+        } catch (error) {
+            const errorMessage = (error as Error).message;
+            console.error('[Agent Action] sync error:', errorMessage);
+            toast({ variant: 'destructive', title: 'Sync Error', description: errorMessage });
             return false;
         } finally {
             setIsActionLoading(false);

@@ -31,6 +31,8 @@ const sendNotificationFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
   async ({ fcmToken, title, body, data, sound }) => {
+    if (!fcmToken || typeof fcmToken !== 'string') return { success: false, error: 'Invalid or missing target token.' };
+    
     const messaging = getMessaging();
     
     const message = {

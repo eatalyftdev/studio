@@ -13,8 +13,8 @@ export type Ride = {
     pickupLocation: string;
     dropoffLocation: string;
     fare: number;
-    createdAt: any;
-    status: string;
+    createdAt: Date | { seconds: number; nanoseconds: number };
+    status: 'pending' | 'accepted' | 'matched' | 'completed' | 'cancelled' | string;
 };
 
 export type Vendor = {
@@ -41,6 +41,11 @@ export type Order = {
     orderType: 'food' | 'parcel';
     totalAmount: number;
     status: string;
-    createdAt: any; // Firestore Timestamp
-    details: any;
+    createdAt: Date | { seconds: number; nanoseconds: number };
+    details: Record<string, any>;
 };
+
+export type ApiResponse<T = any> = 
+  | { success: true; data: T } 
+  | { success: false; error: string };
+

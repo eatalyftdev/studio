@@ -1,16 +1,30 @@
 'use server';
+import { ApiResponse } from '@/types/api';
 /**
  * @fileOverview Universal Administrative Command Hub.
  * Optimized to perform all transaction reads before writes.
  * Implements Atomic Multi-Split ratios for all ecosystem roles.
  */
 
+import * as admin from 'firebase-admin';
+import { Timestamp, FieldValue, Transaction, QueryDocumentSnapshot, QuerySnapshot, DocumentSnapshot, Query } from 'firebase-admin/firestore';
 import { getAuth, getDb } from '@/ai/firebase';
-import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 const SUPER_ADMIN_EMAIL = 'admin@eatalyft.cm';
+
+interface DispatchData { email: string; password: string; name?: string; }
+interface AccountantData { email: string; password: string; name: string; }
+interface AgencyData { email: string; password: string; agencyName: string; }
+interface HotelData { email: string; password: string; hotelName: string; }
+interface UserData { email: string; password: string; name?: string; }
+interface DriverData { email: string; password: string; name?: string; }
+interface AgentData { email: string; password: string; name?: string; }
+interface InfluencerData { email: string; password: string; name: string; }
+interface HandymanData { email: string; password: string; specialty: string; }
+interface NannyData { email: string; password: string; serviceType: string; }
+interface AssignPayload { missionId: string; missionType: string; partnerId: string; }
 
 /* ========================================================
    🔐 SUPER ADMIN BOOTSTRAP
@@ -39,8 +53,8 @@ export async function bootstrapSuperAdminAction() {
             role: 'admin',
         }, { merge: true });
         return { success: true };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -86,8 +100,8 @@ export async function createAdminAction(data: {
         });
         await batch.commit();
         return { success: true, uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -96,12 +110,12 @@ export async function updateAdminPermissionsAction(uid: string, permissions: str
     if (!db) return { success: false, error: 'Database offline' };
     if (uid === ADMIN_UID) return { success: false, error: 'Cannot modify the super admin.' };
     try {
-        const updates: any = { permissions, updatedAt: Timestamp.now() };
+        const updates: { permissions: string[]; updatedAt: Timestamp; role?: string; isSuperAdmin?: boolean } = { permissions, updatedAt: Timestamp.now() };
         if (role) { updates.role = role; updates.isSuperAdmin = role === 'super_admin'; }
         await db.collection('admins').doc(uid).update(updates);
         return { success: true };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -115,8 +129,8 @@ export async function deleteAdminAction(uid: string) {
         await db.collection('admins').doc(uid).delete();
         await db.collection('users').doc(uid).delete().catch(() => {});
         return { success: true };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -125,7 +139,7 @@ export async function listAdminsAction() {
     if (!db) return { success: false, admins: [], error: 'Database offline' };
     try {
         const snap = await db.collection('admins').orderBy('createdAt', 'desc').get();
-        const admins = snap.docs.map(d => {
+        const admins = snap.docs.map((d: QueryDocumentSnapshot) => {
             const data = d.data();
             return {
                 id: d.id,
@@ -165,7 +179,7 @@ export async function settleMissionAction(missionId: string, type: 'ride' | 'foo
     const docRef = db.collection(collectionName).doc(missionId);
 
     try {
-        await db.runTransaction(async (tx) => {
+        await db.runTransaction(async (tx: Transaction) => {
             // 1. READS
             const sSnap = await tx.get(docRef);
             if (!sSnap.exists) throw new Error("Manifest not found.");
@@ -208,7 +222,7 @@ export async function settleMissionAction(missionId: string, type: 'ride' | 'foo
             else if (type === 'handyman' || type === 'nanny') mainYield = Math.floor(totalAmount * 0.95);
             else if (type === 'bus' || type === 'hotel') mainYield = totalAmount;
             else if (type === 'food') {
-                const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
+                const menuSubtotal = sData.items?.reduce((acc: number, item: { price: number; quantity?: number }) => acc + (item.price * (item.quantity || 1)), 0) || 0;
                 const deliveryFee = sData.deliveryFee || (totalAmount - menuSubtotal);
                 secondaryYield = menuSubtotal;
                 mainYield = Math.floor(deliveryFee * 0.75);
@@ -223,8 +237,8 @@ export async function settleMissionAction(missionId: string, type: 'ride' | 'foo
             }
         });
         return { success: true };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -237,23 +251,23 @@ export async function exportTransactionsCSVAction() {
     if (!db) return { success: false };
     const { Parser } = require('json2csv');
     const snap = await db.collection('transactions').orderBy('transactionDate', 'desc').limit(1000).get();
-    const rows = snap.docs.map(doc => ({ Reference: doc.id, Amount: doc.data().amount, Status: doc.data().status }));
+    const rows = snap.docs.map((doc: QueryDocumentSnapshot) => ({ Reference: doc.id, Amount: doc.data().amount, Status: doc.data().status }));
     return { success: true, csv: new Parser({ fields: ['Reference', 'Amount', 'Status'] }).parse(rows) };
 }
 
-export async function createDispatchAction(data: any) {
+export async function createDispatchAction(data: DispatchData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('users').doc(userRecord.uid).set({ uid: userRecord.uid, role: 'dispatch', email: data.email, createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createAccountantAction(data: any) {
+export async function createAccountantAction(data: AccountantData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
@@ -275,37 +289,37 @@ export async function createAccountantAction(data: any) {
         });
         
         await batch.commit();
-        return { success: true, uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createAgencyAction(data: any) {
+export async function createAgencyAction(data: AgencyData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('agencies').doc(userRecord.uid).set({ id: userRecord.uid, name: data.agencyName, status: 'active', createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createHotelAction(data: any) {
+export async function createHotelAction(data: HotelData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('hotels').doc(userRecord.uid).set({ id: userRecord.uid, name: data.hotelName, status: 'active', createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function adminAssignMissionAction(payload: any) {
+export async function adminAssignMissionAction(payload: AssignPayload) {
     const db = getDb(); if (!db) return { success: false, error: 'db offline' };
     const { missionId, missionType, partnerId } = payload;
 
@@ -315,7 +329,7 @@ export async function adminAssignMissionAction(payload: any) {
     const partnerField = isRide ? 'driverId' : 'agentId';
     const newStatus = isRide ? 'matched' : 'assigned';
 
-    await db.runTransaction(async (tx) => {
+    await db.runTransaction(async (tx: Transaction) => {
         const missionRef = db.collection(collectionName).doc(missionId);
         const partnerRef = db.collection(partnerCollection).doc(partnerId);
         const reqQuery = isRide
@@ -323,8 +337,8 @@ export async function adminAssignMissionAction(payload: any) {
             : null;
 
         // ── All reads first (Firestore read-before-write rule) ──────────
-        const reads: Promise<any>[] = [tx.get(missionRef), tx.get(partnerRef)];
-        if (reqQuery) reads.push((tx as any).get(reqQuery));
+        const reads: Promise<DocumentSnapshot | QuerySnapshot>[] = [tx.get(missionRef), tx.get(partnerRef)];
+        if (reqQuery) reads.push(tx.get(reqQuery));
 
         const [missionSnap, , existingReqsSnap] = await Promise.all(reads);
         if (!missionSnap.exists) throw new Error('Mission not found');
@@ -343,7 +357,7 @@ export async function adminAssignMissionAction(payload: any) {
         });
 
         if (isRide && existingReqsSnap) {
-            existingReqsSnap.docs.forEach((d: any) =>
+            (existingReqsSnap as QuerySnapshot).docs.forEach((d: QueryDocumentSnapshot) =>
                 tx.update(d.ref, { status: d.data().driverId === partnerId ? 'accepted' : 'expired', updatedAt: Timestamp.now() })
             );
 
@@ -380,80 +394,80 @@ export async function updateMissionStatusAction(type: string, id: string, status
             updatedAt: Timestamp.now() 
         });
         return { success: true };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createUserAction(data: any) {
+export async function createUserAction(data: UserData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('users').doc(userRecord.uid).set({ uid: userRecord.uid, role: 'user', email: data.email, createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createDriverAction(data: any) {
+export async function createDriverAction(data: DriverData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('drivers').doc(userRecord.uid).set({ id: userRecord.uid, isOnline: false, createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createAgentAction(data: any) {
+export async function createAgentAction(data: AgentData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('agents').doc(userRecord.uid).set({ id: userRecord.uid, isOnline: false, createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createInfluencerAction(data: any) {
+export async function createInfluencerAction(data: InfluencerData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('influencers').doc(userRecord.uid).set({ id: userRecord.uid, name: data.name, revenue: 0, createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createHandymanAction(data: any) {
+export async function createHandymanAction(data: HandymanData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('handymen').doc(userRecord.uid).set({ id: userRecord.uid, specialty: data.specialty, createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
-export async function createNannyAction(data: any) {
+export async function createNannyAction(data: NannyData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password });
         await db.collection('nannies').doc(userRecord.uid).set({ id: userRecord.uid, serviceType: data.serviceType, createdAt: Timestamp.now() });
-        return { success: true, uid: userRecord.uid };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+        return { success: true, data: { uid: userRecord.uid } };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -465,19 +479,19 @@ export async function deleteUserAction(uid: string) {
     return { success: true };
 }
 
-export async function adminUpdateDocument(collection: string, id: string, data: any) {
+export async function adminUpdateDocument(collection: string, id: string, data: Partial<Record<string, any>>) {
     const db = getDb(); if (!db) return { success: false };
     await db.collection(collection).doc(id).update(data);
     return { success: true };
 }
 
-export async function adminUpdateUserAuth(uid: string, data: any) {
+export async function adminUpdateUserAuth(uid: string, data: admin.auth.UpdateRequest) {
     const auth = getAuth(); if (!auth) return { success: false };
     await auth.updateUser(uid, data);
     return { success: true };
 }
 
-export async function adminAdjustWalletAction(userId: string, data: any) {
+export async function adminAdjustWalletAction(userId: string, data: Partial<{ balance: number; stars: number; points: number; [key: string]: any }>) {
     const db = getDb(); if (!db) return { success: false };
     await db.collection('wallets').doc(userId).set(data, { merge: true });
     return { success: true };
@@ -500,9 +514,9 @@ export async function getAdminDashboardStats() {
             totalRevenue: 0,
             totalMissions: missions.size,
             totalVendors: vendors.size,
-            totalPageViews: (pageviews as any).size || 0,
-            totalPWAInstalls: (pwaInstalls as any).size || 0,
-            totalPWAClicks: (pwaClicks as any).size || 0,
+            totalPageViews: (pageviews as QuerySnapshot).size || 0,
+            totalPWAInstalls: (pwaInstalls as QuerySnapshot).size || 0,
+            totalPWAClicks: (pwaClicks as QuerySnapshot).size || 0,
         }
     };
 }
@@ -523,7 +537,7 @@ export async function adminDeleteDocument(collection: string, id: string) {
 
 // ── Fleet Asset Management (nested path: fleet/{agencyId}/assets/{assetId}) ──
 
-export async function adminUpdateFleetAsset(agencyId: string, assetId: string, data: any) {
+export async function adminUpdateFleetAsset(agencyId: string, assetId: string, data: Record<string, any>) {
     const db = getDb(); if (!db) return { success: false };
     try {
         await db.collection('fleet').doc(agencyId).collection('assets').doc(assetId).update({
@@ -532,8 +546,8 @@ export async function adminUpdateFleetAsset(agencyId: string, assetId: string, d
             lastAdminAction: Timestamp.now(),
         });
         return { success: true };
-    } catch (err: any) {
-        return { success: false, error: err.message };
+    } catch (err) {
+        return { success: false, error: (err as Error).message };
     }
 }
 
@@ -550,8 +564,8 @@ export async function adminDeleteFleetAsset(agencyId: string, assetId: string) {
     try {
         await db.collection('fleet').doc(agencyId).collection('assets').doc(assetId).delete();
         return { success: true };
-    } catch (err: any) {
-        return { success: false, error: err.message };
+    } catch (err) {
+        return { success: false, error: (err as Error).message };
     }
 }
 
@@ -563,8 +577,8 @@ export async function getAllFleetAssetsAction() {
         // Primary strategy: scan all known agencies from fleet collection directly
         // This is more reliable than collectionGroup('assets') which spans ALL subcollections named 'assets'
         const fleetSnap = await db.collection('fleet').get();
-        const agencyCache: Record<string, any> = {};
-        const assets: any[] = [];
+        const agencyCache: Record<string, Partial<AgencyData & { logoUrl?: string; photoUrl?: string; displayName?: string; name?: string }>> = {};
+        const assets: (Record<string, any> & { id: string; agencyId: string; agencyName: string; agencyLogo: string | null })[] = [];
 
         for (const fleetDoc of fleetSnap.docs) {
             const agencyId = fleetDoc.id;
@@ -727,8 +741,8 @@ export async function saveSubscriptionPlanAction(planData: {
             const ref = await db.collection('subscription_plans').add({ ...payload, createdAt: Timestamp.now() });
             return { success: true, id: ref.id };
         }
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -738,8 +752,8 @@ export async function deleteSubscriptionPlanAction(planId: string) {
     try {
         await db.collection('subscription_plans').doc(planId).delete();
         return { success: true };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -747,12 +761,12 @@ export async function getAllUserSubscriptionsAction(opts?: { status?: string; li
     const db = getDb();
     if (!db) return { success: false, subscriptions: [] };
     try {
-        let q: any = db.collection('ride_subscriptions').orderBy('createdAt', 'desc');
+        let q: FirebaseFirestore.Query = db.collection('ride_subscriptions').orderBy('createdAt', 'desc');
         if (opts?.status) q = q.where('status', '==', opts.status);
         const snap = await q.limit(opts?.limit || 200).get();
         return {
             success: true,
-            subscriptions: snap.docs.map((d: any) => ({ id: d.id, ...d.data() })),
+            subscriptions: snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...d.data() })),
         };
     } catch (e: any) {
         return { success: false, subscriptions: [], error: e.message };
@@ -765,8 +779,8 @@ export async function updateSubscriptionStatusAction(subscriptionId: string, sta
     try {
         await db.collection('ride_subscriptions').doc(subscriptionId).update({ status, updatedAt: Timestamp.now() });
         return { success: true };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }
 
@@ -813,7 +827,7 @@ export async function redeemStarsAction(userId: string, starsToRedeem: number) {
         });
         await batch.commit();
         return { success: true, creditAmount };
-    } catch (e: any) {
-        return { success: false, error: e.message };
+    } catch (e) {
+        return { success: false, error: (e as Error).message };
     }
 }

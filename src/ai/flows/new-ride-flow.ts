@@ -10,7 +10,7 @@
  */
 
 import { getDb } from '@/ai/firebase';
-import { Timestamp, FieldValue } from 'firebase-admin/firestore';
+import { Timestamp, FieldValue, Firestore, Transaction, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { calculateRideFare } from '@/lib/fare';
 import { sendNotification } from './send-notification-flow';
 
@@ -19,7 +19,7 @@ type Coord = { latitude: number; longitude: number };
 /**
  * Finds and ranks the best available drivers within a radius.
  */
-async function findOptimalDriver(db: FirebaseFirestore.Firestore, pickup: Coord) {
+async function findOptimalDriver(db: Firestore, pickup: Coord) {
   // Query for online and available drivers
   const driversSnap = await db.collection('drivers')
     .where('isOnline', '==', true)
@@ -29,7 +29,7 @@ async function findOptimalDriver(db: FirebaseFirestore.Firestore, pickup: Coord)
 
   if (driversSnap.empty) return null;
 
-  const candidates = driversSnap.docs.map(doc => {
+  const candidates = driversSnap.docs.map((doc: QueryDocumentSnapshot) => {
     const data = doc.data();
     const driverLoc = data.location || { latitude: 0, longitude: 0 };
     // Basic Pythagorean distance for ranking (in a real app, use H3 or Geofire)
@@ -101,9 +101,9 @@ export async function requestRideAction(payload: {
     }
 
     return { success: true, rideId: rideRef.id };
-  } catch (error: any) {
-    console.error("Ride Request Protocol Failure:", error.message);
-    return { success: false, error: error.message };
+  } catch (error) {
+    console.error("Ride Request Protocol Failure:", (error as Error).message);
+    return { success: false, error: (error as Error).message };
   }
 }
 
@@ -116,7 +116,7 @@ export async function acceptRideAction(rideId: string, driverId: string) {
   const driverRef = db.collection('drivers').doc(driverId);
 
   try {
-    return await db.runTransaction(async (tx) => {
+    return await db.runTransaction(async (tx: Transaction) => {
       const rideSnap = await tx.get(rideRef);
       const driverSnap = await tx.get(driverRef);
 
@@ -143,9 +143,9 @@ export async function acceptRideAction(rideId: string, driverId: string) {
 
       return { success: true };
     });
-  } catch (error: any) {
-    console.error("Assignment Protocol Failure:", error.message);
-    return { success: false, error: error.message };
+  } catch (error) {
+    console.error("Assignment Protocol Failure:", (error as Error).message);
+    return { success: false, error: (error as Error).message };
   }
 }
 
@@ -163,8 +163,8 @@ export async function startRideAction(rideId: string, driverId: string) {
       updatedAt: Timestamp.now()
     });
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+  } catch (error) {
+    return { success: false, error: (error as Error).message };
   }
 }
 
@@ -180,7 +180,7 @@ export async function completeRideAction(payload: {
   const rideRef = db.collection('rides').doc(payload.rideId);
 
   try {
-    return await db.runTransaction(async (tx) => {
+    return await db.runTransaction(async (tx: Transaction) => {
       const rideSnap = await tx.get(rideRef);
       if (!rideSnap.exists) throw new Error("Mission not found.");
       const ride = rideSnap.data()!;
@@ -249,8 +249,8 @@ export async function completeRideAction(payload: {
 
       return { success: true, fare };
     });
-  } catch (error: any) {
-    console.error("Settlement Protocol Failure:", error.message);
-    return { success: false, error: error.message };
+  } catch (error) {
+    console.error("Settlement Protocol Failure:", (error as Error).message);
+    return { success: false, error: (error as Error).message };
   }
 }

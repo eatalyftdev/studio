@@ -5,7 +5,7 @@ import { useFirestore, useUser } from '@/firebase';
 import { doc, runTransaction } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
-import { completeRide, startRide } from '@/ai/flows/new-ride-flow';
+import { completeRideAction, startRideAction } from '@/ai/flows/new-ride-flow';
 
 type Ride = {
   id: string;
@@ -65,9 +65,9 @@ export function useDriverActions() {
 
             toast({ title: 'Ride Accepted!', description: 'Head to the pickup location.' });
             return true;
-        } catch (error: any) {
+        } catch (error) {
             console.error('Failed to accept ride:', error);
-            toast({ title: 'Acceptance Failed', description: error.message, variant: 'destructive' });
+            toast({ title: 'Acceptance Failed', description: (error as Error).message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);
@@ -78,11 +78,11 @@ export function useDriverActions() {
         if (!driverUser) return;
         setIsActionLoading(true);
         try {
-            await startRide({ rideId, driverId: driverUser.uid });
+            await startRideAction(rideId, driverUser.uid);
             toast({ title: 'Ride Started', description: 'Please drive safely to the destination.' });
             return true;
-        } catch (error: any) {
-            toast({ title: 'Failed to Start Ride', description: error.message, variant: 'destructive' });
+        } catch (error) {
+            toast({ title: 'Failed to Start Ride', description: (error as Error).message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);
@@ -92,16 +92,15 @@ export function useDriverActions() {
      const finishRide = async (rideId: string, paymentMethod: 'wallet' | 'cash', distance: number, duration: number) => {
         setIsActionLoading(true);
         try {
-            const result = await completeRide({
+            const result = await completeRideAction({
                 rideId,
-                paymentMethod,
-                actualDistanceMeters: distance * 1000,
-                actualDurationMinutes: duration,
+                distanceMeters: distance * 1000,
+                durationMinutes: duration,
             });
             toast({ title: 'Ride Completed!', description: `Total fare: ₣${result.fare}` });
             return true;
-        } catch (error: any) {
-            toast({ title: 'Failed to Complete Ride', description: error.message, variant: 'destructive' });
+        } catch (error) {
+            toast({ title: 'Failed to Complete Ride', description: (error as Error).message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);

@@ -155,9 +155,9 @@ export async function processWalletPayment({
 
       return { success: true };
     });
-  } catch (error: any) {
-    console.error("Wallet Payment Protocol Failure:", error.message);
-    return { success: false, error: error.message };
+  } catch (error) {
+    console.error("Wallet Payment Protocol Failure:", (error as Error).message);
+    return { success: false, error: (error as Error).message };
   }
 }
 
@@ -211,8 +211,8 @@ export async function cancelMissionAndRefund({
       }
       return { success: true };
     });
-  } catch (error: any) {
-    console.error("Cancellation Protocol Failure:", error.message);
-    return { success: false, error: error.message };
+  } catch (error) {
+    console.error("Cancellation Protocol Failure:", (error as Error).message);
+    return { success: false, error: (error as Error).message };
   }
 }

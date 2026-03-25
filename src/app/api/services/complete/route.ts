@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
 
     const serviceRef = db.collection(collectionMap[type] || 'missions').doc(serviceId);
 
-    const result = await db.runTransaction(async (tx) => {
+    const result = await db.runTransaction(async (tx: import('firebase-admin/firestore').Transaction) => {
       // ── 1. ATOMIC READS ──────────────────────────────────────────────
       const sSnap = await tx.get(serviceRef);
       if (!sSnap.exists) throw new Error('Service record not found.');
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       switch (type) {
         case 'food': {
           const items = sData.items || [];
-          const menuSubtotal = items.reduce((acc: number, item: any) => acc + (Number(item.price) * (item.quantity || 1)), 0);
+          const menuSubtotal = items.reduce((acc: number, item: { price: number | string; quantity?: number }) => acc + (Number(item.price) * (item.quantity || 1)), 0);
           const deliveryFee = Number(sData.deliveryFee || 0);
           secondaryPartnerYield = menuSubtotal;
           mainPartnerYield = Math.floor(deliveryFee * 0.75);
@@ -299,11 +299,12 @@ export async function POST(request: NextRequest) {
       };
     });
 
-    if ((result as any).error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
+    const finalResult = result as { success: boolean; error?: string; message?: string };
+    if (finalResult.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
 
-  } catch (error: any) {
-    console.error('[Settlement] Failure:', error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('[Settlement] Failure:', (error as Error).message);
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }
 }

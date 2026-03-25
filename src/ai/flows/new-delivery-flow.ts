@@ -44,7 +44,7 @@ const sendNewDeliveryNotificationFlow = ai.defineFlow(
 
       agentsSnapshot.forEach(doc => {
         const agentData = doc.data();
-        if (agentData.fcmToken) {
+        if (agentData.fcmToken && typeof agentData.fcmToken === 'string' && agentData.fcmToken.length > 10) {
           fcmTokens.push(agentData.fcmToken);
         }
       });
@@ -54,7 +54,7 @@ const sendNewDeliveryNotificationFlow = ai.defineFlow(
           return { success: true, notifiedCount: 0 };
       }
 
-    } catch(error: any) {
+    } catch(error) {
         console.error('Error fetching agent tokens:', error);
         return { success: false, error: 'Could not retrieve agent tokens.', notifiedCount: 0 };
     }
@@ -88,9 +88,9 @@ const sendNewDeliveryNotificationFlow = ai.defineFlow(
       
       return { success: true, notifiedCount: response.successCount };
 
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error sending multicast message to agents:', error);
-      return { success: false, error: error.message, notifiedCount: 0 };
+      return { success: false, error: (error as Error).message, notifiedCount: 0 };
     }
   }
 );

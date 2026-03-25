@@ -73,10 +73,10 @@ export function useBooking() {
             toast({ title: "Mission Transmitted", description: "The cluster is ranking nearest available pilots." });
             router.push(`/ride/${result.rideId}`);
         } else {
-            throw new Error(result.message || "Ecosystem Rejection: Could not initialize mobility mission.");
+            throw new Error(result.message || result.error || "Ecosystem Rejection: Could not initialize mobility mission.");
         }
-    } catch (error: any) {
-        toast({ title: 'Dispatch Failed', description: error.message, variant: 'destructive' });
+    } catch (error) {
+        toast({ title: 'Dispatch Failed', description: (error as Error).message, variant: 'destructive' });
     } finally {
         setIsBooking(false);
     }
@@ -109,10 +109,10 @@ export function useBooking() {
             toast({ title: "Manifest Initialized", description: `Tracking Node #${result.trackingId} is live.` });
             router.push(`/parcel/${result.id}`);
         } else {
-            throw new Error(result.message || "Logistics Node Rejection: Could not sync manifest.");
+            throw new Error(result.message || result.error || "Logistics Node Rejection: Could not sync manifest.");
         }
-    } catch (error: any) {
-        toast({ title: 'Sync Failed', description: error.message, variant: 'destructive' });
+    } catch (error) {
+        toast({ title: 'Sync Failed', description: (error as Error).message, variant: 'destructive' });
     } finally {
         setIsBooking(false);
     }

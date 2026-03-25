@@ -79,7 +79,7 @@ export async function createVendorAction(data: any) {
 
     await batch.commit();
 
-    return { success: true, uid };
+    return { success: true, data: { uid } };
   } catch (error: any) {
     console.error("Admin: Vendor creation protocol failed:", error.message);
     return { success: false, error: error.message };
