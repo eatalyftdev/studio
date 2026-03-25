@@ -314,25 +314,24 @@ function ParcelHubContent() {
                 </div>
 
                 {/* Asymmetric Size Matrix */}
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                     {packageSizes.map(size => (
                         <button 
                             key={size.id} 
                             onClick={() => setSelectedSize(size.id)}
                             className={cn(
-                                "p-4 rounded-[2rem] border transition-all duration-300 flex flex-col items-center justify-center gap-3 active:scale-95 group",
+                                "p-2 rounded-[1.25rem] border transition-all duration-300 flex flex-col items-center justify-center gap-1 active:scale-95 group",
                                 selectedSize === size.id ? "bg-primary/10 border-primary" : "bg-surface-container-low border-white/5 opacity-60 hover:opacity-100"
                             )}
                         >
                             <div className={cn(
-                                "w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500",
-                                selectedSize === size.id ? "bg-primary text-white scale-110 shadow-lg shadow-primary/20" : "bg-white/5 text-on-surface/40 group-hover:bg-white/10"
+                                "w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-500",
+                                selectedSize === size.id ? "bg-primary text-white scale-105 shadow-lg shadow-primary/20" : "bg-white/5 text-on-surface/40 group-hover:bg-white/10"
                             )}>
-                                <size.icon size={28} />
+                                <size.icon size={18} />
                             </div>
                             <div className="text-center">
-                                <span className={cn("text-[9px] font-black uppercase tracking-tighter block", selectedSize === size.id ? "text-primary" : "text-black/60 dark:text-white/60")}>{size.label}</span>
-                                <span className="text-[7px] font-bold text-muted-foreground hidden sm:block">{size.description}</span>
+                                <span className={cn("text-[7px] font-black uppercase tracking-tighter block", selectedSize === size.id ? "text-primary" : "text-black/60 dark:text-white/60")}>{size.label}</span>
                             </div>
                         </button>
                     ))}
@@ -352,33 +351,32 @@ function ParcelHubContent() {
             </div>
 
             {/* Velocity Bento Grid */}
-            <section className="grid grid-cols-2 gap-4">
+            <section className="grid grid-cols-2 gap-2">
                 {deliverySpeeds.map(speed => (
                     <div 
                         key={speed.id}
                         onClick={() => setSelectedSpeed(speed.id)}
                         className={cn(
-                            "p-5 rounded-[2.5rem] border transition-all duration-500 relative overflow-hidden group cursor-pointer active:scale-95",
+                            "p-3 rounded-[1.5rem] border transition-all duration-500 relative overflow-hidden group cursor-pointer active:scale-95",
                             selectedSpeed === speed.id 
                                 ? "bg-surface-container-highest/20 border-primary/40 shadow-xl" 
                                 : "bg-surface-container-low border-white/5 opacity-70 hover:opacity-100"
                         )}
                     >
-                        <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                        <div className="flex justify-between items-start mb-4">
+                        <div className="absolute top-0 right-0 w-16 h-16 bg-primary/5 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                        <div className="flex justify-between items-start mb-2">
                             <div className={cn(
-                                "w-10 h-10 rounded-xl flex items-center justify-center",
+                                "w-7 h-7 rounded-lg flex items-center justify-center",
                                 selectedSpeed === speed.id ? "bg-primary text-white" : "bg-white/5 text-on-surface/40"
                             )}>
-                                <speed.icon size={20} />
+                                <speed.icon size={16} />
                             </div>
                             <span className={cn(
-                                "text-[8px] px-2 py-0.5 rounded-full font-black tracking-widest uppercase",
+                                "text-[6px] px-1.5 py-0.5 rounded-full font-black tracking-widest uppercase",
                                 speed.id === 'express' ? "bg-primary text-white" : "bg-surface-container-highest text-on-surface/60"
                             )}>{speed.time}</span>
                         </div>
-                        <h3 className={cn("font-black text-lg uppercase tracking-tighter leading-tight", selectedSpeed === speed.id ? "text-primary" : "text-black dark:text-white")}>{speed.label}</h3>
-                        <p className="text-[10px] font-bold text-muted-foreground opacity-60 leading-snug mt-1">{speed.description}</p>
+                        <h3 className={cn("font-black text-[11px] uppercase tracking-tighter leading-tight", selectedSpeed === speed.id ? "text-primary" : "text-black dark:text-white")}>{speed.label}</h3>
                     </div>
                 ))}
             </section>
@@ -421,34 +419,14 @@ function ParcelHubContent() {
                 <Button 
                     onClick={handleConfirm}
                     disabled={isBooking || estimatedPrice <= 0 || !itemName}
-                    className="w-full h-16 bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/30 flex items-center justify-center gap-4 group relative overflow-hidden rounded-2.5xl"
+                    className="w-full h-14 bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/30 flex items-center justify-center gap-4 group relative overflow-hidden rounded-2xl"
                 >
                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                    <span className="text-xs font-black uppercase tracking-[0.3em] relative z-10">{isBooking ? 'LOCKING MANIFEST...' : 'DISPATCH MISSION'}</span>
-                    <ChevronRight size={20} className="relative z-10 group-hover:translate-x-1 transition-transform" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.3em] relative z-10">{isBooking ? 'LOCKING MANIFEST...' : 'DISPATCH MISSION'}</span>
+                    <ChevronRight size={18} className="relative z-10 group-hover:translate-x-1 transition-transform" />
                 </Button>
             </div>
         </main>
-
-        {/* Tactical Nav Overlay */}
-        <nav className="fixed bottom-0 w-full z-50 rounded-t-[2.5rem] bg-background/90 dark:bg-background/90 backdrop-blur-xl border-t border-white/5 shadow-2xl flex justify-around items-center h-20 px-6 pb-2">
-            <Link href="/dashboard" className="flex flex-col items-center justify-center text-on-surface/40 hover:text-primary transition-all active:scale-90">
-                <Grid3X3 size={22} />
-                <span className="font-headline font-black text-[9px] uppercase tracking-widest mt-1">Grid</span>
-            </Link>
-            <Link href="/parcel" className="flex flex-col items-center justify-center text-primary scale-110 drop-shadow-[0_0_8px_rgba(242,13,13,0.3)]">
-                <Truck size={22} />
-                <span className="font-headline font-black text-[9px] uppercase tracking-widest mt-1">Book</span>
-            </Link>
-            <Link href="/wallet" className="flex flex-col items-center justify-center text-on-surface/40 hover:text-primary transition-all active:scale-90">
-                <Wallet size={22} />
-                <span className="font-headline font-black text-[9px] uppercase tracking-widest mt-1">Vault</span>
-            </Link>
-            <Link href="/profile" className="flex flex-col items-center justify-center text-on-surface/40 hover:text-primary transition-all active:scale-90">
-                <User size={22} />
-                <span className="font-headline font-black text-[9px] uppercase tracking-widest mt-1">Node</span>
-            </Link>
-        </nav>
 
         {/* Information Protocol Dialog */}
         <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
