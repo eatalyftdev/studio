@@ -151,7 +151,7 @@ export default function DesktopAdminDashboard() {
   useEffect(() => {
       if (isAdmin) {
           getAdminDashboardStats().then(result => {
-              if (result.success) setAdminStats(result.stats);
+              if (result.success && result.stats) setAdminStats(result.stats);
               setIsStatsLoading(false);
           });
           Promise.all([
@@ -189,8 +189,8 @@ export default function DesktopAdminDashboard() {
 
   if (isAdminLoading || isStatsLoading) return <LoadingSpinner />;
 
-  const conversionRate = adminStats?.totalPWAClicks > 0
-    ? ((adminStats.totalPWAInstalls / adminStats.totalPWAClicks) * 100).toFixed(1)
+  const conversionRate = (adminStats?.totalPWAClicks ?? 0) > 0
+    ? (((adminStats?.totalPWAInstalls ?? 0) / (adminStats?.totalPWAClicks ?? 1)) * 100).toFixed(1)
     : '0.0';
 
   const serviceChartData = serviceStats
@@ -272,7 +272,7 @@ export default function DesktopAdminDashboard() {
               title="PWA Installs"
               value={`${adminStats?.totalPWAInstalls?.toLocaleString() || '0'} (${conversionRate}%)`}
               detail="Successful app installations"
-              trend={adminStats?.totalPWAInstalls > 0 ? 'up' : 'down'}
+              trend={(adminStats?.totalPWAInstalls ?? 0) > 0 ? 'up' : 'down'}
               icon={Smartphone}
               color="bg-teal-500 shadow-teal-500/30"
           />
