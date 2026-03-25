@@ -1,18 +1,28 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { cn } from '@/lib/utils';
 
 /**
- * @fileOverview EataLyft Branded Splash Screen.
- * Full-screen animated splash shown during initial app load and role resolution.
+ * @fileOverview EataLyft Branded Splash Screen / Inline Spinner.
+ * - Without className: full-screen animated splash shown during initial app load.
+ * - With className: compact inline spinner for use inside buttons/cards.
  */
-export default function LoadingSpinner() {
+export default function LoadingSpinner({ className }: { className?: string } = {}) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setShow(true), 50);
     return () => clearTimeout(t);
   }, []);
+
+  if (className) {
+    return (
+      <div
+        className={cn('rounded-full border-2 border-red-600/30 border-t-red-600 animate-spin', className)}
+      />
+    );
+  }
 
   return (
     <div
