@@ -243,50 +243,66 @@ export async function exportTransactionsCSVAction() {
 
 export async function createDispatchAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('users').doc(userRecord.uid).set({ uid: userRecord.uid, role: 'dispatch', email: data.email, createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('users').doc(userRecord.uid).set({ uid: userRecord.uid, role: 'dispatch', email: data.email, createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function createAccountantAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: data.name });
-    const uid = userRecord.uid;
-    const batch = db.batch();
-    
-    // Identity Node
-    batch.set(db.collection('users').doc(uid), {
-        uid, id: uid, role: 'accountant', email: data.email, 
-        firstName: data.name.split(' ')[0], 
-        lastName: data.name.split(' ').slice(1).join(' ') || '',
-        createdAt: Timestamp.now() 
-    });
-    
-    // Accountant Registry Node
-    batch.set(db.collection('accountants').doc(uid), {
-        id: uid, email: data.email, name: data.name, createdAt: Timestamp.now()
-    });
-    
-    await batch.commit();
-    return { success: true, uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: data.name });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        
+        // Identity Node
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, role: 'accountant', email: data.email, 
+            firstName: data.name.split(' ')[0], 
+            lastName: data.name.split(' ').slice(1).join(' ') || '',
+            createdAt: Timestamp.now() 
+        });
+        
+        // Accountant Registry Node
+        batch.set(db.collection('accountants').doc(uid), {
+            id: uid, email: data.email, name: data.name, createdAt: Timestamp.now()
+        });
+        
+        await batch.commit();
+        return { success: true, uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function createAgencyAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('agencies').doc(userRecord.uid).set({ id: userRecord.uid, name: data.agencyName, status: 'active', createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('agencies').doc(userRecord.uid).set({ id: userRecord.uid, name: data.agencyName, status: 'active', createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function createHotelAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('hotels').doc(userRecord.uid).set({ id: userRecord.uid, name: data.hotelName, status: 'active', createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('hotels').doc(userRecord.uid).set({ id: userRecord.uid, name: data.hotelName, status: 'active', createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function adminAssignMissionAction(payload: any) {
@@ -371,50 +387,74 @@ export async function updateMissionStatusAction(type: string, id: string, status
 
 export async function createUserAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('users').doc(userRecord.uid).set({ uid: userRecord.uid, role: 'user', email: data.email, createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('users').doc(userRecord.uid).set({ uid: userRecord.uid, role: 'user', email: data.email, createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function createDriverAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('drivers').doc(userRecord.uid).set({ id: userRecord.uid, isOnline: false, createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('drivers').doc(userRecord.uid).set({ id: userRecord.uid, isOnline: false, createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function createAgentAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('agents').doc(userRecord.uid).set({ id: userRecord.uid, isOnline: false, createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('agents').doc(userRecord.uid).set({ id: userRecord.uid, isOnline: false, createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function createInfluencerAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('influencers').doc(userRecord.uid).set({ id: userRecord.uid, name: data.name, revenue: 0, createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('influencers').doc(userRecord.uid).set({ id: userRecord.uid, name: data.name, revenue: 0, createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function createHandymanAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('handymen').doc(userRecord.uid).set({ id: userRecord.uid, specialty: data.specialty, createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('handymen').doc(userRecord.uid).set({ id: userRecord.uid, specialty: data.specialty, createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function createNannyAction(data: any) {
     const auth = getAuth(); const db = getDb();
-    if (!auth || !db) return { success: false };
-    const userRecord = await auth.createUser({ email: data.email, password: data.password });
-    await db.collection('nannies').doc(userRecord.uid).set({ id: userRecord.uid, serviceType: data.serviceType, createdAt: Timestamp.now() });
-    return { success: true, uid: userRecord.uid };
+    if (!auth || !db) return { success: false, error: 'Database offline' };
+    try {
+        const userRecord = await auth.createUser({ email: data.email, password: data.password });
+        await db.collection('nannies').doc(userRecord.uid).set({ id: userRecord.uid, serviceType: data.serviceType, createdAt: Timestamp.now() });
+        return { success: true, uid: userRecord.uid };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 }
 
 export async function deleteUserAction(uid: string) {

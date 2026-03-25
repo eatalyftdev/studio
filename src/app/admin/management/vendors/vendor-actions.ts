@@ -11,6 +11,8 @@ export async function createVendorAction(data: any) {
   const auth = getAuth();
   const db = getDb();
 
+  if (!auth || !db) return { success: false, error: 'Database or Auth SDK offline' };
+
   try {
     // 1. Create Auth User in Firebase Auth
     const userRecord = await auth.createUser({
