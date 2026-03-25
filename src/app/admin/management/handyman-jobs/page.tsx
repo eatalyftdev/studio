@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, Wrench, Clock, MapPin, CheckCircle, Activity, User, Trash2 } from 'lucide-react';

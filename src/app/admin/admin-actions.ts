@@ -16,11 +16,12 @@ const SUPER_ADMIN_EMAIL = 'admin@eatalyft.cm';
 
 interface DispatchData { email: string; password: string; name?: string; }
 interface AccountantData { email: string; password: string; name: string; }
-interface AgencyData { email: string; password: string; agencyName: string; }
-interface HotelData { email: string; password: string; hotelName: string; }
+interface AgencyData { email: string; password: string; agencyName: string; logoUrl?: string; }
+interface HotelData { email: string; password: string; hotelName: string; photoUrl?: string; }
 interface UserData { email: string; password: string; name?: string; }
-interface DriverData { email: string; password: string; name?: string; }
-interface AgentData { email: string; password: string; name?: string; }
+interface VehicleDetails { type: string; model?: string; licensePlate?: string; }
+interface DriverData { email: string; password: string; name?: string; vehicleDetails?: VehicleDetails; }
+interface AgentData { email: string; password: string; name?: string; vehicleDetails?: VehicleDetails; }
 interface InfluencerData { email: string; password: string; name: string; }
 interface HandymanData { email: string; password: string; specialty: string; }
 interface NannyData { email: string; password: string; serviceType: string; }

@@ -62,9 +62,9 @@ export async function validatePromoCode(
     const usageRef = doc(firestore, 'promo_usage', usageId);
     const usageSnap = await getDoc(usageRef);
     
-    if (usageSnap.exists) {
+    if (usageSnap.exists()) {
         const usage = usageSnap.data();
-        if (promo.maxUsesPerUser && usage.usedCount >= promo.maxUsesPerUser) {
+        if (promo.maxUsesPerUser && usage && usage.usedCount >= promo.maxUsesPerUser) {
             return { isValid: false, error: 'You have reached the usage limit for this code.' };
         }
     }

@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
-import { useTranslation } from "@/lib/i18n.tsx";
+import { useTranslation } from "@/lib/i18n";
 import { doc, getDoc } from "firebase/firestore";
 import { usePWAInstall } from "@/hooks/use-pwa-install";
 

@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -76,6 +77,7 @@ const ROLE_ICONS: Record<string, string> = {
 };
 
 export default function RadarTerminal() {
+    const router = useRouter();
     const { user } = useUser();
     const firestore = useFirestore();
     const presence = useRtdbPresence();

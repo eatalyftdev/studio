@@ -49,7 +49,7 @@ type EmailLog = {
 export default function EmailLogsPage() {
     const firestore = useFirestore();
     const { toast } = useToast();
-    const { data: user } = useUser();
+    const { user } = useUser();
     const [clearing, setClearing] = useState(false);
 
     const logsQuery = useMemoFirebase(() => {

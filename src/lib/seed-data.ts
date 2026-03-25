@@ -1,4 +1,5 @@
 import { Timestamp } from "firebase/firestore";
+import { addDays } from "date-fns";
 
 // Using a static reference for seeding, but components should rely on serverTimestamp() during live writes
 const SEED_TS = Timestamp.now();

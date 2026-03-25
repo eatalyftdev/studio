@@ -137,7 +137,7 @@ function applyPreview(html: string): string {
 export default function CampaignManagerPage() {
   const firestore  = useFirestore();
   const { toast }  = useToast();
-  const { data: user } = useUser();
+  const { user } = useUser();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSending, setIsSending]       = useState<string | null>(null);

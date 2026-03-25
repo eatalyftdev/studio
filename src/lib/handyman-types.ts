@@ -20,6 +20,8 @@ export type Handyman = {
     address?: string;
     isVerified: boolean;
     bio?: string;
+    email?: string;
+    phoneNumber?: string;
 };
 
 export type Nanny = {

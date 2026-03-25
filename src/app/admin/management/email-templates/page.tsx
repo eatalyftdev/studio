@@ -160,7 +160,7 @@ function TestSendDialog({
   onClose,
 }: { template: EmailTemplate | null; open: boolean; onClose: () => void }) {
   const { toast } = useToast();
-  const { data: user } = useUser();
+  const { user } = useUser();
   const [testEmail, setTestEmail] = useState('');
   const [varValues, setVarValues] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);

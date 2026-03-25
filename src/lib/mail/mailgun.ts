@@ -246,8 +246,9 @@ export async function sendEmail({
     return { success: true, id: response.id };
 
   } catch (error) {
-    const status: number | undefined = error?.status || error?.response?.status;
-    const body = error?.details || error?.response?.data || error?.message || 'Unknown';
+    const err = error as Record<string, any>;
+    const status: number | undefined = err?.status || err?.response?.status;
+    const body = err?.details || err?.response?.data || err?.message || 'Unknown';
 
     if (status === 401) {
       console.error(
@@ -267,11 +268,11 @@ export async function sendEmail({
       subject,
       template: templateName,
       status: 'FAILED',
-      error: error.message,
+      error: err.message ?? 'Unknown',
       httpStatus: status || null,
       timestamp: Timestamp.now(),
     }).catch(() => {});
 
-    return { success: false, error: error.message, status };
+    return { success: false, error: err.message ?? 'Unknown', status };
   }
 }

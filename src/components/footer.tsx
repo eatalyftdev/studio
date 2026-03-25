@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Facebook, Twitter, Instagram, Linkedin, Phone, MapPin, ExternalLink, ShieldCheck, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useTranslation } from "@/lib/i18n.tsx";
+import { useTranslation } from "@/lib/i18n";
 
 export default function Footer() {
   const phoneNumber = "237676998732";
