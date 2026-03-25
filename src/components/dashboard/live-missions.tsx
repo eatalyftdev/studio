@@ -122,7 +122,7 @@ export function LiveMissions() {
                                         <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden shadow-inner border border-border/20">
                                             <div 
                                                 className={cn(
-                                                    "h-full rounded-full transition-all duration-[2000ms] ease-out",
+                                                    "h-full rounded-full transition-all [transition-duration:2000ms] ease-out",
                                                     isFull ? "bg-emerald-500" : "bg-primary shadow-[0_0_15px_rgba(242,13,13,0.4)]"
                                                 )} 
                                                 style={{ width: `${percent}%` }}

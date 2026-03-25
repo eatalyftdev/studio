@@ -233,7 +233,7 @@ export default function AccountingDashboard() {
         <div className="lg:col-span-4 space-y-6">
           <Card className="border-none shadow-sm bg-card rounded-[2.5rem] overflow-hidden group">
             <CardHeader className="bg-[#1c2434] text-white p-8 relative overflow-hidden">
-              <div className="absolute -right-4 -bottom-4 opacity-10 transition-transform group-hover:scale-110 duration-[2000ms]">
+              <div className="absolute -right-4 -bottom-4 opacity-10 transition-transform group-hover:scale-110 [transition-duration:2000ms]">
                 <ShieldCheck size={180} className="stroke-[3px]" />
               </div>
               <div className="relative z-10 space-y-4">

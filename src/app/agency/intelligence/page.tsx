@@ -124,7 +124,7 @@ export default function AgencyIntelligencePage() {
 
             <main className="max-w-5xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-12 pb-40 flex-1">
                 <section className="flex flex-col md:flex-row gap-10 items-center bg-[#1c2434] rounded-[3rem] p-10 text-white shadow-2xl relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 p-10 opacity-10 rotate-12 transition-transform duration-[2000ms] group-hover:rotate-0">
+                    <div className="absolute top-0 right-0 p-10 opacity-10 rotate-12 transition-transform [transition-duration:2000ms] group-hover:rotate-0">
                         <ShieldCheck size={320} />
                     </div>
                     <div className="relative z-10 flex-1 space-y-6">

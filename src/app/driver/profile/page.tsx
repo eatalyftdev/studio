@@ -303,7 +303,7 @@ export default function DriverProfilePage() {
 
                                 {driver.documents?.map((url, i) => (
                                     <div key={i} className="aspect-[4/3] rounded-[2.5rem] overflow-hidden relative border border-border/50 group shadow-lg">
-                                        <Image src={url} alt="Credential Proof" fill className="object-cover opacity-80 transition-all duration-[2000ms] group-hover:scale-110" />
+                                        <Image src={url} alt="Credential Proof" fill className="object-cover opacity-80 transition-all [transition-duration:2000ms] group-hover:scale-110" />
                                         <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                         <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-700">
                                             <Badge className="bg-background/90 backdrop-blur-md text-foreground border-none font-black text-[8px] uppercase px-3 h-6 flex items-center gap-1.5 shadow-xl">

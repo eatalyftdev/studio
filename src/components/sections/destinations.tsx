@@ -91,7 +91,7 @@ export default function DestinationsSection() {
                             src={finalImageUrl}
                             alt={dest.name}
                             fill
-                            className="object-cover transition-transform duration-[3000ms] group-hover/card:scale-110"
+                            className="object-cover transition-transform [transition-duration:3000ms] group-hover/card:scale-110"
                             unoptimized={!isValidImage} // Don't optimize if we're not sure about the host
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />

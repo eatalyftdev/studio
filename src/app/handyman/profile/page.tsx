@@ -358,7 +358,7 @@ export default function HandymanProfilePage() {
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
                                 {pro.portfolioImages?.map((url, i) => (
                                     <div key={i} className="aspect-square rounded-[2.5rem] overflow-hidden relative border border-border/50 group shadow-lg">
-                                        <Image src={url} alt="Mission Proof" fill className="object-cover opacity-80 group-hover:scale-110 transition-all duration-[2000ms]" />
+                                        <Image src={url} alt="Mission Proof" fill className="object-cover opacity-80 group-hover:scale-110 transition-all [transition-duration:2000ms]" />
                                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                             <Button variant="destructive" size="icon" className="rounded-xl h-10 w-10 active:scale-90" onClick={() => handleRemovePortfolioImage(url)}>
                                                 <Trash2 size={18} />

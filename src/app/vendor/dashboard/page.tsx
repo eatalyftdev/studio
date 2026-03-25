@@ -320,7 +320,7 @@ export default function VendorDashboardPage() {
                     <div className="lg:col-span-4 space-y-8 lg:sticky lg:top-28">
                         <Card className="border-none shadow-sm flex flex-col bg-card overflow-hidden rounded-[3rem]">
                             <CardHeader className="bg-[#1c2434] text-white p-10 relative overflow-hidden group">
-                                <div className="absolute -right-4 -bottom-4 opacity-10 transition-transform group-hover:scale-110 duration-[2000ms]">
+                                <div className="absolute -right-4 -bottom-4 opacity-10 transition-transform group-hover:scale-110 [transition-duration:2000ms]">
                                     <Zap size={180} className="stroke-[3px]" />
                                 </div>
                                 <div className="relative z-10 space-y-6">

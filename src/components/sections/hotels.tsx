@@ -110,7 +110,7 @@ export default function HotelsSection() {
                           src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"}
                           alt={hotel.name}
                           fill
-                          className="object-cover transition-transform duration-[3000ms] group-hover/card:scale-110"
+                          className="object-cover transition-transform [transition-duration:3000ms] group-hover/card:scale-110"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />
                         

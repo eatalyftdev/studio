@@ -400,7 +400,7 @@ export default function AgencyDashboard() {
                             </section>
 
                             <section className="bg-[#1c2434] rounded-[2.5rem] p-8 text-white shadow-2xl relative overflow-hidden group">
-                                <div className="absolute top-0 right-0 p-10 opacity-10 rotate-12 transition-transform duration-[2000ms] group-hover:rotate-0">
+                                <div className="absolute top-0 right-0 p-10 opacity-10 rotate-12 transition-transform [transition-duration:2000ms] group-hover:rotate-0">
                                     <ShieldCheck size={200} />
                                 </div>
                                 <div className="relative z-10">

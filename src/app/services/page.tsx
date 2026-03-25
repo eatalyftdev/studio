@@ -150,7 +150,7 @@ export default function ServicesPage() {
             
             <section className="pt-8">
                  <div className="p-10 md:p-16 rounded-[3rem] bg-primary text-white relative overflow-hidden group shadow-2xl shadow-primary/20">
-                    <div className="absolute top-0 right-0 p-12 opacity-10 rotate-12 transition-transform duration-[2000ms] group-hover:scale-110 group-hover:rotate-0">
+                    <div className="absolute top-0 right-0 p-12 opacity-10 rotate-12 transition-transform [transition-duration:2000ms] group-hover:scale-110 group-hover:rotate-0">
                         <ShieldCheck size={320} />
                     </div>
                     <div className="max-w-2xl relative z-10 space-y-6">

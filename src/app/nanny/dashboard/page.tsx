@@ -314,7 +314,7 @@ export default function NannyDashboard() {
                     <section className="animate-in fade-in slide-in-from-bottom-4 duration-1000">
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
                             <Card className="md:col-span-8 p-8 rounded-[2.5rem] bg-gradient-to-br from-primary to-red-900 text-white shadow-2xl shadow-primary/30 relative overflow-hidden group">
-                                <div className="absolute -right-4 -bottom-4 opacity-10 transition-transform group-hover:scale-110 duration-[2000ms]">
+                                <div className="absolute -right-4 -bottom-4 opacity-10 transition-transform group-hover:scale-110 [transition-duration:2000ms]">
                                     <Zap size={240} className="stroke-[3px]" />
                                 </div>
                                 <div className="relative z-10 flex flex-col h-full justify-between gap-8">
