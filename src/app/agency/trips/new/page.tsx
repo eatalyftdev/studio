@@ -184,8 +184,8 @@ export default function ScheduleTripPage() {
 
             toast({ title: "Mission Synchronized", description: `Trip ${data.busNumber} has been deployed to the network.` });
             router.push('/agency/trips');
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSaving(false);
         }

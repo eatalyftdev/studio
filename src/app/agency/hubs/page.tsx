@@ -87,8 +87,8 @@ export default function AgencyHubsPage() {
             });
             toast({ title: "Node Synchronized", description: `${newHub.city} hub is now live in the network.` });
             setIsAddOpen(false);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSaving(false);
         }
@@ -102,8 +102,8 @@ export default function AgencyHubsPage() {
                 updatedAt: serverTimestamp(),
             });
             toast({ title: "Node Terminated", description: `${hub.city} hub has been removed from the registry.` });
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "De-registration Failed", description: error.message });
+        } catch (error) {
+(error as Error).message });
         }
     };
 

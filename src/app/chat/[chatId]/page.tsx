@@ -256,7 +256,7 @@ export default function UnifiedChatPage() {
 
           toast({ title: "Mission Accomplished ✅", description: "Successfully synchronized with the global ledger." });
           handleSendMessage("🏁 Mission Protocol Complete. Thank you for your trust.");
-      } catch (error: any) {
+      } catch (error) {
           toast({ variant: 'destructive', title: "Finalization Failed", description: error.message });
       } finally {
           setIsFinishing(false);

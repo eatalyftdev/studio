@@ -118,7 +118,7 @@ export default function SupportTicketReplyPage() {
 
             setReplyText('');
             toast({ title: 'Reply Dispatched', description: 'User has been notified via push alert.' });
-        } catch (error: any) {
+        } catch (error) {
             toast({ variant: 'destructive', title: 'Dispatch Failed', description: error.message });
         } finally {
             setIsSubmitting(false);

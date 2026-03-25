@@ -34,8 +34,8 @@ export async function POST(request: NextRequest) {
         message: "Order marked ready. Initialize agent assignment." 
     });
 
-  } catch (error: any) {
-    console.error("[Food API] Ready Node Failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -57,7 +57,7 @@ export default function VerifyEmailPage() {
                 description: 'Please check your inbox for the verification link and try again.',
             });
         }
-    } catch (error: any) {
+    } catch (error) {
         toast({
             variant: 'destructive',
             title: 'Error',
@@ -84,7 +84,7 @@ export default function VerifyEmailPage() {
         title: 'Email Sent!',
         description: 'A new verification email has been sent to your address.',
       });
-    } catch (error: any) {
+    } catch (error) {
       toast({
         variant: 'destructive',
         title: 'Error Sending Email',

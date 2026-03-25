@@ -123,8 +123,8 @@ export default function InfluencerDashboard() {
             await updateDoc(docRef, { id: docRef.id });
             toast({ title: "Campaign Deployed 🚀", description: "Your promo node is now live in the ecosystem." });
             setIsCreateOpen(false);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSaving(false);
         }

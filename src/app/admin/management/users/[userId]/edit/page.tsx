@@ -190,7 +190,7 @@ export default function EditUserPage() {
 
             toast({ title: "Intelligence Synchronized" });
             router.back();
-        } catch (error: any) {
+        } catch (error) {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
         } finally {
             setIsSaving(false);

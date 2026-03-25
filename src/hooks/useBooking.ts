@@ -77,8 +77,8 @@ export function useBooking() {
         } else {
             throw new Error(result.message || "Ecosystem Rejection: Could not initialize mobility mission.");
         }
-    } catch (error: any) {
-        toast({ title: 'Dispatch Failed', description: error.message, variant: 'destructive' });
+    } catch (error) {
+(error as Error).message, variant: 'destructive' });
     } finally {
         setIsBooking(false);
     }
@@ -113,8 +113,8 @@ export function useBooking() {
         } else {
             throw new Error(result.message || "Logistics Node Rejection: Could not sync manifest.");
         }
-    } catch (error: any) {
-        toast({ title: 'Sync Failed', description: error.message, variant: 'destructive' });
+    } catch (error) {
+(error as Error).message, variant: 'destructive' });
     } finally {
         setIsBooking(false);
     }

@@ -63,7 +63,7 @@ const sendNotificationFlow = ai.defineFlow(
       const response = await messaging.send(message);
       console.log('FCM: Successfully sent message:', response);
       return { success: true };
-    } catch (error: any) {
+    } catch (error) {
       console.error('FCM: Error sending message:', error);
       return { success: false, error: error.message };
     }

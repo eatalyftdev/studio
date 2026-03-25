@@ -46,7 +46,7 @@ export default function UserWalletEditPage() {
 
             toast({ title: "Financial Ledger Updated", description: "EataPay balance and Star Rewards synchronized via Admin SDK." });
             router.back();
-        } catch (error: any) {
+        } catch (error) {
             toast({ variant: 'destructive', title: "Adjustment Failed", description: error.message });
         } finally {
             setIsSaving(false);

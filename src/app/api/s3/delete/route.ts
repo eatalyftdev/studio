@@ -48,8 +48,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Asset node purged from cluster." });
 
-  } catch (error: any) {
-    console.error("[S3 API] Deletion Failed:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

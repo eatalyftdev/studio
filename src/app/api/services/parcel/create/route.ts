@@ -131,8 +131,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, id: parcelRef.id, trackingId, status: 'requested' });
 
-  } catch (error: any) {
-    console.error("[Parcel/Create] Fatal failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: error.message }, { status: 500 });
   }
 }

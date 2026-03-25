@@ -129,8 +129,8 @@ export default function VendorProfilePage() {
             updatedAt: new Date(),
         }, { merge: true });
         toast({ title: 'Intelligence Updated', description: 'Business profile successfully synchronized.' });
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Update Failure', description: error.message });
+    } catch (error) {
+(error as Error).message });
     } finally {
         setLoading(false);
     }
@@ -144,8 +144,8 @@ export default function VendorProfilePage() {
         if (user) await deleteUser(user);
         toast({ title: "Identity Scrubbed", description: "All business records have been erased." });
         router.push('/');
-    } catch (error: any) {
-         toast({ variant: "destructive", title: "Deletion Failed", description: error.message });
+    } catch (error) {
+(error as Error).message });
     } finally {
         setIsDeleting(false);
         setReauthPassword('');

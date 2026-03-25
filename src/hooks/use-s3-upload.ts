@@ -105,8 +105,8 @@ export function useS3Upload() {
           };
       }
 
-    } catch (error: any) {
-      console.error("[EataSync] Fatal Hub Error:", error.message);
+    } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
       
       // Fallback for S3_CONFIG_MISSING cases
       const fallbackUrl = URL.createObjectURL(file);
@@ -136,8 +136,8 @@ export function useS3Upload() {
           if (!res.ok) throw new Error("Purge request rejected.");
           toast({ title: "Asset Purged" });
           return true;
-      } catch (error: any) {
-          toast({ variant: 'destructive', title: "Deletion Error", description: error.message });
+      } catch (error) {
+(error as Error).message });
           return false;
       }
   };

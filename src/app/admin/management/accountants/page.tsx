@@ -74,8 +74,8 @@ function AddAccountantForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             } else {
                 throw new Error("Handshake failed.");
             }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Deployment Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSubmitting(false);
         }

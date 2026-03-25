@@ -77,8 +77,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, status: "admin_assigned" });
 
-  } catch (error: any) {
-    console.error("[Parcel/AdminAssign] Failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

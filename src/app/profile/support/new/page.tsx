@@ -53,8 +53,8 @@ export default function NewSupportTicketPage() {
                 description: "Your ticket has been synchronized with the administration terminal." 
             });
             router.push('/profile/support');
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Dispatch Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
             setIsSubmitting(false);
         }
     };

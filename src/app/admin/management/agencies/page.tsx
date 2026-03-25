@@ -119,8 +119,8 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             } else {
                 throw new Error(result.error);
             }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Deployment Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSubmitting(false);
         }
@@ -318,8 +318,8 @@ export default function AgenciesManagementPage() {
             const agencyRef = doc(firestore, 'agencies', agency.id);
             await updateDoc(agencyRef, { isVerified: !agency.isVerified });
             toast({ title: "Trust Score Updated", description: `${agency.name} verification status changed.` });
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Update Failed", description: error.message });
+        } catch (error) {
+(error as Error).message });
         }
     };
 
@@ -329,8 +329,8 @@ export default function AgenciesManagementPage() {
             const agencyRef = doc(firestore, 'agencies', agencyId);
             await updateDoc(agencyRef, { status });
             toast({ title: "Lifecycle Synchronized", description: `Agency status has been set to ${status.toUpperCase()}.` });
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Transition Failed", description: error.message });
+        } catch (error) {
+(error as Error).message });
         }
     };
 

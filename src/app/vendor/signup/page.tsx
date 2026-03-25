@@ -196,7 +196,7 @@ export default function VendorSignupPage() {
 
       router.push('/vendor/dashboard');
 
-    } catch (error: any) {
+    } catch (error) {
       toast({
         variant: 'destructive',
         title: 'Registration Failed',

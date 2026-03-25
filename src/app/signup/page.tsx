@@ -107,7 +107,7 @@ export default function SignupPage() {
         } else {
             router.replace('/dashboard');
         }
-    } catch (error: any) {
+    } catch (error) {
         console.error("Redirection logic failed:", error);
         router.replace('/dashboard');
     }
@@ -171,7 +171,7 @@ export default function SignupPage() {
       }
 
       handleLoginSuccess(user);
-    } catch (error: any) {
+    } catch (error) {
       toast({
         variant: 'destructive',
         title: 'Google Sign-In Failed',
@@ -247,7 +247,7 @@ export default function SignupPage() {
             handleLoginSuccess(user);
         }
       }
-    } catch (error: any) {
+    } catch (error) {
       if (auth.currentUser) await auth.signOut();
       toast({
         variant: 'destructive',

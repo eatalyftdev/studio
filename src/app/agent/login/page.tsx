@@ -90,7 +90,7 @@ export default function AgentLoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
       await handleLoginSuccess(userCredential.user);
-    } catch (error: any) {
+    } catch (error) {
       const result = handleLoginFailure(email);
       if (result.locked) return;
       toast({

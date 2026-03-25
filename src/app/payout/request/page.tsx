@@ -123,8 +123,8 @@ function PayoutRequestContent() {
 
             toast({ title: 'Protocol Initialized', description: 'Your payout request is now in the administrative queue.' });
             router.back();
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Request Failed', description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSubmitting(false);
         }

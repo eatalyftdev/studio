@@ -91,7 +91,7 @@ export default function TicketConversationPage() {
             if (ticket?.status === 'resolved' || ticket?.status === 'closed') {
                 setDocumentNonBlocking(ticketRef, { status: 'in_progress', updatedAt: serverTimestamp() }, { merge: true });
             }
-        } catch (error: any) {
+        } catch (error) {
             toast({ variant: 'destructive', title: 'Dispatch Failed', description: error.message });
             setReplyText(msg);
         } finally {

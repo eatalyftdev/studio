@@ -218,8 +218,8 @@ function CheckoutFlow() {
                   finalizeMissionRedirection(missionId);
                   toast({ title: "Settlement Confirmed" });
               } else throw new Error(result.error);
-          } catch (error: any) {
-              toast({ variant: 'destructive', title: "Wallet Error", description: error.message });
+          } catch (error) {
+(error as Error).message });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
@@ -274,8 +274,8 @@ function CheckoutFlow() {
           try {
               finalizeMissionRedirection(missionId);
               toast({ title: "Cash Manifest Synchronized" });
-          } catch (error: any) {
-              toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+          } catch (error) {
+(error as Error).message });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }

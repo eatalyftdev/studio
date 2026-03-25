@@ -48,7 +48,7 @@ export default function ForgotPasswordPage() {
         title: 'Recovery Email Sent',
         description: 'Please check your inbox for instructions to reset your password.',
       });
-    } catch (error: any) {
+    } catch (error) {
       toast({
         variant: 'destructive',
         title: 'Reset Failed',

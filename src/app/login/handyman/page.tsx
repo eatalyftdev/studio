@@ -84,7 +84,7 @@ export default function HandymanLoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
       await handleLoginSuccess(userCredential.user);
-    } catch (error: any) {
+    } catch (error) {
       const result = handleLoginFailure(email);
       if (result.locked) return;
       toast({ variant: 'destructive', title: 'Login Failed', description: result.attemptsLeft > 0 ? `${error.message} — ${result.attemptsLeft} attempt${result.attemptsLeft !== 1 ? 's' : ''} remaining.` : error.message });

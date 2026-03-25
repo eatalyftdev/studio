@@ -193,8 +193,8 @@ export default function AgencyProfilePage() {
 
             toast({ title: "Intelligence Synchronized", description: "Agency and Fleet nodes have been updated." });
             setIsEditDialogOpen(false);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSaving(false);
         }

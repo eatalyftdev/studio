@@ -259,7 +259,7 @@ function RidePageContent() {
         } else {
             toast({ variant: 'destructive', title: "Voucher Error", description: result.error });
         }
-    } catch (error: any) {
+    } catch (error) {
         toast({ variant: 'destructive', title: "Validation Node Offline" });
     } finally {
         setIsValidatingPromo(false);

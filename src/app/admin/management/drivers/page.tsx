@@ -121,8 +121,8 @@ function AddDriverForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             } else {
                 throw new Error(result.error);
             }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Deployment Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSubmitting(false);
         }

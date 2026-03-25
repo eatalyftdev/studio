@@ -217,7 +217,7 @@ export default function HotelSignupPage() {
       
       router.push('/hotel/dashboard');
 
-    } catch (error: any) {
+    } catch (error) {
       console.error("[Hospitality Onboarding] Fatal Error:", error);
       toast({ variant: 'destructive', title: 'Onboarding Failed', description: error.message });
     } finally {

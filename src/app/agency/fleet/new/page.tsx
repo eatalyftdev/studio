@@ -100,7 +100,7 @@ export default function DeployAssetPage() {
 
             toast({ title: "Asset Node Deployed", description: "Vehicle registered and immediately available in your fleet." });
             router.push('/agency/fleet');
-        } catch (error: any) {
+        } catch (error) {
             console.error("Fleet sync failure:", error);
             toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
         } finally {

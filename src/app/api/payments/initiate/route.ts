@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
       };
       const missionCol = collMap[mType];
       if (missionCol && mId) {
-        const missionUpdate: Record<string, any> = {
+        const missionUpdate: { paymentStatus: string; updatedAt: ReturnType<typeof Timestamp.now>; status?: string } = {
           paymentStatus: 'paid',
           updatedAt: Timestamp.now()
         };
@@ -163,8 +163,8 @@ export async function POST(request: NextRequest) {
       status: finalStatus
     });
 
-  } catch (error: any) {
-    console.error("[EataPay] Fatal failure:", error.message);
-    return NextResponse.json({ error: "Internal failure.", detail: error.message }, { status: 500 });
+  } catch (error) {
+    console.error("[EataPay] Fatal failure:", (error as Error).message);
+    return NextResponse.json({ error: "Internal failure.", detail: (error as Error).message }, { status: 500 });
   }
 }

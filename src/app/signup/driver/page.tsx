@@ -150,8 +150,8 @@ export default function DriverSignupPage() {
       toast({ title: 'Application Transmitted', description: "Pilot profile created. Verification protocol initiated." });
       router.push('/driver/dashboard');
 
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
+    } catch (error) {
+(error as Error).message });
     } finally {
       setLoading(false);
     }

@@ -82,7 +82,7 @@ const busTripNotificationFlow = ai.defineFlow(
 
       return { success: true, notifiedCount };
 
-    } catch (error: any) {
+    } catch (error) {
       console.error("Bus Notification Flow failed:", error);
       return { success: false, notifiedCount: 0 };
     }

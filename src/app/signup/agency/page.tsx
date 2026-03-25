@@ -164,8 +164,8 @@ export default function AgencySignupPage() {
       
       router.push('/agency/dashboard');
 
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
+    } catch (error) {
+(error as Error).message });
     } finally {
       setLoading(false);
     }

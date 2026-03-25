@@ -37,8 +37,8 @@ export async function POST(request: NextRequest) {
     console.log(`[Email Logs] Cleared ${deleted} log entries by ${decoded.email || decoded.uid}`);
     return NextResponse.json({ success: true, deleted });
 
-  } catch (error: any) {
-    console.error('[Email Logs] Clear failed:', error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -97,8 +97,8 @@ export async function POST(request: NextRequest) {
     if (result.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
 
-  } catch (error: any) {
-    console.error("[Food/Complete] Failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

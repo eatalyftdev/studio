@@ -59,8 +59,8 @@ export async function POST(request: NextRequest) {
       status: result.data?.status
     });
 
-  } catch (error: any) {
-    console.error("[Payments] Fatal failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

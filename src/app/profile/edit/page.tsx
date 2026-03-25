@@ -118,7 +118,7 @@ export default function EditProfilePage() {
         description: 'Your profile has been successfully updated.',
       });
       router.push('/profile');
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating profile:', error);
       toast({
         variant: 'destructive',

@@ -131,8 +131,8 @@ const validatePromoFlow = ai.defineFlow(
                 }
             };
 
-        } catch (error: any) {
-            console.error("Promo Engine Node Failure:", error.message);
+        } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
             return { isValid: false, error: "Validation registry offline." };
         }
     }

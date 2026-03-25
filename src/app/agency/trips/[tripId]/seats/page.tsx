@@ -157,7 +157,7 @@ export default function AgencySeatManagementPage() {
                 });
                 toast({ title: "Seat Reserved", description: `Seat ${seatId} is now marked as pending.` });
             }
-        } catch (error: any) {
+        } catch (error) {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
         }
     };

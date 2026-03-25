@@ -145,7 +145,7 @@ export default function ParcelCompletePage() {
 
             await batch.commit();
             router.replace('/dashboard');
-        } catch (error: any) {
+        } catch (error) {
             toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
         } finally {
             setIsSubmitting(false);

@@ -109,7 +109,7 @@ export default function AdminLoginPage() {
       // Write cache immediately so the dashboard guard sees admin on first render
       writeSessionCache(true);
       router.replace('/admin/dashboard');
-    } catch (error: any) {
+    } catch (error) {
       const result = handleLoginFailure(email);
       if (result.locked) return;
       toast({

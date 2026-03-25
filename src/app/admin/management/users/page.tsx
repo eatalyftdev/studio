@@ -54,8 +54,8 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             } else {
                 throw new Error(result.error);
             }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Creation Failed", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSubmitting(false);
         }
@@ -154,8 +154,8 @@ export default function UsersPage() {
             } else {
                 throw new Error(result.error);
             }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Deletion Error', description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setUserToDelete(null);
         }

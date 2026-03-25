@@ -119,8 +119,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, sent, failed, total: recipients.length });
-  } catch (error: any) {
-    console.error('[Campaign] Dispatch error:', error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

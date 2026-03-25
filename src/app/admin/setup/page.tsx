@@ -96,7 +96,7 @@ export default function AdminSetupPage() {
         description: 'You can now log in to the admin panel.',
       });
       router.push('/admin/login');
-    } catch (error: any) {
+    } catch (error) {
        toast({
           variant: 'destructive',
           title: 'Setup Failed',

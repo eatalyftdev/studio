@@ -56,8 +56,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Administrative dispatch confirmed." });
 
-  } catch (error: any) {
-    console.error("[Food/AdminAssign] Failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -68,7 +68,7 @@ export default function RideSettingsPage() {
             title: "Mobility Config Updated", 
             description: "Dynamic ride fare parameters have been deployed." 
         });
-    } catch (error: any) {
+    } catch (error) {
         toast({
             variant: 'destructive',
             title: "Update Failed",

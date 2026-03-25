@@ -47,8 +47,8 @@ export async function GET(request: NextRequest) {
         rides 
     });
 
-  } catch (error: any) {
-    console.error("[Rides API] Fatal Fetch Failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

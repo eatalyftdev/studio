@@ -123,7 +123,7 @@ export default function ProfessionalPortfolioPage() {
                 lastMessage: null
             });
             router.push(`/chat/${newChat.id}`);
-        } catch (error: any) {
+        } catch (error) {
             toast({ variant: 'destructive', title: "Connection Failure", description: error.message });
         }
     };

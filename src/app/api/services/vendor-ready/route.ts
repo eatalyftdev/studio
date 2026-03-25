@@ -43,8 +43,8 @@ export async function POST(request: NextRequest) {
         serviceType: 'food'
     });
 
-  } catch (error: any) {
-    console.error("[Vendor Node] Error:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -38,8 +38,8 @@ export function useDriverActions() {
             }
             
             return responseData;
-        } catch (error: any) {
-            console.error(`[Pilot API] ${endpoint} failed:`, error.message);
+        } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
             throw error;
         }
     };
@@ -51,8 +51,8 @@ export function useDriverActions() {
             await callApi('accept', { rideId });
             toast({ title: 'Mission Authorized!', description: 'Heading to the pickup location.' });
             return true;
-        } catch (error: any) {
-            toast({ title: 'Acceptance Failed', description: error.message, variant: 'destructive' });
+        } catch (error) {
+(error as Error).message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);
@@ -66,8 +66,8 @@ export function useDriverActions() {
             await callApi('arrived', { rideId });
             toast({ title: 'Arrival Verified', description: 'Passenger has been notified.' });
             return true;
-        } catch (error: any) {
-            toast({ title: 'Sync Failed', description: error.message, variant: 'destructive' });
+        } catch (error) {
+(error as Error).message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);
@@ -81,8 +81,8 @@ export function useDriverActions() {
             await callApi('start', { rideId });
             toast({ title: 'Mission In Progress', description: 'Drive safely to the dropoff node.' });
             return true;
-        } catch (error: any) {
-            toast({ title: 'Sync Failed', description: error.message, variant: 'destructive' });
+        } catch (error) {
+(error as Error).message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);
@@ -101,8 +101,8 @@ export function useDriverActions() {
 
             toast({ title: 'Mission Accomplished!', description: `Settlement: ₣${result.fare?.toLocaleString()}` });
             return true;
-        } catch (error: any) {
-            toast({ title: 'Settlement Failed', description: error.message, variant: 'destructive' });
+        } catch (error) {
+(error as Error).message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);
@@ -115,8 +115,8 @@ export function useDriverActions() {
         try {
             await callApi('cancel', { rideId });
             return true;
-        } catch (error: any) {
-            toast({ title: 'Cancel Failed', description: error.message, variant: 'destructive' });
+        } catch (error) {
+(error as Error).message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);

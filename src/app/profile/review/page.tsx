@@ -77,7 +77,7 @@ export default function ReviewPage() {
         description: 'Thank you for your feedback.',
       });
       router.push('/profile');
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error submitting review:', error);
       toast({
         variant: 'destructive',

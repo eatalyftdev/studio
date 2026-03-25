@@ -50,7 +50,7 @@ export async function sendWhatsApp(to: string, body: string): Promise<{ success:
       console.error('Twilio API error: SID not found in successful response.', responseData);
       return { success: false };
     }
-  } catch (error: any) {
+  } catch (error) {
     console.error('Failed to send WhatsApp message (network/fetch error):', error);
     return { success: false };
   }

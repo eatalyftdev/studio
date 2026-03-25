@@ -77,8 +77,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, id: docRef.id, trackingId: data.trackingId });
 
-  } catch (error: any) {
-    console.error("[Service Create] Fatal Failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -107,8 +107,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
 
-  } catch (error: any) {
-    console.error("[Rides/Accept] Failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: 'HANDSHAKE_FAILED', message: error.message }, { status: 500 });
   }
 }

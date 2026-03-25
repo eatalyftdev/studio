@@ -76,8 +76,8 @@ export async function POST(request: NextRequest) {
         assetId: assetRef.id 
     });
 
-  } catch (error: any) {
-    console.error("[S3 API] Signed URL Generation Failed:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -181,8 +181,8 @@ export default function HotelProfilePage() {
                 updatedAt: serverTimestamp(),
             });
             toast({ title: "Intelligence Synchronized", description: "Property profile node has been updated." });
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSaving(false);
         }

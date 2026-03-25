@@ -252,7 +252,7 @@ export default function VendorOrdersPage() {
             } else {
                 throw new Error(result.error || "API Handshake failed.");
             }
-        } catch (error: any) {
+        } catch (error) {
             console.error("Fetch Error:", error);
             toast({ variant: 'destructive', title: "Fetch Failure", description: error.message });
         } finally {
@@ -351,8 +351,8 @@ export default function VendorOrdersPage() {
             }
             
             toast({ title: "Status Synchronized", description: `Manifest state updated to ${status}.` });
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Sync Failed", description: error.message });
+        } catch (error) {
+(error as Error).message });
         }
     };
 

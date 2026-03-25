@@ -58,8 +58,8 @@ export async function POST(request: NextRequest) {
     await orderRef.set(orderData);
     return NextResponse.json({ success: true, orderId: orderRef.id });
 
-  } catch (error: any) {
-    console.error("[Food/Create] Failure:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

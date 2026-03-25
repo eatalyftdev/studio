@@ -40,8 +40,8 @@ export async function POST(request: NextRequest) {
     await syncDriverRequestsOutside(db, rideId, 'driver_arriving', driverId);
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error('[API] Arrival Sync Failure:', error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

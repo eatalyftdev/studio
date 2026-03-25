@@ -92,7 +92,7 @@ export default function AccountantLoginPage() {
     try {
       const cred = await signInWithEmailAndPassword(auth, data.email, data.password);
       await handleLoginSuccess(cred.user);
-    } catch (error: any) {
+    } catch (error) {
       const result = handleLoginFailure(data.email);
       const desc = result.locked
         ? 'Ledger node locked for 15 minutes due to excessive failures.'

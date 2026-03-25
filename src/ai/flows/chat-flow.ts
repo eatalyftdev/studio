@@ -82,7 +82,7 @@ const sendChatNotificationFlow = ai.defineFlow(
       const response = await messaging.send(notificationPayload);
       console.log('Successfully sent message:', response);
       return { success: true };
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error sending message:', error);
       // Common errors: 'messaging/invalid-argument', 'messaging/registration-token-not-registered'
       // Handle token cleanup if it's not registered anymore

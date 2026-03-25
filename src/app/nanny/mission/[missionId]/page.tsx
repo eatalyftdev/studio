@@ -130,7 +130,7 @@ export default function NannyActiveMissionPage() {
             } else {
                 toast({ title: "Protocol Updated", description: `Manifest state synchronized to ${status.toUpperCase()}.` });
             }
-        } catch (error: any) {
+        } catch (error) {
             toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
         } finally {
             setIsUpdating(false);

@@ -120,8 +120,8 @@ export default function LoginPage() {
       }
 
       await redirectByRole(user);
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Google Sign-In Failed', description: error.message });
+    } catch (error) {
+(error as Error).message });
     } finally {
       setGoogleLoading(false);
     }
@@ -156,7 +156,7 @@ export default function LoginPage() {
       const cred = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
       await redirectByRole(cred.user);
-    } catch (error: any) {
+    } catch (error) {
       const result = handleLoginFailure(email);
       if (result.locked) {
         // lockout callback handles redirect

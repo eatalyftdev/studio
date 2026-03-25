@@ -59,8 +59,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Administrative override successful." });
 
-  } catch (error: any) {
-    console.error("[Admin Dispatch] Override Failed:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

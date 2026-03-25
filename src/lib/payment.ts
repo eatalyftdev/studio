@@ -42,8 +42,8 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
     }
 
     return { success: true, data: result };
-  } catch (error: any) {
-    console.error("[EataPay Bridge] Fatal Error:", error.message);
+  } catch (error) {
+    console.error('Operation failed:', (error as Error).message);
     throw error;
   }
 }

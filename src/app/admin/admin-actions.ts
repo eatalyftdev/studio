@@ -243,13 +243,16 @@ export async function settleMissionAction(missionId: string, type: 'ride' | 'foo
 }
 
 export async function collectCashPaymentAction(type: string, id: string, collectedBy: string) {
-    return settleMissionAction(id, type as any);
+    const validTypes = ['ride', 'food', 'parcel', 'handyman', 'nanny', 'bus', 'hotel'] as const;
+    type MissionType = typeof validTypes[number];
+    const missionType: MissionType = validTypes.includes(type as MissionType) ? (type as MissionType) : 'ride';
+    return settleMissionAction(id, missionType);
 }
 
 export async function exportTransactionsCSVAction() {
     const db = getDb();
     if (!db) return { success: false };
-    const { Parser } = require('json2csv');
+    const { Parser } = await import('json2csv');
     const snap = await db.collection('transactions').orderBy('transactionDate', 'desc').limit(1000).get();
     const rows = snap.docs.map((doc: QueryDocumentSnapshot) => ({ Reference: doc.id, Amount: doc.data().amount, Status: doc.data().status }));
     return { success: true, csv: new Parser({ fields: ['Reference', 'Amount', 'Status'] }).parse(rows) };
@@ -590,12 +593,13 @@ export async function getAllFleetAssetsAction() {
                 try {
                     const agSnap = await db.collection('agencies').doc(agencyId).get();
                     if (agSnap.exists) {
-                        agencyCache[agencyId] = agSnap.data();
+                        agencyCache[agencyId] = agSnap.data() ?? { name: 'Unknown Agency' };
                     } else {
                         // Fallback: check users collection for agency manager display name
                         const userSnap = await db.collection('users').doc(agencyId).get();
-                        agencyCache[agencyId] = userSnap.exists
-                            ? { name: userSnap.data()?.displayName || userSnap.data()?.name || 'Unknown Agency', ...userSnap.data() }
+                        const userData = userSnap.data();
+                        agencyCache[agencyId] = userSnap.exists && userData
+                            ? { name: userData.displayName || userData.name || 'Unknown Agency', ...userData }
                             : { name: 'Unknown Agency' };
                     }
                 } catch {
@@ -679,15 +683,15 @@ export async function getLocationUsageStatsAction() {
             const lower = addr.toLowerCase();
             return CITIES.find(c => lower.includes(c.toLowerCase())) || null;
         };
-        ridesSnap.docs.forEach(d => {
+        ridesSnap.docs.forEach((d: QueryDocumentSnapshot) => {
             const city = extractCity(d.data().pickupAddress || '');
             if (city) cityCount[city] = (cityCount[city] || 0) + 1;
         });
-        foodSnap.docs.forEach(d => {
+        foodSnap.docs.forEach((d: QueryDocumentSnapshot) => {
             const city = extractCity(d.data().deliveryAddress || d.data().pickupAddress || '');
             if (city) cityCount[city] = (cityCount[city] || 0) + 1;
         });
-        parcelsSnap.docs.forEach(d => {
+        parcelsSnap.docs.forEach((d: QueryDocumentSnapshot) => {
             const city = extractCity(d.data().pickupAddress || d.data().senderAddress || '');
             if (city) cityCount[city] = (cityCount[city] || 0) + 1;
         });
@@ -699,8 +703,8 @@ export async function getLocationUsageStatsAction() {
                 .sort((a, b) => b.count - a.count)
                 .slice(0, 8),
         };
-    } catch (e: any) {
-        return { success: false, stats: [], error: e.message };
+    } catch (e) {
+        return { success: false, stats: [], error: (e as Error).message };
     }
 }
 
@@ -714,10 +718,10 @@ export async function getSubscriptionPlansAction() {
         const snap = await db.collection('subscription_plans').orderBy('price', 'asc').get();
         return {
             success: true,
-            plans: snap.docs.map(d => ({ id: d.id, ...d.data() })),
+            plans: snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...d.data() })),
         };
-    } catch (e: any) {
-        return { success: false, plans: [], error: e.message };
+    } catch (e) {
+        return { success: false, plans: [], error: (e as Error).message };
     }
 }
 
@@ -764,15 +768,15 @@ export async function getAllUserSubscriptionsAction(opts?: { status?: string; li
     const db = getDb();
     if (!db) return { success: false, subscriptions: [] };
     try {
-        let q: FirebaseFirestore.Query = db.collection('ride_subscriptions').orderBy('createdAt', 'desc');
+        let q: Query = db.collection('ride_subscriptions').orderBy('createdAt', 'desc');
         if (opts?.status) q = q.where('status', '==', opts.status);
         const snap = await q.limit(opts?.limit || 200).get();
         return {
             success: true,
             subscriptions: snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...d.data() })),
         };
-    } catch (e: any) {
-        return { success: false, subscriptions: [], error: e.message };
+    } catch (e) {
+        return { success: false, subscriptions: [], error: (e as Error).message };
     }
 }
 

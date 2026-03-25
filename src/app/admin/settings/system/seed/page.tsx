@@ -188,7 +188,7 @@ export default function SeedPage() {
         title: "Ecosystem Initialized!",
         description: `Successfully synchronized ${totalDocs} manifest nodes.`,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Initialization Failure:", error);
       toast({
         variant: "destructive",

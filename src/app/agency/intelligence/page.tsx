@@ -95,8 +95,8 @@ export default function AgencyIntelligencePage() {
                 updatedAt: serverTimestamp()
             });
             toast({ title: "Asset Purged", description: "Document removed from the cloud hub." });
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Removal Failed", description: error.message });
+        } catch (error) {
+(error as Error).message });
         }
     };
 

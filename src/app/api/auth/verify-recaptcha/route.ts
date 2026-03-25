@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, score: data.score });
-  } catch (error: any) {
+  } catch (error) {
     // On any unexpected error, allow through to avoid blocking legitimate users
     return NextResponse.json({ success: true, score: 1.0, skipped: true });
   }

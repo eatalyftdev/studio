@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
 
     if (result.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+(error as Error).message }, { status: 500 });
   }
 }

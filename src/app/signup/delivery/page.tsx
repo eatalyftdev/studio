@@ -155,8 +155,8 @@ export default function AgentSignupPage() {
       toast({ title: 'Deployment Pending', description: "Your logistics profile is being reviewed by the hub." });
       router.push('/agent/dashboard');
 
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
+    } catch (error) {
+(error as Error).message });
     } finally {
       setLoading(false);
     }

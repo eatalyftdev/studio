@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     } else {
       return NextResponse.json({ success: false, message: 'Skipped sending message.', skipped: true }, { status: 200 });
     }
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error in /api/whatsapp/send:', error);
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }

@@ -245,7 +245,7 @@ export async function sendEmail({
 
     return { success: true, id: response.id };
 
-  } catch (error: any) {
+  } catch (error) {
     const status: number | undefined = error?.status || error?.response?.status;
     const body = error?.details || error?.response?.data || error?.message || 'Unknown';
 

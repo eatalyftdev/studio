@@ -150,8 +150,8 @@ export default function NannySignupPage() {
       } else {
           throw new Error(result.error);
       }
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
+    } catch (error) {
+(error as Error).message });
     } finally {
       setLoading(false);
     }

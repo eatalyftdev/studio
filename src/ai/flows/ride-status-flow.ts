@@ -68,7 +68,7 @@ const sendRideAcceptedNotificationFlow = ai.defineFlow(
       const response = await messaging.send(notificationPayload);
       console.log('Successfully sent ride accepted notification:', response);
       return { success: true };
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error sending message:', error);
       return { success: false, error: error.message };
     }

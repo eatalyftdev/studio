@@ -58,7 +58,7 @@ export default function PaymentsPage() {
             title: "Payment Gateway Updated", 
             description: "MeSomb configuration has been successfully saved to the platform core." 
         });
-    } catch (error: any) {
+    } catch (error) {
         toast({
             variant: 'destructive',
             title: "Update Failed",

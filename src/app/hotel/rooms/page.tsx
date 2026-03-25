@@ -155,8 +155,8 @@ function RoomManifestForm({ onFormSubmit, editingItem = null }: { onFormSubmit: 
                 toast({ title: "Asset Node Deployed" });
             }
             onFormSubmit();
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+        } catch (error) {
+(error as Error).message });
         } finally {
             setIsSubmitting(false);
         }
