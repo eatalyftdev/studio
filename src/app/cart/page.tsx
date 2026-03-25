@@ -1,24 +1,33 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/cart-context';
+import { useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { ArrowLeft, Minus, Plus, Tag, ShoppingBag, Receipt, ArrowRight, Trash2, ShieldCheck, Activity, Zap } from 'lucide-react';
+import { ArrowLeft, Minus, Plus, Tag, ShoppingBag, Receipt, ArrowRight, Trash2, ShieldCheck, Activity, Zap, X, CheckCircle2, Loader2 } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { validatePromoAction } from '@/ai/flows/promo-flow';
 
 export default function CartPage() {
     const router = useRouter();
     const firestore = useFirestore();
+    const { user } = useUser();
+    const { toast } = useToast();
     const { cart, addToCart, removeFromCart, cartTotal, clearCart } = useCart();
+
+    const [promoCode, setPromoCode] = useState('');
+    const [appliedPromo, setAppliedPromo] = useState<any>(null);
+    const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
     // Fetch Dynamic Delivery Fee from Logistics Config
     const parcelConfigRef = useMemoFirebase(() => {
@@ -33,9 +42,32 @@ export default function CartPage() {
         return parcelConfig.weightTiers[0].baseFare;
     }, [parcelConfig]);
 
+    const discount = appliedPromo ? appliedPromo.discountAmount : 0;
     const serviceFee = cartTotal * 0.05;
-    const totalAmount = cartTotal + deliveryFee + serviceFee;
+    const totalAmount = Math.max(0, cartTotal + deliveryFee + serviceFee - discount);
     const vendorId = cart.length > 0 ? cart[0].vendorId : null;
+
+    const handleApplyPromo = async () => {
+        if (!promoCode || !user || isValidatingPromo) return;
+        if (cartTotal <= 0) {
+            toast({ variant: 'destructive', title: 'Add items first', description: 'Your basket must have items to apply a promo.' });
+            return;
+        }
+        setIsValidatingPromo(true);
+        try {
+            const result = await validatePromoAction({ code: promoCode, userId: user.uid, serviceType: 'Food', orderAmount: cartTotal });
+            if (result.isValid) {
+                setAppliedPromo(result);
+                toast({ title: 'Voucher Synchronized', variant: 'success' });
+            } else {
+                toast({ variant: 'destructive', title: 'Voucher Rejected', description: (result as { error?: string }).error });
+            }
+        } catch {
+            toast({ variant: 'destructive', title: 'Validation node offline' });
+        } finally {
+            setIsValidatingPromo(false);
+        }
+    };
 
     if (cart.length === 0) {
         return (
@@ -130,10 +162,30 @@ export default function CartPage() {
                 </div>
                 <div className="bg-card rounded-[1.8rem] p-2 border border-border/50 shadow-sm flex gap-3 group focus-within:border-primary/30 transition-all">
                     <div className="relative flex-1">
-                        <Tag className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        <Input className="pl-11 h-12 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-[9px] shadow-inner" placeholder="ENTER CAMPAIGN CODE" type="text" />
+                        <Tag className={cn("absolute left-4 top-1/2 -translate-y-1/2 size-4 transition-colors", appliedPromo ? "text-primary" : "text-muted-foreground group-focus-within:text-primary")} />
+                        <Input
+                            className="pl-11 h-12 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-[9px] shadow-inner"
+                            placeholder={appliedPromo ? `VOUCHER SYNCED: -₣${appliedPromo.discountAmount}` : "ENTER CAMPAIGN CODE"}
+                            type="text"
+                            value={promoCode}
+                            onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                            disabled={!!appliedPromo}
+                        />
+                        {appliedPromo && (
+                            <button onClick={() => { setAppliedPromo(null); setPromoCode(''); }} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors">
+                                <X size={14} />
+                            </button>
+                        )}
                     </div>
-                    <Button className="h-12 px-8 rounded-2xl font-black uppercase tracking-widest text-[9px] shadow-lg shadow-primary/10 active:scale-95 transition-all">Verify</Button>
+                    {!appliedPromo ? (
+                        <Button onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo} className="h-12 px-8 rounded-2xl font-black uppercase tracking-widest text-[9px] shadow-lg shadow-primary/10 active:scale-95 transition-all">
+                            {isValidatingPromo ? <Loader2 className="size-4 animate-spin" /> : 'Verify'}
+                        </Button>
+                    ) : (
+                        <div className="h-12 px-4 flex items-center justify-center rounded-2xl bg-green-500/10 text-green-600">
+                            <CheckCircle2 size={18} />
+                        </div>
+                    )}
                 </div>
             </section>
 
@@ -154,8 +206,14 @@ export default function CartPage() {
                     </div>
                     <div className="flex justify-between items-center text-sm">
                         <span className="font-bold text-muted-foreground uppercase tracking-widest text-[9px]">Protocol Fee (5%)</span>
-                        <span className="font-black text-foreground">₣ {serviceFee.toLocaleString()}</span>
+                        <span className="font-black text-foreground">₣ {Math.round(serviceFee).toLocaleString()}</span>
                     </div>
+                    {discount > 0 && (
+                        <div className="flex justify-between items-center text-sm text-green-500">
+                            <span className="font-bold uppercase tracking-widest text-[9px]">Promo Discount</span>
+                            <span className="font-black">-₣ {discount.toLocaleString()}</span>
+                        </div>
+                    )}
                     <div className="h-px bg-border/50 border-dashed pt-2"></div>
                     <div className="flex justify-between items-end">
                         <div className="flex flex-col">
@@ -178,7 +236,16 @@ export default function CartPage() {
         
         <footer className="p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 shrink-0 shadow-[0_-10px_50px_rgba(0,0,0,0.15)] relative z-20 pb-safe">
             <Button 
-                onClick={() => router.push(`/checkout?type=Food${vendorId ? `&vendorId=${vendorId}` : ''}&deliveryFee=${deliveryFee}`)} 
+                onClick={() => {
+                    const params = new URLSearchParams({ type: 'Food', deliveryFee: deliveryFee.toString() });
+                    if (vendorId) params.set('vendorId', vendorId);
+                    if (appliedPromo?.promo) {
+                        params.set('promoCode', appliedPromo.promo.code);
+                        params.set('promoId', appliedPromo.promo.id);
+                        params.set('discount', (appliedPromo.discountAmount ?? 0).toString());
+                    }
+                    router.push(`/checkout?${params.toString()}`);
+                }}
                 className="w-full bg-primary hover:bg-red-600 active:scale-[0.98] transition-all duration-500 text-white rounded-[2rem] h-20 px-8 flex items-center justify-between shadow-2xl shadow-primary/40 group overflow-hidden relative border border-white/10"
             >
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>

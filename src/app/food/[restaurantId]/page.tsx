@@ -337,7 +337,7 @@ export default function RestaurantMenuPage() {
             {cartCount > 0 && (
                 <div className="fixed bottom-28 inset-x-6 max-w-sm mx-auto z-50 animate-in slide-in-from-bottom-12 duration-700">
                     <Button
-                        onClick={() => router.push(`/checkout?vendorId=${restaurantId}&type=Food`)}
+                        onClick={() => router.push(`/checkout?vendorId=${restaurantId}&type=Food&deliveryFee=${deliveryFee}`)}
                         className="w-full bg-primary hover:bg-red-600 text-white rounded-[2rem] h-16 px-6 flex items-center justify-between shadow-[0_20px_60px_rgba(242,13,13,0.4)] active:scale-[0.98] transition-all group overflow-hidden border border-white/10"
                     >
                         <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>

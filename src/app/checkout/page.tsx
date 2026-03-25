@@ -315,10 +315,34 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
   };
 
   const finalizeMissionRedirection = async (missionId: string) => {
-      if (serviceType === 'Food') clearCart();
+      if (serviceType === 'Food') {
+          clearCart();
+          if (firestore && missionId && !missionId.startsWith('UNLINKED')) {
+              try {
+                  await updateDoc(doc(firestore, 'food_orders', missionId), {
+                      paymentStatus: 'paid', paymentMethod, paidAmount: netPayable, updatedAt: serverTimestamp()
+                  });
+              } catch {}
+          }
+      }
       if (serviceType === 'Parcel' && firestore && missionId && !missionId.startsWith('UNLINKED')) {
           try {
               await updateDoc(doc(firestore, 'parcels', missionId), {
+                  paymentStatus: 'paid', paymentMethod, paidAmount: netPayable, updatedAt: serverTimestamp()
+              });
+              try { await autoAssignParcel({ parcelId: missionId }); } catch {}
+          } catch {}
+      }
+      if (serviceType === 'Handyman' && firestore && missionId && !missionId.startsWith('UNLINKED')) {
+          try {
+              await updateDoc(doc(firestore, 'handyman_jobs', missionId), {
+                  paymentStatus: 'paid', paymentMethod, paidAmount: netPayable, updatedAt: serverTimestamp()
+              });
+          } catch {}
+      }
+      if (serviceType === 'Nanny' && firestore && missionId && !missionId.startsWith('UNLINKED')) {
+          try {
+              await updateDoc(doc(firestore, 'nanny_jobs', missionId), {
                   paymentStatus: 'paid', paymentMethod, paidAmount: netPayable, updatedAt: serverTimestamp()
               });
           } catch {}
@@ -328,6 +352,9 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
           case 'Ride': router.push(`/ride/${missionId}`); break;
           case 'Parcel': router.push(`/parcel/${missionId}`); break;
           case 'Bus': router.push(`/bus/success/${missionId}`); break;
+          case 'Handyman': router.push(`/history/Handyman/${missionId}`); break;
+          case 'Nanny': router.push(`/history/Nanny/${missionId}`); break;
+          case 'Hotel': router.push(`/history/Hotel/${missionId}`); break;
           default: router.push('/dashboard'); break;
       }
   };
@@ -346,6 +373,25 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
   };
 
   if (isWalletLoading) return <LoadingSpinner />;
+
+  if (serviceType === 'Food' && cart.length === 0) {
+      return (
+          <div className="flex h-svh flex-col items-center justify-center gap-8 bg-background text-foreground font-display p-10 text-center">
+              <div className="size-24 rounded-[2.5rem] bg-secondary flex items-center justify-center opacity-40">
+                  <Utensils size={48} className="text-muted-foreground" />
+              </div>
+              <div className="space-y-3">
+                  <h2 className="text-2xl font-black uppercase tracking-tighter">Basket is Empty</h2>
+                  <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest leading-relaxed max-w-[220px] mx-auto opacity-60">
+                      Add items to your basket before proceeding to checkout.
+                  </p>
+              </div>
+              <Button onClick={() => router.push('/food')} className="h-14 px-10 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20">
+                  Explore Kitchens
+              </Button>
+          </div>
+      );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
