@@ -41,10 +41,13 @@ import {
     Navigation,
     LocateFixed,
     Dumbbell,
-    CigaretteOff
+    CigaretteOff,
+    User,
+    Users
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';

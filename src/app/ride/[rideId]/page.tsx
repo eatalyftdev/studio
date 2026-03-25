@@ -118,8 +118,8 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
                 });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
-                    bounds.extend({ lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude });
-                    bounds.extend({ lat: ride.dropoffCoords.latitude, lng: ride.dropoffCoords.longitude });
+                    bounds.extend({ lat: ride.pickupCoords!.latitude, lng: ride.pickupCoords!.longitude });
+                    bounds.extend({ lat: ride.dropoffCoords!.latitude, lng: ride.dropoffCoords!.longitude });
                     if (driver?.location) {
                         bounds.extend({ lat: driver.location.latitude, lng: driver.location.longitude });
                     }

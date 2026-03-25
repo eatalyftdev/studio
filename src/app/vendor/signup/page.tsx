@@ -200,7 +200,7 @@ export default function VendorSignupPage() {
       toast({
         variant: 'destructive',
         title: 'Registration Failed',
-        description: error.message || 'An unexpected error occurred.',
+        description: (error as Error).message || 'An unexpected error occurred.',
       });
     } finally {
       setLoading(false);

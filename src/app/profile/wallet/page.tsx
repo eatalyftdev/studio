@@ -130,7 +130,7 @@ export default function WalletPage() {
                     setIsProcessing(false);
                 }
             });
-        } else throw new Error(result.error);
+        } else throw new Error((result as { error?: string }).error);
     } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         setIsProcessing(false);

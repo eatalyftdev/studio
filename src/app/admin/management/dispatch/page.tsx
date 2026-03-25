@@ -74,7 +74,7 @@ function AddDispatchForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 toast({ title: "Dispatcher Initialized", description: "High-authority node deployed via Admin SDK." });
                 onFormSubmit();
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -165,7 +165,7 @@ export default function DispatchManagementPage() {
     if (result.success) {
         toast({ title: 'Node Purged', description: `${dispatcherToDelete.name} has been scrubbed from the command core.` });
     } else {
-        toast({ variant: 'destructive', title: 'Wipe Failed', description: result.error });
+        toast({ variant: 'destructive', title: 'Wipe Failed', description: (result as { error?: string }).error });
     }
     setDispatcherToDelete(null);
   };

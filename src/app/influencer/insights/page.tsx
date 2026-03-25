@@ -45,6 +45,7 @@ import Link from 'next/link';
 type PromoCode = {
     id: string;
     code: string;
+    name?: string;
     usedCount: number;
     isActive: boolean;
     createdAt: any;

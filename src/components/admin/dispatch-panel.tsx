@@ -244,7 +244,7 @@ export default function DispatchPanel() {
             if (result.success) {
                 toast({ title: "Authority Dispatched", description: `Mission synced with ${partner.firstName}.` });
                 setDispatchingMission(null);
-            } else throw new Error(result.error);
+            } else throw new Error((result as { error?: string }).error);
         } catch (e: any) {
             toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
         } finally {

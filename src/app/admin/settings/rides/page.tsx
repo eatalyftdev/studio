@@ -72,7 +72,7 @@ export default function RideSettingsPage() {
         toast({
             variant: 'destructive',
             title: "Update Failed",
-            description: error.message
+            description: (error as Error).message
         });
     }
   };

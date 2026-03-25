@@ -108,7 +108,7 @@ export function useDriverActions() {
         try {
             const result = await callApi('complete', { rideId, distanceMeters, durationMinutes });
             
-            if (result.error === 'PAYMENT_REQUIRED') {
+            if ((result as { error?: string }).error === 'PAYMENT_REQUIRED') {
                 return result;
             }
 

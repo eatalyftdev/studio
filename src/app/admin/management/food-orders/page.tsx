@@ -78,7 +78,7 @@ export default function FoodOrdersManagementPage() {
     const handleRefund = async (order: FoodOrder) => {
         const result = await refundMissionAction(order.id, 'Food', 'Administrative termination');
         if (result.success) toast({ title: 'Mission Terminated', description: 'Total amount returned to customer wallet.' });
-        else toast({ variant: 'destructive', title: 'Refund Failed', description: result.error });
+        else toast({ variant: 'destructive', title: 'Refund Failed', description: (result as { error?: string }).error });
     };
 
     const columns: ColumnDef<FoodOrder>[] = [

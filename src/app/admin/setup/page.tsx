@@ -100,7 +100,7 @@ export default function AdminSetupPage() {
        toast({
           variant: 'destructive',
           title: 'Setup Failed',
-          description: error.message || 'An unexpected error occurred.',
+          description: (error as Error).message || 'An unexpected error occurred.',
       });
     } finally {
       setLoading(false);

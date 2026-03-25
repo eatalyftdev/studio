@@ -182,7 +182,7 @@ function SenderCard({
 export default function EmailSettingsPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
-  const { data: user } = useUser();
+  const { user } = useUser();
 
   const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);

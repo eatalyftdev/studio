@@ -82,7 +82,7 @@ export default function ReviewPage() {
       toast({
         variant: 'destructive',
         title: 'Submission Failed',
-        description: error.message || 'Could not submit your review.',
+        description: (error as Error).message || 'Could not submit your review.',
       });
     } finally {
       setLoading(false);

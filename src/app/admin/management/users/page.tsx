@@ -52,7 +52,7 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 toast({ title: "Identity Node Active", description: `${data.firstName} has been initialized in the ecosystem.` });
                 onFormSubmit();
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -152,7 +152,7 @@ export default function UsersPage() {
                     description: `${userToDelete.name} has been scrubbed from the ecosystem via Admin SDK.`,
                 });
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });

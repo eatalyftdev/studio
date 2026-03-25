@@ -166,10 +166,10 @@ export default function NannyProfilePage() {
     }, [pro]);
 
     const toggleTheme = () => {
-        const newTheme = !isDark ? 'light' : 'dark';
-        setIsDark(newTheme);
-        localStorage.setItem('theme', newTheme ? 'dark' : 'light');
-        if (newTheme) document.documentElement.classList.add('dark');
+        const newDark = !isDark;
+        setIsDark(newDark);
+        localStorage.setItem('theme', newDark ? 'dark' : 'light');
+        if (newDark) document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
     };
 

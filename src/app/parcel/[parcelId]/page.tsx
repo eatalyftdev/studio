@@ -26,7 +26,8 @@ import {
     Activity,
     Plus,
     Minus,
-    LocateFixed
+    LocateFixed,
+    Package
 } from 'lucide-react';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';

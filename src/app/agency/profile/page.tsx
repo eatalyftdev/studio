@@ -68,6 +68,7 @@ type AgencyProfile = {
     email: string;
     phoneNumber: string;
     logoUrl?: string;
+    officeHubs?: any[];
 };
 
 type FleetHubSummary = {

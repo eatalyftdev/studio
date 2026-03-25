@@ -23,8 +23,8 @@ interface VehicleDetails { type: string; model?: string; licensePlate?: string; 
 interface DriverData { email: string; password: string; name?: string; vehicleDetails?: VehicleDetails; }
 interface AgentData { email: string; password: string; name?: string; vehicleDetails?: VehicleDetails; }
 interface InfluencerData { email: string; password: string; name: string; }
-interface HandymanData { email: string; password: string; specialty: string; }
-interface NannyData { email: string; password: string; serviceType: string; }
+interface HandymanData { email: string; password: string; specialty: string; profileImageUrl?: string; documents?: string[]; [key: string]: any; }
+interface NannyData { email: string; password: string; serviceType: string; profileImageUrl?: string; documents?: string[]; [key: string]: any; }
 interface AssignPayload { missionId: string; missionType: string; partnerId: string; }
 
 /* ========================================================

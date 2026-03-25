@@ -154,7 +154,7 @@ export default function RideCompletePage() {
             await batch.commit();
             router.push('/dashboard');
         } catch (error) {
-            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+            toast({ variant: 'destructive', title: "Sync Failure", description: (error as Error).message });
         } finally {
             setIsSubmitting(false);
         }

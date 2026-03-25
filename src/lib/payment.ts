@@ -38,7 +38,7 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(result.error || "Gateway handshake rejected.");
+      throw new Error((result as { error?: string }).error || "Gateway handshake rejected.");
     }
 
     return { success: true, data: result };

@@ -31,6 +31,9 @@ type PromoCode = {
   applicableServices: string[];
   validUntil?: any;
   creatorId?: string;
+  maximumDiscountAmount?: number;
+  maxUsesPerUser?: number;
+  minimumOrderAmount?: number;
 };
 
 type Influencer = {

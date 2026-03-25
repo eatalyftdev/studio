@@ -3,7 +3,7 @@ import { Noto_Sans, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase';
-import { LanguageProvider } from '@/lib/i18n.tsx';
+import { LanguageProvider } from '@/lib/i18n';
 import { CartProvider } from '@/context/cart-context';
 import { SocketProvider } from '@/context/socket-context';
 import AppInitializer from '@/components/AppInitializer';

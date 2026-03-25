@@ -101,7 +101,7 @@ const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (o
     const nextStatus = nextStatusMap[order.status];
     const actionText = nextActionText[order.status];
     
-    const statusConfig = {
+    const statusConfig: Record<string, { color: string; icon: any; pulse?: boolean }> = {
         pending: { color: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20', icon: Clock, pulse: true },
         preparing: { color: 'bg-blue-500/10 text-blue-500 border-blue-500/20', icon: BellRing, pulse: true },
         ready: { color: 'bg-purple-500/10 text-purple-500 border-purple-500/20', icon: CheckCircle },
@@ -250,11 +250,11 @@ export default function VendorOrdersPage() {
                 setOrders(result.orders || []);
                 if (manual) toast({ title: "Manifest Synchronized", description: "Kitchen node updated from processing API." });
             } else {
-                throw new Error(result.error || "API Handshake failed.");
+                throw new Error((result as { error?: string }).error || "API Handshake failed.");
             }
         } catch (error) {
             console.error("Fetch Error:", error);
-            toast({ variant: 'destructive', title: "Fetch Failure", description: error.message });
+            toast({ variant: 'destructive', title: "Fetch Failure", description: (error as Error).message });
         } finally {
             setIsLoading(false);
             setIsRefreshing(false);

@@ -52,7 +52,7 @@ export default function ForgotPasswordPage() {
       toast({
         variant: 'destructive',
         title: 'Reset Failed',
-        description: error.message || 'Could not send reset email. Please verify your address.',
+        description: (error as Error).message || 'Could not send reset email. Please verify your address.',
       });
     } finally {
       setLoading(false);

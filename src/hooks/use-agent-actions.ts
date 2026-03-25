@@ -33,7 +33,7 @@ export function useAgentActions() {
                 });
 
                 const result = await response.json();
-                if (!response.ok) throw new Error(result.error || result.message || 'Gateway rejection.');
+                if (!response.ok) throw new Error((result as { error?: string }).error || result.message || 'Gateway rejection.');
 
                 toast({ 
                     title: 'Mission Accomplished! 🏁', 

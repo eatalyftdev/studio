@@ -82,6 +82,6 @@ export async function createVendorAction(data: any) {
     return { success: true, data: { uid } };
   } catch (error) {
     console.error('Operation failed:', (error as Error).message);
-    return { success: false, error: error.message };
+    return { success: false, error: (error as Error).message };
   }
 }

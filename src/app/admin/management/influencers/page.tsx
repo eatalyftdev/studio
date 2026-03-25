@@ -74,7 +74,7 @@ function AddInfluencerForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 toast({ title: "Influencer Onboarded", description: "Growth partner initialized via Admin SDK." });
                 onFormSubmit();
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -153,7 +153,7 @@ export default function InfluencersManagementPage() {
     if (result.success) {
         toast({ title: 'Partner Node Scrubbed', description: `${influencerToDelete.name} erased from core.` });
     } else {
-        toast({ variant: 'destructive', title: 'Deletion Error', description: result.error });
+        toast({ variant: 'destructive', title: 'Deletion Error', description: (result as { error?: string }).error });
     }
     setInfluencerToDelete(null);
   };

@@ -110,7 +110,7 @@ export default function EditUserPage() {
         if (autocomplete !== null) {
             const place = autocomplete.getPlace();
             if (place.formatted_address) setRoleProfile((prev: any) => ({ ...prev, address: place.formatted_address }));
-            if (place.geometry?.location) setRoleProfile((prev: any) => ({ ...prev, location: { latitude: place.geometry!.location.lat(), longitude: place.geometry!.location.lng() } }));
+            if (place.geometry?.location) setRoleProfile((prev: any) => ({ ...prev, location: { latitude: place.geometry!.location!.lat(), longitude: place.geometry!.location!.lng() } }));
         }
     };
 
@@ -168,7 +168,7 @@ export default function EditUserPage() {
 
         try {
             const identityResult = await adminUpdateDocument('users', userId, updates);
-            if (!identityResult.success) throw new Error(identityResult.error);
+            if (!identityResult.success) throw new Error((identityResult as any).error);
 
             // Sync display name to auth
             await adminUpdateUserAuth(userId, { displayName: `${updates.firstName} ${updates.lastName}` });
@@ -185,13 +185,13 @@ export default function EditUserPage() {
                 }
 
                 const roleResult = await adminUpdateDocument(coll, userId, roleUpdates);
-                if (!roleResult.success) throw new Error(roleResult.error);
+                if (!roleResult.success) throw new Error((roleResult as any).error);
             }
 
             toast({ title: "Intelligence Synchronized" });
             router.back();
         } catch (error) {
-            toast({ variant: 'destructive', title: "Update Failed", description: error.message });
+            toast({ variant: 'destructive', title: "Update Failed", description: (error as Error).message });
         } finally {
             setIsSaving(false);
         }

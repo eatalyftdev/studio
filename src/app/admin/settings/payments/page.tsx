@@ -62,7 +62,7 @@ export default function PaymentsPage() {
         toast({
             variant: 'destructive',
             title: "Update Failed",
-            description: error.message
+            description: (error as Error).message
         });
     }
   };

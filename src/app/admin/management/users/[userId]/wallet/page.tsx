@@ -42,12 +42,12 @@ export default function UserWalletEditPage() {
         try {
             // Execute atomic update via Admin SDK
             const result = await adminAdjustWalletAction(userId, data);
-            if (!result.success) throw new Error(result.error);
+            if (!result.success) throw new Error((result as { error?: string }).error);
 
             toast({ title: "Financial Ledger Updated", description: "EataPay balance and Star Rewards synchronized via Admin SDK." });
             router.back();
         } catch (error) {
-            toast({ variant: 'destructive', title: "Adjustment Failed", description: error.message });
+            toast({ variant: 'destructive', title: "Adjustment Failed", description: (error as Error).message });
         } finally {
             setIsSaving(false);
         }

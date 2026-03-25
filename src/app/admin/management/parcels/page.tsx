@@ -102,7 +102,7 @@ export default function ParcelsPage() {
     const handleRefund = async (parcel: Parcel) => {
         const result = await refundMissionAction(parcel.id, 'Parcel', 'Administrative termination');
         if (result.success) toast({ title: 'Mission Terminated', description: 'Paid amount returned to user wallet.' });
-        else toast({ variant: 'destructive', title: 'Refund Failed', description: result.error });
+        else toast({ variant: 'destructive', title: 'Refund Failed', description: (result as { error?: string }).error });
     };
 
     const handleCollectCash = async (parcel: Parcel) => {

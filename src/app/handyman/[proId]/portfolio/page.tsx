@@ -124,7 +124,7 @@ export default function ProfessionalPortfolioPage() {
             });
             router.push(`/chat/${newChat.id}`);
         } catch (error) {
-            toast({ variant: 'destructive', title: "Connection Failure", description: error.message });
+            toast({ variant: 'destructive', title: "Connection Failure", description: (error as Error).message });
         }
     };
 

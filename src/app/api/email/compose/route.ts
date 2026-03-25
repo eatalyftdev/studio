@@ -193,7 +193,7 @@ export async function POST(request: NextRequest) {
 
     for (const recipient of recipients) {
       // Personalise subject (replace {{name}} etc.)
-      const personalSubject = templateSubject.replace(/\{\{(\w+)\}\}/g, (_, k) => recipient.vars[k] || `{{${k}}}`);
+      const personalSubject = templateSubject.replace(/\{\{(\w+)\}\}/g, (_: string, k: string) => recipient.vars[k] || `{{${k}}}`);
 
       const result = await sendEmail({
         to:           recipient.email,
@@ -206,7 +206,7 @@ export async function POST(request: NextRequest) {
       });
 
       if (result.success) sent++;
-      else { failed++; errors.push(`${recipient.email}: ${result.error}`); }
+      else { failed++; errors.push(`${recipient.email}: ${(result as { error?: string }).error}`); }
 
       // Small delay between sends to respect rate limits
       if (recipients.length > 1) await new Promise(r => setTimeout(r, 80));
@@ -222,6 +222,6 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }
 }

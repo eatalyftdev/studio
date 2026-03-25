@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     if (result.success) {
         return NextResponse.json({ success: true });
     } else {
-        return NextResponse.json({ error: result.error }, { status: 500 });
+        return NextResponse.json({ error: (result as { error?: string }).error }, { status: 500 });
     }
 
   } catch (error) {

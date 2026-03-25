@@ -279,7 +279,7 @@ function DriverRideTerminalContent() {
         const distanceMeters = routeInfo.distance ? parseFloat(routeInfo.distance) * 1000 : 5000;
         const durationMinutes = routeInfo.duration ? parseInt(routeInfo.duration) : 15;
         const result = await finishRide(ride.id, distanceMeters, durationMinutes);
-        if (typeof result === 'object' && result.error === 'PAYMENT_REQUIRED') {
+        if (typeof result === 'object' && (result as { error?: string }).error === 'PAYMENT_REQUIRED') {
             setShowCashConfirm(false);
             setShowPaymentRequired(true);
             return;

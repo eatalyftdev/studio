@@ -102,7 +102,7 @@ export default function RidesPage() {
     const handleRefund = async (ride: Ride) => {
         const result = await refundMissionAction(ride.id, 'Ride', 'Administrative termination');
         if (result.success) toast({ title: 'Mission Terminated', description: 'Paid amount returned to user wallet.' });
-        else toast({ variant: 'destructive', title: 'Refund Failed', description: result.error });
+        else toast({ variant: 'destructive', title: 'Refund Failed', description: (result as { error?: string }).error });
     };
 
     const handleCollectCash = async (ride: Ride) => {

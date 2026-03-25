@@ -219,7 +219,7 @@ export default function HotelSignupPage() {
 
     } catch (error) {
       console.error("[Hospitality Onboarding] Fatal Error:", error);
-      toast({ variant: 'destructive', title: 'Onboarding Failed', description: error.message });
+      toast({ variant: 'destructive', title: 'Onboarding Failed', description: (error as Error).message });
     } finally {
       setLoading(false);
     }

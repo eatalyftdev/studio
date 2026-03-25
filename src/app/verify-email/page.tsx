@@ -61,7 +61,7 @@ export default function VerifyEmailPage() {
         toast({
             variant: 'destructive',
             title: 'Error',
-            description: error.message || 'Could not check verification status.',
+            description: (error as Error).message || 'Could not check verification status.',
         });
     } finally {
         setContinueLoading(false);
@@ -88,7 +88,7 @@ export default function VerifyEmailPage() {
       toast({
         variant: 'destructive',
         title: 'Error Sending Email',
-        description: error.message || 'Could not resend verification email.',
+        description: (error as Error).message || 'Could not resend verification email.',
       });
     } finally {
       setResendLoading(false);

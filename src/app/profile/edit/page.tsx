@@ -123,7 +123,7 @@ export default function EditProfilePage() {
       toast({
         variant: 'destructive',
         title: 'Update Failed',
-        description: error.message || 'Could not update your profile.',
+        description: (error as Error).message || 'Could not update your profile.',
       });
     } finally {
       setLoading(false);

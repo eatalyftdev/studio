@@ -78,7 +78,7 @@ export default function AssetAuditPage() {
             toast({ title: "Node Synchronized", description: `Asset manifest has been ${action === 'approve' ? 'approved' : 'rejected'}.` });
             setIsAuditOpen(false);
         } else {
-            toast({ variant: 'destructive', title: "Protocol Failure", description: result.error });
+            toast({ variant: 'destructive', title: "Protocol Failure", description: (result as { error?: string }).error });
         }
     };
 

@@ -65,7 +65,7 @@ export default function InfluencerSignupPage() {
           toast({ title: 'Protocol Active ⚡', description: "Welcome to the Influencer Hub. Your node is live." });
           router.push('/influencer/dashboard');
       } else {
-          throw new Error(result.error);
+          throw new Error((result as { error?: string }).error);
       }
     } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });

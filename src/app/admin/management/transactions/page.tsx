@@ -145,7 +145,7 @@ export default function GlobalLedgerPage() {
                 a.click();
                 document.body.removeChild(a);
                 toast({ title: "Ledger Exported", description: "CSV manifest downloaded to your device." });
-            } else throw new Error(result.error);
+            } else throw new Error((result as { error?: string }).error);
         } catch (e: any) {
             toast({ variant: 'destructive', title: "Export Failed", description: e.message });
         } finally {

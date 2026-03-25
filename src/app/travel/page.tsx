@@ -620,7 +620,7 @@ function TravelPageContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
                         {hotels.map(hotel => {
                             const isValidPhoto = hotel.photoUrl && hotel.photoUrl.startsWith('http') && !hotel.photoUrl.includes('.s3.amazonaws.com/');
-                            const finalPhotoUrl = isValidPhoto ? hotel.photoUrl : "https://picsum.photos/seed/" + hotel.id + "/600/800";
+                            const finalPhotoUrl = (isValidPhoto ? hotel.photoUrl : undefined) || ("https://picsum.photos/seed/" + hotel.id + "/600/800");
 
                             return (
                                 <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]" onClick={() => handleHotelSelect(hotel.id)}>

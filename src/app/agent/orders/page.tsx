@@ -134,8 +134,8 @@ export default function AgentOrdersPage() {
     const parcels = (assignedParcels || []).map(p => ({ ...p, orderType: 'parcel' as const, createdAt: p.createdAt }));
     const foodOrders = (assignedFoodOrders || []).map(o => ({ ...o, id: o.id, orderType: 'food' as const, createdAt: o.orderDate, price: o.totalAmount, pickupLocation: 'Verified Kitchen Hub' }));
 
-    return [...parcels, ...foodOrders]
-      .filter(order => order && (order.createdAt || order.orderDate))
+    return ([...parcels, ...foodOrders] as AssignedOrder[])
+      .filter(order => order && (order.createdAt || (order as any).orderDate))
       .sort((a, b) => {
           const dateA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
           const dateB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;

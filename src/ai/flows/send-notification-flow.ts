@@ -47,7 +47,7 @@ const sendNotificationFlow = ai.defineFlow(
 
     return { 
       success: result.success, 
-      error: result.error 
+      error: (result as { error?: string }).error 
     };
   }
 );

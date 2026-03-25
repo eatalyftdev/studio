@@ -96,7 +96,7 @@ export default function AgentLoginPage() {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: result.attemptsLeft > 0 ? `${error.message} — ${result.attemptsLeft} attempt${result.attemptsLeft !== 1 ? 's' : ''} remaining.` : error.message,
+        description: result.attemptsLeft > 0 ? `${(error as Error).message} — ${result.attemptsLeft} attempt${result.attemptsLeft !== 1 ? 's' : ''} remaining.` : (error as Error).message,
       });
     } finally {
       setLoading(false);

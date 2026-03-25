@@ -166,8 +166,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         variant: 'destructive',
         title: 'Login Failed',
         description: result.attemptsLeft > 0
-          ? `${error.message} — ${result.attemptsLeft} attempt${result.attemptsLeft !== 1 ? 's' : ''} remaining.`
-          : error.message,
+          ? `${(error as Error).message} — ${result.attemptsLeft} attempt${result.attemptsLeft !== 1 ? 's' : ''} remaining.`
+          : (error as Error).message,
       });
     } finally {
       setLoading(false);

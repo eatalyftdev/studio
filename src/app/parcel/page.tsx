@@ -184,7 +184,7 @@ function ParcelHubContent() {
             setAppliedPromo(result);
             toast({ title: "Voucher Synchronized" });
         } else {
-            toast({ variant: 'destructive', title: "Voucher Rejected", description: result.error });
+            toast({ variant: 'destructive', title: "Voucher Rejected", description: (result as { error?: string }).error });
         }
     } catch (e) {
         toast({ variant: 'destructive', title: "Validation node offline" });

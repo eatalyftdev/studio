@@ -156,7 +156,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
   if (!vendorProfile) return <div className="p-20 text-center font-black uppercase tracking-widest opacity-20 text-foreground">Identity Node Offline</div>;
 
   const isUrlValid = (url?: string) => !!url && url.startsWith('http') && !url.includes('https://.s3');
-  const photoUrl = isUrlValid(vendorProfile.photoUrl) ? vendorProfile.photoUrl : 'https://picsum.photos/seed/restaurant/400/400';
+  const photoUrl = (isUrlValid(vendorProfile.photoUrl) ? vendorProfile.photoUrl : undefined) || 'https://picsum.photos/seed/restaurant/400/400';
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display animate-in fade-in duration-700">

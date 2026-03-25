@@ -193,7 +193,7 @@ export default function SeedPage() {
       toast({
         variant: "destructive",
         title: "Hub Sync Failure",
-        description: error.message || "Could not deploy ecosystem data.",
+        description: (error as Error).message || "Could not deploy ecosystem data.",
       });
     } finally {
       setIsSeeding(false);

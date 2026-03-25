@@ -6,5 +6,5 @@ export async function POST(req: NextRequest) {
     if (result.success) {
         return NextResponse.json({ success: true, message: 'Super admin bootstrapped successfully.' });
     }
-    return NextResponse.json({ success: false, error: result.error }, { status: 500 });
+    return NextResponse.json({ success: false, error: (result as { error?: string }).error }, { status: 500 });
 }

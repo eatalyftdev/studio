@@ -61,7 +61,7 @@ export function useNotifications() {
 
           playNotificationSound();
 
-          toast({
+          (toast as (props: Record<string, any>) => void)({
             title,
             description,
             duration: 8000,

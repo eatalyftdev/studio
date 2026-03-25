@@ -51,6 +51,7 @@ type NannyJob = {
     totalCost: number;
     scheduledAt: any;
     duration?: number;
+    serviceType?: string;
 };
 
 export default function NannyInsightsPage() {

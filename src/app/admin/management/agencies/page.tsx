@@ -112,12 +112,12 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const onSubmit = async (data: AgencyFormValue) => {
         setIsSubmitting(true);
         try {
-            const result = await createAgencyAction({ ...data, logoUrl: syncedLogoUrl });
+            const result = await createAgencyAction({ ...data, logoUrl: syncedLogoUrl ?? undefined });
             if (result.success) {
                 toast({ title: "Agency Nodes Active", description: "Transport hub and privileged manager identity initialized via Admin SDK." });
                 onFormSubmit();
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });

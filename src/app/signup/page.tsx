@@ -175,7 +175,7 @@ export default function SignupPage() {
       toast({
         variant: 'destructive',
         title: 'Google Sign-In Failed',
-        description: error.message,
+        description: (error as Error).message,
       });
     } finally {
       setGoogleLoading(false);
@@ -252,7 +252,7 @@ export default function SignupPage() {
       toast({
         variant: 'destructive',
         title: 'Signup Failed',
-        description: error.message,
+        description: (error as Error).message,
       });
       setLoading(false);
     }

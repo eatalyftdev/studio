@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   const result = await checkTransaction(reference);
 
   if (!result.success) {
-    return NextResponse.json({ error: result.error || 'Transaction not found' }, { status: 404 });
+    return NextResponse.json({ error: (result as { error?: string }).error || 'Transaction not found' }, { status: 404 });
   }
 
   // Optionally sync status back to Firestore

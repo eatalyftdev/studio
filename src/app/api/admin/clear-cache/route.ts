@@ -79,6 +79,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, version: nextVersion });
   } catch (error) {
     console.error('[ClearCache] Error:', error);
-    return NextResponse.json({ success: false, message: error?.message || 'Internal error' }, { status: 500 });
+    return NextResponse.json({ success: false, message: (error as Error)?.message || 'Internal error' }, { status: 500 });
   }
 }

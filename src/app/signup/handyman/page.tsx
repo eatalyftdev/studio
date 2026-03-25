@@ -148,7 +148,7 @@ export default function HandymanSignupPage() {
           toast({ title: 'Application Registered', description: "Professional node initialized. Welcome to FixHub." });
           router.push('/handyman/dashboard');
       } else {
-          throw new Error(result.error);
+          throw new Error((result as { error?: string }).error);
       }
     } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });

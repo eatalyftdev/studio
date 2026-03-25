@@ -108,6 +108,7 @@ export default function SupportTicketReplyPage() {
                     fcmToken: customer.fcmToken,
                     title: 'Support Update',
                     body: 'A support agent has replied to your inquiry.',
+                    sound: 'default',
                     data: {
                         type: 'ticket_reply',
                         ticketId: ticketId,
@@ -119,7 +120,7 @@ export default function SupportTicketReplyPage() {
             setReplyText('');
             toast({ title: 'Reply Dispatched', description: 'User has been notified via push alert.' });
         } catch (error) {
-            toast({ variant: 'destructive', title: 'Dispatch Failed', description: error.message });
+            toast({ variant: 'destructive', title: 'Dispatch Failed', description: (error as Error).message });
         } finally {
             setIsSubmitting(false);
         }

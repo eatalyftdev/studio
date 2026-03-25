@@ -119,7 +119,7 @@ function AddDriverForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 toast({ title: "Pilot Node Deployed", description: "Mobility professional initialized via Admin SDK." });
                 onFormSubmit();
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -378,7 +378,7 @@ export default function DriversPage() {
     if (result.success) {
         toast({ title: 'Pilot Synchronized', description: `${driver.firstName} status updated via Admin SDK.` });
     } else {
-        toast({ variant: 'destructive', title: 'Update Failed', description: result.error });
+        toast({ variant: 'destructive', title: 'Update Failed', description: (result as { error?: string }).error });
     }
   };
 
@@ -387,7 +387,7 @@ export default function DriversPage() {
     if (result.success) {
         toast({ title: 'Lifecycle Adjusted', description: `Pilot status synchronized to ${status.toUpperCase()}.` });
     } else {
-        toast({ variant: 'destructive', title: 'Update Failed', description: result.error });
+        toast({ variant: 'destructive', title: 'Update Failed', description: (result as { error?: string }).error });
     }
   }
 
@@ -403,7 +403,7 @@ export default function DriversPage() {
           if (result.success) {
               toast({ title: "Authority Dispatched", description: `Mission synced with Pilot ${assignmentDriver.firstName}.` });
               setAssignmentDriver(null);
-          } else throw new Error(result.error);
+          } else throw new Error((result as { error?: string }).error);
       } catch (e: any) {
           toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
       } finally {
@@ -417,7 +417,7 @@ export default function DriversPage() {
     if (result.success) {
         toast({ title: 'Pilot Node Scrubbed', description: `${driverToDelete.name} erased from core.` });
     } else {
-        toast({ variant: 'destructive', title: 'Deletion Error', description: result.error });
+        toast({ variant: 'destructive', title: 'Deletion Error', description: (result as { error?: string }).error });
     }
     setDriverToDelete(null);
   };

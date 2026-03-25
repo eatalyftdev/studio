@@ -148,7 +148,7 @@ export default function NannySignupPage() {
           toast({ title: 'Identity Deployed', description: "Caregiver node initialized. Welcome to LyftCare." });
           router.push('/nanny/dashboard');
       } else {
-          throw new Error(result.error);
+          throw new Error((result as { error?: string }).error);
       }
     } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });

@@ -6,6 +6,7 @@ export type User = {
     email: string;
     phoneNumber?: string;
     paymentHistoryIds?: string[];
+    role?: string;
 };
 
 export type Ride = {
@@ -15,6 +16,11 @@ export type Ride = {
     fare: number;
     createdAt: Date | { seconds: number; nanoseconds: number };
     status: 'pending' | 'accepted' | 'matched' | 'completed' | 'cancelled' | string;
+    tip?: number;
+    paymentMethod?: string;
+    paymentStatus?: string;
+    pickupCoords?: { latitude: number; longitude: number };
+    dropoffCoords?: { latitude: number; longitude: number };
 };
 
 export type Vendor = {

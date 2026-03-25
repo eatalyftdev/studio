@@ -263,7 +263,7 @@ function DeliveryTerminalContent() {
         const result = await updateMissionStatus(delivery.id, delivery.orderType, newStatus);
         
         // Handle Settlement Failure (Insufficient Funds)
-        if (typeof result === 'object' && result.error === 'PAYMENT_REQUIRED') {
+        if (typeof result === 'object' && (result as { error?: string }).error === 'PAYMENT_REQUIRED') {
             setIsPaymentDialogOpen(true);
             return;
         }

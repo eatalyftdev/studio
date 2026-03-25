@@ -107,12 +107,12 @@ function AddHotelForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const onSubmit = async (data: HotelFormValue) => {
         setIsSubmitting(true);
         try {
-            const result = await createHotelAction({ ...data, photoUrl: syncedPhotoUrl });
+            const result = await createHotelAction({ ...data, photoUrl: syncedPhotoUrl ?? undefined });
             if (result.success) {
                 toast({ title: "Hospitality Node Deployed", description: "Hotel partner and manager initialized via Admin SDK." });
                 onFormSubmit();
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });

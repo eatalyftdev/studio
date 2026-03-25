@@ -83,7 +83,7 @@ export default function AdminBroadcastCenter() {
         });
         setIsAddOpen(false);
       } else {
-        toast({ title: 'Broadcast Failed', description: result.error, variant: 'destructive' });
+        toast({ title: 'Broadcast Failed', description: (result as { error?: string }).error, variant: 'destructive' });
       }
     } catch (err: any) {
       toast({ title: 'Network Error', description: err.message, variant: 'destructive' });

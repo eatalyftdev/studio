@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Image from 'next/image';
 
 const formSchema = z.object({
   fullName: z.string().min(3, 'Full name is required'),

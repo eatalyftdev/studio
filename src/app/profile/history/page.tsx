@@ -27,7 +27,9 @@ import {
     AlertCircle, 
     CheckCircle2,
     Activity,
-    ShieldCheck
+    ShieldCheck,
+    Calendar,
+    ArrowRight
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';

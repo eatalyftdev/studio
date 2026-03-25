@@ -167,7 +167,7 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 toast({ title: "Partner Hub Initialized", description: `${data.name} has been deployed to the network.` });
                 onFormSubmit();
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -456,6 +456,7 @@ export default function VendorsPage() {
                 fcmToken: vendor.fcmToken,
                 title: 'Business Verified! 🎖️',
                 body: 'Congratulations! Your kitchen is now a verified Eatz Partner.',
+                sound: 'default',
                 data: { type: 'vendor_verified' }
             }).catch(console.error);
         }
@@ -481,6 +482,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                     fcmToken: vData.fcmToken,
                     title: 'Operational Lock ⚠️',
                     body: 'Your business account has been suspended. Please contact support.',
+                    sound: 'default',
                     data: { type: 'vendor_suspended' }
                 }).catch(console.error);
             } else if (status === 'active') {
@@ -488,6 +490,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                     fcmToken: vData.fcmToken,
                     title: 'System Active ✅',
                     body: 'Your business account is fully active. Ready for culinary missions.',
+                    sound: 'default',
                     data: { type: 'vendor_activated' }
                 }).catch(console.error);
             }

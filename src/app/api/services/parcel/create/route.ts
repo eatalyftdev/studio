@@ -133,6 +133,6 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: (error as Error).message }, { status: 500 });
   }
 }

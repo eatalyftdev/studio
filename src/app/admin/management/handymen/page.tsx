@@ -99,7 +99,7 @@ export default function HandymenManagementPage() {
         if (result.success) {
             toast({ title: "Intelligence Updated", description: "Technician node synchronized via Admin SDK." });
             setEditingPro(null);
-        } else throw new Error(result.error);
+        } else throw new Error((result as { error?: string }).error);
     } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     }

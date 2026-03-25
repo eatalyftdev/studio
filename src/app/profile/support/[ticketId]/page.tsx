@@ -92,7 +92,7 @@ export default function TicketConversationPage() {
                 setDocumentNonBlocking(ticketRef, { status: 'in_progress', updatedAt: serverTimestamp() }, { merge: true });
             }
         } catch (error) {
-            toast({ variant: 'destructive', title: 'Dispatch Failed', description: error.message });
+            toast({ variant: 'destructive', title: 'Dispatch Failed', description: (error as Error).message });
             setReplyText(msg);
         } finally {
             setIsSubmitting(false);

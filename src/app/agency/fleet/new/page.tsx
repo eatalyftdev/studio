@@ -102,7 +102,7 @@ export default function DeployAssetPage() {
             router.push('/agency/fleet');
         } catch (error) {
             console.error("Fleet sync failure:", error);
-            toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
+            toast({ variant: 'destructive', title: 'Sync Failure', description: (error as Error).message });
         } finally {
             setIsSaving(false);
         }

@@ -118,7 +118,7 @@ function AddAgentForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 toast({ title: "Agent Onboarded", description: "Logistics pilot initialized via Admin SDK." });
                 onFormSubmit();
             } else {
-                throw new Error(result.error);
+                throw new Error((result as { error?: string }).error);
             }
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -392,7 +392,7 @@ export default function DeliveryAgentsPage() {
     if (result.success) {
         toast({ title: 'Agent Synchronized', description: `${agent.firstName} verification status updated via Admin SDK.` });
     } else {
-        toast({ variant: 'destructive', title: 'Protocol Failure', description: result.error });
+        toast({ variant: 'destructive', title: 'Protocol Failure', description: (result as { error?: string }).error });
     }
   };
 
@@ -401,7 +401,7 @@ export default function DeliveryAgentsPage() {
     if (result.success) {
         toast({ title: 'Lifecycle Updated', description: `Agent status synchronized to ${status.toUpperCase()}.` });
     } else {
-        toast({ variant: 'destructive', title: 'Protocol Failure', description: result.error });
+        toast({ variant: 'destructive', title: 'Protocol Failure', description: (result as { error?: string }).error });
     }
   }
 
@@ -417,7 +417,7 @@ export default function DeliveryAgentsPage() {
           if (result.success) {
               toast({ title: "Authority Dispatched", description: `Mission synced with ${assignmentAgent.firstName}.` });
               setAssignmentAgent(null);
-          } else throw new Error(result.error);
+          } else throw new Error((result as { error?: string }).error);
       } catch (e: any) {
           toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
       } finally {
@@ -431,7 +431,7 @@ export default function DeliveryAgentsPage() {
     if (result.success) {
         toast({ title: 'Nuclear Wipe Complete', description: `${agentToDelete.name} has been scrubbed from the fleet.` });
     } else {
-        toast({ variant: 'destructive', title: 'Wipe Failed', description: result.error });
+        toast({ variant: 'destructive', title: 'Wipe Failed', description: (result as { error?: string }).error });
     }
     setAgentToDelete(null);
   };

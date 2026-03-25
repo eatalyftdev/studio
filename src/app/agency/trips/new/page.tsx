@@ -127,7 +127,7 @@ export default function ScheduleTripPage() {
     });
 
     useEffect(() => {
-        if (agency?.operatingCities?.length > 0) {
+        if ((agency?.operatingCities?.length ?? 0) > 0 && agency) {
             const cities = agency.operatingCities;
             form.setValue('origin', cities[0]);
             form.setValue('destination', cities[1] || cities[0]);

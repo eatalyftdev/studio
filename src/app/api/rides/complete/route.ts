@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       return { success: true, fare: totalFare };
     });
 
-    if (result.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
+    if ((result as { error?: string }).error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
   } catch (error) {
     console.error('Operation failed:', (error as Error).message);

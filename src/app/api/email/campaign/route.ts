@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
         date:      new Date().toLocaleDateString('en-GB'),
       };
 
-      const personalSubject = subject.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] || `{{${k}}}`);
+      const personalSubject = subject.replace(/\{\{(\w+)\}\}/g, (_: string, k: string) => vars[k] || `{{${k}}}`);
 
       const result = await sendEmail({
         to:           recipient.email,
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, sent, failed, total: recipients.length });
   } catch (error) {
     console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }
 }
 

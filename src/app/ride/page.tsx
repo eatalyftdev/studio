@@ -257,7 +257,7 @@ function RidePageContent() {
             setIsPromoDialogOpen(false);
             toast({ title: "Promo Applied!", description: `₣${result.discountAmount?.toLocaleString()} saved.` });
         } else {
-            toast({ variant: 'destructive', title: "Voucher Error", description: result.error });
+            toast({ variant: 'destructive', title: "Voucher Error", description: (result as { error?: string }).error });
         }
     } catch (error) {
         toast({ variant: 'destructive', title: "Validation Node Offline" });

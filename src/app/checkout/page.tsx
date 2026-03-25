@@ -110,7 +110,7 @@ function CheckoutFlow() {
             setAppliedPromo(result);
             toast({ title: "Promo Applied!" });
         } else {
-            toast({ variant: 'destructive', title: "Voucher Error", description: result.error });
+            toast({ variant: 'destructive', title: "Voucher Error", description: (result as { error?: string }).error });
         }
     } catch (error) {
         toast({ variant: 'destructive', title: "Validation Node Offline" });
@@ -217,7 +217,7 @@ function CheckoutFlow() {
               if (result.success) {
                   finalizeMissionRedirection(missionId);
                   toast({ title: "Settlement Confirmed" });
-              } else throw new Error(result.error);
+              } else throw new Error((result as { error?: string }).error);
           } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
               setPaymentStatus('idle');
