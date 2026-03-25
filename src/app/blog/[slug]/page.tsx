@@ -51,13 +51,16 @@ async function getRelatedPosts(currentId: string, category?: string) {
   }
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const post = await getPost(params.slug);
+type PageParams = Promise<{ slug: string }>;
+
+export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
+  const { slug } = await params;
+  const post = await getPost(slug);
   if (!post) return { title: 'Post Not Found — EataLyft Blog' };
   const title = `${post.title} — EataLyft Blog`;
   const description = post.excerpt || post.metaDescription || `Read "${post.title}" on the EataLyft Blog.`;
   const image = post.imageUrl || 'https://eatalyft.cm/og-blog.jpg';
-  const url = `https://eatalyft.cm/blog/${params.slug}`;
+  const url = `https://eatalyft.cm/blog/${slug}`;
   return {
     title,
     description,
@@ -79,8 +82,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default async function BlogPostPage({ params }: { params: { slug: string } }) {
-  const post = await getPost(params.slug);
+export default async function BlogPostPage({ params }: { params: PageParams }) {
+  const { slug } = await params;
+  const post = await getPost(slug);
   if (!post) notFound();
   const related = await getRelatedPosts(post.id, post.category);
   const publishDate = post.publishedAt?.toDate?.() || new Date();
@@ -100,7 +104,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
     },
     datePublished: publishDate.toISOString(),
     dateModified: post.updatedAt?.toDate?.()?.toISOString?.() || publishDate.toISOString(),
-    mainEntityOfPage: { '@type': 'WebPage', '@id': `https://eatalyft.cm/blog/${params.slug}` },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': `https://eatalyft.cm/blog/${slug}` },
   };
 
   const paragraphs = (post.content || '').split('\n').filter(Boolean);
@@ -183,14 +187,14 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Share:</span>
               <a
-                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(`https://eatalyft.cm/blog/${params.slug}`)}`}
+                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(`https://eatalyft.cm/blog/${slug}`)}`}
                 target="_blank" rel="noopener noreferrer"
                 className="h-9 px-4 rounded-xl bg-secondary text-foreground text-[10px] font-black uppercase tracking-widest hover:bg-primary hover:text-white transition-all flex items-center gap-2"
               >
                 <Share2 size={12} /> Twitter
               </a>
               <a
-                href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`https://eatalyft.cm/blog/${params.slug}`)}`}
+                href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`https://eatalyft.cm/blog/${slug}`)}`}
                 target="_blank" rel="noopener noreferrer"
                 className="h-9 px-4 rounded-xl bg-secondary text-foreground text-[10px] font-black uppercase tracking-widest hover:bg-primary hover:text-white transition-all flex items-center gap-2"
               >
