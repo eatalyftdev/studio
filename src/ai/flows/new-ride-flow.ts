@@ -94,6 +94,7 @@ export async function requestRideAction(payload: {
           fcmToken: candidate.data.fcmToken,
           title: "New Mission Alert! 🚕",
           body: `Ride requested to ${payload.dropoffAddress.split(',')[0]}. Tap to accept.`,
+          sound: 'default',
           data: { type: 'new_ride_request', rideId: rideRef.id }
         }).catch(console.error);
       }
