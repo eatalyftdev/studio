@@ -317,7 +317,7 @@ export default function BusDiscoveryPage() {
                     </div>
                 </DialogContent>
             </Dialog>
-
+        </div>
     );
 }
 
