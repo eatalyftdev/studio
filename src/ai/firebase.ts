@@ -54,30 +54,26 @@ function getAdminApp(): admin.app.App | null {
 }
 
 // Singleton Instance Getters with internal safety catch
-export function getDb(): FirebaseFirestore.Firestore | null { 
-    try {
-        const app = getAdminApp();
-        return app ? admin.firestore(app) : null; 
-    } catch { return null; }
+export function getDb(): FirebaseFirestore.Firestore { 
+    const app = getAdminApp();
+    if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
+    return admin.firestore(app); 
 }
 
-export function getAuth(): admin.auth.Auth | null { 
-    try {
-        const app = getAdminApp();
-        return app ? admin.auth(app) : null; 
-    } catch { return null; }
+export function getAuth(): admin.auth.Auth { 
+    const app = getAdminApp();
+    if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
+    return admin.auth(app); 
 }
 
-export function getMessaging(): admin.messaging.Messaging | null { 
-    try {
-        const app = getAdminApp();
-        return app ? admin.messaging(app) : null; 
-    } catch { return null; }
+export function getMessaging(): admin.messaging.Messaging { 
+    const app = getAdminApp();
+    if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
+    return admin.messaging(app); 
 }
 
-export function getRtdb(): admin.database.Database | null { 
-    try {
-        const app = getAdminApp();
-        return app ? admin.database(app) : null; 
-    } catch { return null; }
+export function getRtdb(): admin.database.Database { 
+    const app = getAdminApp();
+    if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
+    return admin.database(app); 
 }
