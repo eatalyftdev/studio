@@ -53,6 +53,9 @@ const autoAssignParcelFlow = ai.defineFlow(
   },
   async ({ parcelId }) => {
     const db = getDb();
+    if (!db) {
+        return { success: false, message: "Database connection could not be established." };
+    }
     const parcelRef = db.collection('parcels').doc(parcelId);
     const start = Date.now();
     const timeout = (AUTO_ASSIGN_TIMEOUT_SECONDS || 10) * 1000;
