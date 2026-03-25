@@ -36,7 +36,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import DispatchPanel from '@/components/admin/dispatch-panel';
-import ActivityFeed from './activity-feed';
+import ActivityFeed from '@/components/admin/activity-feed';
 import { Button } from '@/components/ui/button';
 import { format, subDays } from 'date-fns';
 import { cn } from '@/lib/utils';
