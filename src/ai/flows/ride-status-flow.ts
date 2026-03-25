@@ -35,7 +35,7 @@ const sendRideAcceptedNotificationFlow = ai.defineFlow(
     let fcmToken: string | undefined;
     try {
       const userDoc = await db.collection('users').doc(userId).get();
-      if (userDoc.exists() && userDoc.data()?.fcmToken) {
+      if (userDoc.exists && userDoc.data()?.fcmToken) {
         fcmToken = userDoc.data()?.fcmToken;
       } else {
         console.error(`FCM token not found for user: ${userId}`);

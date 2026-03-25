@@ -37,12 +37,12 @@ const sendChatNotificationFlow = ai.defineFlow(
     try {
       // First, try to get the token from the 'users' collection
       const userDoc = await db.collection('users').doc(recipientId).get();
-      if (userDoc.exists() && userDoc.data()?.fcmToken) {
+      if (userDoc.exists && userDoc.data()?.fcmToken) {
         fcmToken = userDoc.data()?.fcmToken;
       } else {
         // If not found, try the 'agents' collection
         const agentDoc = await db.collection('agents').doc(recipientId).get();
-        if (agentDoc.exists() && agentDoc.data()?.fcmToken) {
+        if (agentDoc.exists && agentDoc.data()?.fcmToken) {
           fcmToken = agentDoc.data()?.fcmToken;
         }
       }

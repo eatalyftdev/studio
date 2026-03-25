@@ -22,8 +22,8 @@ export async function lockAgentAndAssign(
     const agentSnap = await transaction.get(agentRef);
     const missionSnap = await transaction.get(missionRef);
 
-    if (!agentSnap.exists()) throw new Error("Agent node not found in registry.");
-    if (!missionSnap.exists()) throw new Error("Mission manifest expired.");
+    if (!agentSnap.exists) throw new Error("Agent node not found in registry.");
+    if (!missionSnap.exists) throw new Error("Mission manifest expired.");
 
     const agentData = agentSnap.data();
     // Aligned with existing app state: availability can be 'available', 'busy', or 'offline'

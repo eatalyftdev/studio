@@ -106,10 +106,10 @@ const autoAssignParcelFlow = ai.defineFlow(
                     const currentParcelSnap = await tx.get(parcelRef);
                     const currentAgentSnap = await tx.get(agentRef);
 
-                    if (!currentParcelSnap.exists() || currentParcelSnap.data()?.status !== 'requested') {
+                    if (!currentParcelSnap.exists || currentParcelSnap.data()?.status !== 'requested') {
                         throw new Error("Parcel is no longer available for assignment.");
                     }
-                    if (!currentAgentSnap.exists() || !currentAgentSnap.data()?.isOnline || currentAgentSnap.data()?.availability !== 'available') {
+                    if (!currentAgentSnap.exists || !currentAgentSnap.data()?.isOnline || currentAgentSnap.data()?.availability !== 'available') {
                          throw new Error("Agent is no longer available.");
                     }
 
