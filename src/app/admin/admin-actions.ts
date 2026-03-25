@@ -139,7 +139,7 @@ export async function listAdminsAction() {
     if (!db) return { success: false, admins: [], error: 'Database offline' };
     try {
         const snap = await db.collection('admins').orderBy('createdAt', 'desc').get();
-        const admins = snap.docs.map((d: QueryDocumentSnapshot) => {
+        const admins = snap.docs.map((d) => {
             const data = d.data();
             return {
                 id: d.id,
@@ -254,7 +254,7 @@ export async function exportTransactionsCSVAction() {
     if (!db) return { success: false };
     const { Parser } = await import('json2csv');
     const snap = await db.collection('transactions').orderBy('transactionDate', 'desc').limit(1000).get();
-    const rows = snap.docs.map((doc: QueryDocumentSnapshot) => ({ Reference: doc.id, Amount: doc.data().amount, Status: doc.data().status }));
+    const rows = snap.docs.map((doc) => ({ Reference: doc.id, Amount: doc.data().amount, Status: doc.data().status }));
     return { success: true, csv: new Parser({ fields: ['Reference', 'Amount', 'Status'] }).parse(rows) };
 }
 
@@ -363,7 +363,7 @@ export async function adminAssignMissionAction(payload: AssignPayload) {
         });
 
         if (isRide && existingReqsSnap) {
-            (existingReqsSnap as QuerySnapshot).docs.forEach((d: QueryDocumentSnapshot) =>
+            (existingReqsSnap as QuerySnapshot).docs.forEach((d) =>
                 tx.update(d.ref, { status: d.data().driverId === partnerId ? 'accepted' : 'expired', updatedAt: Timestamp.now() })
             );
 
@@ -683,15 +683,15 @@ export async function getLocationUsageStatsAction() {
             const lower = addr.toLowerCase();
             return CITIES.find(c => lower.includes(c.toLowerCase())) || null;
         };
-        ridesSnap.docs.forEach((d: QueryDocumentSnapshot) => {
+        ridesSnap.docs.forEach((d) => {
             const city = extractCity(d.data().pickupAddress || '');
             if (city) cityCount[city] = (cityCount[city] || 0) + 1;
         });
-        foodSnap.docs.forEach((d: QueryDocumentSnapshot) => {
+        foodSnap.docs.forEach((d) => {
             const city = extractCity(d.data().deliveryAddress || d.data().pickupAddress || '');
             if (city) cityCount[city] = (cityCount[city] || 0) + 1;
         });
-        parcelsSnap.docs.forEach((d: QueryDocumentSnapshot) => {
+        parcelsSnap.docs.forEach((d) => {
             const city = extractCity(d.data().pickupAddress || d.data().senderAddress || '');
             if (city) cityCount[city] = (cityCount[city] || 0) + 1;
         });
@@ -718,7 +718,7 @@ export async function getSubscriptionPlansAction() {
         const snap = await db.collection('subscription_plans').orderBy('price', 'asc').get();
         return {
             success: true,
-            plans: snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...d.data() })),
+            plans: snap.docs.map((d) => ({ id: d.id, ...d.data() })),
         };
     } catch (e) {
         return { success: false, plans: [], error: (e as Error).message };
@@ -773,7 +773,7 @@ export async function getAllUserSubscriptionsAction(opts?: { status?: string; li
         const snap = await q.limit(opts?.limit || 200).get();
         return {
             success: true,
-            subscriptions: snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...d.data() })),
+            subscriptions: snap.docs.map((d) => ({ id: d.id, ...d.data() })),
         };
     } catch (e) {
         return { success: false, subscriptions: [], error: (e as Error).message };

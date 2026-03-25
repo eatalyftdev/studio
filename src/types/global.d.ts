@@ -85,8 +85,79 @@ declare module 'tailwind-merge';
 declare module 'recharts';
 declare module 'lucide-react';
 declare module 'date-fns';
-declare module 'firebase/firestore';
-declare module 'firebase-admin/firestore';
+declare module 'firebase/firestore' {
+  export class QueryDocumentSnapshot<T = any> {
+    id: string;
+    data(): T;
+    exists(): boolean;
+  }
+  export class DocumentSnapshot<T = any> {
+    id: string;
+    data(): T | undefined;
+    exists(): boolean;
+  }
+  export class QuerySnapshot<T = any> {
+    docs<T>[];
+    empty: boolean;
+    size: number;
+    forEach(callback: (result<T>) => void): void;
+  }
+  export class Timestamp {
+    static now(): Timestamp;
+    toDate(): Date;
+    seconds: number;
+    nanoseconds: number;
+  }
+  export const collection: any;
+  export const query: any;
+  export const where: any;
+  export const orderBy: any;
+  export const limit: any;
+  export const doc: any;
+  export const getDocs: any;
+  export const getDoc: any;
+  export const setDoc: any;
+  export const updateDoc: any;
+  export const deleteDoc: any;
+  export const onSnapshot: any;
+  export const addDoc: any;
+  export const serverTimestamp: any;
+  export const arrayUnion: any;
+  export const arrayRemove: any;
+  export const increment: any;
+  export const getFirestore: any;
+  export type Firestore = any;
+}
+
+declare module 'firebase-admin/firestore' {
+  export class QueryDocumentSnapshot<T = any> {
+    id: string;
+    data(): T;
+    exists: boolean;
+  }
+  export class DocumentSnapshot<T = any> {
+    id: string;
+    data(): T | undefined;
+    exists: boolean;
+  }
+  export class QuerySnapshot<T = any> {
+    docs<T>[];
+    empty: boolean;
+    size: number;
+    forEach(callback: (result<T>) => void): void;
+  }
+  export class Timestamp {
+    static now(): Timestamp;
+    toDate(): Date;
+    seconds: number;
+    nanoseconds: number;
+  }
+  export const FieldValue: any;
+  export type Transaction = any;
+  export type Firestore = any;
+  export type CollectionReference<T = any> = any;
+  export type DocumentReference<T = any> = any;
+}
 declare module 'json2csv';
 declare module '@hachther/mesomb';
 declare module '@aws-sdk/client-s3';

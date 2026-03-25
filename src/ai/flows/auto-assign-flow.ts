@@ -87,7 +87,7 @@ const autoAssignParcelFlow = ai.defineFlow(
             };
             
             const nearestAgent = agentsSnap.docs
-                .map((doc: QueryDocumentSnapshot) => ({ id: doc.id, ...doc.data() }))
+                .map((doc) => ({ id: doc.id, ...doc.data() }))
                 .sort((a: { id: string; location?: { latitude: number; longitude: number } }, b: { id: string; location?: { latitude: number; longitude: number } }) => {
                     if (!a.location || !b.location) return 0;
                     const distA = getHaversineDistance(parcelPickupCoords, { latitude: a.location.latitude, longitude: a.location.longitude });

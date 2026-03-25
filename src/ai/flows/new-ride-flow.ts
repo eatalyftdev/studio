@@ -29,7 +29,7 @@ async function findOptimalDriver(db: Firestore, pickup: Coord) {
 
   if (driversSnap.empty) return null;
 
-  const candidates = driversSnap.docs.map((doc: QueryDocumentSnapshot) => {
+  const candidates = driversSnap.docs.map((doc) => {
     const data = doc.data();
     const driverLoc = data.location || { latitude: 0, longitude: 0 };
     // Basic Pythagorean distance for ranking (in a real app, use H3 or Geofire)
