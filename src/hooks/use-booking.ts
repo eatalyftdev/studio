@@ -46,21 +46,18 @@ export function useBooking() {
   const { toast } = useToast();
   const [isBooking, setIsBooking] = useState(false);
 
-  /**
-   * Dispatches a ride manifest to the Matching Authority.
-   */
   const requestRide = async (rideData: RideRequestData) => {
     if (!user) {
       toast({ title: 'Authentication Required', variant: 'destructive' });
       return;
     }
     setIsBooking(true);
-    
+
     try {
         const token = await user.getIdToken();
         const response = await fetch('/api/rides/request', {
             method: 'POST',
-            headers: { 
+            headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
@@ -84,11 +81,12 @@ export function useBooking() {
 
   /**
    * Dispatches a parcel manifest to the Logistics Authority.
+   * When navigate=false, returns the result object instead of redirecting.
    */
-  const requestParcel = async (parcelData: ParcelRequestData) => {
+  const requestParcel = async (parcelData: ParcelRequestData, navigate = true): Promise<{ id: string; trackingId: string } | null> => {
     if (!user) {
       toast({ title: 'Authentication Required', variant: 'destructive' });
-      return;
+      return null;
     }
     setIsBooking(true);
 
@@ -96,7 +94,7 @@ export function useBooking() {
         const token = await user.getIdToken();
         const response = await fetch('/api/services/parcel/create', {
             method: 'POST',
-            headers: { 
+            headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
@@ -106,13 +104,17 @@ export function useBooking() {
         const result = await response.json();
 
         if (response.ok) {
-            toast({ title: "Manifest Initialized", description: `Tracking Node #${result.trackingId} is live.` });
-            router.push(`/parcel/${result.id}`);
+            if (navigate) {
+                toast({ title: "Manifest Initialized", description: `Tracking Node #${result.trackingId} is live.` });
+                router.push(`/parcel/${result.id}`);
+            }
+            return result;
         } else {
             throw new Error(result.message || (result as { error?: string }).error || "Logistics Node Rejection: Could not sync manifest.");
         }
     } catch (error) {
         toast({ title: 'Sync Failed', description: (error as Error).message, variant: 'destructive' });
+        return null;
     } finally {
         setIsBooking(false);
     }

@@ -201,11 +201,14 @@ function ParcelHubContent() {
 
   const handleConfirm = async () => {
     if (!user || !pickupPosition || !dropoffPosition || estimatedPrice <= 0) return;
-    await requestParcel({
+    const result = await requestParcel({
         pickupLocation, dropoffLocation, pickupCoords: pickupPosition, dropoffCoords: dropoffPosition,
         packageSize: selectedSize, packageWeight: weight, deliverySpeed: selectedSpeed, itemName, price: estimatedPrice,
         ...(appliedPromo && { promoId: appliedPromo.promo.id, promoCode: appliedPromo.promo.code, discount: appliedPromo.discountAmount })
-    });
+    }, false);
+    if (result?.id) {
+        router.push(`/checkout?type=Parcel&parcelId=${result.id}&fare=${estimatedPrice}`);
+    }
   }
 
   return (

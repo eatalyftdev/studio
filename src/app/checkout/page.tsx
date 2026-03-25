@@ -141,16 +141,43 @@ function CheckoutFlow() {
 
       try {
           if (serviceType === 'Food' && !missionId) {
+              if (cart.length === 0) {
+                  toast({ variant: 'destructive', title: 'Cart Empty', description: 'Add items before checking out.' });
+                  setIsProcessing(false);
+                  return;
+              }
               const vendorId = searchParams.get('vendorId');
               const orderRef = await addDoc(collection(firestore, 'food_orders'), {
                   ...commonData,
                   userId: user.uid,
                   vendorId: vendorId,
-                  items: cart.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
+                  items: cart.map(i => ({ name: i.name, quantity: i.quantity, price: i.price, imageUrl: i.imageUrl })),
                   status: 'pending',
                   orderDate: serverTimestamp()
               });
               missionId = orderRef.id;
+          } else if (serviceType === 'Ride' && !missionId) {
+              const token = await user.getIdToken();
+              const lat1 = parseFloat(searchParams.get('lat1') || '0');
+              const lng1 = parseFloat(searchParams.get('lng1') || '0');
+              const lat2 = parseFloat(searchParams.get('lat2') || '0');
+              const lng2 = parseFloat(searchParams.get('lng2') || '0');
+              const pickup = decodeURIComponent(searchParams.get('pickup') || '');
+              const dropoff = decodeURIComponent(searchParams.get('dropoff') || '');
+              const serviceClass = searchParams.get('class') || 'standard';
+              const rideResponse = await fetch('/api/rides/request', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                  body: JSON.stringify({
+                      pickupAddress: pickup, dropoffAddress: dropoff,
+                      pickupCoords: { latitude: lat1, longitude: lng1 },
+                      dropoffCoords: { latitude: lat2, longitude: lng2 },
+                      fare: baseFare, serviceClass, paymentMethod: 'momo',
+                  }),
+              });
+              const rideResult = await rideResponse.json();
+              if (!rideResponse.ok) throw new Error(rideResult.error || rideResult.message || 'Ride dispatch failed');
+              missionId = rideResult.rideId;
           } else if (serviceType === 'Bus' && !missionId) {
               const tripId = searchParams.get('tripId');
               const seats = searchParams.get('seats')?.split(',') || [];
