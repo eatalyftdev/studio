@@ -1,0 +1,59 @@
+now when an order is placed for food on the checkout page it doesnt display or add up it shows just the delivery fee wch means orders dont push forward to checkout scan and fix all logic so all orders, parcels and requests to the checkout page work seamlessly and only cancle when order is paid or user cancels the cart and the prmo codes and payment on the checkout and complete pages work
+
+Let me read the checkout page in full to understand the current logic before touching anything:
+
+Let me read the rest of the checkout page and the key flow pages simultaneously:
+
+Let me check where CartProvider is mounted and understand the full data flow:
+
+Let me read the parcel flow and understand how each service type reaches checkout:
+
+Let me look at the parcel booking page and ride page to understand how those flow:
+
+Let me read the parcel page booking logic and cart page more fully:
+
+Now I have the full picture. Let me map every issue before writing a single line:
+
+Cart loses data on page refresh — CartContext uses plain useState, no localStorage persistence
+Checkout shows only delivery fee — cart items aren't displayed, delivery fee isn't a separate line, and if cart is empty the total becomes just the delivery fee
+Food redirect goes to dashboard — finalizeMissionRedirection has no 'Food' case
+Ride checkout creates no Firestore document — checkout has no else if (serviceType === 'Ride') block, so missionId becomes UNLINKED_xxx and the redirect to /ride/UNLINKED_xxx shows nothing
+Parcel doesn't go through checkout at all — requestParcel bypasses checkout entirely, so payment/promo handling is skipped
+Delivery fee should be its own line — it's included in netPayable but invisible in the audit summary
+Hotel/Handyman/Nanny don't redirect to a completion page — fall to default: /dashboard
+Let me check the food tracking page, the ride API, and what Parcel needs:
+
+Now I have everything. Let me plan all the precise changes — then write them all in parallel:
+
+Root causes found:
+
+CartProvider uses plain useState — no localStorage — cart vanishes on refresh
+Checkout summary shows only "Food Fare" total — no item rows, no delivery fee line
+finalizeMissionRedirection has no 'Food' case → falls to default: /dashboard
+Checkout has no 'Ride' document-creation block → creates UNLINKED_xxx missionId
+Parcel bypasses checkout entirely → payment/promo handling skipped
+Delivery fee is calculated but never displayed in the audit summary
+Hotel/Handyman/Nanny fall to /dashboard with no order confirmation
+Let me fix all of this now:
+
+Now fix use-booking.ts so requestParcel can optionally skip navigation and return the result:
+
+Now update the parcel page so it creates the doc first, then routes to checkout:
+
+Now let me update the handleConfirm in the parcel page to route through checkout:
+
+Now let me make all the targeted fixes to the checkout page:
+
+Now fix finalizeMissionRedirection to add the Food redirect and update Parcel payment status:
+
+Now update the audit summary in the checkout to show cart items, delivery fee and tax as separate lines:
+
+The finalizeMissionRedirection is now async — I need to add await at all three call sites:
+
+Good. Now let me fix the food delivery fee — it wrongly reads from parcel config, and also fix the deliveryFee display issue (it wasn't shown but was silently added to the total). Let me also check if there's a food-specific delivery fee config:
+
+Good. The delivery fee in cart and checkout both come from the same parcel config. But let me pass it explicitly via URL to guarantee consistency, and also pass the delivery fee from the food restaurant's checkout button too:
+
+Now pass deliveryFee explicitly from both cart and restaurant checkout buttons, and update checkout to read it:
+
+Now update the checkout deliveryFee calculation to read from URL param and fall back to parcel config:
