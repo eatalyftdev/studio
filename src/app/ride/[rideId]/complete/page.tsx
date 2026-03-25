@@ -34,7 +34,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import BottomNav from '@/components/bottom-nav';
 import Link from 'next/link';
 
 type Ride = {

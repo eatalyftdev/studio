@@ -40,7 +40,6 @@ import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
-import BottomNav from '@/components/bottom-nav';
 
 type Order = {
   id: string;
