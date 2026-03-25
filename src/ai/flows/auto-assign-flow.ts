@@ -51,7 +51,7 @@ const autoAssignParcelFlow = ai.defineFlow(
     inputSchema: AutoAssignInputSchema,
     outputSchema: z.object({ success: z.boolean(), message: z.string() }),
   },
-  async ({ parcelId }) => {
+  async ({ parcelId }: any) => {
     const db = getDb();
     if (!db) {
         return { success: false, message: "Database connection could not be established." };
@@ -87,8 +87,8 @@ const autoAssignParcelFlow = ai.defineFlow(
             };
             
             const nearestAgent = agentsSnap.docs
-                .map(doc => ({ id: doc.id, ...doc.data() }))
-                .sort((a, b) => {
+                .map((doc: any) => ({ id: doc.id, ...doc.data() }))
+                .sort((a: any, b: any) => {
                     if (!a.location || !b.location) return 0;
                     const distA = getHaversineDistance(parcelPickupCoords, { latitude: a.location.latitude, longitude: a.location.longitude });
                     const distB = getHaversineDistance(parcelPickupCoords, { latitude: b.location.latitude, longitude: b.location.longitude });
@@ -101,7 +101,7 @@ const autoAssignParcelFlow = ai.defineFlow(
             }
             
             try {
-                await db.runTransaction(async (tx) => {
+                await db.runTransaction(async (tx: any) => {
                     const agentRef = db.collection('agents').doc(nearestAgent.id);
                     const currentParcelSnap = await tx.get(parcelRef);
                     const currentAgentSnap = await tx.get(agentRef);
