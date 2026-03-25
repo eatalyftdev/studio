@@ -1,11 +1,11 @@
 'use client';
 
-import { useUser, useCollection } from '@/firebase';
+import { useUser, useCollection, useDoc } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import BottomNav from '@/components/bottom-nav';
 import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query, limit } from 'firebase/firestore';
+import { collection, query, limit, doc } from 'firebase/firestore';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import {
@@ -23,6 +23,7 @@ import {
   MapPin,
   ChevronDown,
   History,
+  Bike,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -115,6 +116,22 @@ function FoodPageContent() {
     return query(collection(firestore, 'menu'), limit(24));
   }, [firestore]);
 
+  const parcelConfigRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return doc(firestore, 'system/settings/parcels', 'config');
+  }, [firestore]);
+
+  const { data: parcelConfig } = useDoc<any>(parcelConfigRef);
+
+  const deliveryFee = useMemo(() => {
+    if (!parcelConfig?.weightTiers?.length) return null;
+    return parcelConfig.weightTiers[0].baseFare as number;
+  }, [parcelConfig]);
+
+  const deliveryRadiusKm: number = useMemo(() => {
+    return parcelConfig?.foodDeliveryRadiusKm ?? 20;
+  }, [parcelConfig]);
+
   const { data: vendors, isLoading: areVendorsLoading } = useCollection<Restaurant>(vendorsQuery);
   const { data: trendingItems, isLoading: areItemsLoading } = useCollection<MenuItem>(trendingItemsQuery);
 
@@ -129,7 +146,7 @@ function FoodPageContent() {
           return { ...r, distance: dist };
         }
         return { ...r, distance: Infinity };
-      }).filter(r => r.distance !== Infinity && r.distance <= 20);
+      }).filter(r => r.distance !== Infinity && r.distance <= deliveryRadiusKm);
     }
 
     if (searchQuery.trim()) {
@@ -165,7 +182,7 @@ function FoodPageContent() {
     }
 
     return result;
-  }, [vendors, location, searchQuery, activeCategory, trendingItems]);
+  }, [vendors, location, searchQuery, activeCategory, trendingItems, deliveryRadiusKm]);
 
   const filteredItems = useMemo(() => {
     if (!trendingItems) return [];
@@ -299,9 +316,15 @@ function FoodPageContent() {
 
         {/* Nearby Kitchens */}
         <section className="space-y-4">
-          <h2 className="text-base font-bold uppercase tracking-tight border-l-4 border-[#f20d0d] pl-3 mb-5">
-            {searchQuery ? 'Matched Kitchens' : 'Nearby Kitchens'}
-          </h2>
+          <div className="mb-5">
+            <h2 className="text-base font-bold uppercase tracking-tight border-l-4 border-[#f20d0d] pl-3">
+              {searchQuery ? 'Matched Kitchens' : 'Nearby Kitchens'}
+            </h2>
+            <p className="text-[10px] text-zinc-600 uppercase tracking-widest mt-1 pl-3">
+              Verified partners within {deliveryRadiusKm} km
+              {deliveryFee != null && ` · Delivery: ₣ ${deliveryFee.toLocaleString()}`}
+            </p>
+          </div>
 
           {areVendorsLoading
             ? Array.from({ length: 4 }).map((_, i) => (
@@ -348,23 +371,27 @@ function FoodPageContent() {
                       <div className="mt-3 flex items-center gap-3 flex-wrap">
                         <div className="flex items-center gap-1 text-[10px] text-zinc-500 font-medium">
                           <Clock size={12} />
-                          {restaurant.estimatedPrepTime || 25}-{(restaurant.estimatedPrepTime || 25) + 10} min
+                          {restaurant.estimatedPrepTime || 25}–{(restaurant.estimatedPrepTime || 25) + 10} min
                         </div>
-                        {restaurant.distance && (
+                        {restaurant.distance != null && (
                           <div className="flex items-center gap-1 text-[10px] text-zinc-500 font-medium">
                             <MapPin size={12} />
                             {restaurant.distance.toFixed(1)} km
                           </div>
                         )}
-                        {restaurant.discount ? (
-                          <div className="bg-[#f20d0d]/10 border border-[#f20d0d]/20 text-[#f20d0d] text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded">
+                        <div className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-[#f20d0d]/10 border border-[#f20d0d]/20 text-[#f20d0d]">
+                          <Bike size={10} />
+                          {deliveryFee != null ? `₣ ${deliveryFee.toLocaleString()}` : 'Delivery Fee'}
+                        </div>
+                        {restaurant.discount && (
+                          <div className="bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded">
                             {restaurant.discount}
                           </div>
-                        ) : (
-                          <div className="bg-[#22c55e]/10 border border-[#22c55e]/20 text-[#22c55e] text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded">
-                            Free Delivery
-                          </div>
                         )}
+                        <div className={`w-2 h-2 rounded-full ${restaurant.status === 'open' ? 'bg-green-500' : restaurant.status === 'closed' ? 'bg-red-500' : 'bg-zinc-500'}`} title={restaurant.status ?? 'Status unknown'} />
+                        <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-500">
+                          {restaurant.status === 'open' ? 'Open' : restaurant.status === 'closed' ? 'Closed' : 'Check status'}
+                        </span>
                       </div>
                     </div>
                   </Link>

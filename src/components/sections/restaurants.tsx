@@ -3,7 +3,7 @@
 
 import React from "react";
 import Image from "next/image";
-import { Star, MapPin, ArrowRight, Utensils, Clock } from "lucide-react";
+import { Star, MapPin, ArrowRight, Utensils, Clock, Bike } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import {
   Carousel,
@@ -15,12 +15,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection, query, where } from "firebase/firestore";
+import { useCollection, useDoc, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, query, doc } from "firebase/firestore";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { haversineDistance } from "@/lib/utils";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
 
 type Restaurant = {
   id: string;
@@ -29,6 +28,7 @@ type Restaurant = {
   discount?: string;
   address: string;
   slogan?: string;
+  estimatedPrepTime?: number;
   location?: {
     latitude: number;
     longitude: number;
@@ -46,24 +46,41 @@ export default function RestaurantsSection() {
       return query(collection(firestore, 'vendors'));
     }, [firestore]);
 
+    const parcelConfigRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/parcels', 'config');
+    }, [firestore]);
+
     const { data: vendors, isLoading } = useCollection<Restaurant>(vendorsQuery);
+    const { data: parcelConfig } = useDoc<any>(parcelConfigRef);
+
+    const deliveryFee: number | null = React.useMemo(() => {
+      if (!parcelConfig?.weightTiers?.length) return null;
+      return parcelConfig.weightTiers[0].baseFare;
+    }, [parcelConfig]);
+
+    const deliveryRadiusKm: number = React.useMemo(() => {
+      return parcelConfig?.foodDeliveryRadiusKm ?? 20;
+    }, [parcelConfig]);
 
     const displayRestaurants = React.useMemo(() => {
         if (!vendors) return [];
         const valid = vendors.filter(r => r.id !== '_init');
         
         if (userLocation) {
-            const nearby = valid.filter(restaurant => {
-                if (!restaurant.location?.latitude || !restaurant.location?.longitude) return false;
-                const distance = haversineDistance(userLocation, restaurant.location);
-                return distance <= 50; 
-            });
-            // If we have nearby restaurants, show them. Otherwise, show all valid ones as fallback.
-            return nearby.length > 0 ? nearby : valid;
+            const nearby = valid
+              .map(r => {
+                if (!r.location?.latitude || !r.location?.longitude) return null;
+                const dist = haversineDistance(userLocation, r.location);
+                return dist <= deliveryRadiusKm ? { ...r, _dist: dist } : null;
+              })
+              .filter(Boolean) as (Restaurant & { _dist: number })[];
+            // Sort by distance; fallback to all if nothing nearby
+            if (nearby.length > 0) return nearby.sort((a, b) => a._dist - b._dist);
         }
         
         return valid;
-    }, [vendors, userLocation]);
+    }, [vendors, userLocation, deliveryRadiusKm]);
 
   return (
     <section id="restaurants" className="py-24 bg-background overflow-hidden">
@@ -121,11 +138,17 @@ export default function RestaurantsSection() {
                             </Badge>
                           )}
                           
-                          <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
+                          <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-2">
                              <div className="flex items-center gap-1.5 text-white/90 text-[10px] font-black uppercase tracking-widest bg-primary/80 backdrop-blur-sm px-3 py-1 rounded-lg">
                                 <Clock size={12} />
-                                25 MINS
+                                {restaurant.estimatedPrepTime || 25}–{(restaurant.estimatedPrepTime || 25) + 10} MIN
                              </div>
+                             {deliveryFee != null && (
+                               <div className="flex items-center gap-1.5 text-white/90 text-[10px] font-black uppercase tracking-widest bg-black/60 backdrop-blur-sm px-3 py-1 rounded-lg border border-white/10">
+                                 <Bike size={12} />
+                                 ₣ {deliveryFee.toLocaleString()}
+                               </div>
+                             )}
                           </div>
                         </div>
                       </div>
