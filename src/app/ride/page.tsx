@@ -4,6 +4,7 @@
  * @fileOverview Redefined Horizon Mobility Terminal.
  * High-fidelity, aspect-ratio optimized booking engine.
  * Synchronized with the EataSync matching grid and tiered pricing protocol.
+ * Redesigned with premium aesthetics and multi-theme support.
  */
 
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
@@ -19,27 +20,20 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField } from '@/components/ui/form';
 import {
   ArrowLeft,
-  Bell,
   Wallet,
   CircleDollarSign,
-  ArrowRight,
   LocateFixed,
   MapPin,
   Tag,
   X,
   Car,
   Gem,
-  Star,
   Zap,
   Navigation,
   ShieldCheck,
   SmartphoneNfc,
-  History,
   Info,
-  Activity,
-  ShieldAlert,
-  Loader2,
-  ChevronDown
+  Calendar as CalendarIcon
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -72,12 +66,12 @@ const paymentMethods = [
 ];
 
 const darkMapStyle = [
-  { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#38414e' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#212a37' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
+    { elementType: 'geometry', stylers: [{ color: '#120505' }] },
+    { elementType: 'labels.text.stroke', stylers: [{ color: '#120505' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#d1c1c0' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#341818' }] },
+    { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#2a1212' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a0303' }] },
 ];
 
 const mapOptions = {
@@ -187,7 +181,7 @@ function RidePageContent() {
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   const selectedClassId = form.watch('serviceClass');
-  const selectedTier = rideConfig?.tiers.find(t => t.id === selectedClassId) || (rideConfig?.tiers[0]);
+  const selectedTier = rideConfig?.tiers.find(t => t.id === selectedClassId) || (rideConfig?.tiers?.[0]);
 
   const baseFare = useMemo(() => {
     if (!selectedTier || distanceInKm === 0) return 0;
@@ -200,8 +194,6 @@ function RidePageContent() {
 
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const finalFare = Math.max(0, baseFare - discount);
-
-  const hasUnread = useMemo(() => activities.some(a => a.timestamp.getTime() > lastReadTimestamp), [activities, lastReadTimestamp]);
 
   const onSubmit = async (data: RideFormValue) => {
     if (isBooking) return;
@@ -287,296 +279,253 @@ function RidePageContent() {
   };
 
   return (
-    <div className="flex h-screen w-full flex-col md:flex-row overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased">
+    <div className="bg-background text-on-surface font-body overflow-hidden h-screen w-full relative">
         <Head>
-            <title>LyftGo | Premium Ride-Hailing in Cameroon</title>
+            <title>EATALYFT | Horizon Mobility System</title>
             <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
-            <meta name="description" content="Book a premium ride with LyftGo. Instant pilot matching, secure wallet settlement, and real-time tracking." />
         </Head>
 
-        {/* Cinematic Map Layer */}
-        <div className="flex-1 relative order-1 md:order-2">
-           <GoogleMap
-              onLoad={(map) => { mapRef.current = map; }}
-              mapContainerStyle={{ width: '100%', height: '100%' }}
-              center={pickupPosition ? { lat: pickupPosition.latitude, lng: pickupPosition.longitude } : { lat: 4.04, lng: 9.7 }}
-              zoom={14}
-              options={mapOptions}
-          >
-               {directionsResponse && (
-                  <DirectionsRenderer
-                      directions={directionsResponse}
-                      options={{
-                          suppressMarkers: true,
-                          polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 6, zIndex: 50 },
-                      }}
-                  />
-                )}
-                {pickupPosition && (
-                    <MarkerF 
-                        position={{ lat: pickupPosition.latitude, lng: pickupPosition.longitude }} 
-                        icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
-                    />
-                )}
-                {dropoffPosition && (
-                    <MarkerF 
-                        position={{ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude }} 
-                        icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
-                    />
-                )}
-          </GoogleMap>
-          <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background/20 pointer-events-none"></div>
-          
-          {/* Header Overlay (Mobile Only) */}
-          <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none md:hidden">
-              <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={() => router.back()}>
-                  <ArrowLeft size={20} />
-              </Button>
-              <div className="flex flex-col items-center pointer-events-auto">
-                  <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mb-0.5">Horizon Mobility</span>
-                  <div className="flex items-center gap-2 bg-card/40 backdrop-blur-md px-4 py-1 rounded-full border border-border/50 shadow-sm">
-                      <span className="size-1.5 rounded-full bg-primary animate-pulse"></span>
-                      <h1 className="text-[10px] font-black uppercase tracking-widest">Mission Deck</h1>
-                  </div>
-              </div>
-              <div className="flex items-center gap-2 pointer-events-auto">
-                  <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground shadow-sm" onClick={() => setIsOverviewOpen(true)}>
-                      <Info size={20} />
-                  </Button>
-              </div>
-          </header>
-        </div>
-      
-        {/* Manifest & Booking Terminal */}
-        <aside className={cn(
-            "w-full md:w-[420px] lg:w-[480px] bg-background border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col z-30 order-2 md:order-1 transition-all duration-700",
-            "h-[60%] md:h-full shrink-0"
-        )}>
-            {/* Desktop Header Node */}
-            <header className="hidden md:flex items-center justify-between p-8 border-b border-border/10">
-                <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
-                        <ArrowLeft size={20} />
-                    </Button>
-                    <div>
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Horizon Mobility</span>
-                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none mt-1">Mission Terminal</h1>
-                    </div>
+        {/* Top Navigation Shell */}
+        <nav className="fixed top-0 w-full z-50 bg-background/90 dark:bg-surface/90 backdrop-blur-md border-b border-white/5 shadow-[0_0_15px_rgba(242,13,13,0.1)] flex items-center justify-between px-4 h-16">
+            <div className="flex items-center gap-4">
+                <button onClick={() => router.back()} className="text-on-surface hover:text-primary transition-colors active:scale-95 duration-200">
+                    <ArrowLeft size={24} />
+                </button>
+                <span className="font-headline font-extrabold tracking-tighter text-xl text-primary uppercase text-white dark:text-primary">EATALYFT</span>
+            </div>
+            <div className="flex items-center gap-3">
+                <button onClick={() => toast({ title: "Schedule Mode", description: "Advance booking is currently in beta." })} className="text-on-surface/70 hover:text-primary transition-colors active:scale-95 duration-200">
+                    <CalendarIcon size={20} />
+                </button>
+                <div className="w-8 h-8 rounded-full border border-primary/30 overflow-hidden shadow-[0_0_10px_rgba(242,13,13,0.2)]">
+                    <img alt="User profile" className="w-full h-full object-cover" src={user?.photoURL || "https://avatar.vercel.sh/user"}/>
                 </div>
-                <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-secondary/50" onClick={() => setIsOverviewOpen(true)}>
-                        <Info size={20} />
-                    </Button>
-                    <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50">
-                        <Link href="/notifications">
-                            <Bell size={20} />
-                            {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
-                        </Link>
-                    </Button>
-                </div>
-            </header>
+            </div>
+        </nav>
 
-            <div className="flex-1 overflow-y-auto no-scrollbar pb-40">
-                <div className="p-6 md:p-10 space-y-10">
-                    <section className="space-y-4">
-                        <div className="flex items-center gap-2 px-1">
-                            <Navigation className="text-primary size-4" />
-                            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Route Intelligence</h3>
+        {/* Map Background Canvas */}
+        <div className="fixed inset-0 z-0">
+            <div className="absolute inset-0 bg-background/40 dark:bg-surface/40 z-10 pointer-events-none"></div>
+            <GoogleMap
+                onLoad={(map) => { mapRef.current = map; }}
+                mapContainerStyle={{ width: '100%', height: '100%' }}
+                center={pickupPosition ? { lat: pickupPosition.latitude, lng: pickupPosition.longitude } : { lat: 4.04, lng: 9.7 }}
+                zoom={14}
+                options={mapOptions}
+            >
+                {directionsResponse && (
+                    <DirectionsRenderer
+                        directions={directionsResponse}
+                        options={{
+                            suppressMarkers: true,
+                            polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 6, zIndex: 50 },
+                        }}
+                    />
+                )}
+            </GoogleMap>
+            
+            {/* Custom Markers (Overlay on Google Map) */}
+            {pickupPosition && !directionsResponse && (
+               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20">
+                   <div className="relative flex flex-col items-center">
+                        <div className="bg-white text-black px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider mb-2 shadow-xl border border-white/20">Pickup</div>
+                        <div className="w-4 h-4 bg-white rounded-full border-2 border-black flex items-center justify-center shadow-[0_0_15px_rgba(255,255,255,0.5)]">
+                            <div className="w-1.5 h-1.5 bg-black rounded-full"></div>
                         </div>
-                        
-                        <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                                <div className="relative group space-y-3">
-                                    <div className="absolute left-[1.15rem] top-1/2 -translate-y-1/2 w-0.5 h-12 border-l-2 border-dashed border-border/50 z-0 opacity-40"></div>
-                                    
-                                    <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1.5 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all shadow-inner">
-                                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 border border-primary/20 shadow-sm"><LocateFixed size={18}/></div>
-                                        <Autocomplete className="flex-1" onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
-                                            <FormField control={form.control} name="pickupLocation" render={({ field }) => (
-                                                <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-sm focus-visible:ring-0 placeholder:text-muted-foreground/30 text-foreground" {...field} /></FormControl>
-                                            )} />
-                                        </Autocomplete>
-                                    </div>
+                   </div>
+               </div>
+            )}
+        </div>
 
-                                    <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1.5 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all shadow-inner">
-                                        <div className="size-10 rounded-xl bg-background flex items-center justify-center text-foreground shrink-0 border border-border/50 shadow-sm"><MapPin size={18} /></div>
-                                        <Autocomplete className="flex-1" onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
-                                            <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
-                                                <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-sm focus-visible:ring-0 placeholder:text-muted-foreground/30 text-foreground" placeholder="Target Destination Node" {...field} /></FormControl>
-                                            )} />
-                                        </Autocomplete>
+        {/* Main Interaction Layer */}
+        <main className="relative z-30 pt-20 px-4 flex flex-col h-full max-w-md mx-auto pointer-events-none">
+            {/* Route Selection Inputs */}
+            <div className="bg-surface-container/90 dark:bg-surface-container/90 backdrop-blur-xl rounded-3xl p-5 border border-white/5 shadow-2xl mb-4 pointer-events-auto">
+                <Form {...form}>
+                    <form className="relative flex flex-col gap-4">
+                        {/* Visual Connecting Line */}
+                        <div className="absolute left-6 top-10 bottom-10 w-0.5 bg-gradient-to-b from-white/40 via-primary/40 to-primary"></div>
+                        
+                        <div className="flex items-center gap-4 bg-surface-container-low p-3 rounded-2xl border border-white/5">
+                            <LocateFixed className="text-on-surface/50 size-5 shrink-0" />
+                            <div className="flex flex-col flex-1">
+                                <span className="text-[10px] text-on-surface/40 uppercase font-bold tracking-widest">Pickup</span>
+                                <Autocomplete onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
+                                    <FormField control={form.control} name="pickupLocation" render={({ field }) => (
+                                        <FormControl><Input className="bg-transparent border-none p-0 h-auto text-sm font-medium focus-visible:ring-0 w-full text-on-surface" {...field} /></FormControl>
+                                    )} />
+                                </Autocomplete>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-4 bg-surface-container-highest/50 p-3 rounded-2xl border border-primary/20 shadow-[inset_0_0_10px_rgba(242,13,13,0.05)]">
+                            <MapPin className="text-primary size-5 shrink-0" />
+                            <div className="flex flex-col flex-1">
+                                <span className="text-[10px] text-primary/60 uppercase font-bold tracking-widest">Destination</span>
+                                <Autocomplete onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
+                                    <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
+                                        <FormControl><Input className="bg-transparent border-none p-0 h-auto text-sm font-medium focus-visible:ring-0 w-full text-on-surface placeholder:text-white/20" placeholder="Where to?" {...field} /></FormControl>
+                                    )} />
+                                </Autocomplete>
+                            </div>
+                            {form.watch('dropoffLocation') && (
+                                <button type="button" onClick={() => { form.setValue('dropoffLocation', ''); setDropoffPosition(null); }} className="text-white/30 hover:text-white transition-colors">
+                                    <X size={18} />
+                                </button>
+                            )}
+                        </div>
+                    </form>
+                </Form>
+            </div>
+
+            {/* Vehicle Selection Drawer (Floating) */}
+            <section className="mt-auto pb-24 pointer-events-auto">
+                <div className="bg-background/95 dark:bg-[#120505]/95 backdrop-blur-2xl rounded-t-[2.5rem] p-6 border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.8)]">
+                    <div className="w-12 h-1 bg-white/10 rounded-full mx-auto mb-6"></div>
+                    <div className="flex items-center justify-between mb-6">
+                        <h2 className="text-xl font-extrabold tracking-tight">Select Ride</h2>
+                        <Dialog open={isPromoDialogOpen} onOpenChange={setIsPromoDialogOpen}>
+                            <DialogTrigger asChild>
+                                <button className={cn(
+                                    "bg-surface-container-high px-4 py-1.5 rounded-full text-[10px] font-bold border border-white/5 flex items-center gap-2 uppercase tracking-widest transition-all active:scale-95",
+                                    appliedPromo ? "text-primary border-primary/30" : "text-white/70"
+                                )}>
+                                    <Tag className="size-3" />
+                                    {appliedPromo ? 'Promo Active' : 'Voucher'}
+                                </button>
+                            </DialogTrigger>
+                            <DialogContent className="max-w-xs rounded-[2rem] p-8 border-none shadow-2xl bg-background/95 backdrop-blur-xl">
+                                <DialogHeader>
+                                    <DialogTitle className="font-headline font-black uppercase tracking-tighter text-2xl text-primary text-center">Promo Vault</DialogTitle>
+                                    <DialogDescription className="text-[10px] font-bold uppercase tracking-widest text-center opacity-60 mt-1">Unlock your special discount</DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-6 mt-6">
+                                    <Input 
+                                        className="h-14 rounded-2xl bg-surface-container/50 border-none font-black uppercase tracking-widest text-center text-lg focus-visible:ring-1 focus-visible:ring-primary" 
+                                        placeholder="CODE" 
+                                        value={promoCode} 
+                                        onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                                    />
+                                    <Button onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-primary shadow-xl shadow-primary/20">
+                                        {isValidatingPromo ? 'SYNCHRONIZING...' : 'APPLY PROMO'}
+                                    </Button>
+                                </div>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
+
+                    {/* Horizontal Service Cards */}
+                    <div className="flex gap-4 overflow-x-auto pb-6 no-scrollbar snap-x">
+                        {rideConfig?.tiers?.map((tier) => {
+                            const tierFare = calculateRideFare({ distanceMeters: distanceInKm * 1000, durationMinutes: parseInt(duration) || 0, config: tier });
+                            const isActive = selectedClassId === tier.id;
+                            const isPremium = tier.id === 'premium';
+                            
+                            return (
+                                <div 
+                                    key={tier.id}
+                                    onClick={() => form.setValue('serviceClass', tier.id)}
+                                    className={cn(
+                                        "min-w-[140px] aspect-[3/4] relative rounded-3xl p-4 transition-all duration-300 snap-center flex flex-col justify-between overflow-hidden cursor-pointer active:scale-95 group",
+                                        isActive 
+                                            ? "bg-surface-container-high border border-primary/30 shadow-[0_0_20px_rgba(242,13,13,0.15)] opacity-100" 
+                                            : "bg-surface-container-low border border-white/5 opacity-70 hover:opacity-100"
+                                    )}
+                                >
+                                    {isActive && <div className="absolute -top-10 -right-10 w-24 h-24 bg-primary/20 blur-[40px] rounded-full"></div>}
+                                    <div className="z-10">
+                                        <div className={cn(
+                                            "w-10 h-10 rounded-xl flex items-center justify-center mb-3 border transition-colors",
+                                            isActive ? "bg-primary/20 border-primary/30 text-primary" : "bg-white/5 border-white/5 text-white/70"
+                                        )}>
+                                            {isPremium ? <Gem size={20} /> : <Car size={20} />}
+                                        </div>
+                                        <h3 className="font-extrabold text-sm uppercase tracking-tight">{tier.name}</h3>
+                                        <p className="text-[10px] text-on-surface/50 leading-tight mt-1 truncate">{isPremium ? 'Premium luxury' : 'Daily travel'}</p>
+                                    </div>
+                                    <div className="z-10 mt-auto">
+                                        <span className={cn("text-lg font-black", isActive ? "text-primary" : "text-on-surface")}>
+                                            ₣{tierFare.toLocaleString()}
+                                        </span>
+                                        <div className="text-[10px] text-on-surface/40 mt-1">Nearby</div>
                                     </div>
                                 </div>
+                            );
+                        })}
+                    </div>
 
-                                <section className="space-y-6 pt-4">
-                                    <div className="flex items-center justify-between px-1">
-                                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Asset Classification</h3>
-                                        {distance && <Badge variant="outline" className="h-5 px-2 bg-primary/5 border-primary/20 text-primary font-black text-[8px] uppercase">{distance} Manifest</Badge>}
-                                    </div>
-                                    <FormField
-                                        control={form.control}
-                                        name="serviceClass"
-                                        render={({ field }) => (
-                                            <RadioGroup onValueChange={field.onChange} value={field.value} className="grid grid-cols-2 gap-4">
-                                                {rideConfig?.tiers.map(tier => {
-                                                    const tierFare = calculateRideFare({ distanceMeters: distanceInKm * 1000, durationMinutes: parseInt(duration) || 0, config: tier });
-                                                    const isPremium = tier.id === 'premium';
-                                                    return (
-                                                        <Label key={tier.id} className={cn(
-                                                            "flex flex-col items-start p-6 rounded-[2.5rem] border-2 transition-all duration-700 cursor-pointer relative overflow-hidden group active:scale-[0.98]",
-                                                            field.value === tier.id ? "bg-primary border-primary shadow-2xl shadow-primary/10 text-white" : "bg-card border-border/50 opacity-60 hover:opacity-100"
-                                                        )}>
-                                                            <RadioGroupItem value={tier.id} className="sr-only" />
-                                                            <div className={cn("size-12 rounded-2xl flex items-center justify-center mb-6 transition-all duration-700", field.value === tier.id ? "bg-white/20 shadow-xl" : "bg-secondary group-hover:bg-primary/10")}>
-                                                                {isPremium ? <Gem size={24} className={cn(field.value === tier.id && "animate-pulse")} /> : <Car size={24} />}
-                                                            </div>
-                                                            <span className="text-[9px] font-black uppercase tracking-[0.3em] opacity-60 mb-1">{tier.name}</span>
-                                                            <div className="mt-auto">
-                                                                <span className="text-2xl font-black tracking-tighter leading-none">
-                                                                    ₣{tierFare.toLocaleString()}
-                                                                </span>
-                                                            </div>
-                                                            <div className="absolute -right-4 -bottom-4 size-16 bg-white/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                                                        </Label>
-                                                    );
-                                                })}
-                                            </RadioGroup>
-                                        )}
-                                    />
-                                </section>
-
-                                <section className="space-y-6 pt-4">
-                                    <div className="flex items-center justify-between px-1">
-                                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Settlement Protocol</h3>
-                                        <Dialog open={isPromoDialogOpen} onOpenChange={setIsPromoDialogOpen}>
-                                            <DialogTrigger asChild>
-                                                <button className={cn(
-                                                    "flex items-center gap-2 px-4 py-2 rounded-full border transition-all active:scale-95 shadow-sm",
-                                                    appliedPromo ? "bg-green-500 border-green-500 text-white" : "bg-secondary/50 border-border/50 text-primary hover:bg-secondary"
-                                                )}>
-                                                    {appliedPromo ? <Star size={12} className="fill-current" /> : <Tag size={12} />}
-                                                    <span className="text-[9px] font-black uppercase tracking-widest">
-                                                        {appliedPromo ? 'Promo Synchronized' : 'Apply Voucher'}
-                                                    </span>
-                                                </button>
-                                            </DialogTrigger>
-                                            <DialogContent className="max-w-xs rounded-[2.5rem] p-10 border-none shadow-2xl bg-background">
-                                                <DialogHeader>
-                                                    <DialogTitle className="font-black uppercase tracking-tighter text-2xl text-primary text-center">Rewards Vault</DialogTitle>
-                                                    <DialogDescription className="text-[10px] font-bold uppercase tracking-widest opacity-60 text-center mt-2">Initialize campaign node</DialogDescription>
-                                                </DialogHeader>
-                                                <div className="space-y-6 pt-10">
-                                                    <div className="relative group">
-                                                        <Tag className="absolute left-5 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                                        <Input 
-                                                            className="h-16 pl-14 rounded-2xl bg-secondary/50 border-none font-black uppercase tracking-[0.3em] text-center text-xl focus:ring-1 focus:ring-primary shadow-inner" 
-                                                            placeholder="VOUCHER" 
-                                                            value={promoCode} 
-                                                            onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                                                        />
-                                                    </div>
-                                                    <Button onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo} className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20">
-                                                        {isValidatingPromo ? 'SYNCHRONIZING...' : 'UNLOCK SETTLEMENT'}
-                                                    </Button>
-                                                </div>
-                                            </DialogContent>
-                                        </Dialog>
-                                    </div>
-
-                                    <Controller
-                                        name="paymentMethod"
-                                        control={form.control}
-                                        render={({ field }) => (
-                                        <RadioGroup onValueChange={field.onChange} value={field.value} className="grid grid-cols-3 gap-4">
-                                            {paymentMethods.map(method => (
-                                                <Label key={method.id} className={cn(
-                                                    "flex flex-col items-center justify-center gap-3 cursor-pointer p-5 rounded-[2rem] border-2 transition-all duration-500 active:scale-95 group",
-                                                    field.value === method.id ? "bg-primary/5 border-primary text-primary" : "bg-card border-transparent text-muted-foreground hover:bg-secondary"
-                                                )}>
-                                                    <RadioGroupItem value={method.id} className="sr-only" />
-                                                    <method.icon size={22} className={cn(field.value === method.id ? "animate-pulse" : "group-hover:scale-110 transition-transform")} />
-                                                    <span className="text-[9px] font-black uppercase tracking-widest">{method.name}</span>
-                                                </Label>
-                                            ))}
-                                        </RadioGroup>
-                                        )}
-                                    />
-                                </section>
-                            </form>
-                        </Form>
-                    </section>
-
-                    <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                        <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
-                            <ShieldCheck size={24} />
-                        </div>
-                        <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Integrity Shield Active</h4>
-                        <p className="text-[9px] text-muted-foreground font-bold px-4 leading-relaxed uppercase tracking-widest opacity-60">
-                            Every mission is synchronized with the EataLyft national grid. Verified Pilots only. Node AM-04 active.
-                        </p>
+                    {/* Booking Action */}
+                    <div className="mt-2 flex gap-3 items-center">
+                        <Button 
+                            onClick={form.handleSubmit(onSubmit)} 
+                            disabled={isBooking || finalFare <= 0}
+                            className="flex-1 h-14 bg-primary text-white font-black uppercase tracking-widest rounded-2xl shadow-[0_0_20px_rgba(242,13,13,0.4)] active:scale-95 transition-transform"
+                        >
+                            {isBooking ? (
+                                <div className="flex items-center gap-2">
+                                    <LoadingSpinner className="size-4" />
+                                    <span>LOCKING...</span>
+                                </div>
+                            ) : (
+                                <span>Initialize {appliedPromo && `(₣${finalFare.toLocaleString()})`}</span>
+                            )}
+                        </Button>
+                        <Dialog>
+                            <DialogTrigger asChild>
+                                <button className="w-14 h-14 flex items-center justify-center bg-surface-container-highest rounded-2xl border border-white/10 active:scale-90 transition-transform">
+                                    <SmartphoneNfc className="size-6 text-on-surface" />
+                                </button>
+                            </DialogTrigger>
+                            <DialogContent className="max-w-xs rounded-[2rem] p-8 border-none shadow-2xl bg-background/95 backdrop-blur-xl">
+                                <DialogHeader>
+                                    <DialogTitle className="font-headline font-black uppercase tracking-tighter text-xl text-primary text-center">Settlement Node</DialogTitle>
+                                </DialogHeader>
+                                <div className="grid gap-3 mt-6">
+                                    {paymentMethods.map(method => (
+                                        <button
+                                            key={method.id}
+                                            onClick={() => { form.setValue('paymentMethod', method.id as any); }}
+                                            className={cn(
+                                                "flex items-center gap-4 p-4 rounded-2xl border transition-all active:scale-95",
+                                                form.watch('paymentMethod') === method.id ? "bg-primary/10 border-primary/30 text-primary" : "bg-surface-container/30 border-white/5 text-white/70"
+                                            )}
+                                        >
+                                            <method.icon className="size-5" />
+                                            <span className="text-[10px] font-black uppercase tracking-widest">{method.name}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </DialogContent>
+                        </Dialog>
                     </div>
                 </div>
-            </div>
+            </section>
+        </main>
 
-            {/* Sticky Action Footer */}
-            <div className="p-6 md:p-8 bg-background/95 backdrop-blur-xl border-t border-border/50 shrink-0 shadow-[0_-15px_50px_rgba(0,0,0,0.15)] relative z-40 pb-safe md:pb-10">
-                <div className="max-w-xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-6 bg-card/50 p-6 rounded-[2.5rem] border border-border/50 shadow-inner group hover:border-primary/30 transition-all">
-                    <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
-                        <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] block mb-1">Final Settlement</span>
-                        <div className="flex items-center gap-3">
-                            <h2 className="text-4xl font-black tracking-tighter text-foreground leading-none">₣{finalFare.toLocaleString()}</h2>
-                            {appliedPromo && <Badge variant="outline" className="border-green-500/20 text-green-500 bg-green-500/5 text-[8px] font-black uppercase shadow-sm">SAVED ₣{discount.toLocaleString()}</Badge>}
-                        </div>
-                    </div>
-                    <Button 
-                        onClick={form.handleSubmit(onSubmit)} 
-                        disabled={isBooking || finalFare <= 0} 
-                        className="w-full sm:w-auto h-16 px-12 bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center justify-center gap-4 group/btn overflow-hidden relative rounded-2xl border border-white/10"
-                    >
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover/btn:translate-x-full transition-transform duration-1000"></div>
-                        <span className="text-xs font-black uppercase tracking-[0.2em] relative z-10">{isBooking ? 'LOCKING...' : 'INITIALIZE'}</span>
-                        <Zap size={20} className="relative z-10 group-hover/btn:scale-110 group-hover/btn:rotate-12 transition-transform duration-500" />
-                    </Button>
-                </div>
-            </div>
-        </aside>
+        {/* Bottom Navigation Shell */}
+        <footer className="fixed bottom-0 w-full z-50 bg-background/95 dark:bg-[#120505]/95 backdrop-blur-lg rounded-t-3xl border-t border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.5)] flex justify-around items-center h-20 pb-safe px-6">
+            <Link className="flex flex-col items-center justify-center text-primary bg-primary/10 rounded-xl py-1 px-4 shadow-[0_0_10px_rgba(242,13,13,0.2)]" href="/ride">
+                <Car className="size-6" strokeWidth={2.5} />
+                <span className="font-headline text-[10px] font-bold uppercase tracking-widest mt-1">Ride</span>
+            </Link>
+            <Link className="flex flex-col items-center justify-center text-on-surface/40 hover:text-on-surface/80 transition-all" href="/activity">
+                <ShieldCheck className="size-6" />
+                <span className="font-headline text-[10px] font-bold uppercase tracking-widest mt-1">Activity</span>
+            </Link>
+            <Link className="flex flex-col items-center justify-center text-on-surface/40 hover:text-on-surface/80 transition-all" href="/wallet">
+                <Wallet className="size-6" />
+                <span className="font-headline text-[10px] font-bold uppercase tracking-widest mt-1">Wallet</span>
+            </Link>
+            <Link className="flex flex-col items-center justify-center text-on-surface/40 hover:text-on-surface/80 transition-all" href="/profile">
+                <Badge className="size-6 p-0 flex items-center justify-center rounded-full border-none">
+                     <img alt="" className="size-6 rounded-full" src={user?.photoURL || "https://avatar.vercel.sh/user"} />
+                </Badge>
+                <span className="font-headline text-[10px] font-bold uppercase tracking-widest mt-1">Profile</span>
+            </Link>
+        </footer>
 
-        <Dialog open={isOverviewOpen} onOpenChange={setIsOverviewOpen}>
-            <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
-                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
-                    <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
-                        <Car className="text-primary size-6 animate-pulse" /> Mobility Protocol
-                    </DialogTitle>
-                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Unified Smart Ride Intelligence</DialogDescription>
-                </DialogHeader>
-                <div className="p-8 space-y-8">
-                    <div className="space-y-6">
-                        <div className="flex items-start gap-4">
-                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><ShieldCheck size={20}/></div>
-                            <div>
-                                <h4 className="font-black text-sm uppercase tracking-tighter">Verified Pilots</h4>
-                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Every driver in the LyftGo network undergoes a rigorous biometric and professional audit node synchronization.</p>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-4">
-                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Zap size={20}/></div>
-                            <div>
-                                <h4 className="font-black text-sm uppercase tracking-tighter">Real-Time Dispatch</h4>
-                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Our matching authority uses high-precision geospatial ranking to pair you with the nearest available pilot in under 60 seconds.</p>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-4">
-                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Wallet size={20}/></div>
-                            <div>
-                                <h4 className="font-black text-sm uppercase tracking-tighter">EataPay Settlement</h4>
-                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Enjoy seamless, secure wallet payments. Top-up once and move infinitely without cash friction.</p>
-                            </div>
-                        </div>
-                    </div>
-                    <Button onClick={() => setIsOverviewOpen(false)} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]">Acknowledge Protocol</Button>
-                </div>
-            </DialogContent>
-        </Dialog>
+        {/* Overlay "Glow Bloom" for active state effect */}
+        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-[80%] h-32 bg-primary/10 blur-[100px] pointer-events-none z-40"></div>
     </div>
   );
 }
