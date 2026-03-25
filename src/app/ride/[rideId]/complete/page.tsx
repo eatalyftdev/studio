@@ -353,7 +353,6 @@ export default function RideCompletePage() {
                 )}
             </main>
             
-            <BottomNav />
         </div>
     );
 }

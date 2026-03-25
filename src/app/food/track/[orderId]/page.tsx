@@ -366,7 +366,6 @@ function FoodTrackingContent() {
                     </div>
                 </div>
             </main>
-            {user && <BottomNav />}
         </div>
     );
 }

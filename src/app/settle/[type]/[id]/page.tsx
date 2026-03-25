@@ -130,7 +130,17 @@ function SettleContent() {
     const amount = Number(missionData.fare || missionData.price || missionData.totalAmount || 0);
 
     return (
-        <div className="min-h-screen bg-background text-foreground font-display flex flex-col items-center justify-center p-6 animate-in fade-in duration-1000">
+        <div className="min-h-screen bg-background text-foreground font-display flex flex-col animate-in fade-in duration-1000">
+            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 pt-12 pb-4 flex items-center">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
+                    <ArrowLeft size={20} />
+                </Button>
+                <div className="flex flex-col ml-4">
+                    <h1 className="text-sm font-black uppercase tracking-tighter">Settle Mission</h1>
+                    <span className="text-[10px] font-bold text-primary uppercase tracking-widest opacity-70">Secure Settlement Node</span>
+                </div>
+            </header>
+            <div className="flex-1 flex flex-col items-center justify-center p-6">
             <div className="w-full max-w-md space-y-8">
                 
                 {paymentStatus === 'success' ? (

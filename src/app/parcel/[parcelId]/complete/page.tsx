@@ -308,7 +308,6 @@ export default function ParcelCompletePage() {
                 </div>
             </main>
             
-            <BottomNav />
         </div>
     );
 }
