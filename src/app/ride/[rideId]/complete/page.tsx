@@ -50,6 +50,7 @@ type Ride = {
     createdAt: any;
     paymentMethod: 'wallet' | 'cash' | 'card';
     paymentStatus: 'pending' | 'paid';
+    tip?: number;
 };
 
 type Driver = {

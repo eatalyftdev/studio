@@ -139,7 +139,7 @@ export default function NannySignupPage() {
     try {
       const result = await createNannyAction({
           ...data,
-          profileImageUrl: syncedAvatarUrl,
+          profileImageUrl: syncedAvatarUrl ?? undefined,
           documents: syncedDocs
       });
       

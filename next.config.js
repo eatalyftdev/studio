@@ -224,6 +224,12 @@ const nextConfig = {
         hostname: 'mesomb.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.workconnectjob.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

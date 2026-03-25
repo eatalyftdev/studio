@@ -297,7 +297,7 @@ export default function AccountingDashboard() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={metrics.serviceBreakdown} barSize={32}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/20" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 'bold', textTransform: 'uppercase' }} />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 'bold' }} />
                 <YAxis hide />
                 <Tooltip
                   contentStyle={{ background: 'hsl(var(--card))', border: 'none', borderRadius: 12, fontSize: 11, fontWeight: 'bold' }}

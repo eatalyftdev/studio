@@ -6,6 +6,7 @@ type MenuItem = {
   id: string;
   name: string;
   price: number;
+  imageUrl?: string;
   vendorId?: string;
 };
 

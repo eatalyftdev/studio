@@ -102,11 +102,11 @@ export default function UnifiedChatPage() {
   // Validate Chat ID to prevent "undefined" node requests
   const isValidId = rawChatId && rawChatId !== 'undefined';
 
-  // Derived early (before guards) so handlers can reference it
-  const otherParticipantId = chat?.participants?.find(id => id !== user?.uid);
-  
   const chatRef = useMemoFirebase(() => (firestore && isValidId) ? doc(firestore, 'chats', rawChatId) : null, [firestore, rawChatId, isValidId]);
   const { data: chat, isLoading: isChatLoading, error: chatError } = useDoc<ChatSession>(chatRef);
+
+  // Derived after chat is declared so handlers can reference it
+  const otherParticipantId = chat?.participants?.find(id => id !== user?.uid);
 
   const messagesQuery = useMemoFirebase(() => {
       if (!firestore || !isValidId) return null;
@@ -305,7 +305,7 @@ export default function UnifiedChatPage() {
   }
 
   const otherParticipant = otherParticipantId ? chat.participantsData?.[otherParticipantId] : { name: 'Eatalyft Client', role: 'user' };
-  const myRole = chat.participantsData?.[user.uid]?.role || 'user';
+  const myRole = chat.participantsData?.[user!.uid]?.role || 'user';
   const amIProvider = ['handyman', 'nanny', 'driver', 'agent'].includes(myRole);
 
   return (
@@ -381,7 +381,7 @@ export default function UnifiedChatPage() {
         <div className="flex flex-col gap-6">
             {areMessagesLoading ? <div className="flex items-center justify-center h-40"><LoadingSpinner /></div> : (
                 messages?.filter(m => m.id !== '_init').map((msg, index) => {
-                    const isMe = msg.senderId === user.uid;
+                    const isMe = msg.senderId === user!.uid;
                     const prevMsg = messages[index-1];
                     const showMetadata = !prevMsg || prevMsg.senderId !== msg.senderId;
 

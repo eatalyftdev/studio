@@ -237,8 +237,8 @@ export default function GlobalLedgerPage() {
                         const isSuccess = status === 'SUCCESS' || status === 'COMPLETED';
                         const isFailed = status === 'FAILED' || status === 'FAILED';
                         
-                        const iconMap: any = { ride: Car, food: Utensils, parcel: Package, bus: Bus };
-                        const Icon = iconMap[tx.serviceType?.toLowerCase()] || (tx.type === 'credit' ? Wallet : Receipt);
+                        const iconMap: Record<string, React.ElementType> = { ride: Car, food: Utensils, parcel: Package, bus: Bus };
+                        const Icon = iconMap[tx.serviceType?.toLowerCase() ?? ''] || (tx.type === 'credit' ? Wallet : Receipt);
                         
                         return (
                             <div key={tx.id} className="grid grid-cols-12 px-8 py-6 items-center group hover:bg-secondary/30 transition-all duration-500 relative">

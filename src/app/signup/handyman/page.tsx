@@ -139,7 +139,7 @@ export default function HandymanSignupPage() {
     try {
       const result = await createHandymanAction({
           ...data,
-          profileImageUrl: syncedAvatarUrl,
+          profileImageUrl: syncedAvatarUrl ?? undefined,
           documents: syncedDocs
       });
       
