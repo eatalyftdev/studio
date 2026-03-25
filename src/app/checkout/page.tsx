@@ -85,7 +85,13 @@ function CheckoutFlow() {
   }, [searchParams, cartTotal]);
 
   const subtotal = serviceType === 'Food' ? cartTotal : baseFare;
-  const deliveryFee = serviceType === 'Food' && parcelConfig?.weightTiers?.length ? parcelConfig.weightTiers[0].baseFare : 0;
+  const deliveryFee = useMemo(() => {
+    if (serviceType !== 'Food') return 0;
+    const fromUrl = searchParams.get('deliveryFee');
+    if (fromUrl) return parseFloat(fromUrl);
+    if (parcelConfig?.weightTiers?.length) return parcelConfig.weightTiers[0].baseFare;
+    return 500;
+  }, [serviceType, searchParams, parcelConfig]);
   const platformTax = taxConfig?.enabled ? subtotal * (taxConfig.rate / 100) : 0;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   

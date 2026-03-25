@@ -178,7 +178,7 @@ export default function CartPage() {
         
         <footer className="p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 shrink-0 shadow-[0_-10px_50px_rgba(0,0,0,0.15)] relative z-20 pb-safe">
             <Button 
-                onClick={() => router.push(`/checkout?type=Food${vendorId ? `&vendorId=${vendorId}` : ''}`)} 
+                onClick={() => router.push(`/checkout?type=Food${vendorId ? `&vendorId=${vendorId}` : ''}&deliveryFee=${deliveryFee}`)} 
                 className="w-full bg-primary hover:bg-red-600 active:scale-[0.98] transition-all duration-500 text-white rounded-[2rem] h-20 px-8 flex items-center justify-between shadow-2xl shadow-primary/40 group overflow-hidden relative border border-white/10"
             >
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
