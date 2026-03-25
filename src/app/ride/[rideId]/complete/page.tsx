@@ -206,7 +206,7 @@ export default function RideCompletePage() {
                 <div className="size-11" />
             </header>
             
-            <main className="flex-1 px-6 pt-10 space-y-10 overflow-y-auto no-scrollbar pb-40">
+            <main className="flex-1 px-6 pt-10 space-y-10 overflow-y-auto no-scrollbar pb-16">
                 {isCashPending ? (
                     <section className="flex flex-col items-center justify-center py-10 text-center gap-8 animate-in zoom-in-95 duration-700">
                         <div className="relative">

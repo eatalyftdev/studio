@@ -26,6 +26,7 @@ import {
     ShieldCheck,
     Flame,
     Zap,
+    Bike,
     UtensilsCrossed
 } from 'lucide-react';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -293,7 +294,7 @@ export default function RestaurantMenuPage() {
                                                     <span className="text-base font-black text-primary tracking-tighter">₣ {item.price.toLocaleString()}</span>
 
                                                     {!isInStock ? (
-                                                        <Badge variant="ghost" className="text-[8px] font-black uppercase opacity-40">Grid Void</Badge>
+                                                        <Badge variant="secondary" className="text-[8px] font-black uppercase opacity-40">Grid Void</Badge>
                                                     ) : qty === 0 ? (
                                                         <Button 
                                                             onClick={() => addToCart(item)}

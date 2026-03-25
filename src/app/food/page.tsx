@@ -37,6 +37,7 @@ import { haversineDistance, cn } from '@/lib/utils';
 import { useCart } from '@/context/cart-context';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 
 const libraries: ('places')[] = ['places'];

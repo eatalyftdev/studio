@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -455,7 +456,7 @@ function TravelPageContent() {
              <div className="relative pt-2">
                 <div className="relative group">
                     <BedDouble className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={20} />
-                    <Input className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner" placeholder="Destination Hub (e.g. Douala)" value={hotelSearchTerm || ""} onChange={(e) => setHotelSearchTerm(e.target.value)} />
+                    <Input className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner" placeholder="Destination Hub (e.g. Douala)" value={hotelSearchTerm || ""} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setHotelSearchTerm(e.target.value)} />
                     <div className="absolute inset-y-0 right-5 flex items-center">
                         <Button variant="ghost" size="icon" className="size-12 rounded-xl hover:bg-primary/10 text-primary transition-all" onClick={() => setHotelSearchTerm('')}><X className="size-6"/></Button>
                     </div>

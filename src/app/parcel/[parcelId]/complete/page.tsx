@@ -184,7 +184,7 @@ export default function ParcelCompletePage() {
                 <div className="size-11" />
             </header>
             
-            <main className="flex-1 px-6 pt-10 space-y-10 overflow-y-auto no-scrollbar pb-40">
+            <main className="flex-1 px-6 pt-10 space-y-10 overflow-y-auto no-scrollbar pb-16">
                 <section className="flex flex-col items-center text-center gap-4">
                     <div className="relative">
                         <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-2xl animate-pulse"></div>
