@@ -337,10 +337,13 @@ export async function adminAssignMissionAction(payload: AssignPayload) {
             : null;
 
         // ── All reads first (Firestore read-before-write rule) ──────────
-        const reads: Promise<DocumentSnapshot | QuerySnapshot>[] = [tx.get(missionRef), tx.get(partnerRef)];
-        if (reqQuery) reads.push(tx.get(reqQuery));
+        const [missionSnap, partnerSnap] = await Promise.all([
+            tx.get(missionRef),
+            tx.get(partnerRef)
+        ]);
+        
+        const existingReqsSnap = reqQuery ? await tx.get(reqQuery) : null;
 
-        const [missionSnap, , existingReqsSnap] = await Promise.all(reads);
         if (!missionSnap.exists) throw new Error('Mission not found');
 
         // ── All writes ──────────────────────────────────────────────────
