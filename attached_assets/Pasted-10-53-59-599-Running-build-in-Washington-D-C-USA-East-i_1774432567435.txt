@@ -1,0 +1,49 @@
+10:53:59.599 Running build in Washington, D.C., USA (East) – iad1
+10:53:59.599 Build machine configuration: 2 cores, 8 GB
+10:53:59.725 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: b1ffcc8)
+10:54:00.722 Warning: Failed to fetch one or more git submodules
+10:54:00.723 Cloning completed: 998.000ms
+10:54:02.557 Restored build cache from previous deployment (DyiY9DyiXfj6hWBCWYuoAS5S2gvV)
+10:54:02.843 Running "vercel build"
+10:54:03.805 Vercel CLI 50.35.0
+10:54:04.115 Installing dependencies...
+10:54:08.363 
+10:54:08.364 up to date in 4s
+10:54:08.364 
+10:54:08.365 133 packages are looking for funding
+10:54:08.365   run `npm fund` for details
+10:54:08.398 Detected Next.js version: 15.5.14
+10:54:08.405 Running "npm run build"
+10:54:08.507 
+10:54:08.507 > nextn@0.1.0 build
+10:54:08.508 > NODE_ENV=production next build
+10:54:08.508 
+10:54:09.274    ▲ Next.js 15.5.14
+10:54:09.275 
+10:54:09.356    Creating an optimized production build ...
+10:54:44.038 
+10:54:44.038 [1m[33mwarn[39m[22m - The class `duration-[2000ms]` is ambiguous and matches multiple utilities.
+10:54:44.038 [1m[33mwarn[39m[22m - If this is content and not a class, replace it with `duration-&lsqb;2000ms&rsqb;` to silence this warning.
+10:54:44.039 
+10:54:44.039 [1m[33mwarn[39m[22m - The class `duration-[3000ms]` is ambiguous and matches multiple utilities.
+10:54:44.039 [1m[33mwarn[39m[22m - If this is content and not a class, replace it with `duration-&lsqb;3000ms&rsqb;` to silence this warning.
+10:54:44.040 
+10:54:44.040 [1m[33mwarn[39m[22m - The class `duration-[5000ms]` is ambiguous and matches multiple utilities.
+10:54:44.040 [1m[33mwarn[39m[22m - If this is content and not a class, replace it with `duration-&lsqb;5000ms&rsqb;` to silence this warning.
+10:54:50.164  ✓ Compiled successfully in 37.5s
+10:54:50.185    Linting and checking validity of types ...
+10:55:19.581 Failed to compile.
+10:55:19.582 
+10:55:19.582 ./src/ai/flows/bus-notification-flow.ts:61:34
+10:55:19.583 Type error: Argument of type '{ fcmToken: any; title: string; body: string; data: { type: string; tripId: string; route: string; }; }' is not assignable to parameter of type '{ body: string; fcmToken: string; title: string; sound: string; data?: Record<string, string> | undefined; }'.
+10:55:19.583   Property 'sound' is missing in type '{ fcmToken: any; title: string; body: string; data: { type: string; tripId: string; route: string; }; }' but required in type '{ body: string; fcmToken: string; title: string; sound: string; data?: Record<string, string> | undefined; }'.
+10:55:19.583 
+10:55:19.584 [0m [90m 59 |[39m         
+10:55:19.584  [90m 60 |[39m         [36mif[39m (userData[33m?[39m[33m.[39mfcmToken) {
+10:55:19.584 [31m[1m>[22m[39m[90m 61 |[39m           [36mawait[39m sendNotification({
+10:55:19.584  [90m    |[39m                                  [31m[1m^[22m[39m
+10:55:19.584  [90m 62 |[39m             fcmToken[33m:[39m userData[33m.[39mfcmToken[33m,[39m
+10:55:19.585  [90m 63 |[39m             title[33m,[39m
+10:55:19.585  [90m 64 |[39m             body[33m,[39m[0m
+10:55:19.646 Next.js build worker exited with code: 1 and signal: null
+10:55:19.669 Error: Command "npm run build" exited with 1

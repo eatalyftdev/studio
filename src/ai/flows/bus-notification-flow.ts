@@ -62,6 +62,7 @@ const busTripNotificationFlow = ai.defineFlow(
             fcmToken: userData.fcmToken,
             title,
             body,
+            sound: 'default',
             data: {
               type: 'bus_update',
               tripId,
