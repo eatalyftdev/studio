@@ -59,9 +59,21 @@ declare module 'next/navigation' {
   export const redirect: any;
 }
 
+declare module 'genkit' {
+  export const z: any;
+  export namespace z {
+    export type infer<T> = any;
+  }
+}
+
 declare module 'zod' {
   export const z: any;
-  export type infer<T> = any;
+  export namespace z {
+    export type infer<T> = any;
+    export type ZodSchema<T = any> = any;
+    export type ZodObject<T = any> = any;
+    export type ZodType<T = any> = any;
+  }
 }
 
 declare module 'next/link';
@@ -80,7 +92,6 @@ declare module '@hachther/mesomb';
 declare module '@aws-sdk/client-s3';
 declare module '@aws-sdk/s3-request-presigner';
 declare module 'framer-motion';
-declare module 'zod';
 declare module 'react-hook-form';
 declare module '@hookform/resolvers/zod';
 declare module 'socket.io-client';
