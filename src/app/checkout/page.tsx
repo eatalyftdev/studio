@@ -241,7 +241,7 @@ function CheckoutFlow() {
               });
 
               if (result.success) {
-                  finalizeMissionRedirection(missionId);
+                  await finalizeMissionRedirection(missionId);
                   toast({ title: "Settlement Confirmed" });
               } else throw new Error((result as { error?: string }).error);
           } catch (error) {
@@ -282,7 +282,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   const state = snap.data();
                   if (state?.status === 'SUCCESS') {
                       unsub();
-                      finalizeMissionRedirection(missionId!);
+                      void finalizeMissionRedirection(missionId!);
                   } else if (state?.status === 'FAILED') {
                       toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason });
                       setPaymentStatus('idle');
@@ -298,7 +298,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       } else {
           setPaymentStatus('finalizing');
           try {
-              finalizeMissionRedirection(missionId);
+              await finalizeMissionRedirection(missionId);
               toast({ title: "Cash Manifest Synchronized" });
           } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -479,14 +479,56 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Audit Summary</h3>
                             <div className="rounded-[3rem] bg-card p-10 space-y-8 border border-border/50 shadow-2xl relative overflow-hidden">
                                 <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
-                                <div className="space-y-6">
-                                    <div className="flex justify-between items-center text-sm">
-                                        <div className="flex items-center gap-3">
-                                            <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground">{getServiceIcon()}</div>
-                                            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{serviceType} Fare</span>
+                                <div className="space-y-4">
+                                    {serviceType === 'Food' && cart.length > 0 ? (
+                                        <div className="space-y-3">
+                                            {cart.map(item => (
+                                                <div key={item.id} className="flex justify-between items-center">
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <span className="size-6 rounded-lg bg-primary/10 text-primary text-[9px] font-black flex items-center justify-center shrink-0">{item.quantity}×</span>
+                                                        <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wide truncate">{item.name}</span>
+                                                    </div>
+                                                    <span className="font-black text-sm shrink-0 ml-2">₣{(item.price * item.quantity).toLocaleString()}</span>
+                                                </div>
+                                            ))}
+                                            <div className="h-px bg-border/50 border-dashed" />
+                                            <div className="flex justify-between items-center">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground">{getServiceIcon()}</div>
+                                                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Items Subtotal</span>
+                                                </div>
+                                                <span className="font-black">₣{subtotal.toLocaleString()}</span>
+                                            </div>
                                         </div>
-                                        <span className="font-black">₣{subtotal.toLocaleString()}</span>
-                                    </div>
+                                    ) : (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground">{getServiceIcon()}</div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{serviceType} Fare</span>
+                                            </div>
+                                            <span className="font-black">₣{subtotal.toLocaleString()}</span>
+                                        </div>
+                                    )}
+
+                                    {deliveryFee > 0 && (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Truck size={16}/></div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Delivery Fee</span>
+                                            </div>
+                                            <span className="font-black">₣{deliveryFee.toLocaleString()}</span>
+                                        </div>
+                                    )}
+
+                                    {platformTax > 0 && (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Receipt size={16}/></div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Tax ({taxConfig?.rate}%)</span>
+                                            </div>
+                                            <span className="font-black">₣{platformTax.toLocaleString()}</span>
+                                        </div>
+                                    )}
                                     
                                     {discount > 0 && (
                                         <div className="flex justify-between items-center text-sm text-green-500">
