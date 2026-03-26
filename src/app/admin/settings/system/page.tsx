@@ -32,7 +32,11 @@ import {
     Link as LinkIcon,
     SmartphoneNfc,
     SmartphoneCharging,
-    CircleDollarSign
+    CircleDollarSign,
+    RefreshCw,
+    Zap,
+    CheckCircle2,
+    Activity
 } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
@@ -142,6 +146,11 @@ export default function SystemSettingsPage() {
   const [localShowcase, setLocalShowcase] = useState<Partial<AppShowcaseConfig>>({});
   const [localHero, setLocalHero] = useState<Partial<HeroConfig>>({});
 
+  // Flush & Sync State
+  const [isFlushing, setIsFlushing] = useState(false);
+  const [flushNote, setFlushNote] = useState('');
+  const [lastFlushResult, setLastFlushResult] = useState<{ version: number; pathsFlushed: number; tagsFlushed: number; durationMs: number; } | null>(null);
+
   useEffect(() => {
       if (launch?.targetDate) {
           const d = launch.targetDate.toDate ? launch.targetDate.toDate() : new Date(launch.targetDate.seconds * 1000);
@@ -247,6 +256,30 @@ export default function SystemSettingsPage() {
     const flagRef = doc(firestore, 'system/settings/features', flagId);
     setDocumentNonBlocking(flagRef, { enabled, updatedAt: serverTimestamp() }, { merge: true });
     toast({ title: "Protocol Adjusted", description: `Feature node ${flagId} has been updated.` });
+  };
+
+  const handleFlushAll = async () => {
+    setIsFlushing(true);
+    setLastFlushResult(null);
+    try {
+      const res = await fetch('/api/admin/flush', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ triggeredBy: 'admin', note: flushNote || 'Manual full flush from system settings', scope: ['all'] }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLastFlushResult({ version: data.version, pathsFlushed: data.pathsFlushed, tagsFlushed: data.tagsFlushed, durationMs: data.durationMs });
+        setFlushNote('');
+        toast({ title: '✅ System Flushed & Synced', description: `All ${data.pathsFlushed} routes revalidated. Version bumped to v${data.version} and broadcasted to all clients.` });
+      } else {
+        throw new Error(data.message);
+      }
+    } catch (err: any) {
+      toast({ title: 'Flush Failed', description: err.message || 'Could not complete system flush.', variant: 'destructive' });
+    } finally {
+      setIsFlushing(false);
+    }
   };
 
   if (isMainLoading || isFrontLoading || isFeatLoading || isTaxLoading || isFinanceLoading || isLaunchLoading || isShowcaseLoading || isHeroLoading) return <LoadingSpinner />;
@@ -568,6 +601,79 @@ export default function SystemSettingsPage() {
                             Synchronize Launch Manifest
                         </Button>
                     </div>
+                </CardContent>
+            </Card>
+
+            {/* ── Flush & Sync All Changes ─────────────────────────────── */}
+            <Card className="border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent rounded-[2.5rem] shadow-xl overflow-hidden">
+                <CardHeader className="pb-4 border-b border-primary/10 bg-primary/5">
+                    <div className="flex items-center gap-4">
+                        <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center">
+                            <Zap className="size-6 text-primary" />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tighter">Flush & Sync All Changes</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-0.5">
+                                Revalidate all routes · bump app version · broadcast to all clients
+                            </CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-8 space-y-8">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {[
+                            { icon: RefreshCw, label: 'Routes Revalidated', desc: 'All public + admin pages purged from ISR cache', color: 'text-blue-500 bg-blue-500/10' },
+                            { icon: Activity, label: 'Version Broadcast', desc: 'App version incremented and pushed via WebSocket to every connected client', color: 'text-primary bg-primary/10' },
+                            { icon: Database, label: 'Audit Logged', desc: 'Every flush is recorded in Firestore admin_logs for accountability', color: 'text-green-500 bg-green-500/10' },
+                        ].map(({ icon: Icon, label, desc, color }) => (
+                            <div key={label} className="flex flex-col gap-3 p-5 rounded-2xl bg-secondary/40 border border-border/50">
+                                <div className={`size-10 rounded-xl flex items-center justify-center ${color}`}>
+                                    <Icon size={18} />
+                                </div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-foreground">{label}</p>
+                                <p className="text-[10px] text-muted-foreground font-medium leading-relaxed">{desc}</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="space-y-3">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Flush Note (optional)</Label>
+                        <input
+                            type="text"
+                            className="w-full h-14 bg-secondary/50 border border-border/50 rounded-2xl font-medium px-6 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all placeholder:text-muted-foreground/40"
+                            placeholder="e.g. After SEO update, promo launch, content change..."
+                            value={flushNote}
+                            onChange={(e) => setFlushNote(e.target.value)}
+                        />
+                    </div>
+
+                    {lastFlushResult && (
+                        <div className="flex flex-wrap items-center gap-3 p-5 rounded-2xl bg-green-500/10 border border-green-500/20">
+                            <CheckCircle2 className="size-5 text-green-500 shrink-0" />
+                            <span className="text-[11px] font-black uppercase tracking-widest text-green-600">Last flush successful</span>
+                            <div className="flex flex-wrap gap-4 ml-auto text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                                <span>v{lastFlushResult.version}</span>
+                                <span>{lastFlushResult.pathsFlushed} routes</span>
+                                <span>{lastFlushResult.tagsFlushed} tags</span>
+                                <span>{lastFlushResult.durationMs}ms</span>
+                            </div>
+                        </div>
+                    )}
+
+                    <Button
+                        onClick={handleFlushAll}
+                        disabled={isFlushing}
+                        className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-[11px] gap-3 shadow-2xl shadow-primary/25 bg-primary hover:bg-primary/90 transition-all"
+                    >
+                        {isFlushing ? (
+                            <><Loader2 size={18} className="animate-spin" /> Flushing System...</>
+                        ) : (
+                            <><Zap size={18} /> Flush & Sync All Changes</>
+                        )}
+                    </Button>
+                    <p className="text-center text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
+                        Safe to run at any time — no data is deleted. Only page caches are purged.
+                    </p>
                 </CardContent>
             </Card>
         </div>

@@ -47,6 +47,7 @@ type Ride = {
     duration?: number;
     status: string;
     createdAt: any;
+    tip?: number;
     paymentMethod: 'wallet' | 'cash' | 'card';
     paymentStatus: 'pending' | 'paid';
     tip?: number;

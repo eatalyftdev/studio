@@ -8,6 +8,7 @@ type MenuItem = {
   price: number;
   imageUrl?: string;
   vendorId?: string;
+  imageUrl?: string;
 };
 
 type CartItem = MenuItem & { quantity: number };
