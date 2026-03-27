@@ -105,11 +105,7 @@ export default function UnifiedChatPage() {
   const chatRef = useMemoFirebase(() => (firestore && isValidId) ? doc(firestore, 'chats', rawChatId) : null, [firestore, rawChatId, isValidId]);
   const { data: chat, isLoading: isChatLoading, error: chatError } = useDoc<ChatSession>(chatRef);
 
-<<<<<<< HEAD
-  // Derived after chat is declared so handlers can reference it
-=======
   // Derived after chat is loaded
->>>>>>> 190ff96 (Add a system to flush all website content and sync with admin)
   const otherParticipantId = chat?.participants?.find(id => id !== user?.uid);
 
   const messagesQuery = useMemoFirebase(() => {
