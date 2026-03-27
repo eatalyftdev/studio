@@ -11,8 +11,8 @@ import { Timestamp, FieldValue, Transaction, QueryDocumentSnapshot, QuerySnapsho
 import { getAuth, getDb } from '@/ai/firebase';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
-const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
-const SUPER_ADMIN_EMAIL = 'admin@eatalyft.cm';
+const ADMIN_UID = process.env.ADMIN_UID || '';
+const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL || '';
 
 interface DispatchData { email: string; password: string; name?: string; }
 interface AccountantData { email: string; password: string; name: string; }

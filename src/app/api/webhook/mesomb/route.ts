@@ -147,7 +147,7 @@ async function processWebhook(rawBody: string) {
           const adminCommission = Math.round(prData.discountAmount * 0.35);
           const influencerYield = prData.discountAmount - adminCommission;
 
-          const ADMIN_UID = process.env.ADMIN_UID || "pIjFp8ajD0ZLIE4rCqucJQFMQwZ2";
+          const ADMIN_UID = process.env.ADMIN_UID || '';
 
           // Influencer wallet
           tx.set(

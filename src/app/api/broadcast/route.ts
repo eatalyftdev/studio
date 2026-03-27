@@ -85,7 +85,7 @@ async function sendFCMBatch(
 
 async function emitWebSocket(event: string, payload: any, room?: string | null): Promise<boolean> {
   const wsUrl = process.env.NEXT_PUBLIC_WS_URL || process.env.WS_INTERNAL_URL || 'http://localhost:3001';
-  const secret = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+  const secret = process.env.WEBSOCKET_SECRET || '';
   try {
     const res = await fetch(`${wsUrl}/internal/emit`, {
       method: 'POST',

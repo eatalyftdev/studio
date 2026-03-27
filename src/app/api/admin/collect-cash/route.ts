@@ -10,7 +10,7 @@ import { getDb } from '@/ai/firebase';
 
 export const dynamic = 'force-dynamic';
 
-const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+const ADMIN_UID = process.env.ADMIN_UID || '';
 
 export async function POST(request: NextRequest) {
   try {

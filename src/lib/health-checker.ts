@@ -97,9 +97,9 @@ function aggregateOverallStatus(results: Record<string, ServiceResult>): 'health
 export async function runFullHealthCheck(): Promise<HealthReport> {
   const [website, firebase, payments, ridesApi, foodApi, parcelApi, mapsApi, wallet, bus] =
     await Promise.all([
-      pingUrl(process.env.WEBSITE_URL || 'https://eatalyft.cm', 'website'),
+      pingUrl(process.env.WEBSITE_URL || '', 'website'),
       checkFirebase(),
-      pingUrl(process.env.PAYMENT_API_URL || 'https://mesomb.eatalyft.cm/health', 'payment_api'),
+      pingUrl(process.env.PAYMENT_API_URL || '', 'payment_api'),
       pingUrl(`${RIDE_API_URL}/health`, 'rides_api'),
       pingUrl(`${FOOD_API_URL}/health`, 'food_api'),
       pingUrl(`${PARCEL_API_URL}/health`, 'parcel_api'),
@@ -133,11 +133,11 @@ export async function runFullHealthCheck(): Promise<HealthReport> {
 }
 
 export async function checkPayments(): Promise<ServiceResult> {
-  return pingUrl(process.env.PAYMENT_API_URL || 'https://mesomb.eatalyft.cm/health', 'payment_api');
+  return pingUrl(process.env.PAYMENT_API_URL || '', 'payment_api');
 }
 
 export async function checkDispatch(): Promise<ServiceResult> {
-  return pingUrl(process.env.DISPATCH_API_URL || 'https://dispatch.eatalyft.cm/health', 'dispatch_api');
+  return pingUrl(process.env.DISPATCH_API_URL || '', 'dispatch_api');
 }
 
 export async function checkDatabase(): Promise<ServiceResult> {

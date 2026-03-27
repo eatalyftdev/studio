@@ -1,24 +1,19 @@
 /**
  * EataLyft External API Configuration
  * Central registry for all Railway microservice URLs.
- * All service verticals route through these endpoints.
+ * Configure these in your .env.local or Vercel/Replit environment variables.
  */
 
-export const RIDE_API_URL =
-  process.env.RIDE_API_URL || 'https://rides-production.up.railway.app';
-
-export const PARCEL_API_URL =
-  process.env.PARCEL_API_URL || 'https://parcel-service-production-af09.up.railway.app';
-
-export const FOOD_API_URL =
-  process.env.FOOD_API_URL || 'https://eatalyft-food-service-production.up.railway.app';
+export const RIDE_API_URL   = process.env.RIDE_API_URL   || '';
+export const PARCEL_API_URL = process.env.PARCEL_API_URL || '';
+export const FOOD_API_URL   = process.env.FOOD_API_URL   || '';
 
 export const API_TIMEOUT_MS = 12000;
 
 /**
  * Proxy a request to a Railway microservice.
  * Passes through the Authorization header and body.
- * Returns null if the upstream is unavailable (caller should fallback).
+ * Returns null if the upstream is unavailable or unconfigured (caller should fallback).
  */
 export async function proxyToService(
   url: string,
@@ -26,6 +21,10 @@ export async function proxyToService(
   authHeader: string | null,
   body?: object
 ): Promise<Response | null> {
+  if (!url) {
+    console.warn('[API Proxy] Service URL not configured — set the relevant env var.');
+    return null;
+  }
   try {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',

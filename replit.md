@@ -1,7 +1,21 @@
-# EataLyft Technoloigies – Next.js Super App 
+# EataLyft Technologies – Next.js Super App
 
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
+
+## Environment Variables
+All configuration is loaded from environment variables — nothing sensitive is hardcoded. See `.env.example` for the full reference of required variables.
+
+Key variable groups:
+- `NEXT_PUBLIC_FIREBASE_*` — Firebase client SDK config (public, set in Replit env vars)
+- `FB_PROJECT_ID / FB_CLIENT_EMAIL / FB_PRIVATE_KEY` — Firebase Admin SDK (secrets)
+- `GEMINI_API_KEY` — Google AI / Genkit (secret)
+- `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` — Google Maps (public)
+- `ADMIN_UID / SUPER_ADMIN_EMAIL` — Platform admin identity (env vars)
+- `WEBSOCKET_SECRET` — WebSocket engine auth (env var)
+- `RIDE_API_URL / PARCEL_API_URL / FOOD_API_URL` — Railway microservice URLs (env vars)
+- `AWS_*` — S3 file storage (secrets)
+- `TWILIO_*` — WhatsApp notifications (secrets)
 
 ## Tech Stack
 - **Framework**: Next.js 15 (App Router)

@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 async function emitToAllClients(event: string, data: object) {
   const wsUrl = process.env.WEBSOCKET_URL || process.env.NEXT_PUBLIC_WS_URL;
   if (!wsUrl) return;
-  const secret = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+  const secret = process.env.WEBSOCKET_SECRET || '';
   try {
     await fetch(`${wsUrl}/internal/emit`, {
       method: 'POST',
