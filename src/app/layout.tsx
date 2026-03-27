@@ -52,7 +52,9 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = seoData.title || 'EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon';
   const description = seoData.description || 'Book affordable rides, order food & send packages across Bamenda and Cameroon. EataLyft — your all-in-one transport and delivery super app.';
   const keywords = seoData.keywords || 'ride-hailing Cameroon, food delivery Bamenda, parcel delivery Cameroon, EataLyft, taxi Bamenda, moto taxi Cameroon, livraison nourriture Cameroun, bus ticket Cameroon, handyman Bamenda, nanny service Cameroon';
-  const ogImage = seoData.ogImage || '/favicon.png';
+  // If Firestore provides a custom OG image, use it; otherwise let the
+  // file-based opengraph-image.tsx (1200×630 branded image) take over.
+  const ogImage: string | undefined = seoData.ogImage || undefined;
   const favicon = seoData.faviconUrl || '/favicon.ico';
 
   return {
@@ -91,13 +93,15 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: 'EataLyft',
       title,
       description,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: 'EataLyft – Cameroon Super App' }],
+      images: ogImage
+        ? [{ url: ogImage, width: 1200, height: 630, alt: 'EataLyft – Cameroon Super App' }]
+        : undefined,
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [ogImage],
+      images: ogImage ? [ogImage] : undefined,
       creator: seoData.twitterHandle || '@eatalyft',
     },
     manifest: '/manifest.json',

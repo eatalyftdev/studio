@@ -120,14 +120,17 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      // Force HTTPS in production (when behind a TLS-terminating proxy like Vercel/Cloudflare)
       {
         source: '/:path*',
-        has: [
-          {
-            type: 'host',
-            value: 'www.eatalyft.cm',
-          },
-        ],
+        has: [{ type: 'header', key: 'x-forwarded-proto', value: 'http' }],
+        destination: 'https://eatalyft.cm/:path*',
+        permanent: true,
+      },
+      // Redirect www → apex domain
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.eatalyft.cm' }],
         destination: 'https://eatalyft.cm/:path*',
         permanent: true,
       },
