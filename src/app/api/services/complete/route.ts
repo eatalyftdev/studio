@@ -5,7 +5,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
-const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+const ADMIN_UID = process.env.ADMIN_UID || '';
 
 /**
  * Universal Mission Finalization — Cross-Vertical Settlement Authority.

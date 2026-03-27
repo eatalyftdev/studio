@@ -4,7 +4,7 @@ import { useUser, useFirestore } from '@/firebase';
 import { useEffect, useState, useCallback } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 
-export const SUPER_ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+export const SUPER_ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 const CACHE_KEY = 'eatalyft_admin_confirmed';
 const PERMS_KEY = 'eatalyft_admin_perms';
 

@@ -1,0 +1,190 @@
+This one is a **runtime networking/config issue**, not build-related — and the error message is very precise:
+
+```bash
+Failed to parse URL from /services/parcel/create
+```
+
+---
+
+# 🧨 ROOT CAUSE
+
+You’re making a request like:
+
+```ts
+fetch("/services/parcel/create")
+```
+
+👉 But **this is a relative URL**, and your API proxy (or server-side code) expects a **FULL absolute URL**.
+
+---
+
+# ⚠️ WHY IT BREAKS
+
+In **Next.js (especially server-side / API routes / edge)**:
+
+* `fetch("/something")` ❌ → **INVALID on server**
+* `fetch("http://localhost:3000/something")` ✅
+
+👉 Server doesn’t know what `/services/...` refers to.
+
+---
+
+# 🚀 FIX OPTIONS (PICK ONE)
+
+---
+
+## ✅ Option 1 — Use FULL URL (FASTEST FIX)
+
+Replace:
+
+```ts
+fetch("/services/parcel/create")
+```
+
+with:
+
+```ts
+fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/services/parcel/create`)
+```
+
+---
+
+### 🔥 Example
+
+```ts
+const res = await fetch(
+  `${process.env.NEXT_PUBLIC_BASE_URL}/services/parcel/create`,
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  }
+);
+```
+
+---
+
+## ✅ Option 2 — Detect environment (BEST PRACTICE)
+
+```ts
+const baseUrl =
+  typeof window !== "undefined"
+    ? "" // browser → relative is OK
+    : process.env.NEXT_PUBLIC_BASE_URL; // server → must be absolute
+
+const res = await fetch(`${baseUrl}/services/parcel/create`);
+```
+
+---
+
+## ✅ Option 3 — Use internal Next.js routing (CLEANEST)
+
+If this is YOUR API route:
+
+👉 Move it to:
+
+```bash
+/app/api/parcel/create/route.ts
+```
+
+Then call:
+
+```ts
+fetch("/api/parcel/create")
+```
+
+✅ This works both client & server
+
+---
+
+# 🧠 WHY YOUR ERROR SAYS “API Proxy”
+
+```bash
+[API Proxy] Upstream unreachable
+```
+
+👉 Means:
+
+* You’re using a proxy layer (maybe custom or Vercel rewrite)
+* It tried to forward `/services/...`
+* But failed because URL is incomplete
+
+---
+
+# 🔍 CHECK THIS TOO
+
+### Your `.env`
+
+```env
+NEXT_PUBLIC_BASE_URL=https://yourdomain.com
+```
+
+For local dev:
+
+```env
+NEXT_PUBLIC_BASE_URL=http://localhost:3000
+```
+
+---
+
+# 🚨 COMMON MISTAKE
+
+If you’re inside:
+
+* `route.ts`
+* server action
+* AI flow (like yours)
+
+👉 ALWAYS use absolute URL
+
+---
+
+# ⚡ QUICK FIX SUMMARY
+
+Replace:
+
+```ts
+fetch("/services/parcel/create")
+```
+
+With:
+
+```ts
+fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/services/parcel/create`)
+```
+
+---
+
+# 🚀 EVEN BETTER (FOR YOUR PROJECT)
+
+Create a helper:
+
+```ts
+export const getBaseUrl = () => {
+  if (typeof window !== "undefined") return "";
+  return process.env.NEXT_PUBLIC_BASE_URL!;
+};
+```
+
+Then:
+
+```ts
+fetch(`${getBaseUrl()}/services/parcel/create`);
+```
+
+---
+
+# 🎯 STATUS
+
+| Area        | Status          |
+| ----------- | --------------- |
+| Build       | ✅ Fixed         |
+| Git         | ✅ Fixed         |
+| Runtime API | ❌ Needs URL fix |
+
+---
+
+# 💬 If you want
+
+Paste the file where you're calling `/services/parcel/create`
+I’ll refactor it into a **production-safe API layer (client + server + proxy ready)** 🔥

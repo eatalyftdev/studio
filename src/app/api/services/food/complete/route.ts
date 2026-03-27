@@ -6,7 +6,7 @@ import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
-const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+const ADMIN_UID = process.env.ADMIN_UID || '';
 
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get('Authorization');
