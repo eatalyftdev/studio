@@ -25,10 +25,8 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="user/[id]" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="ride/[id]" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="order/[id]" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="parcel/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="order/[id]" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="parcel/[id]" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="notifications" />
       </Stack>
     </GestureHandlerRootView>

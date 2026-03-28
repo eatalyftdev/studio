@@ -28,7 +28,7 @@ export default function AgentLoginScreen() {
       const role = userDoc.data()?.role;
       if (role !== 'agent') {
         await auth.signOut();
-        Alert.alert('Access Denied', 'This portal is for authorized agents only.');
+        Alert.alert('Access Denied', 'This app is for authorized courier agents only.');
         return;
       }
       router.replace('/(tabs)');
@@ -50,17 +50,17 @@ export default function AgentLoginScreen() {
         </TouchableOpacity>
 
         <View style={styles.header}>
-          <Text style={styles.icon}>🧑‍💼</Text>
-          <Text style={styles.title}>Agent Sign In</Text>
-          <Text style={styles.subtitle}>Access restricted to authorized agents</Text>
+          <Text style={styles.icon}>🛺</Text>
+          <Text style={styles.title}>Courier Sign In</Text>
+          <Text style={styles.subtitle}>Sign in to start accepting deliveries</Text>
         </View>
 
         <View style={styles.form}>
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Agent Email</Text>
+            <Text style={styles.label}>Email Address</Text>
             <TextInput
               style={styles.input}
-              placeholder="agent@eatalyft.cm"
+              placeholder="you@eatalyft.cm"
               placeholderTextColor={Colors.textMuted}
               value={email}
               onChangeText={setEmail}
@@ -95,13 +95,9 @@ export default function AgentLoginScreen() {
           >
             {loading
               ? <ActivityIndicator color={Colors.white} />
-              : <Text style={styles.loginBtnText}>Sign In to Agent Portal</Text>
+              : <Text style={styles.loginBtnText}>Sign In</Text>
             }
           </TouchableOpacity>
-
-          <View style={styles.secureNote}>
-            <Text style={styles.secureText}>🔒 Secure encrypted connection</Text>
-          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -140,6 +136,4 @@ const styles = StyleSheet.create({
   },
   loginBtnDisabled: { opacity: 0.7 },
   loginBtnText: { ...Fonts.bold, color: Colors.white, fontSize: 16 },
-  secureNote: { alignItems: 'center', marginTop: 4 },
-  secureText: { ...Fonts.regular, fontSize: 12, color: Colors.textMuted },
 });
