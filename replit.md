@@ -304,15 +304,16 @@ Core module: `src/lib/health-checker.ts`
 
 ## Mobile Apps (`mobile/`)
 
-Three production-ready Expo/React Native apps built for the Cameroonian market.
+Four production-ready Expo/React Native apps built for the Cameroonian market.
 
 ### Apps
 - **Customer** (`mobile/customer/`) — Rides, Food, Parcels, Wallet, Notifications
 - **Driver** (`mobile/driver/`) — Dashboard with ride requests, Trip History, Earnings, KYC registration
 - **Vendor** (`mobile/vendor/`) — Orders, Menu CRUD, Analytics, Store management
+- **Agent** (`mobile/agent/`) — User management, live operations monitor, approval queue, dispute resolution
 
 ### Shared Layer (`mobile/shared/`)
-All three apps import from this shared layer:
+All four apps import from this shared layer:
 - `api.ts` — All API calls to the Next.js backend
 - `firebase.ts` — Firebase Auth + Firestore + RTDB
 - `socket.ts` — Socket.IO client
@@ -327,6 +328,7 @@ Each app enforces role-based access:
 - Customer app → requires `role: 'user'`
 - Driver app → requires `role: 'driver'`
 - Vendor app → requires `role: 'vendor'`
+- Agent app → requires `role: 'agent'` (auto-signs-out any other role)
 
 ### Tech Stack (Mobile)
 - **Framework**: Expo SDK + Expo Router (file-based routing)
