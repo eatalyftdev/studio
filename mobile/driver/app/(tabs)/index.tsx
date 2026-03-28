@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Switch, Alert, Modal, Dimensions } from 'react-native';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Switch, Alert, Modal, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../../shared/firebase';
@@ -7,24 +7,80 @@ import { useAuthStore, useDriverStore } from '../../../shared/store';
 import { useSocket, useLocationTracking } from '../../../shared/hooks';
 import { rideApi } from '../../../shared/api';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency, getStatusLabel } from '../../../shared/utils';
+import { formatCurrency } from '../../../shared/utils';
 import { Ride } from '../../../shared/types';
 import { useRouter } from 'expo-router';
 
-const { height } = Dimensions.get('window');
+const REQUEST_TIMEOUT_SEC = 30;
 
 export default function DriverDashboard() {
   const { user } = useAuthStore();
   const { isOnline, setOnline, activeRideRequest, setRideRequest, currentLocation } = useDriverStore();
   const router = useRouter();
+
   const [todayEarnings, setTodayEarnings] = useState(0);
   const [todayTrips, setTodayTrips] = useState(0);
   const [rideRequestModal, setRideRequestModal] = useState(false);
   const [accepting, setAccepting] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
+  const [countdown, setCountdown] = useState(REQUEST_TIMEOUT_SEC);
 
-  const { on } = useSocket(user?.uid || null, 'driver');
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  const { emit, on } = useSocket(user?.uid || null, 'driver');
   const { startTracking, stopTracking } = useLocationTracking(user?.uid || null, 'driver');
+
+  const startPulse = useCallback(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.04, duration: 500, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+      ])
+    ).start();
+  }, [pulseAnim]);
+
+  const stopPulse = useCallback(() => {
+    pulseAnim.stopAnimation();
+    pulseAnim.setValue(1);
+  }, [pulseAnim]);
+
+  const dismissRideRequest = useCallback((reason: 'declined' | 'timeout') => {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    countdownRef.current = null;
+    stopPulse();
+
+    if (activeRideRequest) {
+      emit('job:rejected', {
+        jobId: activeRideRequest.id,
+        type: 'ride',
+        driverId: user?.uid,
+        reason,
+      });
+    }
+
+    setRideRequest(null);
+    setRideRequestModal(false);
+    setCountdown(REQUEST_TIMEOUT_SEC);
+  }, [activeRideRequest, emit, user?.uid, stopPulse]);
+
+  useEffect(() => {
+    if (rideRequestModal) {
+      setCountdown(REQUEST_TIMEOUT_SEC);
+      startPulse();
+      countdownRef.current = setInterval(() => {
+        setCountdown(prev => {
+          if (prev <= 1) {
+            dismissRideRequest('timeout');
+            return REQUEST_TIMEOUT_SEC;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (countdownRef.current) clearInterval(countdownRef.current);
+    };
+  }, [rideRequestModal]);
 
   const toggleOnline = useCallback(async (value: boolean) => {
     if (!user?.uid) return;
@@ -35,27 +91,39 @@ export default function DriverDashboard() {
     });
     if (value) {
       startTracking();
+      emit('agent_online', { agentId: user.uid });
     } else {
       stopTracking();
+      emit('agent_offline', { agentId: user.uid });
     }
-  }, [user?.uid, setOnline, startTracking, stopTracking]);
+  }, [user?.uid, setOnline, startTracking, stopTracking, emit]);
 
   useEffect(() => {
     const unsub = on('ride_request', (ride: Ride) => {
-      if (isOnline) {
+      if (isOnline && !rideRequestModal) {
         setRideRequest(ride);
         setRideRequestModal(true);
       }
     });
     return unsub;
-  }, [on, isOnline, setRideRequest]);
+  }, [on, isOnline, rideRequestModal, setRideRequest]);
 
   const handleAccept = async () => {
     if (!activeRideRequest) return;
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    countdownRef.current = null;
+    stopPulse();
     setAccepting(true);
     try {
       await rideApi.accept(activeRideRequest.id);
+      emit('job:accepted', {
+        jobId: activeRideRequest.id,
+        type: 'ride',
+        driverId: user?.uid,
+        userId: activeRideRequest.userId,
+      });
       setRideRequestModal(false);
+      setCountdown(REQUEST_TIMEOUT_SEC);
       router.push(`/ride/${activeRideRequest.id}`);
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Could not accept ride.');
@@ -65,10 +133,11 @@ export default function DriverDashboard() {
   };
 
   const handleReject = () => {
-    setRideRequest(null);
-    setRideRequestModal(false);
-    setRejecting(false);
+    dismissRideRequest('declined');
   };
+
+  const countdownPct = countdown / REQUEST_TIMEOUT_SEC;
+  const countdownColor = countdown > 10 ? Colors.success : countdown > 5 ? Colors.warning : Colors.error;
 
   return (
     <View style={styles.container}>
@@ -96,9 +165,11 @@ export default function DriverDashboard() {
         <Text style={styles.mapIcon}>🗺️</Text>
         <Text style={styles.mapText}>Live Map</Text>
         {currentLocation && (
-          <Text style={styles.coordsText}>
-            {currentLocation.lat.toFixed(4)}, {currentLocation.lng.toFixed(4)}
-          </Text>
+          <View style={styles.coordsBadge}>
+            <Text style={styles.coordsText}>
+              📍 {currentLocation.lat.toFixed(4)}, {currentLocation.lng.toFixed(4)}
+            </Text>
+          </View>
         )}
         {!isOnline && (
           <View style={styles.offlineOverlay}>
@@ -126,17 +197,27 @@ export default function DriverDashboard() {
         <View style={styles.statusInfo}>
           <Text style={styles.statusTitle}>{isOnline ? 'You are online' : 'You are offline'}</Text>
           <Text style={styles.statusSubtitle}>
-            {isOnline ? 'Waiting for ride requests...' : 'Toggle the switch to start receiving rides'}
+            {isOnline
+              ? 'Waiting for ride requests within your area...'
+              : 'Toggle the switch to start receiving rides'
+            }
           </Text>
         </View>
       </View>
 
       <Modal visible={rideRequestModal} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
-          <View style={styles.rideRequestSheet}>
+          <Animated.View style={[styles.rideRequestSheet, { transform: [{ scale: pulseAnim }] }]}>
             <View style={styles.rideRequestHeader}>
               <Text style={styles.newRideTitle}>🔔 New Ride Request!</Text>
-              <Text style={styles.timerText}>Expires in 20s</Text>
+              <View style={styles.countdownWrap}>
+                <View style={[styles.countdownBarBg]}>
+                  <View style={[styles.countdownBarFill, { width: `${countdownPct * 100}%` as any, backgroundColor: countdownColor }]} />
+                </View>
+                <Text style={[styles.timerText, { color: countdownColor }]}>
+                  Auto-decline in {countdown}s
+                </Text>
+              </View>
             </View>
 
             {activeRideRequest && (
@@ -152,6 +233,12 @@ export default function DriverDashboard() {
                     <Text style={styles.rideAddress} numberOfLines={1}>{activeRideRequest.dropoffAddress}</Text>
                   </View>
                 </View>
+
+                {activeRideRequest._distanceKm !== undefined && (
+                  <View style={styles.distanceBadge}>
+                    <Text style={styles.distanceText}>📍 {activeRideRequest._distanceKm} km from you</Text>
+                  </View>
+                )}
 
                 <View style={styles.rideDetails}>
                   <View style={styles.rideDetailItem}>
@@ -188,7 +275,7 @@ export default function DriverDashboard() {
                 </View>
               </>
             )}
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </View>
@@ -209,7 +296,12 @@ const styles = StyleSheet.create({
   },
   mapIcon: { fontSize: 56 },
   mapText: { ...Fonts.semibold, fontSize: 16, color: Colors.textSecondary },
-  coordsText: { ...Fonts.regular, fontSize: 11, color: Colors.textMuted, marginTop: 4 },
+  coordsBadge: {
+    position: 'absolute', bottom: 16, left: 16, right: 16,
+    backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: BorderRadius.md, padding: 8,
+    alignItems: 'center',
+  },
+  coordsText: { ...Fonts.regular, fontSize: 11, color: Colors.textSecondary },
   offlineOverlay: {
     position: 'absolute', bottom: 20, left: 20, right: 20,
     backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: BorderRadius.lg, padding: Spacing.md,
@@ -234,14 +326,19 @@ const styles = StyleSheet.create({
   statusInfo: { flex: 1, gap: 2 },
   statusTitle: { ...Fonts.bold, fontSize: 14, color: Colors.white },
   statusSubtitle: { ...Fonts.regular, fontSize: 12, color: Colors.textSecondary },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
   rideRequestSheet: {
-    backgroundColor: Colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    backgroundColor: Colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28,
     padding: Spacing.lg, gap: Spacing.md, paddingBottom: 40,
   },
-  rideRequestHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  newRideTitle: { ...Fonts.extrabold, fontSize: 20, color: Colors.white },
-  timerText: { ...Fonts.semibold, fontSize: 13, color: Colors.warning },
+  rideRequestHeader: { gap: 10 },
+  newRideTitle: { ...Fonts.extrabold, fontSize: 20, color: Colors.white, textAlign: 'center' },
+  countdownWrap: { gap: 4 },
+  countdownBarBg: {
+    height: 4, backgroundColor: Colors.border, borderRadius: 2, overflow: 'hidden',
+  },
+  countdownBarFill: { height: '100%', borderRadius: 2 },
+  timerText: { ...Fonts.semibold, fontSize: 12, textAlign: 'center' },
   rideLocations: {
     backgroundColor: Colors.background, borderRadius: BorderRadius.md, padding: Spacing.md, gap: 4,
   },
@@ -250,6 +347,11 @@ const styles = StyleSheet.create({
   dotRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.primary },
   rideLocationDivider: { height: 1, backgroundColor: Colors.border, marginLeft: 18 },
   rideAddress: { ...Fonts.medium, fontSize: 13, color: Colors.white, flex: 1 },
+  distanceBadge: {
+    backgroundColor: Colors.primary + '20', borderRadius: BorderRadius.md,
+    paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start',
+  },
+  distanceText: { ...Fonts.semibold, fontSize: 12, color: Colors.primary },
   rideDetails: { flexDirection: 'row', justifyContent: 'space-between' },
   rideDetailItem: { alignItems: 'center', gap: 4 },
   rideDetailLabel: { ...Fonts.regular, fontSize: 11, color: Colors.textMuted },

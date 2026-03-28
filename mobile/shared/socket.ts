@@ -45,7 +45,14 @@ export function emitLocationUpdate(
   rideId?: string
 ) {
   if (!socket?.connected) return;
-  socket.emit('locationUpdate', { userId, role, coords, rideId });
+  // Emit new v2 event name; server also handles legacy 'locationUpdate'
+  socket.emit('location:update', {
+    userId,
+    role,
+    lat: coords.lat,
+    lng: coords.lng,
+    rideId,
+  });
 }
 
 export { socket };
