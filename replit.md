@@ -299,3 +299,41 @@ Core module: `src/lib/health-checker.ts`
 - Added utility classes: `.page-container`, `.text-fluid-*`, `.grid-auto-fit-*`, `.safe-top`, `.safe-bottom`
 - All images/videos/iframes capped at `max-width: 100%`
 - Touch targets enforced at `min-height: 44px` on small screens  
+
+---
+
+## Mobile Apps (`mobile/`)
+
+Three production-ready Expo/React Native apps built for the Cameroonian market.
+
+### Apps
+- **Customer** (`mobile/customer/`) — Rides, Food, Parcels, Wallet, Notifications
+- **Driver** (`mobile/driver/`) — Dashboard with ride requests, Trip History, Earnings, KYC registration
+- **Vendor** (`mobile/vendor/`) — Orders, Menu CRUD, Analytics, Store management
+
+### Shared Layer (`mobile/shared/`)
+All three apps import from this shared layer:
+- `api.ts` — All API calls to the Next.js backend
+- `firebase.ts` — Firebase Auth + Firestore + RTDB
+- `socket.ts` — Socket.IO client
+- `store.ts` — Zustand stores (Auth, Ride, Cart, Order, Wallet, Notifications, Driver)
+- `hooks.ts` — `useAuthListener`, `useRealtimeDoc`, `useRealtimeCollection`, `useSocket`, `useLocation`, `useLocationTracking`, `useNotifications`, `registerFcmToken`
+- `theme.ts` — Colors (primary: #DC2626), Fonts, Spacing, BorderRadius
+- `types.ts` — Full TypeScript types for all entities
+- `utils.ts` — `formatCurrency`, `formatDate`, `estimateFare`, `getStatusColor`, `getInitials`, `timeAgo`
+
+### Auth Guard Pattern
+Each app enforces role-based access:
+- Customer app → requires `role: 'user'`
+- Driver app → requires `role: 'driver'`
+- Vendor app → requires `role: 'vendor'`
+
+### Tech Stack (Mobile)
+- **Framework**: Expo SDK + Expo Router (file-based routing)
+- **State**: Zustand
+- **Backend**: Firebase (same project as web) + Socket.IO (port 3001)
+- **Styling**: StyleSheet with theme tokens
+- **Push**: Firebase Cloud Messaging (FCM)
+- **Maps**: Google Maps API (Customer + Driver)
+
+See `mobile/README.md` for full API reference and setup instructions.
