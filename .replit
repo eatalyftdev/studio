@@ -88,3 +88,4 @@ WS_INTERNAL_URL = "http://localhost:3001"
 NEXT_PUBLIC_RIDE_API = "https://rides-production.up.railway.app"
 NEXT_PUBLIC_FOOD_API = "https://eatalyft-food-service-production.up.railway.app"
 NEXT_PUBLIC_PARCEL_API = "https://parcel-service-production-af09.up.railway.app"
+
