@@ -4,6 +4,22 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { haversineDistance } from '@/lib/utils';
 import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 
+const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
+const WS_SECRET = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+
+async function broadcastToNearbyAgents(event: string, data: any, lat: number, lng: number, radiusKm: number) {
+  try {
+    await fetch(`${WS_URL}/internal/emit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-ws-secret': WS_SECRET },
+      body: JSON.stringify({ event, data, targetLat: lat, targetLng: lng, radiusKm, roles: ['agent'] }),
+      signal: AbortSignal.timeout(3000),
+    });
+  } catch (e) {
+    console.warn('[WS] Agent proximity broadcast failed (non-fatal):', (e as Error).message);
+  }
+}
+
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
@@ -127,6 +143,24 @@ export async function POST(request: NextRequest) {
       }
     } catch (assignError) {
       console.warn("[Parcel/Create] Auto-assign skipped:", assignError);
+    }
+
+    // Read proximity radius from settings (default 20km for agents)
+    let agentRadiusKm = 20;
+    try {
+      const proximitySnap = await db.collection('system/settings/proximity').doc('config').get();
+      agentRadiusKm = proximitySnap.data()?.agentRadiusKm || 20;
+    } catch { /* use default */ }
+
+    // Broadcast parcel to all nearby agents within radius via WebSocket
+    if (pickupCoords?.lat && pickupCoords?.lng) {
+      await broadcastToNearbyAgents(
+        'parcel_assigned',
+        { ...parcelData, trackingId },
+        pickupCoords.lat,
+        pickupCoords.lng,
+        agentRadiusKm
+      );
     }
 
     return NextResponse.json({ success: true, id: parcelRef.id, trackingId, status: 'requested' });

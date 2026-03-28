@@ -5,6 +5,29 @@ import { haversineDistance } from '@/lib/utils';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 
+const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
+const WS_SECRET = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+
+async function broadcastJobToNearby(
+  event: string,
+  data: any,
+  lat: number,
+  lng: number,
+  radiusKm: number,
+  roles = ['driver']
+) {
+  try {
+    await fetch(`${WS_URL}/internal/emit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-ws-secret': WS_SECRET },
+      body: JSON.stringify({ event, data, targetLat: lat, targetLng: lng, radiusKm, roles }),
+      signal: AbortSignal.timeout(3000),
+    });
+  } catch (e) {
+    console.warn('[WS] Proximity broadcast failed (non-fatal):', (e as Error).message);
+  }
+}
+
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
@@ -118,6 +141,23 @@ export async function POST(request: NextRequest) {
         data: { type: 'new_ride_request', rideId: rideRef.id, requestId: requestRef.id },
       }).catch(e => console.warn('[FCM] Dispatch failed:', e.message));
     }
+
+    // Read proximity radius from settings (default 20km for drivers)
+    let driverRadiusKm = 20;
+    try {
+      const proximitySnap = await db.collection('system/settings/proximity').doc('config').get();
+      driverRadiusKm = proximitySnap.data()?.driverRadiusKm || 20;
+    } catch { /* use default */ }
+
+    // Broadcast ride request to all online drivers within radius via WebSocket
+    await broadcastJobToNearby(
+      'ride_request',
+      { ...rideData, requestId: requestRef.id },
+      pickupCoords.latitude,
+      pickupCoords.longitude,
+      driverRadiusKm,
+      ['driver']
+    );
 
     return NextResponse.json({ success: true, rideId: rideRef.id });
 

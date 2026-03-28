@@ -66,6 +66,7 @@ import {
     UserCog,
     Calculator,
     ServerCrash,
+    Radio,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -167,6 +168,8 @@ const AdminSidebar = () => {
           { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation },
           { href: '/admin/settings/parcels', label: 'Logistics Fare', icon: Weight },
           { href: '/admin/settings/payments', label: 'Payment Gateway', icon: Zap },
+          { href: '/admin/settings/proximity', label: 'Proximity Engine', icon: Radio },
+          { href: '/admin/dispatch/dashboard', label: 'Dispatch Center', icon: MapPin },
           { href: '/admin/settings/loyalty', label: 'Star Rewards', icon: Coins },
           { href: '/admin/settings/seo', label: 'SEO & Metadata', icon: Globe },
           { href: '/admin/settings/third-party', label: 'Third-Party Hub', icon: Boxes },
