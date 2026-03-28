@@ -13,17 +13,18 @@ import { Parcel } from '../../../shared/types';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const STEPS = [
-  { key: 'assigned', label: 'Assigned', icon: '📋' },
-  { key: 'picked_up', label: 'Picked Up', icon: '🛺' },
-  { key: 'delivered', label: 'Delivered', icon: '✅' },
+  { key: 'assigned',   label: 'Assigned',   icon: '📋' },
+  { key: 'picked_up',  label: 'Picked Up',  icon: '🛺' },
+  { key: 'in_transit', label: 'In Transit', icon: '🚀' },
+  { key: 'delivered',  label: 'Delivered',  icon: '✅' },
 ];
 
-const STATUS_ORDER = ['assigned', 'picked_up', 'delivered'];
+const STATUS_ORDER = ['assigned', 'picked_up', 'in_transit', 'delivered'];
 
 export default function CourierParcelDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { setActiveDelivery } = useAgentStore();
+  const { setActiveDelivery, incrementTodayCount, addEarnings } = useAgentStore();
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,32 @@ export default function CourierParcelDetailScreen() {
     );
   };
 
+  const handleMarkInTransit = () => {
+    Alert.alert(
+      '🚀 Mark In Transit',
+      'Confirm you are now en route to the delivery address?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Yes, In Transit',
+          onPress: async () => {
+            setBusy(true);
+            try {
+              await updateDoc(doc(db, 'parcels', id!), {
+                status: 'in_transit',
+                inTransitAt: serverTimestamp(),
+              });
+            } catch (e: any) {
+              Alert.alert('Error', e.message || 'Could not update status.');
+            } finally {
+              setBusy(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleMarkDelivered = () => {
     Alert.alert(
       '✅ Confirm Delivery',
@@ -83,6 +110,8 @@ export default function CourierParcelDetailScreen() {
               });
               setActiveDelivery(null);
               const earning = (parcel?.fee || 0) * 0.75;
+              incrementTodayCount();
+              addEarnings(earning);
               Alert.alert('🎉 Delivery Complete!', `You earned ${formatCurrency(earning)}`, [
                 { text: 'OK', onPress: () => router.replace('/(tabs)') },
               ]);
@@ -116,7 +145,7 @@ export default function CourierParcelDetailScreen() {
     );
   }
 
-  const currentIdx = STATUS_ORDER.indexOf(parcel.status);
+  const currentIdx = STATUS_ORDER.indexOf(parcel.status as string);
   const isDelivered = parcel.status === 'delivered';
   const myEarning = (parcel.fee || 0) * 0.75;
 
@@ -140,14 +169,17 @@ export default function CourierParcelDetailScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View style={styles.stepsRow}>
           {STEPS.map((step, i) => {
-            const done = currentIdx >= i;
+            const done = currentIdx > i;
             const active = parcel.status === step.key;
             return (
               <View key={step.key} style={styles.step}>
                 <View style={[styles.stepDot, done && styles.stepDotDone, active && styles.stepDotActive]}>
-                  {done && !active && <Text style={styles.stepCheck}>✓</Text>}
+                  {done && <Text style={styles.stepCheck}>✓</Text>}
                   {active && <Text style={styles.stepCheck}>•</Text>}
                 </View>
+                {i < STEPS.length - 1 && (
+                  <View style={[styles.stepLine, done && styles.stepLineDone]} />
+                )}
                 <Text style={[styles.stepLabel, (done || active) && styles.stepLabelActive]}>
                   {step.icon} {step.label}
                 </Text>
@@ -223,6 +255,19 @@ export default function CourierParcelDetailScreen() {
 
         {parcel.status === 'picked_up' && (
           <TouchableOpacity
+            style={[styles.actionBtn, styles.transitBtn, busy && styles.btnDisabled]}
+            onPress={handleMarkInTransit}
+            disabled={busy}
+          >
+            {busy
+              ? <ActivityIndicator color={Colors.white} />
+              : <Text style={styles.actionBtnText}>🚀 Mark In Transit</Text>
+            }
+          </TouchableOpacity>
+        )}
+
+        {parcel.status === 'in_transit' && (
+          <TouchableOpacity
             style={[styles.actionBtn, styles.deliverBtn, busy && styles.btnDisabled]}
             onPress={handleMarkDelivered}
             disabled={busy}
@@ -268,16 +313,25 @@ const styles = StyleSheet.create({
   statusText: { ...Fonts.semibold, fontSize: 12 },
   subId: { ...Fonts.regular, fontSize: 12, color: Colors.textMuted },
   scroll: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
-  stepsRow: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: Spacing.md },
-  step: { alignItems: 'center', gap: 6, flex: 1 },
+  stepsRow: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    marginBottom: Spacing.md, paddingHorizontal: 4,
+  },
+  step: { alignItems: 'center', gap: 6, flex: 1, position: 'relative' },
   stepDot: {
     width: 28, height: 28, borderRadius: 14,
     backgroundColor: Colors.border, alignItems: 'center', justifyContent: 'center',
+    zIndex: 1,
   },
   stepDotActive: { backgroundColor: Colors.primary },
   stepDotDone: { backgroundColor: Colors.success },
   stepCheck: { fontSize: 13, color: Colors.white },
-  stepLabel: { ...Fonts.medium, fontSize: 10, color: Colors.textMuted, textAlign: 'center' },
+  stepLine: {
+    position: 'absolute', top: 14, left: '50%', right: '-50%',
+    height: 2, backgroundColor: Colors.border,
+  },
+  stepLineDone: { backgroundColor: Colors.success },
+  stepLabel: { ...Fonts.medium, fontSize: 9, color: Colors.textMuted, textAlign: 'center' },
   stepLabelActive: { color: Colors.white },
   earningCard: {
     borderRadius: BorderRadius.xl, padding: Spacing.lg, alignItems: 'center',
@@ -318,6 +372,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6,
   },
   pickupBtn: { backgroundColor: Colors.warning, shadowColor: Colors.warning },
+  transitBtn: { backgroundColor: Colors.info, shadowColor: Colors.info },
   deliverBtn: { backgroundColor: Colors.success, shadowColor: Colors.success },
   btnDisabled: { opacity: 0.6 },
   actionBtnText: { ...Fonts.bold, color: Colors.white, fontSize: 16 },

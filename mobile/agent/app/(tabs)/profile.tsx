@@ -2,12 +2,14 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'rea
 import { LinearGradient } from 'expo-linear-gradient';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../../shared/firebase';
-import { useAuthStore } from '../../../shared/store';
+import { useAuthStore, useAgentStore } from '../../../shared/store';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { useRouter } from 'expo-router';
+import { formatCurrency } from '../../../shared/utils';
 
 export default function AgentProfileScreen() {
   const { user, logout } = useAuthStore();
+  const { todayCount, todayEarnings } = useAgentStore();
   const router = useRouter();
 
   const handleLogout = () => {
@@ -25,12 +27,10 @@ export default function AgentProfileScreen() {
   };
 
   const menuItems = [
+    { icon: '📦', label: 'Active Deliveries', route: '/(tabs)/deliveries' },
+    { icon: '📋', label: 'Delivery History', route: '/(tabs)/history' },
     { icon: '🔔', label: 'Notifications', route: '/notifications' },
-    { icon: '⚖️', label: 'Dispute Resolution', route: '/(tabs)/operations' },
-    { icon: '📊', label: 'Analytics Overview', route: '/(tabs)/index' },
-    { icon: '🛠️', label: 'Service CMS', route: '/(tabs)/operations' },
-    { icon: '👥', label: 'Manage Users', route: '/(tabs)/users' },
-    { icon: '✅', label: 'Pending Approvals', route: '/(tabs)/approvals' },
+    { icon: '🛺', label: 'Dashboard', route: '/(tabs)/' },
   ];
 
   return (
@@ -43,21 +43,32 @@ export default function AgentProfileScreen() {
             </Text>
           </View>
         </View>
-        <Text style={styles.name}>{user?.displayName || 'Agent'}</Text>
+        <Text style={styles.name}>{user?.displayName || 'Courier'}</Text>
         <Text style={styles.email}>{user?.email}</Text>
         <View style={styles.roleBadge}>
-          <Text style={styles.roleText}>🧑‍💼 AUTHORIZED AGENT</Text>
+          <Text style={styles.roleText}>🛺 COURIER AGENT</Text>
         </View>
       </LinearGradient>
 
       <ScrollView showsVerticalScrollIndicator={false}>
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{todayCount}</Text>
+            <Text style={styles.statLabel}>Today's Deliveries</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{formatCurrency(todayEarnings)}</Text>
+            <Text style={styles.statLabel}>Today's Earnings</Text>
+          </View>
+        </View>
+
         <View style={styles.infoSection}>
           <View style={styles.infoCard}>
             {[
               { label: 'Full Name', value: user?.displayName || 'Not set' },
               { label: 'Email', value: user?.email || 'Not set' },
               { label: 'Phone', value: user?.phoneNumber || 'Not set' },
-              { label: 'Role', value: 'Agent / Admin' },
+              { label: 'Role', value: 'Courier Agent' },
             ].map((item) => (
               <View key={item.label} style={styles.infoRow}>
                 <Text style={styles.infoLabel}>{item.label}</Text>
@@ -87,7 +98,7 @@ export default function AgentProfileScreen() {
           <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.85}>
             <Text style={styles.logoutText}>Sign Out</Text>
           </TouchableOpacity>
-          <Text style={styles.version}>EataLyft Agent Portal v1.0.0</Text>
+          <Text style={styles.version}>EataLyft Courier v1.0.0</Text>
         </View>
 
         <View style={{ height: 100 }} />
@@ -113,6 +124,14 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full, paddingHorizontal: 16, paddingVertical: 6,
   },
   roleText: { ...Fonts.bold, fontSize: 12, color: Colors.primary, letterSpacing: 1 },
+  statsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
+  statCard: {
+    flex: 1, backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
+    padding: Spacing.md, alignItems: 'center', gap: 4,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  statValue: { ...Fonts.extrabold, fontSize: 18, color: Colors.white },
+  statLabel: { ...Fonts.regular, fontSize: 11, color: Colors.textMuted, textAlign: 'center' },
   infoSection: { padding: Spacing.lg },
   infoCard: {
     backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,

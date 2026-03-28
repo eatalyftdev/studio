@@ -18,7 +18,7 @@ type DeliveryItem =
   | { kind: 'parcel'; data: Parcel };
 
 const FOOD_ACTIVE = ['out_for_delivery'];
-const PARCEL_ACTIVE = ['assigned', 'picked_up'];
+const PARCEL_ACTIVE = ['assigned', 'picked_up', 'in_transit'];
 
 export default function DeliveriesScreen() {
   const { user } = useAuthStore();

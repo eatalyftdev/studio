@@ -21,7 +21,7 @@ export default function CourierOrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuthStore();
-  const { setActiveDelivery } = useAgentStore();
+  const { setActiveDelivery, incrementTodayCount, addEarnings } = useAgentStore();
   const [order, setOrder] = useState<FoodOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -53,8 +53,11 @@ export default function CourierOrderDetailScreen() {
                 status: 'delivered',
                 deliveredAt: serverTimestamp(),
               });
+              const earning = (order?.deliveryFee || 0) * 0.75;
               setActiveDelivery(null);
-              Alert.alert('🎉 Delivery Complete!', `You earned ${formatCurrency((order?.deliveryFee || 0) * 0.75)}`, [
+              incrementTodayCount();
+              addEarnings(earning);
+              Alert.alert('🎉 Delivery Complete!', `You earned ${formatCurrency(earning)}`, [
                 { text: 'OK', onPress: () => router.replace('/(tabs)') },
               ]);
             } catch (e: any) {

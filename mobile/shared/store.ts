@@ -187,3 +187,39 @@ export const useDriverStore = create<DriverState>((set) => ({
   setRideRequest: (activeRideRequest) => set({ activeRideRequest }),
   setCurrentLocation: (currentLocation) => set({ currentLocation }),
 }));
+
+// ── Agent Store ───────────────────────────────────────────────────────────────
+type ActiveDelivery =
+  | { type: 'food'; data: FoodOrder }
+  | { type: 'parcel'; data: Parcel }
+  | null;
+
+interface AgentState {
+  isOnline: boolean;
+  activeDelivery: ActiveDelivery;
+  todayCount: number;
+  todayEarnings: number;
+  pendingCount: number;
+  setOnline: (online: boolean) => void;
+  setActiveDelivery: (delivery: ActiveDelivery) => void;
+  setTodayCount: (count: number) => void;
+  setTodayEarnings: (earnings: number) => void;
+  setPendingCount: (count: number) => void;
+  incrementTodayCount: () => void;
+  addEarnings: (amount: number) => void;
+}
+
+export const useAgentStore = create<AgentState>((set, get) => ({
+  isOnline: false,
+  activeDelivery: null,
+  todayCount: 0,
+  todayEarnings: 0,
+  pendingCount: 0,
+  setOnline: (isOnline) => set({ isOnline }),
+  setActiveDelivery: (activeDelivery) => set({ activeDelivery }),
+  setTodayCount: (todayCount) => set({ todayCount }),
+  setTodayEarnings: (todayEarnings) => set({ todayEarnings }),
+  setPendingCount: (pendingCount) => set({ pendingCount }),
+  incrementTodayCount: () => set({ todayCount: get().todayCount + 1 }),
+  addEarnings: (amount) => set({ todayEarnings: get().todayEarnings + amount }),
+}));

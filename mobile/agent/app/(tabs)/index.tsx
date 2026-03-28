@@ -1,20 +1,19 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Switch, Modal, Alert, Dimensions, RefreshControl,
+  Switch, Modal, Alert, Animated, RefreshControl,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { doc, updateDoc, serverTimestamp, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 import { db } from '../../../shared/firebase';
 import { useAuthStore, useAgentStore } from '../../../shared/store';
 import { useSocket, useLocationTracking } from '../../../shared/hooks';
-import { foodApi, parcelApi } from '../../../shared/api';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency, formatDate } from '../../../shared/utils';
 import { FoodOrder, Parcel } from '../../../shared/types';
 import { useRouter } from 'expo-router';
 
-const { height } = Dimensions.get('window');
+const REQUEST_TIMEOUT_SEC = 30;
 
 export default function AgentDashboard() {
   const { user } = useAuthStore();
@@ -25,9 +24,63 @@ export default function AgentDashboard() {
   const [showModal, setShowModal] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [countdown, setCountdown] = useState(REQUEST_TIMEOUT_SEC);
 
-  const { on } = useSocket(user?.uid || null, 'agent');
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  const { emit, on } = useSocket(user?.uid || null, 'agent');
   const { startTracking, stopTracking } = useLocationTracking(user?.uid || null, 'agent');
+
+  const startPulse = useCallback(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.06, duration: 600, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+      ])
+    ).start();
+  }, [pulseAnim]);
+
+  const stopPulse = useCallback(() => {
+    pulseAnim.stopAnimation();
+    pulseAnim.setValue(1);
+  }, [pulseAnim]);
+
+  const dismissRequest = useCallback((reason: 'declined' | 'timeout') => {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    countdownRef.current = null;
+    stopPulse();
+    if (incomingRequest) {
+      emit('delivery_declined', {
+        type: incomingRequest.type,
+        id: incomingRequest.data.id,
+        agentId: user?.uid,
+        reason,
+      });
+    }
+    setIncomingRequest(null);
+    setShowModal(false);
+    setCountdown(REQUEST_TIMEOUT_SEC);
+  }, [incomingRequest, emit, user?.uid, stopPulse]);
+
+  useEffect(() => {
+    if (showModal) {
+      setCountdown(REQUEST_TIMEOUT_SEC);
+      startPulse();
+      countdownRef.current = setInterval(() => {
+        setCountdown(prev => {
+          if (prev <= 1) {
+            dismissRequest('timeout');
+            return REQUEST_TIMEOUT_SEC;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (countdownRef.current) clearInterval(countdownRef.current);
+    };
+  }, [showModal]);
 
   const loadActiveDelivery = useCallback(async () => {
     if (!user?.uid) return;
@@ -43,7 +96,7 @@ export default function AgentDashboard() {
         getDocs(query(
           collection(db, 'parcels'),
           where('agentId', '==', user.uid),
-          where('status', 'in', ['assigned', 'picked_up']),
+          where('status', 'in', ['assigned', 'picked_up', 'in_transit']),
           orderBy('createdAt', 'desc'),
           limit(1)
         )),
@@ -55,17 +108,11 @@ export default function AgentDashboard() {
       } else {
         setActiveDelivery(null);
       }
-      const pendingSnap = await getDocs(query(
-        collection(db, 'food_orders'),
-        where('agentId', '==', user.uid),
-        where('status', 'in', ['out_for_delivery'])
-      ));
-      const pendingParcelSnap = await getDocs(query(
-        collection(db, 'parcels'),
-        where('agentId', '==', user.uid),
-        where('status', 'in', ['assigned', 'picked_up'])
-      ));
-      setPendingCount(pendingSnap.size + pendingParcelSnap.size);
+      const [pendingFoodSnap, pendingParcelSnap] = await Promise.all([
+        getDocs(query(collection(db, 'food_orders'), where('agentId', '==', user.uid), where('status', 'in', ['out_for_delivery']))),
+        getDocs(query(collection(db, 'parcels'), where('agentId', '==', user.uid), where('status', 'in', ['assigned', 'picked_up', 'in_transit']))),
+      ]);
+      setPendingCount(pendingFoodSnap.size + pendingParcelSnap.size);
     } catch (e) {
       console.warn('[Agent] load active delivery error:', e);
     }
@@ -78,21 +125,28 @@ export default function AgentDashboard() {
       isOnline: value,
       lastSeen: serverTimestamp(),
     });
-    if (value) startTracking();
-    else stopTracking();
-  }, [user?.uid]);
+    if (value) {
+      startTracking();
+      emit('agent_online', { agentId: user.uid });
+    } else {
+      stopTracking();
+      emit('agent_offline', { agentId: user.uid });
+    }
+  }, [user?.uid, emit]);
 
   useEffect(() => {
     loadActiveDelivery();
+  }, []);
 
+  useEffect(() => {
     const unsubFood = on('delivery_assigned', (order: FoodOrder) => {
-      if (isOnline && !activeDelivery) {
+      if (isOnline && !activeDelivery && !showModal) {
         setIncomingRequest({ type: 'food', data: order });
         setShowModal(true);
       }
     });
     const unsubParcel = on('parcel_assigned', (parcel: Parcel) => {
-      if (isOnline && !activeDelivery) {
+      if (isOnline && !activeDelivery && !showModal) {
         setIncomingRequest({ type: 'parcel', data: parcel });
         setShowModal(true);
       }
@@ -101,26 +155,34 @@ export default function AgentDashboard() {
       unsubFood();
       unsubParcel();
     };
-  }, [isOnline, activeDelivery]);
+  }, [isOnline, activeDelivery, showModal]);
 
   const handleAccept = async () => {
     if (!incomingRequest) return;
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    countdownRef.current = null;
+    stopPulse();
     setAccepting(true);
     try {
       if (incomingRequest.type === 'food') {
         const order = incomingRequest.data as FoodOrder;
         await updateDoc(doc(db, 'food_orders', order.id), { status: 'out_for_delivery', agentId: user?.uid });
         setActiveDelivery({ type: 'food', data: { ...order, status: 'out_for_delivery' } });
+        emit('delivery_accepted', { orderId: order.id, agentId: user?.uid, type: 'food' });
         setShowModal(false);
+        setIncomingRequest(null);
+        setCountdown(REQUEST_TIMEOUT_SEC);
         router.push(`/order/${order.id}` as any);
       } else {
         const parcel = incomingRequest.data as Parcel;
         await updateDoc(doc(db, 'parcels', parcel.id), { status: 'assigned', agentId: user?.uid });
         setActiveDelivery({ type: 'parcel', data: { ...parcel, status: 'assigned' } });
+        emit('delivery_accepted', { orderId: parcel.id, agentId: user?.uid, type: 'parcel' });
         setShowModal(false);
+        setIncomingRequest(null);
+        setCountdown(REQUEST_TIMEOUT_SEC);
         router.push(`/parcel/${parcel.id}` as any);
       }
-      setIncomingRequest(null);
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Could not accept delivery.');
     } finally {
@@ -129,8 +191,7 @@ export default function AgentDashboard() {
   };
 
   const handleDecline = () => {
-    setIncomingRequest(null);
-    setShowModal(false);
+    dismissRequest('declined');
   };
 
   const onRefresh = async () => {
@@ -149,6 +210,17 @@ export default function AgentDashboard() {
   const getActiveRoute = () => activeDelivery?.type === 'food'
     ? `/order/${activeDelivery.data.id}`
     : `/parcel/${activeDelivery.data.id}`;
+  const getActiveStatusLabel = () => {
+    if (!activeDelivery) return '';
+    if (activeDelivery.type === 'food') return 'OUT FOR DELIVERY';
+    const s = (activeDelivery.data as Parcel).status;
+    if (s === 'in_transit') return 'IN TRANSIT';
+    if (s === 'picked_up') return 'PICKED UP';
+    return 'ASSIGNED';
+  };
+
+  const countdownPct = countdown / REQUEST_TIMEOUT_SEC;
+  const countdownColor = countdown > 10 ? Colors.success : countdown > 5 ? Colors.warning : Colors.error;
 
   return (
     <View style={styles.container}>
@@ -199,7 +271,7 @@ export default function AgentDashboard() {
               <View style={styles.activeCardTop}>
                 <Text style={styles.activeCardIcon}>{getActiveIcon()}</Text>
                 <View style={styles.activeCardInfo}>
-                  <Text style={styles.activeCardLabel}>ACTIVE DELIVERY</Text>
+                  <Text style={styles.activeCardLabel}>{getActiveStatusLabel()}</Text>
                   <Text style={styles.activeCardTitle}>{getActiveTitle()}</Text>
                 </View>
                 <Text style={styles.activeCardChevron}>›</Text>
@@ -256,11 +328,17 @@ export default function AgentDashboard() {
 
       <Modal visible={showModal} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
-          <View style={styles.requestSheet}>
+          <Animated.View style={[styles.requestSheet, { transform: [{ scale: pulseAnim }] }]}>
             <View style={styles.requestHeader}>
               <Text style={styles.requestTitle}>
-                🔔 New {incomingRequest?.type === 'food' ? 'Food Order' : 'Parcel'} Delivery!
+                🔔 New {incomingRequest?.type === 'food' ? 'Food Order' : 'Parcel'} Request!
               </Text>
+              <View style={styles.countdownWrap}>
+                <View style={[styles.countdownBar, { width: `${countdownPct * 100}%` as any, backgroundColor: countdownColor }]} />
+                <Text style={[styles.countdownText, { color: countdownColor }]}>
+                  Auto-decline in {countdown}s
+                </Text>
+              </View>
             </View>
 
             {incomingRequest && (
@@ -279,7 +357,7 @@ export default function AgentDashboard() {
                           📍 {(incomingRequest.data as FoodOrder).deliveryAddress}
                         </Text>
                         <Text style={styles.requestEarning}>
-                          {formatCurrency((incomingRequest.data as FoodOrder).deliveryFee)} delivery fee
+                          💰 {formatCurrency((incomingRequest.data as FoodOrder).deliveryFee * 0.75)} your earning
                         </Text>
                       </>
                     ) : (
@@ -287,11 +365,14 @@ export default function AgentDashboard() {
                         <Text style={styles.requestId}>
                           Parcel #{incomingRequest.data.id.substring(0, 6).toUpperCase()}
                         </Text>
+                        <Text style={styles.requestPickup} numberOfLines={1}>
+                          📍 From: {(incomingRequest.data as Parcel).pickupAddress}
+                        </Text>
                         <Text style={styles.requestAddr} numberOfLines={1}>
-                          📍 {(incomingRequest.data as Parcel).dropoffAddress}
+                          🏁 To: {(incomingRequest.data as Parcel).dropoffAddress}
                         </Text>
                         <Text style={styles.requestEarning}>
-                          {formatCurrency((incomingRequest.data as Parcel).fee)} delivery fee
+                          💰 {formatCurrency((incomingRequest.data as Parcel).fee * 0.75)} your earning
                         </Text>
                       </>
                     )}
@@ -316,7 +397,7 @@ export default function AgentDashboard() {
                 </View>
               </>
             )}
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </View>
@@ -374,20 +455,27 @@ const styles = StyleSheet.create({
   },
   actionIcon: { fontSize: 28 },
   actionLabel: { ...Fonts.semibold, fontSize: 13, color: Colors.white },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'flex-end' },
   requestSheet: {
     backgroundColor: Colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28,
     padding: Spacing.lg, gap: Spacing.md, paddingBottom: 40,
   },
-  requestHeader: { alignItems: 'center' },
+  requestHeader: { alignItems: 'center', gap: 10 },
   requestTitle: { ...Fonts.extrabold, fontSize: 20, color: Colors.white },
+  countdownWrap: { width: '100%', alignItems: 'center', gap: 4 },
+  countdownBar: {
+    height: 4, borderRadius: 2, alignSelf: 'flex-start',
+    minWidth: 4,
+  },
+  countdownText: { ...Fonts.semibold, fontSize: 12 },
   requestDetails: {
-    flexDirection: 'row', gap: 14, alignItems: 'center',
+    flexDirection: 'row', gap: 14, alignItems: 'flex-start',
     backgroundColor: Colors.background, borderRadius: BorderRadius.lg, padding: Spacing.md,
   },
   requestIcon: { fontSize: 40 },
-  requestInfo: { flex: 1, gap: 4 },
+  requestInfo: { flex: 1, gap: 5 },
   requestId: { ...Fonts.bold, fontSize: 15, color: Colors.white },
+  requestPickup: { ...Fonts.regular, fontSize: 12, color: Colors.textMuted },
   requestAddr: { ...Fonts.regular, fontSize: 13, color: Colors.textSecondary },
   requestEarning: { ...Fonts.semibold, fontSize: 14, color: Colors.success },
   requestActions: { flexDirection: 'row', gap: 12 },
