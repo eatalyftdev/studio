@@ -1,0 +1,38 @@
+10:59:53.160 Running build in Washington, D.C., USA (East) – iad1
+10:59:53.160 Build machine configuration: 2 cores, 8 GB
+10:59:53.344 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: 4816f4b)
+10:59:54.402 Warning: Failed to fetch one or more git submodules
+10:59:54.403 Cloning completed: 1.059s
+10:59:55.391 Restored build cache from previous deployment (Dj2LuYDUuUf47m5ntVNwH9MTLvD7)
+10:59:55.669 Running "vercel build"
+10:59:56.286 Vercel CLI 50.37.1
+10:59:56.610 Installing dependencies...
+11:00:00.012 
+11:00:00.013 added 2 packages, removed 20 packages, and changed 36 packages in 3s
+11:00:00.014 
+11:00:00.014 133 packages are looking for funding
+11:00:00.015   run `npm fund` for details
+11:00:00.045 Detected Next.js version: 15.5.14
+11:00:00.052 Running "npm run build"
+11:00:00.154 
+11:00:00.154 > nextn@0.1.0 build
+11:00:00.155 > NODE_ENV=production next build
+11:00:00.155 
+11:00:00.946    ▲ Next.js 15.5.14
+11:00:00.946 
+11:00:01.109    Creating an optimized production build ...
+11:00:45.262  ✓ Compiled successfully in 41s
+11:00:45.270    Linting and checking validity of types ...
+11:01:18.255 Failed to compile.
+11:01:18.255 
+11:01:18.255 ./mobile/agent/app/(auth)/_layout.tsx:2:34
+11:01:18.255 Type error: Cannot find module 'expo-router' or its corresponding type declarations.
+11:01:18.255 
+11:01:18.255 [0m [90m 1 |[39m [36mimport[39m { useEffect } [36mfrom[39m [32m'react'[39m[33m;[39m
+11:01:18.255 [31m[1m>[22m[39m[90m 2 |[39m [36mimport[39m { [33mStack[39m[33m,[39m useRouter } [36mfrom[39m [32m'expo-router'[39m[33m;[39m
+11:01:18.255  [90m   |[39m                                  [31m[1m^[22m[39m
+11:01:18.256  [90m 3 |[39m [36mimport[39m { useAuthStore } [36mfrom[39m [32m'../../../shared/store'[39m[33m;[39m
+11:01:18.256  [90m 4 |[39m
+11:01:18.256  [90m 5 |[39m [36mexport[39m [36mdefault[39m [36mfunction[39m [33mAuthLayout[39m() {[0m
+11:01:18.473 Next.js build worker exited with code: 1 and signal: null
+11:01:18.495 Error: Command "npm run build" exited with 1
