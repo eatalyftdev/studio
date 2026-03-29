@@ -40,6 +40,43 @@ Key variable groups:
 - `src/api/` – API utilities
 - `src/emails/` – React Email templates
 
+## Proximity & Dispatch System (v2.0)
+
+Real-time location-based proximity filtering implemented across all services:
+
+### Rules
+- Drivers/agents only receive jobs within **20km** (admin-configurable)
+- Dispatch sees all jobs and partners within **30km** (admin-configurable)
+- Radii are configured in Firestore at `system/settings/proximity/config`
+
+### New API Endpoints
+| Endpoint | Description |
+|----------|-------------|
+| `POST /api/location/update` | Update driver/agent GPS location (auth required, GPS validated) |
+| `GET /api/jobs/nearby?lat=&lng=&radius=` | Fetch open jobs within radius for drivers/agents |
+| `GET /api/drivers/nearby?lat=&lng=&radius=` | Fetch online drivers/agents (admin/dispatch only) |
+
+### WebSocket Events (v2)
+| Event | Direction | Description |
+|-------|-----------|-------------|
+| `location:update` | client→server | Driver/agent sends GPS update |
+| `location:broadcast` | server→clients | Location forwarded to admin/dispatch/trackers |
+| `ride_request` | server→driver | Proximity-filtered ride request (only within radius) |
+| `parcel_assigned` | server→agent | Proximity-filtered parcel assignment |
+| `job:accepted` | client→server | Partner accepts a job |
+| `job:rejected` | client→server | Partner rejects/times out a job |
+| `dispatch:nearby` | client→server | Dispatch queries nearby partners |
+| `dispatch:nearby_result` | server→dispatch | List of nearby drivers/agents |
+
+### Location Storage
+- Firestore collection: `driver_locations/{userId}` — fields: `userId`, `role`, `latitude`, `longitude`, `isOnline`, `lastUpdatedAt`
+- WebSocket in-memory registry: `locationRegistry` Map — used for instant proximity queries
+- API falls back to Firestore if WebSocket engine is unreachable
+
+### Admin Pages
+- **Proximity Engine**: `/admin/settings/proximity` — configure driver radius, dispatch radius, job timeout, auto-assign rules
+- **Dispatch Center**: `/admin/dispatch/dashboard` — real-time nearby partners and open jobs map dashboard
+
 ## Running the App
 Two workflows run in parallel (both auto-start via the "Project" runner):
 
