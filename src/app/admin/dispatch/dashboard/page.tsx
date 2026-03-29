@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import { Activity, MapPin, Truck, Users, Zap, RefreshCw, Radio } from 'lucide-react';
-import { useAuth } from '@/firebase';
+import { useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 
 interface NearbyDriver {
@@ -37,7 +37,7 @@ const SERVICE_ICONS: Record<string, string> = {
 
 export default function DispatchDashboardPage() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user } = useUser();
   const firestore = useFirestore();
 
   const [lat, setLat] = useState('');

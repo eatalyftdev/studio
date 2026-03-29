@@ -21,6 +21,7 @@ export interface Ride {
   driverId?: string;
   status:
     | 'pending'
+    | 'searching'
     | 'accepted'
     | 'driver_arrived'
     | 'in_progress'
@@ -35,6 +36,8 @@ export interface Ride {
   paymentMethod: string;
   createdAt: any;
   driverLocation?: Coords;
+  /** Distance from driver to pickup (km) — injected by proximity broadcast */
+  _distanceKm?: number;
 }
 
 export interface DriverRequest {
