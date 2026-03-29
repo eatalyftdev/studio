@@ -1,4 +1,4 @@
-# EataLyft Mobile Apps
+# EataLyft Mobile Apps 
 
 Four Expo/React Native apps sharing a common backend, shared utilities, and design system — built for the Cameroon market.
 
