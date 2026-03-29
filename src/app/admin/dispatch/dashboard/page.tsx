@@ -85,8 +85,8 @@ export default function DispatchDashboardPage() {
 
     setLoading(true);
     try {
-      const token = await (user as any).getIdToken?.();
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const token: string = await (user as any).getIdToken?.() ?? '';
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
       const [driversResp, jobsResp] = await Promise.all([
         fetch(`/api/drivers/nearby?lat=${lat}&lng=${lng}&radius=${dispatchRadius}&roles=driver,agent`, { headers }),
