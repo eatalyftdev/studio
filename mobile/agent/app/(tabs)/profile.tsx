@@ -1,164 +1,241 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { signOut } from 'firebase/auth';
-import { auth } from '../../../shared/firebase';
-import { useAuthStore, useAgentStore } from '../../../shared/store';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { useState } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  Alert, ActivityIndicator, Switch,
+} from 'react-native';
 import { useRouter } from 'expo-router';
-import { formatCurrency } from '../../../shared/utils';
+import { signOut } from 'firebase/auth';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../../../shared/firebase';
+import { useAuthStore, useAgentStore } from '../../../shared/store';
+import { disconnectSocket } from '../../../shared/socket';
+import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+
+function formatCurrency(amount: number) {
+  return `${Math.round(amount).toLocaleString()} XAF`;
+}
 
 export default function AgentProfileScreen() {
-  const { user, logout } = useAuthStore();
-  const { todayCount, todayEarnings } = useAgentStore();
+  const { user } = useAuthStore();
+  const { isOnline, setOnline, todayCount, todayEarnings } = useAgentStore();
   const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
 
-  const handleLogout = () => {
+  const toggleOnline = async (value: boolean) => {
+    if (!user?.uid) return;
+    setOnline(value);
+    await updateDoc(doc(db, 'users', user.uid), {
+      isOnline: value,
+      lastSeen: serverTimestamp(),
+    });
+  };
+
+  const handleSignOut = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Sign Out', style: 'destructive',
+        text: 'Sign Out',
+        style: 'destructive',
         onPress: async () => {
-          await signOut(auth);
-          logout();
-          router.replace('/(auth)');
+          setSigningOut(true);
+          try {
+            if (user?.uid) {
+              await updateDoc(doc(db, 'users', user.uid), {
+                isOnline: false,
+                lastSeen: serverTimestamp(),
+              });
+            }
+            disconnectSocket();
+            await signOut(auth);
+            router.replace('/(auth)' as any);
+          } catch (e: any) {
+            Alert.alert('Error', e.message || 'Sign out failed.');
+          } finally {
+            setSigningOut(false);
+          }
         },
       },
     ]);
   };
 
-  const menuItems = [
-    { icon: '📦', label: 'Active Deliveries', route: '/(tabs)/deliveries' },
-    { icon: '📋', label: 'Delivery History', route: '/(tabs)/history' },
-    { icon: '🔔', label: 'Notifications', route: '/notifications' },
-    { icon: '🛺', label: 'Dashboard', route: '/(tabs)/' },
-  ];
+  const avatarLetter = (user?.displayName || user?.email || 'A').charAt(0).toUpperCase();
+  const agentEarnings = Math.round(todayEarnings * 0.75);
 
   return (
-    <View style={styles.container}>
-      <LinearGradient colors={['#1A0000', '#0F0F0F']} style={styles.header}>
-        <View style={styles.avatarWrap}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(user?.displayName || user?.email || 'A')[0].toUpperCase()}
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+
+      {/* Avatar + Identity */}
+      <View style={styles.avatarSection}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarLetter}>{avatarLetter}</Text>
+        </View>
+        <Text style={styles.name}>{user?.displayName || 'Courier Agent'}</Text>
+        <Text style={styles.email}>{user?.email}</Text>
+        <View style={styles.rolePill}>
+          <Text style={styles.rolePillText}>🛺 Courier Agent</Text>
+        </View>
+      </View>
+
+      {/* Online / Offline Toggle */}
+      <View style={styles.card}>
+        <View style={styles.cardRow}>
+          <View style={styles.cardLeft}>
+            <Text style={styles.cardTitle}>Availability</Text>
+            <Text style={[styles.cardSubtitle, { color: isOnline ? Colors.success : Colors.textMuted }]}>
+              {isOnline ? '● Online — receiving deliveries' : '● Offline — not receiving deliveries'}
             </Text>
           </View>
+          <Switch
+            value={isOnline}
+            onValueChange={toggleOnline}
+            trackColor={{ false: Colors.border, true: Colors.success + '99' }}
+            thumbColor={isOnline ? Colors.success : Colors.textMuted}
+          />
         </View>
-        <Text style={styles.name}>{user?.displayName || 'Courier'}</Text>
-        <Text style={styles.email}>{user?.email}</Text>
-        <View style={styles.roleBadge}>
-          <Text style={styles.roleText}>🛺 COURIER AGENT</Text>
-        </View>
-      </LinearGradient>
+      </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{todayCount}</Text>
-            <Text style={styles.statLabel}>Today's Deliveries</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{formatCurrency(todayEarnings)}</Text>
-            <Text style={styles.statLabel}>Today's Earnings</Text>
-          </View>
+      {/* Today's Stats */}
+      <View style={styles.statsRow}>
+        <View style={styles.statCard}>
+          <Text style={styles.statIcon}>📦</Text>
+          <Text style={styles.statValue}>{todayCount}</Text>
+          <Text style={styles.statLabel}>Today's Deliveries</Text>
         </View>
-
-        <View style={styles.infoSection}>
-          <View style={styles.infoCard}>
-            {[
-              { label: 'Full Name', value: user?.displayName || 'Not set' },
-              { label: 'Email', value: user?.email || 'Not set' },
-              { label: 'Phone', value: user?.phoneNumber || 'Not set' },
-              { label: 'Role', value: 'Courier Agent' },
-            ].map((item) => (
-              <View key={item.label} style={styles.infoRow}>
-                <Text style={styles.infoLabel}>{item.label}</Text>
-                <Text style={styles.infoValue}>{item.value}</Text>
-              </View>
-            ))}
-          </View>
+        <View style={styles.statCard}>
+          <Text style={styles.statIcon}>💰</Text>
+          <Text style={styles.statValue}>{formatCurrency(agentEarnings)}</Text>
+          <Text style={styles.statLabel}>Today's Earnings (75%)</Text>
         </View>
+      </View>
 
-        <View style={styles.menuSection}>
-          <Text style={styles.menuTitle}>Quick Links</Text>
-          {menuItems.map((item) => (
-            <TouchableOpacity
-              key={item.label}
-              style={styles.menuItem}
-              onPress={() => router.push(item.route as any)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.menuIcon}>{item.icon}</Text>
-              <Text style={styles.menuLabel}>{item.label}</Text>
-              <Text style={styles.menuChevron}>›</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <View style={styles.logoutSection}>
-          <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.85}>
-            <Text style={styles.logoutText}>Sign Out</Text>
+      {/* Navigation Menu */}
+      <View style={styles.menuSection}>
+        <Text style={styles.sectionLabel}>QUICK LINKS</Text>
+        {[
+          { icon: '📦', label: 'Active Deliveries', route: '/(tabs)/deliveries' },
+          { icon: '📋', label: 'Delivery History', route: '/(tabs)/history' },
+          { icon: '🔔', label: 'Notifications', route: '/notifications' },
+        ].map((item) => (
+          <TouchableOpacity
+            key={item.label}
+            style={styles.menuRow}
+            onPress={() => router.push(item.route as any)}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.menuIcon}>{item.icon}</Text>
+            <Text style={styles.menuLabel}>{item.label}</Text>
+            <Text style={styles.menuChevron}>›</Text>
           </TouchableOpacity>
-          <Text style={styles.version}>EataLyft Courier v1.0.0</Text>
-        </View>
+        ))}
+      </View>
 
-        <View style={{ height: 100 }} />
-      </ScrollView>
-    </View>
+      {/* Account Info */}
+      <View style={styles.menuSection}>
+        <Text style={styles.sectionLabel}>ACCOUNT</Text>
+        {[
+          { label: 'Full Name', value: user?.displayName || '—' },
+          { label: 'Email', value: user?.email || '—' },
+          { label: 'Phone', value: user?.phoneNumber || '—' },
+          { label: 'Role', value: 'Courier Agent' },
+          { label: 'Account ID', value: user?.uid ? `${user.uid.substring(0, 12)}…` : '—' },
+        ].map((item) => (
+          <View key={item.label} style={styles.infoRow}>
+            <Text style={styles.infoLabel}>{item.label}</Text>
+            <Text style={styles.infoValue} numberOfLines={1}>{item.value}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Sign Out */}
+      <TouchableOpacity
+        style={[styles.signOutBtn, signingOut && styles.signOutBtnDisabled]}
+        onPress={handleSignOut}
+        disabled={signingOut}
+        activeOpacity={0.8}
+      >
+        {signingOut
+          ? <ActivityIndicator color={Colors.error} size="small" />
+          : <Text style={styles.signOutText}>Sign Out</Text>
+        }
+      </TouchableOpacity>
+
+      <Text style={styles.version}>EataLyft Courier v1.0.0</Text>
+
+      <View style={{ height: 60 }} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  header: { paddingTop: 60, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, alignItems: 'center', gap: 8 },
-  avatarWrap: { marginBottom: 4 },
+  scroll: { paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: 40 },
+
+  avatarSection: { alignItems: 'center', gap: 8, marginBottom: Spacing.lg },
   avatar: {
-    width: 80, height: 80, borderRadius: 40,
-    backgroundColor: Colors.primary + '33', alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: Colors.primary,
+    width: 88, height: 88, borderRadius: 44,
+    backgroundColor: Colors.primary + '22',
+    borderWidth: 3, borderColor: Colors.primary + '55',
+    alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { ...Fonts.extrabold, fontSize: 36, color: Colors.primary },
+  avatarLetter: { ...Fonts.extrabold, fontSize: 38, color: Colors.primary },
   name: { ...Fonts.extrabold, fontSize: 24, color: Colors.white },
   email: { ...Fonts.regular, fontSize: 14, color: Colors.textSecondary },
-  roleBadge: {
-    backgroundColor: Colors.primary + '22', borderWidth: 1, borderColor: Colors.primary + '55',
-    borderRadius: BorderRadius.full, paddingHorizontal: 16, paddingVertical: 6,
+  rolePill: {
+    backgroundColor: Colors.primary + '18',
+    borderWidth: 1, borderColor: Colors.primary + '44',
+    borderRadius: 20, paddingHorizontal: 14, paddingVertical: 5,
   },
-  roleText: { ...Fonts.bold, fontSize: 12, color: Colors.primary, letterSpacing: 1 },
-  statsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
+  rolePillText: { ...Fonts.semibold, fontSize: 13, color: Colors.primary },
+
+  card: {
+    backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
+    borderWidth: 1, borderColor: Colors.border,
+    padding: Spacing.md, marginBottom: Spacing.md,
+  },
+  cardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardLeft: { flex: 1, gap: 4, marginRight: 12 },
+  cardTitle: { ...Fonts.bold, fontSize: 15, color: Colors.white },
+  cardSubtitle: { ...Fonts.regular, fontSize: 13 },
+
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: Spacing.md },
   statCard: {
     flex: 1, backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
-    padding: Spacing.md, alignItems: 'center', gap: 4,
     borderWidth: 1, borderColor: Colors.border,
+    padding: Spacing.md, alignItems: 'center', gap: 4,
   },
+  statIcon: { fontSize: 22 },
   statValue: { ...Fonts.extrabold, fontSize: 18, color: Colors.white },
-  statLabel: { ...Fonts.regular, fontSize: 11, color: Colors.textMuted, textAlign: 'center' },
-  infoSection: { padding: Spacing.lg },
-  infoCard: {
-    backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
-    borderWidth: 1, borderColor: Colors.border, overflow: 'hidden',
+  statLabel: { ...Fonts.regular, fontSize: 10, color: Colors.textMuted, textAlign: 'center' },
+
+  menuSection: { marginBottom: Spacing.md, gap: 4 },
+  sectionLabel: {
+    ...Fonts.bold, fontSize: 11, color: Colors.textMuted,
+    letterSpacing: 1.4, marginBottom: 6,
   },
-  infoRow: {
-    flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.md,
-    borderBottomWidth: 1, borderBottomColor: Colors.border,
-  },
-  infoLabel: { ...Fonts.regular, fontSize: 14, color: Colors.textMuted },
-  infoValue: { ...Fonts.semibold, fontSize: 14, color: Colors.white, maxWidth: '60%', textAlign: 'right' },
-  menuSection: { paddingHorizontal: Spacing.lg, marginBottom: Spacing.md },
-  menuTitle: { ...Fonts.bold, fontSize: 16, color: Colors.white, marginBottom: 10 },
-  menuItem: {
+  menuRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
-    padding: Spacing.md, marginBottom: 8,
-    borderWidth: 1, borderColor: Colors.border,
+    padding: Spacing.md, borderWidth: 1, borderColor: Colors.border,
   },
   menuIcon: { fontSize: 20, width: 28, textAlign: 'center' },
-  menuLabel: { ...Fonts.semibold, fontSize: 14, color: Colors.white, flex: 1 },
-  menuChevron: { ...Fonts.bold, fontSize: 20, color: Colors.textMuted },
-  logoutSection: { paddingHorizontal: Spacing.lg, alignItems: 'center', gap: 12 },
-  logoutBtn: {
-    width: '100%', borderWidth: 1.5, borderColor: Colors.error,
-    borderRadius: BorderRadius.xl, paddingVertical: 16, alignItems: 'center',
+  menuLabel: { ...Fonts.semibold, fontSize: 15, color: Colors.white, flex: 1 },
+  menuChevron: { ...Fonts.bold, fontSize: 22, color: Colors.textMuted },
+
+  infoRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
+    padding: Spacing.md, borderWidth: 1, borderColor: Colors.border,
   },
-  logoutText: { ...Fonts.bold, color: Colors.error, fontSize: 15 },
-  version: { ...Fonts.regular, fontSize: 12, color: Colors.textMuted },
+  infoLabel: { ...Fonts.regular, fontSize: 13, color: Colors.textSecondary },
+  infoValue: { ...Fonts.semibold, fontSize: 13, color: Colors.white, maxWidth: '55%', textAlign: 'right' },
+
+  signOutBtn: {
+    borderWidth: 1.5, borderColor: Colors.error,
+    borderRadius: BorderRadius.xl, paddingVertical: 16,
+    alignItems: 'center', marginTop: Spacing.md,
+  },
+  signOutBtnDisabled: { opacity: 0.6 },
+  signOutText: { ...Fonts.bold, fontSize: 15, color: Colors.error },
+
+  version: { ...Fonts.regular, fontSize: 12, color: Colors.textMuted, textAlign: 'center', marginTop: 16 },
 });
