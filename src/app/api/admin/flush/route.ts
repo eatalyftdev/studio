@@ -2,37 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
+import { requireAdmin } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 export const dynamic = 'force-dynamic';
 
 const ALL_PATHS = [
-  '/',
-  '/blog',
-  '/faq',
-  '/about',
-  '/services',
-  '/privacy',
-  '/terms',
-  '/rides',
-  '/food',
-  '/delivery',
-  '/travel',
-  '/hotels',
-  '/handyman',
-  '/nanny',
-  '/logistics',
-  '/dashboard',
-  '/admin',
+  '/', '/blog', '/faq', '/about', '/services', '/privacy', '/terms',
+  '/rides', '/food', '/delivery', '/travel', '/hotels', '/handyman',
+  '/nanny', '/logistics', '/dashboard', '/admin',
 ];
 
 const ALL_TAGS = [
-  'seo-config',
-  'system-config',
-  'promotions',
-  'vendors',
-  'hotels',
-  'rides',
-  'blog',
+  'seo-config', 'system-config', 'promotions', 'vendors', 'hotels', 'rides', 'blog',
 ];
 
 async function emitToAllClients(event: string, data: object) {
@@ -45,43 +27,33 @@ async function emitToAllClients(event: string, data: object) {
       headers: { 'Content-Type': 'application/json', 'x-ws-secret': secret },
       body: JSON.stringify({ event, data }),
     });
-  } catch {
-    // Non-fatal
-  }
+  } catch { /* Non-fatal */ }
 }
 
 export async function POST(request: NextRequest) {
+  const authResult = await requireAdmin(request);
+  if ('error' in authResult) return authResult.error;
+
+  const { uid } = authResult;
+
   try {
     const body = await request.json().catch(() => ({}));
-    const triggeredBy: string = body.triggeredBy || 'admin';
     const note: string = body.note || 'Manual flush from admin panel';
     const scope: string[] = body.scope || ['all'];
-
     const results: Record<string, string> = {};
     const startedAt = Date.now();
 
-    // ── 1. Revalidate Next.js ISR paths ───────────────────────────────────
     const pathsToFlush = scope.includes('all') ? ALL_PATHS : scope;
     for (const path of pathsToFlush) {
-      try {
-        revalidatePath(path);
-        results[`path:${path}`] = 'ok';
-      } catch {
-        results[`path:${path}`] = 'skipped';
-      }
+      try { revalidatePath(path); results[`path:${path}`] = 'ok'; }
+      catch { results[`path:${path}`] = 'skipped'; }
     }
 
-    // ── 2. Revalidate cache tags ───────────────────────────────────────────
     for (const tag of ALL_TAGS) {
-      try {
-        revalidateTag(tag);
-        results[`tag:${tag}`] = 'ok';
-      } catch {
-        results[`tag:${tag}`] = 'skipped';
-      }
+      try { revalidateTag(tag); results[`tag:${tag}`] = 'ok'; }
+      catch { results[`tag:${tag}`] = 'skipped'; }
     }
 
-    // ── 3. Increment global app version in Firestore ───────────────────────
     let nextVersion = 1;
     const db = getDb();
     if (db) {
@@ -91,20 +63,14 @@ export async function POST(request: NextRequest) {
       nextVersion = currentVersion + 1;
 
       await configRef.set(
-        {
-          appVersion: nextVersion,
-          lastFlush: Date.now(),
-          lastFlushNote: note,
-          triggeredBy,
-        },
+        { appVersion: nextVersion, lastFlush: Date.now(), lastFlushNote: note, triggeredBy: uid },
         { merge: true }
       );
 
-      // ── 4. Audit log ────────────────────────────────────────────────────
       await db.collection('admin_logs').add({
         action: 'FULL_FLUSH',
         version: nextVersion,
-        triggeredBy,
+        triggeredBy: uid,
         note,
         pathsFlushed: pathsToFlush.length,
         tagsFlushed: ALL_TAGS.length,
@@ -113,27 +79,13 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // ── 5. Broadcast to all connected clients ──────────────────────────────
-    await emitToAllClients('system_flush', {
-      version: nextVersion,
-      triggeredBy,
-      note,
-      timestamp: Date.now(),
-      pathsFlushed: pathsToFlush.length,
-    });
+    await emitToAllClients('system_flush', { version: nextVersion, triggeredBy: uid, note, timestamp: Date.now(), pathsFlushed: pathsToFlush.length });
 
-    return NextResponse.json({
-      success: true,
-      version: nextVersion,
-      pathsFlushed: pathsToFlush.length,
-      tagsFlushed: ALL_TAGS.length,
-      durationMs: Date.now() - startedAt,
-      results,
-    });
+    logger.info('[Flush] Full cache flush completed', { route: '/api/admin/flush', userId: uid, extra: { version: nextVersion, durationMs: Date.now() - startedAt } });
+
+    return NextResponse.json({ success: true, version: nextVersion, pathsFlushed: pathsToFlush.length, tagsFlushed: ALL_TAGS.length, durationMs: Date.now() - startedAt, results });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, message: (error as Error)?.message || 'Flush failed' },
-      { status: 500 }
-    );
+    logger.error('[Flush] Flush failed', { route: '/api/admin/flush', userId: uid, extra: { error: (error as Error).message } });
+    return NextResponse.json({ success: false, message: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }

@@ -40,6 +40,43 @@ Key variable groups:
 - `src/api/` – API utilities
 - `src/emails/` – React Email templates
 
+## Security Architecture
+
+### Middleware (`middleware.ts`)
+- Runs on every request via Next.js Edge Runtime
+- Injects security headers: `X-Frame-Options`, `X-Content-Type-Options`, `Strict-Transport-Security`, `Content-Security-Policy`, `Permissions-Policy`
+- Enforces strict CORS on all `/api/*` routes — only `eatalyft.cm`, `dev.eatalyft.cm`, and approved dev/preview domains are allowed
+- Handles preflight (`OPTIONS`) requests automatically
+- Redirects HTTP → HTTPS in production
+
+### API Security Utilities (`src/lib/api-auth.ts`)
+- `verifyToken(request)` — Firebase Admin SDK ID token verification
+- `requireAdmin(request)` — token verification + RBAC check (roles: `admin`, `superAdmin`, `super_admin`)
+- `serverRateLimit(ip, route, max, windowMs)` — in-memory per-IP rate limiting
+- `getClientIp(request)` — extracts real IP from `x-forwarded-for`
+- `isSafeRedirectUrl(url)` — validates redirect targets against whitelist (prevents open redirect attacks)
+
+### Server Logger (`src/lib/server-logger.ts`)
+- Structured JSON logging to stdout/stderr (replaces console.log/warn/error in API routes)
+- Levels: `info`, `warn`, `error`
+- In production, `warn` and `error` entries are persisted to Firestore `admin_logs`
+- Never exposes stack traces to clients — only generic user-facing messages returned from route handlers
+
+### Protected Admin Routes
+All `/api/admin/*` routes now require a valid Firebase ID token with an admin role:
+- `POST /api/admin/flush` — cache flush (requires admin JWT)
+- `POST /api/admin/clear-cache` — cache clear (requires admin JWT)
+- `POST /api/admin/collect-cash` — cash settlement (requires admin JWT)
+- `POST /api/admin/refund` — mission refund (requires admin JWT)
+- `POST /api/admin/bootstrap` — super-admin provisioning (requires `ADMIN_BOOTSTRAP_SECRET` header; pre-auth since no admin exists yet)
+
+### Rate Limiting
+- Client-side: `src/lib/auth-rate-limiter.ts` — 3 attempts, 15-minute lockout (localStorage-based)
+- Server-side: `src/lib/api-auth.ts serverRateLimit()` — in-memory per-IP (apply to `/api/auth/*` routes as needed)
+
+### New Environment Variable
+- `ADMIN_BOOTSTRAP_SECRET` — Secret required to call `POST /api/admin/bootstrap`; set in Replit secrets
+
 ## Proximity & Dispatch System (v2.0)
 
 Real-time location-based proximity filtering implemented across all services:

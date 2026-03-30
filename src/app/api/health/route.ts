@@ -17,7 +17,7 @@ export async function GET() {
       },
     });
   } catch (err: any) {
-    console.error('[MONITOR] Health check fatal error:', err?.message);
+    process.stderr.write(JSON.stringify({ level: 'error', message: '[Health] Fatal error', error: err?.message, timestamp: new Date().toISOString() }) + '\n');
     return NextResponse.json(
       {
         status: 'down',

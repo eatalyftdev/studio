@@ -3,6 +3,7 @@ import { getDb, getAuth } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { haversineDistance } from '@/lib/utils';
 import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
+import { logger } from '@/lib/server-logger';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
 const WS_SECRET = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
@@ -16,7 +17,7 @@ async function broadcastToNearbyAgents(event: string, data: any, lat: number, ln
       signal: AbortSignal.timeout(3000),
     });
   } catch (e) {
-    console.warn('[WS] Agent proximity broadcast failed (non-fatal):', (e as Error).message);
+    logger.warn('[WS] Agent proximity broadcast failed', { route: '/api/services/parcel/create', extra: { error: (e as Error).message } });
   }
 }
 
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      console.log('[Parcel/Create] Handled by Railway microservice');
+      logger.info('[Parcel/Create] Handled by parcel microservice', { route: '/api/services/parcel/create' });
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Fallback: internal Firebase Admin SDK
-  console.log('[Parcel/Create] Railway unavailable — using Firebase fallback');
+  logger.warn('[Parcel/Create] Parcel microservice unavailable — using Firebase fallback', { route: '/api/services/parcel/create' });
   const db = getDb();
   const auth = getAuth();
 
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
         });
       }
     } catch (assignError) {
-      console.warn("[Parcel/Create] Auto-assign skipped:", assignError);
+      logger.warn('[Parcel/Create] Auto-assign skipped', { route: '/api/services/parcel/create', extra: { error: (assignError as Error).message } });
     }
 
     // Read proximity radius from settings (default 20km for agents)
@@ -166,7 +167,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, id: parcelRef.id, trackingId, status: 'requested' });
 
   } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: (error as Error).message }, { status: 500 });
+    logger.error('[Parcel/Create] Operation failed', { route: '/api/services/parcel/create', extra: { error: (error as Error).message } });
+    return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }

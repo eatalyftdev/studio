@@ -1,0 +1,190 @@
+/**
+ * @fileOverview EataLyft — API Route Security Utilities
+ *
+ * Provides:
+ *  - verifyToken(request)   — Firebase ID token verification (returns decoded token or null)
+ *  - requireAdmin(request)  — Verifies token AND checks admin/superAdmin role
+ *  - serverRateLimit(...)   — In-memory per-IP rate limiting for API routes
+ *  - corsHeaders(origin)    — Strict CORS origin validation
+ *  - ADMIN_ROLES            — Set of roles with admin privileges
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import type { DecodedIdToken } from 'firebase-admin/auth';
+import { logger } from '@/lib/server-logger';
+
+export const ALLOWED_ORIGINS = new Set([
+  'https://eatalyft.cm',
+  'https://www.eatalyft.cm',
+  'http://localhost:3000',
+  'http://localhost:5000',
+  'http://0.0.0.0:5000',
+]);
+
+const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
+  /\.vercel\.app$/,
+  /\.replit\.dev$/,
+  /\.repl\.co$/,
+  /\.replit\.app$/,
+  /\.kirk\.replit\.dev$/,
+  /\.riker\.replit\.dev$/,
+];
+
+export const ADMIN_ROLES = new Set(['admin', 'superAdmin', 'super_admin']);
+
+/* ── CORS ──────────────────────────────────────────────────────────────────── */
+
+export function isAllowedOrigin(origin: string | null): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  return ALLOWED_ORIGIN_PATTERNS.some(p => p.test(origin));
+}
+
+export function corsHeaders(origin: string | null): Record<string, string> {
+  const allowed = isAllowedOrigin(origin);
+  return {
+    'Access-Control-Allow-Origin': allowed ? (origin as string) : 'https://eatalyft.cm',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
+  };
+}
+
+export function handleCors(request: NextRequest): NextResponse | null {
+  const origin = request.headers.get('origin');
+  if (request.method === 'OPTIONS') {
+    return new NextResponse(null, { status: 204, headers: corsHeaders(origin) });
+  }
+  return null;
+}
+
+/* ── Token Verification ────────────────────────────────────────────────────── */
+
+export async function verifyToken(request: NextRequest): Promise<{ decoded: DecodedIdToken } | { error: NextResponse }> {
+  const authHeader = request.headers.get('Authorization');
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+
+  if (!token) {
+    return {
+      error: NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing credentials.' }, { status: 401 }),
+    };
+  }
+
+  try {
+    const { getAuth } = await import('@/ai/firebase');
+    const auth = getAuth();
+    const decoded = await auth.verifyIdToken(token);
+    return { decoded };
+  } catch {
+    return {
+      error: NextResponse.json({ error: 'AUTH_FAILED', message: 'Invalid or expired token.' }, { status: 401 }),
+    };
+  }
+}
+
+/* ── Admin Guard ───────────────────────────────────────────────────────────── */
+
+export async function requireAdmin(
+  request: NextRequest
+): Promise<{ decoded: DecodedIdToken; uid: string } | { error: NextResponse }> {
+  const result = await verifyToken(request);
+  if ('error' in result) return result;
+
+  const { decoded } = result;
+  const role: string | undefined = decoded.role || (decoded as any).customClaims?.role;
+  const uid = decoded.uid;
+
+  if (!ADMIN_ROLES.has(role ?? '')) {
+    logger.warn('[RBAC] Unauthorized admin access attempt', {
+      route: request.nextUrl.pathname,
+      userId: uid,
+    });
+    return {
+      error: NextResponse.json({ error: 'FORBIDDEN', message: 'Insufficient privileges.' }, { status: 403 }),
+    };
+  }
+
+  return { decoded, uid };
+}
+
+/* ── Server-Side Rate Limiting ─────────────────────────────────────────────── */
+
+interface RateWindow {
+  count: number;
+  resetAt: number;
+}
+
+const rateLimitStore = new Map<string, RateWindow>();
+
+/**
+ * In-memory per-IP rate limiter.
+ * Suitable for Vercel serverless (resets per cold-start; use Redis for persistent limits).
+ *
+ * @param ip       - Client IP address
+ * @param route    - Route identifier (e.g. '/api/auth/login')
+ * @param max      - Max requests per window
+ * @param windowMs - Window size in milliseconds
+ */
+export function serverRateLimit(
+  ip: string,
+  route: string,
+  max: number,
+  windowMs: number
+): { allowed: boolean; remaining: number; resetAt: number } {
+  const key = `${route}:${ip}`;
+  const now = Date.now();
+  const window = rateLimitStore.get(key);
+
+  if (!window || now > window.resetAt) {
+    rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: max - 1, resetAt: now + windowMs };
+  }
+
+  window.count++;
+  const remaining = Math.max(0, max - window.count);
+
+  if (window.count > max) {
+    logger.warn('[RateLimit] Request blocked', { route, extra: { ip, count: window.count } });
+    return { allowed: false, remaining: 0, resetAt: window.resetAt };
+  }
+
+  return { allowed: true, remaining, resetAt: window.resetAt };
+}
+
+export function rateLimitResponse(resetAt: number): NextResponse {
+  return NextResponse.json(
+    { error: 'RATE_LIMITED', message: 'Too many requests. Please try again later.' },
+    {
+      status: 429,
+      headers: {
+        'Retry-After': String(Math.ceil((resetAt - Date.now()) / 1000)),
+        'X-RateLimit-Reset': String(resetAt),
+      },
+    }
+  );
+}
+
+/* ── Client IP Helper ──────────────────────────────────────────────────────── */
+
+export function getClientIp(request: NextRequest): string {
+  return (
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip') ||
+    '0.0.0.0'
+  );
+}
+
+/* ── Safe Redirect Validator ───────────────────────────────────────────────── */
+
+const ALLOWED_REDIRECT_HOSTS = new Set(['eatalyft.cm', 'www.eatalyft.cm']);
+
+export function isSafeRedirectUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return ALLOWED_REDIRECT_HOSTS.has(parsed.hostname);
+  } catch {
+    return false;
+  }
+}

@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
+import { logger } from '@/lib/server-logger';
 
-export const runtime = "nodejs";
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
@@ -12,21 +13,15 @@ export async function POST(request: NextRequest) {
   const { userId, vendorId, items, totalAmount, deliveryFee, deliveryAddress } = body;
 
   if (!userId || !vendorId) {
-    return NextResponse.json({ error: "Missing identity parameters." }, { status: 400 });
+    return NextResponse.json({ error: 'Missing identity parameters.' }, { status: 400 });
   }
 
-  // 1. Try Railway food microservice
-  const upstream = await proxyToService(
-    `${FOOD_API_URL}/services/food/create`,
-    'POST',
-    authHeader,
-    body
-  );
+  const upstream = await proxyToService(`${FOOD_API_URL}/services/food/create`, 'POST', authHeader, body);
 
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      console.log('[Food/Create] Handled by Railway microservice');
+      logger.info('[Food/Create] Handled by food microservice', { route: '/api/services/food/create', userId });
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -35,13 +30,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 2. Fallback: internal Firebase Admin SDK
-  console.log('[Food/Create] Railway unavailable — using Firebase fallback');
+  logger.warn('[Food/Create] Food microservice unavailable — using Firebase fallback', { route: '/api/services/food/create', userId });
   const db = getDb();
 
   try {
     const orderRef = db.collection('food_orders').doc();
-    const orderData = {
+    await orderRef.set({
       id: orderRef.id,
       userId,
       vendorId,
@@ -52,14 +46,12 @@ export async function POST(request: NextRequest) {
       status: 'pending',
       paymentStatus: 'pending',
       orderDate: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp()
-    };
-
-    await orderRef.set(orderData);
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    logger.info('[Food/Create] Order created via Firebase fallback', { route: '/api/services/food/create', userId, extra: { orderId: orderRef.id } });
     return NextResponse.json({ success: true, orderId: orderRef.id });
-
   } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    logger.error('[Food/Create] Order creation failed', { route: '/api/services/food/create', userId, extra: { error: (error as Error).message } });
+    return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }

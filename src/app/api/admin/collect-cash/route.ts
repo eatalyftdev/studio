@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
+import { requireAdmin } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 /**
  * @fileOverview High-Authority Cash Collection Protocol.
@@ -13,6 +15,11 @@ export const dynamic = 'force-dynamic';
 const ADMIN_UID = process.env.ADMIN_UID || '';
 
 export async function POST(request: NextRequest) {
+  const authResult = await requireAdmin(request);
+  if ('error' in authResult) return authResult.error;
+
+  const { uid } = authResult;
+
   try {
     const { type, id, collectedBy } = await request.json();
 
@@ -141,7 +148,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ success: false, message: (error as Error).message }, { status: 500 });
+    logger.error('[CollectCash] Transaction failed', { route: '/api/admin/collect-cash', userId: uid, extra: { error: (error as Error).message } });
+    return NextResponse.json({ success: false, message: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }

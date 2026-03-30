@@ -34,7 +34,7 @@ export async function proxyToService(
   body?: object
 ): Promise<Response | null> {
   if (!url) {
-    console.warn('[API Proxy] Service URL not configured — set the relevant env var.');
+    process.stdout.write(JSON.stringify({ level: 'warn', message: '[API Proxy] Service URL not configured', timestamp: new Date().toISOString() }) + '\n');
     return null;
   }
   try {
@@ -53,7 +53,7 @@ export async function proxyToService(
 
     return res;
   } catch (err: any) {
-    console.warn(`[API Proxy] Upstream unreachable: ${url} — ${err.message}`);
+    process.stdout.write(JSON.stringify({ level: 'warn', message: `[API Proxy] Upstream unreachable: ${url}`, error: err.message, timestamp: new Date().toISOString() }) + '\n');
     return null;
   }
 }

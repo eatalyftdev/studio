@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
+import { logger } from '@/lib/server-logger';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      console.log('[Rides/Accept] Handled by Railway microservice');
+      logger.info('[Rides/Accept] Handled by rides microservice', { route: '/api/rides/accept' });
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Fallback: internal Firebase Admin SDK
-  console.log('[Rides/Accept] Railway unavailable — using Firebase fallback');
+  logger.warn('[Rides/Accept] Rides microservice unavailable — using Firebase fallback', { route: '/api/rides/accept' });
   const db = getDb();
   const auth = getAuth();
 
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result);
 
   } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: 'HANDSHAKE_FAILED', message: (error as Error).message }, { status: 500 });
+    logger.error('[Rides/Accept] Operation failed', { route: '/api/rides/accept', extra: { error: (error as Error).message } });
+    return NextResponse.json({ error: 'HANDSHAKE_FAILED', message: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }
