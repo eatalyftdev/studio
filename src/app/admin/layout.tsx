@@ -433,7 +433,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <SidebarInset className="bg-[#f1f5f9] dark:bg-[#1a222c] w-full flex-1 min-w-0 min-h-dvh flex flex-col">
         <AdminAuthGuard>
             <AdminTopHeader />
-            <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8 overflow-y-auto transition-all duration-700">
+            <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8 overflow-y-auto">
                 <div className="w-full flex-1 flex flex-col min-w-0 max-w-7xl mx-auto">
                     {children}
                 </div>
