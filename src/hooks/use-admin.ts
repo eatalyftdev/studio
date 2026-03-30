@@ -105,6 +105,12 @@ export function useAdmin() {
     [isAdmin, permissions]
   );
 
+  // isLoading: true only when there's NO cached admin session yet.
+  // If cache already confirmed admin, background checks run silently
+  // so pages render immediately and don't show a spinner on every visit.
+  const cachedAdmin = readSessionCache();
+  const isLoading = (isUserLoading || isCheckingAdmin) && !cachedAdmin;
+
   return {
     isAdmin,
     isSuperAdmin,
@@ -114,7 +120,7 @@ export function useAdmin() {
     adminProfile,
     permissions,
     hasPermission,
-    isLoading: isUserLoading || isCheckingAdmin,
+    isLoading,
     error: userError,
   };
 }
