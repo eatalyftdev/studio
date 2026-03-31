@@ -6,7 +6,7 @@ import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+const WS_SECRET = process.env.WEBSOCKET_SECRET;
 
 async function broadcastJobToNearby(
   event: string,
@@ -23,8 +23,8 @@ async function broadcastJobToNearby(
       body: JSON.stringify({ event, data, targetLat: lat, targetLng: lng, radiusKm, roles }),
       signal: AbortSignal.timeout(3000),
     });
-  } catch (e) {
-    console.warn('[WS] Proximity broadcast failed (non-fatal):', (e as Error).message);
+  } catch {
+    // Non-critical — WebSocket notify failure does not fail the request
   }
 }
 
@@ -52,18 +52,15 @@ export async function POST(request: NextRequest) {
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      console.log('[Rides/Request] Handled by Railway microservice');
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
       const data = await upstream.json().catch(() => ({}));
-      console.warn(`[Rides/Request] Railway rejected: ${upstream.status}`);
       return NextResponse.json(data, { status: upstream.status });
     }
   }
 
   // 2. Fallback: internal Firebase Admin SDK logic
-  console.log('[Rides/Request] Railway unavailable — using Firebase fallback');
   const db = getDb();
   const auth = getAuth();
   const messaging = getMessaging();
@@ -139,7 +136,7 @@ export async function POST(request: NextRequest) {
         title: "New Mission Alert! 🚕",
         body: `Ride requested to ${dropoffAddress.split(',')[0]}.`,
         data: { type: 'new_ride_request', rideId: rideRef.id, requestId: requestRef.id },
-      }).catch(e => console.warn('[FCM] Dispatch failed:', e.message));
+      }).catch(() => { /* FCM failure is non-critical */ });
     }
 
     // Read proximity radius from settings (default 20km for drivers)
@@ -162,7 +159,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, rideId: rideRef.id });
 
   } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

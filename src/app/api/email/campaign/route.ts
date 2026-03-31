@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, sent, failed, total: recipients.length });
   } catch (error) {
     console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
 

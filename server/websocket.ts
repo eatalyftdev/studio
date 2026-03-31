@@ -92,10 +92,10 @@ const httpServer = createServer((req, res) => {
   // ── Internal emit endpoint — called by Next.js API routes ─────────────────
   // POST /internal/emit
   // Body: { event, data, room?, targetLat?, targetLng?, radiusKm?, roles? }
-  // Protected by WEBSOCKET_SECRET env var.
+  // Protected by WEBSOCKET_SECRET env var (required — no fallback).
   if (req.url === "/internal/emit" && req.method === "POST") {
-    const secret = process.env.WEBSOCKET_SECRET || "eatalyft-ws-secret";
-    if (req.headers["x-ws-secret"] !== secret) {
+    const secret = process.env.WEBSOCKET_SECRET;
+    if (!secret || req.headers["x-ws-secret"] !== secret) {
       res.writeHead(401, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Unauthorized" }));
       return;
@@ -152,8 +152,8 @@ const httpServer = createServer((req, res) => {
   // ── Nearby drivers endpoint — for dispatch ─────────────────────────────────
   // GET /internal/nearby-drivers?lat=...&lng=...&radius=30&roles=driver,agent
   if (req.url?.startsWith("/internal/nearby-drivers") && req.method === "GET") {
-    const secret = process.env.WEBSOCKET_SECRET || "eatalyft-ws-secret";
-    if (req.headers["x-ws-secret"] !== secret) {
+    const secret = process.env.WEBSOCKET_SECRET;
+    if (!secret || req.headers["x-ws-secret"] !== secret) {
       res.writeHead(401, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Unauthorized" }));
       return;

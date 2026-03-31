@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+const WS_SECRET = process.env.WEBSOCKET_SECRET;
 
 /** Notify WebSocket server of location update */
 async function notifyWsServer(userId: string, role: string, lat: number, lng: number) {
@@ -88,6 +88,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, userId, latitude: finalLat, longitude: finalLng });
   } catch (error: any) {
     console.error('[Location/Update]', error.message);
-    return NextResponse.json({ error: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

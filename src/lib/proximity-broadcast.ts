@@ -5,7 +5,7 @@
  */
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+const WS_SECRET = process.env.WEBSOCKET_SECRET;
 
 export interface ProximityBroadcastOptions {
   event: string;

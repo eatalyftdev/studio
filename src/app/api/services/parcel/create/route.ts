@@ -6,7 +6,7 @@ import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+const WS_SECRET = process.env.WEBSOCKET_SECRET;
 
 async function broadcastToNearbyAgents(event: string, data: any, lat: number, lng: number, radiusKm: number) {
   try {

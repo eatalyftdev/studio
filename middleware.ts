@@ -3,6 +3,9 @@
  *
  * Applies security headers to every response and enforces strict CORS
  * on all /api/* routes. Runs on Vercel's edge runtime (no Node.js APIs).
+ *
+ * Rate limiting is enforced per-route in API handlers via serverRateLimit()
+ * (see src/lib/api-auth.ts). Stateful limits require a Node.js context.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -45,7 +48,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://*.googleusercontent.com https://*.firebase.com https://*.amazonaws.com",
-    "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://eatalyft.cm wss://eatalyft.cm",
+    "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://eatalyft.cm wss://eatalyft.cm https://*.mesomb.com ws://localhost:3001 wss://*.replit.dev wss://*.repl.co wss://*.replit.app",
     "frame-src 'self' https://www.google.com https://www.recaptcha.net",
     "object-src 'none'",
     "base-uri 'self'",

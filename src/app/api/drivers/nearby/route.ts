@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET || 'eatalyft-ws-secret';
+const WS_SECRET = process.env.WEBSOCKET_SECRET;
 const DEFAULT_RADIUS_KM = 30;
 
 export async function GET(request: NextRequest) {
@@ -102,6 +102,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ ok: true, source: 'firestore', count: nearby.length, nearby });
   } catch (error: any) {
     console.error('[Drivers/Nearby]', error.message);
-    return NextResponse.json({ error: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

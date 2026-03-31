@@ -199,6 +199,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('[Ledger Export]', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

@@ -140,6 +140,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('[Jobs/Nearby]', error.message);
-    return NextResponse.json({ error: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

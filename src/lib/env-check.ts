@@ -36,11 +36,18 @@ const ENV_MANIFEST: EnvVar[] = [
   { name: 'MAILGUN_DOMAIN',      required: false, description: 'Mailgun sending domain' },
 
   /* Security */
-  { name: 'RECAPTCHA_SECRET_KEY', required: false, description: 'Google reCAPTCHA v3 secret' },
-  { name: 'NEXT_PUBLIC_ADMIN_UID',required: false, description: 'Super admin Firebase UID' },
+  { name: 'RECAPTCHA_SECRET_KEY',  required: false, description: 'Google reCAPTCHA v3 secret' },
+  { name: 'NEXT_PUBLIC_ADMIN_UID', required: false, description: 'Super admin Firebase UID' },
+  { name: 'WEBSOCKET_SECRET',      required: true,  description: 'Shared secret for internal WebSocket engine auth' },
 
   /* Google */
   { name: 'NEXT_PUBLIC_GOOGLE_MAPS_API_KEY', required: false, description: 'Google Maps API key' },
+
+  /* AWS / S3 */
+  { name: 'AWS_REGION',            required: false, description: 'AWS region for S3 storage' },
+  { name: 'AWS_ACCESS_KEY_ID',     required: false, description: 'AWS access key ID' },
+  { name: 'AWS_SECRET_ACCESS_KEY', required: false, description: 'AWS secret access key' },
+  { name: 'AWS_S3_BUCKET',         required: false, description: 'S3 bucket name for file uploads' },
 ];
 
 let checked = false;
