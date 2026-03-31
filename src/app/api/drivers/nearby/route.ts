@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET;
+const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
 const DEFAULT_RADIUS_KM = 30;
 
 export async function GET(request: NextRequest) {

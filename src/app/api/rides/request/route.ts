@@ -6,7 +6,7 @@ import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET;
+const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
 
 async function broadcastJobToNearby(
   event: string,

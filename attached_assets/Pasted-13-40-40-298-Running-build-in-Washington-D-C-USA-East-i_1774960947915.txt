@@ -1,0 +1,45 @@
+13:40:40.298 Running build in Washington, D.C., USA (East) – iad1
+13:40:40.298 Build machine configuration: 2 cores, 8 GB
+13:40:40.425 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: ce0c9c9)
+13:40:41.614 Warning: Failed to fetch one or more git submodules
+13:40:41.615 Cloning completed: 1.190s
+13:40:43.015 Restored build cache from previous deployment (CpjfiuQmutbTkApBNpYAT3AizQ51)
+13:40:43.334 Running "vercel build"
+13:40:44.011 Vercel CLI 50.37.3
+13:40:44.349 Installing dependencies...
+13:40:47.290 
+13:40:47.291 removed 1 package, and changed 28 packages in 3s
+13:40:47.291 
+13:40:47.292 133 packages are looking for funding
+13:40:47.292   run `npm fund` for details
+13:40:47.323 Detected Next.js version: 15.5.14
+13:40:47.329 Running "npm run build"
+13:40:47.433 
+13:40:47.433 > nextn@0.1.0 build
+13:40:47.433 > NODE_ENV=production next build
+13:40:47.434 
+13:40:48.195    ▲ Next.js 15.5.14
+13:40:48.195 
+13:40:48.472    Creating an optimized production build ...
+13:41:33.577  ✓ Compiled successfully in 42s
+13:41:33.603    Linting and checking validity of types ...
+13:42:07.057 Failed to compile.
+13:42:07.058 
+13:42:07.058 ./src/app/api/drivers/nearby/route.ts:51:11
+13:42:07.058 Type error: No overload matches this call.
+13:42:07.059   Overload 1 of 2, '(input: string | Request | URL, init?: RequestInit | undefined): Promise<Response>', gave the following error.
+13:42:07.059     Type '{ 'x-ws-secret': string | undefined; }' is not assignable to type 'HeadersInit | undefined'.
+13:42:07.059       Type '{ 'x-ws-secret': string | undefined; }' is not assignable to type 'undefined'.
+13:42:07.059   Overload 2 of 2, '(input: URL | RequestInfo, init?: RequestInit | undefined): Promise<Response>', gave the following error.
+13:42:07.059     Type '{ 'x-ws-secret': string | undefined; }' is not assignable to type 'HeadersInit | undefined'.
+13:42:07.059       Type '{ 'x-ws-secret': string | undefined; }' is not assignable to type 'undefined'.
+13:42:07.059 
+13:42:07.060 [0m [90m 49 |[39m         [32m`${WS_URL}/internal/nearby-drivers?lat=${lat}&lng=${lng}&radius=${radius}&roles=${roles.join(',')}`[39m[33m,[39m
+13:42:07.060  [90m 50 |[39m         {
+13:42:07.060 [31m[1m>[22m[39m[90m 51 |[39m           headers[33m:[39m { [32m'x-ws-secret'[39m[33m:[39m [33mWS_SECRET[39m }[33m,[39m
+13:42:07.060  [90m    |[39m           [31m[1m^[22m[39m
+13:42:07.060  [90m 52 |[39m           signal[33m:[39m [33mAbortSignal[39m[33m.[39mtimeout([35m2000[39m)[33m,[39m
+13:42:07.061  [90m 53 |[39m         }
+13:42:07.061  [90m 54 |[39m       )[33m;[39m[0m
+13:42:07.128 Next.js build worker exited with code: 1 and signal: null
+13:42:07.153 Error: Command "npm run build" exited with 1

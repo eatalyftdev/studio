@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET;
+const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
 
 /** Notify WebSocket server of location update */
 async function notifyWsServer(userId: string, role: string, lat: number, lng: number) {
