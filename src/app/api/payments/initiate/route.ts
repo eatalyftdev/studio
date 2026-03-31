@@ -13,6 +13,17 @@ export const dynamic = 'force-dynamic';
  * Updates Firestore synchronously so the checkout listener fires immediately.
  */
 export async function POST(request: NextRequest) {
+  // ── Auth guard: valid Firebase token required ─────────────────────────────
+  const { verifyToken, serverRateLimit, getClientIp } = await import('@/lib/api-auth');
+  const ip = getClientIp(request);
+  const rl = serverRateLimit(ip, '/api/payments/initiate', 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'RATE_LIMITED', message: 'Too many requests.' }, { status: 429 });
+  }
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const callerUid = authResult.decoded.uid;
+
   try {
     const { paymentRequestId, phoneNumber, service } = await request.json();
 
@@ -31,6 +42,11 @@ export async function POST(request: NextRequest) {
     }
 
     const paymentData = pSnap.data()!;
+
+    // Ownership check: ensure the caller owns this payment request
+    if (paymentData.userId !== callerUid) {
+      return NextResponse.json({ error: 'FORBIDDEN', message: 'Access denied to this payment request.' }, { status: 403 });
+    }
 
     // Idempotency guard
     if (paymentData.status === 'SUCCESS') {
@@ -164,7 +180,6 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error("[EataPay] Fatal failure:", (error as Error).message);
-    return NextResponse.json({ error: "Internal failure.", detail: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal failure." }, { status: 500 });
   }
 }

@@ -22,6 +22,16 @@ export const dynamic = 'force-dynamic';
  * }
  */
 export async function POST(request: NextRequest) {
+  // ── Auth guard: admin-only endpoint ──────────────────────────────────────
+  const { requireAdmin, serverRateLimit, getClientIp } = await import('@/lib/api-auth');
+  const ip = getClientIp(request);
+  const rl = serverRateLimit(ip, '/api/email/send', 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'RATE_LIMITED', message: 'Too many requests.' }, { status: 429 });
+  }
+  const authResult = await requireAdmin(request);
+  if ('error' in authResult) return authResult.error;
+
   try {
     const { to, templateId, subject, html, from, variables } = await request.json();
 
@@ -60,7 +70,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result);
 
   } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal error.' }, { status: 500 });
   }
 }

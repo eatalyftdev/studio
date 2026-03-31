@@ -1,35 +1,43 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { templates } from '@/lib/mail/templates';
+import { serverRateLimit, getClientIp } from '@/lib/api-auth';
+import { validateBody, z, EmailSchema } from '@/lib/validate';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
+const Schema = z.object({
+  email: EmailSchema,
+  name: z.string().min(1).max(120),
+});
+
 /**
  * @fileOverview Registration Welcome Dispatch.
  * Synchronizes with the User Signup flow to welcome new nodes.
+ * Rate-limited: 5 welcome emails per IP per hour to prevent spam.
  */
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rl = serverRateLimit(ip, '/api/email/register', 5, 3_600_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'RATE_LIMITED', message: 'Too many requests.' }, { status: 429 });
+  }
+
+  const result = await validateBody(request, Schema);
+  if (!result.success) return result.response;
+  const { email, name } = result.data;
+
   try {
-    const { email, name } = await request.json();
-
-    if (!email || !name) {
-      return NextResponse.json({ error: "Missing parameters." }, { status: 400 });
-    }
-
-    const result = await sendEmail({
+    const sent = await sendEmail({
       to: email,
       subject: "Welcome to the Horizon Ecosystem! 🚀",
       html: templates.welcome(name),
       templateName: 'welcome',
-      metadata: { source: 'signup_terminal' }
+      metadata: { source: 'signup_terminal' },
     });
-
-    return NextResponse.json(result);
-
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json(sent);
+  } catch {
+    return NextResponse.json({ error: 'Internal error.' }, { status: 500 });
   }
 }

@@ -100,6 +100,16 @@ async function emitWebSocket(event: string, payload: any, room?: string | null):
 }
 
 export async function POST(req: NextRequest) {
+  // ── Auth guard: admins only ───────────────────────────────────────────────
+  const { requireAdmin, serverRateLimit, getClientIp } = await import('@/lib/api-auth');
+  const ip = getClientIp(req);
+  const rl = serverRateLimit(ip, '/api/broadcast', 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'RATE_LIMITED', message: 'Too many requests.' }, { status: 429 });
+  }
+  const authResult = await requireAdmin(req);
+  if ('error' in authResult) return authResult.error;
+
   try {
     const body = await req.json();
     const {
@@ -180,7 +190,8 @@ export async function POST(req: NextRequest) {
       wsEmitted,
     });
   } catch (err: any) {
-    console.error('[Broadcast API] Error:', err);
-    return NextResponse.json({ error: err.message || 'Internal error' }, { status: 500 });
+    const { logger } = await import('@/lib/server-logger');
+    logger.error('[Broadcast API] Error', { route: '/api/broadcast', extra: { error: (err as Error).message } });
+    return NextResponse.json({ error: 'Internal error' }, { status: 500 });
   }
 }
