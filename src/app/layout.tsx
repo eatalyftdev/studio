@@ -9,6 +9,7 @@ import { SocketProvider } from '@/context/socket-context';
 import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
 import StructuredData from '@/components/StructuredData';
+import OfflineDetector from '@/components/OfflineDetector';
 import { getDb } from '@/ai/firebase';
 
 const notoSans = Noto_Sans({
@@ -166,6 +167,7 @@ export default function RootLayout({
           </LanguageProvider>
         </FirebaseClientProvider>
         <Toaster />
+        <OfflineDetector />
       </body>
     </html>
   );
