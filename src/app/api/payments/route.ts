@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 const PaymentSchema = z.object({
   payer:       PhoneSchema,
   amount:      AmountSchema,
-  service:     z.enum(['MTN', 'ORANGE', 'mtn', 'orange']).transform(v => v.toUpperCase() as 'MTN' | 'ORANGE'),
+  service:     z.enum(['MTN', 'ORANGE']),
   serviceType: z.string().max(100).optional(),
   details:     z.string().max(500).optional(),
 });
