@@ -258,7 +258,7 @@ export function withAdminAuth(
   handler: (request: NextRequest, auth: AuthContext, params?: any) => Promise<NextResponse>,
   requiredPermission?: string
 ) {
-  return async (request: NextRequest, context: { params?: any } = {}): Promise<NextResponse> => {
+  return async (request: NextRequest, context: { params: any }): Promise<NextResponse> => {
     const preflight = handleCors(request);
     if (preflight) return preflight;
 
@@ -292,6 +292,6 @@ export function withAdminAuth(
       }
     }
 
-    return handler(request, authCtx, context?.params);
+    return handler(request, authCtx, context.params);
   };
 }

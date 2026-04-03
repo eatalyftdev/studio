@@ -1,0 +1,149 @@
+You’re hitting a Next.js 15 App Router type enforcement issue — specifically around how route handlers are typed. Let’s break it down precisely and fix it cleanly. ⚙️🔥
+
+⸻
+
+🚨 Root Cause
+
+Your API route:
+
+src/app/api/rbac/assign-role/route.ts
+
+has a POST handler with an invalid second argument type:
+
+export async function POST(req: Request, { params }: { params?: any }) {
+
+❌ This is no longer valid in Next.js 15
+
+⸻
+
+✅ What Next.js 15 Expects
+
+Next.js now enforces a strict type:
+
+import { NextRequest } from 'next/server';
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Record<string, string> }
+) {
+
+OR simply:
+
+export async function POST(req: Request) {
+
+👉 If your route does NOT use dynamic params, you should NOT include the second argument at all.
+
+⸻
+
+🛠️ Fix Options
+
+✅ Option 1: No Dynamic Route Params (Most Likely)
+
+If your route is:
+
+/api/rbac/assign-role
+
+👉 Then fix it like this:
+
+import { NextRequest, NextResponse } from 'next/server';
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+
+    // your logic here
+    return NextResponse.json({ success: true });
+
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Something went wrong' },
+      { status: 500 }
+    );
+  }
+}
+
+
+⸻
+
+✅ Option 2: If You Actually Use Params
+
+If your route is something like:
+
+/api/rbac/assign-role/[userId]
+
+👉 Then use:
+
+import { NextRequest, NextResponse } from 'next/server';
+
+export async function POST(
+  req: NextRequest,
+  context: { params: { userId: string } }
+) {
+  const { userId } = context.params;
+
+  const body = await req.json();
+
+  return NextResponse.json({ userId, ...body });
+}
+
+
+⸻
+
+❌ What You Must Remove
+
+Remove this pattern completely:
+
+{ params?: any } | undefined
+
+👉 Why?
+	•	It violates strict typing
+	•	Next.js expects a defined structure, not optional/undefined unions
+
+⸻
+
+⚠️ Extra Warning in Your Logs
+
+Warning: Failed to fetch one or more git submodules
+
+This is separate but important:
+
+🔍 Fix it if you use submodules:
+
+git submodule update --init --recursive
+
+Or remove submodule references if unused.
+
+⸻
+
+💡 Pro Tip (For Your RBAC System)
+
+Since you’re building admin role management, structure your API like this:
+
+/api/rbac/
+  ├── assign-role
+  ├── remove-role
+  ├── permissions
+  ├── roles
+
+And keep handlers lean + validated:
+	•	Validate input with zod
+	•	Use middleware for auth
+	•	Never trust raw request body
+
+⸻
+
+🚀 Final Fix Summary
+
+✔ Remove invalid { params?: any }
+✔ Use NextRequest
+✔ Only include context if needed
+✔ Match strict typing exactly
+
+⸻
+
+If you want, I can:
+	•	Audit your full RBAC API structure 🧠
+	•	Fix all route handlers to be production-safe 🔐
+	•	Add permission middleware + role guards 🔥
+
+Just say the word.
