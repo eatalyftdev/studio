@@ -52,9 +52,31 @@ Key variable groups:
 ### API Security Utilities (`src/lib/api-auth.ts`)
 - `verifyToken(request)` — Firebase Admin SDK ID token verification
 - `requireAdmin(request)` — token verification + RBAC check (roles: `admin`, `superAdmin`, `super_admin`)
+- `withAdminAuth(handler, requiredPermission?)` — HOF wrapping CORS + rate-limiting + JWT verification + permission check for API routes
+- `resolveAdminContext(uid)` — resolves effective permissions by merging `roleId` role perms + direct perms
 - `serverRateLimit(ip, route, max, windowMs)` — in-memory per-IP rate limiting
 - `getClientIp(request)` — extracts real IP from `x-forwarded-for`
 - `isSafeRedirectUrl(url)` — validates redirect targets against whitelist (prevents open redirect attacks)
+
+### RBAC System (`src/lib/permissions.ts`)
+- 30+ granular permissions in 5 groups: `users`, `rides`, `food_orders`, `management`, `platform`
+- Standard role templates: `viewer`, `support_agent`, `operations_manager`, `finance_admin`, `super_admin`
+- Backward-compatible legacy section IDs for existing permission checks
+- Permissions: `wildcard *` = full access; each section has `read`, `write`, `delete` sub-permissions
+
+### Role Management
+- Custom roles stored in Firestore `/roles` collection (readable by any admin, writable by super_admin only)
+- System roles have `isSystem: true` and cannot be deleted
+- Admin accounts can have a `roleId` field; effective permissions = union of role perms + direct perms
+- Real-time permission sync via `onSnapshot` in `use-admin` hook
+- Immutable audit log in Firestore `/audit_logs` — update/delete denied by security rules
+
+### Admin UI RBAC Features
+- `/admin/management/roles` — create/edit/delete custom roles with permission checkboxes, template presets
+- `/admin/management/admins` — manage admin accounts with "Edit Permissions" and "Assign Role" per account
+- Admin layout sidebar items filtered by `hasPermission()` — users only see what they can access
+- `AdminAuthGuard` redirects unauthenticated users to `/admin/login?redirect=<path>`
+- 5 REST API routes under `/api/rbac/` for programmatic role management
 
 ### Server Logger (`src/lib/server-logger.ts`)
 - Structured JSON logging to stdout/stderr (replaces console.log/warn/error in API routes)

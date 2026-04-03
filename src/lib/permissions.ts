@@ -1,0 +1,142 @@
+/**
+ * @fileOverview EataLyft Horizon — Central Permission Registry
+ *
+ * Single source of truth for all RBAC permissions.
+ * Add new permissions here and they auto-sync into the admin UI.
+ *
+ * Permission format: <scope>:<action>  (e.g. "users:manage")
+ * Legacy section IDs (e.g. "users", "rides") are kept for backward compatibility.
+ */
+
+export interface Permission {
+  id: string;
+  label: string;
+  description: string;
+  group: string;
+  legacy?: string;
+}
+
+export interface PermissionGroup {
+  id: string;
+  label: string;
+  permissions: Permission[];
+}
+
+export const PERMISSION_REGISTRY: PermissionGroup[] = [
+  {
+    id: 'fleet_personnel',
+    label: 'Fleet & Personnel',
+    permissions: [
+      { id: 'users', label: 'Users', description: 'View and manage platform users', group: 'fleet_personnel' },
+      { id: 'dispatch', label: 'Dispatch Hub', description: 'Manage dispatch operators', group: 'fleet_personnel' },
+      { id: 'accountants', label: 'Ledger Personnel', description: 'Manage accountant accounts', group: 'fleet_personnel' },
+      { id: 'drivers', label: 'Pilots', description: 'Manage driver/pilot accounts', group: 'fleet_personnel' },
+      { id: 'agents', label: 'Delivery Agents', description: 'Manage delivery agent accounts', group: 'fleet_personnel' },
+      { id: 'vendors', label: 'Vendors', description: 'Manage restaurant and store vendors', group: 'fleet_personnel' },
+      { id: 'influencers', label: 'Influencers', description: 'Manage influencer accounts', group: 'fleet_personnel' },
+    ],
+  },
+  {
+    id: 'services_booking',
+    label: 'Services & Booking',
+    permissions: [
+      { id: 'hotels', label: 'Hotels', description: 'Manage hotel listings', group: 'services_booking' },
+      { id: 'rooms', label: 'Room Registry', description: 'Manage hotel room inventory', group: 'services_booking' },
+      { id: 'hotel_bookings', label: 'Stay Manifests', description: 'View and manage hotel bookings', group: 'services_booking' },
+      { id: 'handymen', label: 'Technicians', description: 'Manage handyman/technician accounts', group: 'services_booking' },
+      { id: 'nannies', label: 'Caregivers', description: 'Manage nanny/caregiver accounts', group: 'services_booking' },
+      { id: 'agencies', label: 'Agencies', description: 'Manage bus and transport agencies', group: 'services_booking' },
+      { id: 'trips', label: 'Inter-City Missions', description: 'Manage intercity trip schedules', group: 'services_booking' },
+      { id: 'menu', label: 'Global Menu', description: 'Manage food menu items', group: 'services_booking' },
+      { id: 'bus_tickets', label: 'Bus Tickets', description: 'View and manage bus ticketing', group: 'services_booking' },
+    ],
+  },
+  {
+    id: 'mission_history',
+    label: 'Mission History',
+    permissions: [
+      { id: 'rides', label: 'Mobility Log', description: 'View and manage ride missions', group: 'mission_history' },
+      { id: 'food_orders', label: 'Food Orders', description: 'View and manage food order missions', group: 'mission_history' },
+      { id: 'parcels', label: 'Parcels', description: 'View and manage parcel delivery missions', group: 'mission_history' },
+      { id: 'handyman_jobs', label: 'FixHub Log', description: 'View and manage handyman job missions', group: 'mission_history' },
+      { id: 'nanny_jobs', label: 'LyftCare Log', description: 'View and manage nanny job missions', group: 'mission_history' },
+    ],
+  },
+  {
+    id: 'finance_comms',
+    label: 'Finance & Communication',
+    permissions: [
+      { id: 'transactions', label: 'Ledger Audit', description: 'View financial transaction ledger', group: 'finance_comms' },
+      { id: 'payouts', label: 'Payout Hub', description: 'Manage partner payout requests', group: 'finance_comms' },
+      { id: 'promotions', label: 'Promo Codes', description: 'Manage promotional codes and campaigns', group: 'finance_comms' },
+      { id: 'broadcasts', label: 'Push Hub', description: 'Send broadcast push notifications', group: 'finance_comms' },
+      { id: 'tickets', label: 'Support Nexus', description: 'Handle customer support tickets', group: 'finance_comms' },
+      { id: 'email_compose', label: 'Email Composer', description: 'Compose and send administrative emails', group: 'finance_comms' },
+      { id: 'email_logs', label: 'Email Registry', description: 'View email delivery logs', group: 'finance_comms' },
+      { id: 'email_templates', label: 'Template Builder', description: 'Manage email templates', group: 'finance_comms' },
+      { id: 'campaigns', label: 'Campaign Engine', description: 'Manage marketing campaigns', group: 'finance_comms' },
+      { id: 'messages', label: 'Inter-App Comms', description: 'Access inter-app messaging system', group: 'finance_comms' },
+    ],
+  },
+  {
+    id: 'content_infra',
+    label: 'Content & Infrastructure',
+    permissions: [
+      { id: 'content', label: 'Content Management', description: 'Manage platform content (blog, FAQs, etc.)', group: 'content_infra' },
+      { id: 'assets', label: 'Asset Audit', description: 'View and manage system assets', group: 'content_infra' },
+      { id: 'fleet', label: 'Fleet Audit', description: 'View and manage transport fleet', group: 'content_infra' },
+      { id: 'settings', label: 'System Settings', description: 'Access and modify system configuration', group: 'content_infra' },
+    ],
+  },
+];
+
+export const ALL_PERMISSIONS: Permission[] = PERMISSION_REGISTRY.flatMap(g => g.permissions);
+export const ALL_PERMISSION_IDS: string[] = ALL_PERMISSIONS.map(p => p.id);
+
+export function getPermissionLabel(id: string): string {
+  return ALL_PERMISSIONS.find(p => p.id === id)?.label ?? id;
+}
+
+export function getPermissionGroup(id: string): string {
+  return ALL_PERMISSIONS.find(p => p.id === id)?.group ?? 'unknown';
+}
+
+export const STANDARD_ROLE_TEMPLATES: Record<string, { label: string; description: string; permissions: string[] }> = {
+  dispatch_officer: {
+    label: 'Dispatch Officer',
+    description: 'Full visibility over missions — rides, food, parcels, jobs.',
+    permissions: ['users', 'rides', 'food_orders', 'parcels', 'handyman_jobs', 'nanny_jobs', 'drivers', 'agents'],
+  },
+  financial_analyst: {
+    label: 'Financial Analyst',
+    description: 'Read access to all financial records.',
+    permissions: ['transactions', 'payouts', 'promotions'],
+  },
+  support_agent: {
+    label: 'Support Agent',
+    description: 'Manage customer support tickets and communications.',
+    permissions: ['tickets', 'users', 'messages'],
+  },
+  content_manager: {
+    label: 'Content Manager',
+    description: 'Manage content, blog, FAQs, and email communications.',
+    permissions: ['content', 'email_compose', 'email_logs', 'email_templates', 'campaigns', 'broadcasts'],
+  },
+  vendor_manager: {
+    label: 'Vendor Manager',
+    description: 'Manage food vendors, menus, and food orders.',
+    permissions: ['vendors', 'menu', 'food_orders', 'hotels', 'rooms', 'hotel_bookings'],
+  },
+};
+
+export const WILDCARD = '*';
+
+export function resolvePermissions(permissions: string[]): string[] {
+  if (permissions.includes(WILDCARD)) return [WILDCARD];
+  return [...new Set(permissions)];
+}
+
+export function checkPermission(permissions: string[], required: string): boolean {
+  if (permissions.includes(WILDCARD)) return true;
+  return permissions.includes(required);
+}

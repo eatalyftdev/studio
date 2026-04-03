@@ -2,11 +2,13 @@
  * @fileOverview EataLyft — API Route Security Utilities
  *
  * Provides:
- *  - verifyToken(request)   — Firebase ID token verification (returns decoded token or null)
- *  - requireAdmin(request)  — Verifies token AND checks admin/superAdmin role
- *  - serverRateLimit(...)   — In-memory per-IP rate limiting for API routes
- *  - corsHeaders(origin)    — Strict CORS origin validation
- *  - ADMIN_ROLES            — Set of roles with admin privileges
+ *  - verifyToken(request)       — Firebase ID token verification
+ *  - requireAdmin(request)      — Verifies token AND checks admin/superAdmin role
+ *  - withAdminAuth(handler, p)  — HOF wrapping handler with full RBAC enforcement
+ *  - resolveAdminContext(uid)   — Loads permissions from Firestore (supports roleId)
+ *  - serverRateLimit(...)       — In-memory per-IP rate limiting for API routes
+ *  - corsHeaders(origin)        — Strict CORS origin validation
+ *  - ADMIN_ROLES                — Set of roles with admin privileges
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -187,4 +189,109 @@ export function isSafeRedirectUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/* ── RBAC: Permission-Aware Context ────────────────────────────────────────── */
+
+export interface AuthContext {
+  uid: string;
+  email: string;
+  isSuperAdmin: boolean;
+  permissions: string[];
+  role: string;
+  roleId?: string;
+}
+
+const SUPER_ADMIN_UID = process.env.ADMIN_UID || '';
+
+/**
+ * Resolve admin permissions for a given UID from Firestore.
+ * Merges direct permissions + role-based permissions.
+ */
+export async function resolveAdminContext(uid: string): Promise<AuthContext | null> {
+  try {
+    const { getDb } = await import('@/ai/firebase');
+    const db = getDb();
+    if (!db) return null;
+
+    if (uid === SUPER_ADMIN_UID) {
+      return { uid, email: '', isSuperAdmin: true, permissions: ['*'], role: 'super_admin' };
+    }
+
+    const adminSnap = await db.collection('admins').doc(uid).get();
+    if (!adminSnap.exists) return null;
+
+    const data = adminSnap.data()!;
+    let permissions: string[] = data.permissions || [];
+
+    if (data.roleId) {
+      const roleSnap = await db.collection('roles').doc(data.roleId).get();
+      if (roleSnap.exists) {
+        const roleData = roleSnap.data()!;
+        permissions = [...new Set([...permissions, ...(roleData.permissions || [])])];
+      }
+    }
+
+    return {
+      uid,
+      email: data.email || '',
+      isSuperAdmin: data.isSuperAdmin === true,
+      permissions,
+      role: data.role || 'admin',
+      roleId: data.roleId,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Higher-order function that wraps an API handler with full RBAC enforcement.
+ * Validates JWT, resolves permissions, and checks required permission.
+ *
+ * @example
+ * export const GET = withAdminAuth(async (req, ctx) => {
+ *   return NextResponse.json({ uid: ctx.uid });
+ * }, 'rides');
+ */
+export function withAdminAuth(
+  handler: (request: NextRequest, auth: AuthContext, params?: any) => Promise<NextResponse>,
+  requiredPermission?: string
+) {
+  return async (request: NextRequest, context?: { params?: any }): Promise<NextResponse> => {
+    const preflight = handleCors(request);
+    if (preflight) return preflight;
+
+    const ip = getClientIp(request);
+    const { allowed } = serverRateLimit(ip, request.nextUrl.pathname, 120, 60_000);
+    if (!allowed) return rateLimitResponse(Date.now() + 60_000);
+
+    const tokenResult = await verifyToken(request);
+    if ('error' in tokenResult) return tokenResult.error;
+
+    const uid = tokenResult.decoded.uid;
+    const authCtx = await resolveAdminContext(uid);
+
+    if (!authCtx) {
+      return NextResponse.json({ error: 'FORBIDDEN', message: 'Not an admin account.' }, { status: 403 });
+    }
+
+    if (requiredPermission) {
+      const hasPermission =
+        authCtx.permissions.includes('*') || authCtx.permissions.includes(requiredPermission);
+      if (!hasPermission) {
+        logger.warn('[RBAC] Permission denied', {
+          route: request.nextUrl.pathname,
+          userId: uid,
+          extra: { required: requiredPermission, held: authCtx.permissions },
+        });
+        return NextResponse.json(
+          { error: 'FORBIDDEN', message: `Missing permission: ${requiredPermission}` },
+          { status: 403 }
+        );
+      }
+    }
+
+    return handler(request, authCtx, context?.params);
+  };
 }

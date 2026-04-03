@@ -29,8 +29,10 @@ import { cn } from '@/lib/utils';
 import { useAdmin, SUPER_ADMIN_UID } from '@/hooks/use-admin';
 import {
   bootstrapSuperAdminAction, createAdminAction, updateAdminPermissionsAction,
-  deleteAdminAction, listAdminsAction,
+  deleteAdminAction, listAdminsAction, assignRoleToAdminAction, listRolesAction,
+  type RoleRecord,
 } from '../../admin-actions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 /* ─────────────────────────────────────────────────────────────
    Permission sections definition
@@ -112,6 +114,7 @@ type AdminRecord = {
   isSuperAdmin: boolean;
   createdAt: string | null;
   createdBy: string;
+  roleId?: string;
 };
 
 /* ─────────────────────────────────────────────────────────────
@@ -414,11 +417,86 @@ function EditPermissionsDialog({
 }
 
 /* ─────────────────────────────────────────────────────────────
+   Assign Role Dialog
+───────────────────────────────────────────────────────────── */
+function AssignRoleDialog({
+  admin, onClose, onSaved, assignerUid,
+}: { admin: AdminRecord | null; onClose: () => void; onSaved: () => void; assignerUid: string }) {
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+  const [roles, setRoles] = useState<RoleRecord[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>('none');
+
+  useEffect(() => {
+    if (!admin) return;
+    setSelectedRoleId(admin.roleId || 'none');
+    listRolesAction().then(res => { if (res.success) setRoles(res.roles); });
+  }, [admin]);
+
+  const handleSave = () => {
+    if (!admin) return;
+    startTransition(async () => {
+      const roleId = selectedRoleId === 'none' ? null : selectedRoleId;
+      const res = await assignRoleToAdminAction(admin.id, roleId, assignerUid);
+      if (res.success) {
+        toast({ title: 'Role Updated', description: roleId ? `Role assigned successfully.` : 'Role removed from admin.' });
+        onSaved();
+        onClose();
+      } else {
+        toast({ title: 'Failed', description: res.error, variant: 'destructive' });
+      }
+    });
+  };
+
+  return (
+    <Dialog open={!!admin} onOpenChange={v => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldCheck className="size-5 text-primary" />
+            Assign Role — {admin?.displayName}
+          </DialogTitle>
+          <DialogDescription>
+            Assign a custom role to supplement or replace direct permissions. Role permissions are merged in real-time.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-2 space-y-3">
+          <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Custom Role</Label>
+          <Select value={selectedRoleId} onValueChange={setSelectedRoleId}>
+            <SelectTrigger className="h-10">
+              <SelectValue placeholder="Select a role..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No role (direct permissions only)</SelectItem>
+              {roles.map(r => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.name} ({r.permissions.length} perms)
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {roles.length === 0 && (
+            <p className="text-xs text-muted-foreground">No custom roles created yet. Create roles in the Role Management page.</p>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave} disabled={isPending} className="gap-2">
+            {isPending && <Loader2 className="size-4 animate-spin" />}
+            Save Assignment
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
    Admin Row Card
 ───────────────────────────────────────────────────────────── */
 function AdminCard({
-  admin, onEdit, onDelete,
-}: { admin: AdminRecord; onEdit: (a: AdminRecord) => void; onDelete: (a: AdminRecord) => void }) {
+  admin, onEdit, onDelete, onAssignRole,
+}: { admin: AdminRecord; onEdit: (a: AdminRecord) => void; onDelete: (a: AdminRecord) => void; onAssignRole: (a: AdminRecord) => void }) {
   const isSA = admin.isSuperAdmin || admin.role === 'super_admin';
   const permCount = admin.permissions.includes('*') ? 'All sections' : `${admin.permissions.length} section${admin.permissions.length !== 1 ? 's' : ''}`;
   const isProtected = admin.id === SUPER_ADMIN_UID;
@@ -465,6 +543,13 @@ function AdminCard({
           >
             <ShieldCheck className="size-4" /> Edit Permissions
           </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2 cursor-pointer"
+            onSelect={() => onAssignRole(admin)}
+            disabled={isProtected}
+          >
+            <Shield className="size-4" /> Assign Role
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="text-destructive focus:text-destructive gap-2 cursor-pointer"
@@ -491,6 +576,7 @@ export default function AdminsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<AdminRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminRecord | null>(null);
+  const [assignRoleTarget, setAssignRoleTarget] = useState<AdminRecord | null>(null);
   const [isDeleting, startDelete] = useTransition();
   const [filter, setFilter] = useState<'all' | 'super_admin' | 'admin'>('all');
 
@@ -602,6 +688,7 @@ export default function AdminsPage() {
                   admin={admin}
                   onEdit={setEditTarget}
                   onDelete={setDeleteTarget}
+                  onAssignRole={setAssignRoleTarget}
                 />
               ))}
             </div>
@@ -620,6 +707,13 @@ export default function AdminsPage() {
         admin={editTarget}
         onClose={() => setEditTarget(null)}
         onSaved={loadAdmins}
+      />
+
+      <AssignRoleDialog
+        admin={assignRoleTarget}
+        onClose={() => setAssignRoleTarget(null)}
+        onSaved={loadAdmins}
+        assignerUid={user?.uid || SUPER_ADMIN_UID}
       />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={open => !open && setDeleteTarget(null)}>

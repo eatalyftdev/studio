@@ -67,6 +67,8 @@ import {
     Calculator,
     ServerCrash,
     Radio,
+    Lock,
+    Loader2,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -81,104 +83,126 @@ import { formatDistanceToNow } from 'date-fns';
 import { playNotificationSound } from '@/lib/sound';
 import { doc } from 'firebase/firestore';
 
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+  permission?: string;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
 const AdminSidebar = () => {
     const pathname = usePathname();
     const { user, hasPermission, isSuperAdmin } = useAdmin();
     const firestore = useFirestore();
 
-    // Dynamic Branding Sync
     const seoConfigRef = useMemoFirebase(() => {
         if (!firestore) return null;
         return doc(firestore, 'system/settings/seo', 'config');
     }, [firestore]);
     const { data: seoConfig } = useDoc<any>(seoConfigRef);
 
-    const menuGroups = useMemo(() => [
+    const menuGroups = useMemo<NavGroup[]>(() => [
       {
         label: 'Fleet & Commerce',
         items: [
-          { href: '/admin/management/users', label: 'Users', icon: Users },
-          { href: '/admin/management/dispatch', label: 'Dispatch Hub', icon: UserCog },
-          { href: '/admin/management/accountants', label: 'Ledger Personnel', icon: Calculator },
-          { href: '/admin/management/drivers', label: 'Pilots', icon: Car },
-          { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
-          { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
-          { href: '/admin/management/influencers', label: 'Influencers', icon: Star },
-          { href: '/admin/management/hotels', label: 'Hotels', icon: BedDouble },
-          { href: '/admin/management/rooms', label: 'Room Registry', icon: LayoutGrid },
-          { href: '/admin/management/hotel-bookings', label: 'Stay Manifests', icon: Calendar },
-          { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench },
-          { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby },
-          { href: '/admin/management/agencies', label: 'Agencies', icon: Building },
-          { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus },
-          { href: '/admin/management/menu', label: 'Global Menu', icon: LayoutGrid },
-          { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket },
-          { href: '/admin/management/subscriptions', label: 'Ride Subscriptions', icon: CreditCard },
+          { href: '/admin/management/users', label: 'Users', icon: Users, permission: 'users' },
+          { href: '/admin/management/dispatch', label: 'Dispatch Hub', icon: UserCog, permission: 'dispatch' },
+          { href: '/admin/management/accountants', label: 'Ledger Personnel', icon: Calculator, permission: 'accountants' },
+          { href: '/admin/management/drivers', label: 'Pilots', icon: Car, permission: 'drivers' },
+          { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck, permission: 'agents' },
+          { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils, permission: 'vendors' },
+          { href: '/admin/management/influencers', label: 'Influencers', icon: Star, permission: 'influencers' },
+          { href: '/admin/management/hotels', label: 'Hotels', icon: BedDouble, permission: 'hotels' },
+          { href: '/admin/management/rooms', label: 'Room Registry', icon: LayoutGrid, permission: 'rooms' },
+          { href: '/admin/management/hotel-bookings', label: 'Stay Manifests', icon: Calendar, permission: 'hotel_bookings' },
+          { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench, permission: 'handymen' },
+          { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby, permission: 'nannies' },
+          { href: '/admin/management/agencies', label: 'Agencies', icon: Building, permission: 'agencies' },
+          { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus, permission: 'trips' },
+          { href: '/admin/management/menu', label: 'Global Menu', icon: LayoutGrid, permission: 'menu' },
+          { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket, permission: 'bus_tickets' },
+          { href: '/admin/management/subscriptions', label: 'Ride Subscriptions', icon: CreditCard, permission: 'rides' },
         ],
       },
       {
         label: 'Mission History',
         items: [
-          { href: '/admin/management/rides', label: 'Mobility Log', icon: HistoryIcon },
-          { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
-          { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
-          { href: '/admin/management/handyman-jobs', label: 'FixHub Log', icon: Wrench },
-          { href: '/admin/management/nanny-jobs', label: 'LyftCare Log', icon: Baby },
+          { href: '/admin/management/rides', label: 'Mobility Log', icon: HistoryIcon, permission: 'rides' },
+          { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart, permission: 'food_orders' },
+          { href: '/admin/management/parcels', label: 'Parcels', icon: Send, permission: 'parcels' },
+          { href: '/admin/management/handyman-jobs', label: 'FixHub Log', icon: Wrench, permission: 'handyman_jobs' },
+          { href: '/admin/management/nanny-jobs', label: 'LyftCare Log', icon: Baby, permission: 'nanny_jobs' },
         ],
       },
       {
         label: 'Content & Engagement',
         items: [
-          { href: '/admin/management/destinations', label: 'Top Cities', icon: MapPin },
-          { href: '/admin/management/faqs', label: 'FAQ Hub', icon: FileQuestion },
-          { href: '/admin/management/blog', label: 'Editorial Hub', icon: FileText },
-          { href: '/admin/management/travel-deals', label: 'Corridor Ads', icon: Plane },
-          { href: '/admin/management/partners', label: 'Brand Partners', icon: Handshake },
-          { href: '/admin/management/testimonials', label: 'Feedback registry', icon: Quote },
+          { href: '/admin/management/destinations', label: 'Top Cities', icon: MapPin, permission: 'content' },
+          { href: '/admin/management/faqs', label: 'FAQ Hub', icon: FileQuestion, permission: 'content' },
+          { href: '/admin/management/blog', label: 'Editorial Hub', icon: FileText, permission: 'content' },
+          { href: '/admin/management/travel-deals', label: 'Corridor Ads', icon: Plane, permission: 'content' },
+          { href: '/admin/management/partners', label: 'Brand Partners', icon: Handshake, permission: 'content' },
+          { href: '/admin/management/testimonials', label: 'Feedback registry', icon: Quote, permission: 'content' },
         ]
       },
       {
         label: 'Communication & Finance',
         items: [
-          { href: '/admin/management/payouts', label: 'Payout Hub', icon: CreditCard },
-          { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag },
-          { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone },
-          { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy },
-          { href: '/admin/management/email-compose', label: 'Email Composer', icon: Mail },
-          { href: '/admin/management/email-logs', label: 'Email Registry', icon: ReceiptText },
-          { href: '/admin/management/email-templates', label: 'Template Builder', icon: FileText },
-          { href: '/admin/management/campaigns', label: 'Campaign Engine', icon: Send },
-          { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare },
-          { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText },
+          { href: '/admin/management/payouts', label: 'Payout Hub', icon: CreditCard, permission: 'payouts' },
+          { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag, permission: 'promotions' },
+          { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone, permission: 'broadcasts' },
+          { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy, permission: 'tickets' },
+          { href: '/admin/management/email-compose', label: 'Email Composer', icon: Mail, permission: 'email_compose' },
+          { href: '/admin/management/email-logs', label: 'Email Registry', icon: ReceiptText, permission: 'email_logs' },
+          { href: '/admin/management/email-templates', label: 'Template Builder', icon: FileText, permission: 'email_templates' },
+          { href: '/admin/management/campaigns', label: 'Campaign Engine', icon: Send, permission: 'campaigns' },
+          { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare, permission: 'messages' },
+          { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText, permission: 'transactions' },
         ],
       },
       {
         label: 'Access Control',
         items: [
           { href: '/admin/management/admins', label: 'Admins Management', icon: Shield },
+          { href: '/admin/management/roles', label: 'Role Management', icon: Lock },
         ],
       },
       {
         label: 'Core Infrastructure',
         items: [
-          { href: '/admin/management/assets', label: 'Asset Audit', icon: ShieldCheck },
-          { href: '/admin/management/fleet', label: 'Fleet Audit', icon: Bus },
-          { href: '/admin/settings/system', label: 'System Config', icon: Settings },
-          { href: '/admin/settings/email', label: 'Email Control', icon: Mail },
-          { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation },
-          { href: '/admin/settings/parcels', label: 'Logistics Fare', icon: Weight },
-          { href: '/admin/settings/payments', label: 'Payment Gateway', icon: Zap },
-          { href: '/admin/settings/proximity', label: 'Proximity Engine', icon: Radio },
-          { href: '/admin/dispatch/dashboard', label: 'Dispatch Center', icon: MapPin },
-          { href: '/admin/settings/loyalty', label: 'Star Rewards', icon: Coins },
-          { href: '/admin/settings/seo', label: 'SEO & Metadata', icon: Globe },
-          { href: '/admin/settings/third-party', label: 'Third-Party Hub', icon: Boxes },
-          { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles },
-          { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash },
+          { href: '/admin/management/assets', label: 'Asset Audit', icon: ShieldCheck, permission: 'assets' },
+          { href: '/admin/management/fleet', label: 'Fleet Audit', icon: Bus, permission: 'fleet' },
+          { href: '/admin/settings/system', label: 'System Config', icon: Settings, permission: 'settings' },
+          { href: '/admin/settings/email', label: 'Email Control', icon: Mail, permission: 'settings' },
+          { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation, permission: 'settings' },
+          { href: '/admin/settings/parcels', label: 'Logistics Fare', icon: Weight, permission: 'settings' },
+          { href: '/admin/settings/payments', label: 'Payment Gateway', icon: Zap, permission: 'settings' },
+          { href: '/admin/settings/proximity', label: 'Proximity Engine', icon: Radio, permission: 'settings' },
+          { href: '/admin/dispatch/dashboard', label: 'Dispatch Center', icon: MapPin, permission: 'dispatch' },
+          { href: '/admin/settings/loyalty', label: 'Star Rewards', icon: Coins, permission: 'settings' },
+          { href: '/admin/settings/seo', label: 'SEO & Metadata', icon: Globe, permission: 'settings' },
+          { href: '/admin/settings/third-party', label: 'Third-Party Hub', icon: Boxes, permission: 'settings' },
+          { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles, permission: 'settings' },
+          { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash, permission: 'settings' },
           { href: '/status', label: 'System Status', icon: ActivityIcon },
         ]
       }
     ], []);
+
+    const filteredGroups = useMemo(() => {
+      return menuGroups.map(group => ({
+        ...group,
+        items: group.items.filter(item => {
+          if (!item.permission) return true;
+          return hasPermission(item.permission);
+        }),
+      })).filter(group => group.items.length > 0);
+    }, [menuGroups, hasPermission]);
   
     return (
       <Sidebar collapsible="icon" className="border-r border-border/50 bg-[#1c2434] text-white">
@@ -216,7 +240,7 @@ const AdminSidebar = () => {
                 </Link>
             </SidebarMenuItem>
 
-            {menuGroups.map((group, gIdx) => (
+            {filteredGroups.map((group, gIdx) => (
                 <SidebarGroup key={gIdx} className="mb-4">
                     <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a99af] mb-2">{group.label}</SidebarGroupLabel>
                     {group.items.map(item => (
@@ -252,7 +276,7 @@ const AdminSidebar = () => {
 };
 
 const AdminTopHeader = () => {
-    const { user } = useAdmin();
+    const { user, adminProfile } = useAdmin();
     const auth = useAuth();
     const router = useRouter();
     const [theme, setTheme] = useState('light');
@@ -307,6 +331,10 @@ const AdminTopHeader = () => {
             default: return { icon: Receipt, color: 'text-gray-500', bg: 'bg-gray-500/10' };
         }
     };
+
+    const roleLabel = adminProfile?.isSuperAdmin ? 'Super Admin'
+      : adminProfile?.role ? adminProfile.role.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase())
+      : 'Admin';
 
     return (
         <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50 h-16 md:h-20 px-4 md:px-6 flex items-center justify-between shadow-sm">
@@ -379,7 +407,7 @@ const AdminTopHeader = () => {
                         <button className="flex items-center gap-3 group outline-none">
                             <div className="flex flex-col items-end hidden md:flex">
                                 <span className="text-sm font-bold leading-none text-foreground">{user?.displayName || 'Admin'}</span>
-                                <span className="text-[10px] font-medium text-muted-foreground uppercase mt-1">Super Admin</span>
+                                <span className="text-[10px] font-medium text-muted-foreground uppercase mt-1">{roleLabel}</span>
                             </div>
                             <Avatar className="size-9 md:size-11 border-2 border-primary/20 group-hover:border-primary transition-all">
                                 <AvatarImage src={user?.photoURL || ''} />
@@ -413,8 +441,31 @@ const AdminTopHeader = () => {
 };
 
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
+  const { isAdmin, isLoading } = useAdmin();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!isLoading && !isAdmin) {
+      router.replace(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
+    }
+  }, [isAdmin, isLoading, router, pathname]);
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-screen bg-[#f1f5f9] dark:bg-[#1a222c]">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="size-8 animate-spin text-primary" />
+          <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Verifying Access</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) return null;
+
   return <>{children}</>;
-}
+};
 
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

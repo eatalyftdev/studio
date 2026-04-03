@@ -795,6 +795,205 @@ export async function updateSubscriptionStatusAction(subscriptionId: string, sta
 /* ========================================================
    ⭐ STARS REDEMPTION
 ======================================================== */
+/* ========================================================
+   🛡️ RBAC: ROLE & AUDIT LOG MANAGEMENT
+======================================================== */
+
+export interface RoleRecord {
+  id: string;
+  name: string;
+  description: string;
+  permissions: string[];
+  isSystem?: boolean;
+  createdBy: string;
+  createdAt: string | null;
+  updatedAt?: string | null;
+}
+
+export async function listRolesAction(): Promise<{ success: boolean; roles: RoleRecord[]; error?: string }> {
+  const db = getDb();
+  if (!db) return { success: false, roles: [], error: 'Database offline' };
+  try {
+    const snap = await db.collection('roles').orderBy('createdAt', 'desc').get();
+    const roles = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        name: data.name || '',
+        description: data.description || '',
+        permissions: data.permissions || [],
+        isSystem: data.isSystem || false,
+        createdBy: data.createdBy || '',
+        createdAt: data.createdAt?._seconds ? new Date(data.createdAt._seconds * 1000).toISOString() : null,
+        updatedAt: data.updatedAt?._seconds ? new Date(data.updatedAt._seconds * 1000).toISOString() : null,
+      } as RoleRecord;
+    });
+    return { success: true, roles };
+  } catch (e: any) {
+    return { success: false, roles: [], error: e.message };
+  }
+}
+
+export async function createRoleAction(data: {
+  name: string;
+  description: string;
+  permissions: string[];
+  createdBy: string;
+}): Promise<{ success: boolean; id?: string; error?: string }> {
+  const db = getDb();
+  if (!db) return { success: false, error: 'Database offline' };
+  try {
+    const ref = await db.collection('roles').add({
+      name: data.name,
+      description: data.description,
+      permissions: data.permissions,
+      isSystem: false,
+      createdBy: data.createdBy,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    });
+    await writeAuditLog({
+      action: 'role_created',
+      actorId: data.createdBy,
+      targetId: ref.id,
+      targetType: 'role',
+      details: { name: data.name, permissions: data.permissions },
+    });
+    return { success: true, id: ref.id };
+  } catch (e: any) {
+    return { success: false, error: e.message };
+  }
+}
+
+export async function updateRoleAction(
+  roleId: string,
+  data: { name?: string; description?: string; permissions?: string[] },
+  updatedBy: string
+): Promise<{ success: boolean; error?: string }> {
+  const db = getDb();
+  if (!db) return { success: false, error: 'Database offline' };
+  try {
+    const roleRef = db.collection('roles').doc(roleId);
+    const roleSnap = await roleRef.get();
+    if (!roleSnap.exists) return { success: false, error: 'Role not found' };
+    if (roleSnap.data()?.isSystem) return { success: false, error: 'Cannot modify a system role' };
+
+    await roleRef.update({ ...data, updatedAt: Timestamp.now() });
+    await writeAuditLog({
+      action: 'role_updated',
+      actorId: updatedBy,
+      targetId: roleId,
+      targetType: 'role',
+      details: data,
+    });
+    return { success: true };
+  } catch (e: any) {
+    return { success: false, error: e.message };
+  }
+}
+
+export async function deleteRoleAction(
+  roleId: string,
+  deletedBy: string
+): Promise<{ success: boolean; error?: string }> {
+  const db = getDb();
+  if (!db) return { success: false, error: 'Database offline' };
+  try {
+    const roleRef = db.collection('roles').doc(roleId);
+    const roleSnap = await roleRef.get();
+    if (!roleSnap.exists) return { success: false, error: 'Role not found' };
+    if (roleSnap.data()?.isSystem) return { success: false, error: 'Cannot delete a system role' };
+
+    await roleRef.delete();
+    await writeAuditLog({
+      action: 'role_deleted',
+      actorId: deletedBy,
+      targetId: roleId,
+      targetType: 'role',
+      details: { name: roleSnap.data()?.name },
+    });
+    return { success: true };
+  } catch (e: any) {
+    return { success: false, error: e.message };
+  }
+}
+
+export async function assignRoleToAdminAction(
+  adminId: string,
+  roleId: string | null,
+  assignedBy: string
+): Promise<{ success: boolean; error?: string }> {
+  const db = getDb();
+  if (!db) return { success: false, error: 'Database offline' };
+  if (adminId === ADMIN_UID) return { success: false, error: 'Cannot modify the super admin.' };
+  try {
+    await db.collection('admins').doc(adminId).update({
+      roleId: roleId || null,
+      updatedAt: Timestamp.now(),
+    });
+    await writeAuditLog({
+      action: 'role_assigned',
+      actorId: assignedBy,
+      targetId: adminId,
+      targetType: 'admin',
+      details: { roleId },
+    });
+    return { success: true };
+  } catch (e: any) {
+    return { success: false, error: e.message };
+  }
+}
+
+/* ========================================================
+   📋 AUDIT LOGGING
+======================================================== */
+
+interface AuditEntry {
+  action: string;
+  actorId: string;
+  targetId?: string;
+  targetType?: string;
+  details?: Record<string, any>;
+}
+
+async function writeAuditLog(entry: AuditEntry): Promise<void> {
+  try {
+    const db = getDb();
+    if (!db) return;
+    await db.collection('audit_logs').add({
+      ...entry,
+      timestamp: Timestamp.now(),
+      environment: process.env.NODE_ENV || 'development',
+    });
+  } catch {}
+}
+
+export async function listAuditLogsAction(opts?: {
+  limit?: number;
+  actorId?: string;
+  action?: string;
+}): Promise<{ success: boolean; logs: any[]; error?: string }> {
+  const db = getDb();
+  if (!db) return { success: false, logs: [], error: 'Database offline' };
+  try {
+    let q: any = db.collection('audit_logs').orderBy('timestamp', 'desc');
+    if (opts?.actorId) q = q.where('actorId', '==', opts.actorId);
+    if (opts?.action) q = q.where('action', '==', opts.action);
+    const snap = await q.limit(opts?.limit || 100).get();
+    const logs = snap.docs.map((d: DocumentSnapshot) => {
+      const data = d.data()!;
+      return {
+        id: d.id,
+        ...data,
+        timestamp: data.timestamp?._seconds ? new Date(data.timestamp._seconds * 1000).toISOString() : null,
+      };
+    });
+    return { success: true, logs };
+  } catch (e: any) {
+    return { success: false, logs: [], error: e.message };
+  }
+}
+
 export async function redeemStarsAction(userId: string, starsToRedeem: number) {
     const db = getDb();
     if (!db) return { success: false, error: 'Database offline' };
