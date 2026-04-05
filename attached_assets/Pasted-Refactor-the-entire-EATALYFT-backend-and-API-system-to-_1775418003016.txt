@@ -1,0 +1,269 @@
+Refactor the entire EATALYFT backend and API system to eliminate all 401 Unauthorized errors caused by inconsistent authentication, missing environment variables, invalid tokens, and misconfigured middleware.
+
+This fix must apply globally across:
+
+* Ride APIs
+* Food delivery APIs
+* Parcel APIs
+* Wallet/Payments APIs
+* Admin APIs (including /api/admin/flush)
+* All internal services
+
+---
+
+## 🎯 OBJECTIVE
+
+Create a unified, secure, and consistent authentication + request validation system that ensures:
+
+* No false 401 errors
+* Proper authentication handling
+* Reliable environment variable access
+* Stable behavior across all deployments (local, preview, production)
+
+---
+
+## ⚙️ 1. STANDARDIZE RUNTIME (CRITICAL)
+
+* Ensure ALL API routes use Node runtime:
+
+export const runtime = "nodejs";
+
+* Remove Edge runtime where env variables or auth fail
+
+---
+
+## 🔐 2. CENTRAL AUTH MIDDLEWARE
+
+Create a global middleware:
+
+/middleware/auth.js
+
+### Responsibilities:
+
+* Extract JWT from:
+  Authorization: Bearer <token>
+
+* Validate token:
+
+  * Verify signature
+  * Check expiration
+  * Decode payload
+
+* Attach user to request:
+  req.user = decoded
+
+---
+
+### Behavior:
+
+IF:
+
+* No token → return 401
+* Invalid token → return 401
+* Expired token → return 401
+
+ELSE:
+
+* Continue request
+
+---
+
+## 🧑‍💼 3. ROLE-BASED ACCESS CONTROL
+
+Create reusable middleware:
+
+checkRole(role)
+
+Example:
+checkRole("admin")
+
+### Behavior:
+
+* If req.user.role !== role → return 403
+
+Apply to:
+
+* /api/admin/*
+* /api/admin/flush
+* sensitive endpoints
+
+---
+
+## 🔑 4. TOKEN CONSISTENCY FIX
+
+* Ensure ALL tokens:
+
+  * Use same JWT_SECRET
+  * Have same structure:
+
+{
+id,
+role,
+email
+}
+
+* Expiration: 7 days
+* Implement refresh token rotation properly
+
+---
+
+## 🌐 5. ENVIRONMENT VARIABLE FIX
+
+### Requirements:
+
+* Load env variables correctly in ALL environments:
+
+  * Development
+  * Preview
+  * Production
+
+---
+
+### Add startup validation:
+
+if (!process.env.JWT_SECRET || !process.env.DB_URL) {
+throw new Error("Missing required environment variables");
+}
+
+---
+
+### Ensure:
+
+* No hardcoded secrets
+* All keys come from process.env
+
+---
+
+## 🔁 6. REQUEST VALIDATION LAYER
+
+Create global validator:
+
+* Validate headers
+* Validate body (Joi/Zod)
+* Validate query params
+
+---
+
+### If invalid:
+
+* Return 400 (NOT 401)
+
+---
+
+## 🚫 7. FIX FALSE 401 ERRORS
+
+### Rule:
+
+401 ONLY for:
+
+* Missing token
+* Invalid token
+
+---
+
+### DO NOT use 401 for:
+
+* Missing data → use 400
+* Forbidden access → use 403
+* Server error → use 500
+
+---
+
+## 📡 8. APPLY TO ALL SERVICES
+
+Ensure ALL endpoints use middleware:
+
+### Ride APIs:
+
+* /ride/request
+* /ride/accept
+
+### Food APIs:
+
+* /order/create
+* /restaurants
+
+### Payments:
+
+* /wallet/pay
+* /wallet/topup
+
+### Admin:
+
+* /admin/*
+* /admin/flush
+
+---
+
+## 🔐 9. SECURE ADMIN FLUSH ENDPOINT
+
+Fix /api/admin/flush:
+
+* Require:
+
+  * Valid JWT
+  * Role = admin
+
+* Validate env before execution
+
+* Return:
+
+  * 401 if no token
+  * 403 if not admin
+  * 500 if env missing
+
+---
+
+## 📊 10. GLOBAL ERROR HANDLER
+
+Create centralized error handler:
+
+* Log full error (server only)
+* Return generic message to client
+
+---
+
+## 🔄 11. FRONTEND FIX (IMPORTANT)
+
+Ensure ALL frontend requests include token:
+
+fetch("/api/...", {
+headers: {
+Authorization: `Bearer ${token}`
+}
+})
+
+---
+
+## 🧠 12. DEBUG MODE (TEMPORARY)
+
+Add safe debug logs:
+
+* Log:
+
+  * token presence (true/false)
+  * user role
+  * env availability (true/false)
+
+Remove in production
+
+---
+
+## ⚡ 13. REDIS SESSION VALIDATION (OPTIONAL)
+
+* Store active sessions in Redis
+* Validate token session exists
+
+---
+
+## 🚀 EXPECTED OUTPUT
+
+* No random 401 errors
+* Stable authentication system
+* Unified middleware across all APIs
+* Proper error codes (401, 403, 400, 500)
+* Working admin endpoints (flush included)
+* Env variables correctly loaded everywhere
+* Production-ready backend
+
+System must behave consistently across all services and deployments.

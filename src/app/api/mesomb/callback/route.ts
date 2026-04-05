@@ -1,3 +1,4 @@
+export const runtime = "nodejs";
 import { NextRequest } from 'next/server';
 import { POST as handlePost } from '@/app/api/webhook/mesomb/route';
 

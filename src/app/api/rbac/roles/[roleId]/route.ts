@@ -8,6 +8,9 @@
  * @access  Super Admin
  */
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAuth } from '@/lib/api-auth';
 import { getDb } from '@/ai/firebase';
