@@ -54,7 +54,10 @@ export async function GET(request: NextRequest) {
       );
       if (wsResp.ok) {
         const wsData = await wsResp.json();
-        return NextResponse.json({ ok: true, source: 'realtime', ...wsData });
+        return NextResponse.json(
+          { ok: true, source: 'realtime', ...wsData },
+          { headers: { 'Cache-Control': 'no-store' } },
+        );
       }
     } catch {
       console.warn('[Drivers/Nearby] WS registry unavailable, falling back to Firestore');
@@ -99,7 +102,10 @@ export async function GET(request: NextRequest) {
 
     nearby.sort((a, b) => a.distanceKm - b.distanceKm);
 
-    return NextResponse.json({ ok: true, source: 'firestore', count: nearby.length, nearby });
+    return NextResponse.json(
+      { ok: true, source: 'firestore', count: nearby.length, nearby },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (error: any) {
     console.error('[Drivers/Nearby]', error.message);
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });

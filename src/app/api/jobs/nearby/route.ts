@@ -131,13 +131,10 @@ export async function GET(request: NextRequest) {
 
     results.sort((a, b) => a.distanceKm - b.distanceKm);
 
-    return NextResponse.json({
-      ok: true,
-      count: results.length,
-      radiusKm: radius,
-      lat, lng,
-      jobs: results,
-    });
+    return NextResponse.json(
+      { ok: true, count: results.length, radiusKm: radius, lat, lng, jobs: results },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (error: any) {
     console.error('[Jobs/Nearby]', error.message);
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
