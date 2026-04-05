@@ -1,0 +1,262 @@
+Refactor the entire EATALYFT backend to eliminate all 401 Unauthorized errors by implementing a unified authentication, authorization, and request validation system.
+
+This must apply globally across:
+
+* Payments (/api/payments/*)
+* Rides (/api/ride/*)
+* Food (/api/order/*)
+* Parcel
+* Admin (/api/admin/*)
+* All services
+
+---
+
+## 🎯 OBJECTIVE
+
+Ensure:
+
+* No false 401 errors
+* Consistent authentication across all endpoints
+* Proper error classification (401 vs 403 vs 400 vs 500)
+* Stable behavior in production
+
+---
+
+## 🔐 1. CREATE GLOBAL AUTH MIDDLEWARE (MANDATORY)
+
+Create a single reusable middleware:
+
+/middleware/auth.ts
+
+### Responsibilities:
+
+* Extract token from:
+  Authorization: Bearer <token>
+
+* Validate:
+
+  * Token exists
+  * Token is valid
+  * Token not expired
+
+* Attach:
+  req.user = decodedToken
+
+---
+
+### RULES:
+
+Return 401 ONLY if:
+
+* Token is missing
+* Token is invalid
+* Token is expired
+
+---
+
+### NEVER return 401 for:
+
+* Missing request data → use 400
+* Permission issues → use 403
+* Server errors → use 500
+
+---
+
+## 🧑‍💼 2. ROLE-BASED ACCESS CONTROL
+
+Create middleware:
+
+requireRole(role)
+
+### Behavior:
+
+* If user not authenticated → 401
+* If role mismatch → 403
+
+Apply to:
+
+* /api/admin/*
+* sensitive operations (flush, delete, analytics)
+
+---
+
+## ⚙️ 3. STANDARDIZE ALL API ROUTES
+
+Wrap EVERY endpoint:
+
+export default async function handler(req, res) {
+return verifyAuth(true)(req, res, async () => {
+// route logic
+});
+}
+
+---
+
+## 🔑 4. TOKEN CONSISTENCY
+
+Ensure ALL tokens:
+
+* Use same JWT_SECRET
+
+* Include:
+  {
+  id,
+  email,
+  role
+  }
+
+* Expire in 7 days
+
+* Support refresh token rotation
+
+---
+
+## 🌐 5. FIX ENVIRONMENT VARIABLES (CRITICAL)
+
+### REQUIREMENTS:
+
+* All secrets must come from process.env
+* No hardcoded values
+
+---
+
+### ADD VALIDATION:
+
+On server start:
+
+if (!process.env.JWT_SECRET) {
+throw new Error("Missing JWT_SECRET");
+}
+
+if (!process.env.FLUTTERWAVE_SECRET_KEY) {
+throw new Error("Missing payment config");
+}
+
+---
+
+### DEPLOYMENT:
+
+* Ensure env variables exist in:
+
+  * Production
+  * Preview
+  * Development
+
+* Force redeploy after changes
+
+---
+
+## 📡 6. FRONTEND REQUEST STANDARDIZATION
+
+ALL frontend requests must include:
+
+Authorization: Bearer <token>
+
+---
+
+### Example:
+
+fetch("/api/payments/initiate", {
+method: "POST",
+headers: {
+"Content-Type": "application/json",
+Authorization: `Bearer ${token}`
+}
+});
+
+---
+
+## 🔁 7. GLOBAL REQUEST VALIDATION
+
+* Validate:
+
+  * Headers
+  * Body
+  * Query params
+
+Use:
+
+* Joi or Zod
+
+Return:
+
+* 400 if invalid
+
+---
+
+## 🚫 8. REMOVE FALSE 401 USAGE
+
+Audit entire codebase:
+
+* Replace incorrect 401 responses with:
+
+  * 400 → bad request
+  * 403 → forbidden
+  * 500 → server error
+
+---
+
+## 💳 9. FIX PAYMENTS ENDPOINT
+
+Ensure:
+
+* Auth middleware runs first
+* Env variables validated before execution
+* Payment logic only runs after auth passes
+
+---
+
+## 🧑‍💼 10. FIX ADMIN ENDPOINTS
+
+* Require:
+  verifyAuth + requireRole("admin")
+
+* Ensure:
+  /api/admin/flush works correctly
+
+---
+
+## ⚡ 11. OPTIONAL DEV MODE (SAFE)
+
+Add:
+
+if (process.env.DEV_AUTH_BYPASS === "true") {
+req.user = { id: "dev", role: "admin" };
+return next();
+}
+
+ONLY in development
+
+---
+
+## 📊 12. DEBUG LOGGING (TEMPORARY)
+
+Log:
+
+* token presence
+* decoded user
+* env availability
+
+Remove in production
+
+---
+
+## 🔄 13. CENTRAL ERROR HANDLER
+
+* Catch all errors
+* Log full details server-side
+* Return generic messages to client
+
+---
+
+## 🚀 EXPECTED OUTPUT
+
+* All 401 errors resolved
+* Unified authentication system
+* Stable API behavior across all services
+* Secure role-based access
+* Proper environment handling
+* Production-ready backend
+
+System must work consistently across:
+payments, rides, food, admin, and all APIs.

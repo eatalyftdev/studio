@@ -6,9 +6,11 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth, getDb } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { sendEmail } from '@/lib/mail/mailgun';
+import { requireAdmin } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,16 +24,10 @@ function extractName(data: any): string {
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    // ── Auth ────────────────────────────────────────────────────────────────
-    const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.split('Bearer ')[1];
-    if (token) {
-      const auth = getAuth();
-      const decoded = await auth.verifyIdToken(token).catch(() => null);
-      if (!decoded) return NextResponse.json({ error: 'INVALID_TOKEN' }, { status: 401 });
-    }
+  const authResult = await requireAdmin(req);
+  if ('error' in authResult) return authResult.error;
 
+  try {
     const body = await req.json();
     const { campaignId } = body;
     if (!campaignId) return NextResponse.json({ error: 'campaignId required' }, { status: 400 });
@@ -123,8 +119,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, sent, failed, total: recipients.length });
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
+  } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

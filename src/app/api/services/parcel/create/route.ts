@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { verifyToken } from '@/lib/api-auth';
 import { haversineDistance } from '@/lib/utils';
 import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
@@ -25,13 +26,11 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const authUserId = authResult.decoded.uid;
+
   const authHeader = request.headers.get('Authorization');
-  const token = authHeader?.split('Bearer ')[1];
-
-  if (!token) {
-    return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing protocol credentials.' }, { status: 401 });
-  }
-
   const payload = await request.json();
 
   // 1. Try Railway parcel microservice
@@ -45,7 +44,6 @@ export async function POST(request: NextRequest) {
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      logger.info('[Parcel/Create] Handled by parcel microservice', { route: '/api/services/parcel/create' });
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -55,18 +53,13 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Fallback: internal Firebase Admin SDK
-  logger.warn('[Parcel/Create] Parcel microservice unavailable — using Firebase fallback', { route: '/api/services/parcel/create' });
   const db = getDb();
-  const auth = getAuth();
+  if (!db) {
+    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
+  }
 
   try {
-    const decodedToken = await auth.verifyIdToken(token);
-    const authUserId = decodedToken.uid;
-    const { userId, pickupLocation, dropoffLocation, price, pickupCoords, dropoffCoords, itemName, packageWeight } = payload;
-
-    if (userId !== authUserId) {
-      return NextResponse.json({ error: 'FORBIDDEN', message: 'Identity node mismatch.' }, { status: 403 });
-    }
+    const { pickupLocation, dropoffLocation, price, pickupCoords, dropoffCoords, itemName, packageWeight } = payload;
 
     if (!pickupCoords || !dropoffCoords) {
       return NextResponse.json({ error: 'INVALID_MANIFEST', message: 'Geospatial telemetry nodes required.' }, { status: 400 });

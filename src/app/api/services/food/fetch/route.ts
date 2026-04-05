@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
+import { verifyToken } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -10,17 +11,18 @@ export const dynamic = 'force-dynamic';
  * Synchronized with the Railway backend architecture.
  */
 export async function GET(request: NextRequest) {
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+
   try {
     const { searchParams } = new URL(request.url);
     const vendorId = searchParams.get('vendorId');
 
     if (!vendorId) {
-      return NextResponse.json({ error: "Missing identity node (vendorId)." }, { status: 400 });
+      return NextResponse.json({ error: 'MISSING_VENDOR_ID', message: 'vendorId is required.' }, { status: 400 });
     }
 
     const db = getDb();
-    
-    console.log(`[Food API] Fetching manifest for Hub: ${vendorId}`);
 
     const ordersSnap = await db.collection('food_orders')
         .where('vendorId', '==', vendorId)
@@ -42,8 +44,7 @@ export async function GET(request: NextRequest) {
         orders 
     });
 
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

@@ -13,9 +13,10 @@
  * Requires:  Authorization: Bearer <admin-id-token>
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth, getDb } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { type EmailSender } from '@/lib/mail/types';
+import { requireAdmin } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -58,15 +59,11 @@ function buildVarsFromUser(data: any, extra: Record<string, string> = {}): Recor
 }
 
 export async function POST(request: NextRequest) {
+  const authResult = await requireAdmin(request);
+  if ('error' in authResult) return authResult.error;
+  const decoded = authResult.decoded;
+
   try {
-    // ── Auth ────────────────────────────────────────────────────────────────
-    const token = request.headers.get('Authorization')?.split('Bearer ')[1];
-    if (!token) return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-
-    const auth = getAuth();
-    const decoded = await auth.verifyIdToken(token).catch(() => null);
-    if (!decoded) return NextResponse.json({ error: 'INVALID_TOKEN' }, { status: 401 });
-
     // ── Body ────────────────────────────────────────────────────────────────
     const body = await request.json();
     const {
@@ -220,8 +217,7 @@ export async function POST(request: NextRequest) {
       errors: errors.length > 0 ? errors : undefined,
     });
 
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
+  } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { sendEmail, EmailSender } from '@/lib/mail/mailgun';
+import { requireAdmin } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,15 +20,11 @@ export const dynamic = 'force-dynamic';
  * }
  */
 export async function POST(request: NextRequest) {
+  const authResult = await requireAdmin(request);
+  if ('error' in authResult) return authResult.error;
+  const decoded = authResult.decoded;
+
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.split('Bearer ')[1];
-    if (!token) return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-
-    const auth = getAuth();
-    const decoded = await auth.verifyIdToken(token).catch(() => null);
-    if (!decoded) return NextResponse.json({ error: 'INVALID_TOKEN' }, { status: 401 });
-
     const { testEmail, templateId, variables, subject, from } = await request.json();
 
     if (!testEmail) return NextResponse.json({ error: 'testEmail is required.' }, { status: 400 });
@@ -41,8 +38,6 @@ export async function POST(request: NextRequest) {
     const resolvedFrom = from || tpl.fromSender || 'noreply';
     const resolvedSubject = `[TEST] ${subject || tpl.subject}`;
 
-    console.log(`[Test Send] ${templateId} → ${testEmail} by ${decoded.email}`);
-
     const result = await sendEmail({
       to: testEmail,
       subject: resolvedSubject,
@@ -55,8 +50,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
 
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
+  } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
+import { verifyToken } from '@/lib/api-auth';
 
 /**
  * @fileOverview Privileged Rides Manifest Fetch Node.
@@ -11,17 +12,18 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+
   try {
     const { searchParams } = new URL(request.url);
     const driverId = searchParams.get('driverId');
 
     if (!driverId) {
-      return NextResponse.json({ error: "Missing identity node (driverId)." }, { status: 400 });
+      return NextResponse.json({ error: 'MISSING_DRIVER_ID', message: 'driverId is required.' }, { status: 400 });
     }
 
     const db = getDb();
-    
-    console.log(`[Rides API] Synchronizing manifest for Pilot Node: ${driverId}`);
 
     // High-fidelity query: Filter by pilot and sort by temporal order
     const ridesSnap = await db.collection('rides')
@@ -47,8 +49,7 @@ export async function GET(request: NextRequest) {
         rides 
     });
 
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { verifyToken } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -16,21 +18,15 @@ const ADMIN_UID = process.env.ADMIN_UID || '';
  *   - momo:     mobile money receipt + partner settlement transactions
  */
 export async function POST(request: NextRequest) {
-  const db = getDb();
-  const auth = getAuth();
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
 
-  if (!db || !auth) {
-    return NextResponse.json({ error: 'SYSTEM_OFFLINE' }, { status: 503 });
+  const db = getDb();
+  if (!db) {
+    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
   }
 
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.split('Bearer ')[1];
-    if (!token) return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-
-    const decodedToken = await auth.verifyIdToken(token).catch(() => null);
-    if (!decodedToken) return NextResponse.json({ error: 'INVALID_TOKEN' }, { status: 401 });
-
     const { serviceId, type } = await request.json();
     if (!serviceId || !type) return NextResponse.json({ error: 'Missing parameters.' }, { status: 400 });
 
@@ -303,8 +299,7 @@ export async function POST(request: NextRequest) {
     if (finalResult.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
 
-  } catch (error) {
-    console.error('[Settlement] Failure:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

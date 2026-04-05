@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth, getMessaging } from '@/ai/firebase';
+import { getDb, getMessaging } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { haversineDistance } from '@/lib/utils';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
+import { verifyToken } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
 const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
@@ -32,13 +34,11 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const userId = authResult.decoded.uid;
+
   const authHeader = request.headers.get('Authorization');
-  const token = authHeader?.split('Bearer ')[1];
-
-  if (!token) {
-    return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing authentication node.' }, { status: 401 });
-  }
-
   const payload = await request.json();
 
   // 1. Try Railway rides microservice first
@@ -62,16 +62,13 @@ export async function POST(request: NextRequest) {
 
   // 2. Fallback: internal Firebase Admin SDK logic
   const db = getDb();
-  const auth = getAuth();
   const messaging = getMessaging();
 
-  if (!db || !auth) {
-    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+  if (!db) {
+    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
   }
 
   try {
-    const decodedToken = await auth.verifyIdToken(token);
-    const userId = decodedToken.uid;
     const { pickupAddress, dropoffAddress, pickupCoords, dropoffCoords, serviceClass, paymentMethod, fare } = payload;
 
     const driversSnap = await db.collection('drivers')
@@ -158,7 +155,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, rideId: rideRef.id });
 
-  } catch (error) {
-    return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

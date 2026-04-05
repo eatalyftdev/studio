@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
+import { requireAdmin } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -9,17 +11,13 @@ export const dynamic = 'force-dynamic';
  * Requires a valid admin Bearer token.
  */
 export async function POST(request: NextRequest) {
+  const authResult = await requireAdmin(request);
+  if ('error' in authResult) return authResult.error;
+
+  const db = getDb();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
+
   try {
-    const db = getDb();
-    const auth = getAuth();
-
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.split('Bearer ')[1];
-    if (!token) return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-
-    const decoded = await auth.verifyIdToken(token).catch(() => null);
-    if (!decoded) return NextResponse.json({ error: 'INVALID_TOKEN' }, { status: 401 });
-
     const snapshot = await db.collection('email_logs').get();
     if (snapshot.empty) return NextResponse.json({ success: true, deleted: 0 });
 
@@ -34,11 +32,10 @@ export async function POST(request: NextRequest) {
       deleted += Math.min(BATCH_SIZE, docs.length - i);
     }
 
-    console.log(`[Email Logs] Cleared ${deleted} log entries by ${decoded.email || decoded.uid}`);
+    logger.info('[Email Logs] Cleared log entries', { route: '/api/admin/clear-email-logs', extra: { deleted, by: authResult.uid } });
     return NextResponse.json({ success: true, deleted });
 
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
+  } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

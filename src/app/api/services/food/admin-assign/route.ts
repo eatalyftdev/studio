@@ -2,17 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
+import { requireAdmin } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const authResult = await requireAdmin(request);
+  if ('error' in authResult) return authResult.error;
+
   const authHeader = request.headers.get('Authorization');
   const body = await request.json();
   const { orderId, agentId } = body;
 
   if (!orderId || !agentId) {
-    return NextResponse.json({ error: "Missing dispatch parameters." }, { status: 400 });
+    return NextResponse.json({ error: 'MISSING_PARAMS', message: 'orderId and agentId are required.' }, { status: 400 });
   }
 
   // 1. Try Railway food microservice
@@ -26,7 +30,6 @@ export async function POST(request: NextRequest) {
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      console.log('[Food/AdminAssign] Handled by Railway microservice');
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -36,7 +39,6 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Fallback: internal Firebase Admin SDK
-  console.log('[Food/AdminAssign] Railway unavailable — using Firebase fallback');
   const db = getDb();
 
   try {
@@ -56,8 +58,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Administrative dispatch confirmed." });
 
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

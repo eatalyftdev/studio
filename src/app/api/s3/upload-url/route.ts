@@ -5,6 +5,7 @@ import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
+import { verifyToken } from '@/lib/api-auth';
 
 /**
  * @fileOverview Presigned URL Generator for Secure Direct-to-S3 Uploads.
@@ -17,11 +18,15 @@ export const dynamic = 'force-dynamic';
 const VALID_FOLDERS = ['users', 'drivers', 'agents', 'vendors', 'handyman', 'nannies', 'hotels', 'blog', 'system', 'temp', 'partners', 'travel', 'menu', 'agencies'];
 
 export async function POST(request: NextRequest) {
-  try {
-    const { fileName, fileType, folder, userId } = await request.json();
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const userId = authResult.decoded.uid;
 
-    if (!fileName || !fileType || !folder || !userId) {
-      return NextResponse.json({ error: "Missing required parameters." }, { status: 400 });
+  try {
+    const { fileName, fileType, folder } = await request.json();
+
+    if (!fileName || !fileType || !folder) {
+      return NextResponse.json({ error: 'MISSING_PARAMS', message: 'fileName, fileType and folder are required.' }, { status: 400 });
     }
 
     if (!VALID_FOLDERS.includes(folder)) {
@@ -30,11 +35,7 @@ export async function POST(request: NextRequest) {
 
     // CRITICAL: Prevent malformed URL generation if BUCKET_NAME is missing
     if (!BUCKET_NAME || BUCKET_NAME.trim() === '' || BUCKET_NAME === 'undefined') {
-        console.error("[AWS SDK] AWS_S3_BUCKET_NAME is not defined or invalid in environment.");
-        return NextResponse.json({ 
-            error: "Cloud storage node offline. Bucket name missing in server environment.",
-            code: "S3_CONFIG_MISSING"
-        }, { status: 503 });
+        return NextResponse.json({ error: 'S3_CONFIG_MISSING', message: 'Cloud storage is not configured.' }, { status: 503 });
     }
 
     // 1. Enforce Folder-Level Security
@@ -76,8 +77,7 @@ export async function POST(request: NextRequest) {
         assetId: assetRef.id 
     });
 
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

@@ -2,17 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
+import { verifyToken } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+
   const authHeader = request.headers.get('Authorization');
   const body = await request.json();
   const { parcelId } = body;
 
   if (!parcelId) {
-    return NextResponse.json({ error: "Missing parcelId." }, { status: 400 });
+    return NextResponse.json({ error: 'MISSING_PARCEL_ID', message: 'parcelId is required.' }, { status: 400 });
   }
 
   // 1. Try Railway parcel microservice
@@ -26,7 +30,6 @@ export async function POST(request: NextRequest) {
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      console.log('[Parcel/Complete] Handled by Railway microservice');
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -36,8 +39,8 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Fallback: internal Firebase Admin SDK
-  console.log('[Parcel/Complete] Railway unavailable — using Firebase fallback');
   const db = getDb();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
 
   try {
     await db.runTransaction(async (tx) => {
@@ -60,8 +63,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, status: "completed" });
 
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

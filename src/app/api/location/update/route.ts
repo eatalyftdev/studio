@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
+import { verifyToken } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,23 +29,16 @@ async function notifyWsServer(userId: string, role: string, lat: number, lng: nu
 }
 
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get('Authorization');
-  const token = authHeader?.split('Bearer ')[1];
-
-  if (!token) {
-    return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-  }
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const userId = authResult.decoded.uid;
 
   const db = getDb();
-  const auth = getAuth();
-  if (!db || !auth) {
-    return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+  if (!db) {
+    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
   }
 
   try {
-    const decoded = await auth.verifyIdToken(token);
-    const userId = decoded.uid;
-
     const body = await request.json();
     const { latitude, longitude, lat, lng, isOnline = true } = body;
 
@@ -86,8 +81,7 @@ export async function POST(request: NextRequest) {
     await notifyWsServer(userId, role, finalLat, finalLng);
 
     return NextResponse.json({ ok: true, userId, latitude: finalLat, longitude: finalLng });
-  } catch (error: any) {
-    console.error('[Location/Update]', error.message);
+  } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

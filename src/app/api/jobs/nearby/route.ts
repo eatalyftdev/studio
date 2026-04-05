@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { haversineDistance } from '@/lib/utils';
+import { verifyToken } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,22 +10,15 @@ export const dynamic = 'force-dynamic';
 const DEFAULT_RADIUS_KM = 20;
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get('Authorization');
-  const token = authHeader?.split('Bearer ')[1];
-
-  if (!token) {
-    return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-  }
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
 
   const db = getDb();
-  const auth = getAuth();
-  if (!db || !auth) {
-    return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+  if (!db) {
+    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
   }
 
   try {
-    await auth.verifyIdToken(token);
-
     const url = new URL(request.url);
     const lat = parseFloat(url.searchParams.get('lat') || '');
     const lng = parseFloat(url.searchParams.get('lng') || '');
@@ -135,8 +130,7 @@ export async function GET(request: NextRequest) {
       { ok: true, count: results.length, radiusKm: radius, lat, lng, jobs: results },
       { headers: { 'Cache-Control': 'no-store' } },
     );
-  } catch (error: any) {
-    console.error('[Jobs/Nearby]', error.message);
+  } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
