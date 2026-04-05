@@ -66,11 +66,23 @@ Key variable groups:
 5. All routes have `export const runtime = "nodejs"` (required for Firebase Admin SDK)
 6. `getAuth()` is not imported individually in route files — `verifyToken()` handles it internally
 
-### Secured Routes (auth refactored)
-- `rides/arrived`, `rides/start`, `rides/cancel`, `rides/complete`, `rides/accept` — use `verifyToken()`; driverId from token
-- `services/create`, `services/food/create` — previously unauthenticated (accepted userId from body); now require Bearer token
-- `payments/route` — rate-limited, Zod-validated, Firebase-token-verified (reference implementation)
-- All `admin/*` routes — use `requireAdmin()` or `withAdminAuth()`
+### Secured Routes (auth refactored — complete)
+All API routes now use canonical `verifyToken()` or `requireAdmin()`. No inline `auth.verifyIdToken()` calls remain in any route.
+
+**verifyToken() routes** (any authenticated user):
+- `rides/arrived`, `rides/start`, `rides/cancel`, `rides/complete`, `rides/accept`, `rides/request`, `rides/fetch`
+- `location/update`, `drivers/nearby`, `jobs/nearby`
+- `services/create`, `services/complete`, `services/vendor-ready`, `services/assign`
+- `services/food/create`, `services/food/fetch`, `services/food/complete`, `services/food/vendor-ready`
+- `services/parcel/create`, `services/parcel/complete`
+- `s3/upload-url`, `s3/delete` — userId derived from token (never from body)
+- `whatsapp/send`
+- `payments/route` — rate-limited, Zod-validated (reference implementation)
+
+**requireAdmin() routes** (admin role only):
+- `admin/clear-email-logs`, `admin/flush`, `admin/clear-cache`, `admin/collect-cash`, `admin/refund`
+- `email/campaign`, `email/compose`, `email/verify-sender`, `email/test-send`
+- `services/admin-assign`, `services/food/admin-assign`, `services/parcel/admin-assign`
 
 ### RBAC System (`src/lib/permissions.ts`)
 - 30+ granular permissions in 5 groups: `users`, `rides`, `food_orders`, `management`, `platform`
