@@ -151,9 +151,50 @@ img, video, iframe, table { max-width: 100%; }
   .prose-content { max-width: 72ch; }
 }
 
-/* Ensure buttons and inputs are tap-friendly on small screens */
+/* ── Touch & Tap Targets ────────────────────────────────────────────── */
+/* Ensure all interactive elements meet 48px minimum touch target (WCAG 2.5.5) */
 @media (max-width: 640px) {
-  button, [role="button"], input, select, textarea {
+  button, [role="button"], input, select, textarea, a {
+    min-height: 44px;
+  }
+  /* Exception: icon-only buttons get at least 44x44 */
+  button.size-icon, [data-size="icon"] {
+    min-width: 44px;
     min-height: 44px;
   }
 }
+
+/* ── WebView Compatibility ──────────────────────────────────────────── */
+/* Prevent callout on long-press (iOS WebView) */
+a, button, img { -webkit-touch-callout: none; }
+
+/* Prevent text size adjustment in landscape (iOS/Android WebView) */
+body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* Smooth momentum scrolling in WebView containers */
+.scroll-smooth-ios { -webkit-overflow-scrolling: touch; }
+
+/* Eliminate tap highlight flash on Android WebView */
+* { -webkit-tap-highlight-color: transparent; }
+
+/* ── Safe Area Utilities ────────────────────────────────────────────── */
+/* Apply safe-area-inset-* padding for notched/punched-hole screens */
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.pl-safe { padding-left: env(safe-area-inset-left, 0px); }
+.pr-safe { padding-right: env(safe-area-inset-right, 0px); }
+.pb-safe-4 { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.pb-safe-6 { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+
+/* Pages that use the floating bottom nav: add bottom clearance */
+.has-bottom-nav { padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom))); }
+
+/* ── Anti-Overflow Guards ───────────────────────────────────────────── */
+/* Hard stop for any element exceeding viewport width */
+img, video, iframe, table, pre { max-width: 100%; }
+
+/* Prevent long unbreakable strings from breaking layout */
+p, span, li, td, th, h1, h2, h3, h4, h5, h6 { overflow-wrap: break-word; word-break: break-word; }
+
+/* ── Horizontal Scroll Prevention ──────────────────────────────────── */
+html, body { overflow-x: hidden; max-width: 100vw; }

@@ -187,13 +187,13 @@ export default function Header() {
       )}
     >
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
-        <Link href="/#home" className="flex items-center gap-2 group" prefetch={false}>
+        <Link href="/#home" className="flex items-center gap-2 group min-w-0 shrink" prefetch={false}>
           {seoConfig?.logoUrl ? (
-              <div className="relative h-10 w-32 transition-transform duration-300 group-hover:scale-105">
+              <div className="relative h-10 w-32 shrink-0 transition-transform duration-300 group-hover:scale-105">
                   <Image src={seoConfig.logoUrl} alt={seoConfig?.title || "Eatalyft"} fill className="object-contain object-left" unoptimized />
               </div>
           ) : (
-              <span className="text-xl md:text-2xl font-extrabold font-headline text-foreground tracking-tighter transition-all duration-300 group-hover:text-primary group-hover:scale-105">
+              <span className="text-base sm:text-xl md:text-2xl font-extrabold font-headline text-foreground tracking-tighter transition-all duration-300 group-hover:text-primary group-hover:scale-105 truncate max-w-[160px] sm:max-w-[220px] md:max-w-none">
                 EataLyft Technologies Ltd
               </span>
           )}

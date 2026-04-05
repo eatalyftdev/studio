@@ -18,7 +18,7 @@ export default function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-6 left-0 right-0 z-50 px-6 flex justify-center pointer-events-none">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 sm:px-6 pb-safe-or-6 flex justify-center pointer-events-none" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
         <div className="bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 w-full max-w-md pointer-events-auto transition-all duration-700 group/nav">
         
         {/* Dynamic Nav Accent */}
