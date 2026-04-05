@@ -3,20 +3,25 @@ import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
+import { verifyToken } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const userId = authResult.decoded.uid;
+
   const authHeader = request.headers.get('Authorization');
   const body = await request.json();
-  const { userId, vendorId, items, totalAmount, deliveryFee, deliveryAddress } = body;
+  const { vendorId, items, totalAmount, deliveryFee, deliveryAddress } = body;
 
-  if (!userId || !vendorId) {
-    return NextResponse.json({ error: 'Missing identity parameters.' }, { status: 400 });
+  if (!vendorId) {
+    return NextResponse.json({ error: 'MISSING_VENDOR', message: 'vendorId is required.' }, { status: 400 });
   }
 
-  const upstream = await proxyToService(`${FOOD_API_URL}/services/food/create`, 'POST', authHeader, body);
+  const upstream = await proxyToService(`${FOOD_API_URL}/services/food/create`, 'POST', authHeader, { ...body, userId });
 
   if (upstream) {
     if (upstream.ok) {

@@ -9,14 +9,12 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get('Authorization');
-  const token = authHeader?.split('Bearer ')[1];
-
-  if (!token) {
-    return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing credentials.' }, { status: 401 });
-  }
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const driverId = authResult.decoded.uid;
 
   const body = await request.json();
+  const authHeader = request.headers.get('Authorization');
 
   // 1. Try Railway rides microservice
   const upstream = await proxyToService(
@@ -29,7 +27,6 @@ export async function POST(request: NextRequest) {
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      logger.info('[Rides/Accept] Handled by rides microservice', { route: '/api/rides/accept' });
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -39,23 +36,12 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Fallback: internal Firebase Admin SDK
-  logger.warn('[Rides/Accept] Rides microservice unavailable — using Firebase fallback', { route: '/api/rides/accept' });
   const db = getDb();
-  const auth = getAuth();
-
-  if (!db || !auth) {
-    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+  if (!db) {
+    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
   }
 
   try {
-    let decodedToken;
-    try {
-      decodedToken = await auth.verifyIdToken(token);
-    } catch {
-      return NextResponse.json({ error: 'AUTH_FAILED', message: 'Invalid token node.' }, { status: 401 });
-    }
-
-    const driverId = decodedToken.uid;
     const { rideId } = body;
 
     if (!rideId) {
