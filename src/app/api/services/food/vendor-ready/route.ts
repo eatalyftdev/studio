@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
+import { verifyToken } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,9 @@ export const dynamic = 'force-dynamic';
  * Vendor signals preparation complete. Triggers the logistics matching engine.
  */
 export async function POST(request: NextRequest) {
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+
   try {
     const { orderId } = await request.json();
 

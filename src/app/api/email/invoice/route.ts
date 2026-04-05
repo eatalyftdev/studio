@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { templates } from '@/lib/mail/templates';
 import { getDb } from '@/ai/firebase';
+import { logger } from '@/lib/server-logger';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result);
 
   } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
+    logger.error('[Invoice] Failed to send invoice email', { route: '/api/email/invoice', extra: { error: (error as Error).message } });
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
