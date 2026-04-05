@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
+import { verifyToken } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';

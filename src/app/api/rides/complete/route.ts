@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { calculateRideFare } from '@/lib/fare';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { fetchDriverRequestsInTx, syncDriverRequestsWrite } from '@/lib/sync-driver-request';
+import { verifyToken } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -11,12 +12,12 @@ export const dynamic = 'force-dynamic';
 const ADMIN_UID = process.env.ADMIN_UID || '';
 
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get('Authorization');
-  const token = authHeader?.split('Bearer ')[1];
-
-  if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const driverId = authResult.decoded.uid;
 
   const body = await request.json();
+  const authHeader = request.headers.get('Authorization');
 
   const upstream = await proxyToService(
     `${RIDE_API_URL}/api/rides/complete`,
@@ -28,7 +29,6 @@ export async function POST(request: NextRequest) {
   if (upstream) {
     if (upstream.ok) {
       const data = await upstream.json();
-      console.log('[Rides/Complete] Handled by Railway microservice');
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -37,15 +37,10 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  console.log('[Rides/Complete] Railway unavailable — using Firebase fallback');
   const db = getDb();
-  const auth = getAuth();
-
-  if (!db || !auth) return NextResponse.json({ error: 'SYSTEM_OFFLINE' }, { status: 503 });
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
 
   try {
-    const decodedToken = await auth.verifyIdToken(token);
-    const driverId = decodedToken.uid;
     const { rideId, distanceMeters, durationMinutes } = body;
 
     const result = await db.runTransaction(async (tx) => {
@@ -118,8 +113,7 @@ export async function POST(request: NextRequest) {
 
     if ((result as { error?: string }).error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

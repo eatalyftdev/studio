@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { fetchDriverRequestsInTx, syncDriverRequestsWrite } from '@/lib/sync-driver-request';
+import { verifyToken } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -12,17 +13,15 @@ export const dynamic = 'force-dynamic';
  * Can be called by the passenger, driver, or admin.
  */
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get('Authorization');
-  const token = authHeader?.split('Bearer ')[1];
-  if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const callerId = authResult.decoded.uid;
+  const decoded = authResult.decoded;
 
   const db = getDb();
-  const auth = getAuth();
-  if (!db || !auth) return NextResponse.json({ error: 'SYSTEM_OFFLINE' }, { status: 503 });
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
 
   try {
-    const decoded = await auth.verifyIdToken(token);
-    const callerId = decoded.uid;
     const { rideId } = await request.json();
     if (!rideId) return NextResponse.json({ error: 'rideId required' }, { status: 400 });
 
@@ -63,7 +62,7 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }

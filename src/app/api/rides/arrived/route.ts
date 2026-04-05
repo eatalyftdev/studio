@@ -1,35 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getAuth } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { syncDriverRequestsOutside } from '@/lib/sync-driver-request';
+import { verifyToken } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  const db = getDb();
-  const auth = getAuth();
+  const authResult = await verifyToken(request);
+  if ('error' in authResult) return authResult.error;
+  const driverId = authResult.decoded.uid;
 
-  if (!db || !auth) {
-    return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+  const db = getDb();
+  if (!db) {
+    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
   }
 
   try {
-    const token = request.headers.get('Authorization')?.split('Bearer ')[1];
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-    const decodedToken = await auth.verifyIdToken(token);
-    const driverId = decodedToken.uid;
-
     const { rideId } = await request.json();
+    if (!rideId) return NextResponse.json({ error: 'MISSING_RIDE_ID', message: 'rideId is required.' }, { status: 400 });
 
     const rideRef = db.collection('rides').doc(rideId);
     const rideSnap = await rideRef.get();
 
-    if (!rideSnap.exists) throw new Error('Mission node expired.');
+    if (!rideSnap.exists) return NextResponse.json({ error: 'NOT_FOUND', message: 'Ride not found.' }, { status: 404 });
     const ride = rideSnap.data()!;
 
-    if (ride.driverId !== driverId) throw new Error('Unauthorized pilot: Manifest mismatch.');
+    if (ride.driverId !== driverId) {
+      return NextResponse.json({ error: 'FORBIDDEN', message: 'Not authorized for this ride.' }, { status: 403 });
+    }
 
     await rideRef.update({
       status: 'driver_arriving',
@@ -40,8 +40,7 @@ export async function POST(request: NextRequest) {
     await syncDriverRequestsOutside(db, rideId, 'driver_arriving', driverId);
 
     return NextResponse.json({ success: true });
-  } catch (error) {
-    
+  } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
