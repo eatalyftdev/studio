@@ -62,9 +62,51 @@ export function handleCors(request: NextRequest): NextResponse | null {
   return null;
 }
 
+/* ── Dev Auth Bypass ───────────────────────────────────────────────────────── */
+
+/**
+ * DEV_AUTH_BYPASS — local development escape hatch.
+ *
+ * Activate by setting both env vars:
+ *   DEV_AUTH_BYPASS=true
+ *   DEV_BYPASS_UID=<any uid you want to impersonate>   (optional, defaults to 'dev-bypass-user')
+ *
+ * Safety guarantees:
+ *   1. Ignored entirely when NODE_ENV === 'production'
+ *   2. Logs a loud warning on every bypassed request
+ *   3. Never ships silently — the warning will appear in workflow logs
+ */
+const DEV_BYPASS_ACTIVE =
+  process.env.DEV_AUTH_BYPASS === 'true' &&
+  process.env.NODE_ENV !== 'production';
+
+function makeBypassToken(uid: string): DecodedIdToken {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    uid,
+    sub: uid,
+    aud: 'dev-bypass',
+    iss: 'dev-bypass',
+    auth_time: now,
+    iat: now,
+    exp: now + 3600,
+    firebase: { identities: {}, sign_in_provider: 'custom' },
+  } as DecodedIdToken;
+}
+
 /* ── Token Verification ────────────────────────────────────────────────────── */
 
 export async function verifyToken(request: NextRequest): Promise<{ decoded: DecodedIdToken } | { error: NextResponse }> {
+  // ⚠️  DEV BYPASS — only when NODE_ENV !== 'production' AND DEV_AUTH_BYPASS=true
+  if (DEV_BYPASS_ACTIVE) {
+    const bypassUid = process.env.DEV_BYPASS_UID ?? 'dev-bypass-user';
+    logger.warn('[DEV_AUTH_BYPASS] Auth skipped — NOT safe for production', {
+      route: request.nextUrl.pathname,
+      extra: { bypassUid },
+    });
+    return { decoded: makeBypassToken(bypassUid) };
+  }
+
   const authHeader = request.headers.get('Authorization');
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
 
