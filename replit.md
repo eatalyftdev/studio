@@ -71,6 +71,28 @@ Key variable groups:
 - Real-time permission sync via `onSnapshot` in `use-admin` hook
 - Immutable audit log in Firestore `/audit_logs` — update/delete denied by security rules
 
+### Intelligent Layout Monitoring System
+- `src/lib/layout-engine.ts` — pure, SSR-safe core: `computeLayoutState(width, height, el)` returns `LayoutState` with breakpoint, overflow flags, scale, spacing, stacking, density, and pre-computed Tailwind class tokens
+- `src/hooks/use-layout-monitor.ts` — ResizeObserver hooks:
+  - `useLayoutMonitor(ref)` — watches a specific DOM element
+  - `useViewportMonitor()` — watches full viewport (falls back to window resize)
+  - `useContainerQuery(queries)` — component-level container queries (JS equivalent of CSS container queries)
+  - `useAdaptiveValue(layout, map)` — breakpoint-mapped value resolver (like Chakra UI responsive syntax)
+- `src/context/layout-monitor-context.tsx` — global `LayoutMonitorProvider` (wraps root layout):
+  - `registerElement(id, el)` / `unregisterElement(id)` — register any DOM element for monitoring
+  - `subscribeElement(id, cb)` — reactive subscription to element layout changes
+  - `useViewport()` — shorthand hook for viewport state
+  - `useElementLayout(id)` — reactive hook for a registered element's state
+- `src/components/ui/adaptive-layout.tsx` — ready-to-use components:
+  - `<AdaptiveLayout monitorId>` — container that registers itself globally and fires `onLayoutChange`
+  - `<AdaptiveStack breakAt={640}>` — flex stack that flips vertical ↔ horizontal at a container width
+  - `<AdaptiveGrid minColWidth={280} maxCols={4}>` — grid that auto-computes column count from real measured width
+  - `<BreakingPointGuard threshold={60} fallback={…}>` — renders fallback when container is near a breakpoint or overflowing
+  - `<AdaptiveText heading>` — text that scales its font-size class to the container
+  - `<LayoutDebugOverlay>` — dev-only badge showing live breakpoint/width/overflow state (auto-hidden in production)
+- Breaking point detection: `nearBreakpoint` flag fires when measured width is ±40px of any standard breakpoint — components can pre-emptively reflow before clipping occurs
+- All hooks debounce via `requestAnimationFrame` (≈16ms) to prevent layout thrash
+
 ### Admin UI RBAC Features
 - `/admin/management/roles` — create/edit/delete custom roles with permission checkboxes, template presets
 - `/admin/management/admins` — manage admin accounts with "Edit Permissions" and "Assign Role" per account

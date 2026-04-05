@@ -11,6 +11,7 @@ import CookieConsent from '@/components/CookieConsent';
 import StructuredData from '@/components/StructuredData';
 import OfflineDetector from '@/components/OfflineDetector';
 import { getDb } from '@/ai/firebase';
+import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
 
 const notoSans = Noto_Sans({
   subsets: ['latin'],
@@ -152,20 +153,22 @@ export default function RootLayout({
         <StructuredData />
       </head>
       <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-screen w-full" suppressHydrationWarning>
-        <FirebaseClientProvider>
-          <LanguageProvider>
-            <CartProvider>
-              <SocketProvider>
-                <AppInitializer>
-                  <main className="flex-1 flex flex-col min-h-screen w-full">
-                    {children}
-                  </main>
-                  <CookieConsent />
-                </AppInitializer>
-              </SocketProvider>
-            </CartProvider>
-          </LanguageProvider>
-        </FirebaseClientProvider>
+        <LayoutMonitorProvider>
+          <FirebaseClientProvider>
+            <LanguageProvider>
+              <CartProvider>
+                <SocketProvider>
+                  <AppInitializer>
+                    <main className="flex-1 flex flex-col min-h-screen w-full">
+                      {children}
+                    </main>
+                    <CookieConsent />
+                  </AppInitializer>
+                </SocketProvider>
+              </CartProvider>
+            </LanguageProvider>
+          </FirebaseClientProvider>
+        </LayoutMonitorProvider>
         <Toaster />
         <OfflineDetector />
       </body>
