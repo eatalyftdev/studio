@@ -25,6 +25,10 @@ const AUDIENCE_COLLECTIONS: Record<string, string[]> = {
 
 import { extractTokens, sendToMultipleTokens } from '@/ai/notifications';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+
 async function fetchTokens(collections: string[]): Promise<string[]> {
   const db = getDb();
   if (!db) return [];

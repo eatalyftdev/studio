@@ -10,6 +10,10 @@ import { withAdminAuth } from '@/lib/api-auth';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+
 const SUPER_ADMIN_UID = process.env.ADMIN_UID || '';
 
 export const POST = withAdminAuth(async (req, auth) => {

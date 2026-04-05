@@ -11,6 +11,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAuth } from '@/lib/api-auth';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+
 export const POST = withAdminAuth(async (req, auth) => {
   const body = await req.json().catch(() => ({}));
   const { permission } = body;

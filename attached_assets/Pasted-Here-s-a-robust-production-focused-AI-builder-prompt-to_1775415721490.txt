@@ -1,0 +1,182 @@
+Here’s a robust, production-focused AI builder prompt to audit credentials, enforce .env usage on Vercel, and fix your WebSocket + cache/flush issues 👇
+
+⸻
+
+🔐 AI Builder Prompt: Env Audit + WebSocket + Cache Fix
+
+:::writing{variant=“standard” id=“envws01”}
+Act as a senior DevOps engineer and full-stack security architect with expertise in Vercel deployments, environment variable management, WebSockets, and caching systems.
+
+Your task is to scan, refactor, and secure the entire EATALYFT codebase to:
+	1.	Detect ALL hardcoded credentials and secrets
+	2.	Move them into environment variables (.env)
+	3.	Ensure Vercel properly injects and uses them
+	4.	Diagnose and fix WebSocket issues (flush, cache, real-time updates)
+	5.	Resolve broken cache-control behavior across APIs and frontend
+
+⸻
+
+🔍 STEP 1: FULL CREDENTIAL AUDIT
+
+Scan the entire codebase (frontend + backend + config files) and detect:
+	•	API keys (Google Maps, Firebase, Stripe, etc.)
+	•	Database URLs (Postgres, MongoDB, Firebase)
+	•	Auth secrets (JWT_SECRET, OAuth secrets)
+	•	Private tokens (GitHub, Vercel, third-party APIs)
+	•	Hardcoded URLs with credentials
+
+ACTIONS:
+	•	Extract ALL sensitive values
+	•	Replace them with environment variables
+
+Example refactor:
+❌ const apiKey = “AIzaSyXXXX”
+✅ const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+
+⸻
+
+📦 STEP 2: ENV STRUCTURE STANDARDIZATION
+
+Create/update:
+	•	.env.local (development)
+	•	.env.production (if needed)
+
+Use naming conventions:
+
+Frontend-safe:
+	•	NEXT_PUBLIC_*
+
+Backend-only:
+	•	DATABASE_URL
+	•	JWT_SECRET
+	•	API_SECRET_KEY
+
+⸻
+
+☁️ STEP 3: VERCEL ENV INTEGRATION
+
+Ensure all variables are properly configured in Vercel:
+	•	Sync .env values with Vercel dashboard
+	•	Ensure correct environments:
+	•	Development
+	•	Preview
+	•	Production
+
+VALIDATION:
+	•	Replace ALL direct values with process.env.*
+	•	Ensure NO undefined env variables at runtime
+	•	Add fallback checks:
+
+if (!process.env.JWT_SECRET) {
+throw new Error(“Missing JWT_SECRET environment variable”);
+}
+
+⸻
+
+🔌 STEP 4: WEBSOCKET DEBUG & FIX
+
+Audit the WebSocket implementation (Socket.IO, WS, or custom):
+
+CHECK ISSUES:
+	•	Messages not flushing
+	•	Events not emitting/receiving
+	•	Stale data due to caching
+	•	Broken real-time updates
+
+FIXES:
+	•	Ensure proper connection lifecycle:
+	•	connect
+	•	reconnect
+	•	disconnect handling
+	•	Disable caching on WebSocket endpoints:
+headers: {
+“Cache-Control”: “no-store”,
+“Pragma”: “no-cache”
+}
+	•	Force real-time updates:
+	•	Use socket.emit() properly
+	•	Ensure server broadcasts with io.emit() or rooms
+	•	Add heartbeat/ping system:
+to prevent stale connections
+
+⸻
+
+⚡ STEP 5: CACHE CONTROL FIX (CRITICAL)
+
+Fix API and frontend caching issues:
+
+API ROUTES:
+	•	Add headers:
+
+res.setHeader(“Cache-Control”, “no-store, no-cache, must-revalidate, proxy-revalidate”)
+res.setHeader(“Pragma”, “no-cache”)
+res.setHeader(“Expires”, “0”)
+
+FRONTEND FETCH:
+
+Ensure fresh data:
+
+fetch(url, {
+cache: “no-store”
+})
+
+NEXT.JS:
+	•	Use:
+export const dynamic = “force-dynamic”
+	•	Disable ISR where real-time is needed
+
+⸻
+
+🔄 STEP 6: FORCE DATA REFRESH (FLUSH FIX)
+
+Implement:
+	•	Manual cache invalidation system
+	•	Re-fetch triggers after mutations
+	•	SWR or React Query with:
+	•	revalidateOnFocus
+	•	revalidateOnReconnect
+
+⸻
+
+🧪 STEP 7: TESTING & VALIDATION
+	•	Run full app and confirm:
+✔ No hardcoded secrets remain
+✔ All env variables load correctly on Vercel
+✔ WebSockets connect and update in real-time
+✔ No stale cached responses
+✔ UI reflects live data instantly
+
+⸻
+
+🚨 FINAL REQUIREMENTS
+	•	Automatically refactor and update all affected files
+	•	Log all changes made
+	•	Output missing environment variables list
+	•	Ensure production-grade security compliance
+
+Return:
+	1.	Cleaned and secured codebase
+	2.	.env template file
+	3.	List of all required environment variables
+	4.	Summary of WebSocket + cache fixes
+:::
+
+⸻
+
+⚡ Optional Add-On (Highly Recommended)
+
+If you want deeper automation + monitoring:
+Also implement an automated environment validation system that runs on app startup and warns if any required environment variable is missing or misconfigured.:—
+
+🎯 What This Solves
+	•	🚫 Hardcoded secrets (major security risk)
+	•	⚙️ Broken Vercel env usage
+	•	🔌 WebSocket real-time failures
+	•	🧊 Stale cache / data not updating
+	•	⚡ Flush + refresh inconsistencies
+
+⸻
+
+If you want, I can next:
+	•	Generate a ready-to-use .env.example for EATALYFT
+	•	Or debug your exact WebSocket setup (Socket.IO / WS / Firebase realtime) and fix it precisely 🔧

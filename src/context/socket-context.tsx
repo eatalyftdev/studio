@@ -279,11 +279,28 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     socket.off('system_update');
     ALL_MISSION_EVENTS.forEach(ev => socket.off(ev));
 
-    socket.on('connect', () => setIsConnected(true));
+    const register = async () => {
+      if (registeredRef.current) return;
+      const role = await resolveRole(firestore, user.uid);
+      setUserRole(role);
+      userRoleRef.current = role;
+      socket.emit('register', { userId: user.uid, role });
+      registeredRef.current = true;
+    };
+
+    // 'connect' fires on every (re)connection — handles initial connect AND
+    // every automatic reconnect after a drop. Using socket.on (not once) so
+    // re-registration happens each time the socket comes back online.
+    socket.on('connect', async () => {
+      setIsConnected(true);
+      await register();
+    });
+
     socket.on('disconnect', () => {
       setIsConnected(false);
-      registeredRef.current = false;
+      registeredRef.current = false; // allow re-registration on next connect
     });
+
     socket.on('notification', handleNotification);
     socket.on('system_update', handleSystemUpdate);
 
@@ -295,22 +312,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     if (!socket.connected) {
       socket.connect();
     } else {
+      // Already connected (e.g. hot-reload) — trigger immediately
       setIsConnected(true);
-    }
-
-    const register = async () => {
-      if (registeredRef.current) return;
-      const role = await resolveRole(firestore, user.uid);
-      setUserRole(role);
-      userRoleRef.current = role;
-      socket.emit('register', { userId: user.uid, role });
-      registeredRef.current = true;
-    };
-
-    if (socket.connected) {
       register();
-    } else {
-      socket.once('connect', register);
     }
 
     return () => {

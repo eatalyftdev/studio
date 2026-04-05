@@ -10,6 +10,10 @@ import { getAuth, getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { sendEmail } from '@/lib/mail/mailgun';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+
 function extractName(data: any): string {
   if (data.displayName) return data.displayName;
   if (data.firstName || data.lastName) return `${data.firstName || ''} ${data.lastName || ''}`.trim();

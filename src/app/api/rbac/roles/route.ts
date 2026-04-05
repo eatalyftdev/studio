@@ -13,6 +13,10 @@ import { withAdminAuth } from '@/lib/api-auth';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+
 export const GET = withAdminAuth(async (_req, auth) => {
   const db = getDb();
   if (!db) return NextResponse.json({ error: 'Database offline' }, { status: 503 });

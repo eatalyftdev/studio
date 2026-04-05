@@ -8,6 +8,10 @@ import { NextResponse } from 'next/server';
 import { withAdminAuth } from '@/lib/api-auth';
 import { PERMISSION_REGISTRY, ALL_PERMISSION_IDS } from '@/lib/permissions';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+
 export const GET = withAdminAuth(async () => {
   return NextResponse.json({
     groups: PERMISSION_REGISTRY,

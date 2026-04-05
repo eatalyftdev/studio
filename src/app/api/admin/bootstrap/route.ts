@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { bootstrapSuperAdminAction } from '@/app/admin/admin-actions';
 import { logger } from '@/lib/server-logger';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+
 /**
  * POST /api/admin/bootstrap
  * One-time super-admin provisioning. Protected by ADMIN_BOOTSTRAP_SECRET env var.

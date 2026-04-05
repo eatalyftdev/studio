@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+
 /**
  * @fileOverview EataLyft Horizon — Ledger Export API
  * Server-side route that aggregates ALL financial data across every collection
