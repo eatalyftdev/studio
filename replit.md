@@ -50,13 +50,27 @@ Key variable groups:
 - Redirects HTTP → HTTPS in production
 
 ### API Security Utilities (`src/lib/api-auth.ts`)
-- `verifyToken(request)` — Firebase Admin SDK ID token verification
+- `verifyToken(request)` — Firebase Admin SDK ID token verification; **all routes must use this** instead of inline `auth.verifyIdToken()`
 - `requireAdmin(request)` — token verification + RBAC check (roles: `admin`, `superAdmin`, `super_admin`)
 - `withAdminAuth(handler, requiredPermission?)` — HOF wrapping CORS + rate-limiting + JWT verification + permission check for API routes
 - `resolveAdminContext(uid)` — resolves effective permissions by merging `roleId` role perms + direct perms
 - `serverRateLimit(ip, route, max, windowMs)` — in-memory per-IP rate limiting
 - `getClientIp(request)` — extracts real IP from `x-forwarded-for`
 - `isSafeRedirectUrl(url)` — validates redirect targets against whitelist (prevents open redirect attacks)
+
+### Auth Refactoring Rules (enforced across all API routes)
+1. Auth (`verifyToken` / `requireAdmin`) is always the FIRST operation in every route handler — before DB checks, before `request.json()`
+2. `userId` is always derived from `authResult.decoded.uid` — NEVER from the request body
+3. DB unavailability returns 503 only after auth succeeds
+4. Raw `(error as Error).message` is never returned in HTTP responses — only logged server-side; generic messages go to clients
+5. All routes have `export const runtime = "nodejs"` (required for Firebase Admin SDK)
+6. `getAuth()` is not imported individually in route files — `verifyToken()` handles it internally
+
+### Secured Routes (auth refactored)
+- `rides/arrived`, `rides/start`, `rides/cancel`, `rides/complete`, `rides/accept` — use `verifyToken()`; driverId from token
+- `services/create`, `services/food/create` — previously unauthenticated (accepted userId from body); now require Bearer token
+- `payments/route` — rate-limited, Zod-validated, Firebase-token-verified (reference implementation)
+- All `admin/*` routes — use `requireAdmin()` or `withAdminAuth()`
 
 ### RBAC System (`src/lib/permissions.ts`)
 - 30+ granular permissions in 5 groups: `users`, `rides`, `food_orders`, `management`, `platform`
