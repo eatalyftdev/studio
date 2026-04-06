@@ -337,3 +337,89 @@ export function withAdminAuth(
     return handler(request, authCtx, context.params);
   };
 }
+
+/* ── Generic Auth Wrapper  ─────────────────────────────────────────────────── */
+
+export interface RouteConfig {
+  requireRole?: string | string[];
+  requireEnv?: string[];
+  rateLimitConfig?: {
+    max: number;
+    windowMs: number;
+  };
+}
+
+/**
+ * Higher-order function that wraps a general API handler with unified authentication, 
+ * environment validation, and error boundaries to prevent random 401s.
+ * 
+ * @example
+ * export const POST = withAuth(async (req, decoded, ctx) => { ... }, { requireEnv: ['FLUTTERWAVE_KEY'] });
+ */
+export function withAuth(
+  handler: (request: NextRequest, decoded: DecodedIdToken, context: { params: any }) => Promise<NextResponse>,
+  config?: RouteConfig
+) {
+  return async (request: NextRequest, context: { params: any }): Promise<NextResponse> => {
+    try {
+      // 1. Env validation
+      if (config?.requireEnv) {
+        for (const envVar of config.requireEnv) {
+          if (!process.env[envVar]) {
+            logger.error(`[Env Check] Missing required environment variable: ${envVar}`, { route: request.nextUrl.pathname });
+            return NextResponse.json({ error: 'SERVER_ERROR', message: 'Server configuration error.' }, { status: 500 });
+          }
+        }
+      }
+
+      // 2. CORS Preflight
+      const preflight = handleCors(request);
+      if (preflight) return preflight;
+
+      // 3. Rate limiting
+      if (config?.rateLimitConfig) {
+        const ip = getClientIp(request);
+        const { allowed } = serverRateLimit(ip, request.nextUrl.pathname, config.rateLimitConfig.max, config.rateLimitConfig.windowMs);
+        if (!allowed) return rateLimitResponse(Date.now() + config.rateLimitConfig.windowMs);
+      }
+
+      // 4. Token validation (returns 401 ONLY if missing/invalid)
+      const tokenResult = await verifyToken(request);
+      if ('error' in tokenResult) return tokenResult.error;
+
+      const { decoded } = tokenResult;
+
+      // 5. Role-based access control (RBAC)
+      if (config?.requireRole) {
+        let isAdminRequired = config.requireRole === 'admin' || (Array.isArray(config.requireRole) && config.requireRole.includes('admin'));
+
+        if (isAdminRequired) {
+           const authCtx = await resolveAdminContext(decoded.uid);
+           if (!authCtx) {
+             return NextResponse.json({ error: 'FORBIDDEN', message: 'Not an admin account.' }, { status: 403 });
+           }
+        } else {
+          // Normal token-based checks
+          const userRole = decoded.role || (decoded as any).customClaims?.role;
+          const allowedRoles = Array.isArray(config.requireRole) ? config.requireRole : [config.requireRole];
+          
+          if (!allowedRoles.includes(userRole)) {
+            logger.warn('[RBAC] Permission denied', { route: request.nextUrl.pathname, userId: decoded.uid });
+            return NextResponse.json({ error: 'FORBIDDEN', message: 'Insufficient privileges.' }, { status: 403 });
+          }
+        }
+      }
+
+      // 6. Execute Handler
+      return await handler(request, decoded, context);
+    } catch (err: any) {
+      logger.error('[withAuth] Uncaught Exception', { 
+        route: request.nextUrl.pathname, 
+        error: err.message || String(err), 
+        stack: err.stack 
+      });
+      return NextResponse.json({ error: 'SERVER_ERROR', message: 'An unexpected internal error occurred.' }, { status: 500 });
+    }
+  };
+}
+

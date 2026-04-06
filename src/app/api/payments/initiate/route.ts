@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { collectPayment } from '@/lib/mesomb-client';
+import { withAuth } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -12,20 +13,17 @@ export const dynamic = 'force-dynamic';
  * collection to the EataLyft Payment Microservice (https://mesomb.eatalyft.cm).
  * Updates Firestore synchronously so the checkout listener fires immediately.
  */
-export async function POST(request: NextRequest) {
-  // ── Auth guard: valid Firebase token required ─────────────────────────────
-  const { verifyToken, serverRateLimit, getClientIp } = await import('@/lib/api-auth');
-  const ip = getClientIp(request);
-  const rl = serverRateLimit(ip, '/api/payments/initiate', 10, 60_000);
-  if (!rl.allowed) {
-    return NextResponse.json({ error: 'RATE_LIMITED', message: 'Too many requests.' }, { status: 429 });
-  }
-  const authResult = await verifyToken(request);
-  if ('error' in authResult) return authResult.error;
-  const callerUid = authResult.decoded.uid;
+export const POST = withAuth(async (request, decoded) => {
+  const callerUid = decoded.uid;
 
   try {
-    const { paymentRequestId, phoneNumber, service } = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON format." }, { status: 400 });
+    }
+    const { paymentRequestId, phoneNumber, service } = body;
 
     if (!paymentRequestId || !phoneNumber || !service) {
       return NextResponse.json({ error: "Missing required parameters." }, { status: 400 });
@@ -182,4 +180,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json({ error: "Internal failure." }, { status: 500 });
   }
-}
+}, { 
+  rateLimitConfig: { max: 10, windowMs: 60_000 }
+});

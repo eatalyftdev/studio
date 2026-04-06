@@ -4,7 +4,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { haversineDistance } from '@/lib/utils';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
-import { verifyToken } from '@/lib/api-auth';
+import { withAuth } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
@@ -33,13 +33,16 @@ async function broadcastJobToNearby(
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: NextRequest) {
-  const authResult = await verifyToken(request);
-  if ('error' in authResult) return authResult.error;
-  const userId = authResult.decoded.uid;
-
+export const POST = withAuth(async (request, decoded) => {
+  const userId = decoded.uid;
   const authHeader = request.headers.get('Authorization');
-  const payload = await request.json();
+
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON format." }, { status: 400 });
+  }
 
   // 1. Try Railway rides microservice first
   const upstream = await proxyToService(
@@ -158,4 +161,4 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
-}
+});

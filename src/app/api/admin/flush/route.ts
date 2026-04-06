@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
-import { requireAdmin } from '@/lib/api-auth';
+import { withAuth } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
 
 export const dynamic = 'force-dynamic';
@@ -31,11 +31,8 @@ async function emitToAllClients(event: string, data: object) {
   } catch { /* Non-fatal */ }
 }
 
-export async function POST(request: NextRequest) {
-  const authResult = await requireAdmin(request);
-  if ('error' in authResult) return authResult.error;
-
-  const { uid } = authResult;
+export const POST = withAuth(async (request, decoded) => {
+  const uid = decoded.uid;
 
   try {
     const body = await request.json().catch(() => ({}));
@@ -89,4 +86,4 @@ export async function POST(request: NextRequest) {
     logger.error('[Flush] Flush failed', { route: '/api/admin/flush', userId: uid, extra: { error: (error as Error).message } });
     return NextResponse.json({ success: false, message: 'Something went wrong. Please try again.' }, { status: 500 });
   }
-}
+}, { requireRole: 'admin' });
