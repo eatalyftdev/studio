@@ -152,7 +152,7 @@ export default function RootLayout({
         <meta name="msapplication-TileImage" content="/icons/icon-192x192.png" />
         <StructuredData />
       </head>
-      <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-screen w-full" suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-dvh w-full" suppressHydrationWarning>
         <LayoutMonitorProvider>
           <FirebaseClientProvider>
             <LanguageProvider>
