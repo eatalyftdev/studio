@@ -1,5 +1,6 @@
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -109,7 +110,7 @@ export default function WalletPage() {
             updatedAt: serverTimestamp()
         });
 
-        const response = await fetch('/api/payments/initiate', {
+        const response = await apiClient('/api/payments/initiate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ paymentRequestId: requestRef.id, phoneNumber: data.phoneNumber, service: data.service })

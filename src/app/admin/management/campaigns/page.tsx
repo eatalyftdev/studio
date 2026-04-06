@@ -25,6 +25,7 @@ import {
   RefreshCw, AlertCircle,
 } from 'lucide-react';
 import { DEFAULT_SENDERS } from '@/lib/mail/types';
+import { apiClient } from '@/lib/api-client';
 
 type Campaign = {
   id: string;
@@ -227,7 +228,7 @@ export default function CampaignManagerPage() {
     setIsSending(campaign.id);
     try {
       const token = await (user as any).getIdToken();
-      const res = await fetch('/api/email/campaign', {
+      const res = await apiClient('/api/email/campaign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ campaignId: campaign.id }),
@@ -305,7 +306,7 @@ export default function CampaignManagerPage() {
 
       if (campDoc?.id) {
         const token = await (user as any).getIdToken();
-        const res = await fetch('/api/email/campaign', {
+        const res = await apiClient('/api/email/campaign', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({ campaignId: campDoc.id }),

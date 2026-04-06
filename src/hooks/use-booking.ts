@@ -1,5 +1,6 @@
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
@@ -55,7 +56,7 @@ export function useBooking() {
 
     try {
         const token = await user.getIdToken();
-        const response = await fetch('/api/rides/request', {
+        const response = await apiClient('/api/rides/request', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -92,7 +93,7 @@ export function useBooking() {
 
     try {
         const token = await user.getIdToken();
-        const response = await fetch('/api/services/parcel/create', {
+        const response = await apiClient('/api/services/parcel/create', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

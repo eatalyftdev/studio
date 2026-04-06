@@ -6,6 +6,7 @@
  * Enforces One-Active-Job rule: Automatically scans for and assigns both Food and Parcel missions.
  */
 
+import { apiClient } from '@/lib/api-client';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDocs, getDoc, onSnapshot } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
@@ -241,7 +242,7 @@ export default function AgentDashboardPage() {
             } else if (!fSnap.empty) {
                 // Trigger dispatch authority for food
                 const token = await user.getIdToken();
-                fetch('/api/services/assign', {
+                apiClient('/api/services/assign', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                     body: JSON.stringify({ serviceId: fSnap.docs[0].id, type: 'food' })

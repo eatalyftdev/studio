@@ -1,6 +1,7 @@
 
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import { useState } from 'react';
 import { useUser } from '@/firebase';
 import { useToast } from './use-toast';
@@ -48,7 +49,7 @@ export function useS3Upload() {
     setIsUploading(true);
     try {
       // 2. Request Signed URL from the Horizon API Node
-      const res = await fetch('/api/s3/upload-url', {
+      const res = await apiClient('/api/s3/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -128,7 +129,7 @@ export function useS3Upload() {
   const deleteFile = async (assetId: string) => {
       if (!user || assetId.startsWith('local_')) return true;
       try {
-          const res = await fetch('/api/s3/delete', {
+          const res = await apiClient('/api/s3/delete', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ assetId, userId: user.uid })

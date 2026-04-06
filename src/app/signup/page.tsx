@@ -1,5 +1,6 @@
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -164,7 +165,7 @@ export default function SignupPage() {
         await batch.commit();
 
         // Welcome Email Dispatch
-        await fetch('/api/email/register', {
+        await apiClient('/api/email/register', {
             method: 'POST',
             body: JSON.stringify({ email: user.email, name: firstName })
         }).catch(console.error);
@@ -229,7 +230,7 @@ export default function SignupPage() {
         await batch.commit();
         
         // Protocol Sync: Welcome Email Dispatch
-        await fetch('/api/email/register', {
+        await apiClient('/api/email/register', {
             method: 'POST',
             body: JSON.stringify({ email: data.email, name: data.firstName })
         }).catch(console.error);

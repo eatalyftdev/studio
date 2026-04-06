@@ -6,6 +6,7 @@
  * Real summary statistics per period. Downloadable via /api/ledger/export.
  */
 
+import { apiClient } from '@/lib/api-client';
 import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -92,7 +93,7 @@ export default function AccountingReportsHub() {
   const handleExportCycle = async (cycleId: string) => {
     setIsExporting(cycleId);
     try {
-      const res = await fetch(`/api/ledger/export?format=csv&monthly=${cycleId}`);
+      const res = await apiClient(`/api/ledger/export?format=csv&monthly=${cycleId}`);
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: 'Export failed' }));
         throw new Error(err.error || 'Export failed');
@@ -118,7 +119,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
   const handleExportAll = async () => {
     setIsExporting('all');
     try {
-      const res = await fetch('/api/ledger/export?format=csv');
+      const res = await apiClient('/api/ledger/export?format=csv');
       if (!res.ok) throw new Error('Full export failed');
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);

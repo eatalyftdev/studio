@@ -6,6 +6,7 @@
  * wallet top-ups, and payout settlements — all from live Firestore data.
  */
 
+import { apiClient } from '@/lib/api-client';
 import React, { useMemo, useState } from 'react';
 import {
   AreaChart, Area, XAxis, CartesianGrid, ResponsiveContainer, YAxis, Tooltip,
@@ -130,7 +131,7 @@ export default function AccountingDashboard() {
   const handleExportAll = async () => {
     setIsExporting(true);
     try {
-      const res = await fetch('/api/ledger/export?format=csv');
+      const res = await apiClient('/api/ledger/export?format=csv');
       if (!res.ok) throw new Error('Export failed');
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);

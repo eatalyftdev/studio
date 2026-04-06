@@ -37,6 +37,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { apiClient } from '@/lib/api-client';
 import { DEFAULT_SENDERS, type EmailSender, type CustomSenderEntry } from '@/lib/mail/types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -488,7 +489,7 @@ export default function EmailComposePage() {
         body.invoice = invoice;
       }
 
-      const res = await fetch('/api/email/compose', {
+      const res = await apiClient('/api/email/compose', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(body),

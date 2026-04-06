@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-
+import { apiClient } from '@/lib/api-client';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const SENDER_OPTIONS = [
@@ -186,7 +186,7 @@ function TestSendDialog({
     setSending(true);
     try {
       const token = await (user as any).getIdToken();
-      const res = await fetch('/api/email/test-send', {
+      const res = await apiClient('/api/email/test-send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({

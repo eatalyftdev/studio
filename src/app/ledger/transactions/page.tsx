@@ -6,6 +6,7 @@
  * Clickable rows → full invoice/receipt detail. Date range & service filters. CSV/PDF export.
  */
 
+import { apiClient } from '@/lib/api-client';
 import React, { useState, useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
@@ -139,7 +140,7 @@ export default function GlobalLedgerAudit() {
       if (startDate) params.set('startDate', startDate);
       if (endDate)   params.set('endDate', endDate);
       if (activeFilter !== 'all') params.set('serviceType', activeFilter);
-      const res = await fetch(`/api/ledger/export?${params}`);
+      const res = await apiClient(`/api/ledger/export?${params}`);
       if (!res.ok) throw new Error('Export failed');
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);

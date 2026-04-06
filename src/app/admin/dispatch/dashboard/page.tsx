@@ -1,5 +1,6 @@
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -89,8 +90,8 @@ export default function DispatchDashboardPage() {
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
       const [driversResp, jobsResp] = await Promise.all([
-        fetch(`/api/drivers/nearby?lat=${lat}&lng=${lng}&radius=${dispatchRadius}&roles=driver,agent`, { headers }),
-        fetch(`/api/jobs/nearby?lat=${lat}&lng=${lng}&radius=${driverRadius}&types=ride,food,parcel,service`, { headers }),
+        apiClient(`/api/drivers/nearby?lat=${lat}&lng=${lng}&radius=${dispatchRadius}&roles=driver,agent`),
+        apiClient(`/api/jobs/nearby?lat=${lat}&lng=${lng}&radius=${driverRadius}&types=ride,food,parcel,service`),
       ]);
 
       if (driversResp.ok) {

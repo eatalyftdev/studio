@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { apiClient } from '@/lib/api-client';
 import { Megaphone, Plus, Bell, Target, Link as LinkIcon, CheckCircle2, XCircle, Wifi } from 'lucide-react';
 import { DataTable } from '../users/data-table';
 import { ColumnDef } from '@tanstack/react-table';
@@ -69,7 +70,7 @@ export default function AdminBroadcastCenter() {
     setIsSending(true);
 
     try {
-      const res = await fetch('/api/broadcast', {
+      const res = await apiClient('/api/broadcast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

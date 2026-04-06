@@ -26,6 +26,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { apiClient } from '@/lib/api-client';
 import { DEFAULT_SENDERS, type EmailSender, type SenderRecord, type SendersMap, type CustomSenderEntry } from '@/lib/mail/types';
 import { nanoid } from 'nanoid';
 
@@ -303,7 +304,7 @@ export default function EmailSettingsPage() {
     setTestingKey(testDialogSender);
     try {
       const token = await (user as any).getIdToken();
-      const res = await fetch('/api/email/verify-sender', {
+      const res = await apiClient('/api/email/verify-sender', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ testEmail: testEmailInput, senderKey: testDialogSender }),

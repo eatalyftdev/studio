@@ -1,5 +1,6 @@
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import { useState } from 'react';
 import { useUser, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -23,7 +24,7 @@ export function useAgentActions() {
             // IF DELIVERED: Use the secure Admin SDK API for financial settlement
             if (newStatus === 'delivered') {
                 const token = await user.getIdToken();
-                const response = await fetch('/api/services/complete', {
+                const response = await apiClient('/api/services/complete', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

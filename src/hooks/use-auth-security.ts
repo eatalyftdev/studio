@@ -1,5 +1,6 @@
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import { useState, useEffect, useCallback } from 'react';
 import {
   isLockedOut,
@@ -49,7 +50,7 @@ export function useAuthSecurity({ identifier, onLockout }: UseAuthSecurityOption
       const token = await executeRecaptcha(action);
       // If token is null (script not ready or other issue), allow through
       if (!token) return true;
-      const res = await fetch('/api/auth/verify-recaptcha', {
+      const res = await apiClient('/api/auth/verify-recaptcha', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, action }),

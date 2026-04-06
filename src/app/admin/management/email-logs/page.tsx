@@ -23,7 +23,7 @@ import { collection, query, orderBy, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-import {
+import { apiClient } from '@/lib/api-client';
     AlertDialog,
     AlertDialogAction,
     AlertDialogCancel,
@@ -64,7 +64,7 @@ export default function EmailLogsPage() {
         setClearing(true);
         try {
             const token = await user.getIdToken();
-            const res = await fetch('/api/admin/clear-email-logs', {
+            const res = await apiClient('/api/admin/clear-email-logs', {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${token}` },
             });

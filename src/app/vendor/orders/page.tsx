@@ -6,6 +6,7 @@
  * Synchronized with the EataSync matching grid and RTDB presence.
  */
 
+import { apiClient } from '@/lib/api-client';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useUser, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -243,7 +244,7 @@ export default function VendorOrdersPage() {
         else setIsLoading(true);
 
         try {
-            const response = await fetch(`/api/services/food/fetch?vendorId=${user.uid}`);
+            const response = await apiClient(`/api/services/food/fetch?vendorId=${user.uid}`);
             const result = await response.json();
             
             if (response.ok) {
@@ -323,7 +324,7 @@ export default function VendorOrdersPage() {
             // IF DISPATCHING: Trigger actual assignment protocol instead of just setting a ghost status
             if (status === 'out_for_delivery') {
                 const token = await user.getIdToken();
-                const response = await fetch('/api/services/assign', {
+                const response = await apiClient('/api/services/assign', {
                     method: 'POST',
                     headers: { 
                         'Content-Type': 'application/json',

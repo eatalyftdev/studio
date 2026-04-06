@@ -41,6 +41,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
+import { apiClient } from '@/lib/api-client';
 
 type MaintenanceConfig = {
     enabled: boolean;
@@ -264,7 +265,7 @@ export default function SystemSettingsPage() {
     setLastFlushResult(null);
     try {
       const token = user ? await user.getIdToken() : '';
-      const res = await fetch('/api/admin/flush', {
+      const res = await apiClient('/api/admin/flush', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

@@ -1,5 +1,6 @@
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import { useEffect, useState, useCallback } from 'react';
 import { RefreshCw, CheckCircle2, AlertTriangle, XCircle, Activity, Wifi, Clock, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
@@ -213,7 +214,7 @@ export default function StatusPage() {
   const fetchHealth = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const res = await fetch('/api/health', { cache: 'no-store' });
+      const res = await apiClient('/api/health', { cache: 'no-store' });
       const data: HealthReport = await res.json();
       setReport(data);
       setLastChecked(new Date());

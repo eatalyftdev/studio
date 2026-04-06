@@ -29,6 +29,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@/components/ui/badge';
 import { format, formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { apiClient } from '@/lib/api-client';
 
 type SystemUpdate = {
   id: string;
@@ -86,7 +87,7 @@ export default function AdminSystemUpdates() {
   const handleClearCache = async () => {
     setIsClearingCache(true);
     try {
-      const res = await fetch('/api/admin/clear-cache', {
+      const res = await apiClient('/api/admin/clear-cache', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ triggeredBy: 'admin', note: cacheNote }),

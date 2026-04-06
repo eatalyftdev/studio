@@ -1,6 +1,7 @@
 
 'use client';
 
+import { apiClient } from '@/lib/api-client';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -171,7 +172,7 @@ function CheckoutFlow() {
               const pickup = decodeURIComponent(searchParams.get('pickup') || '');
               const dropoff = decodeURIComponent(searchParams.get('dropoff') || '');
               const serviceClass = searchParams.get('class') || 'standard';
-              const rideResponse = await fetch('/api/rides/request', {
+              const rideResponse = await apiClient('/api/rides/request', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                   body: JSON.stringify({

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { apiClient } from '@/lib/api-client';
 
 /**
  * @fileOverview Universal Pilot Lifecycle Hook.
@@ -23,7 +24,7 @@ export function useDriverActions() {
         
         try {
             const token = await user.getIdToken();
-            const response = await fetch(`${apiBase}/${endpoint}`, {
+            const response = await apiClient(`${apiBase}/${endpoint}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

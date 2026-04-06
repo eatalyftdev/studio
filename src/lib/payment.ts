@@ -3,6 +3,7 @@
  * Delegates payment collection to the EataLyft MeSomb microservice.
  * Microservice: https://mesomb.eatalyft.cm
  */
+import { apiClient } from '@/lib/api-client';
 
 export type PaymentInitiationData = {
   paymentRequestId: string;
@@ -24,7 +25,7 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
     console.log(`[EataPay Bridge] Routing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || 5000}`;
-    const response = await fetch(`${baseUrl}/api/payments/initiate`, {
+    const response = await apiClient(`${baseUrl}/api/payments/initiate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
