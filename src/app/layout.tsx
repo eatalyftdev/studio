@@ -159,7 +159,7 @@ export default function RootLayout({
               <CartProvider>
                 <SocketProvider>
                   <AppInitializer>
-                    <main className="flex-1 flex flex-col min-h-screen w-full">
+                    <main className="flex-1 flex flex-col min-h-dvh w-full">
                       {children}
                     </main>
                     <CookieConsent />

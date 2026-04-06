@@ -162,7 +162,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         <link rel="manifest" href="/driver-manifest.json" />
         <meta name="theme-color" content="#1a0c0c" />
       </Head>
-      <div className="min-h-screen bg-background text-foreground font-display flex transition-colors duration-700">
+      <div className="min-h-dvh bg-background text-foreground font-display flex transition-colors duration-700">
         
         {showNav && (
             <aside className="hidden md:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">

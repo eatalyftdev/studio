@@ -74,7 +74,7 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     
     if (isMobile) {
         return (
-            <main className="flex flex-col min-h-screen">
+            <main className="flex flex-col min-h-dvh">
                 {children}
                 <VendorNav />
             </main>

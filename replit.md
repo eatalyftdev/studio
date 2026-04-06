@@ -17,6 +17,15 @@ Key variable groups:
 - `AWS_*` — S3 file storage (secrets)
 - `TWILIO_*` — WhatsApp notifications (secrets)
 
+## Responsive System
+A system-wide responsive framework was implemented across the entire platform:
+
+- **`src/styles/responsive.ts`** — Canonical breakpoints (`xs:320`, `sm:480`, `md:768`, `lg:1024`, `xl:1280`, `xxl:1536`) and spacing scale
+- **`src/hooks/useResponsive.ts`** — Enhanced responsive hook (`isMobile`, `isTablet`, `isDesktop`, `isLargeDesktop`, `isTouchDevice`, etc.)
+- **`tailwind.config.ts`** — Custom screen scale matching breakpoints, including `xs` and updated `sm`
+- **`src/app/globals.css`** — Fluid typography (`clamp()`), `.min-h-screen` → `100dvh` override, `.card-grid`, `.form-grid`, `.btn-responsive`, `.layout-responsive`, safe area utilities, touch target minimums, WebView compatibility, reduced-motion support
+- **Role-based layouts** — All layouts updated to `min-h-dvh`; Agent layout upgraded to sidebar-on-desktop + bottom-nav-on-mobile (matching Driver layout pattern)
+
 ## Tech Stack
 - **Framework**: Next.js 15 (App Router)
 - **Language**: TypeScript
