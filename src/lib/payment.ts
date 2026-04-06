@@ -12,6 +12,7 @@ export type PaymentInitiationData = {
   service: 'MTN' | 'ORANGE';
   serviceType: string;
   missionId: string;
+  token?: string;
 };
 
 /**
@@ -27,6 +28,7 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(data.token ? { "Authorization": `Bearer ${data.token}` } : {})
       },
       body: JSON.stringify({
         paymentRequestId: data.paymentRequestId,

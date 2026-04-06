@@ -384,10 +384,34 @@ export function withAuth(
       }
 
       // 4. Token validation (returns 401 ONLY if missing/invalid)
-      const tokenResult = await verifyToken(request);
-      if ('error' in tokenResult) return tokenResult.error;
+      const authHeader = request.headers.get('Authorization') || '';
+      const rawToken = authHeader.replace(/^Bearer\s+/, '').trim();
 
-      const { decoded } = tokenResult;
+      // Debug Visibility
+      console.log("[AUTH DEBUG]:", {
+        hasHeader: !!authHeader,
+        tokenExists: !!rawToken,
+        envLoaded: !!process.env.ADMIN_SECRET,
+        route: request.nextUrl.pathname
+      });
+
+      if (!rawToken) {
+          logger.error('[withAuth] Missing Authorization header');
+          return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing Authorization header' }, { status: 401 });
+      }
+
+      // 4b. ADMIN_SECRET Bypass (for Cron/Vercel)
+      const isAdminBypass = !!process.env.ADMIN_SECRET && rawToken === process.env.ADMIN_SECRET;
+
+      let decoded: any;
+      
+      if (isAdminBypass) {
+          decoded = { uid: 'CRON_SYSTEM', role: 'admin' };
+      } else {
+          const tokenResult = await verifyToken(request);
+          if ('error' in tokenResult) return tokenResult.error;
+          decoded = tokenResult.decoded;
+      }
 
       // 5. Role-based access control (RBAC)
       if (config?.requireRole) {

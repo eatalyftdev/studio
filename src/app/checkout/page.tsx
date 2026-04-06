@@ -274,6 +274,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   updatedAt: serverTimestamp()
               });
 
+              const token = await user.getIdToken();
               await initiateRailwayPayment({
                   paymentRequestId: requestRef.id,
                   userId: user.uid,
@@ -281,7 +282,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   phoneNumber: momoNumber,
                   service: momoService,
                   serviceType: serviceType,
-                  missionId: missionId
+                  missionId: missionId,
+                  token: token
               });
 
               const unsub = onSnapshot(requestRef, (snap) => {

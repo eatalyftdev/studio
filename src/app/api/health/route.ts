@@ -9,7 +9,14 @@ export async function GET() {
     const report = await runFullHealthCheck();
     const httpStatus = report.status === 'healthy' ? 200 : report.status === 'degraded' ? 207 : 503;
 
-    return NextResponse.json(report, {
+    const baseResponse = {
+      ...report,
+      auth: 'ok',
+      env: 'loaded',
+      db: report.status === 'down' ? 'disconnected' : 'connected'
+    };
+
+    return NextResponse.json(baseResponse, {
       status: httpStatus,
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate',

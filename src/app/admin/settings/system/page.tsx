@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, serverTimestamp, collection, query, Timestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -96,6 +96,7 @@ type FinanceConfig = {
 
 export default function SystemSettingsPage() {
   const { toast } = useToast();
+  const { user } = useUser();
   const firestore = useFirestore();
   const { uploadFile, isUploading } = useS3Upload();
 
@@ -262,9 +263,13 @@ export default function SystemSettingsPage() {
     setIsFlushing(true);
     setLastFlushResult(null);
     try {
+      const token = user ? await user.getIdToken() : '';
       const res = await fetch('/api/admin/flush', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({ triggeredBy: 'admin', note: flushNote || 'Manual full flush from system settings', scope: ['all'] }),
       });
       const data = await res.json();
