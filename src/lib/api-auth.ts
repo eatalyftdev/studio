@@ -414,9 +414,8 @@ export function withAuth(
       return await handler(request, decoded, context);
     } catch (err: any) {
       logger.error('[withAuth] Uncaught Exception', { 
-        route: request.nextUrl.pathname, 
-        error: err.message || String(err), 
-        stack: err.stack 
+        route: request.nextUrl.pathname,
+        extra: { error: err.message || String(err), stack: err.stack },
       });
       return NextResponse.json({ error: 'SERVER_ERROR', message: 'An unexpected internal error occurred.' }, { status: 500 });
     }
