@@ -41,6 +41,15 @@ app.get('/', (req, res) => {
   });
 });
 
+// Step 7: ADD HEALTH CHECK
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: "ok",
+    mesomb: "connected",
+    timestamp: new Date().toISOString()
+  });
+});
+
 // routes
 app.use('/api/payments', validateServiceKey, paymentsRouter);
 app.use('/webhooks', webhooksRouter);

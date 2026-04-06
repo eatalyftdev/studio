@@ -99,6 +99,7 @@ async function callMicroservice(
       headers: { 
         'Content-Type': 'application/json',
         'x-service-key': MESOMB_SERVICE_KEY, // Step 3: Service-to-service auth
+        'User-Agent': 'EATALYFT-SERVER',     // Step 1: Signal to Cloudflare/WAF
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
@@ -106,18 +107,29 @@ async function callMicroservice(
 
     clearTimeout(timer);
 
+    const text = await res.text();
+
+    // Step 4: Handle HTML response safely (Cloudflare Block Detection)
+    if (text.startsWith("<!DOCTYPE html>") || text.includes("<html") || text.includes("Just a moment...")) {
+      console.error("[EataPay] Cloudflare block detected (403 HTML/Challenge)");
+      return { 
+        success: false, 
+        error: "COMMUNICATION_BLOCKED", 
+        message: "Request blocked by Cloudflare (WAF/Bot challenge)." 
+      };
+    }
+
     let data: any;
     // Step 5: Fix non-JSON response issues
     const contentType = res.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
       try {
-        data = await res.json();
+        data = JSON.parse(text);
       } catch (jsonErr) {
         console.error("[MeSomb Client] JSON Parse Error:", jsonErr);
         data = { success: false, error: "Malformed JSON response from service." };
       }
     } else {
-      const text = await res.text();
       console.warn(`[MeSomb Client] Received non-JSON response (${res.status}):`, text.substring(0, 100));
       data = { success: false, error: `Service returned non-JSON format: HTTP ${res.status}` };
     }
