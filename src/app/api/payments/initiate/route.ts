@@ -25,8 +25,14 @@ export const POST = withAuth(async (request, decoded) => {
     }
     const { paymentRequestId, phoneNumber, service } = body;
 
+    // Step 6: Validate Payload Structure
     if (!paymentRequestId || !phoneNumber || !service) {
-      return NextResponse.json({ error: "Missing required parameters." }, { status: 400 });
+      return NextResponse.json({ error: "Missing required parameters (paymentRequestId, phoneNumber, service)." }, { status: 400 });
+    }
+
+    // Ensure phone number is present and amount (from record later) is validated
+    if (phoneNumber.length < 9) {
+      return NextResponse.json({ error: "Invalid phone number format." }, { status: 400 });
     }
 
     const db = getDb();

@@ -12,6 +12,8 @@
 const MICROSERVICE_URL =
   process.env.MESOMB_MICROSERVICE_URL || 'https://mesomb.eatalyft.cm';
 
+const MESOMB_SERVICE_KEY = process.env.MESOMB_SERVICE_KEY || '';
+
 const IS_SIMULATION = process.env.PAYMENT_SIMULATION === 'true';
 
 export type PaymentService = 'MTN' | 'ORANGE';
@@ -85,9 +87,19 @@ async function callMicroservice(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    // 1. Trace outgoing request flow (Step 1)
+    console.log(`[EataPay] Sending to MeSomb:`, {
+      url: `${MICROSERVICE_URL}${path}`,
+      method,
+      hasPayload: !!body,
+    });
+
     const res = await fetch(`${MICROSERVICE_URL}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        'x-service-key': MESOMB_SERVICE_KEY, // Step 3: Service-to-service auth
+      },
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
@@ -95,10 +107,19 @@ async function callMicroservice(
     clearTimeout(timer);
 
     let data: any;
-    try {
-      data = await res.json();
-    } catch {
-      data = { success: false, error: `HTTP ${res.status} — no JSON body` };
+    // Step 5: Fix non-JSON response issues
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      try {
+        data = await res.json();
+      } catch (jsonErr) {
+        console.error("[MeSomb Client] JSON Parse Error:", jsonErr);
+        data = { success: false, error: "Malformed JSON response from service." };
+      }
+    } else {
+      const text = await res.text();
+      console.warn(`[MeSomb Client] Received non-JSON response (${res.status}):`, text.substring(0, 100));
+      data = { success: false, error: `Service returned non-JSON format: HTTP ${res.status}` };
     }
 
     if (!res.ok && data.success === undefined) {
