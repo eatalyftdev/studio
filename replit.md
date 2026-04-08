@@ -17,6 +17,36 @@ Key variable groups:
 - `AWS_*` — S3 file storage (secrets)
 - `TWILIO_*` — WhatsApp notifications (secrets)
 
+## Financial & Commission System
+
+The platform uses a centralized commission engine with admin-configurable rates stored in Firestore. Rates fall back to hardcoded defaults if not configured.
+
+### Key Files
+- **`src/lib/commission-engine.ts`** — Pure utility: `CommissionRate`, `CommissionResult` types; `calculateCommission()`, `calculatePartnerYield()`, `formatCommissionRate()` functions; `DEFAULT_COMMISSION_RATES` defaults
+- **`src/lib/commission-loader.ts`** — Server-side rate loader (uses Firebase Admin SDK); reads from `system/settings/commissions/rates`; 5-minute in-memory cache; falls back to defaults on error; `invalidateCommissionCache()` export
+- **`src/app/admin/management/commissions/page.tsx`** — Admin UI: per-service commission cards with %, fixed fee, enable/disable toggle, live calculation preview; saves to Firestore
+
+### Default Commission Rates (overridable via admin panel)
+| Service | Platform Commission | Partner Payout |
+|---|---|---|
+| Ride-Hailing | 25% | 75% (pilot) |
+| Food Delivery Fee | 25% | 75% (agent) |
+| Parcel Delivery | 25% | 75% (agent) |
+| Handyman (FixHub) | 5% | 95% (technician) |
+| Nanny (LyftCare) | 5% | 95% (caregiver) |
+| Bus / Hotel | 0% (off) | 100% (partner) |
+
+### Order Completion Commission Flow
+1. `loadCommissionRates()` fetches live rates before each transaction
+2. `calculateCommission(service, grossAmount, rate)` computes splits
+3. Results are written to ride/order doc (`platformCommission`, `pilotPayout`/`agentPayout`, `commissionRate`)
+4. Influencer promo splits (65/35) remain hardcoded per promo route
+
+### Payment Protocol
+- 3% protocol fee applied by MeSomb at payment initiation (separate from commission)
+- `PAYMENT_SIMULATION=true` env var enables mock payments in development
+- Webhook at `/api/webhook/mesomb` with idempotency guards
+
 ## Responsive System
 A system-wide responsive framework was implemented across the entire platform:
 
