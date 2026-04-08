@@ -38,6 +38,7 @@ import {
     Megaphone, 
     Tag, 
     Coins, 
+    Percent,
     Plane, 
     Handshake, 
     Quote,
@@ -154,6 +155,7 @@ const AdminSidebar = () => {
         label: 'Communication & Finance',
         items: [
           { href: '/admin/management/payouts', label: 'Payout Hub', icon: CreditCard, permission: 'payouts' },
+          { href: '/admin/management/commissions', label: 'Commission Engine', icon: Percent, permission: 'commissions' },
           { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag, permission: 'promotions' },
           { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone, permission: 'broadcasts' },
           { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy, permission: 'tickets' },

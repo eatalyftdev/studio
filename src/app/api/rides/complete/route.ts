@@ -5,6 +5,8 @@ import { calculateRideFare } from '@/lib/fare';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { fetchDriverRequestsInTx, syncDriverRequestsWrite } from '@/lib/sync-driver-request';
 import { verifyToken } from '@/lib/api-auth';
+import { loadCommissionRates } from '@/lib/commission-loader';
+import { calculateCommission } from '@/lib/commission-engine';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -43,6 +45,8 @@ export async function POST(request: NextRequest) {
   try {
     const { rideId, distanceMeters, durationMinutes } = body;
 
+    const commissionRates = await loadCommissionRates();
+
     const result = await db.runTransaction(async (tx) => {
       const rideRef = db.collection('rides').doc(rideId);
 
@@ -74,7 +78,8 @@ export async function POST(request: NextRequest) {
       }
 
       // ── All writes ────────────────────────────────────────────────────
-      const pilotEarnings = Math.round(totalFare * 0.75);
+      const rideCommission = calculateCommission('ride', totalFare, commissionRates.ride);
+      const pilotEarnings  = rideCommission.partnerPayout;
       tx.set(db.collection('wallets').doc(driverId), { balance: FieldValue.increment(pilotEarnings), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       tx.update(db.collection('drivers').doc(driverId), {
         availability: 'available',
@@ -101,6 +106,9 @@ export async function POST(request: NextRequest) {
       tx.update(rideRef, {
         status: 'completed',
         fare: totalFare,
+        platformCommission: rideCommission.commissionAmount,
+        pilotPayout: pilotEarnings,
+        commissionRate: rideCommission.percentage,
         completedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
         paymentStatus: 'paid',
