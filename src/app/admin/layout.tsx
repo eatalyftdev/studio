@@ -164,6 +164,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/email-templates', label: 'Template Builder', icon: FileText, permission: 'email_templates' },
           { href: '/admin/management/campaigns', label: 'Campaign Engine', icon: Send, permission: 'campaigns' },
           { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare, permission: 'messages' },
+          { href: '/admin/management/chat-monitor', label: 'Chat Monitor', icon: MessageSquare, permission: 'chat_monitor' },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText, permission: 'transactions' },
         ],
       },

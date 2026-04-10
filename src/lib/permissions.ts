@@ -77,6 +77,7 @@ export const PERMISSION_REGISTRY: PermissionGroup[] = [
       { id: 'email_templates', label: 'Template Builder', description: 'Manage email templates', group: 'finance_comms' },
       { id: 'campaigns', label: 'Campaign Engine', description: 'Manage marketing campaigns', group: 'finance_comms' },
       { id: 'messages', label: 'Inter-App Comms', description: 'Access inter-app messaging system', group: 'finance_comms' },
+      { id: 'chat_monitor', label: 'Chat Monitor', description: 'Monitor all platform conversations in real time', group: 'finance_comms' },
     ],
   },
   {

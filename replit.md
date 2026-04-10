@@ -17,6 +17,64 @@ Key variable groups:
 - `AWS_*` — S3 file storage (secrets)
 - `TWILIO_*` — WhatsApp notifications (secrets)
 
+## Messaging & Chat System
+
+Production-grade WhatsApp-like messaging system tied to mission lifecycle.
+
+### Architecture
+- **Real-time delivery**: Socket.IO WebSocket (`chat:message`, `chat:typing`, `chat:join`, `chat:leave` events)
+- **Persistence**: Firestore `chats/{chatId}/messages` subcollection with `onSnapshot` listeners
+- **Push notifications**: FCM via `src/ai/flows/chat-flow.ts` for offline users (multi-token, all role collections)
+- **Online presence**: `src/hooks/use-online-status.ts` — writes `onlineStatus`/`lastSeen` to Firestore on mount/unmount/visibility/network change, integrated globally in `SocketProvider`
+
+### Key Files
+| File | Purpose |
+|---|---|
+| `server/websocket.ts` | WebSocket engine — `chat:message`, `chat:typing`, `chat:join/leave`, `sendNotification` |
+| `src/lib/socket.ts` | Client-side Socket.IO singleton with env-aware URL detection |
+| `src/context/socket-context.tsx` | Socket lifecycle + mission event handlers + presence via `useOnlineStatus` |
+| `src/hooks/use-mission-chat.ts` | Creates/resolves `chats` doc for any mission type; initializes `unreadCounts` map |
+| `src/hooks/use-chat-inbox.ts` | Queries all conversations for current user, exposes `useTotalUnreadCount()` |
+| `src/hooks/use-online-status.ts` | Persists presence to all role collections with 5-minute TTL and event listeners |
+| `src/app/chat/page.tsx` | Chat inbox — conversation list with unread badges, search, last message |
+| `src/app/chat/[chatId]/page.tsx` | Full chat UI — typing indicators, read receipts, quick replies, Finish Task |
+| `src/app/admin/management/chat-monitor/page.tsx` | Admin oversight panel — all conversations, live stats, service filters |
+| `src/ai/flows/chat-flow.ts` | FCM push notification flow for new chat messages |
+| `firestore.rules` | RBAC security rules including immutable message enforcement |
+
+### Chat Data Schema (Firestore: `chats/{chatId}`)
+```
+{
+  participants: string[],           // uids of all participants (immutable after create)
+  participantsData: {               // cached profile data
+    [uid]: { name, avatarUrl, role }
+  },
+  lastMessage: { text, senderId, timestamp },
+  unreadCounts: { [uid]: number },  // per-user unread message count
+  updatedAt: timestamp,
+  createdAt: timestamp,
+  rideId? | parcelId? | foodOrderId? | handymanJobId? | nannyJobId?
+}
+```
+
+### Messages Subcollection (`chats/{chatId}/messages/{msgId}`)
+```
+{ senderId, text, timestamp, read: boolean }
+```
+Messages are **immutable** (Firestore rules enforce senderId/text/timestamp cannot be changed after creation). Only `read` field can be updated by participants for read receipts.
+
+### Unread Count Flow
+1. **Send**: `unreadCounts.{recipientId}` incremented by 1 in chat doc
+2. **Open chat**: batch-mark all unread messages as `read: true` + reset `unreadCounts.{myUid}` to 0
+3. **Inbox**: `useChatInbox` queries by `participants array-contains uid` — badge from `unreadCounts`
+
+### Security Rules (RBAC)
+- Participants only: read/write messages in chats they belong to
+- `participants` array immutable after creation (prevents privilege escalation)
+- Message content immutable (no text/senderId edits — only `read` field update allowed)
+- Admin/Dispatch/Accountant: read all conversations
+- Super Admin: full delete access
+
 ## Financial & Commission System
 
 The platform uses a centralized commission engine with admin-configurable rates stored in Firestore. Rates fall back to hardcoded defaults if not configured.

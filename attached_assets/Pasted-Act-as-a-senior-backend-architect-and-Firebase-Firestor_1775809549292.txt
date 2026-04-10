@@ -1,0 +1,249 @@
+Act as a senior backend architect and Firebase/Firestore expert.
+
+Your task is to design and implement a complete, secure, real-time messaging system using:
+- Firebase Firestore (database)
+- Firebase Authentication
+- Firebase Cloud Messaging (FCM)
+- Cloud Functions (for backend logic)
+- WebSockets / real-time listeners (onSnapshot)
+
+The system must support:
+- Super Admin
+- Admin
+- Dispatcher
+- Driver
+- Customer/User
+- Vendor
+- Agent
+
+And work across:
+- Web app (PWA)
+- iOS app
+- Android app
+
+---
+
+## 🎯 OBJECTIVE
+
+Build a **WhatsApp-like messaging system** that:
+- Enables real-time chat between roles
+- Restricts access using RBAC
+- Allows chat only during active missions/services
+- Syncs messages instantly across all devices
+- Sends push notifications for new messages
+- Allows admin monitoring of all communications
+
+---
+
+## 🗂️ DATABASE DESIGN (Firestore)
+
+Create collections:
+
+### 1. users
+- id
+- role (super_admin, admin, dispatcher, driver, user, vendor, agent)
+- name
+- phone
+- activeMissions (array of mission IDs)
+- onlineStatus
+- lastSeen
+
+---
+
+### 2. missions (or orders)
+- id
+- serviceType (ride, food, delivery, etc.)
+- participants (userId, driverId, vendorId, agentId, dispatcherId)
+- status (pending, active, completed, cancelled)
+- chatEnabled (true/false)
+
+---
+
+### 3. conversations
+- id
+- missionId
+- participants (array of userIds)
+- lastMessage
+- lastMessageAt
+- unreadCount (per user map)
+
+---
+
+### 4. messages
+- id
+- conversationId
+- senderId
+- senderRole
+- messageType (text, image, file)
+- content
+- createdAt
+- readBy (array of userIds)
+
+---
+
+---
+
+## 🔐 FIRESTORE SECURITY RULES (RBAC)
+
+Implement strict rules:
+
+1. Super Admin:
+- Full read/write access to ALL collections
+
+2. Admin:
+- Read all messages
+- Cannot modify conversations unless assigned
+
+3. Dispatcher:
+- Access only conversations tied to missions they manage
+
+4. Users/Drivers/Vendors/Agents:
+- Can only read/write messages in conversations where:
+  - They are a participant
+  - The mission is active
+  - chatEnabled == true
+
+5. Prevent:
+- Unauthorized reads
+- Writing messages outside assigned conversations
+- Editing messages after sending (immutable messages)
+
+---
+
+## 🧾 RULE LOGIC REQUIREMENTS
+
+- Validate request.auth.uid exists
+- Match user role from users collection
+- Check if userId exists in conversation.participants
+- Check mission.status == "active"
+- Check mission.chatEnabled == true
+
+---
+
+## ⚡ REAL-TIME SYSTEM
+
+Implement:
+- Firestore onSnapshot listeners for:
+  - New messages
+  - Typing indicators
+  - Online status
+
+---
+
+## 💬 CHAT FEATURES (WhatsApp-like)
+
+- Send/receive messages instantly
+- Typing indicator
+- Read receipts (double tick system)
+- Unread message count
+- Media support (images/files via Firebase Storage)
+- Last seen / online status
+- Conversation preview (last message)
+
+---
+
+## 🔔 NOTIFICATIONS (FCM)
+
+- Send push notification when:
+  - New message arrives
+  - User is offline
+
+- Include:
+  - Sender name
+  - Message preview
+  - Deep link to chat screen
+
+---
+
+## 🔄 CLOUD FUNCTIONS
+
+Create functions for:
+
+1. onMessageSend:
+- Update conversation lastMessage
+- Increment unread count for other users
+- Trigger push notification
+
+2. onUserOnlineStatus:
+- Update lastSeen
+- Broadcast presence
+
+3. onMissionUpdate:
+- Enable/disable chat based on mission status
+
+---
+
+## 📱 FRONTEND REQUIREMENTS (ALL PLATFORMS)
+
+Ensure:
+
+### UI
+- Chat screen similar to WhatsApp
+- Message bubbles (left/right)
+- Timestamp display
+- Read receipts
+
+### UX
+- Auto-scroll to latest message
+- Optimistic UI updates
+- Offline support (queue messages)
+
+---
+
+## 🔗 CHAT ACTIVATION LOGIC
+
+- Show “Chat” button ONLY when:
+  - Mission exists
+  - Mission.status == active
+  - User is a participant
+
+---
+
+## 🔁 SYNC REQUIREMENTS
+
+- Messages sync across:
+  - Web (PWA)
+  - iOS
+  - Android
+
+- Use:
+  - Firestore real-time listeners
+  - IndexedDB / local cache for offline
+
+---
+
+## 🧪 DEBUG & VALIDATION
+
+Implement:
+- Logging for message failures
+- RBAC access logs
+- Notification delivery logs
+
+---
+
+## 🚫 SECURITY BEST PRACTICES
+
+- Never trust client-side role
+- Always validate via Firestore rules
+- Use Firebase Custom Claims for roles
+- Sanitize message input
+
+---
+
+## 🧼 OUTPUT REQUIREMENTS
+
+Generate:
+1. Firestore schema
+2. Full Firestore security rules
+3. Cloud Functions (Node.js)
+4. Frontend logic (React / Flutter compatible)
+5. Notification setup
+6. Debugging checklist
+
+---
+
+## ⚠️ IMPORTANT
+
+- System must scale for thousands of concurrent users
+- Must prevent ANY unauthorized message access
+- Must feel instant and responsive like WhatsApp

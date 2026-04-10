@@ -29,6 +29,7 @@ import { getSocket } from '@/lib/socket';
 import { useUser, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { playNotificationSound } from '@/lib/sound';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 
 type AppRole =
   | 'admin'
@@ -188,6 +189,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const { user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+
+  // Persist online/offline presence to Firestore for all authenticated users
+  useOnlineStatus();
 
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);

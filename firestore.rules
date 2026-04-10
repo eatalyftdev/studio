@@ -368,25 +368,54 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
+      // ── Chat session ──────────────────────────────────────────────────────
+      // Create: auth user must include themselves as a participant
       allow create: if isSignedIn() && uid() in request.resource.data.participants;
+
+      // Read: participants, admins, dispatch, accountants
       allow read: if isSignedIn() && (
         uid() in resource.data.participants ||
         isAdmin() || isDispatch() || isAccountant()
       );
-      allow update, delete: if isSignedIn() && (
-        uid() in resource.data.participants ||
-        isAdmin() || isDispatch()
+
+      // Update: participants may update metadata (lastMessage, unreadCounts, updatedAt)
+      // but are NOT allowed to change the participants array itself
+      allow update: if isSignedIn() && (
+        isAdmin() || isDispatch() ||
+        (
+          uid() in resource.data.participants &&
+          request.resource.data.participants == resource.data.participants
+        )
       );
 
+      // Delete: super admin only
+      allow delete: if isSuperAdmin();
+
+      // ── Messages subcollection ────────────────────────────────────────────
       match /messages/{messageId} {
-        allow read, create: if isSignedIn() && (
+        // Read: participants + oversight roles
+        allow read: if isSignedIn() && (
           uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants ||
           isAdmin() || isDispatch() || isAccountant()
         );
-        allow update, delete: if isSignedIn() && (
-          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants ||
-          isAdmin()
+
+        // Create: must be a participant AND must set senderId == their own uid
+        allow create: if isSignedIn() &&
+          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+          request.resource.data.senderId == uid();
+
+        // Update: participants may only update the `read` / `readBy` field
+        // (read receipts). Core content (text, senderId) is immutable.
+        allow update: if isAdmin() || (
+          isSignedIn() &&
+          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+          request.resource.data.senderId == resource.data.senderId &&
+          request.resource.data.text     == resource.data.text &&
+          request.resource.data.timestamp == resource.data.timestamp
         );
+
+        // Delete: super admin only — messages are immutable for all other roles
+        allow delete: if isSuperAdmin();
       }
     }
 

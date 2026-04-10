@@ -18,7 +18,10 @@ import {
   addDoc,
   serverTimestamp,
   updateDoc,
-  getDoc
+  getDoc,
+  writeBatch,
+  where,
+  getDocs,
 } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,6 +81,8 @@ type ChatSession = {
     category?: string;
     createdAt: any;
     updatedAt: any;
+    lastMessage?: { text: string; senderId: string; timestamp: any };
+    unreadCounts?: { [uid: string]: number };
 };
 
 export default function UnifiedChatPage() {
@@ -171,6 +176,35 @@ export default function UnifiedChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, user?.uid]);
 
+  // ── Mark messages as read + reset unread count when chat opens ──────────
+  useEffect(() => {
+    if (!firestore || !user || !isValidId || !messages || messages.length === 0) return;
+
+    const markRead = async () => {
+      try {
+        // 1. Batch-mark all unread messages from other participants as read
+        const unread = messages.filter(m => m.senderId !== user.uid && !m.read && m.id !== '_init');
+        if (unread.length > 0) {
+          const batch = writeBatch(firestore);
+          unread.forEach(m => {
+            batch.update(doc(firestore, 'chats', rawChatId, 'messages', m.id), { read: true });
+          });
+          await batch.commit();
+        }
+
+        // 2. Reset this user's unread count in the chat doc
+        await updateDoc(doc(firestore, 'chats', rawChatId), {
+          [`unreadCounts.${user.uid}`]: 0,
+        });
+      } catch {
+        // silent — not critical
+      }
+    };
+
+    markRead();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firestore, user?.uid, isValidId, messages?.length]);
+
   const handleSendMessage = async (text: string) => {
     const msgText = text.trim();
     if (!msgText || !user || !isValidId || !firestore) return;
@@ -198,7 +232,8 @@ export default function UnifiedChatPage() {
                 senderId: user.uid,
                 timestamp: serverTimestamp()
             },
-            updatedAt: serverTimestamp()
+            updatedAt: serverTimestamp(),
+            ...(otherParticipantId ? { [`unreadCounts.${otherParticipantId}`]: (chat?.unreadCounts?.[otherParticipantId] ?? 0) + 1 } : {}),
         });
 
         // ── WebSocket instant delivery ──────────────────
