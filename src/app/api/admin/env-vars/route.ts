@@ -114,7 +114,7 @@ export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
     const existing = snap.exists ? (snap.data() || {}) : {};
     delete existing[key];
     await configRef.set(existing);
-    await logger.info('env_var_deleted', `Env var deleted: ${key}`, { key, adminUid: context?.uid });
+    logger.info(`Env var deleted: ${key}`, { extra: { key, adminUid: context?.uid } });
     return NextResponse.json({ success: true });
   }
 
@@ -128,7 +128,7 @@ export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
     updatedBy: context?.uid || 'unknown',
   };
   await configRef.set(existing);
-  await logger.info('env_var_updated', `Env var updated: ${key}`, { key, adminUid: context?.uid });
+  logger.info(`Env var updated: ${key}`, { extra: { key, adminUid: context?.uid } });
 
   return NextResponse.json({ success: true });
 }, 'settings');

@@ -134,8 +134,8 @@ export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
     await execRef.update({ status: 'success', endedAt: Timestamp.now(), duration, result });
     await jobRef.update({ lastRun: Timestamp.now(), lastStatus: 'success', lastDuration: duration, lastResult: result.message });
 
-    await logger.info('cron_job_run', `Job ${jobId} completed: ${result.message}`, {
-      jobId, executionId, processed: result.processed, duration, adminUid: context?.uid,
+    logger.info(`Job ${jobId} completed: ${result.message}`, {
+      extra: { jobId, executionId, processed: result.processed, duration, adminUid: context?.uid },
     });
 
     return NextResponse.json({ success: true, executionId, result, duration });
@@ -144,8 +144,8 @@ export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
     await execRef.update({ status: 'failed', endedAt: Timestamp.now(), duration, error: err.message });
     await jobRef.update({ lastRun: Timestamp.now(), lastStatus: 'failed', lastDuration: duration, lastResult: err.message });
 
-    await logger.error('cron_job_error', `Job ${jobId} failed: ${err.message}`, {
-      jobId, executionId, duration, adminUid: context?.uid,
+    logger.error(`Job ${jobId} failed: ${err.message}`, {
+      extra: { jobId, executionId, duration, adminUid: context?.uid },
     });
 
     return NextResponse.json({ error: err.message, executionId }, { status: 500 });
