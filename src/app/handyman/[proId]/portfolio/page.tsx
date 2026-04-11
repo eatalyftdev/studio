@@ -66,7 +66,7 @@ type Review = {
 export default function ProfessionalPortfolioPage() {
     const params = useParams();
     const router = useRouter();
-    const { user } = useUser();
+    const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
     const proId = params.proId as string;
@@ -91,10 +91,12 @@ export default function ProfessionalPortfolioPage() {
     const { data: reviews, isLoading: isReviewsLoading } = useCollection<Review>(reviewsQuery);
 
     const handleStartChat = async () => {
-        if (!user || !pro || !firestore) {
-            router.push('/login');
+        if (isUserLoading) return;
+        if (!user) {
+            router.push('/login?redirect=' + encodeURIComponent(window.location.pathname));
             return;
         }
+        if (!pro || !firestore) return;
 
         try {
             const chatCol = collection(firestore, 'chats');
