@@ -1,7 +1,21 @@
- # EataLyft Technologies – Next.js Super App
+# EataLyft Technologies – Next.js Super App
 
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
+
+## Admin Control Center — Recent Additions
+
+### New Admin Pages (Core Infrastructure sidebar group)
+| Route | Description |
+|---|---|
+| `/admin/settings/env-manager` | Environment Variables Manager — view system vars (read-only), create/edit/delete custom Firestore-backed vars, categorized by SYSTEM/AUTH/PAYMENTS/THIRD_PARTY/SERVICES |
+| `/admin/settings/integrations` | Integrations Manager — manage API keys, webhooks and endpoints for Flutterwave, Google Maps, Mailgun, Twilio, AWS S3; test connection via health-check proxy |
+| `/admin/settings/jobs` | System Jobs — manually trigger and monitor 5 background cron jobs (stale rides, stale food, driver sync, payment reconciliation, notification queue); execution history from Firestore |
+| `/admin/settings/health` | System Health — add/edit/delete service health check URLs, real-time ping via `/api/admin/health-check`, status dashboard (Healthy/Degraded/Down), persisted in Firestore |
+
+### Bug Fixes
+- **Payment URL Fix** (`src/lib/payment.ts`): `initiateRailwayPayment` previously constructed an absolute URL using `NEXT_PUBLIC_APP_URL || http://localhost:PORT`, which breaks in production. Fixed to use relative path `/api/payments/initiate`, which works correctly client-side in all environments.
+- **Handyman/Nanny Logout Bug** (`src/app/dashboard/page.tsx`): Dashboard role-check called `signOut()` when a user's Firestore document couldn't be found — causing logged-in users to be forcibly signed out if there was a temporary Firestore read failure or the profile was incomplete. Fixed to redirect to `/signup` without signing out, preserving the auth session.
 
 ## Environment Variables
 All configuration is loaded from environment variables — nothing sensitive is hardcoded. See `.env.example` for the full reference of required variables.
