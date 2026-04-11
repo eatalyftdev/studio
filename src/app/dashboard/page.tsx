@@ -17,7 +17,6 @@ import { LiveMissions } from '@/components/dashboard/live-missions';
 import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
 import { useFCM } from '@/hooks/use-fcm';
 import { useDoc } from '@/firebase';
-import { signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -115,15 +114,12 @@ export default function DashboardPage() {
                         }
                 }
             } else {
-                if (auth) {
-                    await signOut(auth);
-                    toast({
-                        variant: 'destructive',
-                        title: 'Identity node missing',
-                        description: 'Your profile could not be verified. Please register again.'
-                    });
-                    router.replace('/signup');
-                }
+                toast({
+                    variant: 'destructive',
+                    title: 'Profile setup required',
+                    description: 'Please complete your profile registration to continue.'
+                });
+                router.replace('/signup');
             }
         } catch (error) {
             console.error("Dashboard role audit failed:", error);

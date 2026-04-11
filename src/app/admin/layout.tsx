@@ -70,6 +70,10 @@ import {
     Radio,
     Lock,
     Loader2,
+    KeyRound,
+    Plug2,
+    Timer,
+    HeartPulse,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -190,6 +194,10 @@ const AdminSidebar = () => {
           { href: '/admin/settings/loyalty', label: 'Star Rewards', icon: Coins, permission: 'settings' },
           { href: '/admin/settings/seo', label: 'SEO & Metadata', icon: Globe, permission: 'settings' },
           { href: '/admin/settings/third-party', label: 'Third-Party Hub', icon: Boxes, permission: 'settings' },
+          { href: '/admin/settings/env-manager', label: 'Env Manager', icon: KeyRound, permission: 'settings' },
+          { href: '/admin/settings/integrations', label: 'Integrations', icon: Plug2, permission: 'settings' },
+          { href: '/admin/settings/jobs', label: 'System Jobs', icon: Timer, permission: 'settings' },
+          { href: '/admin/settings/health', label: 'System Health', icon: HeartPulse, permission: 'settings' },
           { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles, permission: 'settings' },
           { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash, permission: 'settings' },
           { href: '/status', label: 'System Status', icon: ActivityIcon },
