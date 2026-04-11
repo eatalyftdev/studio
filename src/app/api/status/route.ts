@@ -1,20 +1,12 @@
 import { NextResponse } from 'next/server';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-
-function getAdminFirestore() {
-    if (!getApps().length) {
-        initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY!)) });
-    }
-    return getFirestore();
-}
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
     try {
-        const db = getAdminFirestore();
+        const { getDb } = await import('@/ai/firebase');
+        const db = getDb();
         const snap = await db.doc('system/settings/health_checks/services').get();
         const config = snap.data() as { services?: Record<string, any>; updatedAt?: any } | undefined;
 
@@ -50,8 +42,19 @@ export async function GET() {
         );
     } catch (err: any) {
         return NextResponse.json(
-            { overallStatus: 'unknown', error: 'Unable to fetch status data.' },
-            { status: 500 }
+            {
+                overallStatus: 'unknown',
+                summary: { total: 0, healthy: 0, degraded: 0, down: 0, unknown: 0 },
+                services: {},
+                lastUpdated: null,
+                error: 'Unable to fetch status data.',
+            },
+            {
+                status: 200,
+                headers: {
+                    'Cache-Control': 'no-store',
+                },
+            }
         );
     }
 }
