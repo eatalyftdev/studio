@@ -262,14 +262,14 @@ export default function SystemHealthPage() {
         try {
             const res = await fetch(`/api/admin/health-check?url=${encodeURIComponent(svc.url)}`);
             const data = await res.json();
-            const updated = {
+            const updated: Record<string, ServiceHealth> = {
                 ...services,
                 [id]: {
                     ...services[id],
                     lastChecked: Date.now(),
                     responseTime: data.responseTime,
                     statusCode: data.status,
-                    status: data.healthy ? 'healthy' : data.degraded ? 'degraded' : 'down',
+                    status: (data.healthy ? 'healthy' : data.degraded ? 'degraded' : 'down') as ServiceHealth['status'],
                 },
             };
             setServices(updated);
