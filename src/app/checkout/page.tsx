@@ -25,7 +25,7 @@ import { useCart } from '@/context/cart-context';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
-import { initiateRailwayPayment } from '@/lib/payment';
+import { initiateRailwayPayment, PaymentError, PAYMENT_ERROR_MESSAGES } from '@/lib/payment';
 
 const paymentMethods = [
     { id: 'wallet', name: 'EataPay', icon: Wallet, sub: 'Digital Balance' },
@@ -300,7 +300,10 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   }
               });
           } catch (e: any) {
-              toast({ variant: 'destructive', title: "Network Error", description: e.message });
+              const userMessage = e instanceof PaymentError
+                ? e.userMessage
+                : PAYMENT_ERROR_MESSAGES.NETWORK_ERROR;
+              toast({ variant: 'destructive', title: 'Payment Failed', description: userMessage });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }

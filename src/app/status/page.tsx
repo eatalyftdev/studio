@@ -1,8 +1,84 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { RefreshCw, CheckCircle2, AlertTriangle, XCircle, Clock, HelpCircle, Loader2 } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { RefreshCw, CheckCircle2, AlertTriangle, XCircle, Clock, HelpCircle, Loader2, Siren, ChevronDown, ChevronUp } from 'lucide-react';
+import { formatDistanceToNow, format } from 'date-fns';
+
+type IncidentStatus = 'investigating' | 'identified' | 'monitoring' | 'resolved';
+
+interface IncidentUpdate {
+    message: string;
+    status: IncidentStatus;
+    timestamp: number;
+}
+
+interface Incident {
+    id: string;
+    title: string;
+    description: string;
+    status: IncidentStatus;
+    impact: 'none' | 'minor' | 'major' | 'critical';
+    affectedServices: string[];
+    updates: IncidentUpdate[];
+    createdAt: number;
+    resolvedAt?: number;
+}
+
+const INCIDENT_STATUS_CONFIG: Record<IncidentStatus, { label: string; class: string; dot: string }> = {
+    investigating: { label: 'Investigating', class: 'text-red-700 bg-red-50 border-red-200', dot: 'bg-red-500 animate-pulse' },
+    identified: { label: 'Identified', class: 'text-amber-700 bg-amber-50 border-amber-200', dot: 'bg-amber-500' },
+    monitoring: { label: 'Monitoring', class: 'text-blue-700 bg-blue-50 border-blue-200', dot: 'bg-blue-500' },
+    resolved: { label: 'Resolved', class: 'text-emerald-700 bg-emerald-50 border-emerald-200', dot: 'bg-emerald-500' },
+};
+
+function IncidentItem({ incident }: { incident: Incident }) {
+    const [expanded, setExpanded] = useState(false);
+    const cfg = INCIDENT_STATUS_CONFIG[incident.status];
+    const latestUpdate = incident.updates?.slice(-1)[0];
+    return (
+        <div className={`rounded-xl border px-4 py-3 ${cfg.class}`}>
+            <div className="flex items-start justify-between gap-3 cursor-pointer" onClick={() => setExpanded(e => !e)}>
+                <div className="flex items-start gap-2 min-w-0">
+                    <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${cfg.dot}`} />
+                    <div className="min-w-0">
+                        <p className="font-semibold text-sm leading-tight">{incident.title}</p>
+                        {latestUpdate && !expanded && (
+                            <p className="text-xs opacity-80 mt-0.5 truncate">{latestUpdate.message}</p>
+                        )}
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-semibold opacity-70">
+                        {formatDistanceToNow(new Date(incident.createdAt), { addSuffix: true })}
+                    </span>
+                    {expanded ? <ChevronUp className="w-3.5 h-3.5 opacity-60" /> : <ChevronDown className="w-3.5 h-3.5 opacity-60" />}
+                </div>
+            </div>
+            {expanded && (
+                <div className="mt-3 pt-3 border-t border-current/10 space-y-2">
+                    {incident.description && (
+                        <p className="text-sm opacity-90">{incident.description}</p>
+                    )}
+                    {incident.affectedServices?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                            {incident.affectedServices.map(s => (
+                                <span key={s} className="text-xs px-2 py-0.5 rounded-full bg-white/50 font-medium">{s}</span>
+                            ))}
+                        </div>
+                    )}
+                    <div className="space-y-1.5 mt-2">
+                        {[...(incident.updates || [])].reverse().map((upd, i) => (
+                            <div key={i} className="text-xs flex gap-2">
+                                <span className="opacity-60 shrink-0">{format(new Date(upd.timestamp), 'MMM d, HH:mm')}</span>
+                                <span className="opacity-90">{upd.message}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
 
 interface ServiceResult {
     status: 'up' | 'down' | 'degraded';
@@ -290,6 +366,7 @@ function AdminServiceRow({ service }: { service: AdminServiceHealth }) {
 export default function StatusPage() {
     const [report, setReport] = useState<HealthReport | null>(null);
     const [adminStatus, setAdminStatus] = useState<AdminStatusData | null>(null);
+    const [incidents, setIncidents] = useState<Incident[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [lastChecked, setLastChecked] = useState<Date | null>(null);
@@ -298,9 +375,10 @@ export default function StatusPage() {
     const fetchAll = useCallback(async (isManual = false) => {
         if (isManual) setRefreshing(true);
         try {
-            const [healthRes, statusRes] = await Promise.allSettled([
+            const [healthRes, statusRes, incidentsRes] = await Promise.allSettled([
                 fetch('/api/health', { cache: 'no-store' }),
                 fetch('/api/status', { cache: 'no-store' }),
+                fetch('/api/public/incidents', { cache: 'no-store' }),
             ]);
 
             if (healthRes.status === 'fulfilled' && healthRes.value.ok) {
@@ -311,6 +389,11 @@ export default function StatusPage() {
             if (statusRes.status === 'fulfilled' && statusRes.value.ok) {
                 const data: AdminStatusData = await statusRes.value.json();
                 setAdminStatus(data);
+            }
+
+            if (incidentsRes.status === 'fulfilled' && incidentsRes.value.ok) {
+                const data = await incidentsRes.value.json();
+                setIncidents(data.incidents || []);
             }
 
             setLastChecked(new Date());
@@ -384,6 +467,23 @@ export default function StatusPage() {
 
             <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
                 <OverallStatusBanner status={loading ? 'loading' : report?.status ?? 'down'} />
+
+                {incidents.length > 0 && (
+                    <div className="space-y-2">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Siren className="w-4 h-4 text-red-500" />
+                            <h2 className="font-bold text-foreground text-sm uppercase tracking-wide">
+                                Active Incidents
+                            </h2>
+                            <span className="text-xs bg-red-100 text-red-700 border border-red-200 rounded-full px-2 py-0.5 font-semibold">
+                                {incidents.filter(i => i.status !== 'resolved').length} active
+                            </span>
+                        </div>
+                        {incidents.map(incident => (
+                            <IncidentItem key={incident.id} incident={incident} />
+                        ))}
+                    </div>
+                )}
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     <div className="bg-card border border-border rounded-xl p-4">
