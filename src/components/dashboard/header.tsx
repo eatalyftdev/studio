@@ -71,9 +71,9 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
   return (
     <header className={cn(
         "sticky top-0 z-50 transition-all duration-500 w-full",
-        isScrolled ? "bg-background/80 backdrop-blur-xl border-b border-border/50 py-4" : "bg-transparent py-6"
+        isScrolled ? "bg-background/80 backdrop-blur-xl border-b border-border/50 pt-4 pb-3" : "bg-transparent pt-4 pb-4"
     )}>
-      <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link href="/profile" className="relative group active:scale-95 transition-transform shrink-0">
             <div className="size-12 md:size-14 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden">

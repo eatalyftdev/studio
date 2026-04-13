@@ -204,6 +204,17 @@ body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Pages that use the floating bottom nav: add bottom clearance */
 .has-bottom-nav { padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom))); }
 
+/* ── iOS PWA Safe-Area Header Fix ─────────────────────────────────── */
+/* In standalone (home-screen PWA) mode, all page headers must clear    */
+/* the iOS status bar. This replaces any hardcoded py-* top padding     */
+/* with the exact safe-area inset so content sits flush below the bar.  */
+@media all and (display-mode: standalone) {
+    header, nav.sticky {
+        padding-top: max(env(safe-area-inset-top, 0px), 0.75rem) !important;
+    }
+    /* Bottom nav already uses max(1.5rem, env(safe-area-inset-bottom)) inline */
+}
+
 /* ── Anti-Overflow Guards ───────────────────────────────────────────── */
 /* Hard stop for any element exceeding viewport width */
 img, video, iframe, table, pre { max-width: 100%; }
