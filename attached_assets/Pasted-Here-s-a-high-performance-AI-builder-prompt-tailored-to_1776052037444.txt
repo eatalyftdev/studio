@@ -1,0 +1,188 @@
+Here’s a high-performance AI builder prompt tailored to your system architecture (microservices + PWA + mobile apps + EataPay). It is structured to enforce robust error handling, UX clarity, and iOS optimization 🚀
+
+⸻
+
+🔧 AI BUILDER PROMPT
+
+Objective:
+Enhance the payment system, portfolio access, and mobile/PWA UX across all user roles (users, drivers, vendors, agents) while maintaining stability, session integrity, and seamless UI behavior.
+
+⸻
+
+💳 1. PAYMENT ERROR HANDLING (EataPay + MeSomb)
+
+Implement a full error-handling pipeline for payments:
+
+✅ Backend (API + Microservice Layer)
+	•	Intercept and log all payment requests and responses:
+
+[AUTH DEBUG]: {
+  hasHeader: true,
+  tokenExists: true,
+  envLoaded: true,
+  route: '/api/payments/initiate'
+}
+
+
+	•	Handle MeSomb microservice failures:
+
+[EataPay] Sending to MeSomb: {
+  url: 'https://mesomb-eatalyft.fly.dev/api/payments/collect',
+  method: 'POST',
+  hasPayload: true
+}
+
+[EataPay] Payment failed: Microservice rejected payment
+
+
+
+🔥 Required Fixes:
+	•	Catch ALL failure cases:
+	•	Network failure
+	•	Microservice rejection
+	•	Invalid token/auth
+	•	Insufficient balance
+	•	User cancellation (timeout or manual abort)
+	•	Normalize error responses:
+
+{
+  "status": "failed",
+  "reason": "INSUFFICIENT_FUNDS" | "USER_CANCELLED" | "NETWORK_ERROR" | "MICROSERVICE_ERROR"
+}
+
+
+
+⸻
+
+🎯 Client-Side UX (CRITICAL)
+	•	Display clear user-friendly messages:
+
+Scenario	Message
+User cancels	“Payment cancelled by user.”
+No money	“Payment failed: insufficient balance.”
+Network issue	“Network error. Please try again.”
+System failure	“Payment could not be processed. Try again later.”
+
+	•	NEVER log the user out on payment failure
+	•	Maintain session + retry option
+	•	Add retry + fallback method (wallet / alternate payment)
+
+⸻
+
+👤 2. PORTFOLIO ACCESS FIX (ALL ROLES)
+
+🚨 Current Issue:
+	•	Viewing handyman/nanny/vendor portfolios logs user out
+
+✅ Fix Requirements:
+	•	Make portfolio pages publicly accessible routes
+	•	Do NOT trigger auth middleware unnecessarily
+	•	Preserve session state across navigation
+
+🔒 Access Rules:
+	•	Public portfolios:
+	•	Drivers
+	•	Vendors
+	•	Handyman (FixHub)
+	•	LyftCare (maids/nannies)
+	•	Admin pages remain protected
+
+⚙️ Implementation:
+	•	Use:
+
+auth.optional()
+
+instead of:
+
+auth.required()
+
+
+	•	Ensure:
+	•	No token refresh loop
+	•	No forced redirect to /home
+
+⸻
+
+📱 3. iPHONE PWA + MOBILE APP OPTIMIZATION
+
+🎯 Goal:
+Eliminate UI “jump-to-top” and overlay issues → create native smooth experience
+
+⸻
+
+🍏 iOS PWA FIXES
+	•	Enable:
+
+html, body {
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+
+	•	Prevent scroll reset on navigation:
+	•	Use SPA routing with scroll memory
+	•	Maintain scroll position per page
+	•	Fix viewport:
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+
+	•	Add safe-area padding:
+
+padding-bottom: env(safe-area-inset-bottom);
+
+
+
+⸻
+
+📲 MOBILE APP (Flutter / React Native)
+	•	Remove UI overlays that block interaction
+	•	Ensure screens flush naturally (no floating overlap issues)
+	•	Fix navigation:
+	•	Preserve scroll position
+	•	Avoid full re-render on route change
+	•	Optimize:
+	•	Lazy loading
+	•	Component memoization
+	•	Smooth transitions (no flicker)
+
+⸻
+
+🔄 4. GLOBAL UX STANDARD (ALL ROLES EXCEPT ADMIN)
+
+Apply to:
+	•	Users
+	•	Drivers
+	•	Vendors
+	•	Agents
+
+✅ Requirements:
+	•	No forced redirects unless session expires
+	•	Persistent navigation state
+	•	Smooth page transitions
+	•	No UI “jumping” or reset behavior
+	•	Shared layout consistency across:
+	•	Ride (LyftGo)
+	•	Eatz
+	•	E-Send
+	•	FixHub
+	•	LyftCare
+
+⸻
+
+🧠 BONUS IMPROVEMENTS
+	•	Add centralized error logger (Sentry or internal logging service)
+	•	Add payment status polling (pending → success/failure)
+	•	Implement toast notifications instead of blocking modals
+	•	Cache portfolio data for faster reload
+
+⸻
+
+✅ EXPECTED RESULT
+	•	💳 Payments never crash silently — all errors are handled and explained
+	•	👤 Portfolio pages load without logging users out
+	•	📱 iPhone PWA behaves like a native app (no jump, no overlay)
+	•	🚀 Smooth UX across all services and roles
+
+⸻
+

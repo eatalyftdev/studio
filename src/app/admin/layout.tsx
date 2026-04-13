@@ -74,6 +74,7 @@ import {
     Plug2,
     Timer,
     HeartPulse,
+    Siren,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -198,6 +199,7 @@ const AdminSidebar = () => {
           { href: '/admin/settings/integrations', label: 'Integrations', icon: Plug2, permission: 'settings' },
           { href: '/admin/settings/jobs', label: 'System Jobs', icon: Timer, permission: 'settings' },
           { href: '/admin/settings/health', label: 'System Health', icon: HeartPulse, permission: 'settings' },
+          { href: '/admin/settings/incidents', label: 'Incidents', icon: Siren, permission: 'settings' },
           { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles, permission: 'settings' },
           { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash, permission: 'settings' },
           { href: '/status', label: 'System Status', icon: ActivityIcon },

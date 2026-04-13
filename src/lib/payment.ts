@@ -16,19 +16,88 @@ export type PaymentInitiationData = {
   token?: string;
 };
 
+export type PaymentErrorReason =
+  | 'INSUFFICIENT_FUNDS'
+  | 'USER_CANCELLED'
+  | 'NETWORK_ERROR'
+  | 'MICROSERVICE_ERROR'
+  | 'AUTH_ERROR'
+  | 'INVALID_PHONE'
+  | 'TIMEOUT'
+  | 'DUPLICATE_PAYMENT'
+  | 'UNKNOWN';
+
+export const PAYMENT_ERROR_MESSAGES: Record<PaymentErrorReason, string> = {
+  INSUFFICIENT_FUNDS: 'Payment failed: insufficient balance. Please top up your mobile money account.',
+  USER_CANCELLED: 'Payment cancelled. You can try again or use a different payment method.',
+  NETWORK_ERROR: 'Network error. Please check your connection and try again.',
+  MICROSERVICE_ERROR: 'Payment could not be processed. Please try again later.',
+  AUTH_ERROR: 'Session expired. Please sign in again and retry.',
+  INVALID_PHONE: 'Invalid phone number. Please verify the number and try again.',
+  TIMEOUT: 'Payment timed out. The USSD session may have expired — please try again.',
+  DUPLICATE_PAYMENT: 'This payment was already settled successfully.',
+  UNKNOWN: 'An unexpected error occurred. Please try again.',
+};
+
+export class PaymentError extends Error {
+  public readonly reason: PaymentErrorReason;
+  public readonly userMessage: string;
+
+  constructor(reason: PaymentErrorReason, rawMessage?: string) {
+    const userMessage = PAYMENT_ERROR_MESSAGES[reason];
+    super(rawMessage || userMessage);
+    this.name = 'PaymentError';
+    this.reason = reason;
+    this.userMessage = userMessage;
+  }
+}
+
+function classifyError(errorText: string): PaymentErrorReason {
+  const msg = (errorText || '').toLowerCase();
+  if (msg.includes('insufficient') || msg.includes('balance') || msg.includes('low balance')) {
+    return 'INSUFFICIENT_FUNDS';
+  }
+  if (msg.includes('cancel') || msg.includes('timeout') && msg.includes('ussd')) {
+    return 'USER_CANCELLED';
+  }
+  if (msg.includes('timed out') || msg.includes('timeout')) {
+    return 'TIMEOUT';
+  }
+  if (msg.includes('network') || msg.includes('unreachable') || msg.includes('fetch failed') || msg.includes('econnrefused')) {
+    return 'NETWORK_ERROR';
+  }
+  if (msg.includes('unauthorized') || msg.includes('auth') || msg.includes('token')) {
+    return 'AUTH_ERROR';
+  }
+  if (msg.includes('phone') || msg.includes('invalid number')) {
+    return 'INVALID_PHONE';
+  }
+  if (msg.includes('already settled') || msg.includes('duplicate')) {
+    return 'DUPLICATE_PAYMENT';
+  }
+  if (msg.includes('microservice') || msg.includes('gateway') || msg.includes('blocked')) {
+    return 'MICROSERVICE_ERROR';
+  }
+  return 'UNKNOWN';
+}
+
 /**
  * Dispatches a payment initiation request to the internal Next.js Route Handler,
  * which in turn forwards it to the MeSomb microservice at https://mesomb.eatalyft.cm.
+ *
+ * Throws a PaymentError with a structured reason code and user-friendly message
+ * on any failure. Never triggers a sign-out on payment failure.
  */
 export async function initiateRailwayPayment(data: PaymentInitiationData) {
-  try {
-    console.log(`[EataPay Bridge] Routing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
+  console.log(`[EataPay Bridge] Routing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
 
-    const response = await apiClient('/api/payments/initiate', {
-      method: "POST",
+  let response: Response;
+  try {
+    response = await apiClient('/api/payments/initiate', {
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        ...(data.token ? { "Authorization": `Bearer ${data.token}` } : {})
+        'Content-Type': 'application/json',
+        ...(data.token ? { Authorization: `Bearer ${data.token}` } : {}),
       },
       body: JSON.stringify({
         paymentRequestId: data.paymentRequestId,
@@ -36,16 +105,25 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
         service: data.service,
       }),
     });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error((result as { error?: string }).error || "Gateway handshake rejected.");
-    }
-
-    return { success: true, data: result };
-  } catch (error) {
-    console.error('Operation failed:', (error as Error).message);
-    throw error;
+  } catch (networkErr: any) {
+    const reason: PaymentErrorReason = classifyError(networkErr?.message || '');
+    console.error('[EataPay Bridge] Network failure:', networkErr?.message);
+    throw new PaymentError(reason === 'UNKNOWN' ? 'NETWORK_ERROR' : reason, networkErr?.message);
   }
+
+  let result: any;
+  try {
+    result = await response.json();
+  } catch {
+    throw new PaymentError('MICROSERVICE_ERROR', 'Malformed gateway response');
+  }
+
+  if (!response.ok) {
+    const rawError: string = result?.reason || result?.error || result?.detail || result?.message || 'Gateway handshake rejected.';
+    const reason: PaymentErrorReason = (result?.reason as PaymentErrorReason) || classifyError(rawError);
+    console.error('[EataPay Bridge] Payment rejected:', rawError);
+    throw new PaymentError(reason, rawError);
+  }
+
+  return { success: true, data: result };
 }
