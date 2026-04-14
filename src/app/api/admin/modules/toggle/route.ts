@@ -73,7 +73,7 @@ export const POST = withAdminAuth(async (request: NextRequest, authCtx: any) => 
 
   await emitModuleUpdate(slug, isActive);
 
-  logger.info('[Modules] Toggle', { slug, isActive, by: authCtx.uid });
+  logger.info('[Modules] Toggle', { userId: authCtx.uid, extra: { slug, isActive } });
 
   return NextResponse.json({ success: true, slug, isActive });
 }, 'settings');
