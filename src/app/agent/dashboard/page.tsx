@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { playNotificationSound } from '@/lib/sound';
 import { useGeolocation } from '@/hooks/use-geolocation';
+import { useBackgroundLocation } from '@/hooks/use-background-location';
 import { haversineDistance, cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { 
@@ -97,6 +98,14 @@ export default function AgentDashboardPage() {
   const { toast } = useToast();
   const router = useRouter();
   const { location: agentLocation } = useGeolocation();
+
+  useBackgroundLocation({
+    enabled: !!(agent?.isOnline && user),
+    userId: user?.uid || '',
+    role: 'agent',
+    minDistanceMetres: 10,
+    maxIntervalMs: 5000,
+  });
 
   const [allRequests, setAllRequests] = useState<DeliveryRequest[]>([]);
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
