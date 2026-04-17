@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useBackgroundLocation } from '@/hooks/use-background-location';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,14 @@ export default function DriverRidePage() {
     const { user: driverUser, isUserLoading: isDriverLoading } = useUser();
     const router = useRouter();
     const params = useParams();
+
+    useBackgroundLocation({
+        enabled: !!driverUser?.uid,
+        userId: driverUser?.uid || '',
+        role: 'agent',
+        minDistanceMetres: 8,
+        maxIntervalMs: 4000,
+    });
     const rideId = params.rideId as string;
     const firestore = useFirestore();
     const { toast } = useToast();
