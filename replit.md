@@ -17,6 +17,37 @@ A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Ne
 - **Payment URL Fix** (`src/lib/payment.ts`): `initiateRailwayPayment` previously constructed an absolute URL using `NEXT_PUBLIC_APP_URL || http://localhost:PORT`, which breaks in production. Fixed to use relative path `/api/payments/initiate`, which works correctly client-side in all environments.
 - **Handyman/Nanny Logout Bug** (`src/app/dashboard/page.tsx`): Dashboard role-check called `signOut()` when a user's Firestore document couldn't be found — causing logged-in users to be forcibly signed out if there was a temporary Firestore read failure or the profile was incomplete. Fixed to redirect to `/signup` without signing out, preserving the auth session.
 
+## Security — Logout & Session Control
+
+### Centralized Logout (`src/lib/logout.ts`)
+Single `performLogout(auth, loginPath?)` function called from every logout button across all roles. It:
+- Wipes all admin localStorage cache keys synchronously
+- Calls `destroySocket()` to kill the WebSocket connection
+- Broadcasts `LOGOUT` on `BroadcastChannel('eatalyft-session')` so all open tabs log out simultaneously
+- Calls Firebase `signOut()` asynchronously
+- Uses `window.history.replaceState()` + `window.location.replace()` so the back-button cannot return to an authenticated page
+
+### Multi-Tab Sync (`src/components/LogoutSyncListener.tsx`)
+Mounted once in root `layout.tsx`. Listens for the `LOGOUT` BroadcastChannel message and replicates the full session cleanup + redirect in every other open tab.
+
+### Back-Button & Cache Protection (`src/middleware.ts`)
+Next.js Edge Middleware sets `Cache-Control: no-store, no-cache, must-revalidate` + `Pragma: no-cache` on all protected routes (`/admin`, `/driver`, `/agent`, `/vendor`, `/dispatch`, `/agency`, `/hotel`, `/handyman`, `/nanny`, `/influencer`, `/dashboard`, `/profile`, `/ledger`). This prevents the browser from restoring authenticated pages from the back-forward cache after logout.
+
+### Permission Gate Enhancements (`src/components/PermissionGate.tsx`)
+- Initial dialog now includes a "Not now" dismiss option
+- After requesting permissions, if any are denied a second dialog appears explaining which permissions were blocked with browser-specific re-enable instructions (Chrome/Firefox/Safari/Edge)
+
+### Call Site Coverage
+All `handleLogout` handlers (11 files) now call `performLogout()` instead of raw `signOut()`:
+- Admin: `layout.tsx`, `profile/page.tsx`
+- Driver: `layout.tsx`
+- Agent: `profile/page.tsx`, `pending/page.tsx`
+- Vendor: `profile/page.tsx`
+- Agency: `profile/page.tsx`
+- Influencer: `profile/page.tsx`
+- Nanny: `profile/page.tsx`
+- General: `profile/page.tsx`, `components/header.tsx`
+
 ## Environment Variables
 All configuration is loaded from environment variables — nothing sensitive is hardcoded. See `.env.example` for the full reference of required variables.
 
