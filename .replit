@@ -23,7 +23,7 @@ task = "workflow.run"
 args = "WebSocket Engine"
 
 [[workflows.workflow]]
-name = "Start application"
+name = "Start application" 
 author = "agent"
 
 [[workflows.workflow.tasks]]
