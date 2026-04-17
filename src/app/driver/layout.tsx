@@ -135,12 +135,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         };
     }, [driver?.isOnline, firebaseApp, firestore, user, isAuthPage, isApproved]);
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/driver/login');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/driver/login'); };
 
     if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;

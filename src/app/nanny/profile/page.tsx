@@ -238,12 +238,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         }
     };
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
     if (isUserLoading || isProLoading || isReviewsLoading) return <LoadingSpinner />;
     if (!pro) return <div className="p-20 text-center font-black uppercase opacity-20 text-foreground">Node Missing</div>;

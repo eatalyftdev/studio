@@ -207,12 +207,7 @@ export default function AgentProfilePage() {
         }
     };
     
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/agent/login');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/agent/login'); };
 
     if (isUserLoading || isAgentLoading || areFoodOrdersLoading || areParcelOrdersLoading || areReviewsLoading) {
         return <LoadingSpinner />;

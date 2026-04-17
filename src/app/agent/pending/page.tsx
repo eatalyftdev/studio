@@ -29,12 +29,7 @@ export default function AgentPendingPage() {
 
     const { data: agent, isLoading: isAgentLoading } = useDoc<any>(agentRef);
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.replace('/agent/login');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/agent/login'); };
 
     if (isUserLoading || isAgentLoading) return <LoadingSpinner />;
 

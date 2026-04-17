@@ -80,12 +80,7 @@ export default function AdminProfilePage() {
     });
   };
 
-  const handleLogout = async () => {
-    if (auth) {
-      await signOut(auth);
-      router.push('/admin/login');
-    }
-  };
+  const handleLogout = () => { if (auth) performLogout(auth, '/admin/login'); };
 
   const getInitials = (displayName: string | null | undefined) => {
     if (!displayName) return 'A';

@@ -111,12 +111,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         }
     };
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/login');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
     if (isUserLoading || isProfileLoading) return <LoadingSpinner />;
 

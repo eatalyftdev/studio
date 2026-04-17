@@ -109,12 +109,7 @@ export default function VendorProfilePage() {
       }
   };
 
-  const handleLogout = async () => {
-    if (auth) {
-      await signOut(auth);
-      router.push('/vendor/login');
-    }
-  };
+  const handleLogout = () => { if (auth) performLogout(auth, '/vendor/login'); };
 
   const onSubmit = async (data: z.infer<typeof profileSchema>) => {
     if (!vendorRef) return;

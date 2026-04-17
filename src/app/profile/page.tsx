@@ -131,12 +131,7 @@ export default function ProfilePage() {
     else document.documentElement.classList.remove('dark');
   };
 
-  const handleLogout = async () => {
-    if (auth) {
-      await signOut(auth);
-      router.push('/');
-    }
-  };
+  const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
   const getInitials = (displayName: string | null) => {
     if (!displayName) return 'U';
