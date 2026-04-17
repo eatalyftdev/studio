@@ -99,14 +99,6 @@ export default function AgentDashboardPage() {
   const router = useRouter();
   const { location: agentLocation } = useGeolocation();
 
-  useBackgroundLocation({
-    enabled: !!(agent?.isOnline && user),
-    userId: user?.uid || '',
-    role: 'agent',
-    minDistanceMetres: 10,
-    maxIntervalMs: 5000,
-  });
-
   const [allRequests, setAllRequests] = useState<DeliveryRequest[]>([]);
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
   const [isDark, setIsDark] = useState(false);
@@ -130,6 +122,14 @@ export default function AgentDashboardPage() {
   }, [firestore, user]);
 
   const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
+
+  useBackgroundLocation({
+    enabled: !!(agent?.isOnline && user?.uid),
+    userId: user?.uid || '',
+    role: 'agent',
+    minDistanceMetres: 10,
+    maxIntervalMs: 5000,
+  });
 
   // FINANCIAL AUDIT ENGINE (Transparency Mode)
   const foodOrdersQuery = useMemoFirebase(() => {
