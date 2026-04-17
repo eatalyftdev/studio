@@ -12,7 +12,7 @@ import { doc } from 'firebase/firestore';
 import { ShieldCheck, Clock, Activity, LogOut, Package, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { signOut } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import { useAuth } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 

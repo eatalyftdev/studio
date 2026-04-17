@@ -78,7 +78,7 @@ import {
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { signOut } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
@@ -328,12 +328,7 @@ const AdminTopHeader = () => {
         }
     };
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/admin/login');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/admin/login'); };
 
     const getIcon = (type: string) => {
         switch (type) {

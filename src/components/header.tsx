@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTr
 import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, Download, Smartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
-import { signOut } from "firebase/auth";
+import { performLogout } from '@/lib/logout';
 import {
   DropdownMenu,
   DropdownMenuContent,

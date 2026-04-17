@@ -22,7 +22,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import Head from 'next/head';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { signOut } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import { useAuth } from '@/firebase';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
