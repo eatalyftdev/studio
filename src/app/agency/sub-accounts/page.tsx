@@ -29,7 +29,7 @@ type SubAccount = {
     email: string;
     phoneNumber: string;
     stationName: string;
-    status: 'pending' | 'active';
+    status: 'pending' | 'active' | 'accepted';
     createdAt: any;
 };
 
