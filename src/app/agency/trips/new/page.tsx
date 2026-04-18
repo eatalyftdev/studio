@@ -342,6 +342,50 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                 </div>
                             </section>
 
+                            {/* Station Selection */}
+                            <section className="space-y-4">
+                                <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Departure Station</h2>
+                                <div className="bg-card rounded-[2rem] p-6 shadow-sm border border-border/50 space-y-4">
+                                    {stations.length > 0 ? (
+                                        <div className="grid grid-cols-1 gap-3">
+                                            {stations.map(station => (
+                                                <button
+                                                    type="button"
+                                                    key={station.id}
+                                                    onClick={() => setSelectedStationId(station.id)}
+                                                    className={cn(
+                                                        "flex items-center gap-4 p-4 rounded-2xl border-2 transition-all text-left",
+                                                        selectedStationId === station.id
+                                                            ? "bg-primary/5 border-primary shadow-sm"
+                                                            : "bg-secondary/20 border-border/50 hover:border-primary/30"
+                                                    )}
+                                                >
+                                                    <div className={cn("size-10 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+                                                        selectedStationId === station.id ? "bg-primary text-white" : "bg-secondary text-muted-foreground"
+                                                    )}>
+                                                        <Building2 size={18} />
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="font-black text-sm uppercase tracking-tighter truncate">{station.name}</p>
+                                                        {station.location && (
+                                                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5 opacity-70 truncate">
+                                                                <MapPin size={8} className="inline mr-1" />{station.location}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    {selectedStationId === station.id && <CheckCircle2 size={18} className="text-primary shrink-0" />}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="py-10 flex flex-col items-center gap-3 opacity-40 border-2 border-dashed border-border/50 rounded-2xl">
+                                            <Building2 size={28} className="text-muted-foreground" />
+                                            <p className="text-[9px] font-black uppercase tracking-widest text-center">No stations configured yet.<br/>Trip will not be station-locked.</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+
                             <section className="space-y-4">
                                 <div className="flex items-center justify-between px-1">
                                     <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Fleet Asset Assignment</h2>

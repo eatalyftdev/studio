@@ -56,6 +56,9 @@ type Trip = {
     departureAt: any;
     busNumber?: string;
     busClass?: 'classic' | 'vip';
+    stationId?: string;
+    stationName?: string;
+    stationLocation?: string;
 };
 
 const MAJOR_HUBS = [
@@ -351,6 +354,12 @@ function TripCard({ trip }: { trip: Trip }) {
                             {format(dateVal, 'p')} • {format(dateVal, 'MMM dd')}
                         </span>
                     </div>
+                    {trip.stationName && (
+                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary/5 border border-primary/20 w-fit">
+                            <MapPin size={9} className="text-primary shrink-0" />
+                            <span className="text-[9px] font-black text-primary uppercase tracking-widest truncate max-w-[140px]">{trip.stationName}</span>
+                        </div>
+                    )}
                 </div>
 
                 <div className="space-y-4 pt-4 border-t border-border/10">
