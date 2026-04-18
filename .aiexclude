@@ -4,5 +4,5 @@ dist/
 build/
 .cache/
 .git/
-.env*
+.env* 
  
