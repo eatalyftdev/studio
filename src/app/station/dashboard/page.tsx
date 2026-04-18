@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,7 @@ type BusTicket = { id: string; status: string; checkedIn?: boolean; amount?: num
 
 export default function StationDashboardPage() {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const firestore = useFirestore();
     const router = useRouter();
     const { toast } = useToast();
@@ -83,7 +84,7 @@ export default function StationDashboardPage() {
     const recentTrips = useMemo(() => trips?.filter(t => t.id !== '_init') ?? [], [trips]);
 
     const handleLogout = async () => {
-        try { await performLogout(router); }
+        try { await performLogout(auth, '/signup/agency/login'); }
         catch { toast({ variant: 'destructive', title: 'Logout failed' }); }
     };
 
