@@ -1,0 +1,39 @@
+15:28:13.289 Running build in Washington, D.C., USA (East) – iad1
+15:28:13.290 Build machine configuration: 2 cores, 8 GB
+15:28:13.420 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: 8706e2c)
+15:28:14.589 Warning: Failed to fetch one or more git submodules
+15:28:14.590 Cloning completed: 1.170s
+15:28:15.727 Restored build cache from previous deployment (8cVzzvNeA4qUPcfN42aTaMnCsYoH)
+15:28:16.245 Running "vercel build"
+15:28:16.883 Vercel CLI 51.6.1
+15:28:17.271 Installing dependencies...
+15:28:19.084 
+15:28:19.085 up to date in 2s
+15:28:19.085 
+15:28:19.086 133 packages are looking for funding
+15:28:19.086   run `npm fund` for details
+15:28:19.116 Detected Next.js version: 15.5.15
+15:28:19.124 Running "npm run build"
+15:28:19.230 
+15:28:19.230 > nextn@0.1.0 build
+15:28:19.230 > NODE_ENV=production next build
+15:28:19.230 
+15:28:19.989    ▲ Next.js 15.5.15
+15:28:19.990 
+15:28:20.187    Creating an optimized production build ...
+15:29:03.881  ✓ Compiled successfully in 40s
+15:29:03.883    Linting and checking validity of types ...
+15:29:38.606 Failed to compile.
+15:29:38.606 
+15:29:38.607 ./src/app/api/agency/validate-ticket/route.ts:107:22
+15:29:38.607 Type error: 'result.ticket' is possibly 'undefined'.
+15:29:38.607 
+15:29:38.607 [0m [90m 105 |[39m
+15:29:38.607  [90m 106 |[39m     [90m// Write audit log outside the transaction (non-blocking)[39m
+15:29:38.607 [31m[1m>[22m[39m[90m 107 |[39m     [36mconst[39m agencyId [33m=[39m result[33m.[39mticket[33m.[39magencyId [33m||[39m [32m''[39m[33m;[39m
+15:29:38.607  [90m     |[39m                      [31m[1m^[22m[39m
+15:29:38.608  [90m 108 |[39m     [36mconst[39m stationId [33m=[39m result[33m.[39mticket[33m.[39mstationId [33m||[39m [32m''[39m[33m;[39m
+15:29:38.608  [90m 109 |[39m
+15:29:38.608  [90m 110 |[39m     db[33m.[39mcollection([32m'audits'[39m)[33m.[39madd({[0m
+15:29:38.694 Next.js build worker exited with code: 1 and signal: null
+15:29:38.718 Error: Command "npm run build" exited with 1

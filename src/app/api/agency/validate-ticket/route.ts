@@ -103,18 +103,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // At this point result.ok is true — ticket is guaranteed to be defined
+    const ticket = result.ticket!;
+
     // Write audit log outside the transaction (non-blocking)
-    const agencyId = result.ticket.agencyId || '';
-    const stationId = result.ticket.stationId || '';
+    const agencyId = ticket.agencyId || '';
+    const stationId = ticket.stationId || '';
 
     db.collection('audits').add({
       action: 'ticket_validated',
       ticketId,
       agencyId,
       stationId,
-      tripId: result.ticket.tripId || '',
+      tripId: ticket.tripId || '',
       userId: scannerUid,
-      customerName: result.ticket.customerName || '',
+      customerName: ticket.customerName || '',
       timestamp: FieldValue.serverTimestamp(),
     }).catch((e) => logger.warn('validate-ticket: audit write failed', { extra: { err: e.message } }));
 
