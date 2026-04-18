@@ -51,7 +51,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
-import { PWAInstallButton } from '@/components/pwa-install-button';
+import { usePWAInstall } from '@/hooks/use-pwa-install';
 
 const CAMEROON_CITIES = [
     'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
@@ -115,6 +115,7 @@ export default function AgencyProfilePage() {
     const router = useRouter();
     const { toast } = useToast();
     const { uploadFile, isUploading } = useS3Upload();
+    const { isInstallable, isStandalone, promptInstall } = usePWAInstall();
 
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -276,13 +277,15 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                     </div>
                                 </div>
 
-                                <PWAInstallButton
-                                    label="Install EataLyft"
-                                    fullWidth
-                                    variant="outline"
-                                    size="default"
-                                    className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white shadow-sm mt-4 transition-all active:scale-95"
-                                />
+                                {!isStandalone && isInstallable && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={promptInstall}
+                                        className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white shadow-sm mt-4 transition-all active:scale-95"
+                                    >
+                                        Install EataLyft
+                                    </Button>
+                                )}
                                 <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white shadow-sm mt-4 transition-all active:scale-95" onClick={handleLogout}>
                                     <LogOut size={18} className="mr-2" /> Terminate Session
                                 </Button>

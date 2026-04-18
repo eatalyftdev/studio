@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { collection, query, where, orderBy, deleteDoc, doc } from 'firebase/firestore';
+import { collection, query, where, orderBy, deleteDoc, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -58,15 +58,30 @@ export default function AgencyMissionsPage() {
     const pathname = usePathname();
     const { toast } = useToast();
     const [isPinging, setIsPinging] = useState<string | null>(null);
+    const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!user || !firestore) return;
+        const resolveId = async () => {
+            const snap = await getDoc(doc(firestore, 'users', user.uid));
+            if (snap.exists()) {
+                const d = snap.data();
+                setResolvedAgencyId(d.role === 'sub_agent' ? d.managedAgencyId : user.uid);
+            } else {
+                setResolvedAgencyId(user.uid);
+            }
+        };
+        resolveId();
+    }, [user, firestore]);
 
     const tripsQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
+        if (!resolvedAgencyId || !firestore) return null;
         return query(
             collection(firestore, 'trips'),
-            where('agencyId', '==', user.uid),
+            where('agencyId', '==', resolvedAgencyId),
             orderBy('departureAt', 'desc')
         );
-    }, [user, firestore]);
+    }, [resolvedAgencyId, firestore]);
 
     const { data: allTrips, isLoading: isTripsLoading } = useCollection<BusTrip>(tripsQuery);
 
