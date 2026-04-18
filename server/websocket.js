@@ -5,8 +5,8 @@
  * Run via: node server/websocket.js  OR  npm run websocket
  */
 
-import { createServer } from 'http';
-import { Server } from 'socket.io';
+const { createServer } = require('http');
+const { Server } = require('socket.io');
 
 const PORT = process.env.WS_PORT || 3001;
 const CORS_ORIGIN = process.env.WS_CORS_ORIGIN || '*';
@@ -63,10 +63,6 @@ function findSocketId(userId) {
 io.on('connection', (socket) => {
   console.log(`[EataSync] Connected  id=${socket.id}`);
 
-  /**
-   * Register user with their role so they receive targeted events.
-   * Emit: socket.emit('register', { userId, role })
-   */
   socket.on('register', ({ userId, role }) => {
     if (!userId || !role) return;
     registerSocket(role, userId, socket.id);
@@ -76,59 +72,36 @@ io.on('connection', (socket) => {
     console.log(`[EataSync] ${role} registered  uid=${userId}`);
   });
 
-  /**
-   * Driver / agent location updates — broadcast to all listeners.
-   * Emit: socket.emit('locationUpdate', { userId, role, lat, lng })
-   */
   socket.on('locationUpdate', ({ userId, role, lat, lng }) => {
     io.emit('locationBroadcast', { userId, role, lat, lng, timestamp: Date.now() });
   });
 
-  /**
-   * Send a notification to a specific user by their userId + role.
-   * Emit: socket.emit('sendNotification', { targetId, targetRole, message })
-   */
   socket.on('sendNotification', ({ targetId, targetRole, message }) => {
     if (!targetId) return;
-    const room = targetRole ? `${targetRole}:${targetId}` : null;
-    if (room) {
-      io.to(room).emit('notification', message);
+    if (targetRole) {
+      io.to(`${targetRole}:${targetId}`).emit('notification', message);
     } else {
       const sid = findSocketId(targetId);
       if (sid) io.to(sid).emit('notification', message);
     }
   });
 
-  /**
-   * Broadcast a mission event to all connected clients of a specific role.
-   * Emit: socket.emit('roleBroadcast', { role, event, data })
-   */
   socket.on('roleBroadcast', ({ role, event, data }) => {
     if (!role || !event) return;
     io.to(role).emit(event, data);
   });
 
-  /**
-   * General event relay — forward any event to a specific room.
-   * Emit: socket.emit('relay', { room, event, data })
-   */
   socket.on('relay', ({ room, event, data }) => {
     if (!room || !event) return;
     io.to(room).emit(event, data);
   });
 
-  /**
-   * Ride events (driver side).
-   */
   socket.on('ride_update', (data) => {
     const { userId, event, payload } = data;
     if (userId) io.to(`user:${userId}`).emit('ride_update', { event, ...payload });
     io.to('driver').emit('ride_update', { event, ...payload });
   });
 
-  /**
-   * Order events (vendor → user + admin).
-   */
   socket.on('order_update', (data) => {
     const { userId, event, payload } = data;
     if (userId) io.to(`user:${userId}`).emit('order_update', { event, ...payload });
@@ -136,9 +109,6 @@ io.on('connection', (socket) => {
     io.to('admin').emit('order_update', { event, ...payload });
   });
 
-  /**
-   * Parcel events.
-   */
   socket.on('parcel_update', (data) => {
     const { userId, event, payload } = data;
     if (userId) io.to(`user:${userId}`).emit('parcel_update', { event, ...payload });
