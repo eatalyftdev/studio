@@ -3,6 +3,15 @@
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
 
+## Recent Changes (April 2026)
+- **WebSocket Engine**: Standalone Socket.IO server at `server/websocket.js` running on port 3001 via `npm run websocket`. Role-based rooms, notification relay, location broadcasting, ride/order/parcel event channels. SocketProvider integrated into `src/app/layout.tsx`.
+- **Firebase Email Links**: Added `safeHref()` helper in `src/lib/mail/templates.ts` to properly encode `&` → `&amp;` in all email `href` attributes. Password reset email now also shows a plain-text fallback URL below the button.
+- **Admin → Stations**: Full CRUD management page at `/admin/management/stations` (name, city, address, type, status, amenities, phone, search/filter, stats).
+- **Admin Sidebar**: Stations link added to admin layout sidebar.
+- **Bus Fare Fix**: Bus checkout now charges `fare + 500 × seatCount` with no platform tax. New "Booking Fee" line item shown in checkout.
+- **Agencies CRUD**: `createAgencyAction` now persists full agency data and creates agency manager's Firestore user doc with `role: 'agency_manager'` + `managedAgencyId`. Default status `pending` / `isVerified: false`.
+- **Dashboard**: Removed "ACTIVE CORRIDORS" / `<LiveMissions />` section from `/dashboard/page.tsx`.
+
 ## Travel Agency Manager Portal
 
 ### Role Hierarchy
