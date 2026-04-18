@@ -13,7 +13,6 @@ import { QuickAccess } from '@/components/dashboard/quick-access';
 import { PromoBanner } from '@/components/dashboard/promo-banner';
 import BottomNav from '@/components/bottom-nav';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
-import { LiveMissions } from '@/components/dashboard/live-missions';
 import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
 import { useFCM } from '@/hooks/use-fcm';
 import { useDoc } from '@/firebase';
@@ -160,7 +159,6 @@ export default function DashboardPage() {
                     )}
 
                     <QuickAccess />
-                    <LiveMissions />
                     <PromoBanner />
                 </div>
 

@@ -280,7 +280,7 @@ const StaffCluster = ({ agencyId }: { agencyId: string }) => {
                             <Avatar className="size-7 border-2 border-background ring-1 ring-primary/10 cursor-help">
                                 <AvatarImage src={member.photoURL} />
                                 <AvatarFallback className="text-[8px] font-black bg-secondary text-primary">
-                                    {member.firstName[0]}{member.lastName?.[0] || ''}
+                                    {(member.firstName || member.name || '?')[0]}{member.lastName?.[0] || ''}
                                 </AvatarFallback>
                             </Avatar>
                         </TooltipTrigger>

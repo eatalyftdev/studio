@@ -7,6 +7,15 @@
 const ACCENT = "#f20d0d";
 const DARK = "#1c2434";
 
+function safeHref(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return parsed.toString().replace(/&/g, '&amp;');
+  } catch {
+    return url.replace(/&/g, '&amp;');
+  }
+}
+
 const baseLayout = (content: string, previewText = '') => `
 <!DOCTYPE html>
 <html lang="en">
@@ -89,7 +98,8 @@ export const templates = {
     <h2>Reset Your Master Key</h2>
     <p>A request was received to re-initialize the security manifest for your account. Click the button below to establish a new access key.</p>
     <div class="highlight-box"><p>⚠️ This link expires in 1 hour. If you did not request this, your account remains secure.</p></div>
-    <a href="${resetUrl}" class="btn">Reset Access Key →</a>
+    <a href="${safeHref(resetUrl)}" class="btn">Reset Access Key →</a>
+    <p style="margin-top:16px;font-size:12px;color:#94a3b8;word-break:break-all;">If the button doesn&apos;t work, copy and paste this link into your browser:<br/><span style="color:${ACCENT};">${safeHref(resetUrl)}</span></p>
   `, 'Reset your EataLyft password.'),
 
   invoice: (data: { type: string, id: string, amount: number, tax?: number, fees?: number, date: string, route?: string }) => baseLayout(`

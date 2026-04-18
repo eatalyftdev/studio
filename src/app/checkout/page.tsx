@@ -93,10 +93,17 @@ function CheckoutFlow() {
     if (parcelConfig?.weightTiers?.length) return parcelConfig.weightTiers[0].baseFare;
     return 500;
   }, [serviceType, searchParams, parcelConfig]);
-  const platformTax = taxConfig?.enabled ? subtotal * (taxConfig.rate / 100) : 0;
+
+  const seatCount = useMemo(() => {
+    if (serviceType !== 'Bus') return 0;
+    return searchParams.get('seats')?.split(',').filter(Boolean).length || 1;
+  }, [serviceType, searchParams]);
+
+  const busBookingFee = serviceType === 'Bus' ? 500 * seatCount : 0;
+  const platformTax = (serviceType !== 'Bus' && taxConfig?.enabled) ? subtotal * (taxConfig.rate / 100) : 0;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   
-  const netPayable = Math.max(0, subtotal + platformTax + deliveryFee - discount);
+  const netPayable = Math.max(0, subtotal + platformTax + deliveryFee + busBookingFee - discount);
   const protocolFee = (paymentMethod === 'momo') ? Math.ceil(netPayable * 0.02) : 0;
   const finalPayable = netPayable + protocolFee;
 
@@ -136,6 +143,7 @@ function CheckoutFlow() {
           taxAmount: platformTax,
           taxRate: taxConfig?.rate || 0,
           deliveryFee: deliveryFee,
+          busBookingFee: busBookingFee,
           discountAmount: discount,
           amount: netPayable,
           fee: protocolFee,
@@ -578,7 +586,17 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         </div>
                                     )}
 
-                                    {platformTax > 0 && (
+                                    {busBookingFee > 0 && (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Bus size={16}/></div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Booking Fee ({seatCount} × ₣500)</span>
+                                            </div>
+                                            <span className="font-black">₣{busBookingFee.toLocaleString()}</span>
+                                        </div>
+                                    )}
+
+                                    {platformTax > 0 && serviceType !== 'Bus' && (
                                         <div className="flex justify-between items-center text-sm">
                                             <div className="flex items-center gap-3">
                                                 <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Receipt size={16}/></div>

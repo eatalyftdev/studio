@@ -16,7 +16,12 @@ const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL || '';
 
 interface DispatchData { email: string; password: string; name?: string; }
 interface AccountantData { email: string; password: string; name: string; }
-interface AgencyData { email: string; password: string; agencyName: string; logoUrl?: string; }
+interface AgencyData { 
+  email: string; password: string; agencyName: string; logoUrl?: string;
+  managerName?: string; phoneNumber?: string; headOffice?: string; country?: string;
+  cities?: string[];
+  fleet?: { bus75?: number; bus65?: number; bus50?: number; bus30?: number; bus18?: number; };
+}
 interface HotelData { email: string; password: string; hotelName: string; photoUrl?: string; }
 interface UserData { email: string; password: string; name?: string; }
 interface VehicleDetails { type: string; model?: string; licensePlate?: string; }
@@ -303,8 +308,38 @@ export async function createAgencyAction(data: AgencyData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
-        const userRecord = await auth.createUser({ email: data.email, password: data.password });
-        await db.collection('agencies').doc(userRecord.uid).set({ id: userRecord.uid, name: data.agencyName, status: 'active', createdAt: Timestamp.now() });
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: data.managerName || data.agencyName,
+        });
+        await db.collection('agencies').doc(userRecord.uid).set({
+            id: userRecord.uid,
+            name: data.agencyName,
+            email: data.email,
+            phoneNumber: data.phoneNumber || '',
+            headOffice: data.headOffice || '',
+            country: data.country || 'Cameroon',
+            operatingCities: data.cities || [],
+            logoUrl: data.logoUrl || null,
+            managerId: userRecord.uid,
+            managerName: data.managerName || '',
+            fleet: data.fleet || { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
+            isVerified: false,
+            status: 'pending',
+            createdAt: Timestamp.now(),
+        });
+        await db.collection('users').doc(userRecord.uid).set({
+            id: userRecord.uid,
+            uid: userRecord.uid,
+            firstName: (data.managerName || '').split(' ')[0] || data.agencyName,
+            lastName: (data.managerName || '').split(' ').slice(1).join(' ') || '',
+            email: data.email,
+            phoneNumber: data.phoneNumber || '',
+            role: 'agency_manager',
+            managedAgencyId: userRecord.uid,
+            createdAt: Timestamp.now(),
+        });
         return { success: true, data: { uid: userRecord.uid } };
     } catch (e) {
         return { success: false, error: (e as Error).message };
