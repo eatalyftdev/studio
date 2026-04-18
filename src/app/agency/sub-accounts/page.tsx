@@ -106,7 +106,7 @@ export default function SubAccountsPage() {
         }
         setIsSaving(true);
         try {
-            await addDocumentNonBlocking(firestore, 'agencyInvites', {
+            await addDocumentNonBlocking(collection(firestore, 'agencyInvites'), {
                 agencyId: resolvedAgencyId,
                 agencyName: agency?.name || 'Unknown Agency',
                 managerName: form.managerName,
