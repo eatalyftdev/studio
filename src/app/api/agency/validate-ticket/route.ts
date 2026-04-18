@@ -7,6 +7,26 @@ import { logger } from '@/lib/server-logger';
 
 export const dynamic = 'force-dynamic';
 
+type TicketData = {
+  id: string;
+  checkedIn?: boolean;
+  checkedInAt?: unknown;
+  paymentStatus?: string;
+  status?: string;
+  agencyId?: string;
+  stationId?: string;
+  tripId?: string;
+  customerName?: string;
+  seatNumber?: string;
+  from?: string;
+  to?: string;
+  [key: string]: unknown;
+};
+
+type TxResult =
+  | { ok: false; status: number; error: string; ticket?: TicketData }
+  | { ok: true; ticket: TicketData };
+
 /**
  * POST /api/agency/validate-ticket
  *
@@ -16,11 +36,6 @@ export const dynamic = 'force-dynamic';
  * Body: { ticketId }
  *
  * Caller must be authenticated (any agency_manager or sub_agent).
- *
- * Returns:
- *   200 { success: true, ticket: {...}, message: 'Valid — checked in' }
- *   400 { success: false, error: 'Already used' | 'Ticket cancelled' | ... }
- *   404 { success: false, error: 'Ticket not found' }
  */
 export async function POST(request: NextRequest) {
   const tokenResult = await verifyToken(request);
@@ -31,7 +46,7 @@ export async function POST(request: NextRequest) {
   const db = getDb();
   if (!db) return NextResponse.json({ success: false, error: 'Database offline' }, { status: 503 });
 
-  let body: any;
+  let body: { ticketId?: string };
   try {
     body = await request.json();
   } catch {
@@ -46,44 +61,34 @@ export async function POST(request: NextRequest) {
   const ticketRef = db.collection('bus').doc(ticketId);
 
   try {
-    // Run in a Firestore transaction to prevent race conditions
-    const result = await db.runTransaction(async (tx) => {
+    const result: TxResult = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ticketRef);
 
       if (!snap.exists) {
         return { ok: false, status: 404, error: 'Ticket not found in system. This may be a counterfeit.' };
       }
 
-      const data = snap.data()!;
+      const data = snap.data() as Omit<TicketData, 'id'>;
+      const ticket: TicketData = { id: snap.id, ...data };
 
       // Anti-fraud: already checked in
-      if (data.checkedIn === true) {
-        return {
-          ok: false,
-          status: 400,
-          error: 'Already used',
-          ticket: { id: snap.id, ...data },
-        };
+      if (ticket.checkedIn === true) {
+        return { ok: false, status: 400, error: 'Already used', ticket };
       }
 
       // Payment check
-      if (data.paymentStatus && data.paymentStatus !== 'paid' && data.paymentStatus !== 'confirmed') {
+      if (ticket.paymentStatus && ticket.paymentStatus !== 'paid' && ticket.paymentStatus !== 'confirmed') {
         return {
           ok: false,
           status: 400,
-          error: `Payment not confirmed (status: ${data.paymentStatus})`,
-          ticket: { id: snap.id, ...data },
+          error: `Payment not confirmed (status: ${ticket.paymentStatus})`,
+          ticket,
         };
       }
 
       // Status check
-      if (data.status === 'cancelled' || data.status === 'refunded') {
-        return {
-          ok: false,
-          status: 400,
-          error: `Ticket is ${data.status}. Entry denied.`,
-          ticket: { id: snap.id, ...data },
-        };
+      if (ticket.status === 'cancelled' || ticket.status === 'refunded') {
+        return { ok: false, status: 400, error: `Ticket is ${ticket.status}. Entry denied.`, ticket };
       }
 
       // Mark as checked in inside the transaction
@@ -93,7 +98,7 @@ export async function POST(request: NextRequest) {
         checkedInBy: scannerUid,
       });
 
-      return { ok: true, ticket: { id: snap.id, ...data } };
+      return { ok: true, ticket };
     });
 
     if (!result.ok) {
@@ -103,13 +108,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // At this point result.ok is true — ticket is guaranteed to be defined
-    const ticket = result.ticket!;
-
-    // Write audit log outside the transaction (non-blocking)
+    // result.ok is true — ticket is guaranteed
+    const { ticket } = result;
     const agencyId = ticket.agencyId || '';
     const stationId = ticket.stationId || '';
 
+    // Write audit log outside the transaction (non-blocking)
     db.collection('audits').add({
       action: 'ticket_validated',
       ticketId,
@@ -119,17 +123,14 @@ export async function POST(request: NextRequest) {
       userId: scannerUid,
       customerName: ticket.customerName || '',
       timestamp: FieldValue.serverTimestamp(),
-    }).catch((e) => logger.warn('validate-ticket: audit write failed', { extra: { err: e.message } }));
+    }).catch((e: Error) => logger.warn('validate-ticket: audit write failed', { extra: { err: e.message } }));
 
     logger.info('validate-ticket: success', { userId: scannerUid, extra: { ticketId, agencyId } });
 
-    return NextResponse.json({
-      success: true,
-      message: 'Valid — checked in',
-      ticket: result.ticket,
-    });
-  } catch (err: any) {
-    logger.error('validate-ticket: error', { userId: scannerUid, extra: { err: err.message, ticketId } });
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: true, message: 'Valid — checked in', ticket });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    logger.error('validate-ticket: error', { userId: scannerUid, extra: { err: message, ticketId } });
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
