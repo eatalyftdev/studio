@@ -82,7 +82,7 @@ export default function StationProfilePage() {
     };
 
     const handleLogout = async () => {
-        try { await performLogout(router); }
+        try { await performLogout(auth, '/signup/agency/login'); }
         catch { toast({ variant: 'destructive', title: 'Logout failed' }); }
     };
 
