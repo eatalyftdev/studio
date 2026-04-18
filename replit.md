@@ -3,6 +3,46 @@
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
 
+## Travel Agency Manager Portal
+
+### Role Hierarchy
+- **`agency_manager`** — Full agency control (trips, fleet, sub-accounts, wallet, analytics)
+- **`sub_agent`** — Station-level access. Has `managedAgencyId` + `stationName` fields in `users/{uid}`
+
+### Agency Portal Routes (`/agency/*`)
+| Route | Access | Description |
+|---|---|---|
+| `/agency/dashboard` | both roles | Overview: trips, fleet stats, revenue |
+| `/agency/sub-accounts` | agency_manager | Create/manage station sub-managers via invite links |
+| `/agency/trips` | both roles | Trip list (sub-agents see parent agency's trips) |
+| `/agency/trips/new` | both roles | Schedule new bus mission |
+| `/agency/scan` | both roles | Ticket scanner with real jsQR decoding + check-in |
+| `/agency/fleet` | both roles | Fleet/vehicle registry |
+| `/agency/wallet` | both roles | Financial ledger |
+| `/agency/profile` | both roles | Profile & settings |
+| `/agency/hubs` | both roles | Office hub management |
+| `/agency/intelligence` | both roles | Document upload |
+
+### Sub-Manager Invite System
+- Agency manager creates invite at `/agency/sub-accounts` → stored in `agencyInvites/{id}`
+- Invite fields: `agencyId`, `agencyName`, `stationName`, `email`, `phoneNumber`, `status: pending`
+- Copyable link: `/signup/agency/join?invite={inviteId}`
+- Sub-manager completes signup → `users/{uid}` gets `role: sub_agent`, `managedAgencyId`, `stationName`
+- Invite status updates to `accepted`
+
+### Ticket Validation
+- Real QR code scanning via `jsqr@1.4.0` (dynamic import to avoid SSR issues)
+- Camera: environment-facing, canvas frame extraction, jsQR per-frame decode
+- Manual fallback: paste Ticket ID
+- Check-in writes `checkedIn: true`, `checkedInAt`, `checkedInBy` to `bus/{ticketId}`
+- Audit log written to `auditLogs` collection on each scan
+
+### Admin Travel Analytics (`/admin/management/travel`)
+- Replaced "coming soon" placeholder with full analytics dashboard
+- Shows: total revenue, bookings, active trips, agency count
+- Trip table with search, status management, seat map viewer
+- Agency list with verification status
+
 ## Admin Control Center — Recent Additions
 
 ### New Admin Pages (Core Infrastructure sidebar group)
