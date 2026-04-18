@@ -26,18 +26,22 @@ export default function StationLayout({ children }: { children: ReactNode }) {
             if (!firestore) return;
             try {
                 const snap = await getDoc(doc(firestore, 'users', user.uid));
-                if (snap.exists()) {
-                    const role = snap.data().role as string;
-                    if (role === 'sub_agent') {
-                        setIsAuthorized(true);
-                        setIsChecking(false);
-                        return;
-                    }
+                const role = snap.exists() ? (snap.data().role as string) : null;
+                if (role === 'sub_agent') {
+                    setIsAuthorized(true);
+                    setIsChecking(false);
+                    return;
                 }
-                // Agency managers accidentally hitting /station — send them home
+                // Not a sub_agent — redirect to appropriate portal
+                if (role === 'agency_manager') {
+                    router.replace('/agency/dashboard');
+                } else {
+                    router.replace('/signup/station/login');
+                }
                 setIsAuthorized(false);
             } catch {
                 setIsAuthorized(false);
+                router.replace('/signup/station/login');
             } finally {
                 setIsChecking(false);
             }
@@ -47,7 +51,7 @@ export default function StationLayout({ children }: { children: ReactNode }) {
     }, [user, isUserLoading, firestore, router]);
 
     if (isUserLoading || isChecking) return <LoadingSpinner />;
-    if (!isAuthorized) return notFound();
+    if (!isAuthorized) return null;
 
     return (
         <div className="min-h-dvh bg-background text-foreground font-display transition-colors duration-700">
