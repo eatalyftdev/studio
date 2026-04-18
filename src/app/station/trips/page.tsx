@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
     Bus, ArrowLeft, Activity, Clock, Users, MapPin,
-    ChevronRight, LayoutDashboard, QrCode, BookOpen, Settings
+    ChevronRight, LayoutDashboard, QrCode, BookOpen, Settings, Plus
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -89,14 +89,22 @@ export default function StationTripsPage() {
             </aside>
 
             <main className="flex-1 flex flex-col pb-32 overflow-x-hidden">
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center gap-4">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>
-                        <ArrowLeft size={20} />
-                    </Button>
-                    <div>
-                        <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Mission Registry</p>
-                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Trips</h1>
+                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>
+                            <ArrowLeft size={20} />
+                        </Button>
+                        <div>
+                            <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Mission Registry</p>
+                            <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Trips</h1>
+                        </div>
                     </div>
+                    <Button
+                        onClick={() => router.push('/station/trips/new')}
+                        className="rounded-2xl h-11 px-5 font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20 gap-2"
+                    >
+                        <Plus size={16} /> Schedule
+                    </Button>
                 </header>
 
                 <div className="p-6 space-y-4 max-w-4xl mx-auto w-full">
