@@ -1,0 +1,366 @@
+You’re now stepping into serious platform engineering territory 🔥—this is where structure, security, and data modeling matter more than UI.
+
+I’m going to give you a working backend foundation (Firebase + Admin SDK + Rules + Data Model + Key APIs) that actually enforces your hierarchy and fixes your current issue with sub-account creation.
+
+⸻
+
+🧠 1. FIREBASE DATA STRUCTURE (CRITICAL)
+
+Use Firestore (not Realtime DB) for this.
+
+/users/{uid}
+  role: "super_admin" | "agency_manager" | "sub_manager"
+  agencyId: "agency_123"
+  stationId: "station_456" // only for sub managers
+  email: ""
+  name: ""
+  active: true
+  createdAt
+
+/agencies/{agencyId}
+  name: "Oasis Travel"
+  ownerId: uid
+  taxPercent: 10
+  createdAt
+
+/agencies/{agencyId}/stations/{stationId}
+  name: "Commercial Ave"
+  location: ""
+  managerIds: [uid]
+  createdAt
+
+/agencies/{agencyId}/buses/{busId}
+  name
+  capacity
+  plateNumber
+
+/agencies/{agencyId}/trips/{tripId}
+  stationId
+  busId
+  departure
+  destination
+  departureTime
+  price
+  createdBy (sub_manager uid)
+
+/bookings/{bookingId}
+  agencyId
+  stationId
+  tripId
+  userId
+  seatNumber
+  amount
+  tax
+  totalPaid
+  paymentStatus: "paid" | "pending"
+  validated: false
+  qrCode
+  createdAt
+
+/transactions/{txId}
+  agencyId
+  bookingId
+  agencyAmount
+  systemAmount
+
+
+⸻
+
+🔐 2. FIREBASE SECURITY RULES (ENFORCEMENT)
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return getUser().role == "super_admin";
+    }
+
+    function isAgencyManager(agencyId) {
+      return getUser().role == "agency_manager"
+        && getUser().agencyId == agencyId;
+    }
+
+    function isSubManager(agencyId, stationId) {
+      return getUser().role == "sub_manager"
+        && getUser().agencyId == agencyId
+        && getUser().stationId == stationId;
+    }
+
+    // USERS
+    match /users/{userId} {
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+      allow write: if false; // ONLY via Admin SDK
+    }
+
+    // AGENCIES
+    match /agencies/{agencyId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
+
+      // STATIONS
+      match /stations/{stationId} {
+        allow read: if isAgencyManager(agencyId) || isSubManager(agencyId, stationId);
+        allow write: if isAgencyManager(agencyId);
+      }
+
+      // TRIPS
+      match /trips/{tripId} {
+        allow read: if isAgencyManager(agencyId) ||
+                     isSubManager(agencyId, resource.data.stationId);
+
+        allow create: if isSubManager(agencyId, request.resource.data.stationId);
+
+        allow update: if isSubManager(agencyId, resource.data.stationId);
+      }
+    }
+
+    // BOOKINGS
+    match /bookings/{bookingId} {
+      allow read: if isAgencyManager(resource.data.agencyId) ||
+                   isSubManager(resource.data.agencyId, resource.data.stationId);
+
+      allow update: if isSubManager(resource.data.agencyId, resource.data.stationId);
+    }
+
+    // TRANSACTIONS
+    match /transactions/{txId} {
+      allow read: if isAgencyManager(resource.data.agencyId);
+      allow write: if isSuperAdmin();
+    }
+  }
+}
+
+
+⸻
+
+⚙️ 3. ADMIN SDK — CREATE SUB-ACCOUNTS (FIX YOUR ISSUE)
+
+👉 This is the correct way — never create sub accounts from frontend.
+
+Node.js (Firebase Admin SDK)
+
+import admin from "firebase-admin";
+
+export const createSubManager = async (req, res) => {
+  try {
+    const { email, password, name, agencyId, stationId } = req.body;
+
+    // 1. Create Auth user
+    const userRecord = await admin.auth().createUser({
+      email,
+      password,
+      displayName: name,
+    });
+
+    const uid = userRecord.uid;
+
+    // 2. Save user profile in Firestore
+    await admin.firestore().collection("users").doc(uid).set({
+      email,
+      name,
+      role: "sub_manager",
+      agencyId,
+      stationId,
+      active: true,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    // 3. Link user to station
+    await admin.firestore()
+      .collection("agencies")
+      .doc(agencyId)
+      .collection("stations")
+      .doc(stationId)
+      .update({
+        managerIds: admin.firestore.FieldValue.arrayUnion(uid)
+      });
+
+    return res.json({ success: true, uid });
+
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: error.message });
+  }
+};
+
+
+⸻
+
+🧑‍💻 4. ADMIN MANAGEMENT PAGE (FRONTEND LOGIC)
+
+Features:
+	•	Create sub accounts
+	•	Assign to station
+	•	Edit/deactivate accounts
+	•	Generate invite links
+
+⸻
+
+Example API call from frontend:
+
+await fetch("/api/admin/create-sub-manager", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    email,
+    password,
+    name,
+    agencyId,
+    stationId
+  })
+});
+
+
+⸻
+
+🔗 5. LOGIN VALIDATION FIX (IMPORTANT)
+
+👉 Your issue: accounts created but not recognized
+
+FIX:
+
+When user logs in, ALWAYS fetch Firestore profile:
+
+const user = auth.currentUser;
+
+const doc = await getDoc(doc(db, "users", user.uid));
+
+if (!doc.exists()) {
+  throw new Error("User profile not found");
+}
+
+const userData = doc.data();
+
+// Route based on role
+if (userData.role === "sub_manager") {
+  router.push("/station-dashboard");
+}
+
+
+⸻
+
+📊 6. STATION AUDIT + REPORT DOWNLOAD
+
+Store audit logs:
+
+/audits/{auditId}
+  agencyId
+  stationId
+  action: "ticket_validated"
+  userId
+  timestamp
+
+
+⸻
+
+Monthly Report API:
+
+export const generateStationReport = async (req, res) => {
+  const { agencyId, stationId } = req.query;
+
+  const bookings = await admin.firestore()
+    .collection("bookings")
+    .where("agencyId", "==", agencyId)
+    .where("stationId", "==", stationId)
+    .get();
+
+  let total = 0;
+
+  bookings.forEach(doc => {
+    total += doc.data().amount;
+  });
+
+  res.json({
+    totalRevenue: total,
+    totalBookings: bookings.size
+  });
+};
+
+👉 You can export this as CSV or PDF.
+
+⸻
+
+💰 7. PAYMENT SPLIT LOGIC
+
+const basePrice = trip.price;
+const tax = basePrice * 0.1;
+
+const total = basePrice + tax;
+
+// Save booking
+await db.collection("bookings").add({
+  amount: basePrice,
+  tax,
+  totalPaid: total
+});
+
+// Save transaction
+await db.collection("transactions").add({
+  agencyAmount: basePrice,
+  systemAmount: tax
+});
+
+
+⸻
+
+🔍 8. QR VALIDATION (ANTI-FRAUD)
+
+export const validateTicket = async (req, res) => {
+  const { bookingId } = req.body;
+
+  const ref = admin.firestore().collection("bookings").doc(bookingId);
+  const doc = await ref.get();
+
+  if (!doc.exists) return res.status(404).send("Invalid ticket");
+
+  const data = doc.data();
+
+  if (data.validated) {
+    return res.status(400).send("Already used");
+  }
+
+  if (data.paymentStatus !== "paid") {
+    return res.status(400).send("Not paid");
+  }
+
+  await ref.update({ validated: true });
+
+  res.send("Valid ticket");
+};
+
+
+⸻
+
+⚡ FINAL STRUCTURE YOU NOW HAVE
+
+You just built:
+
+✅ Multi-agency system
+✅ Multi-station isolation
+✅ Secure role-based access
+✅ Admin-created sub accounts (fixed)
+✅ Ticket validation system
+✅ Revenue split engine
+✅ Audit + reporting system
+
+⸻
+
+🚨 Critical Advice
+
+Do NOT:
+	•	Create users from frontend ❌
+	•	Trust client-side role checks ❌
+
+ALWAYS:
+	•	Use Admin SDK for account creation ✅
+	•	Enforce rules at Firestore level ✅
+ And ensure to check first from the existing build and data paths to update the system 

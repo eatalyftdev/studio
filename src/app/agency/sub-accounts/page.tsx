@@ -16,12 +16,12 @@ import { cn } from '@/lib/utils';
 import {
     ArrowLeft, Plus, Users, MapPin, Phone, Mail, Copy, CheckCircle2,
     Trash2, ShieldCheck, Clock, LayoutDashboard, Activity, QrCode,
-    Bus, Settings, UserCheck, Building2, Link2, AlertTriangle
+    Bus, Settings, UserCheck, Building2, Link2, AlertTriangle, Lock, Zap
 } from 'lucide-react';
 import Link from 'next/link';
 import AgencyNav from '@/components/agency/agency-nav';
 import { usePathname } from 'next/navigation';
-import { format } from 'date-fns';
+import { useAuth } from '@/firebase';
 
 type SubAccount = {
     id: string;
@@ -38,8 +38,11 @@ type AgencyProfile = {
     name: string;
 };
 
+type CreateMode = 'direct' | 'invite';
+
 export default function SubAccountsPage() {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const firestore = useFirestore();
     const router = useRouter();
     const pathname = usePathname();
@@ -49,12 +52,14 @@ export default function SubAccountsPage() {
     const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
     const [agency, setAgency] = useState<AgencyProfile | null>(null);
     const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [createMode, setCreateMode] = useState<CreateMode>('direct');
 
     const [form, setForm] = useState({
         managerName: '',
         email: '',
         phoneNumber: '',
         stationName: '',
+        password: '',
     });
 
     useEffect(() => {
@@ -98,7 +103,51 @@ export default function SubAccountsPage() {
 
     const isLoading = isUserLoading || isInvitesLoading || isAccountsLoading || resolvedAgencyId === null;
 
-    const handleCreate = async () => {
+    const resetForm = () => setForm({ managerName: '', email: '', phoneNumber: '', stationName: '', password: '' });
+
+    // Direct creation: uses Admin SDK on the server — account is immediately active
+    const handleDirectCreate = async () => {
+        if (!resolvedAgencyId) return;
+        if (!form.managerName || !form.email || !form.stationName || !form.password) {
+            toast({ variant: 'destructive', title: 'Missing Fields', description: 'Name, email, station and password are required.' });
+            return;
+        }
+        if (form.password.length < 8) {
+            toast({ variant: 'destructive', title: 'Weak Password', description: 'Password must be at least 8 characters.' });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const idToken = await auth?.currentUser?.getIdToken();
+            const res = await fetch('/api/agency/create-sub-manager', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${idToken}`,
+                },
+                body: JSON.stringify({
+                    email: form.email,
+                    password: form.password,
+                    name: form.managerName,
+                    agencyId: resolvedAgencyId,
+                    stationName: form.stationName,
+                    phoneNumber: form.phoneNumber,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || 'Server error');
+            toast({ title: 'Account Created', description: `${form.managerName} can now log in with their email and password.` });
+            resetForm();
+            setIsCreateOpen(false);
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Creation Failed', description: err.message });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    // Invite-link creation: creates invite doc, manager signs up via join link
+    const handleInviteCreate = async () => {
         if (!resolvedAgencyId || !firestore) return;
         if (!form.managerName || !form.email || !form.stationName) {
             toast({ variant: 'destructive', title: 'Missing Fields', description: 'Please fill in all required fields.' });
@@ -116,14 +165,19 @@ export default function SubAccountsPage() {
                 status: 'pending',
                 createdAt: serverTimestamp(),
             });
-            toast({ title: 'Invite Created', description: `Station manager invite sent for ${form.stationName}.` });
-            setForm({ managerName: '', email: '', phoneNumber: '', stationName: '' });
+            toast({ title: 'Invite Created', description: `Share the invite link with ${form.managerName}.` });
+            resetForm();
             setIsCreateOpen(false);
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Error', description: err.message });
         } finally {
             setIsSaving(false);
         }
+    };
+
+    const handleCreate = () => {
+        if (createMode === 'direct') return handleDirectCreate();
+        return handleInviteCreate();
     };
 
     const handleCopyLink = (inviteId: string) => {
@@ -294,38 +348,63 @@ export default function SubAccountsPage() {
 
                     <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 space-y-3">
                         <div className="flex items-center gap-3">
-                            <AlertTriangle size={16} className="text-amber-500" />
-                            <span className="text-[10px] font-black uppercase tracking-widest">How Invites Work</span>
+                            <ShieldCheck size={16} className="text-emerald-500" />
+                            <span className="text-[10px] font-black uppercase tracking-widest">Account Security</span>
                         </div>
                         <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-wide">
-                            1. Create an invite → copy the link → share with your station manager<br />
-                            2. They sign up using the link and their station is pre-configured<br />
-                            3. They can only see trips and bookings for their assigned station
+                            <span className="text-foreground">Direct Create</span> — account is instantly active. Manager logs in with the email &amp; password you set.<br />
+                            <span className="text-foreground">Invite Link</span> — manager receives a link and sets their own password when signing up.<br />
+                            All accounts are created server-side and scoped to their assigned station only.
                         </p>
                     </div>
                 </div>
             </main>
 
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <Dialog open={isCreateOpen} onOpenChange={(v) => { setIsCreateOpen(v); if (!v) resetForm(); }}>
                 <DialogContent className="rounded-[2.5rem] border-border/50 max-w-md mx-4 p-8">
-                    <DialogHeader className="mb-6">
+                    <DialogHeader className="mb-4">
                         <DialogTitle className="font-black text-xl uppercase tracking-tighter">New Station Manager</DialogTitle>
                         <DialogDescription className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                            An invite link will be generated for them to complete setup.
+                            Choose how to onboard this manager.
                         </DialogDescription>
                     </DialogHeader>
+
+                    {/* Mode toggle */}
+                    <div className="flex bg-secondary/50 rounded-2xl p-1 mb-5">
+                        {([
+                            { key: 'direct', label: 'Direct Create', icon: Zap },
+                            { key: 'invite', label: 'Invite Link', icon: Link2 },
+                        ] as { key: CreateMode; label: string; icon: any }[]).map(({ key, label, icon: Icon }) => (
+                            <button
+                                key={key}
+                                onClick={() => setCreateMode(key)}
+                                className={cn(
+                                    "flex-1 flex items-center justify-center gap-2 h-10 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all",
+                                    createMode === key
+                                        ? "bg-background shadow-sm text-foreground"
+                                        : "text-muted-foreground hover:text-foreground"
+                                )}
+                            >
+                                <Icon size={12} />
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
                     <div className="space-y-4">
                         {[
-                            { field: 'managerName', label: 'Full Name *', placeholder: 'e.g. Jean Dupont', icon: Users },
-                            { field: 'stationName', label: 'Station / Location *', placeholder: 'e.g. Commercial Ave, Douala', icon: MapPin },
-                            { field: 'email', label: 'Email Address *', placeholder: 'manager@email.com', icon: Mail },
-                            { field: 'phoneNumber', label: 'Phone Number', placeholder: '+237 6XX XXX XXX', icon: Phone },
-                        ].map(({ field, label, placeholder, icon: Icon }) => (
+                            { field: 'managerName', label: 'Full Name *', placeholder: 'e.g. Jean Dupont', icon: Users, type: 'text' },
+                            { field: 'stationName', label: 'Station / Location *', placeholder: 'e.g. Commercial Ave, Douala', icon: MapPin, type: 'text' },
+                            { field: 'email', label: 'Email Address *', placeholder: 'manager@email.com', icon: Mail, type: 'email' },
+                            { field: 'phoneNumber', label: 'Phone Number', placeholder: '+237 6XX XXX XXX', icon: Phone, type: 'tel' },
+                            ...(createMode === 'direct' ? [{ field: 'password', label: 'Temporary Password *', placeholder: 'Min 8 characters', icon: Lock, type: 'password' }] : []),
+                        ].map(({ field, label, placeholder, icon: Icon, type }) => (
                             <div key={field} className="space-y-2">
                                 <Label className="text-[9px] font-black uppercase tracking-widest">{label}</Label>
                                 <div className="relative">
                                     <Icon size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
                                     <Input
+                                        type={type}
                                         className="pl-10 h-12 rounded-2xl bg-secondary/30 border-border/50 font-bold text-sm"
                                         placeholder={placeholder}
                                         value={(form as any)[field]}
@@ -335,12 +414,30 @@ export default function SubAccountsPage() {
                             </div>
                         ))}
                     </div>
-                    <DialogFooter className="mt-6 gap-3">
+
+                    {createMode === 'direct' && (
+                        <p className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mt-3 flex items-center gap-2">
+                            <ShieldCheck size={12} />
+                            Account created securely on the server — no invite link needed.
+                        </p>
+                    )}
+                    {createMode === 'invite' && (
+                        <p className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest mt-3 flex items-center gap-2">
+                            <AlertTriangle size={12} />
+                            An invite link will be generated — copy it and share with the manager.
+                        </p>
+                    )}
+
+                    <DialogFooter className="mt-5 gap-3">
                         <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black uppercase tracking-widest text-[10px]" onClick={() => setIsCreateOpen(false)}>
                             Cancel
                         </Button>
-                        <Button className="flex-1 h-12 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20" onClick={handleCreate} disabled={isSaving}>
-                            {isSaving ? 'Creating…' : 'Create Invite'}
+                        <Button
+                            className="flex-1 h-12 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20"
+                            onClick={handleCreate}
+                            disabled={isSaving}
+                        >
+                            {isSaving ? 'Creating…' : createMode === 'direct' ? 'Create Account' : 'Generate Invite'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

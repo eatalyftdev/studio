@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc, updateDoc, serverTimestamp, addDoc, collection } from 'firebase/firestore';
+import { useUser, useFirestore, useAuth } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,6 +39,7 @@ export default function TicketScannerPage() {
     const router = useRouter();
     const firestore = useFirestore();
     const { user } = useUser();
+    const auth = useAuth();
     const { toast } = useToast();
 
     const [scannedTicket, setScannedTicket] = useState<ScannedTicket | null>(null);
@@ -151,23 +152,28 @@ export default function TicketScannerPage() {
     }, []);
 
     const handleCheckIn = async () => {
-        if (!scannedTicket || !firestore || !user) return;
+        if (!scannedTicket || !user || !auth?.currentUser) return;
         setIsCheckingIn(true);
         try {
-            await updateDoc(doc(firestore, 'bus', scannedTicket.id), {
-                checkedIn: true,
-                checkedInAt: serverTimestamp(),
-                checkedInBy: user.uid,
+            const idToken = await auth.currentUser.getIdToken();
+            const res = await fetch('/api/agency/validate-ticket', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${idToken}`,
+                },
+                body: JSON.stringify({ ticketId: scannedTicket.id }),
             });
-            await addDoc(collection(firestore, 'auditLogs'), {
-                type: 'ticket_scan',
-                ticketId: scannedTicket.id,
-                scannedBy: user.uid,
-                passengerName: scannedTicket.customerName,
-                seatNumber: scannedTicket.seatNumber,
-                tripId: scannedTicket.tripId || null,
-                timestamp: serverTimestamp(),
-            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                if (res.status === 400 && data.error === 'Already used') {
+                    setScanState('duplicate');
+                    toast({ variant: 'destructive', title: 'Already Used', description: 'This ticket has already been scanned.' });
+                } else {
+                    toast({ variant: 'destructive', title: 'Check-in Denied', description: data.error || 'Validation failed.' });
+                }
+                return;
+            }
             setScannedTicket(prev => prev ? { ...prev, checkedIn: true } : null);
             toast({ title: 'Passenger Boarded', description: `${scannedTicket.customerName} — Seat ${scannedTicket.seatNumber}` });
         } catch (err: any) {
