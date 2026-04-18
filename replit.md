@@ -12,23 +12,39 @@ A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Ne
 ### Agency Portal Routes (`/agency/*`)
 | Route | Access | Description |
 |---|---|---|
-| `/agency/dashboard` | both roles | Overview: trips, fleet stats, revenue |
-| `/agency/sub-accounts` | agency_manager | Create/manage station sub-managers via invite links |
-| `/agency/trips` | both roles | Trip list (sub-agents see parent agency's trips) |
-| `/agency/trips/new` | both roles | Schedule new bus mission |
-| `/agency/scan` | both roles | Ticket scanner with real jsQR decoding + check-in |
-| `/agency/fleet` | both roles | Fleet/vehicle registry |
-| `/agency/wallet` | both roles | Financial ledger |
-| `/agency/profile` | both roles | Profile & settings |
-| `/agency/hubs` | both roles | Office hub management |
-| `/agency/intelligence` | both roles | Document upload |
+| `/agency/dashboard` | agency_manager | Overview: trips, fleet stats, revenue |
+| `/agency/sub-accounts` | agency_manager | Create/manage station sub-managers (direct or invite) |
+| `/agency/trips` | agency_manager | Trip list + schedule new missions |
+| `/agency/trips/new` | agency_manager | Schedule new bus mission |
+| `/agency/scan` | agency_manager | Ticket scanner with real jsQR decoding + check-in |
+| `/agency/fleet` | agency_manager | Fleet/vehicle registry |
+| `/agency/wallet` | agency_manager | Financial ledger |
+| `/agency/profile` | agency_manager | Profile & settings |
+| `/agency/hubs` | agency_manager | Office hub management |
+| `/agency/intelligence` | agency_manager | Document upload |
+
+### Station Manager Portal Routes (`/station/*`) — dedicated sub_agent app
+| Route | Access | Description |
+|---|---|---|
+| `/signup/station/login` | public | Dedicated login page for station managers |
+| `/station/dashboard` | sub_agent | Station overview: agency banner, stats, recent trips |
+| `/station/trips` | sub_agent | All trips for the managed agency |
+| `/station/scan` | sub_agent | Ticket scanner (reuses `/api/agency/validate-ticket`) |
+| `/station/bookings` | sub_agent | All bus bookings with search + filter |
+| `/station/profile` | sub_agent | Personal profile editor |
+
+**Login routing logic** (in `/signup/agency/login`):
+- Checks `users/{uid}.role` first
+- `sub_agent` → redirects to `/station/dashboard`
+- `agency_manager` → redirects to `/agency/dashboard`
+- Fallback: checks `agencies/{uid}` doc (owner uid == agencyId)
 
 ### Sub-Manager Invite System
-- Agency manager creates invite at `/agency/sub-accounts` → stored in `agencyInvites/{id}`
-- Invite fields: `agencyId`, `agencyName`, `stationName`, `email`, `phoneNumber`, `status: pending`
-- Copyable link: `/signup/agency/join?invite={inviteId}`
-- Sub-manager completes signup → `users/{uid}` gets `role: sub_agent`, `managedAgencyId`, `stationName`
-- Invite status updates to `accepted`
+- Agency manager creates account at `/agency/sub-accounts` via:
+  - **Direct**: API creates Firebase Auth + `users/{uid}` doc with `role: sub_agent`, `managedAgencyId`, `stationName`
+  - **Invite link**: stored in `agencyInvites/{id}`, joinable via `/signup/agency/join?invite={id}`
+- Both paths write `users/{uid}` with `role: 'sub_agent'`, `managedAgencyId`, `stationName`
+- Login at `/signup/station/login` or `/signup/agency/login` (both work)
 
 ### Ticket Validation
 - Real QR code scanning via `jsqr@1.4.0` (dynamic import to avoid SSR issues)

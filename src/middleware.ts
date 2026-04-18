@@ -13,6 +13,7 @@ const PROTECTED_PREFIXES = [
   '/vendor',
   '/dispatch',
   '/agency',
+  '/station',
   '/hotel',
   '/handyman',
   '/nanny',
