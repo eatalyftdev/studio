@@ -1,275 +1,159 @@
 {
   "indexes": [
-    {
-      "collectionGroup": "promo_codes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "creatorId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "transactions",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "influencerId", "order": "ASCENDING" },
-        { "fieldPath": "transactionDate", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "partners",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "isActive", "order": "ASCENDING" },
-        { "fieldPath": "order", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "testimonials",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "isActive", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "travel_deals",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "isActive", "order": "ASCENDING" },
-        { "fieldPath": "order", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "promo_codes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "code", "order": "ASCENDING" },
-        { "fieldPath": "isActive", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "promo_codes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "isActive", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "rides",
-      "queryScope": "COLLECTION_GROUP",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "rides",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "driverId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "rides",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "parcels",
-      "queryScope": "COLLECTION_GROUP",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "parcels",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "agentId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "parcels",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "agentId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "food_orders",
-      "queryScope": "COLLECTION_GROUP",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "orderDate", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "food_orders",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "vendorId", "order": "ASCENDING" },
-        { "fieldPath": "orderDate", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "food_orders",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "agentId", "order": "ASCENDING" },
-        { "fieldPath": "orderDate", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "food_orders",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "agentId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "orderDate", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "driver_requests",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "driverId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "driver_requests",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "rideId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "reviews",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "targetId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "reviews",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "trips",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "departureAt", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "trips",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "agencyId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "departureAt", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "handyman_jobs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "handymanId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "scheduledAt", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "handyman_jobs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "handymanId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "handyman_jobs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "nanny_jobs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "nannyId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "scheduledAt", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "nanny_jobs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "nannyId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "nanny_jobs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "bus",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "support_tickets",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "transactions",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "transactionDate", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "notifications",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    }
+
+    // ── promo_codes ──────────────────────────────────────────────────────────
+    { "collectionGroup": "promo_codes", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "creatorId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "promo_codes", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "code", "order": "ASCENDING" }, { "fieldPath": "isActive", "order": "ASCENDING" } ] },
+    { "collectionGroup": "promo_codes", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "isActive", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+
+    // ── transactions ─────────────────────────────────────────────────────────
+    { "collectionGroup": "transactions", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "influencerId", "order": "ASCENDING" }, { "fieldPath": "transactionDate", "order": "DESCENDING" } ] },
+    { "collectionGroup": "transactions", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "transactionDate", "order": "DESCENDING" } ] },
+
+    // ── partners ─────────────────────────────────────────────────────────────
+    { "collectionGroup": "partners", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "isActive", "order": "ASCENDING" }, { "fieldPath": "order", "order": "ASCENDING" } ] },
+
+    // ── testimonials ─────────────────────────────────────────────────────────
+    { "collectionGroup": "testimonials", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "isActive", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+
+    // ── travel_deals ─────────────────────────────────────────────────────────
+    { "collectionGroup": "travel_deals", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "isActive", "order": "ASCENDING" }, { "fieldPath": "order", "order": "ASCENDING" } ] },
+
+    // ── rides ────────────────────────────────────────────────────────────────
+    { "collectionGroup": "rides", "queryScope": "COLLECTION_GROUP",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "rides", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "driverId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "rides", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    // Driver completed rides (profile stats): driverId + status
+    { "collectionGroup": "rides", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "driverId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" } ] },
+
+    // ── parcels ──────────────────────────────────────────────────────────────
+    { "collectionGroup": "parcels", "queryScope": "COLLECTION_GROUP",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "parcels", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agentId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    // Agent delivered parcels (payout count): agentId + status + createdAt
+    { "collectionGroup": "parcels", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agentId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    // Agent delivered parcels (simple count): agentId + status
+    { "collectionGroup": "parcels", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agentId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" } ] },
+    // User profile delivered count: userId + status
+    { "collectionGroup": "parcels", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" } ] },
+
+    // ── food_orders ──────────────────────────────────────────────────────────
+    { "collectionGroup": "food_orders", "queryScope": "COLLECTION_GROUP",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "orderDate", "order": "DESCENDING" } ] },
+    { "collectionGroup": "food_orders", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "vendorId", "order": "ASCENDING" }, { "fieldPath": "orderDate", "order": "DESCENDING" } ] },
+    { "collectionGroup": "food_orders", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agentId", "order": "ASCENDING" }, { "fieldPath": "orderDate", "order": "DESCENDING" } ] },
+    // Agent delivered + sorted: agentId + status + orderDate
+    { "collectionGroup": "food_orders", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agentId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "orderDate", "order": "DESCENDING" } ] },
+    // Agent delivered (simple count): agentId + status
+    { "collectionGroup": "food_orders", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agentId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" } ] },
+    // User delivered (profile stats): userId + status
+    { "collectionGroup": "food_orders", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" } ] },
+
+    // ── driver_requests ──────────────────────────────────────────────────────
+    { "collectionGroup": "driver_requests", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "driverId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "driver_requests", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "rideId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" } ] },
+
+    // ── reviews ──────────────────────────────────────────────────────────────
+    { "collectionGroup": "reviews", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "targetId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "reviews", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+
+    // ── trips ────────────────────────────────────────────────────────────────
+    { "collectionGroup": "trips", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "departureAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "trips", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agencyId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "departureAt", "order": "ASCENDING" } ] },
+    // Station/agency trips by date only: agencyId + departureAt
+    { "collectionGroup": "trips", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agencyId", "order": "ASCENDING" }, { "fieldPath": "departureAt", "order": "DESCENDING" } ] },
+
+    // ── handyman_jobs ────────────────────────────────────────────────────────
+    { "collectionGroup": "handyman_jobs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "handymanId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "scheduledAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "handyman_jobs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "handymanId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "handyman_jobs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    // Handyman history sorted by scheduledAt: handymanId + scheduledAt
+    { "collectionGroup": "handyman_jobs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "handymanId", "order": "ASCENDING" }, { "fieldPath": "scheduledAt", "order": "DESCENDING" } ] },
+
+    // ── nanny_jobs ───────────────────────────────────────────────────────────
+    { "collectionGroup": "nanny_jobs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "nannyId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "scheduledAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "nanny_jobs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "nannyId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "nanny_jobs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    // Nanny history sorted by scheduledAt: nannyId + scheduledAt
+    { "collectionGroup": "nanny_jobs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "nannyId", "order": "ASCENDING" }, { "fieldPath": "scheduledAt", "order": "DESCENDING" } ] },
+
+    // ── bus ──────────────────────────────────────────────────────────────────
+    { "collectionGroup": "bus", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    // Agency seat map: tripId + status (⚠ known error from Firebase Console)
+    { "collectionGroup": "bus", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "tripId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "__name__", "order": "ASCENDING" } ] },
+    // Station bookings list: agencyId + createdAt
+    { "collectionGroup": "bus", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "agencyId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    // User profile bus stat count: userId + status
+    { "collectionGroup": "bus", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" } ] },
+
+    // ── support_tickets ──────────────────────────────────────────────────────
+    { "collectionGroup": "support_tickets", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+
+    // ── notifications ────────────────────────────────────────────────────────
+    { "collectionGroup": "notifications", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+
+    // ── hotel_bookings ───────────────────────────────────────────────────────
+    // User hotel history: userId + createdAt
+    { "collectionGroup": "hotel_bookings", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+
+    // ── payout_requests ──────────────────────────────────────────────────────
+    // Agent / vendor payouts: userId + requestedAt
+    { "collectionGroup": "payout_requests", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "requestedAt", "order": "DESCENDING" } ] },
+
+    // ── rooms ────────────────────────────────────────────────────────────────
+    // Hotel rooms list and booking view: hotelId + updatedAt
+    { "collectionGroup": "rooms", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "hotelId", "order": "ASCENDING" }, { "fieldPath": "updatedAt", "order": "DESCENDING" } ] },
+
+    // ── server_logs ──────────────────────────────────────────────────────────
+    // Admin log filter by status: status + timestamp
+    { "collectionGroup": "server_logs", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "timestamp", "order": "DESCENDING" } ] }
+
   ],
   "fieldOverrides": []
 }
