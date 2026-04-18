@@ -3,7 +3,7 @@
 import React, { ReactNode, useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useUser, useFirestore } from '@/firebase';
-import { usePathname, useRouter, notFound } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 
 export default function StationLayout({ children }: { children: ReactNode }) {
