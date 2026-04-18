@@ -21,8 +21,21 @@ type ScannedTicket = {
     id: string; customerName: string; from: string; to: string;
     seatNumber: string; busId?: string; busClass?: string; status: string;
     checkedIn?: boolean; checkedInAt?: any; departureDate?: any;
-    tripId?: string; agencyId?: string; paymentStatus?: string;
+    tripId?: string; agencyId?: string; stationId?: string; paymentStatus?: string;
 };
+
+/** Parse a QR code string — supports v2 JSON payload or legacy raw ticketId. */
+function parseQrData(raw: string): { ticketId: string; qrPayload: string } {
+    const trimmed = raw.trim();
+    try {
+        const parsed = JSON.parse(trimmed);
+        const bookingId = parsed.bookingId || parsed.id || '';
+        if (bookingId) {
+            return { ticketId: bookingId, qrPayload: trimmed };
+        }
+    } catch { /* not JSON */ }
+    return { ticketId: trimmed, qrPayload: trimmed };
+}
 
 export default function StationScanPage() {
     const router = useRouter();
@@ -32,11 +45,13 @@ export default function StationScanPage() {
     const { toast } = useToast();
 
     const [scannedTicket, setScannedTicket] = useState<ScannedTicket | null>(null);
-    const [scanState, setScanState] = useState<'idle' | 'scanning' | 'found' | 'error' | 'duplicate' | 'invalid'>('idle');
+    const [scanState, setScanState] = useState<'idle' | 'scanning' | 'found' | 'error' | 'duplicate' | 'invalid' | 'wrong_station'>('idle');
     const [isLoading, setIsLoading] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [manualId, setManualId] = useState('');
     const [isCheckingIn, setIsCheckingIn] = useState(false);
+    const [scannerStationId, setScannerStationId] = useState<string | null>(null);
+    const [scannerStationName, setScannerStationName] = useState<string>('');
 
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -44,17 +59,35 @@ export default function StationScanPage() {
     const rafRef = useRef<number | null>(null);
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
 
+    // Load scanner's station info from their profile
+    useEffect(() => {
+        if (!user || !firestore) return;
+        (async () => {
+            try {
+                const snap = await getDoc(doc(firestore, 'users', user.uid));
+                if (snap.exists()) {
+                    const d = snap.data();
+                    setScannerStationId(d.stationId || d.managedStationId || null);
+                    setScannerStationName(d.stationName || '');
+                }
+            } catch { /* non-fatal */ }
+        })();
+    }, [user, firestore]);
+
     const stopCamera = useCallback(() => {
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
         if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
         streamRef.current = null;
     }, []);
 
-    const verifyTicket = useCallback(async (ticketId: string) => {
+    const verifyTicket = useCallback(async (rawInput: string) => {
         if (!firestore || isLoading) return;
         stopCamera();
         setIsLoading(true);
         setErrorMsg(null);
+
+        const { ticketId, qrPayload } = parseQrData(rawInput);
+
         try {
             const snap = await getDoc(doc(firestore, 'bus', ticketId));
             if (!snap.exists()) {
@@ -63,6 +96,15 @@ export default function StationScanPage() {
                 return;
             }
             const data = { id: snap.id, ...snap.data() } as ScannedTicket;
+
+            // Client-side station check (fast feedback, also enforced server-side)
+            if (data.stationId && scannerStationId && data.stationId !== scannerStationId) {
+                setScannedTicket(data);
+                setScanState('wrong_station');
+                setErrorMsg(`This ticket is for a different station (${data.stationId}). Entry denied.`);
+                return;
+            }
+
             if (data.checkedIn) { setScannedTicket(data); setScanState('duplicate'); return; }
             if (data.status === 'cancelled' || data.status === 'refunded') {
                 setScannedTicket(data); setScanState('error');
@@ -74,7 +116,7 @@ export default function StationScanPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [firestore, isLoading, stopCamera]);
+    }, [firestore, isLoading, stopCamera, scannerStationId]);
 
     const scanFrame = useCallback(async () => {
         if (!videoRef.current || !canvasRef.current) return;
@@ -91,7 +133,7 @@ export default function StationScanPage() {
         try {
             const jsQR = (await import('jsqr')).default;
             const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
-            if (code?.data) { await verifyTicket(code.data.trim()); return; }
+            if (code?.data) { await verifyTicket(code.data); return; }
         } catch {}
         rafRef.current = requestAnimationFrame(scanFrame);
     }, [verifyTicket]);
@@ -116,6 +158,7 @@ export default function StationScanPage() {
             const res = await fetch('/api/agency/validate-ticket', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+                // Send full structured QR payload for server-side station validation
                 body: JSON.stringify({ ticketId: scannedTicket.id }),
             });
             const data = await res.json();
@@ -123,12 +166,16 @@ export default function StationScanPage() {
                 if (res.status === 400 && data.error === 'Already used') {
                     setScanState('duplicate');
                     toast({ variant: 'destructive', title: 'Already Used', description: 'This ticket was already scanned.' });
+                } else if (res.status === 403) {
+                    setScanState('wrong_station');
+                    toast({ variant: 'destructive', title: 'Wrong Station', description: data.error || 'This ticket is not for this station.' });
                 } else {
                     toast({ variant: 'destructive', title: 'Denied', description: data.error || 'Validation failed.' });
                 }
                 return;
             }
             setScannedTicket(prev => prev ? { ...prev, checkedIn: true } : null);
+            setScanState('found');
             toast({ title: 'Passenger Boarded', description: `${scannedTicket.customerName} — Seat ${scannedTicket.seatNumber}` });
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Check-in Failed', description: err.message });
@@ -142,16 +189,24 @@ export default function StationScanPage() {
         setErrorMsg(null); setManualId(''); startCamera();
     };
 
+    const isSuccess = scanState === 'found' && scannedTicket?.checkedIn;
+
     return (
         <div className="min-h-screen bg-background text-foreground font-display flex flex-col">
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center gap-4">
                 <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
                 </Button>
-                <div>
+                <div className="flex-1 min-w-0">
                     <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Validation Terminal</span>
                     <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Ticket Scanner</h1>
                 </div>
+                {scannerStationName && (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20">
+                        <MapPin size={10} className="text-primary" />
+                        <span className="text-[9px] font-black text-primary uppercase tracking-widest truncate max-w-[100px]">{scannerStationName}</span>
+                    </div>
+                )}
             </header>
 
             <div className="flex-1 relative pb-32">
@@ -203,26 +258,36 @@ export default function StationScanPage() {
                     </div>
                 )}
 
-                {(scanState === 'found' || scanState === 'duplicate' || scanState === 'error' || scanState === 'invalid') && (
+                {(scanState !== 'scanning' && scanState !== 'idle') && (
                     <div className="p-6 max-w-lg mx-auto space-y-4">
                         <div className={cn("rounded-[2rem] border p-6",
+                            isSuccess ? "border-emerald-500/30 bg-emerald-500/5" :
                             scanState === 'found' ? "border-blue-500/30 bg-blue-500/5" :
                             scanState === 'duplicate' ? "border-amber-500/30 bg-amber-500/5" :
+                            scanState === 'wrong_station' ? "border-orange-500/30 bg-orange-500/5" :
                             "border-red-500/30 bg-red-500/5"
                         )}>
                             <div className="flex items-center gap-4 mb-5">
                                 <div className={cn("size-14 rounded-2xl flex items-center justify-center",
+                                    isSuccess ? "bg-emerald-500/20" :
                                     scanState === 'found' ? "bg-blue-500/20" :
-                                    scanState === 'duplicate' ? "bg-amber-500/20" : "bg-red-500/20"
+                                    scanState === 'duplicate' ? "bg-amber-500/20" :
+                                    scanState === 'wrong_station' ? "bg-orange-500/20" :
+                                    "bg-red-500/20"
                                 )}>
-                                    {scanState === 'found' ? <Ticket size={24} className="text-blue-500" /> :
+                                    {isSuccess ? <CheckCircle2 size={24} className="text-emerald-500" /> :
+                                     scanState === 'found' ? <Ticket size={24} className="text-blue-500" /> :
                                      scanState === 'duplicate' ? <UserCheck size={24} className="text-amber-500" /> :
+                                     scanState === 'wrong_station' ? <AlertTriangle size={24} className="text-orange-500" /> :
                                      <XCircle size={24} className="text-red-500" />}
                                 </div>
                                 <div>
                                     <p className="font-black text-lg uppercase tracking-tighter">
-                                        {scanState === 'found' ? 'Valid Ticket' :
-                                         scanState === 'duplicate' ? 'Already Scanned' : 'Invalid'}
+                                        {isSuccess ? 'Boarded!' :
+                                         scanState === 'found' ? 'Valid Ticket' :
+                                         scanState === 'duplicate' ? 'Already Scanned' :
+                                         scanState === 'wrong_station' ? 'Wrong Station' :
+                                         'Invalid'}
                                     </p>
                                     {errorMsg && <p className="text-[10px] font-bold text-muted-foreground mt-0.5">{errorMsg}</p>}
                                 </div>

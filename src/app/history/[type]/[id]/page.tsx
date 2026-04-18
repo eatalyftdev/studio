@@ -93,12 +93,17 @@ export default function MissionDetailPage() {
                     if (dest) { router.replace(dest); return; }
                 }
 
-                // ── Bus: enrich with agency data ───────────────────────────────
+                // ── Bus: enrich with agency + station data ─────────────────────
                 if (type === 'bus' && data.tripId) {
                     const tripSnap = await getDoc(doc(firestore, 'trips', data.tripId));
                     if (tripSnap.exists()) {
                         const trip = tripSnap.data();
+                        // Carry station snapshot from trip → booking display
+                        data.stationId       = data.stationId       || trip.stationId       || '';
+                        data.stationName     = data.stationName     || trip.stationName     || '';
+                        data.stationLocation = data.stationLocation || trip.stationLocation || '';
                         if (trip.agencyId) {
+                            data.agencyId = trip.agencyId;
                             const agSnap = await getDoc(doc(firestore, 'agencies', trip.agencyId));
                             if (agSnap.exists()) {
                                 data.agencyLogo = agSnap.data().logoUrl;
@@ -179,18 +184,24 @@ export default function MissionDetailPage() {
 
                 setInvoiceData({
                     ...data,
-                    id:     data.id || id,
-                    date:   safeDate(data.createdAt || data.orderDate || data.transactionDate || data.scheduledAt || data.departureDate || data.completedAt),
-                    status: data.status || 'Verified',
-                    type:   normalizedType,
+                    id:              data.id || id,
+                    date:            safeDate(data.createdAt || data.orderDate || data.transactionDate || data.scheduledAt || data.departureDate || data.completedAt),
+                    status:          data.status || 'Verified',
+                    type:            normalizedType,
                     customer: {
                         name:    customerName,
                         email:   data.userEmail || user?.email || '',
                         phone:   data.userPhone || '',
                         address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || data.address || 'Ecosystem Corridor',
                     },
-                    provider: { name: providerName, details: providerDetail },
-                    logoUrl:  data.agencyLogo || null,
+                    provider:        { name: providerName, details: providerDetail },
+                    logoUrl:         data.agencyLogo || null,
+                    agencyId:        data.agencyId || '',
+                    stationId:       data.stationId || '',
+                    stationName:     data.stationName || '',
+                    stationLocation: data.stationLocation || '',
+                    tripId:          data.tripId || '',
+                    paymentStatus:   data.paymentStatus || '',
                     items,
                     subtotal: netAmount,
                     tax,

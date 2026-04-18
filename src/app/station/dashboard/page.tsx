@@ -10,7 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import {
     Bus, QrCode, Activity, MapPin, Users, Ticket,
     ChevronRight, ShieldCheck, Clock, CheckCircle2,
-    LayoutDashboard, BookOpen, Settings, LogOut, Zap
+    LayoutDashboard, BookOpen, Settings, LogOut, Zap,
+    PlayCircle, Navigation, AlertTriangle, XCircle
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -23,6 +24,7 @@ type UserProfile = {
     name: string;
     email: string;
     stationName: string;
+    stationId?: string;
     managedAgencyId: string;
 };
 
@@ -31,8 +33,18 @@ type BusTrip = {
     id: string; origin: string; destination: string;
     price: number; occupancy: number; totalSeats: number;
     status: string; departureAt: any; busNumber?: string;
+    stationId?: string; stationName?: string;
 };
 type BusTicket = { id: string; status: string; checkedIn?: boolean; amount?: number; price?: number; };
+
+type TripStatus = 'boarding' | 'in_progress' | 'delayed' | 'cancelled';
+
+const STATUS_ACTIONS: { status: TripStatus; label: string; desc: string; icon: React.ElementType; color: string; bg: string; border: string }[] = [
+    { status: 'boarding',    label: 'Start Boarding', desc: 'Open gate for passengers', icon: PlayCircle,     color: 'text-emerald-600', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30' },
+    { status: 'in_progress', label: 'Start Trip',     desc: 'Mark trip as departed',   icon: Navigation,     color: 'text-blue-600',    bg: 'bg-blue-500/10',    border: 'border-blue-500/30'    },
+    { status: 'delayed',     label: 'Delay Trip',     desc: 'Notify passengers of delay', icon: AlertTriangle, color: 'text-amber-600',  bg: 'bg-amber-500/10',   border: 'border-amber-500/30'   },
+    { status: 'cancelled',   label: 'Cancel Trip',    desc: 'Cancel and notify all',   icon: XCircle,        color: 'text-red-600',     bg: 'bg-red-500/10',      border: 'border-red-500/30'      },
+];
 
 export default function StationDashboardPage() {
     const { user, isUserLoading } = useUser();
@@ -45,6 +57,8 @@ export default function StationDashboardPage() {
     const [agency, setAgency] = useState<AgencyProfile | null>(null);
     const [agencyId, setAgencyId] = useState<string | null>(null);
     const [isProfileLoading, setIsProfileLoading] = useState(true);
+    const [actionTripId, setActionTripId] = useState<string | null>(null);
+    const [actionLoading, setActionLoading] = useState<TripStatus | null>(null);
 
     useEffect(() => {
         if (!user || !firestore) return;
@@ -63,7 +77,7 @@ export default function StationDashboardPage() {
 
     const tripsQuery = useMemoFirebase(() => {
         if (!agencyId || !firestore) return null;
-        return query(collection(firestore, 'trips'), where('agencyId', '==', agencyId), orderBy('departureAt', 'desc'), limit(5));
+        return query(collection(firestore, 'trips'), where('agencyId', '==', agencyId), orderBy('departureAt', 'desc'), limit(10));
     }, [agencyId, firestore]);
 
     const ticketsQuery = useMemoFirebase(() => {
@@ -83,9 +97,44 @@ export default function StationDashboardPage() {
 
     const recentTrips = useMemo(() => trips?.filter(t => t.id !== '_init') ?? [], [trips]);
 
+    // Actionable trips = scheduled or boarding (not yet done)
+    const actionableTrips = useMemo(() => recentTrips.filter(t =>
+        ['scheduled', 'boarding'].includes(t.status)
+    ).slice(0, 5), [recentTrips]);
+
     const handleLogout = async () => {
         try { await performLogout(auth, '/signup/agency/login'); }
         catch { toast({ variant: 'destructive', title: 'Logout failed' }); }
+    };
+
+    const handleTripAction = async (tripId: string, status: TripStatus) => {
+        if (!auth?.currentUser) return;
+        setActionLoading(status);
+        try {
+            const idToken = await auth.currentUser.getIdToken();
+            const res = await fetch('/api/trips/update-status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+                body: JSON.stringify({ tripId, status, stationId: profile?.stationId }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                toast({ variant: 'destructive', title: 'Action Failed', description: data.error });
+                return;
+            }
+            const labels: Record<TripStatus, string> = {
+                boarding: 'Boarding started — passengers notified.',
+                in_progress: 'Trip marked as departed.',
+                delayed: 'Delay announced to all passengers.',
+                cancelled: 'Trip cancelled — passengers notified.',
+            };
+            toast({ title: 'Done', description: labels[status] });
+            setActionTripId(null);
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Error', description: err.message });
+        } finally {
+            setActionLoading(null);
+        }
     };
 
     if (isUserLoading || isProfileLoading || isTripsLoading) return <LoadingSpinner />;
@@ -195,6 +244,80 @@ export default function StationDashboardPage() {
                         </Link>
                     </div>
 
+                    {/* ── TRIP ACTION PANEL ── */}
+                    {actionableTrips.length > 0 && (
+                        <section>
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Trip Control Panel</h2>
+                                <Badge variant="outline" className="border-primary/20 text-primary text-[8px] font-black uppercase tracking-widest">
+                                    Live Controls
+                                </Badge>
+                            </div>
+                            <div className="space-y-3">
+                                {actionableTrips.map(trip => (
+                                    <div key={trip.id} className="bg-card border border-border/50 rounded-[2rem] p-5 space-y-4">
+                                        {/* Trip header */}
+                                        <div className="flex items-center gap-4">
+                                            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
+                                                <Bus size={20} className="text-primary" />
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-black text-sm uppercase tracking-tighter truncate">{trip.origin} → {trip.destination}</p>
+                                                <div className="flex items-center gap-3 mt-1">
+                                                    <div className="flex items-center gap-1">
+                                                        <Clock size={10} className="text-muted-foreground" />
+                                                        <p className="text-[9px] font-bold text-muted-foreground">
+                                                            {trip.departureAt?.toDate ? format(trip.departureAt.toDate(), 'MMM d, HH:mm') : '—'}
+                                                        </p>
+                                                    </div>
+                                                    <div className="flex items-center gap-1">
+                                                        <Users size={10} className="text-muted-foreground" />
+                                                        <p className="text-[9px] font-bold text-muted-foreground">{trip.occupancy}/{trip.totalSeats}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <Badge className={cn("font-black text-[8px] uppercase h-5 shrink-0",
+                                                trip.status === 'boarding' ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30" :
+                                                "bg-blue-500/10 text-blue-600 border-blue-500/30"
+                                            )}>{trip.status}</Badge>
+                                        </div>
+
+                                        {/* Action buttons */}
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {STATUS_ACTIONS.map(action => {
+                                                const Icon = action.icon;
+                                                const isActive = actionLoading === action.status && actionTripId === trip.id;
+                                                return (
+                                                    <button
+                                                        key={action.status}
+                                                        onClick={() => {
+                                                            setActionTripId(trip.id);
+                                                            handleTripAction(trip.id, action.status);
+                                                        }}
+                                                        disabled={!!actionLoading}
+                                                        className={cn(
+                                                            "flex items-center gap-2.5 p-3 rounded-2xl border transition-all text-left",
+                                                            action.bg, action.border, action.color,
+                                                            "hover:brightness-95 active:scale-95 disabled:opacity-40"
+                                                        )}
+                                                    >
+                                                        <Icon size={16} className="shrink-0" />
+                                                        <div className="min-w-0">
+                                                            <p className="text-[9px] font-black uppercase tracking-widest leading-none truncate">
+                                                                {isActive ? 'Updating…' : action.label}
+                                                            </p>
+                                                            <p className="text-[8px] font-bold opacity-60 uppercase tracking-widest mt-0.5 truncate">{action.desc}</p>
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+                    )}
+
                     {/* Recent trips */}
                     {recentTrips.length > 0 && (
                         <section>
@@ -227,7 +350,9 @@ export default function StationDashboardPage() {
                                         </div>
                                         <Badge className={cn("font-black text-[8px] uppercase h-5 shrink-0",
                                             trip.status === 'completed' ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
+                                            trip.status === 'boarding'  ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30" :
                                             trip.status === 'scheduled' ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
+                                            trip.status === 'cancelled' ? "bg-red-500/10 text-red-500 border-red-500/20" :
                                             "bg-amber-500/10 text-amber-500 border-amber-500/20"
                                         )}>{trip.status}</Badge>
                                     </div>
