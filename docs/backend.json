@@ -16,7 +16,7 @@
         "fcmToken": { "type": "string" }
       },
       "required": ["id", "firstName", "lastName", "email"]
-    },
+    }, 
     "Room": {
       "title": "Room",
       "description": "A hospitality asset node within a hotel.",
