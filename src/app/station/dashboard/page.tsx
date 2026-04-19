@@ -37,13 +37,14 @@ type BusTrip = {
 };
 type BusTicket = { id: string; status: string; checkedIn?: boolean; amount?: number; price?: number; };
 
-type TripStatus = 'boarding' | 'in_progress' | 'delayed' | 'cancelled';
+type TripStatus = 'boarding' | 'in_progress' | 'completed' | 'delayed' | 'cancelled';
 
-const STATUS_ACTIONS: { status: TripStatus; label: string; desc: string; icon: React.ElementType; color: string; bg: string; border: string }[] = [
-    { status: 'boarding',    label: 'Start Boarding', desc: 'Open gate for passengers', icon: PlayCircle,     color: 'text-emerald-600', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30' },
-    { status: 'in_progress', label: 'Start Trip',     desc: 'Mark trip as departed',   icon: Navigation,     color: 'text-blue-600',    bg: 'bg-blue-500/10',    border: 'border-blue-500/30'    },
-    { status: 'delayed',     label: 'Delay Trip',     desc: 'Notify passengers of delay', icon: AlertTriangle, color: 'text-amber-600',  bg: 'bg-amber-500/10',   border: 'border-amber-500/30'   },
-    { status: 'cancelled',   label: 'Cancel Trip',    desc: 'Cancel and notify all',   icon: XCircle,        color: 'text-red-600',     bg: 'bg-red-500/10',      border: 'border-red-500/30'      },
+const STATUS_ACTIONS: { status: TripStatus; label: string; desc: string; icon: React.ElementType; color: string; bg: string; border: string; onlyFor?: string[] }[] = [
+    { status: 'boarding',    label: 'Start Boarding', desc: 'Open gate for passengers',      icon: PlayCircle,     color: 'text-emerald-600', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30', onlyFor: ['scheduled'] },
+    { status: 'in_progress', label: 'Start Trip',     desc: 'Mark trip as departed',         icon: Navigation,     color: 'text-blue-600',    bg: 'bg-blue-500/10',    border: 'border-blue-500/30',    onlyFor: ['boarding'] },
+    { status: 'completed',   label: 'Complete Trip',  desc: 'Mark trip as arrived',          icon: CheckCircle2,   color: 'text-teal-600',    bg: 'bg-teal-500/10',    border: 'border-teal-500/30',    onlyFor: ['in_progress'] },
+    { status: 'delayed',     label: 'Delay Trip',     desc: 'Notify passengers of delay',    icon: AlertTriangle,  color: 'text-amber-600',   bg: 'bg-amber-500/10',   border: 'border-amber-500/30',   onlyFor: ['scheduled', 'boarding'] },
+    { status: 'cancelled',   label: 'Cancel Trip',    desc: 'Cancel and notify all',         icon: XCircle,        color: 'text-red-600',     bg: 'bg-red-500/10',      border: 'border-red-500/30'      },
 ];
 
 export default function StationDashboardPage() {
@@ -97,9 +98,9 @@ export default function StationDashboardPage() {
 
     const recentTrips = useMemo(() => trips?.filter(t => t.id !== '_init') ?? [], [trips]);
 
-    // Actionable trips = scheduled or boarding (not yet done)
+    // Actionable trips = scheduled, boarding, or in_progress (not yet done)
     const actionableTrips = useMemo(() => recentTrips.filter(t =>
-        ['scheduled', 'boarding'].includes(t.status)
+        ['scheduled', 'boarding', 'in_progress'].includes(t.status)
     ).slice(0, 5), [recentTrips]);
 
     const handleLogout = async () => {
@@ -125,6 +126,7 @@ export default function StationDashboardPage() {
             const labels: Record<TripStatus, string> = {
                 boarding: 'Boarding started — passengers notified.',
                 in_progress: 'Trip marked as departed.',
+                completed: 'Trip completed — passengers emailed.',
                 delayed: 'Delay announced to all passengers.',
                 cancelled: 'Trip cancelled — passengers notified.',
             };
@@ -282,9 +284,11 @@ export default function StationDashboardPage() {
                                             )}>{trip.status}</Badge>
                                         </div>
 
-                                        {/* Action buttons */}
+                                        {/* Action buttons — filtered by current trip status */}
                                         <div className="grid grid-cols-2 gap-2">
-                                            {STATUS_ACTIONS.map(action => {
+                                            {STATUS_ACTIONS
+                                              .filter(a => !a.onlyFor || a.onlyFor.includes(trip.status))
+                                              .map(action => {
                                                 const Icon = action.icon;
                                                 const isActive = actionLoading === action.status && actionTripId === trip.id;
                                                 return (

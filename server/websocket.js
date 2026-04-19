@@ -122,6 +122,28 @@ io.on('connection', (socket) => {
   });
 });
 
+// ── Auto-complete trips older than 6 h every 30 min ─────────────────────────
+const AUTO_COMPLETE_INTERVAL_MS = 30 * 60 * 1000;
+const WS_SECRET  = process.env.WEBSOCKET_SECRET || '';
+const APP_URL    = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:3000';
+
+async function runAutoComplete() {
+  try {
+    const res = await fetch(`${APP_URL}/api/trips/auto-complete`, {
+      method: 'POST',
+      headers: { 'x-internal-secret': WS_SECRET, 'Content-Type': 'application/json' },
+    });
+    const json = await res.json();
+    console.log(`[EataSync] Auto-complete: ${json.completed ?? 0} trip(s) closed`, json.error ? `| err: ${json.error}` : '');
+  } catch (err) {
+    console.error('[EataSync] Auto-complete request failed:', err.message);
+  }
+}
+
+setInterval(runAutoComplete, AUTO_COMPLETE_INTERVAL_MS);
+// Run immediately on startup too
+setTimeout(runAutoComplete, 5000);
+
 // ── Start server ─────────────────────────────────────────────────────────────
 httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`[EataSync] WebSocket Engine ready on port ${PORT}`);

@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import { useUser, useDoc, useAuth, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { collection, query, where, orderBy, deleteDoc, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,12 @@ import {
     Settings,
     LayoutDashboard,
     BarChart3,
-    QrCode
+    QrCode,
+    CheckCircle2,
+    XCircle,
+    PlayCircle,
+    Navigation,
+    Loader2
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -53,11 +58,13 @@ type BusTrip = {
 
 export default function AgencyMissionsPage() {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const firestore = useFirestore();
     const router = useRouter();
     const pathname = usePathname();
     const { toast } = useToast();
     const [isPinging, setIsPinging] = useState<string | null>(null);
+    const [isStatusUpdating, setIsStatusUpdating] = useState<string | null>(null);
     const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
 
     useEffect(() => {
@@ -108,6 +115,32 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
             toast({ title: "Mission Scrapped", description: "The trip has been removed from the registry." });
         } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
+        }
+    };
+
+    const handleTripStatusUpdate = async (tripId: string, status: 'completed' | 'cancelled' | 'in_progress' | 'boarding') => {
+        if (!auth?.currentUser) return;
+        setIsStatusUpdating(`${tripId}_${status}`);
+        try {
+            const idToken = await auth.currentUser.getIdToken();
+            const res = await fetch('/api/trips/update-status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+                body: JSON.stringify({ tripId, status }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || 'Failed');
+            const statusLabels: Record<string, string> = {
+                completed: 'Trip marked as completed. Passengers emailed.',
+                cancelled: 'Trip cancelled. Passengers notified.',
+                in_progress: 'Trip marked as in progress.',
+                boarding: 'Boarding started.',
+            };
+            toast({ title: 'Status Updated', description: statusLabels[status] });
+        } catch (error) {
+            toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
+        } finally {
+            setIsStatusUpdating(null);
         }
     };
 
@@ -244,6 +277,33 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                                         </div>
                                                         Confirm Fleet Departure
                                                     </DropdownMenuItem>
+
+                                                    {['scheduled', 'boarding'].includes(trip.status) && (
+                                                        <DropdownMenuItem onSelect={() => handleTripStatusUpdate(trip.id, 'in_progress')} className="rounded-2xl py-4 gap-4 font-black text-xs uppercase cursor-pointer text-blue-600" disabled={!!isStatusUpdating}>
+                                                            <div className="size-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                                                                {isStatusUpdating === `${trip.id}_in_progress` ? <Loader2 size={18} className="animate-spin" /> : <Navigation size={18} />}
+                                                            </div>
+                                                            Mark Departed
+                                                        </DropdownMenuItem>
+                                                    )}
+
+                                                    {trip.status === 'in_progress' && (
+                                                        <DropdownMenuItem onSelect={() => handleTripStatusUpdate(trip.id, 'completed')} className="rounded-2xl py-4 gap-4 font-black text-xs uppercase cursor-pointer text-teal-600" disabled={!!isStatusUpdating}>
+                                                            <div className="size-10 rounded-xl bg-teal-500/10 text-teal-500 flex items-center justify-center">
+                                                                {isStatusUpdating === `${trip.id}_completed` ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
+                                                            </div>
+                                                            Mark Completed
+                                                        </DropdownMenuItem>
+                                                    )}
+
+                                                    {!['completed', 'cancelled'].includes(trip.status) && (
+                                                        <DropdownMenuItem onSelect={() => handleTripStatusUpdate(trip.id, 'cancelled')} className="rounded-2xl py-4 gap-4 font-black text-xs uppercase cursor-pointer text-red-600" disabled={!!isStatusUpdating}>
+                                                            <div className="size-10 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center">
+                                                                {isStatusUpdating === `${trip.id}_cancelled` ? <Loader2 size={18} className="animate-spin" /> : <XCircle size={18} />}
+                                                            </div>
+                                                            Cancel Trip
+                                                        </DropdownMenuItem>
+                                                    )}
 
                                                     <DropdownMenuSeparator className="my-2" />
                                                     

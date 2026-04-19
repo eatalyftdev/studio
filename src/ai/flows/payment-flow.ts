@@ -21,7 +21,9 @@ export async function processWalletPayment({
   serviceType,
   missionMetadata,
   promoDetails,
-  taxAmount = 0
+  taxAmount = 0,
+  agencyId,
+  busData,
 }: {
   userId: string;
   amount: number;
@@ -29,6 +31,8 @@ export async function processWalletPayment({
   missionMetadata: { type: string; id: string };
   promoDetails?: { id: string; discount: number };
   taxAmount?: number;
+  agencyId?: string;
+  busData?: { tripId: string; fareAmount: number; stationId?: string; stationName?: string };
 }) {
   const db = getDb();
   if (!db) return { success: false, error: "Database node offline." };
@@ -152,6 +156,41 @@ export async function processWalletPayment({
         discount: promoDetails?.discount || 0,
         taxAmount: taxAmount
       }, { merge: true });
+
+      // E. Credit Agency Wallet for Bus Bookings
+      if (serviceType === 'Bus' && agencyId && busData) {
+        const fareAmount = busData.fareAmount;
+        const agencyWalletRef = db.collection('wallets').doc(agencyId);
+        const agencyUserRef = db.collection('users').doc(agencyId);
+        const agencyTxRef = db.collection('users').doc(agencyId).collection('transactions').doc();
+
+        tx.set(agencyWalletRef, {
+          balance: FieldValue.increment(fareAmount),
+          updatedAt: Timestamp.now(),
+        }, { merge: true });
+
+        tx.set(agencyUserRef, {
+          'wallet.balance': FieldValue.increment(fareAmount),
+        }, { merge: true });
+
+        tx.set(agencyTxRef, {
+          id: agencyTxRef.id,
+          agencyId,
+          userId: agencyId,
+          type: 'credit',
+          status: 'completed',
+          serviceType: 'Bus',
+          details: `Ticket Sale — ${busData.stationName || 'Station'}`,
+          amount: fareAmount,
+          transactionDate: Timestamp.now(),
+          method: 'ticket_sale',
+          tripId: busData.tripId,
+          stationId: busData.stationId || null,
+          stationName: busData.stationName || null,
+          passengerId: userId,
+          busTicketId: missionMetadata.id,
+        });
+      }
 
       return { success: true };
     });

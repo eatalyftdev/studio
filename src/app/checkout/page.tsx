@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { onSnapshot, serverTimestamp, collection, addDoc, updateDoc } from 'firebase/firestore';
+import { onSnapshot, serverTimestamp, collection, addDoc, updateDoc, getDoc, doc as fsDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useCart } from '@/context/cart-context';
@@ -137,6 +137,10 @@ function CheckoutFlow() {
       setIsProcessing(true);
 
       let missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || searchParams.get('bookingId');
+      let busAgencyId: string | undefined;
+      let busStationId: string | undefined;
+      let busStationName: string | undefined;
+      let busTripId: string | undefined;
       
       const commonData = {
           subtotal: subtotal,
@@ -194,12 +198,26 @@ function CheckoutFlow() {
               if (!rideResponse.ok) throw new Error(rideResult.error || rideResult.message || 'Ride dispatch failed');
               missionId = rideResult.rideId;
           } else if (serviceType === 'Bus' && !missionId) {
-              const tripId = searchParams.get('tripId');
+              busTripId = searchParams.get('tripId') || undefined;
               const seats = searchParams.get('seats')?.split(',') || [];
+              if (busTripId && firestore) {
+                  try {
+                      const tripSnap = await getDoc(fsDoc(firestore, 'trips', busTripId));
+                      if (tripSnap.exists()) {
+                          const td = tripSnap.data();
+                          busAgencyId = td.agencyId;
+                          busStationId = td.stationId;
+                          busStationName = td.stationName;
+                      }
+                  } catch { /* non-fatal */ }
+              }
               const bookingRef = await addDoc(collection(firestore, 'bus'), {
                   ...commonData,
                   userId: user.uid,
-                  tripId: tripId,
+                  tripId: busTripId || null,
+                  agencyId: busAgencyId || null,
+                  stationId: busStationId || null,
+                  stationName: busStationName || null,
                   seatNumbers: seats,
                   price: netPayable,
                   status: 'booked',
@@ -252,7 +270,11 @@ function CheckoutFlow() {
                   serviceType,
                   missionMetadata,
                   promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined,
-                  taxAmount: platformTax
+                  taxAmount: platformTax,
+                  agencyId: busAgencyId,
+                  busData: (serviceType === 'Bus' && busTripId && busAgencyId)
+                      ? { tripId: busTripId, fareAmount: subtotal, stationId: busStationId, stationName: busStationName }
+                      : undefined,
               });
 
               if (result.success) {

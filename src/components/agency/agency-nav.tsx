@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Activity, QrCode, Bus, Settings, Users } from 'lucide-react';
+import { LayoutDashboard, Activity, QrCode, Bus, Settings, Users, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -28,6 +28,7 @@ export default function AgencyNav() {
         ...(isManager ? [{ href: '/agency/sub-accounts', label: 'Team', icon: Users }] : []),
         { href: '/agency/scan', label: 'Scan', icon: QrCode, isCentral: true },
         { href: '/agency/trips', label: 'Missions', icon: Activity },
+        ...(isManager ? [{ href: '/agency/stations', label: 'Stations', icon: MapPin }] : []),
         { href: '/agency/profile', label: 'Config', icon: Settings },
     ];
 

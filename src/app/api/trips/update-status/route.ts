@@ -1,10 +1,12 @@
 export const runtime = "nodejs";
 import { NextRequest, NextResponse } from 'next/server';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { verifyToken } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
+import { sendEmail } from '@/lib/mail/mailgun';
+import { templates } from '@/lib/mail/templates';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,12 +75,19 @@ export async function POST(request: NextRequest) {
         const trip = tripSnap.data()!;
         const stationName: string = trip.stationName || '';
 
+        // Build status-specific extra fields
+        const extraFields: Record<string, unknown> = {};
+        if (tripStatus === 'in_progress') extraFields.inProgressAt = FieldValue.serverTimestamp();
+        if (tripStatus === 'completed')   extraFields.completedAt  = FieldValue.serverTimestamp();
+        if (tripStatus === 'cancelled')   extraFields.cancelledAt  = FieldValue.serverTimestamp();
+
         // Update trip status in Firestore
         await db.collection('trips').doc(tripId).update({
             status: tripStatus,
             [`statusHistory.${tripStatus}`]: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
             updatedBy: callerUid,
+            ...extraFields,
         });
 
         // Broadcast via WebSocket engine
@@ -116,13 +125,16 @@ export async function POST(request: NextRequest) {
         if (!bookingsSnap.empty) {
             const userIds = [...new Set(bookingsSnap.docs.map(d => d.data().userId).filter(Boolean))];
             const allTokens: string[] = [];
+            const userEmails: { email: string; name: string }[] = [];
 
             await Promise.all(userIds.map(async (uid: string) => {
                 try {
                     const uSnap = await db.collection('users').doc(uid).get();
                     if (uSnap.exists) {
-                        const tokens = extractTokens(uSnap.data());
+                        const ud = uSnap.data()!;
+                        const tokens = extractTokens(ud);
                         allTokens.push(...tokens);
+                        if (ud.email) userEmails.push({ email: ud.email, name: ud.displayName || ud.name || 'Passenger' });
                     }
                 } catch { /* non-fatal */ }
             }));
@@ -139,6 +151,46 @@ export async function POST(request: NextRequest) {
                         type:        WS_EVENT_TYPES[tripStatus],
                     },
                 }).catch((e: Error) => logger.warn('update-status: fcm push failed', { extra: { err: e.message } }));
+            }
+
+            // Send completion email to all passengers
+            if (tripStatus === 'completed' && userEmails.length > 0) {
+                const emailSubject = `✅ Trip Completed — ${trip.origin || ''} → ${trip.destination || ''}`;
+                userEmails.forEach(({ email, name }) => {
+                    sendEmail({
+                        to: email,
+                        subject: emailSubject,
+                        html: templates.tripCompleted({
+                            name,
+                            origin: trip.origin || 'Origin',
+                            destination: trip.destination || 'Destination',
+                            tripId,
+                            stationName: stationName || trip.stationName || '',
+                        }),
+                        templateName: 'trip_completed',
+                        metadata: { tripId, type: 'trip_completion' },
+                    }).catch((e: Error) => logger.warn('update-status: completion email failed', { extra: { err: e.message, email } }));
+                });
+            }
+
+            // Send cancellation email to all passengers
+            if (tripStatus === 'cancelled' && userEmails.length > 0) {
+                const emailSubject = `❌ Trip Cancelled — ${trip.origin || ''} → ${trip.destination || ''}`;
+                userEmails.forEach(({ email, name }) => {
+                    sendEmail({
+                        to: email,
+                        subject: emailSubject,
+                        html: templates.tripCancelled({
+                            name,
+                            origin: trip.origin || 'Origin',
+                            destination: trip.destination || 'Destination',
+                            tripId,
+                            stationName: stationName || trip.stationName || '',
+                        }),
+                        templateName: 'trip_cancelled',
+                        metadata: { tripId, type: 'trip_cancellation' },
+                    }).catch((e: Error) => logger.warn('update-status: cancellation email failed', { extra: { err: e.message, email } }));
+                });
             }
         }
 

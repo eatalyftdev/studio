@@ -262,6 +262,32 @@ export const templates = {
     <a href="https://eatalyft.cm/driver/dashboard" class="btn">Access Driver Dashboard →</a>
   `),
 
+  tripCompleted: (data: { name: string; origin: string; destination: string; tripId: string; stationName: string }) => baseLayout(`
+    <div class="badge">Journey Complete</div>
+    <h2>Your Trip Has Arrived, ${data.name}! ✅</h2>
+    <p>Your bus journey from <strong>${data.origin}</strong> to <strong>${data.destination}</strong> has been marked as completed by the station.</p>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Route</td><td class="value">${data.origin} → ${data.destination}</td></tr>
+      <tr class="ledger-row"><td class="label">Station</td><td class="value">${data.stationName}</td></tr>
+      <tr class="ledger-row"><td class="label">Trip Reference</td><td class="value">${data.tripId.substring(0,8).toUpperCase()}</td></tr>
+    </table>
+    <p style="margin-top:16px;">Thank you for travelling with EataLyft Bus. We hope you had a comfortable journey.</p>
+    <a href="https://eatalyft.cm/travel" class="btn">Book Your Next Trip →</a>
+  `, 'Your trip has been completed.'),
+
+  tripCancelled: (data: { name: string; origin: string; destination: string; tripId: string; stationName: string }) => baseLayout(`
+    <div class="badge" style="background:rgba(239,68,68,0.15);color:#ef4444;border-color:rgba(239,68,68,0.3);">Trip Cancelled</div>
+    <h2>Your Trip Was Cancelled, ${data.name} ❌</h2>
+    <p>Unfortunately your bus trip from <strong>${data.origin}</strong> to <strong>${data.destination}</strong> has been cancelled by the station.</p>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Route</td><td class="value">${data.origin} → ${data.destination}</td></tr>
+      <tr class="ledger-row"><td class="label">Station</td><td class="value">${data.stationName}</td></tr>
+      <tr class="ledger-row"><td class="label">Trip Reference</td><td class="value">${data.tripId.substring(0,8).toUpperCase()}</td></tr>
+    </table>
+    <div class="highlight-box"><p>If you made a payment, a refund will be processed within 24–48 hours. Contact support if you have any questions.</p></div>
+    <a href="https://eatalyft.cm/travel" class="btn">Find an Alternative Trip →</a>
+  `, 'Your trip has been cancelled.'),
+
   vendorWelcome: (name: string) => baseLayout(`
     <div class="badge-dark">Vendor Hub</div>
     <h2>Your Restaurant is Now Live, ${name}! 🍽️</h2>

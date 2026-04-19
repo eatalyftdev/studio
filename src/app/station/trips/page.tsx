@@ -2,19 +2,21 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, collection, query, where, orderBy } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
     Bus, ArrowLeft, Activity, Clock, Users, ChevronRight,
-    LayoutDashboard, QrCode, BookOpen, Settings, Plus, Armchair, MapPin
+    LayoutDashboard, QrCode, BookOpen, Settings, Plus, Armchair, MapPin,
+    CheckCircle2, XCircle, Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import StationNav from '@/components/station/station-nav';
+import { useToast } from '@/hooks/use-toast';
 
 type BusTrip = {
     id: string; origin: string; destination: string;
@@ -34,11 +36,15 @@ const statusColor = (s: string) =>
 
 export default function StationTripsPage() {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const firestore = useFirestore();
     const router = useRouter();
+    const { toast } = useToast();
     const [agencyId, setAgencyId] = useState<string | null>(null);
+    const [stationId, setStationId] = useState<string | null>(null);
     const [stationName, setStationName] = useState('');
     const [isReady, setIsReady] = useState(false);
+    const [actionLoading, setActionLoading] = useState<{ tripId: string; status: string } | null>(null);
 
     useEffect(() => {
         if (!user || !firestore) return;
@@ -46,11 +52,35 @@ export default function StationTripsPage() {
             if (snap.exists()) {
                 const d = snap.data();
                 setAgencyId(d.managedAgencyId);
+                setStationId(d.stationId || null);
                 setStationName(d.stationName || '');
             }
             setIsReady(true);
         });
     }, [user, firestore]);
+
+    const handleTripAction = async (tripId: string, status: 'completed' | 'cancelled') => {
+        if (!auth?.currentUser) return;
+        setActionLoading({ tripId, status });
+        try {
+            const idToken = await auth.currentUser.getIdToken();
+            const res = await fetch('/api/trips/update-status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+                body: JSON.stringify({ tripId, status, stationId }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                toast({ variant: 'destructive', title: 'Failed', description: data.error });
+                return;
+            }
+            toast({ title: 'Done', description: status === 'completed' ? 'Trip completed — passengers emailed.' : 'Trip cancelled — passengers notified.' });
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Error', description: err.message });
+        } finally {
+            setActionLoading(null);
+        }
+    };
 
     const tripsQuery = useMemoFirebase(() => {
         if (!agencyId || !firestore) return null;
@@ -130,12 +160,15 @@ export default function StationTripsPage() {
                         const pct     = total > 0 ? Math.round((booked / total) * 100) : 0;
                         const depDate = trip.departureAt?.toDate?.() ?? null;
 
+                        const isInAction = !!actionLoading && actionLoading.tripId === trip.id;
+                        const showControls = ['scheduled', 'boarding', 'in_progress'].includes(trip.status);
+
                         return (
-                            <Link
+                            <div
                                 key={trip.id}
-                                href={`/station/trips/${trip.id}`}
-                                className="group block bg-card border border-border/50 hover:border-primary/30 hover:shadow-xl transition-all duration-500 rounded-[2rem] p-5 active:scale-[0.99]"
+                                className="group block bg-card border border-border/50 hover:border-primary/30 hover:shadow-xl transition-all duration-500 rounded-[2rem] p-5"
                             >
+                            <Link href={`/station/trips/${trip.id}`} className="block active:scale-[0.99]">
                                 {/* Top row */}
                                 <div className="flex items-start gap-4 mb-4">
                                     <div className="size-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:border-transparent transition-all duration-500">
@@ -216,6 +249,31 @@ export default function StationTripsPage() {
                                     </div>
                                 </div>
                             </Link>
+
+                            {/* Inline action controls */}
+                            {showControls && (
+                                <div className="flex gap-2 mt-4 pt-4 border-t border-border/50">
+                                    {trip.status === 'in_progress' && (
+                                        <button
+                                            onClick={() => handleTripAction(trip.id, 'completed')}
+                                            disabled={isInAction || !!actionLoading}
+                                            className="flex-1 flex items-center justify-center gap-2 h-10 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-teal-600 text-[9px] font-black uppercase tracking-widest transition-all hover:brightness-95 active:scale-95 disabled:opacity-40"
+                                        >
+                                            {isInAction && actionLoading?.status === 'completed' ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+                                            Complete
+                                        </button>
+                                    )}
+                                    <button
+                                        onClick={() => handleTripAction(trip.id, 'cancelled')}
+                                        disabled={isInAction || !!actionLoading}
+                                        className="flex-1 flex items-center justify-center gap-2 h-10 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-600 text-[9px] font-black uppercase tracking-widest transition-all hover:brightness-95 active:scale-95 disabled:opacity-40"
+                                    >
+                                        {isInAction && actionLoading?.status === 'cancelled' ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />}
+                                        Cancel
+                                    </button>
+                                </div>
+                            )}
+                            </div>
                         );
                     })}
                 </div>
