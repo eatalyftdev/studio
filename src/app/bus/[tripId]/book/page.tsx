@@ -36,7 +36,7 @@ type Trip = {
     status: string;
     departureAt: any;
     busNumber?: string;
-    busClass?: 'classic' | 'vip';
+    busClass?: 'classic' | 'vip' | '75' | '65' | '50' | '30' | '18' | string;
     bookedSeats?: string[];
     pendingSeats?: string[];
 };
