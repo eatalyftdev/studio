@@ -352,12 +352,23 @@ service cloud.firestore {
     // Clients may still read freely; only agency staff or the ticket owner
     // may update metadata (seat swap, cancellation). The checkedIn field
     // itself is protected server-side via the transaction.
+    //
+    // Agency staff (sub_agent / agency_manager) may create bookings on behalf
+    // of walk-in passengers where userId is empty (no app account required).
     match /bus/{bookingId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && (
+        // Normal user booking their own ticket
+        request.resource.data.userId == request.auth.uid ||
+        // Station agent or agency manager booking for a walk-in passenger
+        isAgencyStaff(request.resource.data.get('agencyId', '__none__')) ||
+        isAdmin()
+      );
       allow read: if true;
       allow update: if isAdmin() ||
                     isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
                     (isSignedIn() && resource.data.userId == uid());
+      allow delete: if isAdmin() ||
+                    isAgencyStaff(resource.data.get('agencyId', '__none__'));
     }
 
     match /food_orders/{orderId} {
