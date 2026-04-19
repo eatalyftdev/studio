@@ -74,10 +74,18 @@ NEXT_PUBLIC_FOOD_API = "https://eatalyft-food-service-production.up.railway.app"
 NEXT_PUBLIC_PARCEL_API = "https://parcel-service-production-af09.up.railway.app"
 
 [[ports]]
+localPort = 1000
+externalPort = 8080
+
+[[ports]]
 localPort = 3001
 externalPort = 3001
 
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[[ports]]
+localPort = 9005
+externalPort = 3000
 
