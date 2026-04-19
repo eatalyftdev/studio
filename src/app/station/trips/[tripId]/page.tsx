@@ -3,10 +3,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import {
-    doc, collection, query, where, addDoc, updateDoc,
-    arrayUnion, serverTimestamp, getDoc
-} from 'firebase/firestore';
+import { doc, collection, query, where, getDoc } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -130,40 +128,33 @@ export default function StationTripDetailPage() {
             toast({ variant: 'destructive', title: 'Missing info', description: 'Passenger name and phone are required.' });
             return;
         }
-        if (!tripRef || !trip || !agentProfile || !selectedSeat) return;
+        if (!trip || !agentProfile || !selectedSeat || !user) return;
         setIsSaving(true);
         try {
-            const bookingId = `AGT-${Date.now().toString(36).toUpperCase()}`;
+            const auth = getAuth();
+            const idToken = await auth.currentUser?.getIdToken();
+            if (!idToken) throw new Error('Authentication token unavailable. Please sign in again.');
 
-            await addDoc(collection(firestore!, 'bus'), {
-                bookingId,
-                tripId,
-                agencyId:      agentProfile.agencyId,
-                stationId:     agentProfile.stationId,
-                seatNumber:    selectedSeat,
-                customerName:  form.name.trim(),
-                phone:         form.phone.trim(),
-                paymentStatus: form.paid ? 'paid' : 'pending',
-                status:        form.paid ? 'confirmed' : 'pending',
-                bookedByAgent: true,
-                agentId:       user?.uid,
-                from:          trip.origin,
-                to:            trip.destination,
-                amount:        trip.price,
-                userId:        '',
-                createdAt:     serverTimestamp(),
+            const res = await fetch('/api/station/book-seat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${idToken}`,
+                },
+                body: JSON.stringify({
+                    tripId,
+                    agencyId:  agentProfile.agencyId,
+                    stationId: agentProfile.stationId,
+                    seatNumber: selectedSeat,
+                    name:  form.name.trim(),
+                    phone: form.phone.trim(),
+                    paid:  form.paid,
+                }),
             });
 
-            if (form.paid) {
-                await updateDoc(tripRef, {
-                    bookedSeats: arrayUnion(selectedSeat),
-                    updatedAt: serverTimestamp(),
-                });
-            } else {
-                await updateDoc(tripRef, {
-                    pendingSeats: arrayUnion(selectedSeat),
-                    updatedAt: serverTimestamp(),
-                });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.message || 'Booking failed.');
             }
 
             toast({
