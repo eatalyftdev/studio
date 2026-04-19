@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth, useCollection } from '@/firebase';
-import { doc, serverTimestamp, collection, query, where, updateDoc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, collection, query, where, updateDoc, getDoc, setDoc, getDocs, orderBy, limit } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
 import { performLogout } from '@/lib/logout';
+import { format as dateFnsFormat } from 'date-fns';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -32,7 +33,13 @@ import {
     Moon,
     Mail,
     Phone,
-    Truck
+    Truck,
+    Ticket,
+    History,
+    Building2,
+    Users,
+    ChevronDown,
+    ChevronUp
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -121,6 +128,15 @@ export default function AgencyProfilePage() {
     const [isSaving, setIsSaving] = useState(false);
     const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
 
+    // Station office hubs state
+    const [stations, setStations] = useState<{ id: string; name: string; location?: string; phoneNumber?: string; managerName?: string }[]>([]);
+    const [stationTicketCounts, setStationTicketCounts] = useState<Record<string, number>>({});
+    const [stationRevenue, setStationRevenue] = useState<Record<string, number>>({});
+
+    // Audit log state
+    const [recentAuditLogs, setRecentAuditLogs] = useState<any[]>([]);
+    const [isAuditExpanded, setIsAuditExpanded] = useState(false);
+
     useEffect(() => {
         if (!user || !firestore) return;
         const resolveId = async () => {
@@ -134,6 +150,46 @@ export default function AgencyProfilePage() {
         };
         resolveId();
     }, [user, firestore]);
+
+    // Load stations + ticket volumes + recent audit logs when agencyId is resolved
+    useEffect(() => {
+        if (!resolvedAgencyId || !firestore) return;
+        (async () => {
+            try {
+                // Load stations
+                const stSnap = await getDocs(query(collection(firestore, 'agencies', resolvedAgencyId, 'stations')));
+                const stationList = stSnap.docs.map(d => ({ id: d.id, ...d.data() } as any));
+                setStations(stationList);
+
+                // Load tickets and count by station
+                const tSnap = await getDocs(query(collection(firestore, 'bus'), where('agencyId', '==', resolvedAgencyId)));
+                const counts: Record<string, number> = {};
+                const revenues: Record<string, number> = {};
+                tSnap.docs.forEach(d => {
+                    const data = d.data();
+                    if (data.deleted) return;
+                    const sid = data.stationId || 'unknown';
+                    counts[sid] = (counts[sid] || 0) + 1;
+                    if (data.paymentStatus === 'paid') {
+                        revenues[sid] = (revenues[sid] || 0) + Number(data.amount || data.price || 0);
+                    }
+                });
+                setStationTicketCounts(counts);
+                setStationRevenue(revenues);
+
+                // Load recent audit logs
+                const aSnap = await getDocs(query(
+                    collection(firestore, 'ticketAuditLogs'),
+                    where('agencyId', '==', resolvedAgencyId),
+                    orderBy('timestamp', 'desc'),
+                    limit(20)
+                ));
+                setRecentAuditLogs(aSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+            } catch {
+                // silent
+            }
+        })();
+    }, [resolvedAgencyId, firestore]);
 
     const agencyRef = useMemoFirebase(() => {
         if (!resolvedAgencyId || !firestore) return null;
@@ -322,7 +378,113 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                             <MenuNode icon={MapPin} label="Office Hubs" sub={`${agency.officeHubs?.length || 0} Operational cities`} href="/agency/hubs" />
                             <MenuNode icon={BarChart3} label="Audit Analytics" sub="Review growth and revenue streams" href="/agency/insights" />
                             <MenuNode icon={Wallet} label="Earnings Hub" sub="Manage wallet and request payouts" href="/agency/wallet" />
+                            <MenuNode icon={Ticket} label="Ticket Registry" sub="View and manage all bookings" href="/agency/tickets" />
                         </section>
+
+                        {/* Station Office Hubs Section */}
+                        {stations.length > 0 && (
+                            <section className="bg-card border border-border/50 rounded-[2.5rem] overflow-hidden shadow-sm">
+                                <div className="p-6 bg-secondary/30 border-b border-border/10 flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em]">Station Office Hubs</h3>
+                                        <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">{stations.length} operational location{stations.length !== 1 ? 's' : ''}</p>
+                                    </div>
+                                    <Building2 size={16} className="text-primary" />
+                                </div>
+                                <div className="divide-y divide-border/30">
+                                    {stations.map(station => {
+                                        const ticketCount = stationTicketCounts[station.id] || 0;
+                                        const revenue = stationRevenue[station.id] || 0;
+                                        return (
+                                            <div key={station.id} className="p-5 flex items-center gap-4 hover:bg-secondary/20 transition-colors">
+                                                <div className="size-10 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
+                                                    <Building2 size={16} className="text-primary" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="font-black text-sm uppercase tracking-tighter truncate">{station.name}</p>
+                                                    {station.location && (
+                                                        <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5 flex items-center gap-1">
+                                                            <MapPin size={8} /> {station.location}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-3 shrink-0">
+                                                    <div className="text-right">
+                                                        <p className="font-black text-sm text-foreground">{ticketCount}</p>
+                                                        <p className="text-[7px] font-bold text-muted-foreground uppercase tracking-widest">Tickets</p>
+                                                    </div>
+                                                    <div className="w-px h-8 bg-border/30" />
+                                                    <div className="text-right">
+                                                        <p className="font-black text-sm text-primary">{revenue.toLocaleString()}</p>
+                                                        <p className="text-[7px] font-bold text-muted-foreground uppercase tracking-widest">XAF Rev.</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </section>
+                        )}
+
+                        {/* Audit Log Section */}
+                        {recentAuditLogs.length > 0 && (
+                            <section className="bg-card border border-border/50 rounded-[2.5rem] overflow-hidden shadow-sm">
+                                <div className="p-6 bg-secondary/30 border-b border-border/10 flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em]">Recent Audit Activity</h3>
+                                        <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Tamper-proof ticket operation log</p>
+                                    </div>
+                                    <button onClick={() => setIsAuditExpanded(!isAuditExpanded)}
+                                        className="flex items-center gap-1.5 text-[8px] font-black text-primary uppercase tracking-widest">
+                                        {isAuditExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                        {isAuditExpanded ? 'Show Less' : 'Show All'}
+                                    </button>
+                                </div>
+                                <div className="p-6 space-y-4">
+                                    {(isAuditExpanded ? recentAuditLogs : recentAuditLogs.slice(0, 5)).map((log, i) => {
+                                        const actionColor =
+                                            log.actionType === 'CREATE' ? 'bg-emerald-500/10 text-emerald-600' :
+                                            log.actionType === 'DELETE' ? 'bg-red-500/10 text-red-600' :
+                                            log.actionType === 'STATUS_CHANGE' ? 'bg-blue-500/10 text-blue-600' :
+                                            'bg-amber-500/10 text-amber-600';
+                                        return (
+                                            <div key={log.id} className="flex gap-3">
+                                                <div className="flex flex-col items-center">
+                                                    <div className={cn("size-7 rounded-full flex items-center justify-center text-[8px] font-black border flex-shrink-0", actionColor)}>
+                                                        {log.actionType?.[0]}
+                                                    </div>
+                                                    {i < (isAuditExpanded ? recentAuditLogs.length : Math.min(5, recentAuditLogs.length)) - 1 && (
+                                                        <div className="w-px flex-1 bg-border/30 my-1 min-h-[8px]" />
+                                                    )}
+                                                </div>
+                                                <div className="flex-1 pb-1 min-w-0">
+                                                    <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                                                        <span className={cn("text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md", actionColor)}>
+                                                            {log.actionType}
+                                                        </span>
+                                                        <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-widest">
+                                                            by {log.performedByRole}
+                                                        </span>
+                                                        <span className="text-[7px] font-bold text-muted-foreground/50 ml-auto">
+                                                            {log.timestamp?.toDate ? (() => { try { return dateFnsFormat(log.timestamp.toDate(), 'MMM d, HH:mm'); } catch { return '—'; } })() : '—'}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-[9px] font-bold truncate">{log.customerName || 'Ticket Operation'}</p>
+                                                    {log.changes?.length > 0 && (
+                                                        <p className="text-[7px] font-bold text-muted-foreground mt-0.5">
+                                                            {log.changes.map((c: any) => `${c.field}: ${c.from} → ${c.to}`).join(' · ')}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                    <Link href="/agency/tickets" className="flex items-center justify-center gap-2 h-10 rounded-2xl bg-primary/5 border border-primary/20 text-primary text-[9px] font-black uppercase tracking-widest hover:bg-primary/10 transition-all">
+                                        <Ticket size={12} /> View Full Registry
+                                    </Link>
+                                </div>
+                            </section>
+                        )}
                     </div>
                 </div>
             </main>
