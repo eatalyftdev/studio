@@ -3,7 +3,19 @@
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
 
-## Recent Changes (April 2026)
+## Recent Changes (April 2026 — Sprint 2)
+- **Agency Wallet Crediting**: On every bus ticket paid via wallet, the trip's `agencyId` is fetched and the fare amount is credited to the agency's Firestore wallet (`wallets/{agencyId}`) and user doc (`users/{agencyId}.wallet.balance`) within the same Firestore transaction. A `ticket_sale` credit transaction is recorded under `users/{agencyId}/transactions/`. Bus ticket docs now store `agencyId`, `stationId`, `stationName`.
+- **Trip Completion Email**: `/api/trips/update-status` now dispatches `templates.tripCompleted` email to all non-cancelled passengers when status → `completed`, and `templates.tripCancelled` when status → `cancelled`. Both templates added to `src/lib/mail/templates.ts`.
+- **Timestamps**: `inProgressAt`, `completedAt`, `cancelledAt` server timestamps written to trip doc on status transitions.
+- **Auto-Complete Route**: `POST /api/trips/auto-complete` (auth via `x-internal-secret: WEBSOCKET_SECRET`) finds all `in_progress` trips with `inProgressAt` ≤ 6 hours ago and bulk-completes them, sending FCM push + emails to passengers.
+- **WebSocket Auto-Complete**: `server/websocket.js` calls `/api/trips/auto-complete` every 30 minutes via `setInterval`, also once 5 s after startup.
+- **Station Dashboard — Complete Action**: STATUS_ACTIONS now includes `completed` (only shown for `in_progress` trips). `actionableTrips` now includes `in_progress` trips. Toast label updated.
+- **Station Trips List — Inline Controls**: Each trip card in `/station/trips` shows "Complete" (for `in_progress`) and "Cancel" (for `scheduled`/`boarding`/`in_progress`) inline buttons that call `update-status`.
+- **Agency Trips — Status Controls**: Dropdown menu in `/agency/trips` now has "Mark Departed", "Mark Completed", and "Cancel Trip" items with context-aware visibility and spinner feedback.
+- **Agency Stations Page**: New page `/agency/stations` lists all `sub_agent` users under the agency with stats (total/active/pending), manager info, and quick links to trips/manage. Role-guard redirects non-managers.
+- **Agency Nav — Stations Link**: `MapPin / Stations` nav item added to agency bottom nav (manager only), linking to `/agency/stations`.
+
+## Recent Changes (April 2026 — Sprint 1)
 - **WebSocket Engine**: Standalone Socket.IO server at `server/websocket.js` running on port 3001 via `npm run websocket`. Role-based rooms, notification relay, location broadcasting, ride/order/parcel event channels. SocketProvider integrated into `src/app/layout.tsx`.
 - **Firebase Email Links**: Added `safeHref()` helper in `src/lib/mail/templates.ts` to properly encode `&` → `&amp;` in all email `href` attributes. Password reset email now also shows a plain-text fallback URL below the button.
 - **Admin → Stations**: Full CRUD management page at `/admin/management/stations` (name, city, address, type, status, amenities, phone, search/filter, stats).
@@ -23,6 +35,7 @@ A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Ne
 |---|---|---|
 | `/agency/dashboard` | agency_manager | Overview: trips, fleet stats, revenue |
 | `/agency/sub-accounts` | agency_manager | Create/manage station sub-managers (direct or invite) |
+| `/agency/stations` | agency_manager | Full station listing with stats, manager info, quick actions |
 | `/agency/trips` | agency_manager | Trip list + schedule new missions |
 | `/agency/trips/new` | agency_manager | Schedule new bus mission |
 | `/agency/scan` | agency_manager | Ticket scanner with real jsQR decoding + check-in |
