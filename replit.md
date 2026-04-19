@@ -3,6 +3,17 @@
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
 
+## Recent Changes (April 2026 — Sprint 3: Ticket Registry & Management System)
+- **`/api/station/update-ticket` (PATCH)**: New API for editing bus tickets. Validates seat conflicts (no double-booking), supports seat/passenger/payment/booking status edits, soft-delete (`deleted: true`), updates trip `bookedSeats`/`pendingSeats` arrays atomically, writes immutable `ticketAuditLogs` entries on every change.
+- **`/api/station/book-seat` enhanced**: Now writes `bookingStatus`, `agencyManagerId`, `deleted: false`, `updatedAt` fields on ticket creation. Writes a `CREATE` audit log entry into `ticketAuditLogs` collection.
+- **`/api/agency/stations` station↔hub sync**: POST now auto-creates a matching `officeHubs` entry in the agency doc via `FieldValue.arrayUnion`, linking every station to an office hub automatically.
+- **`ticketAuditLogs` collection**: New Firestore collection. Every ticket operation (CREATE/EDIT/STATUS_CHANGE/DELETE) writes an immutable audit entry with: ticketId, tripId, agencyId, stationId, actionType, performedBy, performedByRole, changes (old→new), timestamp, customerName.
+- **Station Bookings page** (`/station/bookings`) **rebuilt**: Full inline edit per ticket (passenger name, phone, seat number, payment status, booking status). Expandable audit timeline per ticket. Payment + booking status filter tabs. Soft-delete with confirmation dialog.
+- **Agency Ticket Registry** (`/agency/tickets`) **new page**: Global manager view of all tickets across all stations. Filter panel (station, trip, agent, payment, booking, date range). Inline manager-override editing for any ticket. Per-ticket audit timeline. Global "Agency Audit Log" dialog with all `ticketAuditLogs` filterable by station, agent, date. Soft-delete. Stats bar (total, paid, revenue).
+- **Agency nav**: Added "Tickets" (`/agency/tickets`) nav item to mobile bottom nav and desktop sidebar.
+- **Agency Profile** (`/agency/profile`) **enhanced**: New "Ticket Registry" menu node linking to `/agency/tickets`. "Station Office Hubs" section showing every station with ticket count and revenue per station. "Recent Audit Activity" timeline showing last 20 audit events with expand/collapse. Both sections auto-populate from live Firestore data.
+- **`socket.io-client` installed**: Was listed in package.json but not in node_modules — installed to fix compilation errors across all agency pages.
+
 ## Recent Changes (April 2026 — Sprint 2)
 - **Agency Wallet Crediting**: On every bus ticket paid via wallet, the trip's `agencyId` is fetched and the fare amount is credited to the agency's Firestore wallet (`wallets/{agencyId}`) and user doc (`users/{agencyId}.wallet.balance`) within the same Firestore transaction. A `ticket_sale` credit transaction is recorded under `users/{agencyId}/transactions/`. Bus ticket docs now store `agencyId`, `stationId`, `stationName`.
 - **Trip Completion Email**: `/api/trips/update-status` now dispatches `templates.tripCompleted` email to all non-cancelled passengers when status → `completed`, and `templates.tripCancelled` when status → `cancelled`. Both templates added to `src/lib/mail/templates.ts`.
@@ -44,6 +55,7 @@ A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Ne
 | `/agency/profile` | agency_manager | Profile & settings |
 | `/agency/hubs` | agency_manager | Office hub management |
 | `/agency/intelligence` | agency_manager | Document upload |
+| `/agency/tickets` | agency_manager | Global ticket registry — all bookings across all stations, inline edit, audit log, filters |
 
 ### Station Manager Portal Routes (`/station/*`) — dedicated sub_agent app
 | Route | Access | Description |
