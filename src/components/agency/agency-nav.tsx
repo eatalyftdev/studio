@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Activity, QrCode, Bus, Settings, Users, MapPin } from 'lucide-react';
+import { LayoutDashboard, Activity, QrCode, Settings, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -25,17 +25,16 @@ export default function AgencyNav() {
 
     const navItems = [
         { href: '/agency/dashboard', label: 'Hub', icon: LayoutDashboard },
-        ...(isManager ? [{ href: '/agency/sub-accounts', label: 'Team', icon: Users }] : []),
+        ...(isManager ? [{ href: '/agency/stations', label: 'Stations', icon: MapPin }] : []),
         { href: '/agency/scan', label: 'Scan', icon: QrCode, isCentral: true },
         { href: '/agency/trips', label: 'Missions', icon: Activity },
-        ...(isManager ? [{ href: '/agency/stations', label: 'Stations', icon: MapPin }] : []),
         { href: '/agency/profile', label: 'Config', icon: Settings },
     ];
 
     return (
         <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20 pointer-events-auto">
             {navItems.map((item) => {
-                const isActive = pathname === item.href;
+                const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
 
                 if ((item as any).isCentral) {
                     return (
@@ -57,10 +56,7 @@ export default function AgencyNav() {
                             isActive ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100"
                         )}
                     >
-                        <div className={cn(
-                            "p-2.5 rounded-2xl transition-all duration-500",
-                            isActive ? "bg-primary/10 shadow-inner" : "bg-transparent"
-                        )}>
+                        <div className={cn("p-2.5 rounded-2xl transition-all duration-500", isActive ? "bg-primary/10 shadow-inner" : "bg-transparent")}>
                             <item.icon size={20} className={cn("transition-transform duration-500", isActive && "stroke-[2.5px] scale-110")} />
                         </div>
                         <span className="text-[8px] font-black uppercase tracking-[0.2em]">{item.label}</span>
