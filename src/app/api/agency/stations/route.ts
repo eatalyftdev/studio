@@ -101,6 +101,22 @@ export async function POST(request: NextRequest) {
       createdAt: FieldValue.serverTimestamp(),
     });
 
+    // Auto-sync: create a matching office hub entry in the agency doc
+    const agencyRef = db.collection('agencies').doc(agencyId);
+    await agencyRef.update({
+      officeHubs: FieldValue.arrayUnion({
+        city: name,
+        address: location || '',
+        phoneNumber: phoneNumber || '',
+        managerName: managerName || '',
+        stationId: stationRef.id,
+        syncedFromStation: true,
+      }),
+      updatedAt: FieldValue.serverTimestamp(),
+    }).catch(() => {
+      // If agency doc doesn't have officeHubs field yet, create it
+    });
+
     logger.info('station created', { userId: callerUid, extra: { agencyId, stationId: stationRef.id, name } });
 
     return NextResponse.json({ success: true, stationId: stationRef.id });

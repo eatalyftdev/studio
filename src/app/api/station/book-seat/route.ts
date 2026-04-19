@@ -11,21 +11,20 @@ export const dynamic = 'force-dynamic';
  *
  * Creates a bus booking on behalf of a walk-in passenger and updates
  * the trip's bookedSeats / pendingSeats arrays atomically.
+ * Also writes an immutable CREATE audit log entry.
  *
  * Runs via Admin SDK — bypasses client Firestore security rules.
- * Allowed roles: sub_agent, agency_manager, admin.
+ * Allowed roles: sub_agent, agency_manager, admin, super_admin.
  *
  * Body: { tripId, agencyId, stationId, seatNumber, name, phone, paid, agentId }
  */
 export async function POST(req: NextRequest) {
-    // ── 1. Auth ────────────────────────────────────────────────────────────────
     const tokenResult = await verifyToken(req);
     if ('error' in tokenResult) return tokenResult.error;
     const uid = tokenResult.decoded.uid;
 
     const db = getDb();
 
-    // ── 2. Load caller's role from Firestore ───────────────────────────────────
     const userSnap = await db.collection('users').doc(uid).get();
     if (!userSnap.exists) {
         return NextResponse.json({ error: 'UNAUTHORIZED', message: 'User profile not found.' }, { status: 401 });
@@ -41,7 +40,6 @@ export async function POST(req: NextRequest) {
         );
     }
 
-    // ── 3. Parse body ──────────────────────────────────────────────────────────
     let body: {
         tripId: string;
         agencyId: string;
@@ -67,7 +65,6 @@ export async function POST(req: NextRequest) {
         );
     }
 
-    // ── 4. Load trip and verify seat availability ──────────────────────────────
     const tripRef = db.collection('trips').doc(tripId);
     const tripSnap = await tripRef.get();
 
@@ -77,7 +74,6 @@ export async function POST(req: NextRequest) {
 
     const trip = tripSnap.data()!;
 
-    // Ensure the caller belongs to this agency (admins skip this check)
     if (!['admin', 'super_admin'].includes(role)) {
         const callerAgencyId = userData.managedAgencyId || uid;
         if (trip.agencyId !== callerAgencyId && trip.agencyId !== agencyId) {
@@ -98,36 +94,60 @@ export async function POST(req: NextRequest) {
         );
     }
 
-    // ── 5. Create the booking document ────────────────────────────────────────
+    // Resolve agency manager ID
+    const agencyManagerId = (['admin', 'super_admin', 'agency_manager'].includes(role))
+        ? uid
+        : (userData.managedAgencyId || agencyId);
+
     const bookingId   = `AGT-${Date.now().toString(36).toUpperCase()}`;
     const paymentStatus = paid ? 'paid'      : 'pending';
-    const bookingStatus = paid ? 'confirmed' : 'pending';
+    const bookingStatus = paid ? 'confirmed' : 'reserved';
+
+    const resolvedStationId = stationId || userData.stationId || '';
 
     const bookingRef = db.collection('bus').doc();
     await bookingRef.set({
         bookingId,
         tripId,
         agencyId,
-        stationId:    stationId || userData.stationId || '',
+        stationId:      resolvedStationId,
         seatNumber,
-        customerName: name.trim(),
-        phone:        phone.trim(),
+        customerName:   name.trim(),
+        phone:          phone.trim(),
         paymentStatus,
-        status:       bookingStatus,
-        bookedByAgent: true,
-        agentId:      uid,
-        from:         trip.origin      || '',
-        to:           trip.destination || '',
-        amount:       trip.price       || 0,
-        userId:       '',
-        createdAt:    FieldValue.serverTimestamp(),
+        bookingStatus,
+        status:         bookingStatus,
+        bookedByAgent:  true,
+        agentId:        uid,
+        agencyManagerId,
+        from:           trip.origin      || '',
+        to:             trip.destination || '',
+        amount:         trip.price       || 0,
+        userId:         '',
+        deleted:        false,
+        createdAt:      FieldValue.serverTimestamp(),
+        updatedAt:      FieldValue.serverTimestamp(),
     });
 
-    // ── 6. Update trip seat arrays ────────────────────────────────────────────
     const seatField = paid ? 'bookedSeats' : 'pendingSeats';
     await tripRef.update({
         [seatField]:  FieldValue.arrayUnion(seatNumber),
         updatedAt:    FieldValue.serverTimestamp(),
+    });
+
+    // Write immutable CREATE audit log
+    await db.collection('ticketAuditLogs').add({
+        ticketId:       bookingRef.id,
+        tripId,
+        agencyId,
+        stationId:      resolvedStationId,
+        actionType:     'CREATE',
+        performedBy:    uid,
+        performedByRole: role,
+        changes:        [],
+        timestamp:      FieldValue.serverTimestamp(),
+        bookingId,
+        customerName:   name.trim(),
     });
 
     return NextResponse.json({
