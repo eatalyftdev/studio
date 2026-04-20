@@ -3,6 +3,11 @@
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
 
+## Recent Changes (April 2026 — Production Console Hardening)
+- **Null-safe `toLowerCase` across all pages**: Added `|| ''` guards before every `.toLowerCase()` call on Firestore fields that can be undefined (`status`, `type`, `origin`, `destination`, `details`, `id`, `comment`, `userName`, `name`). Affected files: `bus-ticket-view.tsx`, `bus/page.tsx`, `admin-actions.ts`, `parcel/history/page.tsx`, `vendor/orders/page.tsx`, `dispatch/orders/page.tsx`, `hotel/reviews/page.tsx`, `transaction-ledger.tsx`, `invoice-dialog.tsx`.
+- **Firestore offline persistence**: `initializeFirestore` now called first (before `getFirestore`) with `localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })` + `experimentalForceLongPolling: true` so pending writes survive network drops and page navigation.
+- **Dev-only logs gated**: `"API REQUEST"` log in `api-client.ts` and `[EataSync] Non-operational role` in `use-fcm.ts` now only emit when `NODE_ENV !== 'production'`.
+
 ## Recent Changes (April 2026 — Sprint 3: Ticket Registry & Management System)
 - **`/api/station/update-ticket` (PATCH)**: New API for editing bus tickets. Validates seat conflicts (no double-booking), supports seat/passenger/payment/booking status edits, soft-delete (`deleted: true`), updates trip `bookedSeats`/`pendingSeats` arrays atomically, writes immutable `ticketAuditLogs` entries on every change.
 - **`/api/station/book-seat` enhanced**: Now writes `bookingStatus`, `agencyManagerId`, `deleted: false`, `updatedAt` fields on ticket creation. Writes a `CREATE` audit log entry into `ticketAuditLogs` collection.
