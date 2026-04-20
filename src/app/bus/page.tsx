@@ -214,7 +214,6 @@ export default function BusPage() {
             start.setHours(0, 0, 0, 0);
             const q = query(
                 collection(db, 'trips'),
-                where('status', 'in', ['scheduled', 'boarding']),
                 where('departureAt', '>=', Timestamp.fromDate(start)),
                 orderBy('departureAt', 'asc')
             );
