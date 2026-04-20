@@ -3,8 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFirestore, useUser } from '@/firebase';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { getUpcomingTrips } from '@/lib/services/busService';
+import { doc, getDoc, updateDoc, collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
 import { useBusStore } from '@/store/busStore';
 import { BusTrip } from '@/lib/types/bus';
 import { formatXAF, formatTripDate, formatTime, cn } from '@/lib/utils';
@@ -211,11 +210,69 @@ export default function BusPage() {
         setLoading(true);
         setError(null);
         try {
-            const result = await getUpcomingTrips(db);
-            // Client-side filter — case insensitive, handles typos better than query
-            const filtered = result.filter(t =>
-                (t.from ?? '').toLowerCase().trim() === city.toLowerCase().trim()
+            const start = new Date();
+            start.setHours(0, 0, 0, 0);
+            const q = query(
+                collection(db, 'trips'),
+                where('status', 'in', ['scheduled', 'boarding']),
+                where('departureAt', '>=', Timestamp.fromDate(start)),
+                orderBy('departureAt', 'asc')
             );
+            const snap = await getDocs(q);
+
+            // Batch-fetch agency names
+            const agencyIds = [...new Set(snap.docs.map(d => d.data().agencyId).filter(Boolean))];
+            const agencyNames: Record<string, string> = {};
+            await Promise.all(
+                agencyIds.map(async (aid) => {
+                    try {
+                        const aSnap = await getDoc(doc(db, 'agencies', aid));
+                        if (aSnap.exists()) agencyNames[aid] = aSnap.data()?.name ?? aid;
+                    } catch { /* ignore */ }
+                })
+            );
+
+            const mapped: BusTrip[] = snap.docs.map(d => {
+                const data = d.data();
+                const depAt = data.departureAt?.toDate
+                    ? data.departureAt.toDate()
+                    : data.departureAt?.seconds
+                        ? new Date(data.departureAt.seconds * 1000)
+                        : new Date();
+                const booked = data.bookedSeats?.length ?? data.occupancy ?? 0;
+                const available = Math.max(0, (data.totalSeats ?? 0) - booked);
+                const busClass = data.busClass ?? 'classic';
+                const busType = busClass === 'vip' ? 'VIP'
+                    : (busClass === '75' || busClass === '65' ? 'Executive' : 'Standard');
+                return {
+                    id: d.id,
+                    from: data.origin ?? '',
+                    to: data.destination ?? '',
+                    departureDate: depAt.toISOString().split('T')[0],
+                    departureTime: depAt.toTimeString().substring(0, 5),
+                    arrivalTime: '',
+                    totalSeats: data.totalSeats ?? 0,
+                    availableSeats: available,
+                    seats: [],
+                    baseFare: data.price ?? 0,
+                    status: data.status ?? 'scheduled',
+                    createdBy: data.agencyId ?? '',
+                    createdAt: data.createdAt ?? null,
+                    updatedAt: data.updatedAt ?? null,
+                    amenities: data.amenities ?? [],
+                    busType,
+                    busNumber: data.busNumber ?? '',
+                    busCompany: agencyNames[data.agencyId] ?? data.agencyId ?? 'Bus Company',
+                } as BusTrip;
+            });
+
+            // Client-side origin filter
+            const filtered = city === '__all__'
+                ? mapped
+                : mapped.filter(t =>
+                    (t.from ?? '').toLowerCase().trim() === city.toLowerCase().trim()
+                );
+
             setAllTrips(filtered);
             store.setTrips(filtered);
         } catch {
@@ -289,7 +346,7 @@ export default function BusPage() {
 
     const handleSelectTrip = (trip: BusTrip) => {
         store.setSelectedTrip(trip);
-        router.push(`/bus/${trip.id}/seats`);
+        router.push(`/trips/${trip.id}`);
     };
 
     const handleCitySelect = async (city: string) => {
@@ -305,18 +362,8 @@ export default function BusPage() {
     };
 
     const handleBrowseAll = async () => {
-        if (!db) return;
-        setLoading(true);
-        setError(null);
-        try {
-            const result = await getUpcomingTrips(db);
-            setAllTrips(result);
-            store.setDestinationFilter(null);
-        } catch {
-            setError('Failed to load trips.');
-        } finally {
-            setLoading(false);
-        }
+        store.setDestinationFilter(null);
+        await fetchTrips('__all__');
     };
 
     // Client-side destination filter

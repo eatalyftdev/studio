@@ -348,27 +348,31 @@ service cloud.firestore {
       );
     }
 
-    // Bus tickets — checkedIn is now set via Admin SDK (server route).
-    // Clients may still read freely; only agency staff or the ticket owner
-    // may update metadata (seat swap, cancellation). The checkedIn field
-    // itself is protected server-side via the transaction.
-    //
-    // Agency staff (sub_agent / agency_manager) may create bookings on behalf
-    // of walk-in passengers where userId is empty (no app account required).
+    // Bus tickets — booked via Admin SDK API (bypasses these rules for create).
+    // Clients need read access for QR verify, agency scan, and history views.
     match /bus/{bookingId} {
+      // API route creates tickets via Admin SDK — no client-side create needed,
+      // but allow it as fallback for station agents creating walk-in tickets.
       allow create: if isSignedIn() && (
-        // Normal user booking their own ticket
         request.resource.data.userId == request.auth.uid ||
-        // Station agent or agency manager booking for a walk-in passenger
         isAgencyStaff(request.resource.data.get('agencyId', '__none__')) ||
         isAdmin()
       );
-      allow read: if true;
+      // Individual ticket lookup: owner, agency staff, admin, or anyone with the ID (QR scan)
+      allow get: if true;
+      // List queries: must be authenticated; admin sees all; agency sees own; user sees own
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        isAccountant() ||
+        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
+        resource.data.userId == uid()
+      );
+      // Updates: check-in status by agency staff; admin can update anything
       allow update: if isAdmin() ||
                     isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
-                    (isSignedIn() && resource.data.userId == uid());
-      allow delete: if isAdmin() ||
-                    isAgencyStaff(resource.data.get('agencyId', '__none__'));
+                    (isSignedIn() && resource.data.userId == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
+      // Delete: admin only (agency staff can cancel via status update)
+      allow delete: if isAdmin();
     }
 
     match /food_orders/{orderId} {
@@ -519,8 +523,11 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
+        // Booking API updates seats/occupancy (Admin SDK bypasses, but allow clients too)
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt'])
       );
+      // Only admin can hard-delete trips; agency staff should set status=cancelled
+      allow delete: if isAdmin();
     }
 
     match /drivers/{driverId} {
