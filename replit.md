@@ -416,17 +416,42 @@ Real-time location-based proximity filtering implemented across all services:
 | `GET /api/jobs/nearby?lat=&lng=&radius=` | Fetch open jobs within radius for drivers/agents |
 | `GET /api/drivers/nearby?lat=&lng=&radius=` | Fetch online drivers/agents (admin/dispatch only) |
 
-### WebSocket Events (v2)
+### WebSocket Events (v3.0)
 | Event | Direction | Description |
 |-------|-----------|-------------|
-| `location:update` | client→server | Driver/agent sends GPS update |
+| `register` | client→server | Authenticate, join role + user rooms |
+| `location:update` | client→server | Driver/agent/handyman/nanny GPS update (1 s rate limit) |
 | `location:broadcast` | server→clients | Location forwarded to admin/dispatch/trackers |
-| `ride_request` | server→driver | Proximity-filtered ride request (only within radius) |
-| `parcel_assigned` | server→agent | Proximity-filtered parcel assignment |
-| `job:accepted` | client→server | Partner accepts a job |
-| `job:rejected` | client→server | Partner rejects/times out a job |
-| `dispatch:nearby` | client→server | Dispatch queries nearby partners |
+| `trip:join` / `trip:leave` | client→server | Join/leave bus trip update room (`trip_<id>`) |
+| `order:track` / `order:untrack` | client→server | Join/leave food order tracking room (`order_<id>`) |
+| `chat:join` / `chat:leave` | client→server | Join/leave real-time chat room (`chat:<id>`) |
+| `chat:message` | bidirectional | Chat relay + recipient notification |
+| `ride_request` | server→driver | Proximity-filtered ride request |
+| `ride_accept/start/complete/cancelled` | server→user | Ride lifecycle events |
+| `order_created/ready/picked_up/delivered` | server→vendor/user | Food order events |
+| `parcel_pickup/delivered` / `new_delivery_request` | server→user/agent | Parcel events |
+| `service_assigned` / `handyman_job_update` | server→handyman | Handyman events |
+| `new_nanny_job` / `nanny_job_update` | server→nanny | Nanny events |
+| `trip_update` | server→trip room | Bus trip status update |
+| `notification` | server→user | Generic push notification |
+| `system_update` | server→all | App version change / module toggle (triggers reload) |
+| `admin_event` | server→admin | Partner online/offline + job lifecycle |
+| `dispatch_event` | server→dispatch | Same as admin_event for dispatch room |
+| `job:accepted` / `job:rejected` | client→server | Partner accepts/rejects a job |
+| `job:assigned` | client→server | Dispatch assigns a job to a partner (admin/dispatch only) |
+| `dispatch:nearby` | client→server | Query nearby online partners |
 | `dispatch:nearby_result` | server→dispatch | List of nearby drivers/agents |
+| `sendNotification` | client→server | Admin sends direct user notification |
+| `sendRoleNotification` | client→server | Admin sends notification to a role room |
+| `broadcastAll` | client→server | Admin sends global notification |
+
+#### Internal HTTP Endpoints (x-ws-secret required)
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/internal/emit` | POST | Emit any event — room, userId, proximity, or global |
+| `/internal/nearby-drivers` | GET | Online partners near a coordinate |
+| `/internal/stats` | GET | Live registry — connections, roles, locations |
+| `/health` | GET | Public health check |
 
 ### Location Storage
 - Firestore collection: `driver_locations/{userId}` — fields: `userId`, `role`, `latitude`, `longitude`, `isOnline`, `lastUpdatedAt`
