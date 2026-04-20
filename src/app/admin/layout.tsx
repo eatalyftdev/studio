@@ -130,6 +130,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby, permission: 'nannies' },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building, permission: 'agencies' },
           { href: '/admin/management/stations', label: 'Station Management', icon: MapPin, permission: 'agencies' },
+          { href: '/admin/management/sub-agents', label: 'Sub-Agent Registry', icon: Users, permission: 'agencies' },
           { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus, permission: 'trips' },
           { href: '/admin/management/menu', label: 'Global Menu', icon: LayoutGrid, permission: 'menu' },
           { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket, permission: 'bus_tickets' },
