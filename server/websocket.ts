@@ -82,6 +82,7 @@ const ALLOWED_ORIGINS: (string | RegExp)[] = [
   "http://localhost:5000",
   "http://0.0.0.0:5000",
   "https://eatalyft.cm",
+  "https://eatalyft.vercel.app",
   "https://www.eatalyft.cm",
   /\.vercel\.app$/,
   /\.replit\.dev$/,
