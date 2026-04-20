@@ -7,6 +7,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
+import { bookSeats } from '@/lib/services/busService';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,7 +28,7 @@ import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
 import { initiateRailwayPayment, PaymentError, PAYMENT_ERROR_MESSAGES } from '@/lib/payment';
 
-const paymentMethods = [
+const allPaymentMethods = [
     { id: 'wallet', name: 'EataPay', icon: Wallet, sub: 'Digital Balance' },
     { id: 'momo', name: 'MoMo Pay', icon: SmartphoneNfc, sub: 'Mobile Money' },
     { id: 'cash', name: 'Cash / COD', icon: CircleDollarSign, sub: 'Direct Settlement' },
@@ -53,6 +54,16 @@ function CheckoutFlow() {
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'momo' | 'cash'>('wallet');
   const [momoNumber, setMomoNumber] = useState('');
   const [momoService, setMomoService] = useState<'MTN' | 'ORANGE'>('MTN');
+
+  // Bus-specific passenger fields
+  const [passengerName, setPassengerName] = useState('');
+  const [passengerPhone, setPassengerPhone] = useState('');
+
+  // Filter out cash for bus bookings
+  const paymentMethods = useMemo(
+    () => serviceType === 'Bus' ? allPaymentMethods.filter((m) => m.id !== 'cash') : allPaymentMethods,
+    [serviceType]
+  );
 
   const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -200,76 +211,33 @@ function CheckoutFlow() {
               missionId = rideResult.rideId;
           } else if (serviceType === 'Bus' && !missionId) {
               busTripId = searchParams.get('tripId') || undefined;
-              busSeats = searchParams.get('seats')?.split(',').filter(Boolean) || [];
-              const seats = busSeats;
-              let tripOrigin = '';
-              let tripDest = '';
-              let tripBusNumber = '';
-              let tripBusClass: 'classic' | 'vip' = 'classic';
-              let tripUnitPrice = subtotal;
+              const seatNumbersParam = searchParams.get('seatNumbers') || searchParams.get('seats') || '';
+              busSeats = seatNumbersParam.split(',').filter(Boolean);
 
-              if (busTripId && firestore) {
-                  try {
-                      const tripSnap = await getDoc(fsDoc(firestore, 'trips', busTripId));
-                      if (tripSnap.exists()) {
-                          const td = tripSnap.data();
-                          busAgencyId = td.agencyId;
-                          busStationId = td.stationId;
-                          busStationName = td.stationName;
-                          tripOrigin = td.origin || '';
-                          tripDest = td.destination || '';
-                          tripBusNumber = td.busNumber || '';
-                          tripBusClass = td.busClass || 'classic';
-                          tripUnitPrice = td.price || subtotal;
-                      }
-                  } catch { /* non-fatal */ }
+              if (!busTripId || busSeats.length === 0) {
+                  throw new Error('Missing trip or seat information. Please start over.');
+              }
+              if (!passengerName.trim() || !passengerPhone.trim()) {
+                  throw new Error('Passenger name and phone number are required.');
               }
 
-              let custName = user?.displayName || '';
-              if (!custName) {
-                  try {
-                      const uSnap = await getDoc(fsDoc(firestore, 'users', user.uid));
-                      if (uSnap.exists()) {
-                          const u = uSnap.data();
-                          custName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || user.email || 'Passenger';
-                      }
-                  } catch { /* non-fatal */ }
-              }
-              custName = custName || user?.email || 'Passenger';
-
-              const bookingRef = await addDoc(collection(firestore, 'bus'), {
-                  ...commonData,
+              const busResult = await bookSeats(firestore, {
+                  tripId: busTripId,
                   userId: user.uid,
-                  tripId: busTripId || null,
-                  agencyId: busAgencyId || null,
-                  stationId: busStationId || null,
-                  stationName: busStationName || null,
-                  seatNumbers: seats,
-                  seatNumber: seats.length === 1 ? seats[0] : seats.join(', '),
-                  from: tripOrigin,
-                  to: tripDest,
-                  busNumber: tripBusNumber,
-                  busClass: tripBusClass,
-                  customerName: custName,
-                  amount: tripUnitPrice * seats.length,
-                  price: netPayable,
-                  bookingStatus: 'reserved',
-                  paymentStatus: 'pending',
-                  status: 'booked',
-                  bookedByUser: true,
-                  deleted: false,
-                  createdAt: serverTimestamp()
+                  bookedBy: user.uid,
+                  bookedByRole: 'customer',
+                  bookedByName: user.displayName ?? user.email ?? 'Customer',
+                  passengerName: passengerName.trim(),
+                  passengerPhone: passengerPhone.trim(),
+                  seatNumbers: busSeats,
+                  paymentMethod: paymentMethod === 'momo' ? 'momopay' : 'wallet',
+                  momoPhone: paymentMethod === 'momo' ? momoNumber : undefined,
               });
-              missionId = bookingRef.id;
 
-              if (busTripId && seats.length > 0) {
-                  try {
-                      await updateDoc(fsDoc(firestore, 'trips', busTripId), {
-                          pendingSeats: arrayUnion(...seats),
-                          updatedAt: serverTimestamp()
-                      });
-                  } catch { /* non-fatal */ }
+              if (!busResult.success) {
+                  throw new Error(busResult.error ?? 'Booking failed. Please try again.');
               }
+              missionId = busResult.bookingId ?? '';
           } else if (serviceType === 'Handyman' && !missionId) {
               const jobRef = await addDoc(collection(firestore, 'handyman_jobs'), {
                   ...commonData,
@@ -579,6 +547,35 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                             </div>
                         )}
                     </section>
+
+                    {/* Bus passenger details */}
+                    {serviceType === 'Bus' && (
+                        <section className="space-y-6">
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Passenger Details</h3>
+                            <div className="rounded-[2.5rem] bg-card p-8 border border-border/50 space-y-4">
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Full Name *</Label>
+                                    <Input
+                                        value={passengerName}
+                                        onChange={(e) => setPassengerName(e.target.value)}
+                                        placeholder="Passenger full name"
+                                        required
+                                        className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Phone Number *</Label>
+                                    <Input
+                                        value={passengerPhone}
+                                        onChange={(e) => setPassengerPhone(e.target.value)}
+                                        placeholder="+237 6XX XXX XXX"
+                                        required
+                                        className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner"
+                                    />
+                                </div>
+                            </div>
+                        </section>
+                    )}
 
                     <section className="space-y-6">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Payment Protocol</h3>

@@ -3,6 +3,22 @@
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
 
+## Recent Changes (April 2026 — Bus Booking Module v2)
+Complete production-ready bus booking module built from scratch:
+- **Types** (`src/lib/types/bus.ts`): `BusTrip`, `BusBooking`, `BusSeat`, `UserWallet`, all status enums.
+- **Service layer** (`src/lib/services/busService.ts`): `getUpcomingTrips`, `subscribeTripSeats` (real-time onSnapshot), `getTripById`, `getBookingById`, `getUserBookings`, `getTripBookings`, `bookSeats` (Firestore transaction, 5-seat max, wallet deduction), `cancelBooking` (refund to wallet), `confirmMomoBooking`.
+- **Zustand store** (`src/store/busStore.ts`): global state for trips, selectedTrip, selectedSeats (5-seat max enforcement), bookings, search filters.
+- **Utils** (`src/lib/utils.ts`): `formatXAF`, `formatTripDate`, `formatTime`, `generateSeatGrid` helpers added.
+- **Bus listing page** (`/bus`): search by city/date, trip cards, live seat count, "Select Seats" CTA.
+- **Seat selection** (`/bus/[tripId]/seats`): real-time seat sync via `onSnapshot`, seat grid, 5-seat max, sticky pricing footer, proceeds to checkout.
+- **Checkout** (`/checkout?type=Bus`): passenger name/phone form, cash option removed for bus, calls new `bookSeats` transactional service.
+- **Success/ticket** (`/bus/success/[bookingId]`): QR code (qrcode.react), download via html2canvas, share, digital ticket layout.
+- **Booking history** (`/history/bus`): grouped Upcoming/Past/Cancelled, card-per-booking.
+- **Booking detail** (`/history/bus/[bookingId]`): full ticket, QR, download, cancel with wallet refund.
+- **Staff booking** (`/dashboard/bus/trips/[tripId]/book`): real-time seat map + live bookings table, passenger form, wallet/momo payment, success dialog.
+- **Packages installed**: `zustand`, `qrcode.react`, `html2canvas`.
+- **Zero TypeScript errors** after implementation.
+
 ## Recent Changes (April 2026 — Production Console Hardening)
 - **Null-safe `toLowerCase` across all pages**: Added `|| ''` guards before every `.toLowerCase()` call on Firestore fields that can be undefined (`status`, `type`, `origin`, `destination`, `details`, `id`, `comment`, `userName`, `name`). Affected files: `bus-ticket-view.tsx`, `bus/page.tsx`, `admin-actions.ts`, `parcel/history/page.tsx`, `vendor/orders/page.tsx`, `dispatch/orders/page.tsx`, `hotel/reviews/page.tsx`, `transaction-ledger.tsx`, `invoice-dialog.tsx`.
 - **Firestore offline persistence**: `initializeFirestore` now called first (before `getFirestore`) with `localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })` + `experimentalForceLongPolling: true` so pending writes survive network drops and page navigation.
