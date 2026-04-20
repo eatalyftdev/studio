@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { BusTrip, BusBooking } from '@/lib/types/bus';
 
+type LocationStatus = 'detecting' | 'detected' | 'denied' | 'manual';
+
 interface BusStore {
   trips: BusTrip[];
   tripsLoading: boolean;
@@ -28,6 +30,14 @@ interface BusStore {
   setSearchFrom: (v: string) => void;
   setSearchTo: (v: string) => void;
   setSearchDate: (v: string) => void;
+
+  // Location-first discovery
+  detectedCity: string | null;
+  locationStatus: LocationStatus;
+  destinationFilter: string | null;
+  setDetectedCity: (city: string | null) => void;
+  setLocationStatus: (s: LocationStatus) => void;
+  setDestinationFilter: (dest: string | null) => void;
 }
 
 export const useBusStore = create<BusStore>((set, get) => ({
@@ -65,4 +75,12 @@ export const useBusStore = create<BusStore>((set, get) => ({
   setSearchFrom: (v) => set({ searchFrom: v }),
   setSearchTo: (v) => set({ searchTo: v }),
   setSearchDate: (v) => set({ searchDate: v }),
+
+  // Location-first discovery
+  detectedCity: null,
+  locationStatus: 'detecting',
+  destinationFilter: null,
+  setDetectedCity: (city) => set({ detectedCity: city }),
+  setLocationStatus: (s) => set({ locationStatus: s }),
+  setDestinationFilter: (dest) => set({ destinationFilter: dest }),
 }));

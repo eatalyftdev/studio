@@ -1,0 +1,910 @@
+Here is the precise prompt to paste into your AI builder:
+
+---
+
+```
+You are a senior Next.js 14 developer working on EataLyft 
+(eatalyft.vercel.app). The app uses Firebase Firestore, Firebase Auth, 
+Zustand, Tailwind CSS, and Radix UI components.
+
+You have a new set of console errors to fix AND a complete UX redesign 
+for the /bus page. Address everything below in one pass.
+
+═══════════════════════════════════════════════════════════════
+PART 1: FIX THE WEBSOCKET / SOCKET.IO CRASH LOOP
+═══════════════════════════════════════════════════════════════
+
+The app is connecting to wss://eatalyft-websocket.fly.dev/socket.io 
+and getting 400 Bad Request on every poll and POST, causing an infinite 
+reconnect loop that floods the console and degrades performance.
+
+The root cause: the Socket.io client is trying to upgrade from HTTP 
+polling to WebSocket, but the Fly.dev server is either down, 
+misconfigured for WebSocket upgrades, or not running Socket.io v4 
+properly.
+
+IMMEDIATE FIX — add graceful degradation to the EataSync socket client:
+
+Find the file that initializes the Socket.io connection 
+(likely lib/eataSync.ts or lib/socket.ts or similar — 
+search for "eatalyft-websocket.fly.dev").
+
+Replace the socket initialization with this resilient version:
+
+```typescript
+// lib/eataSync.ts  (or wherever the socket is initialized)
+import { io, Socket } from "socket.io-client"
+
+const WEBSOCKET_URL = process.env.NEXT_PUBLIC_WEBSOCKET_URL 
+  ?? "https://eatalyft-websocket.fly.dev"
+
+let socket: Socket | null = null
+let connectionAttempts = 0
+const MAX_ATTEMPTS = 3
+
+export function getEataSyncSocket(): Socket | null {
+  if (typeof window === "undefined") return null
+  if (socket?.connected) return socket
+  if (connectionAttempts >= MAX_ATTEMPTS) {
+    // Stop trying — server is down. Fall back to Firestore real-time only.
+    if (process.env.NODE_ENV === "development") {
+      console.log("[EataSync] Max reconnect attempts reached. Using Firestore-only mode.")
+    }
+    return null
+  }
+  
+  socket = io(WEBSOCKET_URL, {
+    transports: ["polling"],       // polling only — skip WebSocket upgrade
+    upgrade: false,                // CRITICAL: disable upgrade to prevent 400 loop
+    reconnectionAttempts: MAX_ATTEMPTS,
+    reconnectionDelay: 5000,
+    timeout: 10000,
+    autoConnect: false,            // manual connect — don't connect on import
+  })
+  
+  socket.on("connect_error", (err) => {
+    connectionAttempts++
+    if (process.env.NODE_ENV === "development") {
+      console.log(`[EataSync] Connection error (attempt ${connectionAttempts}/${MAX_ATTEMPTS}):`, err.message)
+    }
+    if (connectionAttempts >= MAX_ATTEMPTS) {
+      socket?.disconnect()
+      socket = null
+    }
+  })
+  
+  socket.on("connect", () => {
+    connectionAttempts = 0
+    if (process.env.NODE_ENV === "development") {
+      console.log("[EataSync] Connected successfully")
+    }
+  })
+  
+  return socket
+}
+
+export function disconnectEataSync() {
+  socket?.disconnect()
+  socket = null
+  connectionAttempts = 0
+}
+```
+
+IMPORTANT: The bus booking module must NOT depend on Socket.io for 
+real-time seat updates. It must use ONLY Firestore onSnapshot() 
+listeners (already built in busService.ts). Socket.io is a secondary 
+enhancement only. Remove any Socket.io calls from bus-related code.
+
+═══════════════════════════════════════════════════════════════
+PART 2: FIX ZUSTAND DEPRECATED IMPORT (still present)
+═══════════════════════════════════════════════════════════════
+
+Search the entire codebase for:
+  import create from 'zustand'
+  import create from "zustand"
+
+Replace every instance with:
+  import { create } from 'zustand'
+  import { create } from "zustand"
+
+═══════════════════════════════════════════════════════════════
+PART 3: REDESIGN THE /bus PAGE — LOCATION-FIRST DISCOVERY
+═══════════════════════════════════════════════════════════════
+
+THE PROBLEM WITH THE CURRENT DESIGN:
+The current /bus page shows a search bar asking users to type "From" 
+and "To". This is bad UX because:
+- Users in Bamenda should not have to type "Bamenda" — the app should 
+  already know where they are
+- Empty search boxes cause confusion about what trips exist
+- Users don't know what cities are available
+- The Firestore query with user-typed strings causes inconsistent 
+  results (capitalization issues, typos)
+
+THE NEW DESIGN PHILOSOPHY:
+Show trips automatically based on the user's detected location.
+No search bar. No typing required. Pure discovery UX.
+Think: "Here are buses leaving from where you are right now."
+
+───────────────────────────────────────────────────────────────
+BUILD THIS EXACT PAGE: app/bus/page.tsx
+───────────────────────────────────────────────────────────────
+
+STEP 1 — Location Detection Flow
+
+When the page loads, immediately:
+
+A) First, try to get city from the user's Firestore profile:
+   const userDoc = await getDoc(doc(db, "users", auth.currentUser.uid))
+   const profileCity = userDoc.data()?.city  // e.g. "Bamenda"
+
+B) If no profile city, try browser Geolocation API:
+   navigator.geolocation.getCurrentPosition(success, error, {
+     timeout: 8000,
+     enableHighAccuracy: false
+   })
+   On success: reverse geocode using:
+   fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`)
+   Extract city from response.address.city || response.address.town || 
+   response.address.state_district
+
+C) If geolocation denied or fails: show city picker (see below)
+
+D) Save detected city to Zustand store AND update Firestore user profile 
+   so next visit is instant
+
+STEP 2 — Location States to Handle
+
+State 1 — DETECTING (loading)
+Show a clean skeleton with animated pulse:
+- "Finding trips near you..." text with a location pin icon
+- 3 skeleton trip cards below
+
+State 2 — CITY DETECTED (success)
+Show: 
+- Location pill at the top: "📍 Departing from Bamenda" with a small 
+  "Change" link that opens the city picker
+- List of trips departing from that city (fetched from Firestore)
+- Grouped by departure date: "Today", "Tomorrow", "This Week"
+
+State 3 — PERMISSION DENIED (fallback)
+Show a city picker — a grid of available cities as tap buttons:
+   [Bamenda] [Douala] [Yaoundé] [Bafoussam] [Buea] [Limbe]
+   [Kumba]   [Ngaoundéré] [Garoua] [Maroua] [Bertoua]
+User taps their city → trips load immediately
+
+State 4 — NO TRIPS (empty)
+Show:
+- "No trips found departing from [City]" 
+- "Check back soon — more trips are added daily"
+- Button: "Browse all destinations" → shows ALL upcoming trips regardless 
+  of location
+- If staff role: "Create a Trip" button → /dashboard/bus/trips/new
+
+STEP 3 — Trip Cards Design
+
+Each trip card shows:
+┌─────────────────────────────────────────────────────┐
+│  [Bus company name]              [VIP] badge         │
+│                                                      │
+│  BAMENDA  ────────────→  DOUALA                      │
+│  08:30 AM                  2:30 PM (est.)            │
+│                                                      │
+│  Thu, 17 Apr 2026                                    │
+│                                                      │
+│  🪑 47 seats left   ·   5,000 XAF / seat             │
+│                                                      │
+│  [AC] [WiFi] [USB]           [Select Seats →]        │
+└─────────────────────────────────────────────────────┘
+
+Seat availability color coding:
+- seats > 20: green text "47 seats left"
+- seats 5–20: amber text "12 seats left"  
+- seats 1–4: red text "3 seats left — hurry!"
+- seats = 0: "Fully Booked" badge, button disabled/hidden
+
+Clicking "Select Seats →" stores the trip in Zustand and navigates to:
+/bus/[tripId]/seats
+
+STEP 4 — Destination Filter (NOT a search bar)
+
+Below the "Departing from [City]" pill, show destination quick-filters 
+as horizontal scrollable chip buttons:
+
+[All Destinations] [Douala] [Yaoundé] [Bafoussam] [Buea]
+
+These chips filter the already-loaded trips client-side using 
+Array.filter() — NO new Firestore query on each tap.
+
+The selected chip has a filled/active style, others are outlined.
+
+STEP 5 — Firestore Query Logic
+
+```typescript
+// Fetch trips based on detected city
+async function getTripsByDepartureCity(fromCity: string): Promise<BusTrip[]> {
+  const today = new Date().toISOString().split("T")[0]
+  
+  // Normalize city for comparison (handle capitalization)
+  const normalizedCity = fromCity.trim()
+  
+  const q = query(
+    collection(db, "busTrips"),
+    where("status", "in", ["scheduled", "boarding"]),
+    where("departureDate", ">=", today),
+    orderBy("departureDate", "asc"),
+    orderBy("departureTime", "asc"),
+    limit(50)
+  )
+  
+  const snap = await getDocs(q)
+  const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as BusTrip))
+  
+  // Client-side city filter (case-insensitive, handles typos better)
+  return all.filter(trip => 
+    (trip.from ?? "").toLowerCase().trim() === normalizedCity.toLowerCase()
+  )
+}
+```
+
+STEP 6 — Zustand Store Update
+
+Update busStore.ts to add location state:
+
+```typescript
+// Add to BusStore interface:
+detectedCity: string | null
+locationStatus: "detecting" | "detected" | "denied" | "manual"
+destinationFilter: string | null  // null = "All Destinations"
+
+// Add setters:
+setDetectedCity: (city: string | null) => void
+setLocationStatus: (s: "detecting" | "detected" | "denied" | "manual") => void
+setDestinationFilter: (dest: string | null) => void
+```
+
+STEP 7 — Date Grouping Logic
+
+Group fetched trips into sections:
+
+```typescript
+function groupTripsByDate(trips: BusTrip[]) {
+  const today = new Date().toISOString().split("T")[0]
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().split("T")[0]
+  
+  return {
+    today: trips.filter(t => t.departureDate === today),
+    tomorrow: trips.filter(t => t.departureDate === tomorrow),
+    later: trips.filter(t => t.departureDate > tomorrow),
+  }
+}
+```
+
+Render each group with a section header:
+- "Today · Thu, Apr 17" (bold, slightly larger)
+- "Tomorrow · Fri, Apr 18"
+- "Upcoming"
+
+If a group is empty, skip it — don't show the header.
+
+STEP 8 — Page Header Design
+
+```
+┌─────────────────────────────────────────┐
+│  ← Back        Book Bus Tickets         │
+│                                         │
+│  📍 Departing from Bamenda    [Change]  │
+│  ─────────────────────────────────────  │
+│  [All] [Douala] [Yaoundé] [Bafoussam]  │
+│   ↑ horizontal scroll chips             │
+└─────────────────────────────────────────┘
+```
+
+The "Change" button opens a bottom sheet / modal showing the city grid:
+Use Radix Dialog or Sheet component.
+Cities grid: 2 columns on mobile, 3 on desktop.
+Each city is a button. On tap: sets city, closes modal, reloads trips.
+Also save selected city to Firestore user profile for persistence.
+
+STEP 9 — Performance: Caching Trips
+
+After fetching, store trips in Zustand so navigating back 
+(e.g. from seats page back to /bus) doesn't re-fetch:
+
+```typescript
+// In page component:
+const cachedTrips = useBusStore(s => s.trips)
+const cachedCity = useBusStore(s => s.detectedCity)
+
+useEffect(() => {
+  // Only fetch if city changed or no cached trips
+  if (cachedTrips.length > 0 && cachedCity === detectedCity) {
+    setTrips(cachedTrips)
+    setLoading(false)
+    return
+  }
+  fetchTrips()
+}, [detectedCity])
+```
+
+═══════════════════════════════════════════════════════════════
+PART 4: SERVICE WORKER FIRESTORE INTERCEPT FIX
+═══════════════════════════════════════════════════════════════
+
+The sw.js is intercepting Firestore Write channel requests and causing 
+fetch failures. Find sw.js and add Firestore to the bypass list:
+
+```javascript
+// In sw.js — add to fetch event handler
+self.addEventListener("fetch", (event) => {
+  const url = event.request.url
+  
+  // BYPASS: Never intercept Firestore, Firebase Auth, or Analytics
+  if (
+    url.includes("firestore.googleapis.com") ||
+    url.includes("firebase.googleapis.com") ||
+    url.includes("identitytoolkit.googleapis.com") ||
+    url.includes("securetoken.googleapis.com") ||
+    url.includes("google-analytics.com") ||
+    url.includes("eatalyft-websocket.fly.dev")
+  ) {
+    return  // Let browser handle these directly
+  }
+  
+  // ... rest of your existing fetch handler
+})
+```
+
+═══════════════════════════════════════════════════════════════
+PART 5: GOOGLE ANALYTICS FETCH FAILURE (NON-CRITICAL)
+═══════════════════════════════════════════════════════════════
+
+The Google Analytics collect POST is failing. This is a CORS/network 
+issue on Vercel. Add to next.config.js:
+
+```javascript
+// next.config.js
+const nextConfig = {
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              "connect-src 'self' https://*.googleapis.com https://*.google-analytics.com https://www.google-analytics.com https://eatalyft-websocket.fly.dev wss://eatalyft-websocket.fly.dev",
+              "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com",
+            ].join("; ")
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+═══════════════════════════════════════════════════════════════
+PART 6: COMPLETE PAGE FILE STRUCTURE TO CREATE/MODIFY
+═══════════════════════════════════════════════════════════════
+
+Files to CREATE or REPLACE:
+  app/bus/page.tsx           ← Complete location-first redesign
+  store/busStore.ts          ← Add location state fields
+  lib/eataSync.ts            ← Socket.io graceful degradation
+  sw.js                      ← Bypass Firestore requests
+  next.config.js             ← CSP headers
+
+Files to UPDATE (find and fix):
+  Any file with: import create from 'zustand'  →  import { create } from 'zustand'
+
+═══════════════════════════════════════════════════════════════
+PART 7: COMPLETE COMPONENT CODE FOR app/bus/page.tsx
+═══════════════════════════════════════════════════════════════
+
+Write the COMPLETE implementation. No TODOs, no placeholders.
+
+```tsx
+"use client"
+import { useEffect, useState, useCallback } from "react"
+import { useRouter } from "next/navigation"
+import { doc, getDoc, updateDoc } from "firebase/firestore"
+import { db, auth } from "@/lib/firebase"
+import { useBusStore } from "@/store/busStore"
+import { getTripsByDepartureCity } from "@/lib/services/busService"
+import { BusTrip } from "@/lib/types/bus"
+import { formatXAF, formatTripDate, formatTime } from "@/lib/utils"
+
+// City list for picker
+const CAMEROON_CITIES = [
+  "Bamenda", "Douala", "Yaoundé", "Bafoussam", "Buea",
+  "Limbe", "Kumba", "Ngaoundéré", "Garoua", "Maroua",
+  "Bertoua", "Ebolowa", "Kribi", "Edéa", "Nkongsamba"
+]
+
+type LocationStatus = "detecting" | "detected" | "denied" | "manual"
+
+export default function BusPage() {
+  const router = useRouter()
+  const { 
+    trips, setTrips, setSelectedTrip,
+    detectedCity, setDetectedCity,
+    locationStatus, setLocationStatus,
+    destinationFilter, setDestinationFilter
+  } = useBusStore()
+  
+  const [loading, setLoading] = useState(true)
+  const [showCityPicker, setShowCityPicker] = useState(false)
+  const [allDestinations, setAllDestinations] = useState<string[]>([])
+  
+  // ── STEP 1: Detect city on mount ──────────────────────────────
+  useEffect(() => {
+    detectUserCity()
+  }, [])
+  
+  // ── STEP 2: Fetch trips when city is known ────────────────────
+  useEffect(() => {
+    if (detectedCity) {
+      fetchTripsForCity(detectedCity)
+    }
+  }, [detectedCity])
+  
+  const detectUserCity = async () => {
+    setLocationStatus("detecting")
+    
+    // A) Try Firestore user profile first
+    try {
+      const user = auth.currentUser
+      if (user) {
+        const userSnap = await getDoc(doc(db, "users", user.uid))
+        const profileCity = userSnap.data()?.city
+        if (profileCity && typeof profileCity === "string") {
+          setDetectedCity(profileCity)
+          setLocationStatus("detected")
+          return
+        }
+      }
+    } catch (e) {
+      // continue to geolocation
+    }
+    
+    // B) Try browser Geolocation
+    if (!navigator.geolocation) {
+      setLocationStatus("denied")
+      setShowCityPicker(true)
+      return
+    }
+    
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude } = position.coords
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
+            { headers: { "User-Agent": "EataLyft/1.0" } }
+          )
+          const data = await res.json()
+          const city = (
+            data.address?.city ||
+            data.address?.town ||
+            data.address?.state_district ||
+            data.address?.county ||
+            null
+          ) as string | null
+          
+          if (city) {
+            setDetectedCity(city)
+            setLocationStatus("detected")
+            // Save to profile for next visit
+            const user = auth.currentUser
+            if (user) {
+              updateDoc(doc(db, "users", user.uid), { city }).catch(() => {})
+            }
+          } else {
+            setLocationStatus("denied")
+            setShowCityPicker(true)
+          }
+        } catch {
+          setLocationStatus("denied")
+          setShowCityPicker(true)
+        }
+      },
+      () => {
+        // C) Permission denied — show city picker
+        setLocationStatus("denied")
+        setShowCityPicker(true)
+        setLoading(false)
+      },
+      { timeout: 8000, enableHighAccuracy: false }
+    )
+  }
+  
+  const fetchTripsForCity = async (city: string) => {
+    setLoading(true)
+    try {
+      const fetched = await getTripsByDepartureCity(city)
+      setTrips(fetched)
+      // Extract unique destinations for filter chips
+      const dests = [...new Set(fetched.map(t => t.to ?? "").filter(Boolean))].sort()
+      setAllDestinations(dests)
+    } catch (e) {
+      setTrips([])
+    } finally {
+      setLoading(false)
+    }
+  }
+  
+  const handleCitySelect = (city: string) => {
+    setDetectedCity(city)
+    setLocationStatus("manual")
+    setShowCityPicker(false)
+    setDestinationFilter(null)
+    const user = auth.currentUser
+    if (user) {
+      updateDoc(doc(db, "users", user.uid), { city }).catch(() => {})
+    }
+  }
+  
+  const handleSelectTrip = (trip: BusTrip) => {
+    setSelectedTrip(trip)
+    router.push(`/bus/${trip.id}/seats`)
+  }
+  
+  // Filter trips by selected destination chip (client-side, no new fetch)
+  const filteredTrips = destinationFilter
+    ? trips.filter(t => (t.to ?? "") === destinationFilter)
+    : trips
+  
+  // Group by date
+  const today = new Date().toISOString().split("T")[0]
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().split("T")[0]
+  const grouped = {
+    today:    filteredTrips.filter(t => t.departureDate === today),
+    tomorrow: filteredTrips.filter(t => t.departureDate === tomorrow),
+    later:    filteredTrips.filter(t => (t.departureDate ?? "") > tomorrow),
+  }
+  
+  // ── RENDER ────────────────────────────────────────────────────
+  
+  // City picker modal
+  if (showCityPicker && locationStatus !== "detected") {
+    return (
+      <div className="min-h-screen bg-background p-4">
+        <div className="max-w-lg mx-auto">
+          <h1 className="text-xl font-semibold mb-2">Where are you departing from?</h1>
+          <p className="text-muted-foreground text-sm mb-6">
+            Select your departure city to see available buses
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            {CAMEROON_CITIES.map(city => (
+              <button
+                key={city}
+                onClick={() => handleCitySelect(city)}
+                className="p-4 rounded-xl border border-border text-left font-medium
+                           hover:border-primary hover:bg-primary/5 transition-colors
+                           active:scale-95"
+              >
+                {city}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+  
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-border">
+        <div className="max-w-2xl mx-auto px-4 py-3">
+          <h1 className="text-lg font-semibold mb-2">Bus Tickets</h1>
+          
+          {/* Location pill */}
+          <div className="flex items-center gap-2 mb-3">
+            {locationStatus === "detecting" ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="w-3 h-3 rounded-full bg-primary animate-pulse" />
+                Finding trips near you...
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="flex items-center gap-1.5 bg-primary/10 text-primary 
+                                 px-3 py-1.5 rounded-full text-sm font-medium">
+                  📍 Departing from {detectedCity}
+                </span>
+                <button
+                  onClick={() => setShowCityPicker(true)}
+                  className="text-xs text-muted-foreground underline hover:text-foreground"
+                >
+                  Change
+                </button>
+              </div>
+            )}
+          </div>
+          
+          {/* Destination filter chips */}
+          {allDestinations.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <button
+                onClick={() => setDestinationFilter(null)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-medium 
+                            border transition-colors
+                            ${!destinationFilter 
+                              ? "bg-primary text-primary-foreground border-primary" 
+                              : "border-border text-muted-foreground hover:border-primary"}`}
+              >
+                All
+              </button>
+              {allDestinations.map(dest => (
+                <button
+                  key={dest}
+                  onClick={() => setDestinationFilter(dest === destinationFilter ? null : dest)}
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-medium 
+                              border transition-colors
+                              ${destinationFilter === dest 
+                                ? "bg-primary text-primary-foreground border-primary" 
+                                : "border-border text-muted-foreground hover:border-primary"}`}
+                >
+                  {dest}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      
+      {/* Main content */}
+      <div className="max-w-2xl mx-auto px-4 py-4">
+        
+        {/* Loading skeletons */}
+        {loading && (
+          <div className="space-y-4">
+            {[1,2,3].map(i => (
+              <div key={i} className="rounded-2xl border border-border p-4 animate-pulse">
+                <div className="h-4 bg-muted rounded w-1/3 mb-4" />
+                <div className="h-6 bg-muted rounded w-2/3 mb-2" />
+                <div className="h-4 bg-muted rounded w-1/2 mb-4" />
+                <div className="h-10 bg-muted rounded w-full" />
+              </div>
+            ))}
+          </div>
+        )}
+        
+        {/* No trips */}
+        {!loading && filteredTrips.length === 0 && (
+          <div className="text-center py-16">
+            <div className="text-5xl mb-4">🚌</div>
+            <h3 className="text-lg font-semibold mb-2">
+              No trips from {detectedCity} {destinationFilter ? `to ${destinationFilter}` : ""}
+            </h3>
+            <p className="text-muted-foreground text-sm mb-6">
+              Check back soon — more trips are added daily
+            </p>
+            {destinationFilter && (
+              <button
+                onClick={() => setDestinationFilter(null)}
+                className="text-primary underline text-sm mr-4"
+              >
+                Show all destinations
+              </button>
+            )}
+            <button
+              onClick={() => setShowCityPicker(true)}
+              className="text-primary underline text-sm"
+            >
+              Try a different departure city
+            </button>
+          </div>
+        )}
+        
+        {/* Trip groups */}
+        {!loading && (
+          <div className="space-y-6">
+            {[
+              { label: "Today", trips: grouped.today },
+              { label: "Tomorrow", trips: grouped.tomorrow },
+              { label: "Upcoming", trips: grouped.later },
+            ]
+              .filter(g => g.trips.length > 0)
+              .map(group => (
+                <div key={group.label}>
+                  <h2 className="text-sm font-semibold text-muted-foreground 
+                                  uppercase tracking-wider mb-3">
+                    {group.label}
+                  </h2>
+                  <div className="space-y-3">
+                    {group.trips.map(trip => (
+                      <TripCard 
+                        key={trip.id} 
+                        trip={trip} 
+                        onSelect={() => handleSelectTrip(trip)} 
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        )}
+      </div>
+      
+      {/* City picker overlay */}
+      {showCityPicker && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end">
+          <div className="w-full bg-background rounded-t-2xl p-5 max-h-[75vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Change departure city</h3>
+              <button 
+                onClick={() => setShowCityPicker(false)}
+                className="text-muted-foreground hover:text-foreground p-1"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {CAMEROON_CITIES.map(city => (
+                <button
+                  key={city}
+                  onClick={() => handleCitySelect(city)}
+                  className={`p-3 rounded-xl border text-sm font-medium text-left 
+                              transition-colors active:scale-95
+                              ${city === detectedCity 
+                                ? "bg-primary text-primary-foreground border-primary" 
+                                : "border-border hover:border-primary hover:bg-primary/5"}`}
+                >
+                  {city === detectedCity && "✓ "}{city}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── TripCard Component ────────────────────────────────────────────
+
+function TripCard({ trip, onSelect }: { trip: BusTrip; onSelect: () => void }) {
+  const isFull = (trip.availableSeats ?? 0) === 0
+  const isLow = (trip.availableSeats ?? 0) > 0 && (trip.availableSeats ?? 0) <= 4
+  const isMedium = (trip.availableSeats ?? 0) > 4 && (trip.availableSeats ?? 0) <= 20
+  
+  const seatColor = isFull 
+    ? "text-red-500" 
+    : isLow 
+      ? "text-orange-500" 
+      : isMedium 
+        ? "text-amber-500" 
+        : "text-green-600"
+  
+  const seatText = isFull 
+    ? "Fully Booked" 
+    : `${trip.availableSeats ?? 0} seat${(trip.availableSeats ?? 0) !== 1 ? "s" : ""} left`
+  
+  return (
+    <div className={`rounded-2xl border p-4 transition-shadow hover:shadow-md
+                     ${isFull ? "border-border opacity-60" : "border-border"}`}>
+      
+      {/* Header row */}
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <p className="font-semibold text-sm">{trip.busCompany ?? "Bus Company"}</p>
+          <p className="text-xs text-muted-foreground">{trip.busNumber ?? ""}</p>
+        </div>
+        {trip.busType && (
+          <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+            {trip.busType}
+          </span>
+        )}
+      </div>
+      
+      {/* Route */}
+      <div className="flex items-center gap-3 mb-3">
+        <div className="flex-1">
+          <p className="text-xl font-bold">{(trip.from ?? "").toUpperCase()}</p>
+          <p className="text-sm text-muted-foreground">{formatTime(trip.departureTime ?? "")}</p>
+        </div>
+        <div className="flex flex-col items-center flex-shrink-0 px-2">
+          <div className="w-16 h-px bg-border relative">
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 text-muted-foreground">→</div>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            {trip.departureDate ? formatTripDate(trip.departureDate) : ""}
+          </p>
+        </div>
+        <div className="flex-1 text-right">
+          <p className="text-xl font-bold">{(trip.to ?? "").toUpperCase()}</p>
+          <p className="text-sm text-muted-foreground">{formatTime(trip.arrivalTime ?? "")}</p>
+        </div>
+      </div>
+      
+      {/* Amenities */}
+      {(trip.amenities ?? []).length > 0 && (
+        <div className="flex gap-2 mb-3">
+          {(trip.amenities ?? []).slice(0, 4).map(a => (
+            <span key={a} className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground">
+              {a}
+            </span>
+          ))}
+        </div>
+      )}
+      
+      {/* Footer */}
+      <div className="flex items-center justify-between">
+        <div>
+          <p className={`text-sm font-medium ${seatColor}`}>{seatText}</p>
+          <p className="text-lg font-bold">{formatXAF(trip.baseFare ?? 0)}<span className="text-sm font-normal text-muted-foreground"> / seat</span></p>
+        </div>
+        <button
+          onClick={onSelect}
+          disabled={isFull}
+          className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors
+                      ${isFull 
+                        ? "bg-muted text-muted-foreground cursor-not-allowed" 
+                        : "bg-primary text-primary-foreground hover:bg-primary/90 active:scale-95"}`}
+        >
+          {isFull ? "Full" : "Select Seats →"}
+        </button>
+      </div>
+    </div>
+  )
+}
+```
+
+Also add getTripsByDepartureCity to lib/services/busService.ts:
+
+```typescript
+export async function getTripsByDepartureCity(fromCity: string): Promise<BusTrip[]> {
+  const today = new Date().toISOString().split("T")[0]
+  
+  const q = query(
+    collection(db, "busTrips"),
+    where("status", "in", ["scheduled", "boarding"]),
+    where("departureDate", ">=", today),
+    orderBy("departureDate", "asc"),
+    orderBy("departureTime", "asc"),
+    limit(50)
+  )
+  
+  const snap = await getDocs(q)
+  const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as BusTrip))
+  
+  return all.filter(trip => 
+    (trip.from ?? "").toLowerCase().trim() === (fromCity ?? "").toLowerCase().trim()
+  )
+}
+```
+
+═══════════════════════════════════════════════════════════════
+FINAL CHECKLIST — VERIFY BEFORE COMPLETING
+═══════════════════════════════════════════════════════════════
+
+[ ] /bus page detects user city from Firestore profile first
+[ ] Falls back to Geolocation API (Nominatim reverse geocode)
+[ ] Falls back to city picker grid if geolocation denied
+[ ] NO search bar exists anywhere on the /bus page
+[ ] Location pill shows "📍 Departing from [City]" with Change button
+[ ] Destination filter chips appear ONLY when trips are loaded
+[ ] Chip filtering is client-side (no Firestore re-query per chip tap)
+[ ] Trips grouped into Today / Tomorrow / Upcoming sections
+[ ] Seat count color coded (green/amber/orange/red)
+[ ] Fully booked trips show disabled state, not hidden
+[ ] City picker saves selection to Firestore user profile
+[ ] City picker persists across sessions (loaded from profile on next visit)
+[ ] Socket.io has MAX 3 reconnect attempts then stops completely
+[ ] Socket.io uses polling only — WebSocket upgrade is DISABLED
+[ ] All bus real-time updates use Firestore onSnapshot only
+[ ] sw.js bypasses all Firestore and Firebase Auth URLs
+[ ] All Zustand imports use named: import { create } from "zustand"
+[ ] All optional chaining applied: trip?.from ?? "" not trip.from
+[ ] formatXAF(), formatTime(), formatTripDate() used for all display
+[ ] Page is fully mobile responsive (Cameroon = mobile first)
+[ ] Loading skeleton shows during city detection + trip fetch
+[ ] Empty state is helpful with actionable next steps
+
+BUILD EVERYTHING. No TODOs. No placeholders.
+═══════════════════════════════════════════════════════════════
+```
