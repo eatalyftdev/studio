@@ -98,8 +98,8 @@ export default function HotelReviewsPage() {
         if (!searchQuery.trim()) return reviews;
         const q = searchQuery.toLowerCase();
         return reviews.filter(r => 
-            r.userName.toLowerCase().includes(q) || 
-            r.comment.toLowerCase().includes(q)
+            (r.userName || '').toLowerCase().includes(q) || 
+            (r.comment || '').toLowerCase().includes(q)
         );
     }, [reviews, searchQuery]);
 

@@ -254,7 +254,7 @@ export default function DispatchOrdersPage() {
                             const partnerColl = m.type === 'ride' ? 'drivers' : (m.type === 'handyman' ? 'handymen' : (m.type === 'nanny' ? 'nannies' : 'agents'));
                             const partnerRole = m.type === 'ride' ? 'Pilot' : (m.type === 'handyman' ? 'Pro' : (m.type === 'nanny' ? 'Care' : 'Agent'));
                             
-                            const isTerminal = ['completed', 'delivered', 'cancelled', 'used', 'resolved', 'closed', 'expired'].includes(m.status.toLowerCase());
+                            const isTerminal = ['completed', 'delivered', 'cancelled', 'used', 'resolved', 'closed', 'expired'].includes((m.status || '').toLowerCase());
                             const canDispatch = !m.partnerId && !isTerminal;
 
                             return (

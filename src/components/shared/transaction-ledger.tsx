@@ -100,7 +100,7 @@ const getTypeIcon = (serviceType?: string, txType?: string) => {
 };
 
 const isCredit = (type: string, source: string) => {
-    const t = type.toLowerCase();
+    const t = (type || '').toLowerCase();
     if (source === 'payout') return false;
     if (t === 'credit' || t === 'payment' || t === 'redemption' || t === 'bonus' || t === 'topup') return true;
     return false;
@@ -241,7 +241,7 @@ export default function TransactionLedger({ uid, maxItems = 50, showSearch = tru
 
         if (filterStatus !== 'all') {
             list = list.filter(t => {
-                const s = t.status.toLowerCase();
+                const s = (t.status || '').toLowerCase();
                 if (filterStatus === 'success') return s === 'success' || s === 'completed' || s === 'accepted';
                 if (filterStatus === 'pending') return s === 'pending' || s === 'processing';
                 if (filterStatus === 'failed') return s === 'failed';
@@ -252,10 +252,10 @@ export default function TransactionLedger({ uid, maxItems = 50, showSearch = tru
         if (search.trim()) {
             const q = search.toLowerCase();
             list = list.filter(t =>
-                t.details.toLowerCase().includes(q) ||
+                (t.details || '').toLowerCase().includes(q) ||
                 (t.serviceType || '').toLowerCase().includes(q) ||
-                t.type.toLowerCase().includes(q) ||
-                t.id.toLowerCase().includes(q)
+                (t.type || '').toLowerCase().includes(q) ||
+                (t.id || '').toLowerCase().includes(q)
             );
         }
 

@@ -27,7 +27,7 @@ type Parcel = {
 };
 
 const getStatusConfig = (status: string) => {
-    const s = status.toLowerCase();
+    const s = (status || 'requested').toLowerCase();
     switch (s) {
         case 'delivered': return { color: "text-green-500 border-green-500/20 bg-green-500/5", icon: PackageCheck };
         case 'cancelled': return { color: "text-destructive border-destructive/20 bg-destructive/5", icon: PackageX };

@@ -56,7 +56,7 @@ const PLATFORM_QUOTES = [
 ];
 
 const getStatusStyles = (status: string) => {
-  const s = status.toLowerCase();
+  const s = (status || 'pending').toLowerCase();
   if (['completed', 'delivered', 'used', 'paid'].includes(s)) 
     return { color: "bg-green-50 text-green-600 border-green-100", icon: CheckCircle };
   if (['cancelled', 'failed', 'expired'].includes(s)) 
