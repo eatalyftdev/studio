@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
     passengerName: string;
     passengerPhone: string;
     paymentMethod: 'wallet' | 'momopay';
+    bookingFee?: number;
   };
 
   try {
@@ -46,6 +47,8 @@ export async function POST(request: NextRequest) {
   }
 
   const { tripId, seatNumbers, passengerName, passengerPhone, paymentMethod } = body;
+  const bookingFeePerSeat = 500;
+  const bookingFeeTotal = bookingFeePerSeat * (seatNumbers?.length || 1);
 
   if (!tripId || !seatNumbers?.length || !passengerName || !passengerPhone) {
     return NextResponse.json({ error: 'Missing required fields: tripId, seatNumbers, passengerName, passengerPhone' }, { status: 400, headers: cors });
@@ -55,6 +58,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await db.runTransaction(async (tx) => {
+      /* ============================================================
+         PHASE 1 — ALL READS (must come before any writes)
+      ============================================================ */
       const tripRef = db.collection('trips').doc(tripId);
       const tripSnap = await tx.get(tripRef);
       if (!tripSnap.exists) throw new Error('Trip not found');
@@ -72,35 +78,66 @@ export async function POST(request: NextRequest) {
       }
 
       const pricePerSeat: number = trip.price ?? 0;
-      const totalFare = pricePerSeat * seatNumbers.length;
+      const fareFare = pricePerSeat * seatNumbers.length;
+      const totalCharge = fareFare + bookingFeeTotal;
       const agencyId: string = trip.agencyId ?? '';
+      const userRole: string = (decoded as any).role ?? '';
+      const isSubAgent = userRole === 'sub_agent' && bookingUserId !== agencyId;
+      const commission = isSubAgent ? Math.floor(fareFare * 0.05) : 0;
 
-      // ── Wallet debit (customer) ──────────────────────────────────────
+      // Read customer wallet
+      let customerBalance = 0;
+      let customerWalletExists = false;
+      const customerWalletRef = db.collection('wallets').doc(bookingUserId);
       if (paymentMethod === 'wallet') {
-        const customerWalletRef = db.collection('wallets').doc(bookingUserId);
         const customerWalletSnap = await tx.get(customerWalletRef);
-        if (!customerWalletSnap.exists) throw new Error('Wallet not found. Please top up your wallet first.');
-        const balance: number = customerWalletSnap.data()?.balance ?? 0;
-        if (balance < totalFare) {
-          throw new Error(`Insufficient balance. Need ${totalFare.toLocaleString()} XAF, have ${balance.toLocaleString()} XAF.`);
+        customerWalletExists = customerWalletSnap.exists;
+        if (!customerWalletExists) throw new Error('Wallet not found. Please top up your wallet first.');
+        customerBalance = customerWalletSnap.data()?.balance ?? 0;
+        if (customerBalance < totalCharge) {
+          throw new Error(`Insufficient balance. Need ₣${totalCharge.toLocaleString()}, have ₣${customerBalance.toLocaleString()}.`);
         }
+      }
+
+      // Read agency wallet
+      let agencyWalletExists = false;
+      let agencyWalletRef: FirebaseFirestore.DocumentReference | null = null;
+      if (paymentMethod === 'wallet' && agencyId) {
+        agencyWalletRef = db.collection('wallets').doc(agencyId);
+        const agencyWalletSnap = await tx.get(agencyWalletRef);
+        agencyWalletExists = agencyWalletSnap.exists;
+      }
+
+      // Read sub-agent wallet
+      let subAgentWalletExists = false;
+      let subAgentWalletRef: FirebaseFirestore.DocumentReference | null = null;
+      if (paymentMethod === 'wallet' && isSubAgent && commission > 0) {
+        subAgentWalletRef = db.collection('wallets').doc(bookingUserId);
+        const subAgentWalletSnap = await tx.get(subAgentWalletRef);
+        subAgentWalletExists = subAgentWalletSnap.exists;
+      }
+
+      /* ============================================================
+         PHASE 2 — ALL WRITES (after all reads above)
+      ============================================================ */
+
+      if (paymentMethod === 'wallet') {
+        // Debit customer (fare + booking fee)
         tx.update(customerWalletRef, {
-          balance: FieldValue.increment(-totalFare),
+          balance: FieldValue.increment(-totalCharge),
           updatedAt: Timestamp.now(),
         });
 
-        // ── Wallet credit (agency manager) ─────────────────────────────
-        if (agencyId) {
-          const agencyWalletRef = db.collection('wallets').doc(agencyId);
-          const agencyWalletSnap = await tx.get(agencyWalletRef);
-          if (agencyWalletSnap.exists) {
+        // Credit agency (fare only — booking fee stays with platform)
+        if (agencyWalletRef) {
+          if (agencyWalletExists) {
             tx.update(agencyWalletRef, {
-              balance: FieldValue.increment(totalFare),
+              balance: FieldValue.increment(fareFare),
               updatedAt: Timestamp.now(),
             });
           } else {
             tx.set(agencyWalletRef, {
-              balance: totalFare,
+              balance: fareFare,
               currency: 'XAF',
               createdAt: Timestamp.now(),
               updatedAt: Timestamp.now(),
@@ -108,36 +145,31 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        // ── Sub-agent commission (5%) ───────────────────────────────────
-        const bookerRole: string = decoded.firebase?.sign_in_provider ?? '';
-        const userRole: string = (decoded as any).role ?? '';
-        if (userRole === 'sub_agent' && bookingUserId !== agencyId) {
-          const commission = Math.floor(totalFare * 0.05);
-          if (commission > 0) {
-            const subAgentWalletRef = db.collection('wallets').doc(bookingUserId);
-            const subAgentWalletSnap = await tx.get(subAgentWalletRef);
-            if (subAgentWalletSnap.exists) {
-              tx.update(subAgentWalletRef, {
-                balance: FieldValue.increment(commission),
-                updatedAt: Timestamp.now(),
-              });
-            } else {
-              tx.set(subAgentWalletRef, {
-                balance: commission,
-                currency: 'XAF',
-                createdAt: Timestamp.now(),
-                updatedAt: Timestamp.now(),
-              });
-            }
+        // Sub-agent commission
+        if (subAgentWalletRef && commission > 0) {
+          if (subAgentWalletExists) {
+            tx.update(subAgentWalletRef, {
+              balance: FieldValue.increment(commission),
+              updatedAt: Timestamp.now(),
+            });
+          } else {
+            tx.set(subAgentWalletRef, {
+              balance: commission,
+              currency: 'XAF',
+              createdAt: Timestamp.now(),
+              updatedAt: Timestamp.now(),
+            });
           }
         }
 
-        // ── Transaction record (debit) ─────────────────────────────────
+        // Debit transaction record
         const txRef = db.collection('transactions').doc();
         tx.set(txRef, {
           userId: bookingUserId,
           type: 'bus_ticket_payment',
-          amount: -totalFare,
+          amount: -totalCharge,
+          farePaid: fareFare,
+          bookingFeePaid: bookingFeeTotal,
           currency: 'XAF',
           description: `Bus ticket: ${trip.origin} → ${trip.destination} (${seatNumbers.join(', ')})`,
           tripId,
@@ -146,9 +178,22 @@ export async function POST(request: NextRequest) {
           status: 'completed',
           createdAt: Timestamp.now(),
         });
+        const subTxRef = db.collection('users').doc(bookingUserId).collection('transactions').doc(txRef.id);
+        tx.set(subTxRef, {
+          userId: bookingUserId,
+          type: 'bus_ticket_payment',
+          amount: -totalCharge,
+          farePaid: fareFare,
+          bookingFeePaid: bookingFeeTotal,
+          currency: 'XAF',
+          details: `Bus ticket: ${trip.origin} → ${trip.destination}`,
+          serviceType: 'Bus',
+          transactionDate: Timestamp.now(),
+          status: 'completed',
+        });
       }
 
-      // ── Create bus ticket docs (one per seat) ──────────────────────────
+      // Create ticket docs (one per seat) in 'bus' collection
       const ticketIds: string[] = [];
       const ticketCodes: string[] = [];
       const departureAt: Timestamp = trip.departureAt ?? Timestamp.now();
@@ -171,11 +216,15 @@ export async function POST(request: NextRequest) {
           to: trip.destination ?? '',
           seatNumber: seat,
           price: pricePerSeat,
-          totalFare: pricePerSeat,
+          bookingFee: bookingFeePerSeat,
+          totalCharge: pricePerSeat + bookingFeePerSeat,
           departureDate: departureAt,
           departureAt,
           busNumber: trip.busNumber ?? '',
           busClass: trip.busClass ?? 'classic',
+          stationId: trip.stationId ?? '',
+          stationName: trip.stationName ?? '',
+          stationLocation: trip.stationLocation ?? '',
           status: 'booked',
           paymentStatus: paymentMethod === 'wallet' ? 'paid' : 'pending',
           paymentMethod,
@@ -186,14 +235,15 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // ── Update trip: mark seats as booked ─────────────────────────────
+      // Mark seats as booked on the trip
       tx.update(tripRef, {
         bookedSeats: FieldValue.arrayUnion(...seatNumbers),
+        pendingSeats: FieldValue.arrayRemove(...seatNumbers),
         occupancy: FieldValue.increment(seatNumbers.length),
         updatedAt: Timestamp.now(),
       });
 
-      // ── Audit entry ───────────────────────────────────────────────────
+      // Audit log
       const auditRef = db.collection('audits').doc();
       tx.set(auditRef, {
         action: 'bus_ticket_booked',
@@ -203,23 +253,30 @@ export async function POST(request: NextRequest) {
         agencyId,
         seatNumbers,
         passengerName,
-        totalFare,
+        farePaid: fareFare,
+        bookingFee: bookingFeeTotal,
+        totalCharge,
         paymentMethod,
         ticketIds,
         ticketCodes,
         timestamp: Timestamp.now(),
       });
 
-      return { ticketIds, ticketCodes, totalFare, pricePerSeat, agencyId };
+      return {
+        ticketIds,
+        ticketCodes,
+        bookingId: ticketIds[0],
+        totalFare: fareFare,
+        bookingFee: bookingFeeTotal,
+        totalCharge,
+        pricePerSeat,
+        stationId: trip.stationId ?? '',
+        stationName: trip.stationName ?? '',
+        stationLocation: trip.stationLocation ?? '',
+      };
     });
 
-    return NextResponse.json({
-      success: true,
-      ticketIds: result.ticketIds,
-      ticketCodes: result.ticketCodes,
-      totalFare: result.totalFare,
-      pricePerSeat: result.pricePerSeat,
-    }, { status: 200, headers: cors });
+    return NextResponse.json({ success: true, ...result }, { status: 200, headers: cors });
 
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Booking failed';
