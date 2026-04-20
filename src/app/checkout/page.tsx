@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { onSnapshot, serverTimestamp, collection, addDoc, updateDoc, getDoc, doc as fsDoc } from 'firebase/firestore';
+import { onSnapshot, serverTimestamp, collection, addDoc, updateDoc, getDoc, doc as fsDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useCart } from '@/context/cart-context';
@@ -141,6 +141,7 @@ function CheckoutFlow() {
       let busStationId: string | undefined;
       let busStationName: string | undefined;
       let busTripId: string | undefined;
+      let busSeats: string[] = [];
       
       const commonData = {
           subtotal: subtotal,
@@ -199,7 +200,14 @@ function CheckoutFlow() {
               missionId = rideResult.rideId;
           } else if (serviceType === 'Bus' && !missionId) {
               busTripId = searchParams.get('tripId') || undefined;
-              const seats = searchParams.get('seats')?.split(',') || [];
+              busSeats = searchParams.get('seats')?.split(',').filter(Boolean) || [];
+              const seats = busSeats;
+              let tripOrigin = '';
+              let tripDest = '';
+              let tripBusNumber = '';
+              let tripBusClass: 'classic' | 'vip' = 'classic';
+              let tripUnitPrice = subtotal;
+
               if (busTripId && firestore) {
                   try {
                       const tripSnap = await getDoc(fsDoc(firestore, 'trips', busTripId));
@@ -208,9 +216,27 @@ function CheckoutFlow() {
                           busAgencyId = td.agencyId;
                           busStationId = td.stationId;
                           busStationName = td.stationName;
+                          tripOrigin = td.origin || '';
+                          tripDest = td.destination || '';
+                          tripBusNumber = td.busNumber || '';
+                          tripBusClass = td.busClass || 'classic';
+                          tripUnitPrice = td.price || subtotal;
                       }
                   } catch { /* non-fatal */ }
               }
+
+              let custName = user?.displayName || '';
+              if (!custName) {
+                  try {
+                      const uSnap = await getDoc(fsDoc(firestore, 'users', user.uid));
+                      if (uSnap.exists()) {
+                          const u = uSnap.data();
+                          custName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || user.email || 'Passenger';
+                      }
+                  } catch { /* non-fatal */ }
+              }
+              custName = custName || user?.email || 'Passenger';
+
               const bookingRef = await addDoc(collection(firestore, 'bus'), {
                   ...commonData,
                   userId: user.uid,
@@ -219,11 +245,31 @@ function CheckoutFlow() {
                   stationId: busStationId || null,
                   stationName: busStationName || null,
                   seatNumbers: seats,
+                  seatNumber: seats.length === 1 ? seats[0] : seats.join(', '),
+                  from: tripOrigin,
+                  to: tripDest,
+                  busNumber: tripBusNumber,
+                  busClass: tripBusClass,
+                  customerName: custName,
+                  amount: tripUnitPrice * seats.length,
                   price: netPayable,
+                  bookingStatus: 'reserved',
+                  paymentStatus: 'pending',
                   status: 'booked',
+                  bookedByUser: true,
+                  deleted: false,
                   createdAt: serverTimestamp()
               });
               missionId = bookingRef.id;
+
+              if (busTripId && seats.length > 0) {
+                  try {
+                      await updateDoc(fsDoc(firestore, 'trips', busTripId), {
+                          pendingSeats: arrayUnion(...seats),
+                          updatedAt: serverTimestamp()
+                      });
+                  } catch { /* non-fatal */ }
+              }
           } else if (serviceType === 'Handyman' && !missionId) {
               const jobRef = await addDoc(collection(firestore, 'handyman_jobs'), {
                   ...commonData,
@@ -278,7 +324,7 @@ function CheckoutFlow() {
               });
 
               if (result.success) {
-                  await finalizeMissionRedirection(missionId);
+                  await finalizeMissionRedirection(missionId, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
                   toast({ title: "Settlement Confirmed" });
               } else throw new Error((result as { error?: string }).error);
           } catch (error) {
@@ -321,7 +367,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   const state = snap.data();
                   if (state?.status === 'SUCCESS') {
                       unsub();
-                      void finalizeMissionRedirection(missionId!);
+                      void finalizeMissionRedirection(missionId!, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
                   } else if (state?.status === 'FAILED') {
                       toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason });
                       setPaymentStatus('idle');
@@ -340,7 +386,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       } else {
           setPaymentStatus('finalizing');
           try {
-              await finalizeMissionRedirection(missionId);
+              await finalizeMissionRedirection(missionId, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
               toast({ title: "Cash Manifest Synchronized" });
           } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -350,7 +396,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       }
   };
 
-  const finalizeMissionRedirection = async (missionId: string) => {
+  const finalizeMissionRedirection = async (missionId: string, busInfo?: { tripId: string; seats: string[] }) => {
       if (serviceType === 'Food') {
           clearCart();
           if (firestore && missionId && !missionId.startsWith('UNLINKED')) {
@@ -382,6 +428,26 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   paymentStatus: 'paid', paymentMethod, paidAmount: netPayable, updatedAt: serverTimestamp()
               });
           } catch {}
+      }
+      if (serviceType === 'Bus' && firestore && missionId && !missionId.startsWith('UNLINKED')) {
+          try {
+              const isCash = paymentMethod === 'cash';
+              await updateDoc(doc(firestore, 'bus', missionId), {
+                  paymentStatus: isCash ? 'pending' : 'paid',
+                  bookingStatus: 'confirmed',
+                  status: 'confirmed',
+                  paymentMethod,
+                  paidAmount: isCash ? 0 : netPayable,
+                  updatedAt: serverTimestamp()
+              });
+              if (busInfo && busInfo.tripId && busInfo.seats.length > 0) {
+                  await updateDoc(fsDoc(firestore, 'trips', busInfo.tripId), {
+                      pendingSeats: arrayRemove(...busInfo.seats),
+                      bookedSeats: arrayUnion(...busInfo.seats),
+                      updatedAt: serverTimestamp()
+                  });
+              }
+          } catch { /* non-fatal */ }
       }
       switch(serviceType) {
           case 'Food': router.push(`/food/track/${missionId}`); break;

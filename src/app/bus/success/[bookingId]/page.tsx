@@ -13,11 +13,13 @@ import { Badge } from '@/components/ui/badge';
 
 type BusBooking = {
     id: string;
-    from: string;
-    to: string;
-    price: number;
-    seatNumber: string;
-    busClass: 'classic' | 'vip';
+    from?: string;
+    to?: string;
+    price?: number;
+    seatNumber?: string;
+    seatNumbers?: string[];
+    busClass?: 'classic' | 'vip';
+    tripId?: string;
 };
 
 export default function BusBookingSuccessPage() {
@@ -36,10 +38,10 @@ export default function BusBookingSuccessPage() {
 
     if (isUserLoading || isBookingLoading) return <LoadingSpinner />;
 
-    // Fallback data if booking fetch fails or is pending replication
-    const origin = booking?.from || 'Douala';
-    const destination = booking?.to || 'Yaoundé';
+    const origin = booking?.from || 'Origin';
+    const destination = booking?.to || 'Destination';
     const busClassLabel = booking?.busClass === 'vip' ? 'VIP Luxury Coach' : 'Classic Executive';
+    const seatDisplay = booking?.seatNumber || booking?.seatNumbers?.join(', ') || '';
 
     return (
         <div className="relative flex h-screen w-full flex-col overflow-hidden bg-background-light dark:bg-background-dark font-display antialiased">
@@ -99,6 +101,11 @@ export default function BusBookingSuccessPage() {
                             <p className="text-muted-foreground text-sm font-medium leading-relaxed px-2">
                                 Your mission from <span className="text-foreground font-black uppercase tracking-tighter">{origin}</span> to <span className="text-foreground font-black uppercase tracking-tighter">{destination}</span> is synchronized. 
                             </p>
+                            {seatDisplay && (
+                                <p className="text-xs font-black text-primary uppercase tracking-widest">
+                                    Seat{seatDisplay.includes(',') ? 's' : ''}: {seatDisplay}
+                                </p>
+                            )}
                             <div className="pt-2">
                                 <Badge variant="outline" className="border-primary/20 text-primary bg-primary/5 font-black uppercase tracking-[0.2em] text-[9px] px-3 py-1">
                                     Boarding Pass Ready

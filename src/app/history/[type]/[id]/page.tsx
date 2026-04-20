@@ -93,15 +93,28 @@ export default function MissionDetailPage() {
                     if (dest) { router.replace(dest); return; }
                 }
 
-                // ── Bus: enrich with agency + station data ─────────────────────
+                // ── Bus: enrich with trip + agency + station data ──────────────
                 if (type === 'bus' && data.tripId) {
                     const tripSnap = await getDoc(doc(firestore, 'trips', data.tripId));
                     if (tripSnap.exists()) {
                         const trip = tripSnap.data();
-                        // Carry station snapshot from trip → booking display
+                        // Station
                         data.stationId       = data.stationId       || trip.stationId       || '';
                         data.stationName     = data.stationName     || trip.stationName     || '';
                         data.stationLocation = data.stationLocation || trip.stationLocation || '';
+                        // Route & bus details — fall back to trip if not stored on booking
+                        data.from      = data.from      || trip.origin      || '';
+                        data.to        = data.to        || trip.destination || '';
+                        data.busNumber = data.busNumber || trip.busNumber   || '';
+                        data.busClass  = data.busClass  || trip.busClass    || 'classic';
+                        // Normalise seatNumber (singular) from seatNumbers[] array if needed
+                        if (!data.seatNumber && Array.isArray(data.seatNumbers) && data.seatNumbers.length > 0) {
+                            data.seatNumber = data.seatNumbers.join(', ');
+                        }
+                        // Use trip departure time as the primary date shown on the e-ticket
+                        if (trip.departureAt) {
+                            data.departureAt = trip.departureAt;
+                        }
                         if (trip.agencyId) {
                             data.agencyId = trip.agencyId;
                             const agSnap = await getDoc(doc(firestore, 'agencies', trip.agencyId));
@@ -185,7 +198,9 @@ export default function MissionDetailPage() {
                 setInvoiceData({
                     ...data,
                     id:              data.id || id,
-                    date:            safeDate(data.createdAt || data.orderDate || data.transactionDate || data.scheduledAt || data.departureDate || data.completedAt),
+                    date:            safeDate(type === 'bus'
+                        ? (data.departureAt || data.createdAt)
+                        : (data.createdAt || data.orderDate || data.transactionDate || data.scheduledAt || data.departureDate || data.completedAt)),
                     status:          data.status || 'Verified',
                     type:            normalizedType,
                     customer: {
