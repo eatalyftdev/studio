@@ -265,10 +265,11 @@ export default function BusPage() {
                 } as BusTrip;
             });
 
-            // Client-side origin filter
+            // Client-side filters: exclude cancelled/completed, then filter by origin
+            const active = mapped.filter(t => t.status !== 'cancelled' && t.status !== 'completed');
             const filtered = city === '__all__'
-                ? mapped
-                : mapped.filter(t =>
+                ? active
+                : active.filter(t =>
                     (t.from ?? '').toLowerCase().trim() === city.toLowerCase().trim()
                 );
 
