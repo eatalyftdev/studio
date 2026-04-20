@@ -102,9 +102,13 @@ export async function getUserBookings(
   const results = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BusBooking));
   if (role === 'customer') {
     results.sort((a, b) => {
-      const aTime = (a as any).bookedAt?.toMillis?.() ?? (a as any).bookedAt?.seconds * 1000 ?? 0;
-      const bTime = (b as any).bookedAt?.toMillis?.() ?? (b as any).bookedAt?.seconds * 1000 ?? 0;
-      return bTime - aTime;
+      const getMs = (val: any): number => {
+        if (!val) return 0;
+        if (typeof val.toMillis === 'function') return val.toMillis();
+        if (typeof val.seconds === 'number') return val.seconds * 1000;
+        return 0;
+      };
+      return getMs((b as any).bookedAt) - getMs((a as any).bookedAt);
     });
   }
   return results;
