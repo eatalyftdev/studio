@@ -34,6 +34,7 @@ interface BusTicketViewProps {
 }
 
 const getCityCode = (city: string) => {
+    if (!city) return '???';
     const c = city.toLowerCase();
     if (c.includes('douala')) return 'DLA';
     if (c.includes('yaoundé') || c.includes('yaounde')) return 'YDE';
@@ -45,7 +46,7 @@ const getCityCode = (city: string) => {
 };
 
 const getStatusConfig = (status: string) => {
-    const s = status.toLowerCase();
+    const s = (status || 'scheduled').toLowerCase();
     if (s === 'completed') return { label: 'Mission Completed', color: 'text-green-500 bg-green-500/10 border-green-500/20', icon: CheckCircle2 };
     if (s === 'cancelled') return { label: 'Mission Cancelled', color: 'text-destructive bg-destructive/10 border-destructive/20', icon: AlertTriangle };
     if (s === 'boarding') return { label: 'Boarding Active', color: 'text-orange-500 bg-orange-500/10 border-orange-500/20', icon: Clock, pulse: true };

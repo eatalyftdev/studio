@@ -75,7 +75,7 @@ export const useFCM = () => {
             }
 
             if (!resolvedCollection) {
-                console.log('[EataSync] Non-operational role — FCM persistence skipped.');
+                if (process.env.NODE_ENV !== 'production') console.log('[EataSync] Non-operational role — FCM persistence skipped.');
                 return;
             }
 

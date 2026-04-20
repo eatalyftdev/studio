@@ -181,7 +181,7 @@ export async function settleMissionAction(missionId: string, type: 'ride' | 'foo
         handyman: 'handyman_jobs', nanny: 'nanny_jobs', bus: 'bus', hotel: 'hotel_bookings'
     };
 
-    const collectionName = collectionMap[type.toLowerCase()] || type;
+    const collectionName = collectionMap[(type || '').toLowerCase()] || type;
     const docRef = db.collection(collectionName).doc(missionId);
 
     try {
@@ -429,7 +429,7 @@ export async function updateMissionStatusAction(type: string, id: string, status
         handyman: 'handyman_jobs', nanny: 'nanny_jobs', bus: 'bus', hotel: 'hotel_bookings'
     };
 
-    const collectionName = collectionMap[type.toLowerCase()] || type;
+    const collectionName = collectionMap[(type || '').toLowerCase()] || type;
     try {
         await db.collection(collectionName).doc(id).update({ 
             status, 

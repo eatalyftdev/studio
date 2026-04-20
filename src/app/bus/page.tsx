@@ -151,16 +151,16 @@ export default function BusDiscoveryPage() {
         if (searchQuery.trim()) {
             const s = searchQuery.toLowerCase();
             filtered = filtered.filter(t => 
-                t.origin.toLowerCase().includes(s) || 
-                t.destination.toLowerCase().includes(s) || 
+                (t.origin || '').toLowerCase().includes(s) || 
+                (t.destination || '').toLowerCase().includes(s) || 
                 t.busNumber?.toLowerCase().includes(s)
             );
         }
 
         const hubPrefix = selectedHub.split(' ')[0].toLowerCase();
         return filtered.sort((a, b) => {
-            const aMatch = a.origin.toLowerCase().includes(hubPrefix);
-            const bMatch = b.origin.toLowerCase().includes(hubPrefix);
+            const aMatch = (a.origin || '').toLowerCase().includes(hubPrefix);
+            const bMatch = (b.origin || '').toLowerCase().includes(hubPrefix);
             if (aMatch && !bMatch) return -1;
             if (!aMatch && bMatch) return 1;
             return 0;
