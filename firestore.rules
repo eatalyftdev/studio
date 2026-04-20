@@ -206,13 +206,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Ticket validation audit trail — created exclusively by the
-    // /api/agency/validate-ticket server route via Admin SDK.
-    // Clients may read their own agency's records; nobody may write directly.
+    // Audit trail — created exclusively via Admin SDK (server routes).
+    // Admin and accountants see all. Agency staff see their own agency's records.
     match /audits/{auditId} {
-      allow read: if isAdmin() ||
+      allow get: if isAdmin() || isAccountant() ||
+                 (isSignedIn() && isAgencyStaff(resource.data.get('agencyId', '__none__')));
+      allow list: if isAdmin() || isAccountant() ||
                   (isSignedIn() && isAgencyStaff(resource.data.get('agencyId', '__none__')));
-      allow create, update, delete: if false; // Admin SDK only
+      allow create, update, delete: if false; // Admin SDK only — never allow direct client writes
     }
 
     match /users/{userId} {
