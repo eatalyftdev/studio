@@ -90,8 +90,7 @@ export async function getUserBookings(
   if (role === 'customer') {
     q = query(
       collection(db, 'busBookings'),
-      where('userId', '==', userId),
-      orderBy('bookedAt', 'desc')
+      where('userId', '==', userId)
     );
   } else {
     q = query(
@@ -100,7 +99,15 @@ export async function getUserBookings(
     );
   }
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as BusBooking));
+  const results = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BusBooking));
+  if (role === 'customer') {
+    results.sort((a, b) => {
+      const aTime = (a as any).bookedAt?.toMillis?.() ?? (a as any).bookedAt?.seconds * 1000 ?? 0;
+      const bTime = (b as any).bookedAt?.toMillis?.() ?? (b as any).bookedAt?.seconds * 1000 ?? 0;
+      return bTime - aTime;
+    });
+  }
+  return results;
 }
 
 export async function getTripBookings(

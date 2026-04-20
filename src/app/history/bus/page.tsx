@@ -152,7 +152,7 @@ export default function BusHistoryPage() {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border">
+      <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border pt-safe">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
           <button onClick={() => router.back()} className="p-2 rounded-xl hover:bg-muted transition-colors">
             <ChevronLeft className="size-5" />

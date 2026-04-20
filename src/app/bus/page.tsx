@@ -384,7 +384,7 @@ export default function BusPage() {
     return (
         <div className="min-h-screen bg-background pb-32 font-display">
             {/* ── Header ───────────────────────────────────────────────── */}
-            <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-xl border-b border-border shadow-sm">
+            <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-xl border-b border-border shadow-sm pt-safe">
                 <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
                     <button onClick={() => router.back()} className="p-2.5 rounded-2xl hover:bg-muted transition-colors">
                         <ChevronLeft className="size-5" />

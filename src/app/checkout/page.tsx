@@ -580,6 +580,21 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         </section>
                     )}
 
+                    {/* Bus booking fee notice */}
+                    {serviceType === 'Bus' && busBookingFee > 0 && (
+                        <div className="flex items-start gap-3 px-5 py-4 rounded-2xl bg-primary/5 border border-primary/20">
+                            <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                                <Bus className="size-4 text-primary" />
+                            </div>
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-0.5">Booking Fee Notice</p>
+                                <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                                    A non-refundable platform fee of <span className="font-black text-foreground">₣500 × {seatCount} seat{seatCount !== 1 ? 's' : ''} = ₣{busBookingFee.toLocaleString()}</span> is included in your total. This covers seat reservation processing.
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Bus passenger details */}
                     {serviceType === 'Bus' && (
                         <section className="space-y-6">
