@@ -24,6 +24,16 @@ Complete production-ready bus booking module built from scratch:
 - **Firestore offline persistence**: `initializeFirestore` now called first (before `getFirestore`) with `localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })` + `experimentalForceLongPolling: true` so pending writes survive network drops and page navigation.
 - **Dev-only logs gated**: `"API REQUEST"` log in `api-client.ts` and `[EataSync] Non-operational role` in `use-fcm.ts` now only emit when `NODE_ENV !== 'production'`.
 
+## Recent Changes (April 2026 — Sprint 5: EataBot + Animated Car Branding)
+- **Brand assets** copied to `public/`: `eatalyft-car.png` (EataLyft Tesla wrap, used on ride flows) and `eatalyft-bot.png` (EataLyft mascot robot, used on support touchpoints).
+- **`<EatalyftBot>`** new reusable component (`src/components/eatalyft-bot.tsx`): floating / inline / hero variants with `bot-float` + `bot-wave` CSS animations, defaults to linking `/profile/support`.
+- **`<EatalyftCarLoader>`** new reusable component (`src/components/eatalyft-car-loader.tsx`): renders the branded car with `car-drive` (slides L↔R, flips direction) or `car-cruise` (gentle bob) + animated dashed road. Pure CSS keyframes added to `tailwind.config.ts` (`bot-float`, `bot-wave`, `car-cruise`, `car-drive`, `road-scroll`).
+- **Home page** (`ClientHomePage`): EataBot floating widget added bottom-left alongside existing WhatsApp (bottom-right) + Chatway widgets. Tapping opens `/profile/support`.
+- **Profile page** (`/profile`): EataBot inline card added under the System Configuration menu — tap takes user to `/profile/support` for tickets.
+- **Support page** (`/profile/support`): EataBot hero mascot with rotating dashed rings + "EataBot at your service" caption replaces the small lifebuoy icon.
+- **Ride booking** (`/ride/book`): Animated car (`inPlace` cruise) added to top of the tier-selection bottom sheet as brand showcase.
+- **Driver search** (`/ride/[rideId]`): Spinner in the searching modal replaced with the full `<EatalyftCarLoader>` (driving across with animated road and "Locating nearest pilot" label). WhatsApp-fallback state still uses the green pulse + chat icon.
+
 ## Recent Changes (April 2026 — Sprint 4: Ride Onboarding + Apple-Safe Headers + Esend Branding)
 - **Ride onboarding page** (`/ride/page.tsx`) **new**: Full-screen map background with Apple-safe sticky header (avatar + "Your location/city" pill + grid icon). Bottom sheet with "Hello there, [Name]! 👋" greeting and two service cards: **Cars** (active, navigates to `/ride/book`) and **Bikes** (greyed-out with "Soon" badge, shows "Service Coming Soon" toast on tap). Includes "Where are you going?" search bar that forwards the destination to `/ride/book?dropoff=...`.
 - **Ride booking flow moved**: Existing ride form (map + autocomplete + ride tiers + promo + payment) relocated from `/ride` to `/ride/book`. The booking page now reads `?dropoff=` from the URL and pre-fills the destination field, and its top floating nav uses `pt-safe` so it clears the iOS notch/dynamic island.
