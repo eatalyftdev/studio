@@ -24,6 +24,12 @@ Complete production-ready bus booking module built from scratch:
 - **Firestore offline persistence**: `initializeFirestore` now called first (before `getFirestore`) with `localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })` + `experimentalForceLongPolling: true` so pending writes survive network drops and page navigation.
 - **Dev-only logs gated**: `"API REQUEST"` log in `api-client.ts` and `[EataSync] Non-operational role` in `use-fcm.ts` now only emit when `NODE_ENV !== 'production'`.
 
+## Recent Changes (April 2026 — Sprint 4: Ride Onboarding + Apple-Safe Headers + Esend Branding)
+- **Ride onboarding page** (`/ride/page.tsx`) **new**: Full-screen map background with Apple-safe sticky header (avatar + "Your location/city" pill + grid icon). Bottom sheet with "Hello there, [Name]! 👋" greeting and two service cards: **Cars** (active, navigates to `/ride/book`) and **Bikes** (greyed-out with "Soon" badge, shows "Service Coming Soon" toast on tap). Includes "Where are you going?" search bar that forwards the destination to `/ride/book?dropoff=...`.
+- **Ride booking flow moved**: Existing ride form (map + autocomplete + ride tiers + promo + payment) relocated from `/ride` to `/ride/book`. The booking page now reads `?dropoff=` from the URL and pre-fills the destination field, and its top floating nav uses `pt-safe` so it clears the iOS notch/dynamic island.
+- **Food header Apple-safe**: `/food` header switched from `fixed top-0` to `sticky top-0` with `pt-safe` (mirrors dashboard pattern). Main content `pt-24` → `pt-8` to compensate.
+- **Parcel rebranded to Esend**: `/parcel` header now displays "Esend" (italic, primary color) as the brand, replacing the dual "Delivery" + "EATALYFT" combo. `pt-safe` added so it respects the iOS top inset. Colors and the rest of the page design unchanged.
+
 ## Recent Changes (April 2026 — Sprint 3: Ticket Registry & Management System)
 - **`/api/station/update-ticket` (PATCH)**: New API for editing bus tickets. Validates seat conflicts (no double-booking), supports seat/passenger/payment/booking status edits, soft-delete (`deleted: true`), updates trip `bookedSeats`/`pendingSeats` arrays atomically, writes immutable `ticketAuditLogs` entries on every change.
 - **`/api/station/book-seat` enhanced**: Now writes `bookingStatus`, `agencyManagerId`, `deleted: false`, `updatedAt` fields on ticket creation. Writes a `CREATE` audit log entry into `ticketAuditLogs` collection.

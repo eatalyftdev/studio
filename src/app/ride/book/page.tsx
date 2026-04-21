@@ -110,7 +110,7 @@ function RidePageContent() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       pickupLocation: 'Locating...',
-      dropoffLocation: '',
+      dropoffLocation: searchParams?.get('dropoff') || '',
       paymentMethod: 'wallet',
       serviceClass: 'lyftgo'
     },
