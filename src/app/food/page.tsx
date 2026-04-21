@@ -178,7 +178,7 @@ function FoodHubContent() {
         <div className="min-h-screen bg-background text-foreground font-body transition-colors duration-700 antialiased flex flex-col items-center">
             
             {/* Immersive Top Bar */}
-            <header className="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-2xl border-b border-white/5 flex items-center justify-between px-6 h-20 max-w-5xl mx-auto rounded-b-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.1)]">
+            <header className="sticky top-0 w-full z-50 bg-background/80 backdrop-blur-2xl border-b border-white/5 flex items-center justify-between px-6 h-20 max-w-5xl mx-auto rounded-b-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.1)] pt-safe">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-xl size-10 bg-surface border border-white/5 shadow-sm active:scale-90 transition-all" onClick={() => router.push('/dashboard')}>
                         <ArrowLeft size={18} />
@@ -210,7 +210,7 @@ function FoodHubContent() {
                 </div>
             </header>
 
-            <main className="w-full max-w-5xl px-6 pt-24 pb-32 flex flex-col gap-10">
+            <main className="w-full max-w-5xl px-6 pt-8 pb-32 flex flex-col gap-10">
                 
                 {/* Search Console */}
                 <section className="relative group">
