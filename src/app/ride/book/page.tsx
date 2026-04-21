@@ -22,27 +22,24 @@ import {
   CircleDollarSign,
   LocateFixed,
   MapPin,
-  Tag,
   X,
   Car,
   Gem,
-  Navigation,
   SmartphoneNfc,
-  Calendar as CalendarIcon,
-  Ticket
+  Ticket,
+  Route as RouteIcon,
+  Clock as ClockIcon
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { Input } from '@/components/ui/input';
 import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
 import { useBooking } from '@/hooks/use-booking';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
-import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Head from 'next/head';
-import EatalyftCarLoader from '@/components/eatalyft-car-loader';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup node required.'),
@@ -68,11 +65,13 @@ const darkMapStyle = [
     { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a0303' }] },
 ];
 
-const mapOptions = {
-  disableDefaultUI: true,
-  zoomControl: false,
-  styles: darkMapStyle,
-};
+const lightMapStyle = [
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#f6f6f4' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#dbe9f1' }] },
+];
 
 const libraries: ('places')[] = ['places'];
 
@@ -96,9 +95,27 @@ function RidePageContent() {
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
   const [pickupPosition, setPickupPosition] = useState<{latitude: number, longitude: number} | null>(null);
-  const [dropoffPosition, setDropoffPosition] = useState<{latitude: number, longitude: number} | null>(null);
+  const [dropoffPosition, setDropoffPosition] = useState<{latitude: number, longitude: number} | null>(() => {
+    const dlat = searchParams?.get('dlat');
+    const dlng = searchParams?.get('dlng');
+    if (dlat && dlng) return { latitude: parseFloat(dlat), longitude: parseFloat(dlng) };
+    return null;
+  });
+  const [isDark, setIsDark] = useState(false);
 
   const mapRef = useRef<google.maps.Map | null>(null);
+
+  useEffect(() => {
+    setIsDark((typeof window !== 'undefined' && localStorage.getItem('theme')) === 'dark');
+  }, []);
+
+  const mapOptions = useMemo(() => ({
+    disableDefaultUI: true,
+    zoomControl: false,
+    gestureHandling: 'greedy' as const,
+    clickableIcons: false,
+    styles: isDark ? darkMapStyle : lightMapStyle,
+  }), [isDark]);
 
   const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
   const configRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/rides', 'config') : null, [firestore]);
@@ -272,23 +289,16 @@ function RidePageContent() {
             <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
         </Head>
 
-        {/* Top Floating Navigator */}
-        <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between pointer-events-none pt-safe px-4 pb-2 mt-2">
-            <div className="flex items-center gap-2 pointer-events-auto bg-background/80 dark:bg-surface/80 backdrop-blur-md rounded-2xl p-1.5 border border-white/5 shadow-xl">
-                <button onClick={() => router.back()} className="w-10 h-10 flex items-center justify-center text-on-surface hover:text-primary transition-colors active:scale-95">
-                    <ArrowLeft size={20} />
-                </button>
-                <span className="font-headline font-black tracking-tighter text-base text-black dark:text-white px-2">EATALYFT</span>
-            </div>
-            <div className="flex items-center gap-2 pointer-events-auto">
-                <button onClick={() => toast({ title: "Beta Protocol", description: "Scheduling active soon." })} className="w-10 h-10 bg-background/80 dark:bg-surface/80 backdrop-blur-md rounded-2xl flex items-center justify-center text-on-surface border border-white/5 active:scale-95 shadow-xl">
-                    <CalendarIcon size={18} />
-                </button>
-                <div className="w-10 h-10 rounded-2xl overflow-hidden border-2 border-primary/20 bg-background shadow-xl">
-                    <img alt="Node profile" className="w-full h-full object-cover" src={user?.photoURL || "https://avatar.vercel.sh/user"} />
-                </div>
-            </div>
-        </nav>
+        {/* Minimal Floating Back Button */}
+        <div className="fixed top-0 left-0 z-50 pointer-events-none pt-safe px-4 pb-2 mt-2">
+            <button
+                onClick={() => router.back()}
+                className="pointer-events-auto w-10 h-10 flex items-center justify-center bg-background/80 dark:bg-surface/80 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl text-on-surface hover:text-primary active:scale-95 transition-all"
+                aria-label="Back"
+            >
+                <ArrowLeft size={20} />
+            </button>
+        </div>
 
         {/* Seamless Map Canvas */}
         <div className="fixed inset-0 z-0">
@@ -305,8 +315,20 @@ function RidePageContent() {
                         directions={directionsResponse}
                         options={{
                             suppressMarkers: true,
-                            polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 5, zIndex: 50 },
+                            polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.85, strokeWeight: 5, zIndex: 50 },
                         }}
+                    />
+                )}
+                {pickupPosition && typeof window !== 'undefined' && window.google && (
+                    <MarkerF
+                        position={{ lat: pickupPosition.latitude, lng: pickupPosition.longitude }}
+                        icon={{ url: '/user-location-marker.svg', scaledSize: new window.google.maps.Size(36, 36) }}
+                    />
+                )}
+                {dropoffPosition && typeof window !== 'undefined' && window.google && (
+                    <MarkerF
+                        position={{ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude }}
+                        icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(36, 36) }}
                     />
                 )}
             </GoogleMap>
@@ -349,15 +371,40 @@ function RidePageContent() {
             {/* Selection Engine Container */}
             <section className="pointer-events-auto mb-4">
                 <div className="bg-background/95 dark:bg-[#0a0303]/95 backdrop-blur-2xl rounded-[2.5rem] p-5 border border-white/5 shadow-[0_0_50px_rgba(0,0,0,0.4)]">
-                    <div className="w-8 h-1 bg-white/10 rounded-full mx-auto mb-3"></div>
+                    <div className="w-8 h-1 bg-white/10 rounded-full mx-auto mb-4"></div>
 
-                    {/* Animated EataLyft car — brand showcase above tier picker */}
-                    <div className="mb-3 -mt-1">
-                        <EatalyftCarLoader size={120} inPlace showRoad={false} />
-                    </div>
+                    {/* Route + Fare summary — appears once both nodes selected */}
+                    {distance && duration ? (
+                        <div className="mb-4 grid grid-cols-3 gap-2">
+                            <div className="bg-surface-container-low rounded-2xl p-3 border border-white/5 flex flex-col items-start">
+                                <div className="flex items-center gap-1.5 mb-1">
+                                    <RouteIcon className="size-3 text-primary" />
+                                    <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Distance</span>
+                                </div>
+                                <span className="text-sm font-black tracking-tighter text-black dark:text-white">{distance}</span>
+                            </div>
+                            <div className="bg-surface-container-low rounded-2xl p-3 border border-white/5 flex flex-col items-start">
+                                <div className="flex items-center gap-1.5 mb-1">
+                                    <ClockIcon className="size-3 text-primary" />
+                                    <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">ETA</span>
+                                </div>
+                                <span className="text-sm font-black tracking-tighter text-black dark:text-white">{duration}</span>
+                            </div>
+                            <div className="bg-primary/10 rounded-2xl p-3 border border-primary/30 flex flex-col items-start">
+                                <span className="text-[8px] font-black uppercase tracking-widest text-primary/70 mb-1">Fare</span>
+                                <span className="text-sm font-black tracking-tighter text-primary">₣{finalFare.toLocaleString()}</span>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="mb-4 bg-surface-container-low rounded-2xl p-3 border border-white/5 text-center">
+                            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">
+                                Set destination to compute fare
+                            </span>
+                        </div>
+                    )}
 
                     {/* Compact Stream of Service Nodes */}
-                    <div className="flex gap-3 overflow-x-auto pb-5 no-scrollbar snap-x">
+                    <div className="flex gap-3 overflow-x-auto pb-4 no-scrollbar snap-x">
                         {rideConfig?.tiers?.map((tier) => {
                             const tierFare = calculateRideFare({ distanceMeters: distanceInKm * 1000, durationMinutes: parseInt(duration) || 0, config: tier });
                             const isActive = selectedClassId === tier.id;
@@ -367,7 +414,7 @@ function RidePageContent() {
                                     key={tier.id}
                                     onClick={() => form.setValue('serviceClass', tier.id)}
                                     className={cn(
-                                        "min-w-[110px] aspect-[4/5] relative rounded-2xl p-3.5 transition-all duration-300 snap-center flex flex-col justify-between overflow-hidden cursor-pointer active:scale-95",
+                                        "min-w-[100px] aspect-[5/4] relative rounded-2xl p-3 transition-all duration-300 snap-center flex flex-col justify-between overflow-hidden cursor-pointer active:scale-95",
                                         isActive 
                                             ? "bg-surface-container-highest/50 border border-primary/40 shadow-xl opacity-100" 
                                             : "bg-surface-container-low border border-white/5 opacity-60 hover:opacity-100"

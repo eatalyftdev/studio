@@ -228,7 +228,7 @@ export default function RideStatusPage() {
                 if (rideData.status === 'searching' && rideData.createdAt) {
                     const createdDate = rideData.createdAt.toDate ? rideData.createdAt.toDate() : new Date(rideData.createdAt.seconds * 1000);
                     const elapsed = (Date.now() - createdDate.getTime()) / 1000;
-                    if (elapsed >= 90) { // Reduced to 90s (1.5 min)
+                    if (elapsed >= 60) { // 1 minute search window
                         setHasTimedOut(true);
                     }
                 }
@@ -255,7 +255,7 @@ export default function RideStatusPage() {
         if (ride?.status === 'searching' && !hasTimedOut) {
             const timer = setTimeout(() => {
                 setHasTimedOut(true);
-            }, 90000); // 1.5 min
+            }, 60000); // 1 minute search window
             return () => clearTimeout(timer);
         }
     }, [ride?.status, hasTimedOut]);
@@ -360,10 +360,10 @@ Please synchronize a pilot to this node immediately.`;
 
                         {hasTimedOut && ride.status === 'searching' ? (
                             <div className="text-center space-y-6 w-full animate-in slide-in-from-bottom-4 duration-700">
-                                <div className="space-y-1">
-                                    <h3 className="text-xl font-black uppercase tracking-tighter text-black dark:text-white">Pilot Matching Latency</h3>
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed opacity-60">
-                                        No pilot found in your immediate corridor. Coordinate manually via WhatsApp?
+                                <div className="space-y-2">
+                                    <h3 className="text-xl font-black uppercase tracking-tighter text-black dark:text-white">No Drivers Available</h3>
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed opacity-70">
+                                        No drivers in the system right now. Coordinate manually via WhatsApp instead?
                                     </p>
                                 </div>
                                 <Button 

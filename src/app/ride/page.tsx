@@ -12,7 +12,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF, Autocomplete } from '@react-google-maps/api';
 import { ArrowRight, Bike, Car, ChevronRight, Grid3X3, MapPin, Navigation, Search } from 'lucide-react';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useToast } from '@/hooks/use-toast';
@@ -48,6 +48,7 @@ function RideOnboardingContent() {
   const [cityName, setCityName] = useState<string>('Locating...');
   const [searchValue, setSearchValue] = useState('');
   const [isDark, setIsDark] = useState(false);
+  const [destinationAutocomplete, setDestinationAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
 
   const userRef = useMemoFirebase(
     () => (firestore && user ? doc(firestore, 'users', user.uid) : null),
@@ -108,6 +109,19 @@ function RideOnboardingContent() {
     const q = searchValue.trim();
     if (q) router.push(`/ride/book?dropoff=${encodeURIComponent(q)}`);
     else router.push('/ride/book');
+  };
+
+  const handleDestinationSelected = () => {
+    if (!destinationAutocomplete) return;
+    const place = destinationAutocomplete.getPlace();
+    const address = place.formatted_address || place.name || searchValue.trim();
+    if (!address) return;
+    const params = new URLSearchParams({ dropoff: address });
+    if (place.geometry?.location) {
+      params.set('dlat', String(place.geometry.location.lat()));
+      params.set('dlng', String(place.geometry.location.lng()));
+    }
+    router.push(`/ride/book?${params.toString()}`);
   };
 
   return (
@@ -197,11 +211,12 @@ function RideOnboardingContent() {
                 <div className="absolute -top-6 -right-6 size-24 bg-primary/5 rounded-full blur-2xl group-hover:bg-primary/10 transition-all" />
                 <div className="relative h-20 mb-2 flex items-center justify-center">
                   <Image
-                    src="/car-icon.svg"
+                    src="/eatalyft-car.png"
                     alt="Cars"
-                    width={96}
-                    height={64}
-                    className="object-contain drop-shadow-lg"
+                    width={130}
+                    height={80}
+                    className="object-contain drop-shadow-xl group-hover:scale-105 transition-transform"
+                    priority
                   />
                 </div>
                 <div className="space-y-0.5 relative">
@@ -220,13 +235,11 @@ function RideOnboardingContent() {
                 onClick={handleBikes}
                 className="group relative bg-card border border-dashed border-border/60 rounded-3xl p-4 text-left active:scale-[0.97] transition-all overflow-hidden opacity-90"
               >
-                <div className="relative h-20 mb-2 flex items-center justify-center opacity-50 grayscale">
-                  <Image
-                    src="/bike-icon.svg"
-                    alt="Bikes"
-                    width={96}
-                    height={64}
-                    className="object-contain"
+                <div className="absolute -top-6 -right-6 size-24 bg-primary/5 rounded-full blur-2xl" />
+                <div className="relative h-20 mb-2 flex items-center justify-center">
+                  <Bike
+                    className="size-16 text-primary drop-shadow-xl"
+                    strokeWidth={1.5}
                   />
                 </div>
                 <div className="space-y-0.5 relative">
@@ -243,19 +256,29 @@ function RideOnboardingContent() {
               </button>
             </div>
 
-            {/* Search Bar */}
+            {/* Search Bar — real Google Places Autocomplete */}
             <form onSubmit={handleSearch} className="relative">
               <div className="flex items-center gap-3 bg-card border border-border rounded-2xl h-14 px-4 shadow-sm focus-within:border-primary/40 focus-within:shadow-md transition-all">
                 <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                   <Search className="size-4 text-primary" />
                 </div>
-                <input
-                  type="text"
-                  value={searchValue}
-                  onChange={(e) => setSearchValue(e.target.value)}
-                  placeholder="Where are you going?"
-                  className="flex-1 bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground/50"
-                />
+                <Autocomplete
+                  onLoad={setDestinationAutocomplete}
+                  onPlaceChanged={handleDestinationSelected}
+                  fields={['formatted_address', 'name', 'geometry']}
+                  options={{
+                    componentRestrictions: { country: 'cm' },
+                  }}
+                  className="flex-1"
+                >
+                  <input
+                    type="text"
+                    value={searchValue}
+                    onChange={(e) => setSearchValue(e.target.value)}
+                    placeholder="Where are you going?"
+                    className="w-full bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground/50"
+                  />
+                </Autocomplete>
                 {searchValue && (
                   <button
                     type="submit"
