@@ -48,6 +48,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 type DriverProfile = {
     id: string;
@@ -364,6 +365,8 @@ export default function DriverProfilePage() {
                                 <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
                             </div>
                         </section>
+
+                        <PWAInstallCard />
 
                         <div className="p-10 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">
                             <div className="size-16 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">

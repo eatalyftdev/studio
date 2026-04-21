@@ -34,6 +34,7 @@ import { useState, useEffect, useMemo } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
+import PWAInstallCard from '@/components/PWAInstallCard';
 import { Badge } from '@/components/ui/badge';
 import { PWAInstallButton } from '@/components/pwa-install-button';
 import EatalyftBot from '@/components/eatalyft-bot';
@@ -246,6 +247,8 @@ export default function ProfilePage() {
                     </div>
                     <EatalyftBot variant="inline" href="/profile/support" label="Talk to EataBot" sublabel="AI Support · Tickets" />
                 </section>
+
+                <PWAInstallCard />
 
                 <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">
                     <div className="size-14 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-inner">

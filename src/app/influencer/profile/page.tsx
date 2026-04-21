@@ -39,6 +39,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { cn } from '@/lib/utils';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 export default function InfluencerProfilePage() {
     const { user, isUserLoading } = useUser();
@@ -240,6 +241,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                             </div>
                         </div>
                     </section>
+
+                    <PWAInstallCard />
                 </div>
             </div>
         </div>

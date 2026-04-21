@@ -59,6 +59,7 @@ import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 type AgentProfile = {
     id: string;
@@ -314,6 +315,7 @@ export default function AgentProfilePage() {
                                 </div>
                             </CardContent>
                         </Card>
+                        <PWAInstallCard />
                     </aside>
 
                     <div className="lg:col-span-8 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">

@@ -40,6 +40,7 @@ import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 export default function AdminProfilePage() {
   const { user } = useAdmin();
@@ -276,6 +277,9 @@ export default function AdminProfilePage() {
                     <LogOut className="mr-2 h-4 w-4" />
                     Sign Out
                 </Button>
+            </div>
+            <div className="mt-6">
+              <PWAInstallCard />
             </div>
         </div>
       </div>

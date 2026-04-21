@@ -31,6 +31,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 type VendorProfile = {
     id: string;
@@ -294,6 +295,10 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                 <Button onClick={handleLogout} variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-secondary/50">
                     <LogOut size={16} className="mr-2" /> Terminate Session
                 </Button>
+            </section>
+
+            <section className="pb-10">
+              <PWAInstallCard />
             </section>
         </div>
       </main>

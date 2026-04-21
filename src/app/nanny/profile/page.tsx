@@ -57,6 +57,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import NannyNav from '@/components/nanny/nanny-nav';
 import Image from 'next/image';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
@@ -489,6 +490,10 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                     </div>
                 </div>
             )}
+
+            <div className="px-4 max-w-2xl mx-auto pb-24">
+              <PWAInstallCard />
+            </div>
 
             <NannyNav />
         </div>

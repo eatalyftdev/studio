@@ -28,7 +28,8 @@ import {
   SmartphoneNfc,
   Ticket,
   Route as RouteIcon,
-  Clock as ClockIcon
+  Clock as ClockIcon,
+  Navigation
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';

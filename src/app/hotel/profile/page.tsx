@@ -57,6 +57,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent } from '@/components/ui/card';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 const libraries: ("places")[] = ["places"];
 const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '2rem' };
@@ -373,6 +374,10 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                 <Button variant="outline" className="flex-1 h-16 rounded-2xl font-black uppercase text-[10px] tracking-widest border-border bg-secondary/30 hover:bg-secondary">
                                     Reset Access key
                                 </Button>
+                            </div>
+
+                            <div className="pt-6">
+                              <PWAInstallCard />
                             </div>
                         </form>
                     </Form>

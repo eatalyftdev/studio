@@ -59,6 +59,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { usePWAInstall } from '@/hooks/use-pwa-install';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 const CAMEROON_CITIES = [
     'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
@@ -545,6 +546,10 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                     </Form>
                 </DialogContent>
             </Dialog>
+
+            <div className="px-4 max-w-4xl mx-auto pb-10">
+              <PWAInstallCard />
+            </div>
         </div>
     );
 }
