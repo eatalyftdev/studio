@@ -123,12 +123,42 @@ export default {
           '0%': { transform: 'translateX(0)' },
           '100%': { transform: 'translateX(-50%)' },
         },
+        'bot-float': {
+          '0%, 100%': { transform: 'translateY(0) rotate(-2deg)' },
+          '50%': { transform: 'translateY(-8px) rotate(2deg)' },
+        },
+        'bot-wave': {
+          '0%, 100%': { transform: 'scale(1) rotate(0deg)' },
+          '50%': { transform: 'scale(1.04) rotate(-3deg)' },
+        },
+        'car-cruise': {
+          '0%, 100%': { transform: 'translateX(0) translateY(0)' },
+          '25%': { transform: 'translateX(2px) translateY(-2px)' },
+          '50%': { transform: 'translateX(0) translateY(0)' },
+          '75%': { transform: 'translateX(-2px) translateY(-1px)' },
+        },
+        'car-drive': {
+          '0%': { transform: 'translateX(-120%) scaleX(1)' },
+          '45%': { transform: 'translateX(0%) scaleX(1)' },
+          '50%': { transform: 'translateX(0%) scaleX(-1)' },
+          '95%': { transform: 'translateX(120%) scaleX(-1)' },
+          '100%': { transform: 'translateX(120%) scaleX(-1)' },
+        },
+        'road-scroll': {
+          '0%': { backgroundPosition: '0 0' },
+          '100%': { backgroundPosition: '-40px 0' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'fade-in-down': 'fade-in-down 0.5s ease-out',
         'infinite-scroll': 'infinite-scroll 40s linear infinite',
+        'bot-float': 'bot-float 3.5s ease-in-out infinite',
+        'bot-wave': 'bot-wave 2s ease-in-out infinite',
+        'car-cruise': 'car-cruise 2.2s ease-in-out infinite',
+        'car-drive': 'car-drive 6s ease-in-out infinite',
+        'road-scroll': 'road-scroll 0.5s linear infinite',
       },
       boxShadow: {
         'neon': '0 0 10px rgba(242, 13, 13, 0.5), 0 0 20px rgba(242, 13, 13, 0.3)',

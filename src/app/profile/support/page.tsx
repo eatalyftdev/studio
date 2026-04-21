@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import BottomNav from '@/components/bottom-nav';
 import { cn } from '@/lib/utils';
+import EatalyftBot from '@/components/eatalyft-bot';
 
 type SupportTicket = {
   id: string;
@@ -71,6 +72,16 @@ export default function SupportHubPage() {
                     <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Global administrative assistance ledger.</p>
                 </div>
 
+                {/* EataBot mascot — animated brand greeter */}
+                <div className="flex flex-col items-center gap-3 py-4 rounded-[2rem] bg-gradient-to-br from-primary/5 via-transparent to-primary/10 border border-primary/10 relative overflow-hidden">
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--primary)/0.18),transparent_60%)] pointer-events-none" />
+                    <EatalyftBot variant="hero" />
+                    <div className="text-center px-6 relative z-10">
+                        <p className="text-xs font-black uppercase tracking-[0.3em] text-foreground">EataBot at your service</p>
+                        <p className="text-[10px] text-muted-foreground font-medium mt-1">Open a ticket below or chat with us via WhatsApp.</p>
+                    </div>
+                </div>
+
                 <div className="flex flex-col gap-4">
                     {tickets && tickets.filter(t => t.id !== '_init').length > 0 ? (
                         tickets.filter(t => t.id !== '_init').map((ticket) => {
@@ -103,11 +114,8 @@ export default function SupportHubPage() {
                             )
                         })
                     ) : (
-                        <div className="flex flex-col items-center justify-center py-20 text-center opacity-30 grayscale">
-                            <div className="size-20 rounded-[2rem] bg-secondary flex items-center justify-center mb-6">
-                                <MessageSquare size={40} />
-                            </div>
-                            <p className="text-xs font-black uppercase tracking-[0.3em]">No Support History</p>
+                        <div className="flex flex-col items-center justify-center py-12 text-center">
+                            <p className="text-xs font-black uppercase tracking-[0.3em] text-muted-foreground">No Support History</p>
                             <Button variant="link" className="text-primary mt-2 font-black uppercase text-[10px]" asChild>
                                 <Link href="/profile/support/new">Initialize Inquiry</Link>
                             </Button>

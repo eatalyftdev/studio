@@ -42,6 +42,7 @@ import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Head from 'next/head';
+import EatalyftCarLoader from '@/components/eatalyft-car-loader';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup node required.'),
@@ -348,8 +349,13 @@ function RidePageContent() {
             {/* Selection Engine Container */}
             <section className="pointer-events-auto mb-4">
                 <div className="bg-background/95 dark:bg-[#0a0303]/95 backdrop-blur-2xl rounded-[2.5rem] p-5 border border-white/5 shadow-[0_0_50px_rgba(0,0,0,0.4)]">
-                    <div className="w-8 h-1 bg-white/10 rounded-full mx-auto mb-5"></div>
-                    
+                    <div className="w-8 h-1 bg-white/10 rounded-full mx-auto mb-3"></div>
+
+                    {/* Animated EataLyft car — brand showcase above tier picker */}
+                    <div className="mb-3 -mt-1">
+                        <EatalyftCarLoader size={120} inPlace showRoad={false} />
+                    </div>
+
                     {/* Compact Stream of Service Nodes */}
                     <div className="flex gap-3 overflow-x-auto pb-5 no-scrollbar snap-x">
                         {rideConfig?.tiers?.map((tier) => {

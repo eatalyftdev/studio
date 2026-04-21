@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import EatalyftBot from '@/components/eatalyft-bot';
 
 type UserProfile = {
   wallet?: {
@@ -243,6 +244,7 @@ export default function ProfilePage() {
                         <MenuNode icon={LifeBuoy} label="Support Nexus" sub="Administrative assistance" href="/profile/support" />
                         <MenuNode icon={BookOpen} label="Documentation" sub="Ecosystem knowledge base" href="/faq" />
                     </div>
+                    <EatalyftBot variant="inline" href="/profile/support" label="Talk to EataBot" sublabel="AI Support · Tickets" />
                 </section>
 
                 <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">

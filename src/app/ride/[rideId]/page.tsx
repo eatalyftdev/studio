@@ -46,6 +46,7 @@ import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { format } from 'date-fns';
+import EatalyftCarLoader from '@/components/eatalyft-car-loader';
 
 type Ride = {
     id: string;
@@ -339,20 +340,23 @@ Please synchronize a pilot to this node immediately.`;
             {/* Tactical Search Modal Overlay */}
             {isSearching && (
                 <div className="absolute inset-0 z-40 bg-black/40 backdrop-blur-sm flex items-center justify-center p-6 transition-all duration-700">
-                    <div className="bg-background/95 dark:bg-[#0a0303]/95 rounded-[3rem] p-8 w-full max-w-sm border border-white/5 shadow-[0_0_80px_rgba(0,0,0,0.6)] flex flex-col items-center gap-8 relative overflow-hidden animate-in zoom-in-95 duration-500">
-                        {/* Status Pulse */}
-                        <div className="relative size-32 mb-2">
-                            <div className={cn("absolute inset-0 rounded-full border-2 border-primary/20 animate-ping", ride.status === 'whatsapp' && "border-green-500/20")}></div>
-                            <div className={cn("absolute inset-4 rounded-full border-2 border-primary/40 animate-ping [animation-delay:0.5s]", ride.status === 'whatsapp' && "border-green-500/40")}></div>
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <div className={cn(
-                                    "size-16 rounded-2xl flex items-center justify-center shadow-2xl relative overflow-hidden transition-colors duration-700",
-                                    ride.status === 'whatsapp' ? "bg-green-500 shadow-green-500/30" : "bg-primary shadow-primary/30"
-                                )}>
-                                    {ride.status === 'whatsapp' ? <MessageCircle className="text-white size-8" /> : <Loader2 className="text-white size-8 animate-spin" />}
+                    <div className="bg-background/95 dark:bg-[#0a0303]/95 rounded-[3rem] p-8 w-full max-w-sm border border-white/5 shadow-[0_0_80px_rgba(0,0,0,0.6)] flex flex-col items-center gap-6 relative overflow-hidden animate-in zoom-in-95 duration-500">
+                        {/* Animated EataLyft Car — driver matching visual */}
+                        {ride.status === 'whatsapp' ? (
+                            <div className="relative size-32 mb-2">
+                                <div className="absolute inset-0 rounded-full border-2 border-green-500/20 animate-ping"></div>
+                                <div className="absolute inset-4 rounded-full border-2 border-green-500/40 animate-ping [animation-delay:0.5s]"></div>
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                    <div className="size-16 rounded-2xl flex items-center justify-center shadow-2xl bg-green-500 shadow-green-500/30">
+                                        <MessageCircle className="text-white size-8" />
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        ) : (
+                            <div className="w-full -mb-2">
+                                <EatalyftCarLoader size={150} label="Locating nearest pilot" />
+                            </div>
+                        )}
 
                         {hasTimedOut && ride.status === 'searching' ? (
                             <div className="text-center space-y-6 w-full animate-in slide-in-from-bottom-4 duration-700">

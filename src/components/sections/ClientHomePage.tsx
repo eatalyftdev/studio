@@ -14,6 +14,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import Script from 'next/script';
 import { trackPageView } from '@/lib/analytics';
+import EatalyftBot from '@/components/eatalyft-bot';
 
 export default function ClientHomePage() {
   const { isUserLoading } = useUser();
@@ -52,6 +53,9 @@ export default function ClientHomePage() {
             strategy="afterInteractive" 
           />
       )}
+
+      {/* 🤖 EataBot Floating Widget - left-anchored, links to support hub */}
+      <EatalyftBot variant="floating" />
 
       {/* 🚀 Floating Support Hub - WhatsApp Bridge */}
       {whatsapp.enabled && (
