@@ -21,9 +21,9 @@ const ENTITY_COLLECTIONS: Record<PublicIdEntity, string> = {
   food_order: 'food_orders',
   handyman_job: 'handyman_jobs',
   nanny_job: 'nanny_jobs',
-  bus_trip: 'bus_trips',
+  bus_ticket: 'bus_tickets',
   hotel_booking: 'hotel_bookings',
-  payment: 'payments',
+  payment_request: 'payment_requests',
   transaction: 'transactions',
   wallet: 'wallets',
 };
