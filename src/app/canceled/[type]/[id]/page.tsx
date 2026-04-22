@@ -151,7 +151,7 @@ export default function CanceledMissionPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">{config.label}</p>
-                  <p className="text-sm font-black truncate">{(booking as any)?.publicId || `#${id.slice(0, 10).toUpperCase()}`}</p>
+                  <p className="text-sm font-black truncate">{(mission as any)?.publicId || `#${id.slice(0, 10).toUpperCase()}`}</p>
                 </div>
               </div>
               <div className="text-right">
@@ -242,7 +242,7 @@ export default function CanceledMissionPage() {
         </div>
 
         <p className="text-[9px] font-medium text-muted-foreground mt-8 text-center max-w-xs leading-relaxed uppercase tracking-wider">
-          Reference ID: {(booking as any)?.publicId || id.slice(0, 16).toUpperCase()}
+          Reference ID: {(mission as any)?.publicId || id.slice(0, 16).toUpperCase()}
         </p>
       </main>
     </div>
