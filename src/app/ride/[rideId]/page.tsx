@@ -289,7 +289,7 @@ export default function RideStatusPage() {
             const message = `RE-SYNC REQUEST: Manual Matching Protocol
             
 MISSION MANIFEST:
-Ride ID: #${ride.id.substring(0, 12).toUpperCase()}
+Ride ID: ${(ride as any).publicId || `#${ride.id.substring(0, 12).toUpperCase()}`}
 User node: ${ride.userId}
 Pickup Hub: ${ride.pickupAddress}
 Drop-off Node: ${ride.dropoffAddress}
@@ -327,7 +327,7 @@ Please synchronize a pilot to this node immediately.`;
                     <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">
                         {isSearching ? 'Synchronizing Cluster' : 'Pilot Synchronized'}
                     </span>
-                    <h2 className="text-[10px] font-black uppercase tracking-widest mt-0.5 text-black dark:text-white">#{ride.id.substring(0,8)}</h2>
+                    <h2 className="text-[10px] font-black uppercase tracking-widest mt-0.5 text-black dark:text-white">{(ride as any).publicId || `#${ride.id.substring(0,8)}`}</h2>
                 </div>
 
                 <Button variant="ghost" size="icon" className="pointer-events-auto rounded-xl bg-background/80 dark:bg-surface/80 backdrop-blur-md border border-white/5 shadow-xl size-10 active:scale-95 transition-all">

@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { generatePublicIdClient } from '@/lib/public-id-client';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -98,6 +99,12 @@ export default function AgencySignupPage() {
       
       await updateProfile(user, { displayName: data.managerName });
 
+      const [userPub, walletPub, agencyPub] = await Promise.all([
+          generatePublicIdClient(firestore, 'user'),
+          generatePublicIdClient(firestore, 'wallet'),
+          generatePublicIdClient(firestore, 'agency'),
+      ]);
+
       const batch = writeBatch(firestore);
       
       // 1. User Identity Node
@@ -105,6 +112,7 @@ export default function AgencySignupPage() {
       batch.set(userRef, {
           uid: user.uid,
           id: user.uid,
+          publicId: userPub,
           role: "agency_manager",
           active: true,
           firstName,
@@ -121,6 +129,7 @@ export default function AgencySignupPage() {
       batch.set(walletRef, {
           uid: user.uid,
           id: user.uid,
+          publicId: walletPub,
           role: "agency",
           balance: 0,
           points: 0,
@@ -134,6 +143,7 @@ export default function AgencySignupPage() {
       const agencyRef = doc(firestore, 'agencies', user.uid);
       batch.set(agencyRef, {
         id: user.uid,
+        publicId: agencyPub,
         name: data.agencyName,
         managerId: user.uid,
         email: data.email,

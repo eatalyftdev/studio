@@ -5,6 +5,7 @@ import { verifyToken } from '@/lib/api-auth';
 import { haversineDistance } from '@/lib/utils';
 import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
+import { generatePublicId } from '@/lib/public-id';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
 const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
@@ -71,9 +72,11 @@ export async function POST(request: NextRequest) {
 
     const parcelRef = db.collection('parcels').doc();
     const trackingId = `EAT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const publicId = await generatePublicId('parcel');
 
     const parcelData: Record<string, any> = {
       id: parcelRef.id,
+      publicId,
       trackingId,
       userId: authUserId,
       pickupLocation,

@@ -13,6 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { generatePublicIdClient } from '@/lib/public-id-client';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -162,12 +163,19 @@ export default function HotelSignupPage() {
       await updateProfile(user, { displayName: data.managerName });
 
       // 2. ATOMIC CLUSTER SYNCHRONIZATION
+      const [userPub, walletPub, hotelPub] = await Promise.all([
+          generatePublicIdClient(firestore, 'user'),
+          generatePublicIdClient(firestore, 'wallet'),
+          generatePublicIdClient(firestore, 'hotel'),
+      ]);
+
       const batch = writeBatch(firestore);
       
       // Node A: Primary Identity Node
       batch.set(doc(firestore, 'users', user.uid), {
           uid: user.uid, 
           id: user.uid, 
+          publicId: userPub,
           role: "hotel_manager", 
           active: true,
           firstName, 
@@ -182,6 +190,7 @@ export default function HotelSignupPage() {
       batch.set(doc(firestore, 'wallets', user.uid), {
           uid: user.uid, 
           id: user.uid, 
+          publicId: walletPub,
           role: "hotel", 
           balance: 0, 
           points: 0, 
@@ -194,6 +203,7 @@ export default function HotelSignupPage() {
       // Node C: Hospitality Hub Profile
       batch.set(doc(firestore, 'hotels', user.uid), {
         id: user.uid, 
+        publicId: hotelPub,
         name: data.hotelName, 
         category: data.category,
         managerId: user.uid,

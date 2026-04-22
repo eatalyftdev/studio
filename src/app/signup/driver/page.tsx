@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { generatePublicIdClient } from '@/lib/public-id-client';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -96,11 +97,18 @@ export default function DriverSignupPage() {
       const lastName = lastNameParts.join(' ');
       await updateProfile(user, { displayName: data.fullName, photoURL: syncedAvatarUrl });
 
+      const [userPub, walletPub, driverPub] = await Promise.all([
+          generatePublicIdClient(firestore, 'user'),
+          generatePublicIdClient(firestore, 'wallet'),
+          generatePublicIdClient(firestore, 'driver'),
+      ]);
+
       const batch = writeBatch(firestore);
       
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
           uid: user.uid,
+          publicId: userPub,
           role: "driver",
           active: true,
           firstName,
@@ -114,6 +122,7 @@ export default function DriverSignupPage() {
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
+          publicId: walletPub,
           role: "driver",
           balance: 0,
           points: 0,
@@ -126,6 +135,7 @@ export default function DriverSignupPage() {
       const driverRef = doc(firestore, 'drivers', user.uid);
       batch.set(driverRef, {
         id: user.uid,
+        publicId: driverPub,
         firstName,
         lastName,
         email: data.email,

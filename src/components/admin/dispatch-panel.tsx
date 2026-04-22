@@ -55,6 +55,7 @@ type Partner = {
 
 type ActiveMission = {
     id: string;
+    publicId?: string | null;
     type: 'ride' | 'food' | 'parcel';
     status: string;
     userId: string;
@@ -148,7 +149,7 @@ const MissionManifestItem = ({ mission, onAssign }: { mission: ActiveMission, on
                 <div className="flex justify-between items-start gap-2">
                     <div className="space-y-0.5 min-w-0">
                         <p className="font-black text-sm uppercase tracking-tighter truncate text-foreground">
-                            {mission.type === 'ride' ? 'Ride' : mission.type === 'food' ? 'Food Order' : 'Parcel'} #{mission.id.substring(0, 6).toUpperCase()}
+                            {mission.publicId || `${mission.type === 'ride' ? 'Ride' : mission.type === 'food' ? 'Food Order' : 'Parcel'} #${mission.id.substring(0, 6).toUpperCase()}`}
                         </p>
                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1 truncate">
                             <MapPin size={10} className="shrink-0" /> {mission.route || 'Verified Corridor'}
@@ -210,9 +211,9 @@ export default function DispatchPanel() {
         ];
 
         const activeMissions: ActiveMission[] = [
-            ...(activeRides?.filter(r => r.id !== '_init').map(r => ({ id: r.id, userId: r.userId, driverId: r.driverId, type: 'ride' as const, status: r.status, route: r.dropoffAddress?.split(',')[0], value: r.fare, timestamp: r.createdAt })) || []),
-            ...(activeFood?.filter(f => f.id !== '_init').map(f => ({ id: f.id, userId: f.userId, agentId: f.agentId, type: 'food' as const, status: f.status, route: 'Kitchen Hub', value: f.totalAmount, timestamp: f.orderDate })) || []),
-            ...(activeParcels?.filter(p => p.id !== '_init').map(p => ({ id: p.id, userId: p.userId, agentId: p.agentId, type: 'parcel' as const, status: p.status, route: p.dropoffLocation?.split(',')[0], value: p.price, timestamp: p.createdAt })) || [])
+            ...(activeRides?.filter(r => r.id !== '_init').map(r => ({ id: r.id, publicId: (r as any).publicId, userId: r.userId, driverId: r.driverId, type: 'ride' as const, status: r.status, route: r.dropoffAddress?.split(',')[0], value: r.fare, timestamp: r.createdAt })) || []),
+            ...(activeFood?.filter(f => f.id !== '_init').map(f => ({ id: f.id, publicId: (f as any).publicId, userId: f.userId, agentId: f.agentId, type: 'food' as const, status: f.status, route: 'Kitchen Hub', value: f.totalAmount, timestamp: f.orderDate })) || []),
+            ...(activeParcels?.filter(p => p.id !== '_init').map(p => ({ id: p.id, publicId: (p as any).publicId, userId: p.userId, agentId: p.agentId, type: 'parcel' as const, status: p.status, route: p.dropoffLocation?.split(',')[0], value: p.price, timestamp: p.createdAt })) || [])
         ].sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
 
         // A partner is "live" if they are online in RTDB OR if their isOnline flag is true in Firestore

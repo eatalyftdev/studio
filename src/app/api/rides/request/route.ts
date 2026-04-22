@@ -6,6 +6,7 @@ import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 import { withAuth } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
+import { generatePublicId } from '@/lib/public-id';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
 const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
@@ -100,8 +101,10 @@ export const POST = withAuth(async (request, decoded) => {
     const bestPilot = rankedPilots[0];
 
     const rideRef = db.collection('rides').doc();
+    const publicId = await generatePublicId('ride');
     const rideData = {
       id: rideRef.id,
+      publicId,
       userId,
       pickupAddress,
       dropoffAddress,

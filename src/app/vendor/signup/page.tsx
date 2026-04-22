@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { generatePublicIdClient } from '@/lib/public-id-client';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -133,6 +134,12 @@ export default function VendorSignupPage() {
       
       await updateProfile(user, { displayName: data.ownerName });
 
+      const [userPub, walletPub, vendorPub] = await Promise.all([
+          generatePublicIdClient(firestore, 'user'),
+          generatePublicIdClient(firestore, 'wallet'),
+          generatePublicIdClient(firestore, 'vendor'),
+      ]);
+
       const batch = writeBatch(firestore);
       
       const userRef = doc(firestore, 'users', user.uid);
@@ -141,6 +148,7 @@ export default function VendorSignupPage() {
       
       batch.set(userRef, {
           uid: user.uid,
+          publicId: userPub,
           role: "vendor",
           active: true,
           firstName: firstName,
@@ -154,6 +162,7 @@ export default function VendorSignupPage() {
       batch.set(walletRef, {
           uid: user.uid,
           id: user.uid,
+          publicId: walletPub,
           role: "vendor",
           balance: 0,
           points: 0,
@@ -166,6 +175,7 @@ export default function VendorSignupPage() {
       const vendorRef = doc(firestore, 'vendors', user.uid);
       batch.set(vendorRef, {
         id: user.uid,
+        publicId: vendorPub,
         name: data.vendorName,
         address: data.address,
         location: {

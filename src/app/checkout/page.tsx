@@ -27,6 +27,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
 import { initiateRailwayPayment, PaymentError, PAYMENT_ERROR_MESSAGES } from '@/lib/payment';
+import { generatePublicIdClient } from '@/lib/public-id-client';
 
 const allPaymentMethods = [
     { id: 'wallet', name: 'EataPay', icon: Wallet, sub: 'Digital Balance' },
@@ -177,8 +178,10 @@ function CheckoutFlow() {
                   return;
               }
               const vendorId = searchParams.get('vendorId');
+              const foodPublicId = await generatePublicIdClient(firestore, 'food_order');
               const orderRef = await addDoc(collection(firestore, 'food_orders'), {
                   ...commonData,
+                  publicId: foodPublicId,
                   userId: user.uid,
                   vendorId: vendorId,
                   items: cart.map(i => ({ name: i.name, quantity: i.quantity, price: i.price, imageUrl: i.imageUrl })),
@@ -246,8 +249,10 @@ function CheckoutFlow() {
                   busWalletPaid = true;
               }
           } else if (serviceType === 'Handyman' && !missionId) {
+              const handymanPublicId = await generatePublicIdClient(firestore, 'handyman_job');
               const jobRef = await addDoc(collection(firestore, 'handyman_jobs'), {
                   ...commonData,
+                  publicId: handymanPublicId,
                   userId: user.uid,
                   handymanId: searchParams.get('proId'),
                   category: searchParams.get('category'),
@@ -260,8 +265,10 @@ function CheckoutFlow() {
               });
               missionId = jobRef.id;
           } else if (serviceType === 'Nanny' && !missionId) {
+              const nannyPublicId = await generatePublicIdClient(firestore, 'nanny_job');
               const jobRef = await addDoc(collection(firestore, 'nanny_jobs'), {
                   ...commonData,
+                  publicId: nannyPublicId,
                   userId: user.uid,
                   nannyId: searchParams.get('proId'),
                   serviceType: searchParams.get('category'),

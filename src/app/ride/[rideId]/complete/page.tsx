@@ -237,7 +237,7 @@ export default function RideCompletePage() {
                             </div>
                             <div className="space-y-2">
                                 <h1 className="text-4xl font-black tracking-tighter uppercase leading-none">Arrived Safely</h1>
-                                <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-[0.3em] opacity-60">ID: #{ride.id.substring(0,8).toUpperCase()} • Horizon Verified</p>
+                                <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-[0.3em] opacity-60">ID: {(ride as any).publicId || `#${ride.id.substring(0,8).toUpperCase()}`} • Horizon Verified</p>
                             </div>
                         </section>
 
