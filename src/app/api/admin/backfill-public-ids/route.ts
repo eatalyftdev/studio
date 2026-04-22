@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { withAuth } from '@/lib/api-auth';
-import { getDb } from '@/lib/firebase-admin';
+import { getDb } from '@/ai/firebase';
 import { reservePublicIds } from '@/lib/public-id';
 import { PUBLIC_ID_PREFIXES, type PublicIdEntity } from '@/lib/public-id-prefixes';
 
