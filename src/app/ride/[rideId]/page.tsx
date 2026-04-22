@@ -220,7 +220,11 @@ export default function RideStatusPage() {
                 const rideData = rideSnap.data() as Ride;
                 setRide(rideData);
 
-                if (rideData.status === 'completed' || rideData.status === 'cancelled') {
+                if (rideData.status === 'cancelled') {
+                    router.push(`/canceled/ride/${rideId}`);
+                    return;
+                }
+                if (rideData.status === 'completed') {
                     router.push(`/ride/${rideId}/complete`);
                     return;
                 }
@@ -267,7 +271,7 @@ export default function RideStatusPage() {
             const result = await cancelMissionAndRefund({ missionId: ride.id, missionType: 'Ride' });
             if (result.success) {
                 toast({ title: "Mission Terminated", description: "Funds returned to wallet node.", variant: "success" });
-                router.push('/dashboard');
+                router.push(`/canceled/ride/${ride.id}`);
             }
         } catch (e: any) {
             toast({ variant: 'destructive', title: "Protocol Failure", description: e.message });

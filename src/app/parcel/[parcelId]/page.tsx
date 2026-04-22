@@ -217,7 +217,11 @@ export default function ParcelStatusPage() {
                 const parcelData = { id: parcelSnap.id, ...parcelSnap.data() } as Parcel;
                 setParcel(parcelData);
 
-                if (parcelData.status === 'delivered' || parcelData.status === 'cancelled') {
+                if (parcelData.status === 'cancelled') {
+                    router.push(`/canceled/parcel/${parcelId}`);
+                    return;
+                }
+                if (parcelData.status === 'delivered') {
                     router.push(`/parcel/${parcelId}/complete`);
                     return;
                 }
@@ -264,7 +268,7 @@ export default function ParcelStatusPage() {
             const result = await cancelMissionAndRefund({ missionId: parcel.id, missionType: 'Parcel' });
             if (result.success) {
                 toast({ title: "Manifest Terminated", description: "Funds returned to vault node.", variant: "success" });
-                router.push('/dashboard');
+                router.push(`/canceled/parcel/${parcel.id}`);
             }
         } catch (e: any) {
             toast({ variant: 'destructive', title: "Protocol Failure", description: e.message });

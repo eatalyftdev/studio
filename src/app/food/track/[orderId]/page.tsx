@@ -30,8 +30,14 @@ import {
     Zap,
     ChefHat,
     ShoppingBag,
-    Bike
+    Bike,
+    XCircle
 } from 'lucide-react';
+import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -160,6 +166,25 @@ function FoodTrackingContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '' });
+    const [isCancelling, setIsCancelling] = useState(false);
+
+    const handleCancelOrder = async () => {
+        if (!order) return;
+        setIsCancelling(true);
+        try {
+            const result = await cancelMissionAndRefund({ missionId: order.id, missionType: 'Food' });
+            if (result.success) {
+                toast({ title: 'Order canceled', description: 'Any prepaid amount has been refunded to your wallet.', variant: 'success' });
+                router.push(`/canceled/food/${order.id}`);
+            } else {
+                throw new Error((result as any).error || 'Cancellation failed');
+            }
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Could not cancel', description: e.message || 'Please try again or contact support.' });
+        } finally {
+            setIsCancelling(false);
+        }
+    };
 
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -181,6 +206,10 @@ function FoodTrackingContent() {
                 const data = { id: snap.id, ...snap.data() } as Order;
                 setOrder(data);
 
+                if (data.status === 'cancelled') {
+                    router.push(`/canceled/food/${orderId}`);
+                    return;
+                }
                 if (data.status === 'delivered') {
                     router.push(`/history/food/${orderId}`);
                     return;
@@ -358,10 +387,36 @@ function FoodTrackingContent() {
                         </div>
                     </div>
                     
-                    <div className="p-6 lg:p-8 bg-background/95 border-t border-border/50 shrink-0 lg:mb-0">
+                    <div className="p-6 lg:p-8 bg-background/95 border-t border-border/50 shrink-0 lg:mb-0 space-y-3">
                         <Button className="w-full h-16 bg-secondary hover:bg-secondary/80 text-foreground font-black rounded-2xl text-xs uppercase tracking-widest active:scale-[0.98] transition-all" asChild>
                             <Link href="/dashboard">Back to Hub</Link>
                         </Button>
+                        {(order.status === 'pending' || order.status === 'preparing') && (
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" disabled={isCancelling} className="w-full h-12 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 hover:text-destructive hover:bg-destructive/5 transition-all">
+                                        <XCircle className="size-3.5 mr-2" />
+                                        {isCancelling ? 'Canceling order...' : 'Cancel Order'}
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Cancel this food order?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            {order.status === 'preparing'
+                                                ? 'The restaurant has already started preparing your order. Cancellation may not be possible — please contact support if the kitchen rejects the request.'
+                                                : 'Your order has not been started yet. You will receive a full refund to your wallet.'}
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Keep Order</AlertDialogCancel>
+                                        <AlertDialogAction onClick={handleCancelOrder} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                                            Yes, Cancel
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        )}
                     </div>
                 </div>
             </main>
