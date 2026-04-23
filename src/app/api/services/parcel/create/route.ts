@@ -6,6 +6,7 @@ import { haversineDistance } from '@/lib/utils';
 import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 import { generatePublicId } from '@/lib/public-id';
+import { triggerParcelCreated } from '@/lib/mail/triggers';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
 const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
@@ -158,6 +159,27 @@ export async function POST(request: NextRequest) {
         pickupCoords.lng,
         agentRadiusKm
       );
+    }
+
+    // Fire parcel confirmation email (non-blocking)
+    if (userData.email) {
+      triggerParcelCreated({
+        recipientEmail: userData.email,
+        status: 'confirmed',
+        userName: userName || 'Customer',
+        bookingId: parcelRef.id,
+        referenceCode: trackingId,
+        senderName: payload.senderName || userName,
+        senderPhone: payload.senderPhone || userData.phone || 'N/A',
+        receiverName: payload.receiverName || 'Recipient',
+        receiverPhone: payload.receiverPhone || 'N/A',
+        pickupLocation,
+        dropoffLocation,
+        parcelDescription: `${itemName || 'Standard Package'} · ${packageWeight || 1} kg`,
+        totalAmount: Number(price || 0),
+        paymentMethod: payload.paymentMethod === 'wallet' ? 'EataPay (Wallet)' : (payload.paymentMethod || 'Mobile Money'),
+        trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/track/${trackingId}`,
+      }).catch(err => logger.warn('[Parcel/Create] Email trigger failed', { extra: { error: err.message } }));
     }
 
     return NextResponse.json({ success: true, id: parcelRef.id, trackingId, status: 'requested' });

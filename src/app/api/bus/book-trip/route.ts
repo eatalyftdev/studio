@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { verifyToken, corsHeaders, handleCors } from '@/lib/api-auth';
+import { triggerBusTicketBooked } from '@/lib/mail/triggers';
 
 function getAdminDb() {
   if (!getApps().length) {
