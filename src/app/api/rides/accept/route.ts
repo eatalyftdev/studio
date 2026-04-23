@@ -4,6 +4,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 import { verifyToken } from '@/lib/api-auth';
+import { triggerRideBooked } from '@/lib/mail/triggers';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -90,10 +91,44 @@ export async function POST(request: NextRequest) {
         tx.update(doc.ref, { status: doc.data().driverId === driverId ? 'accepted' : 'expired', updatedAt: Timestamp.now() });
       });
 
-      return { success: true, chatId: chatRef.id };
+      return {
+        success: true,
+        chatId: chatRef.id,
+        _email: {
+          to: userData.email,
+          userName: `${userData.firstName || 'Rider'} ${userData.lastName || ''}`.trim(),
+          driverName: `${driver.firstName || 'Driver'} ${driver.lastName || ''}`.trim(),
+          vehicleDetails: [driver.vehicleMake, driver.vehicleModel, driver.licensePlate].filter(Boolean).join(' · ') || 'Vehicle assigned',
+          pickupLocation: ride.pickupLocation || ride.pickup?.address || 'Pickup point',
+          dropoffLocation: ride.dropoffLocation || ride.dropoff?.address || 'Destination',
+          dateTime: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+          eta: ride.eta || ride.estimatedArrival || undefined,
+          totalAmount: Number(ride.fare ?? ride.estimatedFare ?? 0),
+          paymentMethod: ride.paymentMethod === 'wallet' ? 'EataPay (Wallet)' : (ride.paymentMethod || 'Mobile Money'),
+        },
+      };
     });
 
-    return NextResponse.json(result);
+    // Fire ride confirmation email (non-blocking)
+    if (result._email?.to) {
+      triggerRideBooked({
+        recipientEmail: result._email.to,
+        status: 'confirmed',
+        userName: result._email.userName,
+        bookingId: rideId,
+        pickupLocation: result._email.pickupLocation,
+        dropoffLocation: result._email.dropoffLocation,
+        dateTime: result._email.dateTime,
+        driverName: result._email.driverName,
+        vehicleDetails: result._email.vehicleDetails,
+        eta: result._email.eta,
+        totalAmount: result._email.totalAmount,
+        paymentMethod: result._email.paymentMethod,
+        trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/ride/${rideId}`,
+      }).catch(err => logger.warn('[Rides/Accept] Email trigger failed', { extra: { error: err.message } }));
+    }
+
+    return NextResponse.json({ success: result.success, chatId: result.chatId });
 
   } catch (error) {
     logger.error('[Rides/Accept] Operation failed', { route: '/api/rides/accept', extra: { error: (error as Error).message } });
