@@ -30,9 +30,14 @@ export default function VendorWelcomeScreen() {
           ))}
         </View>
       </View>
-      <TouchableOpacity style={styles.loginBtn} onPress={() => router.push('/(auth)/login')} activeOpacity={0.85}>
-        <Text style={styles.loginBtnText}>Sign In as Vendor</Text>
-      </TouchableOpacity>
+      <View style={{ gap: 10 }}>
+        <TouchableOpacity style={styles.loginBtn} onPress={() => router.push('/(auth)/register' as any)} activeOpacity={0.85}>
+          <Text style={styles.loginBtnText}>Become a Vendor</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.secondaryBtn} onPress={() => router.push('/(auth)/login')} activeOpacity={0.85}>
+          <Text style={styles.secondaryText}>I already have an account</Text>
+        </TouchableOpacity>
+      </View>
     </LinearGradient>
   );
 }
@@ -62,4 +67,6 @@ const styles = StyleSheet.create({
     shadowColor: Colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6,
   },
   loginBtnText: { ...Fonts.bold, fontSize: 16, color: Colors.white },
+  secondaryBtn: { borderWidth: 1.5, borderColor: Colors.border, borderRadius: BorderRadius.xl, paddingVertical: 16, alignItems: 'center' },
+  secondaryText: { ...Fonts.semibold, fontSize: 15, color: Colors.white },
 });
