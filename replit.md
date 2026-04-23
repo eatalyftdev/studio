@@ -51,6 +51,19 @@ Complete production-ready bus booking module built from scratch:
 - **Agency Profile** (`/agency/profile`) **enhanced**: New "Ticket Registry" menu node linking to `/agency/tickets`. "Station Office Hubs" section showing every station with ticket count and revenue per station. "Recent Audit Activity" timeline showing last 20 audit events with expand/collapse. Both sections auto-populate from live Firestore data.
 - **`socket.io-client` installed**: Was listed in package.json but not in node_modules — installed to fix compilation errors across all agency pages.
 
+## Recent Changes (April 2026 — Sprint 3)
+- **Transactional Email System (event-driven)**: New `src/lib/mail/triggers.ts` exposes 5 typed dispatchers — `triggerRideBooked`, `triggerFoodOrdered`, `triggerParcelCreated`, `triggerBusTicketBooked`, `triggerWalletFunded`. Each validates required fields + email format + payment status, sends via Mailgun with proper sender mapping (`eatapay@` for wallet, `noreply@` for the rest), and returns `{ success, skipped }`. All sends logged to Firestore `email_logs`.
+- **Branded Email Templates**: 5 new templates added to `src/lib/mail/templates.ts` using existing `baseLayout` (red `#f20d0d` + dark `#1c2434` brand colors, mobile-responsive).
+- **QR Code in Bus Tickets**: `src/lib/mail/qr.ts` generates base64-encoded PNG QR codes embedded directly in bus ticket emails (no external hosting). Payload is structured JSON `{ v:1, type:'eatalyft-bus-ticket', bid, ref, pax, seat, dep, from, to }` for scanner validation. Uses `qrcode` npm package.
+- **Email Trigger API**: `POST /api/email/triggers` (event + payload) for any caller, `GET` returns full schema reference. Dev helper at `/api/email/triggers/samples` lists samples and supports one-click test fire with optional recipient override.
+- **Booking Endpoint Wiring**: All 5 triggers wired non-blocking (fire-and-forget with `.catch()` logging) into:
+  - `/api/rides/accept` → `triggerRideBooked` after driver accepts (Firebase fallback path)
+  - `/api/services/parcel/create` → `triggerParcelCreated` after parcel doc created
+  - `/api/services/food/create` → `triggerFoodOrdered` for both upstream microservice and Firebase fallback paths
+  - `/api/bus/book-trip` → `triggerBusTicketBooked` after ticket transaction commits (works for wallet payments immediately; momo flow gets confirmed status)
+  - `/api/webhook/mesomb` → `triggerWalletFunded` post-commit on successful TOPUP transactions
+- **WebSocket Engine v3.0**: Rewrote `server/websocket.js` + `.ts` with trip/chat/order rooms, `job:assigned` dispatch relay, partner online/offline for all service roles, `module:update→system_update` bridge, 1s location rate-limit, `/internal/emit` with userId shortcut + proximity targeting, `/internal/stats` endpoint.
+
 ## Recent Changes (April 2026 — Sprint 2)
 - **Agency Wallet Crediting**: On every bus ticket paid via wallet, the trip's `agencyId` is fetched and the fare amount is credited to the agency's Firestore wallet (`wallets/{agencyId}`) and user doc (`users/{agencyId}.wallet.balance`) within the same Firestore transaction. A `ticket_sale` credit transaction is recorded under `users/{agencyId}/transactions/`. Bus ticket docs now store `agencyId`, `stationId`, `stationName`.
 - **Trip Completion Email**: `/api/trips/update-status` now dispatches `templates.tripCompleted` email to all non-cancelled passengers when status → `completed`, and `templates.tripCancelled` when status → `cancelled`. Both templates added to `src/lib/mail/templates.ts`.
