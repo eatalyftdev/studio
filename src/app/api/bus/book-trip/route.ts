@@ -277,6 +277,38 @@ export async function POST(request: NextRequest) {
       };
     });
 
+    // Fire bus ticket confirmation email with embedded QR (non-blocking)
+    try {
+      const userSnap = await db.collection('users').doc(bookingUserId).get();
+      const u = userSnap.data() || {};
+      if (u.email) {
+        const tripSnap2 = await db.collection('trips').doc(tripId).get();
+        const trip = tripSnap2.data() || {};
+        const agencySnap = trip.agencyId ? await db.collection('agencies').doc(trip.agencyId).get() : null;
+        const agency = agencySnap?.data() || {};
+        const departureAt: any = trip.departureAt;
+        const depDate = departureAt?.toDate ? departureAt.toDate() : new Date();
+
+        triggerBusTicketBooked({
+          recipientEmail: u.email,
+          status: paymentMethod === 'wallet' ? 'paid' : 'confirmed',
+          userName: passengerName,
+          bookingId: result.bookingId,
+          referenceCode: result.ticketCodes?.[0] || result.bookingId,
+          busCompany: agency.businessName || agency.name || trip.agencyName || 'Bus Operator',
+          pickupLocation: `${trip.origin || ''} · ${result.stationName || ''}`.replace(/^ · | · $/g, '') || 'Origin',
+          dropoffLocation: trip.destination || 'Destination',
+          departureDateTime: depDate.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+          seatNumber: seatNumbers,
+          totalAmount: result.totalCharge,
+          paymentMethod: paymentMethod === 'wallet' ? 'EataPay (Wallet)' : 'Mobile Money',
+          downloadUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/profile/history?ticket=${result.bookingId}`,
+        }).catch(err => console.warn('[Bus/Book] Email trigger failed:', err.message));
+      }
+    } catch (mailErr) {
+      console.warn('[Bus/Book] Email lookup failed:', (mailErr as Error).message);
+    }
+
     return NextResponse.json({ success: true, ...result }, { status: 200, headers: cors });
 
   } catch (err: unknown) {

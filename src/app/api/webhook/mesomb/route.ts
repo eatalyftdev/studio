@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
+import { triggerWalletFunded } from '@/lib/mail/triggers';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -186,6 +187,34 @@ async function processWebhook(rawBody: string) {
     });
 
     console.log("[MeSomb Webhook] Transaction processed:", reference, "→", newStatus);
+
+    // Post-commit: fire wallet-funded email on successful TOPUP (non-blocking)
+    if (newStatus === "success" && (txData?.type === "credit" || txData?.serviceType === "Top-Up")) {
+      try {
+        const userSnap = await db.collection("users").doc(txData!.userId).get();
+        const u = userSnap.data() || {};
+        if (u.email) {
+          // Read the post-credit balance for the email
+          const walletSnap = await db.collection("wallets").doc(txData!.userId).get();
+          const newBalance = Number(walletSnap.data()?.balance ?? 0);
+          const amount = Number(txData!.amount ?? 0);
+
+          triggerWalletFunded({
+            recipientEmail: u.email,
+            status: "success",
+            userName: `${u.firstName || "Customer"} ${u.lastName || ""}`.trim(),
+            transactionId: reference,
+            amount,
+            previousBalance: Math.max(0, newBalance - amount),
+            newBalance,
+            paymentMethod: txData!.method === "momo" ? "Mobile Money" : (txData!.method || "Mobile Money"),
+            dateTime: new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }),
+          }).catch(err => console.warn("[MeSomb Webhook] Wallet email failed:", err.message));
+        }
+      } catch (mailErr) {
+        console.warn("[MeSomb Webhook] Wallet email lookup failed:", (mailErr as Error).message);
+      }
+    }
 
   } catch (err) {
     console.error("[MeSomb Webhook] Firestore processing error:", err);
