@@ -1,0 +1,164 @@
+Act as a Senior Backend Engineer and Email Infrastructure Architect.
+
+Your task is to design and implement a complete transactional email system for a multi-service super app called "EATALYFT".
+
+The system must generate dynamic, professional, branded email templates and automatically send emails using the Mailgun API when specific events occur.
+
+-----------------------------------
+🎯 OBJECTIVES
+-----------------------------------
+1. Create reusable email templates for the following services:
+   - Ride Booking (LyftGo)
+   - Food Delivery (Eatz)
+   - Parcel Delivery
+   - Bus Ticket Booking
+   - Wallet Top-Up (EataPay)
+
+2. Automatically trigger email sending when:
+   - A booking is successfully completed
+   - A payment is confirmed
+   - A ticket is generated (bus service)
+
+3. Ensure emails are:
+   - Fully branded (EATALYFT colors: red, white, black)
+   - Mobile responsive
+   - Clean, modern, and high-conversion
+   - Data-driven (dynamic placeholders)
+
+-----------------------------------
+🎨 TEMPLATE REQUIREMENTS
+-----------------------------------
+Each email must include:
+
+✔ Header:
+- EATALYFT logo
+- Company name
+- Tagline (e.g., "The Future of Transportation")
+
+✔ Body (Dynamic Content):
+Use placeholders such as:
+{{user_name}}
+{{service_type}}
+{{booking_id}}
+{{reference_code}}
+{{date_time}}
+{{pickup_location}}
+{{dropoff_location}}
+{{driver_name}}
+{{vehicle_details}}
+{{order_items}}
+{{total_amount}}
+{{payment_method}}
+{{status}}
+
+✔ Footer:
+- Company contact (Douala & Bamenda)
+- Website URL
+- Social media links
+- Support email
+- Unsubscribe link
+
+-----------------------------------
+📦 SERVICE-SPECIFIC DETAILS
+-----------------------------------
+
+1. 🚗 Ride Email:
+- Pickup & dropoff
+- Driver + vehicle
+- Live tracking link
+- ETA
+
+2. 🍔 Food Email:
+- Restaurant name
+- Items ordered
+- Delivery address
+- Estimated delivery time
+
+3. 📦 Parcel Email:
+- Sender & receiver info
+- Parcel description
+- Tracking ID
+- Delivery status link
+
+4. 🚌 Bus Ticket Email:
+- Passenger name
+- Seat number
+- Bus company
+- Departure time/location
+- Arrival location
+
+🔥 MUST INCLUDE:
+- Generate a QR Code or Barcode for the ticket
+- Embed it in the email (base64 or image URL)
+- This QR must be scannable directly from the email
+
+5. 💰 Wallet Top-Up:
+- Amount funded
+- Previous balance
+- New balance
+- Transaction ID
+
+-----------------------------------
+⚙️ MAILGUN INTEGRATION
+-----------------------------------
+
+Implement Mailgun API integration:
+
+- Endpoint: https://api.mailgun.net/v3/YOUR_DOMAIN/messages
+- Authentication: API Key
+
+Create a function:
+sendEmail(templateName, recipientEmail, dynamicData)
+
+Features:
+✔ Inject dynamic data into templates
+✔ Send HTML emails
+✔ Retry on failure
+✔ Log all email activity
+
+-----------------------------------
+⚡ EVENT-DRIVEN TRIGGERS
+-----------------------------------
+
+Automatically send emails when:
+
+- rideBooked → send ride confirmation email
+- foodOrdered → send order receipt email
+- parcelCreated → send shipment email
+- busTicketBooked → send e-ticket email with QR
+- walletFunded → send payment confirmation
+
+-----------------------------------
+🧠 VALIDATION LOGIC
+-----------------------------------
+
+Before sending:
+✔ Ensure booking/payment is successful
+✔ Ensure email exists and is verified
+✔ Ensure all required data fields are present
+
+-----------------------------------
+🚀 BONUS FEATURES
+-----------------------------------
+
+- Add subtle animations (hover buttons, fade-in sections)
+- Add CTA buttons:
+   "Track Ride"
+   "View Order"
+   "Download Ticket"
+
+- Include fallback plain-text version
+- Store email logs in database
+
+-----------------------------------
+📁 OUTPUT EXPECTATION
+-----------------------------------
+
+Generate:
+1. HTML email templates (modular & reusable)
+2. Backend Mailgun integration function
+3. Event trigger system (hooks/listeners)
+4. QR code generation logic for bus tickets
+5. Sample JSON payloads for each service
+
+Ensure the system is scalable and production-ready.
