@@ -137,6 +137,13 @@ See `mobile/BUILD_DEPLOY_GUIDE.md` for end-to-end TestFlight + Play Store steps.
 
 ---
 
+## Recently closed gaps (April 2026 follow-up)
+
+- ✅ **Background location** for driver + agent — `mobile/shared/backgroundLocation.ts` (TaskManager + foreground service notification + RTDB write).
+- ✅ **Payout request UI** — driver (`/payout`) and agent (`/payout`); writes to Firestore `payoutRequests`.
+- ✅ **Shared UX polish components** — `HapticButton`, `Skeleton`, `EmptyState` in `mobile/shared/components/`.
+- ✅ **Cross-service unified history** for customer — `mobile/customer/app/history/index.tsx` (rides + food + parcels + bus on one timeline).
+
 ## Recommended next priorities
 
 1. Replace placeholder PNG assets in `mobile/<app>/assets/` with branded artwork.

@@ -3,6 +3,17 @@
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
 
+## Recent Changes (April 2026 — Background location, Payouts, UX polish, Unified history)
+- **Background location task** (`mobile/shared/backgroundLocation.ts`): registers a TaskManager task that streams driver/agent GPS to Socket.IO **and** writes to RTDB `live_locations/{role}/{uid}` even when the app is backgrounded. Driver and agent online toggles now call `startBackgroundLocation` / `stopBackgroundLocation` and warn the user if "Always" permission is denied. Uses Expo `foregroundService` notification so Android keeps the task alive.
+- **Payout requests** (`mobile/shared/payouts.ts`): writes to a new Firestore `payoutRequests` collection (no backend endpoint required). Status enum: `pending | processing | paid | rejected`. The web admin can resolve them.
+  - **Driver**: new `mobile/driver/app/payout.tsx` with available balance (lifetime net minus pending+paid), 3 payout methods (MTN/Orange/Bank), quick-amount chips, request history with status pills. Linked from Earnings tab via "💸 Request payout".
+  - **Agent**: new `mobile/agent/app/payout.tsx` with same flow, linked from Profile tab.
+- **Shared UX components** (`mobile/shared/components/`):
+  - `HapticButton` — Pressable with spring scale-down on press + selection/light/medium/heavy haptics.
+  - `Skeleton` + `SkeletonRow` — animated opacity loading placeholders.
+  - `EmptyState` — branded empty-state with icon/title/subtitle.
+- **Cross-service unified history** (`mobile/customer/app/history/`): single timeline that merges rides + food orders + parcels + bus bookings, filterable by service, sorted by date, with totals header and per-item status pills + tap-through to the source detail. Replaces the two stub menu rows on Profile.
+
 ## Recent Changes (April 2026 — Mobile Workspace Audit + Bus + Onboarding)
 - **`mobile/AUDIT.md`** — full per-app audit (built / partial / missing) covering customer, driver, vendor, agent + integrations.
 - **Customer app new screens**:

@@ -5,6 +5,7 @@ import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../../shared/firebase';
 import { useAuthStore, useDriverStore } from '../../../shared/store';
 import { useSocket, useLocationTracking } from '../../../shared/hooks';
+import { startBackgroundLocation, stopBackgroundLocation } from '../../../shared/backgroundLocation';
 import { rideApi } from '../../../shared/api';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency } from '../../../shared/utils';
@@ -91,9 +92,17 @@ export default function DriverDashboard() {
     });
     if (value) {
       startTracking();
+      const ok = await startBackgroundLocation({ userId: user.uid, role: 'driver' });
+      if (!ok) {
+        Alert.alert(
+          'Background location off',
+          'You will only receive jobs while the app is open. Enable "Always" location in Settings to stay online in the background.',
+        );
+      }
       emit('agent_online', { agentId: user.uid });
     } else {
       stopTracking();
+      await stopBackgroundLocation();
       emit('agent_offline', { agentId: user.uid });
     }
   }, [user?.uid, setOnline, startTracking, stopTracking, emit]);
