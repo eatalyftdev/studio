@@ -201,7 +201,7 @@ export default function StationAnalyticsPage() {
     };
 
     const handleLogout = async () => {
-        await performLogout(auth, router, toast);
+        await performLogout(auth);
     };
 
     if (isUserLoading || !isReady || isLoading) return <LoadingSpinner />;
