@@ -143,10 +143,17 @@ export function calculateBusBreakdown(input: BusBreakdownInput): BusBreakdownRes
   // 1. Find a route override (if any)
   const override = findRouteOverride(config.routeOverrides, input.fromCity, input.toCity);
 
-  // 2. Resolve base price (override → input → config default)
+  // 2. Resolve base price.
+  // Priority: trip's own basePrice (set by agency manager / station sub-agent)
+  //           > route override (admin-level fallback)
+  //           > config default
+  // Rationale: when a manager explicitly sets a per-trip fare, it must always
+  // be honored on the user-facing pages. Route overrides only kick in when the
+  // trip itself has no valid price.
   const baseRaw =
-    override?.basePrice ??
-    (input.basePrice > 0 ? input.basePrice : config.defaultBasePrice);
+    input.basePrice > 0
+      ? input.basePrice
+      : (override?.basePrice ?? config.defaultBasePrice);
 
   // 3. Apply peak multiplier
   const peakOn = !!(config.peakPricingEnabled && input.isPeak);

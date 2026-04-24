@@ -132,7 +132,14 @@ export default function TripBookingPage() {
     );
   }, []);
 
-  const totalFare = (trip?.price ?? 0) * selectedSeats.length;
+  // Per-seat platform booking fee. Mirrors the fee charged server-side by
+  // /api/bus/book-trip (see src/lib/bus/pricing.ts → DEFAULT_BUS_CONFIG.platformFee).
+  // Kept in sync with /checkout/page.tsx so the displayed total matches the
+  // amount actually deducted for both wallet and Mobile Money payments.
+  const BOOKING_FEE_PER_SEAT = 500;
+  const seatSubtotal = (trip?.price ?? 0) * selectedSeats.length;
+  const bookingFee = BOOKING_FEE_PER_SEAT * selectedSeats.length;
+  const totalFare = seatSubtotal + bookingFee;
 
   const handleBook = async () => {
     if (!user) { router.push('/signup'); return; }
@@ -621,10 +628,24 @@ export default function TripBookingPage() {
                   <span className="text-muted-foreground font-bold">{selectedSeats.length} × Seat</span>
                   <span className="font-black">{formatXAF(trip.price)} each</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground font-bold">Subtotal</span>
+                  <span className="font-black">{formatXAF(seatSubtotal)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground font-bold">
+                    Booking Fee ({selectedSeats.length} × {formatXAF(BOOKING_FEE_PER_SEAT)})
+                  </span>
+                  <span className="font-black">{formatXAF(bookingFee)}</span>
+                </div>
                 <div className="flex justify-between pt-2 border-t border-border">
                   <span className="font-black uppercase">Total Due</span>
                   <span className="font-black text-primary text-xl tracking-tighter">{formatXAF(totalFare)}</span>
                 </div>
+                <p className="text-[10px] font-bold text-muted-foreground pt-1 leading-relaxed">
+                  Includes a non-refundable platform fee of {formatXAF(BOOKING_FEE_PER_SEAT)} per seat.
+                  {paymentMethod === 'momopay' && ' Mobile Money may add a small operator surcharge.'}
+                </p>
               </div>
             </div>
 

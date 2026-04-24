@@ -94,7 +94,7 @@ export default function SplashScreen() {
         background: '#0d0505',
         transition: phase === 'fading' ? `opacity ${FADE_MS}ms ease-out` : undefined,
         opacity: phase === 'fading' ? 0 : 1,
-        pointerEvents: phase === 'fading' ? 'none' : 'all',
+        pointerEvents: 'none',
       }}
     >
       {/* Ambient glow rings */}
