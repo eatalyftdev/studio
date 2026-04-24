@@ -3,6 +3,25 @@
 ## Overview
 A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Next.js 15, Firebase, and Google Genkit AI. Migrated from Vercel.
 
+## Recent Changes (April 2026 — Bus Commission, Fees & Agency Management System)
+**Six-module overhaul of the bus revenue stack** — replaces the legacy hardcoded `500 XAF` booking fee + `5%` sub-agent commission with a fully-configurable, multi-level pricing engine.
+
+### New files
+- **`src/lib/bus/pricing.ts`** — Pure pricing/commission engine (`loadBusConfigAdmin`, `calculateBusBreakdown`, `mergeBusConfig`, `DEFAULT_BUS_CONFIG`). Returns per-seat + per-booking totals split into `platformEarning` / `agencyEarning` / `subAgentEarning`. Validates that agency% + sub-agent% ≤ 100. Supports route overrides + peak multiplier.
+- **`src/app/admin/settings/bus/page.tsx`** — Central pricing console (`/admin/settings/bus`). Persists to `system/settings/bus/config`. Mirrors the parcel-settings UX (react-hook-form + zod + sticky save dock + live two-scenario preview).
+- **`src/app/admin/analytics/bus/page.tsx`** — Bus revenue analytics dashboard (`/admin/analytics/bus`). Aggregates per-ticket breakdown snapshots into KPIs, distribution bar, top-10 agencies, top-10 routes, top-10 sub-agents. Time-range filter (7d/30d/90d/all).
+- **`src/app/agency/sub-agents/page.tsx`** — Agency-side sub-agent management (`/agency/sub-agents`). Filters `users` by `role==sub_agent` AND `managedAgencyId==<manager>` so agency owners only see their own roster. Per-agent ticket count + commission earnings rolled up from the `bus` collection. Reuses the existing `/api/agency/create-sub-manager` API.
+
+### Modified files
+- **`src/app/api/bus/book-trip/route.ts`** — Now loads central config and runs `calculateBusBreakdown`. Each ticket persists a full snapshot: `{ basePrice, fee, totalCharge, platformEarning, agencyEarning, subAgentEarning, breakdownVersion: 1, agencyName, subAgentId, subAgentName, appliedPeak }`. Wallet flow now credits the agency wallet with `agencyShareTotal` (post sub-agent deduction) instead of the full fare — sub-agent commission now comes out of the agency's share, not the platform's. Audit log includes the breakdown totals.
+- **`src/components/agency/agency-nav.tsx`** — Adds an "Agents" tab (managers only) linking to `/agency/sub-agents`.
+- **`src/app/admin/layout.tsx`** — Adds "Bus Pricing" + "Bus Analytics" links under Core Infrastructure.
+
+### Data contract — per-ticket snapshot fields (`bus` collection)
+Every new ticket carries an immutable financial breakdown. Older tickets keep their existing shape (analytics gracefully ignores missing fields). The default config (set via `DEFAULT_BUS_CONFIG`) preserves the legacy economics: `platformFee = 500 XAF/seat` (fixed), `agencyCommission = 95%`, `subAgentCommission = 5%`.
+
+---
+
 ## Recent Changes (April 2026 — Background location, Payouts, UX polish, Unified history)
 - **Background location task** (`mobile/shared/backgroundLocation.ts`): registers a TaskManager task that streams driver/agent GPS to Socket.IO **and** writes to RTDB `live_locations/{role}/{uid}` even when the app is backgrounded. Driver and agent online toggles now call `startBackgroundLocation` / `stopBackgroundLocation` and warn the user if "Always" permission is denied. Uses Expo `foregroundService` notification so Android keeps the task alive.
 - **Payout requests** (`mobile/shared/payouts.ts`): writes to a new Firestore `payoutRequests` collection (no backend endpoint required). Status enum: `pending | processing | paid | rejected`. The web admin can resolve them.

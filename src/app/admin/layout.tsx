@@ -192,6 +192,8 @@ const AdminSidebar = () => {
           { href: '/admin/settings/email', label: 'Email Control', icon: Mail, permission: 'settings' },
           { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation, permission: 'settings' },
           { href: '/admin/settings/parcels', label: 'Logistics Fare', icon: Weight, permission: 'settings' },
+          { href: '/admin/settings/bus', label: 'Bus Pricing', icon: Bus, permission: 'settings' },
+          { href: '/admin/analytics/bus', label: 'Bus Analytics', icon: Bus, permission: 'settings' },
           { href: '/admin/settings/payments', label: 'Payment Gateway', icon: Zap, permission: 'settings' },
           { href: '/admin/settings/proximity', label: 'Proximity Engine', icon: Radio, permission: 'settings' },
           { href: '/admin/dispatch/dashboard', label: 'Dispatch Center', icon: MapPin, permission: 'dispatch' },

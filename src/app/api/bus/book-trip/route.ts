@@ -3,6 +3,7 @@ import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { verifyToken, corsHeaders, handleCors } from '@/lib/api-auth';
 import { triggerBusTicketBooked } from '@/lib/mail/triggers';
+import { calculateBusBreakdown, loadBusConfigAdmin } from '@/lib/bus/pricing';
 
 function getAdminDb() {
   if (!getApps().length) {
@@ -48,14 +49,23 @@ export async function POST(request: NextRequest) {
   }
 
   const { tripId, seatNumbers, passengerName, passengerPhone, paymentMethod } = body;
-  const bookingFeePerSeat = 500;
-  const bookingFeeTotal = bookingFeePerSeat * (seatNumbers?.length || 1);
 
   if (!tripId || !seatNumbers?.length || !passengerName || !passengerPhone) {
     return NextResponse.json({ error: 'Missing required fields: tripId, seatNumbers, passengerName, passengerPhone' }, { status: 400, headers: cors });
   }
 
   const db = getAdminDb();
+
+  // Load central pricing config OUTSIDE the transaction (read-only, OK to cache).
+  const busConfig = await loadBusConfigAdmin(db);
+
+  // Resolve booking user role + (if sub_agent) snapshot the user document so we
+  // can persist a clean attribution record on every ticket.
+  const bookingUserSnap = await db.collection('users').doc(bookingUserId).get();
+  const bookingUserData = bookingUserSnap.exists ? bookingUserSnap.data()! : {};
+  const bookingUserRole: string = bookingUserData.role ?? (decoded as any).role ?? 'customer';
+  const subAgentName: string =
+    bookingUserData.name || bookingUserData.displayName || bookingUserData.email || '';
 
   try {
     const result = await db.runTransaction(async (tx) => {
@@ -78,13 +88,38 @@ export async function POST(request: NextRequest) {
         throw new Error(`Seat(s) no longer available: ${unavailable.join(', ')}`);
       }
 
-      const pricePerSeat: number = trip.price ?? 0;
-      const fareFare = pricePerSeat * seatNumbers.length;
-      const totalCharge = fareFare + bookingFeeTotal;
+      const tripPrice: number = trip.price ?? 0;
       const agencyId: string = trip.agencyId ?? '';
-      const userRole: string = (decoded as any).role ?? '';
-      const isSubAgent = userRole === 'sub_agent' && bookingUserId !== agencyId;
-      const commission = isSubAgent ? Math.floor(fareFare * 0.05) : 0;
+      const isSubAgent = bookingUserRole === 'sub_agent' && bookingUserId !== agencyId;
+
+      // Snapshot agency name for ticket attribution
+      let agencyName = trip.agencyName ?? '';
+      if (agencyId && !agencyName) {
+        const agencySnap = await tx.get(db.collection('agencies').doc(agencyId));
+        if (agencySnap.exists) {
+          const a = agencySnap.data()!;
+          agencyName = a.businessName || a.name || a.displayName || '';
+        }
+      }
+
+      /* ───────── Multi-Level Commission Engine ───────── */
+      const breakdown = calculateBusBreakdown({
+        basePrice: tripPrice,
+        seatCount: seatNumbers.length,
+        fromCity: trip.origin,
+        toCity: trip.destination,
+        isSubAgent,
+        isPeak: !!trip.isPeak,
+        config: busConfig,
+      });
+
+      const pricePerSeat = breakdown.perSeat.basePrice;
+      const bookingFeePerSeat = breakdown.perSeat.fee;
+      const bookingFeeTotal = breakdown.totals.fee;
+      const fareFare = breakdown.totals.basePrice;
+      const totalCharge = breakdown.totals.totalCharge;
+      const commission = breakdown.totals.subAgentEarning;
+      const agencyShareTotal = breakdown.totals.agencyEarning;
 
       // Read customer wallet
       let customerBalance = 0;
@@ -129,16 +164,17 @@ export async function POST(request: NextRequest) {
           updatedAt: Timestamp.now(),
         });
 
-        // Credit agency (fare only — booking fee stays with platform)
+        // Credit agency (its share of the fare — sub-agent commission, when applicable,
+        // is deducted from this share by the central pricing engine)
         if (agencyWalletRef) {
           if (agencyWalletExists) {
             tx.update(agencyWalletRef, {
-              balance: FieldValue.increment(fareFare),
+              balance: FieldValue.increment(agencyShareTotal),
               updatedAt: Timestamp.now(),
             });
           } else {
             tx.set(agencyWalletRef, {
-              balance: fareFare,
+              balance: agencyShareTotal,
               currency: 'XAF',
               createdAt: Timestamp.now(),
               updatedAt: Timestamp.now(),
@@ -208,17 +244,29 @@ export async function POST(request: NextRequest) {
         tx.set(ticketRef, {
           tripId,
           agencyId,
+          agencyName,                              // ← ticket attribution snapshot
           userId: bookingUserId,
           bookedBy: bookingUserId,
-          bookedByRole: (decoded as any).role ?? 'customer',
+          bookedByRole: bookingUserRole,
+          subAgentId: isSubAgent ? bookingUserId : null,
+          subAgentName: isSubAgent ? subAgentName : null,
           customerName: passengerName,
           customerPhone: passengerPhone,
           from: trip.origin ?? '',
           to: trip.destination ?? '',
           seatNumber: seat,
           price: pricePerSeat,
+          basePrice: pricePerSeat,
           bookingFee: bookingFeePerSeat,
+          fee: bookingFeePerSeat,
           totalCharge: pricePerSeat + bookingFeePerSeat,
+          // ── Per-ticket commission breakdown snapshot ──
+          platformEarning: breakdown.perSeat.platformEarning,
+          agencyEarning:   breakdown.perSeat.agencyEarning,
+          subAgentEarning: breakdown.perSeat.subAgentEarning,
+          breakdownVersion: breakdown.breakdownVersion,
+          appliedPeak: breakdown.appliedPeak,
+          // ──────────────────────────────────────────────
           departureDate: departureAt,
           departureAt,
           busNumber: trip.busNumber ?? '',
@@ -249,14 +297,21 @@ export async function POST(request: NextRequest) {
       tx.set(auditRef, {
         action: 'bus_ticket_booked',
         actor: bookingUserId,
-        actorRole: (decoded as any).role ?? 'customer',
+        actorRole: bookingUserRole,
+        subAgentId: isSubAgent ? bookingUserId : null,
+        subAgentName: isSubAgent ? subAgentName : null,
         tripId,
         agencyId,
+        agencyName,
         seatNumbers,
         passengerName,
         farePaid: fareFare,
         bookingFee: bookingFeeTotal,
         totalCharge,
+        platformEarning: breakdown.totals.platformEarning,
+        agencyEarning: breakdown.totals.agencyEarning,
+        subAgentEarning: breakdown.totals.subAgentEarning,
+        breakdownVersion: breakdown.breakdownVersion,
         paymentMethod,
         ticketIds,
         ticketCodes,
