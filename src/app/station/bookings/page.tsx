@@ -12,7 +12,7 @@ import {
     ArrowLeft, BookOpen, Search, CheckCircle2, Clock, XCircle, Ticket,
     LayoutDashboard, Activity, QrCode, Settings, Edit3, Save, X,
     ChevronDown, ChevronUp, History, AlertTriangle, Loader2, DollarSign,
-    User, Phone, Hash, Trash2
+    User, Phone, Hash, Trash2, BarChart3
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -238,6 +238,7 @@ export default function StationBookingsPage() {
                         { icon: Activity, label: 'Missions', href: '/station/trips' },
                         { icon: QrCode, label: 'Scanner', href: '/station/scan' },
                         { icon: BookOpen, label: 'Bookings', href: '/station/bookings', active: true },
+                        { icon: BarChart3, label: 'Analytics', href: '/station/analytics' },
                         { icon: Settings, label: 'Profile', href: '/station/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(

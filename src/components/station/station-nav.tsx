@@ -3,14 +3,14 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, QrCode, Activity, BookOpen, Settings } from 'lucide-react';
+import { LayoutDashboard, QrCode, Activity, BookOpen, Settings, BarChart3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
     { href: '/station/dashboard', label: 'Hub', icon: LayoutDashboard },
-    { href: '/station/trips', label: 'Missions', icon: Activity },
+    { href: '/station/trips', label: 'Trips', icon: Activity },
     { href: '/station/scan', label: 'Scan', icon: QrCode, isCentral: true },
-    { href: '/station/bookings', label: 'Bookings', icon: BookOpen },
+    { href: '/station/analytics', label: 'Stats', icon: BarChart3 },
     { href: '/station/profile', label: 'Profile', icon: Settings },
 ];
 

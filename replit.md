@@ -61,6 +61,11 @@ Complete production-ready bus booking module built from scratch:
 - **Packages installed**: `zustand`, `qrcode.react`, `html2canvas`.
 - **Zero TypeScript errors** after implementation.
 
+## Recent Changes (April 2026 — Sub-Agent Analytics & Records)
+- **`/station/analytics` page (new)**: Personal performance dashboard for `sub_agent` role. Shows lifetime stats (tickets sold, trips served, gross revenue, settled revenue), paid/pending/unpaid breakdown, and **per-trip records** grouped by `tripId`. Each trip card expands to reveal all passengers booked by this agent — with customer name, phone, seat, payment status, payment method, ticket amount, and **copyable customer UID** (or "Walk-in" badge if no UID). Includes a settlement notice clarifying that all funds route to the agency manager's wallet, while this page is the agent's personal record.
+- **Query**: `where('agentId', '==', user.uid)` against `bus` collection — filters to ONLY tickets this sub-agent personally booked via `/api/station/book-seat`.
+- **Nav updates**: Added "Analytics" / "Stats" link to `StationNav` (mobile bottom nav) and to all 3 station desktop sidebars (`dashboard`, `bookings`, `profile`). Mobile nav renamed "Missions" → "Trips" and "Bookings" → "Stats" (Analytics) to fit the 5-slot floating bar.
+
 ## Recent Changes (April 2026 — Production Console Hardening)
 - **Null-safe `toLowerCase` across all pages**: Added `|| ''` guards before every `.toLowerCase()` call on Firestore fields that can be undefined (`status`, `type`, `origin`, `destination`, `details`, `id`, `comment`, `userName`, `name`). Affected files: `bus-ticket-view.tsx`, `bus/page.tsx`, `admin-actions.ts`, `parcel/history/page.tsx`, `vendor/orders/page.tsx`, `dispatch/orders/page.tsx`, `hotel/reviews/page.tsx`, `transaction-ledger.tsx`, `invoice-dialog.tsx`.
 - **Firestore offline persistence**: `initializeFirestore` now called first (before `getFirestore`) with `localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })` + `experimentalForceLongPolling: true` so pending writes survive network drops and page navigation.
