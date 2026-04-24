@@ -1,27 +1,20 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useFirestore, useUser } from '@/firebase';
-import { doc, getDoc, updateDoc, collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
-import { useBusStore } from '@/store/busStore';
+import { useFirestore } from '@/firebase';
+import {
+    doc, getDoc, collection, query, where, orderBy, onSnapshot, Timestamp,
+} from 'firebase/firestore';
 import { BusTrip } from '@/lib/types/bus';
 import { formatXAF, formatTripDate, formatTime, cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
-    Bus, MapPin, Clock, Wifi, Wind, Zap, ArrowRight,
-    Calendar, ChevronLeft, AlertCircle, RefreshCw, History,
-    Navigation, ChevronDown, Users,
+    Bus, Clock, Wifi, Wind, Zap, ArrowRight,
+    Calendar, ChevronLeft, AlertCircle, RefreshCw, History, Users,
 } from 'lucide-react';
 import Link from 'next/link';
-
-const CAMEROON_CITIES = [
-    'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua',
-    'Ngaoundéré', 'Bertoua', 'Ebolowa', 'Buea', 'Kribi', 'Limbe',
-    'Dschang', 'Foumban', 'Kumba', 'Edéa', 'Nkongsamba', 'Mbalmayo',
-];
 
 const AMENITY_ICONS: Record<string, React.ReactNode> = {
     AC: <Wind className="size-3" />,
@@ -177,209 +170,111 @@ function TripCard({ trip, onSelect }: { trip: BusTrip; onSelect: (t: BusTrip) =>
 export default function BusPage() {
     const router = useRouter();
     const db = useFirestore();
-    const { user } = useUser();
-    const store = useBusStore();
 
-    const [allTrips, setAllTrips] = useState<BusTrip[]>([]);
+    const [trips, setTrips] = useState<BusTrip[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [showCityPicker, setShowCityPicker] = useState(false);
-    const detectedCity = store.detectedCity;
-    const locationStatus = store.locationStatus;
-    const destinationFilter = store.destinationFilter;
-    const hasFetched = useRef(false);
+    const [agencyNames, setAgencyNames] = useState<Record<string, string>>({});
 
-    // ── Reverse geocode lat/lon → city name ──────────────────────────────
-    const reverseGeocode = useCallback(async (lat: number, lon: number): Promise<string | null> => {
-        try {
-            const res = await fetch(
-                `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`,
-                { headers: { 'User-Agent': 'EataLyft/1.0' } }
-            );
-            const data = await res.json();
-            const addr = data?.address;
-            return addr?.city || addr?.town || addr?.state_district || null;
-        } catch {
-            return null;
-        }
-    }, []);
-
-    // ── Fetch trips for a given departure city ────────────────────────────
-    const fetchTrips = useCallback(async (city: string) => {
-        if (!db) return;
-        setLoading(true);
-        setError(null);
-        try {
-            const start = new Date();
-            start.setHours(0, 0, 0, 0);
-            const q = query(
-                collection(db, 'trips'),
-                where('departureAt', '>=', Timestamp.fromDate(start)),
-                orderBy('departureAt', 'asc')
-            );
-            const snap = await getDocs(q);
-
-            // Batch-fetch agency names
-            const agencyIds = [...new Set(snap.docs.map(d => d.data().agencyId).filter(Boolean))];
-            const agencyNames: Record<string, string> = {};
-            await Promise.all(
-                agencyIds.map(async (aid) => {
-                    try {
-                        const aSnap = await getDoc(doc(db, 'agencies', aid));
-                        if (aSnap.exists()) agencyNames[aid] = aSnap.data()?.name ?? aid;
-                    } catch { /* ignore */ }
-                })
-            );
-
-            const mapped: BusTrip[] = snap.docs.map(d => {
-                const data = d.data();
-                const depAt = data.departureAt?.toDate
-                    ? data.departureAt.toDate()
-                    : data.departureAt?.seconds
-                        ? new Date(data.departureAt.seconds * 1000)
-                        : new Date();
-                const booked = data.bookedSeats?.length ?? data.occupancy ?? 0;
-                const available = Math.max(0, (data.totalSeats ?? 0) - booked);
-                const busClass = data.busClass ?? 'classic';
-                const busType = busClass === 'vip' ? 'VIP'
-                    : (busClass === '75' || busClass === '65' ? 'Executive' : 'Standard');
-                return {
-                    id: d.id,
-                    from: data.origin ?? '',
-                    to: data.destination ?? '',
-                    departureDate: depAt.toISOString().split('T')[0],
-                    departureTime: depAt.toTimeString().substring(0, 5),
-                    arrivalTime: '',
-                    totalSeats: data.totalSeats ?? 0,
-                    availableSeats: available,
-                    seats: [],
-                    baseFare: data.price ?? 0,
-                    status: data.status ?? 'scheduled',
-                    createdBy: data.agencyId ?? '',
-                    createdAt: data.createdAt ?? null,
-                    updatedAt: data.updatedAt ?? null,
-                    amenities: data.amenities ?? [],
-                    busType,
-                    busNumber: data.busNumber ?? '',
-                    busCompany: agencyNames[data.agencyId] ?? data.agencyId ?? 'Bus Company',
-                } as BusTrip;
-            });
-
-            // Client-side filters: exclude cancelled/completed, then filter by origin
-            const active = mapped.filter(t => t.status !== 'cancelled' && t.status !== 'completed');
-            const filtered = city === '__all__'
-                ? active
-                : active.filter(t =>
-                    (t.from ?? '').toLowerCase().trim() === city.toLowerCase().trim()
-                );
-
-            setAllTrips(filtered);
-            store.setTrips(filtered);
-        } catch {
-            setError('Failed to load trips. Please check your connection.');
-        } finally {
-            setLoading(false);
-        }
-    }, [db, store]);
-
-    // ── Location detection on mount ───────────────────────────────────────
+    // ── Live subscription to all upcoming trips ──────────────────────────
     useEffect(() => {
-        if (hasFetched.current) return;
+        if (!db) return;
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+        const q = query(
+            collection(db, 'trips'),
+            where('departureAt', '>=', Timestamp.fromDate(start)),
+            orderBy('departureAt', 'asc')
+        );
 
-        // If we have a cached city already — reuse it
-        if (detectedCity && allTrips.length === 0) {
-            hasFetched.current = true;
-            fetchTrips(detectedCity);
-            return;
-        }
-        if (detectedCity) return; // already detected + trips cached
+        const unsub = onSnapshot(
+            q,
+            (snap) => {
+                const mapped: BusTrip[] = snap.docs.map((d) => {
+                    const data = d.data();
+                    const depAt = data.departureAt?.toDate
+                        ? data.departureAt.toDate()
+                        : data.departureAt?.seconds
+                            ? new Date(data.departureAt.seconds * 1000)
+                            : new Date();
+                    const booked = data.bookedSeats?.length ?? data.occupancy ?? 0;
+                    const available = Math.max(0, (data.totalSeats ?? 0) - booked);
+                    const busClass = data.busClass ?? 'classic';
+                    const busType = busClass === 'vip' ? 'VIP'
+                        : (busClass === '75' || busClass === '65' ? 'Executive' : 'Standard');
+                    return {
+                        id: d.id,
+                        from: data.origin ?? '',
+                        to: data.destination ?? '',
+                        departureDate: depAt.toISOString().split('T')[0],
+                        departureTime: depAt.toTimeString().substring(0, 5),
+                        arrivalTime: '',
+                        totalSeats: data.totalSeats ?? 0,
+                        availableSeats: available,
+                        seats: [],
+                        baseFare: data.price ?? 0,
+                        status: data.status ?? 'scheduled',
+                        createdBy: data.agencyId ?? '',
+                        createdAt: data.createdAt ?? null,
+                        updatedAt: data.updatedAt ?? null,
+                        amenities: data.amenities ?? [],
+                        busType,
+                        busNumber: data.busNumber ?? '',
+                        busCompany: data.agencyId ?? 'Bus Company',
+                    } as BusTrip;
+                });
 
-        (async () => {
-            // Step A: Try profile city
-            if (user && db) {
-                try {
-                    const snap = await getDoc(doc(db, 'users', user.uid));
-                    const profileCity = snap.exists() ? snap.data()?.city as string | undefined : undefined;
-                    if (profileCity) {
-                        store.setDetectedCity(profileCity);
-                        store.setLocationStatus('detected');
-                        hasFetched.current = true;
-                        fetchTrips(profileCity);
-                        return;
-                    }
-                } catch { /* ignore */ }
-            }
-
-            // Step B: Browser geolocation
-            store.setLocationStatus('detecting');
-            if (typeof navigator !== 'undefined' && navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(
-                    async (pos) => {
-                        const city = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
-                        if (city) {
-                            store.setDetectedCity(city);
-                            store.setLocationStatus('detected');
-                            // Persist to profile
-                            if (user && db) {
-                                updateDoc(doc(db, 'users', user.uid), { city }).catch(() => {});
-                            }
-                            hasFetched.current = true;
-                            fetchTrips(city);
-                        } else {
-                            store.setLocationStatus('denied');
-                            setLoading(false);
-                        }
-                    },
-                    () => {
-                        store.setLocationStatus('denied');
-                        setLoading(false);
-                    },
-                    { timeout: 8000, enableHighAccuracy: false }
-                );
-            } else {
-                store.setLocationStatus('denied');
+                const active = mapped.filter(t => t.status !== 'cancelled' && t.status !== 'completed');
+                setTrips(active);
+                setLoading(false);
+                setError(null);
+            },
+            () => {
+                setError('Failed to load trips. Please check your connection.');
                 setLoading(false);
             }
-        })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, user]);
+        );
+        return () => unsub();
+    }, [db]);
+
+    // ── Resolve agency display names lazily (one-shot per id) ─────────────
+    useEffect(() => {
+        if (!db || trips.length === 0) return;
+        const missing = Array.from(new Set(
+            trips.map(t => t.createdBy).filter(id => id && !(id in agencyNames))
+        ));
+        if (missing.length === 0) return;
+        let cancelled = false;
+        Promise.all(
+            missing.map(async (aid) => {
+                try {
+                    const snap = await getDoc(doc(db, 'agencies', aid));
+                    return [aid, snap.exists() ? (snap.data()?.name ?? aid) : aid] as const;
+                } catch {
+                    return [aid, aid] as const;
+                }
+            })
+        ).then((entries) => {
+            if (cancelled) return;
+            setAgencyNames((prev) => {
+                const next = { ...prev };
+                for (const [k, v] of entries) next[k] = v;
+                return next;
+            });
+        });
+        return () => { cancelled = true; };
+    }, [db, trips, agencyNames]);
 
     const handleSelectTrip = (trip: BusTrip) => {
-        store.setSelectedTrip(trip);
         router.push(`/trips/${trip.id}`);
     };
 
-    const handleCitySelect = async (city: string) => {
-        setShowCityPicker(false);
-        store.setDetectedCity(city);
-        store.setLocationStatus('manual');
-        store.setDestinationFilter(null);
-        if (user && db) {
-            updateDoc(doc(db, 'users', user.uid), { city }).catch(() => {});
-        }
-        hasFetched.current = true;
-        await fetchTrips(city);
-    };
+    const tripsWithNames = useMemo(
+        () => trips.map(t => ({ ...t, busCompany: agencyNames[t.createdBy] ?? t.busCompany })),
+        [trips, agencyNames]
+    );
 
-    const handleBrowseAll = async () => {
-        store.setDestinationFilter(null);
-        await fetchTrips('__all__');
-    };
-
-    // Client-side destination filter
-    const trips = useMemo(() => {
-        if (!destinationFilter) return allTrips;
-        return allTrips.filter(t =>
-            (t.to ?? '').toLowerCase().trim() === destinationFilter.toLowerCase().trim()
-        );
-    }, [allTrips, destinationFilter]);
-
-    // Unique destinations from loaded trips
-    const destinations = useMemo(() =>
-        Array.from(new Set(allTrips.map(t => t.to).filter(Boolean))).sort() as string[],
-    [allTrips]);
-
-    const grouped = useMemo(() => groupTripsByDate(trips), [trips]);
+    const grouped = useMemo(() => groupTripsByDate(tripsWithNames), [tripsWithNames]);
 
     return (
         <div className="min-h-screen bg-background pb-32 font-display">
@@ -398,153 +293,46 @@ export default function BusPage() {
                         <span className="hidden sm:inline">My Bookings</span>
                     </Link>
                 </div>
-
-                {/* ── Location pill + destination chips ── */}
-                {(locationStatus === 'detected' || locationStatus === 'manual') && detectedCity && (
-                    <div className="max-w-2xl mx-auto px-4 pb-3 space-y-3">
-                        {/* Departure pill */}
-                        <button
-                            onClick={() => setShowCityPicker(true)}
-                            className="flex items-center gap-2 bg-primary/10 border border-primary/20 text-primary rounded-full px-4 py-1.5 text-[10px] font-black uppercase tracking-widest hover:bg-primary/20 transition-all"
-                        >
-                            <MapPin className="size-3.5" />
-                            Departing from {detectedCity}
-                            <ChevronDown className="size-3 opacity-60" />
-                        </button>
-
-                        {/* Destination chips */}
-                        {destinations.length > 0 && (
-                            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-                                <button
-                                    onClick={() => store.setDestinationFilter(null)}
-                                    className={cn(
-                                        "h-7 px-3 rounded-full font-black text-[9px] uppercase tracking-widest whitespace-nowrap shrink-0 transition-all border",
-                                        !destinationFilter
-                                            ? "bg-primary text-white border-primary shadow-lg shadow-primary/20"
-                                            : "bg-background text-muted-foreground border-border hover:border-primary/40"
-                                    )}
-                                >
-                                    All Destinations
-                                </button>
-                                {destinations.map(dest => (
-                                    <button
-                                        key={dest}
-                                        onClick={() => store.setDestinationFilter(dest === destinationFilter ? null : dest)}
-                                        className={cn(
-                                            "h-7 px-3 rounded-full font-black text-[9px] uppercase tracking-widest whitespace-nowrap shrink-0 transition-all border",
-                                            destinationFilter === dest
-                                                ? "bg-primary text-white border-primary shadow-lg shadow-primary/20"
-                                                : "bg-background text-muted-foreground border-border hover:border-primary/40"
-                                        )}
-                                    >
-                                        {dest}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                )}
             </div>
 
             <div className="max-w-2xl mx-auto px-4 py-5 space-y-2">
-
-                {/* ── DETECTING state ──────────────────────────────────── */}
-                {locationStatus === 'detecting' && loading && (
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-3 py-4 px-1">
-                            <div className="size-8 rounded-full bg-primary/20 flex items-center justify-center animate-pulse">
-                                <Navigation className="size-4 text-primary" />
-                            </div>
-                            <div>
-                                <p className="font-black text-sm uppercase tracking-tighter">Finding trips near you…</p>
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Detecting your location</p>
-                            </div>
-                        </div>
-                        {[1, 2, 3].map(i => <CardSkeleton key={i} />)}
-                    </div>
-                )}
-
-                {/* ── LOADING (city known) ─────────────────────────────── */}
-                {loading && locationStatus !== 'detecting' && (
+                {/* ── LOADING ──────────────────────────────────────────── */}
+                {loading && (
                     <div className="space-y-4">
                         {[1, 2, 3].map(i => <CardSkeleton key={i} />)}
                     </div>
                 )}
 
-                {/* ── CITY PICKER fallback (denied / no location) ───────── */}
-                {!loading && locationStatus === 'denied' && !detectedCity && (
-                    <div className="space-y-5">
-                        <div className="py-5 text-center">
-                            <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                                <MapPin className="size-7 text-primary" />
-                            </div>
-                            <p className="font-black text-lg uppercase tracking-tighter">Where are you departing from?</p>
-                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Tap your city to see available trips</p>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            {CAMEROON_CITIES.map(city => (
-                                <button
-                                    key={city}
-                                    onClick={() => handleCitySelect(city)}
-                                    className="h-14 rounded-2xl border border-border bg-card font-black text-sm uppercase tracking-tighter hover:border-primary/50 hover:bg-primary/5 transition-all active:scale-95"
-                                >
-                                    {city}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* ── ERROR state ───────────────────────────────────────── */}
+                {/* ── ERROR state ──────────────────────────────────────── */}
                 {error && !loading && (
                     <div className="flex flex-col items-center gap-4 py-16 text-center">
                         <AlertCircle className="size-12 text-destructive opacity-60" />
                         <p className="text-sm font-bold text-muted-foreground">{error}</p>
-                        <Button variant="outline" onClick={() => detectedCity && fetchTrips(detectedCity)} size="sm" className="rounded-xl gap-2">
+                        <Button variant="outline" onClick={() => window.location.reload()} size="sm" className="rounded-xl gap-2">
                             <RefreshCw className="size-4" /> Try Again
                         </Button>
                     </div>
                 )}
 
-                {/* ── TRIPS loaded ──────────────────────────────────────── */}
-                {!loading && !error && (locationStatus === 'detected' || locationStatus === 'manual') && (
+                {/* ── TRIPS loaded ─────────────────────────────────────── */}
+                {!loading && !error && (
                     <>
-                        {trips.length === 0 ? (
+                        {tripsWithNames.length === 0 ? (
                             <div className="flex flex-col items-center gap-5 py-20 text-center">
                                 <div className="size-20 rounded-[2rem] bg-muted flex items-center justify-center">
                                     <Bus className="size-10 text-muted-foreground opacity-40" />
                                 </div>
                                 <div>
-                                    <p className="font-black text-xl uppercase tracking-tighter">No Trips Found</p>
+                                    <p className="font-black text-xl uppercase tracking-tighter">No Upcoming Trips</p>
                                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
-                                        {destinationFilter
-                                            ? `No trips from ${detectedCity} to ${destinationFilter}`
-                                            : `No trips departing from ${detectedCity}`}
+                                        Check back soon — agencies add trips daily.
                                     </p>
-                                    <p className="text-xs text-muted-foreground mt-2">More trips are added daily — check back soon.</p>
-                                </div>
-                                <div className="flex gap-3 flex-wrap justify-center">
-                                    {destinationFilter && (
-                                        <Button variant="outline" size="sm" className="rounded-xl font-black uppercase tracking-widest text-[10px]"
-                                            onClick={() => store.setDestinationFilter(null)}>
-                                            Clear Filter
-                                        </Button>
-                                    )}
-                                    <Button size="sm" className="rounded-xl font-black uppercase tracking-widest text-[10px] gap-2"
-                                        onClick={handleBrowseAll}>
-                                        Browse All Destinations
-                                    </Button>
-                                    <Button variant="outline" size="sm" className="rounded-xl font-black uppercase tracking-widest text-[10px] gap-2"
-                                        onClick={() => setShowCityPicker(true)}>
-                                        <MapPin className="size-3.5" /> Change City
-                                    </Button>
                                 </div>
                             </div>
                         ) : (
                             <div className="space-y-1">
                                 <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] px-1 mb-4">
-                                    {trips.length} trip{trips.length !== 1 ? 's' : ''} available
-                                    {destinationFilter ? ` to ${destinationFilter}` : ''}
+                                    {tripsWithNames.length} trip{tripsWithNames.length !== 1 ? 's' : ''} available
                                 </p>
 
                                 {grouped.today.length > 0 && (
@@ -572,33 +360,6 @@ export default function BusPage() {
                     </>
                 )}
             </div>
-
-            {/* ── City Picker Modal ─────────────────────────────────────── */}
-            <Dialog open={showCityPicker} onOpenChange={setShowCityPicker}>
-                <DialogContent className="max-w-sm rounded-[2rem] border-border/50">
-                    <DialogHeader>
-                        <DialogTitle className="font-black uppercase tracking-tighter text-center">
-                            Change Departure City
-                        </DialogTitle>
-                    </DialogHeader>
-                    <div className="grid grid-cols-2 gap-2 pt-2">
-                        {CAMEROON_CITIES.map(city => (
-                            <button
-                                key={city}
-                                onClick={() => handleCitySelect(city)}
-                                className={cn(
-                                    "h-12 rounded-2xl border font-black text-sm uppercase tracking-tighter transition-all active:scale-95",
-                                    detectedCity === city
-                                        ? "bg-primary text-white border-primary shadow-lg shadow-primary/20"
-                                        : "border-border bg-card hover:border-primary/40 hover:bg-primary/5"
-                                )}
-                            >
-                                {city}
-                            </button>
-                        ))}
-                    </div>
-                </DialogContent>
-            </Dialog>
         </div>
     );
 }
