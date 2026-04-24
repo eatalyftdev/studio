@@ -1,24 +1,68 @@
 /**
- * @fileOverview EataLyft Horizon — Real-Time WebSocket Engine v2.0
- * Proximity-aware dispatch system with geo-filtering.
+ * @fileOverview EataLyft Horizon — Real-Time WebSocket Engine v3.0
+ * Full-stack proximity-aware dispatch + notification system.
  *
  * Roles: admin | user | driver | agent | vendor | handyman | nanny | agency | dispatch
  *
- * Events supported:
- *   register              — client registers with userId + role
- *   location:update       — driver/agent broadcasts GPS position (new v2)
- *   locationUpdate        — legacy alias for location:update
- *   job:new               — internal: broadcast new job to nearby drivers/agents
- *   job:accepted          — driver/agent accepts a job
- *   job:rejected          — driver/agent rejects a job
- *   job:assigned          — dispatch manually assigns a job
- *   dispatch:nearby       — dispatch queries nearby drivers/agents
+ * Client → Server events:
+ *   register              — authenticate and join role room
+ *   location:update       — driver/agent/handyman/nanny broadcasts GPS (v2)
+ *   locationUpdate        — legacy alias
+ *   agent_online          — mark agent online
+ *   agent_offline         — mark agent offline
+ *   job:accepted          — partner accepts a job
+ *   job:rejected          — partner rejects a job
+ *   delivery_accepted     — agent accepts delivery
+ *   delivery_declined     — agent declines delivery
+ *   dispatch:nearby       — query nearby partners (socket response)
+ *   trackUser             — subscribe to a user's live location
+ *   untrackUser           — unsubscribe from a user's live location
+ *   trip:join             — join a bus trip room for real-time updates
+ *   trip:leave            — leave a bus trip room
+ *   chat:join             — join a chat room
+ *   chat:leave            — leave a chat room
+ *   order:track           — join a food order tracking room
+ *   order:untrack         — leave a food order tracking room
  *   sendNotification      — send to a specific user by uid
  *   sendRoleNotification  — admin-only: broadcast to an entire role room
  *   broadcastAll          — admin-only: send to every connected client
- *   trackUser / untrackUser — subscribe to a user's live location
  *   chat:message          — real-time chat relay
- *   admin_event           — system-wide event for admin dashboard
+ *
+ * Server → Client events:
+ *   registered            — registration confirmed
+ *   notification          — generic push notification payload
+ *   system_update         — app version / module change (triggers reload)
+ *   location:broadcast    — live GPS update
+ *   dispatch:nearby_result — response to dispatch:nearby query
+ *   ride_request          — new ride request (drivers)
+ *   ride_accept           — driver accepted (users)
+ *   ride_start            — ride in progress (users)
+ *   ride_complete         — ride done (users + drivers)
+ *   ride_cancelled        — ride cancelled
+ *   order_created         — new food order (vendors)
+ *   order_ready           — order ready (agents + users)
+ *   order_picked_up       — order en route (users)
+ *   order_delivered       — order delivered (users)
+ *   parcel_pickup         — parcel collected (users)
+ *   parcel_delivered      — parcel delivered (users)
+ *   new_delivery_request  — new delivery job (agents)
+ *   service_assigned      — handyman/nanny job assigned
+ *   handyman_job_update   — handyman job status change
+ *   new_nanny_job         — nanny new assignment
+ *   nanny_job_update      — nanny job status change
+ *   trip_update           — bus trip status change
+ *   job:accepted          — job accepted relay
+ *   admin_event           — system-wide admin dashboard event
+ *   dispatch_event        — dispatch dashboard event
+ *   module:update         — module enabled/disabled
+ *   chat:message          — chat relay
+ *   error                 — error payload
+ *
+ * Internal HTTP endpoints (x-ws-secret protected):
+ *   POST /internal/emit           — emit any event to any room / proximity
+ *   GET  /internal/nearby-drivers — list online partners near a coordinate
+ *   GET  /internal/stats          — live registry statistics
+ *   GET  /health                  — health check
  */
 
 import { createServer } from "http";
@@ -26,15 +70,19 @@ import { Server, Socket } from "socket.io";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
 
-/** Default proximity radii (km) — overridden per-job by payload values */
-const DEFAULT_DRIVER_RADIUS_KM = 20;
+const DEFAULT_DRIVER_RADIUS_KM  = 20;
 const DEFAULT_DISPATCH_RADIUS_KM = 30;
 
-const ALLOWED_ORIGINS = [
+/** Rate limiting: max one location update per user per LOCATION_THROTTLE_MS */
+const LOCATION_THROTTLE_MS = 1_000;
+
+// ── Allowed origins ─────────────────────────────────────────────────────────
+const ALLOWED_ORIGINS: (string | RegExp)[] = [
   "http://localhost:3000",
   "http://localhost:5000",
   "http://0.0.0.0:5000",
   "https://eatalyft.cm",
+  "https://eatalyft.vercel.app",
   "https://www.eatalyft.cm",
   /\.vercel\.app$/,
   /\.replit\.dev$/,
@@ -48,10 +96,7 @@ const ALLOWED_ORIGINS = [
 ];
 
 // ── Haversine distance (km) ─────────────────────────────────────────────────
-function haversineKm(
-  lat1: number, lng1: number,
-  lat2: number, lng2: number
-): number {
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLng = ((lng2 - lng1) * Math.PI) / 180;
@@ -63,7 +108,6 @@ function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// ── Validate lat/lng ────────────────────────────────────────────────────────
 function isValidCoord(lat: any, lng: any): boolean {
   return (
     typeof lat === "number" && typeof lng === "number" &&
@@ -72,75 +116,152 @@ function isValidCoord(lat: any, lng: any): boolean {
   );
 }
 
+// ── Types ───────────────────────────────────────────────────────────────────
+type RoleType =
+  | "admin" | "user" | "driver" | "agent"
+  | "vendor" | "handyman" | "nanny" | "agency" | "dispatch";
+
+/** Roles that are considered "service partners" (not regular users) */
+const SERVICE_PARTNER_ROLES: RoleType[] = ["driver", "agent", "vendor", "handyman", "nanny", "agency"];
+
+interface Identity {
+  socketId: string;
+  role: RoleType;
+  connectedAt: number;
+}
+
+interface LocationRecord {
+  role: string;
+  lat: number;
+  lng: number;
+  isOnline: boolean;
+  lastSeen: number;
+}
+
+// ── In-memory registries ────────────────────────────────────────────────────
+const registry    = new Map<string, Identity>();
+const socketToUid = new Map<string, string>();
+const locationRegistry = new Map<string, LocationRecord>();
+
+/** Rate-limit map: userId → last location update timestamp */
+const locationThrottle = new Map<string, number>();
+
+function isAdmin(socket: Socket): boolean {
+  const uid = socketToUid.get(socket.id);
+  if (!uid) return false;
+  return registry.get(uid)?.role === "admin";
+}
+
+function isDispatch(socket: Socket): boolean {
+  const uid = socketToUid.get(socket.id);
+  if (!uid) return false;
+  const role = registry.get(uid)?.role;
+  return role === "admin" || role === "dispatch";
+}
+
+// ── Role counts helper ──────────────────────────────────────────────────────
+function roleCounts(): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const loc of locationRegistry.values()) {
+    if (!loc.isOnline) continue;
+    counts[loc.role] = (counts[loc.role] || 0) + 1;
+  }
+  return counts;
+}
+
 // ── HTTP server ─────────────────────────────────────────────────────────────
 const httpServer = createServer((req, res) => {
-  // ── Health check ──────────────────────────────────────────────────────────
-  if (req.url === "/" || req.url === "/health") {
+  const secret = process.env.WEBSOCKET_SECRET;
+
+  // ── Health check (public) ─────────────────────────────────────────────────
+  if ((req.url === "/" || req.url === "/health") && req.method === "GET") {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
       service: "EataLyft WebSocket Engine",
-      version: "2.0",
+      version: "3.0",
       status: "running",
       connections: io?.engine?.clientsCount ?? 0,
-      onlineDrivers: [...locationRegistry.values()].filter(l => l.role === "driver" && l.isOnline).length,
-      onlineAgents: [...locationRegistry.values()].filter(l => l.role === "agent" && l.isOnline).length,
       uptime: process.uptime(),
+      online: roleCounts(),
     }));
     return;
   }
 
-  // ── Internal emit endpoint — called by Next.js API routes ─────────────────
-  // POST /internal/emit
-  // Body: { event, data, room?, targetLat?, targetLng?, radiusKm?, roles? }
-  // Protected by WEBSOCKET_SECRET env var (required — no fallback).
-  if (req.url === "/internal/emit" && req.method === "POST") {
-    const secret = process.env.WEBSOCKET_SECRET;
+  // ── Shared secret guard for all /internal/* endpoints ────────────────────
+  const isInternal = req.url?.startsWith("/internal/");
+  if (isInternal) {
     if (!secret || req.headers["x-ws-secret"] !== secret) {
       res.writeHead(401, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Unauthorized" }));
       return;
     }
+  }
+
+  // ── POST /internal/emit ────────────────────────────────────────────────────
+  // Body: { event, data, room?, userId?, targetLat?, targetLng?, radiusKm?, roles? }
+  //   room     → emit to a Socket.IO room (e.g. "driver", "user:uid", "trip_abc")
+  //   userId   → shortcut for room = "user:{userId}"
+  //   proximity → targetLat + targetLng + radiusKm + roles[]
+  //   (none)   → global broadcast
+  if (req.url === "/internal/emit" && req.method === "POST") {
     let body = "";
     req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
       try {
-        const { event, data, room, targetLat, targetLng, radiusKm, roles } = JSON.parse(body);
+        const payload = JSON.parse(body);
+        const { event, data, room, userId, targetLat, targetLng, radiusKm, roles } = payload;
         if (!event) throw new Error("Missing event");
 
-        // Geo-proximity broadcast: send only to online users within radiusKm
-        if (
-          typeof targetLat === "number" &&
-          typeof targetLng === "number" &&
-          typeof radiusKm === "number"
-        ) {
+        // Proximity broadcast
+        if (typeof targetLat === "number" && typeof targetLng === "number" && typeof radiusKm === "number") {
           const targetRoles: string[] = Array.isArray(roles) ? roles : ["driver", "agent"];
           let notified = 0;
-
           for (const [uid, loc] of locationRegistry.entries()) {
-            if (!loc.isOnline) continue;
-            if (!targetRoles.includes(loc.role)) continue;
+            if (!loc.isOnline || !targetRoles.includes(loc.role)) continue;
             if (!isValidCoord(loc.lat, loc.lng)) continue;
-
             const dist = haversineKm(targetLat, targetLng, loc.lat, loc.lng);
             if (dist <= radiusKm) {
               io.to(`user:${uid}`).emit(event, { ...data, _distanceKm: Math.round(dist * 10) / 10 });
               notified++;
             }
           }
-
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: true, event, mode: "proximity", radiusKm, notified }));
           return;
         }
 
-        // Room-based or global broadcast
+        // Single-user targeting via userId shortcut
+        if (userId && typeof userId === "string") {
+          io.to(`user:${userId}`).emit(event, data);
+          // Also bridge module:update → system_update for client compatibility
+          if (event === "module:update") {
+            io.to(`user:${userId}`).emit("system_update", { ...data, _source: "module" });
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, event, mode: "user", userId }));
+          return;
+        }
+
+        // Room-based broadcast
         if (room && typeof room === "string") {
           io.to(room).emit(event, data);
-        } else {
-          io.emit(event, data);
+          // Bridge: when module:update goes to a room, also emit system_update
+          if (event === "module:update") {
+            io.to(room).emit("system_update", { ...data, _source: "module" });
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, event, room, clients: io.engine.clientsCount }));
+          return;
+        }
+
+        // Global broadcast
+        io.emit(event, data);
+        if (event === "module:update") {
+          io.emit("system_update", { ...data, _source: "module" });
         }
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, event, room: room || "all", clients: io.engine.clientsCount }));
+        res.end(JSON.stringify({ ok: true, event, room: "global", clients: io.engine.clientsCount }));
+
       } catch (e: any) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: e.message }));
@@ -149,16 +270,9 @@ const httpServer = createServer((req, res) => {
     return;
   }
 
-  // ── Nearby drivers endpoint — for dispatch ─────────────────────────────────
-  // GET /internal/nearby-drivers?lat=...&lng=...&radius=30&roles=driver,agent
+  // ── GET /internal/nearby-drivers ──────────────────────────────────────────
+  // ?lat=...&lng=...&radius=30&roles=driver,agent
   if (req.url?.startsWith("/internal/nearby-drivers") && req.method === "GET") {
-    const secret = process.env.WEBSOCKET_SECRET;
-    if (!secret || req.headers["x-ws-secret"] !== secret) {
-      res.writeHead(401, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "Unauthorized" }));
-      return;
-    }
-
     const url = new URL(req.url, `http://localhost:${PORT}`);
     const lat = parseFloat(url.searchParams.get("lat") || "");
     const lng = parseFloat(url.searchParams.get("lng") || "");
@@ -174,10 +288,8 @@ const httpServer = createServer((req, res) => {
 
     const nearby: any[] = [];
     for (const [uid, loc] of locationRegistry.entries()) {
-      if (!loc.isOnline) continue;
-      if (!targetRoles.includes(loc.role)) continue;
+      if (!loc.isOnline || !targetRoles.includes(loc.role)) continue;
       if (!isValidCoord(loc.lat, loc.lng)) continue;
-
       const dist = haversineKm(lat, lng, loc.lat, loc.lng);
       if (dist <= radius) {
         nearby.push({
@@ -190,11 +302,38 @@ const httpServer = createServer((req, res) => {
         });
       }
     }
-
     nearby.sort((a, b) => a.distanceKm - b.distanceKm);
 
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ ok: true, count: nearby.length, nearby }));
+    return;
+  }
+
+  // ── GET /internal/stats ────────────────────────────────────────────────────
+  if (req.url === "/internal/stats" && req.method === "GET") {
+    const online = roleCounts();
+    const registryEntries: any[] = [];
+    for (const [uid, identity] of registry.entries()) {
+      const loc = locationRegistry.get(uid);
+      registryEntries.push({
+        userId: uid,
+        role: identity.role,
+        connectedAt: identity.connectedAt,
+        isOnline: loc?.isOnline ?? true,
+        lat: loc?.lat,
+        lng: loc?.lng,
+        lastSeen: loc?.lastSeen,
+      });
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({
+      ok: true,
+      connections: io?.engine?.clientsCount ?? 0,
+      registered: registry.size,
+      online,
+      registry: registryEntries,
+      uptime: process.uptime(),
+    }));
     return;
   }
 
@@ -216,41 +355,9 @@ const io = new Server(httpServer, {
     credentials: true,
   },
   transports: ["polling", "websocket"],
-  pingTimeout: 30000,
-  pingInterval: 15000,
+  pingTimeout: 30_000,
+  pingInterval: 15_000,
 });
-
-// ── Types ───────────────────────────────────────────────────────────────────
-type RoleType =
-  | "admin" | "user" | "driver" | "agent"
-  | "vendor" | "handyman" | "nanny" | "agency" | "dispatch";
-
-interface Identity {
-  socketId: string;
-  role: RoleType;
-  connectedAt: number;
-}
-
-interface LocationRecord {
-  role: string;
-  lat: number;
-  lng: number;
-  isOnline: boolean;
-  lastSeen: number;
-}
-
-// ── In-memory registries ────────────────────────────────────────────────────
-const registry = new Map<string, Identity>();
-const socketToUid = new Map<string, string>();
-
-/** Live location store: userId → LocationRecord */
-const locationRegistry = new Map<string, LocationRecord>();
-
-function isAdmin(socket: Socket): boolean {
-  const uid = socketToUid.get(socket.id);
-  if (!uid) return false;
-  return registry.get(uid)?.role === "admin";
-}
 
 // ── Connection handler ──────────────────────────────────────────────────────
 io.on("connection", (socket: Socket) => {
@@ -260,6 +367,7 @@ io.on("connection", (socket: Socket) => {
   socket.on("register", ({ userId, role }: { userId: string; role: RoleType }) => {
     if (!userId || !role) return;
 
+    // Evict any stale socket for this user
     const old = registry.get(userId);
     if (old && old.socketId !== socket.id) {
       socketToUid.delete(old.socketId);
@@ -271,7 +379,7 @@ io.on("connection", (socket: Socket) => {
     socket.join(role);
     socket.join(`user:${userId}`);
 
-    // Restore isOnline in location registry if exists
+    // Restore online flag in location registry
     const existingLoc = locationRegistry.get(userId);
     if (existingLoc) {
       existingLoc.isOnline = true;
@@ -279,67 +387,49 @@ io.on("connection", (socket: Socket) => {
     }
 
     console.log(`[WS] Registered uid=${userId} role=${role}`);
-
     socket.emit("registered", { userId, role, socketId: socket.id });
 
-    if (role === "driver" || role === "agent") {
-      io.to("admin").emit("admin_event", {
-        type: "partner_online",
-        userId, role,
-        timestamp: Date.now(),
-      });
-      io.to("dispatch").emit("dispatch_event", {
-        type: "partner_online",
-        userId, role,
-        timestamp: Date.now(),
-      });
+    // Notify admin + dispatch when any service partner comes online
+    if (SERVICE_PARTNER_ROLES.includes(role)) {
+      const onlineEvent = { type: "partner_online", userId, role, timestamp: Date.now() };
+      io.to("admin").emit("admin_event", onlineEvent);
+      io.to("dispatch").emit("dispatch_event", onlineEvent);
     }
   });
 
-  // ── LOCATION UPDATE (v2) ──────────────────────────────────────────────────
+  // ── LOCATION UPDATE ────────────────────────────────────────────────────────
   const handleLocationUpdate = ({
     userId, role, lat, lng,
   }: { userId: string; role: string; lat: number; lng: number }) => {
     if (!userId) return;
-
-    // Basic GPS spoofing protection: validate coordinate ranges
     if (!isValidCoord(lat, lng)) {
-      console.warn(`[WS] Invalid coords from uid=${userId}: lat=${lat} lng=${lng}`);
+      console.warn(`[WS] Invalid coords uid=${userId} lat=${lat} lng=${lng}`);
       return;
     }
 
-    const record: LocationRecord = {
-      role,
-      lat,
-      lng,
-      isOnline: true,
-      lastSeen: Date.now(),
-    };
+    // Rate limit: max 1 update per LOCATION_THROTTLE_MS per user
+    const now = Date.now();
+    const last = locationThrottle.get(userId) ?? 0;
+    if (now - last < LOCATION_THROTTLE_MS) return;
+    locationThrottle.set(userId, now);
+
+    const record: LocationRecord = { role, lat, lng, isOnline: true, lastSeen: now };
     locationRegistry.set(userId, record);
 
-    const payload = { userId, role, lat, lng, timestamp: Date.now() };
-
-    // Broadcast to admins and dispatchers for live map
+    const payload = { userId, role, lat, lng, timestamp: now };
     io.to("admin").emit("location:broadcast", payload);
     io.to("dispatch").emit("location:broadcast", payload);
-
-    // Broadcast to anyone tracking this user
     io.to(`tracking:${userId}`).emit("location:broadcast", payload);
   };
 
   socket.on("location:update", handleLocationUpdate);
-  // Keep backward-compat alias for older app versions
   socket.on("locationUpdate", ({ userId, role, lat, lng, coords }: any) => {
-    handleLocationUpdate({
-      userId, role,
-      lat: lat ?? coords?.lat,
-      lng: lng ?? coords?.lng,
-    });
+    handleLocationUpdate({ userId, role, lat: lat ?? coords?.lat, lng: lng ?? coords?.lng });
   });
 
-  // ── AGENT/DRIVER ONLINE/OFFLINE STATUS ────────────────────────────────────
+  // ── PARTNER ONLINE / OFFLINE ───────────────────────────────────────────────
   socket.on("agent_online", ({ agentId }: { agentId: string }) => {
-    const loc = locationRegistry.get(agentId) || { role: "agent", lat: 0, lng: 0, isOnline: true, lastSeen: Date.now() };
+    const loc = locationRegistry.get(agentId) ?? { role: "agent", lat: 0, lng: 0, isOnline: true, lastSeen: Date.now() };
     loc.isOnline = true;
     locationRegistry.set(agentId, loc);
   });
@@ -353,12 +443,8 @@ io.on("connection", (socket: Socket) => {
   socket.on("job:accepted", ({ jobId, type, userId, agentId, driverId }: any) => {
     const partnerId = agentId || driverId;
     console.log(`[WS] job:accepted jobId=${jobId} by ${partnerId}`);
-
-    // Notify admin + dispatch
-    io.to("admin").emit("admin_event", { type: "job_accepted", jobId, jobType: type, partnerId, timestamp: Date.now() });
+    io.to("admin").emit("admin_event",    { type: "job_accepted", jobId, jobType: type, partnerId, timestamp: Date.now() });
     io.to("dispatch").emit("dispatch_event", { type: "job_accepted", jobId, jobType: type, partnerId, timestamp: Date.now() });
-
-    // Notify the customer
     if (userId) {
       io.to(`user:${userId}`).emit("job:accepted", { jobId, type, partnerId, timestamp: Date.now() });
     }
@@ -366,112 +452,169 @@ io.on("connection", (socket: Socket) => {
 
   socket.on("job:rejected", ({ jobId, type, agentId, driverId, reason }: any) => {
     const partnerId = agentId || driverId;
-    console.log(`[WS] job:rejected jobId=${jobId} by ${partnerId} reason=${reason}`);
-    io.to("admin").emit("admin_event", { type: "job_rejected", jobId, jobType: type, partnerId, reason, timestamp: Date.now() });
+    io.to("admin").emit("admin_event",    { type: "job_rejected", jobId, jobType: type, partnerId, reason, timestamp: Date.now() });
     io.to("dispatch").emit("dispatch_event", { type: "job_rejected", jobId, jobType: type, partnerId, reason, timestamp: Date.now() });
   });
 
+  // Dispatch manually assigns a job — relay to the assigned partner
+  socket.on("job:assigned", ({ jobId, type, partnerId, userId, meta }: any) => {
+    if (!isDispatch(socket)) { socket.emit("error", { message: "Dispatch/Admin only" }); return; }
+    if (partnerId) {
+      io.to(`user:${partnerId}`).emit("job:assigned", { jobId, type, meta, timestamp: Date.now() });
+    }
+    if (userId) {
+      io.to(`user:${userId}`).emit("notification", {
+        title: "Partner Assigned",
+        body: "A partner has been assigned to your request",
+        timestamp: Date.now(),
+      });
+    }
+    io.to("admin").emit("admin_event",    { type: "job_assigned", jobId, jobType: type, partnerId, timestamp: Date.now() });
+    io.to("dispatch").emit("dispatch_event", { type: "job_assigned", jobId, jobType: type, partnerId, timestamp: Date.now() });
+  });
+
   socket.on("delivery_accepted", ({ orderId, agentId, type }: any) => {
-    io.to("admin").emit("admin_event", { type: "delivery_accepted", orderId, jobType: type, agentId, timestamp: Date.now() });
+    io.to("admin").emit("admin_event",    { type: "delivery_accepted", orderId, jobType: type, agentId, timestamp: Date.now() });
     io.to("dispatch").emit("dispatch_event", { type: "delivery_accepted", orderId, jobType: type, agentId, timestamp: Date.now() });
   });
 
   socket.on("delivery_declined", ({ id, agentId, type, reason }: any) => {
-    io.to("admin").emit("admin_event", { type: "delivery_declined", id, jobType: type, agentId, reason, timestamp: Date.now() });
+    io.to("admin").emit("admin_event",    { type: "delivery_declined", id, jobType: type, agentId, reason, timestamp: Date.now() });
     io.to("dispatch").emit("dispatch_event", { type: "delivery_declined", id, jobType: type, agentId, reason, timestamp: Date.now() });
   });
 
-  // ── DISPATCH: QUERY NEARBY DRIVERS ────────────────────────────────────────
+  // ── DISPATCH: QUERY NEARBY PARTNERS ───────────────────────────────────────
   socket.on("dispatch:nearby", ({
-    lat, lng, radius = DEFAULT_DISPATCH_RADIUS_KM, roles = ["driver", "agent"]
+    lat, lng, radius = DEFAULT_DISPATCH_RADIUS_KM, roles = ["driver", "agent"],
   }: { lat: number; lng: number; radius?: number; roles?: string[] }) => {
     if (!isValidCoord(lat, lng)) return;
-
     const nearby: any[] = [];
     for (const [uid, loc] of locationRegistry.entries()) {
-      if (!loc.isOnline) continue;
-      if (!roles.includes(loc.role)) continue;
+      if (!loc.isOnline || !roles.includes(loc.role)) continue;
       if (!isValidCoord(loc.lat, loc.lng)) continue;
-
       const dist = haversineKm(lat, lng, loc.lat, loc.lng);
       if (dist <= radius) {
         nearby.push({ userId: uid, role: loc.role, lat: loc.lat, lng: loc.lng, distanceKm: Math.round(dist * 100) / 100 });
       }
     }
-
     nearby.sort((a, b) => a.distanceKm - b.distanceKm);
     socket.emit("dispatch:nearby_result", { count: nearby.length, nearby, radiusKm: radius });
   });
 
-  // ── TRACK USER ────────────────────────────────────────────────────────────
+  // ── USER LOCATION TRACKING ─────────────────────────────────────────────────
   socket.on("trackUser", ({ targetId }: { targetId: string }) => {
     socket.join(`tracking:${targetId}`);
-    // Send current location immediately if available
     const loc = locationRegistry.get(targetId);
-    if (loc) {
-      socket.emit("location:broadcast", { userId: targetId, ...loc, timestamp: loc.lastSeen });
-    }
+    if (loc) socket.emit("location:broadcast", { userId: targetId, ...loc, timestamp: loc.lastSeen });
   });
 
   socket.on("untrackUser", ({ targetId }: { targetId: string }) => {
     socket.leave(`tracking:${targetId}`);
   });
 
-  // ── DIRECT NOTIFICATION ───────────────────────────────────────────────────
-  socket.on("sendNotification", ({ targetId, message }: { targetId: string; message: { title: string; body: string } }) => {
+  // ── BUS TRIP ROOM ─────────────────────────────────────────────────────────
+  // Clients (users who booked a trip) join trip_<tripId> to get live updates
+  socket.on("trip:join", ({ tripId }: { tripId: string }) => {
+    if (!tripId) return;
+    socket.join(`trip_${tripId}`);
+    console.log(`[WS] trip:join socket=${socket.id} tripId=${tripId}`);
+  });
+
+  socket.on("trip:leave", ({ tripId }: { tripId: string }) => {
+    if (!tripId) return;
+    socket.leave(`trip_${tripId}`);
+  });
+
+  // ── FOOD ORDER TRACKING ROOM ──────────────────────────────────────────────
+  // Customers join order_<orderId> to get live order status updates
+  socket.on("order:track", ({ orderId }: { orderId: string }) => {
+    if (!orderId) return;
+    socket.join(`order_${orderId}`);
+  });
+
+  socket.on("order:untrack", ({ orderId }: { orderId: string }) => {
+    if (!orderId) return;
+    socket.leave(`order_${orderId}`);
+  });
+
+  // ── CHAT ROOMS ─────────────────────────────────────────────────────────────
+  // Clients must join a chat room to exchange messages
+  socket.on("chat:join", ({ chatId }: { chatId: string }) => {
+    if (!chatId) return;
+    socket.join(`chat:${chatId}`);
+  });
+
+  socket.on("chat:leave", ({ chatId }: { chatId: string }) => {
+    if (!chatId) return;
+    socket.leave(`chat:${chatId}`);
+  });
+
+  // ── CHAT MESSAGE ───────────────────────────────────────────────────────────
+  socket.on("chat:message", ({
+    chatId, senderId, senderName, text, recipientId,
+  }: { chatId: string; senderId: string; senderName: string; text: string; recipientId: string }) => {
+    if (!chatId || !senderId || !text) return;
+    const payload = { chatId, senderId, senderName, text, timestamp: Date.now() };
+    // Relay to everyone else in the chat room
+    socket.to(`chat:${chatId}`).emit("chat:message", payload);
+    // Also send a notification to the recipient's personal room (handles cases where they haven't joined the chat room)
+    if (recipientId) {
+      io.to(`user:${recipientId}`).emit("notification", {
+        title: senderName || "New Message",
+        body: text.length > 80 ? text.slice(0, 80) + "…" : text,
+        url: `/chat/${chatId}`,
+        timestamp: Date.now(),
+      });
+    }
+  });
+
+  // ── DIRECT NOTIFICATION ────────────────────────────────────────────────────
+  socket.on("sendNotification", ({
+    targetId, message,
+  }: { targetId: string; message: { title: string; body: string; url?: string } }) => {
+    if (!targetId || !message) return;
     io.to(`user:${targetId}`).emit("notification", { ...message, timestamp: Date.now() });
   });
 
-  // ── ADMIN ROLE BROADCAST ──────────────────────────────────────────────────
-  socket.on("sendRoleNotification", ({ role, message }: { role: RoleType; message: { title: string; body: string } }) => {
+  // ── ROLE BROADCAST (admin only) ────────────────────────────────────────────
+  socket.on("sendRoleNotification", ({
+    role, message,
+  }: { role: RoleType; message: { title: string; body: string } }) => {
     if (!isAdmin(socket)) { socket.emit("error", { message: "Admin only" }); return; }
     io.to(role).emit("notification", { ...message, timestamp: Date.now() });
   });
 
-  // ── ADMIN GLOBAL BROADCAST ────────────────────────────────────────────────
-  socket.on("broadcastAll", ({ message }: any) => {
+  // ── GLOBAL BROADCAST (admin only) ─────────────────────────────────────────
+  socket.on("broadcastAll", ({ message }: { message: { title: string; body: string } }) => {
     if (!isAdmin(socket)) { socket.emit("error", { message: "Admin only" }); return; }
     io.emit("notification", { ...message, timestamp: Date.now() });
   });
 
-  // ── CHAT MESSAGE ──────────────────────────────────────────────────────────
-  socket.on("chat:message", ({
-    chatId, senderId, senderName, text, recipientId,
-  }: { chatId: string; senderId: string; senderName: string; text: string; recipientId: string }) => {
-    const payload = { chatId, senderId, senderName, text, timestamp: Date.now() };
-    socket.to(`chat:${chatId}`).emit("chat:message", payload);
-    io.to(`user:${recipientId}`).emit("notification", {
-      title: senderName, body: text, url: `/chat/${chatId}`, timestamp: Date.now(),
-    });
-  });
-
-  // ── DISCONNECT ────────────────────────────────────────────────────────────
+  // ── DISCONNECT ─────────────────────────────────────────────────────────────
   socket.on("disconnect", (reason) => {
     const uid = socketToUid.get(socket.id);
-
     if (uid) {
       const identity = registry.get(uid);
-
       if (identity?.socketId === socket.id) {
         registry.delete(uid);
-
-        // Mark location as offline but keep last known position
         const loc = locationRegistry.get(uid);
         if (loc) { loc.isOnline = false; locationRegistry.set(uid, loc); }
 
-        if (identity.role === "driver" || identity.role === "agent") {
-          io.to("admin").emit("admin_event", { type: "partner_offline", userId: uid, role: identity.role, timestamp: Date.now() });
-          io.to("dispatch").emit("dispatch_event", { type: "partner_offline", userId: uid, role: identity.role, timestamp: Date.now() });
+        if (SERVICE_PARTNER_ROLES.includes(identity.role)) {
+          const offlineEvent = { type: "partner_offline", userId: uid, role: identity.role, timestamp: Date.now() };
+          io.to("admin").emit("admin_event", offlineEvent);
+          io.to("dispatch").emit("dispatch_event", offlineEvent);
         }
       }
       socketToUid.delete(socket.id);
     }
-
     console.log(`[WS] Disconnected socket=${socket.id} reason=${reason}`);
   });
 });
 
+// ── Start ───────────────────────────────────────────────────────────────────
 httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 EataLyft WebSocket Engine v2.0 running on port ${PORT}`);
-  console.log(`   Proximity rules: drivers/agents ≤${DEFAULT_DRIVER_RADIUS_KM}km | dispatch ≤${DEFAULT_DISPATCH_RADIUS_KM}km`);
+  console.log(`🚀 EataLyft WebSocket Engine v3.0 running on port ${PORT}`);
+  console.log(`   Partner radius: drivers/agents ≤${DEFAULT_DRIVER_RADIUS_KM}km | dispatch ≤${DEFAULT_DISPATCH_RADIUS_KM}km`);
+  console.log(`   Roles: admin | user | driver | agent | vendor | handyman | nanny | agency | dispatch`);
 });

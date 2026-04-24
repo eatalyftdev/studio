@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Download, Share, Bus, QrCode, Info, CheckCircle2, Ticket, Clock, AlertTriangle, Building2 } from 'lucide-react';
+import { ArrowLeft, Download, Share, Bus, QrCode, Info, CheckCircle2, Ticket, Clock, AlertTriangle, Building2, MapPin, CreditCard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
@@ -23,11 +23,18 @@ interface BusTicketViewProps {
         price: number;
         logoUrl?: string;
         provider?: { name: string };
+        agencyId?: string;
+        stationId?: string;
+        stationName?: string;
+        stationLocation?: string;
+        tripId?: string;
+        paymentStatus?: string;
     };
     onBack: () => void;
 }
 
 const getCityCode = (city: string) => {
+    if (!city) return '???';
     const c = city.toLowerCase();
     if (c.includes('douala')) return 'DLA';
     if (c.includes('yaoundé') || c.includes('yaounde')) return 'YDE';
@@ -39,7 +46,7 @@ const getCityCode = (city: string) => {
 };
 
 const getStatusConfig = (status: string) => {
-    const s = status.toLowerCase();
+    const s = (status || 'scheduled').toLowerCase();
     if (s === 'completed') return { label: 'Mission Completed', color: 'text-green-500 bg-green-500/10 border-green-500/20', icon: CheckCircle2 };
     if (s === 'cancelled') return { label: 'Mission Cancelled', color: 'text-destructive bg-destructive/10 border-destructive/20', icon: AlertTriangle };
     if (s === 'boarding') return { label: 'Boarding Active', color: 'text-orange-500 bg-orange-500/10 border-orange-500/20', icon: Clock, pulse: true };
@@ -49,18 +56,19 @@ const getStatusConfig = (status: string) => {
 export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
     const { toast } = useToast();
     
-    // Construct a comprehensive payload for the agency manager's scanner
+    // Structured QR payload for station-level fraud-proof validation
     const qrPayload = useMemo(() => {
         const payload = {
-            v: '1.0', // Protocol version
-            id: data.id,
-            p: data.customer.name,
-            f: data.from,
-            t: data.to,
-            s: data.seatNumber || 'TBD',
-            b: data.busNumber || 'TBD',
-            c: data.busClass || 'classic',
-            ts: data.date.getTime()
+            v: '2.0',
+            bookingId: data.id,
+            agencyId: data.agencyId || '',
+            stationId: data.stationId || '',
+            tripId: data.tripId || '',
+            passenger: data.customer.name,
+            from: data.from,
+            to: data.to,
+            seat: data.seatNumber || 'TBD',
+            ts: data.date.getTime(),
         };
         return JSON.stringify(payload);
     }, [data]);
@@ -186,6 +194,22 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
                             </div>
                         </div>
 
+                        {/* Station Block — prominent, full width */}
+                        {data.stationName && (
+                            <div className="flex items-center gap-4 bg-primary/5 border-2 border-primary/30 p-4 rounded-2xl">
+                                <div className="size-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
+                                    <MapPin size={20} className="text-primary" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-[8px] font-black text-primary uppercase tracking-[0.3em]">Boarding Station</p>
+                                    <p className="text-base font-black uppercase tracking-tighter text-foreground leading-none mt-0.5 truncate">{data.stationName}</p>
+                                    {data.stationLocation && (
+                                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5 truncate opacity-70">{data.stationLocation}</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
                         {/* Intelligence Grid */}
                         <div className="grid grid-cols-2 gap-y-10 gap-x-8 border-t border-border/50 pt-10">
                             <div className="space-y-1">
@@ -210,12 +234,21 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
                             </div>
 
                             <div className="space-y-1 pt-2">
-                                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Passenger Node</p>
+                                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Passenger</p>
                                 <p className="text-sm font-black uppercase tracking-tight truncate max-w-[140px]">{data.customer.name}</p>
                             </div>
                             <div className="space-y-1 text-right pt-2">
-                                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Mission Ref</p>
-                                <p className="text-[10px] font-mono font-black text-foreground/60 uppercase">{data.id.substring(0, 12).toUpperCase()}</p>
+                                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Payment</p>
+                                <p className={cn("text-sm font-black uppercase tracking-tight",
+                                    data.paymentStatus === 'paid' || data.paymentStatus === 'confirmed' ? "text-emerald-500" : "text-amber-500"
+                                )}>
+                                    {data.paymentStatus === 'paid' || data.paymentStatus === 'confirmed' ? 'PAID' : (data.paymentStatus || 'PENDING').toUpperCase()}
+                                </p>
+                            </div>
+
+                            <div className="col-span-2 pt-2 border-t border-border/10">
+                                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Booking Ref</p>
+                                <p className="text-[10px] font-mono font-black text-foreground/60 uppercase mt-0.5">{data.id.toUpperCase()}</p>
                             </div>
                         </div>
                     </div>

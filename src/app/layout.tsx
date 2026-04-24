@@ -10,6 +10,7 @@ import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
 import StructuredData from '@/components/StructuredData';
 import OfflineDetector from '@/components/OfflineDetector';
+import LogoutSyncListener from '@/components/LogoutSyncListener';
 import { getDb } from '@/ai/firebase';
 import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
 
@@ -152,14 +153,14 @@ export default function RootLayout({
         <meta name="msapplication-TileImage" content="/icons/icon-192x192.png" />
         <StructuredData />
       </head>
-      <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-screen w-full" suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-dvh w-full" suppressHydrationWarning>
         <LayoutMonitorProvider>
           <FirebaseClientProvider>
             <LanguageProvider>
               <CartProvider>
                 <SocketProvider>
                   <AppInitializer>
-                    <main className="flex-1 flex flex-col min-h-screen w-full">
+                    <main className="flex-1 flex flex-col min-h-dvh w-full">
                       {children}
                     </main>
                     <CookieConsent />
@@ -169,6 +170,7 @@ export default function RootLayout({
             </LanguageProvider>
           </FirebaseClientProvider>
         </LayoutMonitorProvider>
+        <LogoutSyncListener />
         <Toaster />
         <OfflineDetector />
       </body>

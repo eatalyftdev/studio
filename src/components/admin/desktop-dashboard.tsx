@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
+import InstallAnalyticsPanel from '@/components/admin/install-analytics-panel';
 import { Button } from '@/components/ui/button';
 import { format, subDays } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -422,6 +423,9 @@ export default function DesktopAdminDashboard() {
           )}
         </CardContent>
       </Card>
+
+      {/* ── PWA Install + Website Analytics ────────────────────────────── */}
+      <InstallAnalyticsPanel />
 
       {/* ── Live Dispatch ───────────────────────────────────────────────── */}
       <Card className="border-none shadow-sm overflow-hidden bg-card">

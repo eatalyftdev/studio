@@ -3,6 +3,8 @@ import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
 import { verifyToken } from '@/lib/api-auth';
+import { loadCommissionRates } from '@/lib/commission-loader';
+import { calculateCommission } from '@/lib/commission-engine';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -45,6 +47,8 @@ export async function POST(request: NextRequest) {
   try {
     const orderRef = db.collection('food_orders').doc(orderId);
 
+    const commissionRates = await loadCommissionRates();
+
     const result = await db.runTransaction(async (tx) => {
       const oSnap = await tx.get(orderRef);
       if (!oSnap.exists) throw new Error("Order not found.");
@@ -78,9 +82,11 @@ export async function POST(request: NextRequest) {
       }
 
       if (oData.agentId) {
-        const agentYield = Math.floor(deliveryFee * 0.75);
+        const foodCommission = calculateCommission('food', deliveryFee, commissionRates.food);
+        const agentYield     = foodCommission.partnerPayout;
         tx.set(db.collection('wallets').doc(oData.agentId), { balance: FieldValue.increment(agentYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         tx.update(db.collection('agents').doc(oData.agentId), { availability: 'available', currentJobId: null, updatedAt: FieldValue.serverTimestamp() });
+        tx.update(orderRef, { deliveryCommission: foodCommission.commissionAmount, agentPayout: agentYield, commissionRate: foodCommission.percentage });
       }
 
       const promo = promoSnap?.data();

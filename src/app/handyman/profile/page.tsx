@@ -56,6 +56,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import HandymanNav from '@/components/handyman/handyman-nav';
 import Image from 'next/image';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 type HandymanProfile = {
     id: string;
@@ -479,6 +480,10 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                     </div>
                 </div>
             )}
+
+            <div className="px-4 max-w-2xl mx-auto pb-24">
+              <PWAInstallCard />
+            </div>
 
             <HandymanNav />
         </div>

@@ -10,6 +10,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } fr
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useMissionChat } from '@/hooks/use-mission-chat';
 import { useUser, useFirestore } from '@/firebase';
+import { useBackgroundLocation } from '@/hooks/use-background-location';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -181,6 +182,14 @@ function DeliveryTerminalContent() {
     const firestore = useFirestore();
     const { toast } = useToast();
     const { updateMissionStatus, isActionLoading } = useAgentActions();
+
+    useBackgroundLocation({
+        enabled: !!agentUser?.uid,
+        userId: agentUser?.uid || '',
+        role: 'agent',
+        minDistanceMetres: 8,
+        maxIntervalMs: 4000,
+    });
 
     const [delivery, setDelivery] = useState<Delivery | null>(null);
     const [deliveryUser, setDeliveryUser] = useState<DeliveryUser | null>(null);

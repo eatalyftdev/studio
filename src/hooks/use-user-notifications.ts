@@ -35,7 +35,7 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
     [firestore, userId, limitCount]);
 
     const busQuery = useMemoFirebase(() => 
-        (firestore && userId) ? query(collection(firestore, 'bus'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null, 
+        (firestore && userId) ? query(collection(firestore, 'busBookings'), where('userId', '==', userId), orderBy('bookedAt', 'desc'), limit(limitCount)) : null, 
     [firestore, userId, limitCount]);
 
     const hotelQuery = useMemoFirebase(() => 
@@ -122,15 +122,15 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
         });
 
         busBookings?.filter(b => b.id !== '_init').forEach(b => {
-            const date = getSafeDate(b.createdAt);
+            const date = getSafeDate(b.bookedAt);
             if (date) merged.push({
                 id: b.id,
                 type: 'bus',
                 title: 'Travel Confirmation',
-                subtitle: `Booking for ${b.from} to ${b.to} secured`,
-                status: b.status || 'booked',
+                subtitle: `Booking for ${b.from || b.origin || 'Departure'} to ${b.to || b.destination || 'Arrival'} secured`,
+                status: b.bookingStatus || 'confirmed',
                 timestamp: date,
-                amount: b.price,
+                amount: b.totalFare,
                 relatedId: b.id
             });
         });

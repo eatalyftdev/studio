@@ -35,7 +35,7 @@ export default function WelcomeScreen() {
       <View style={styles.bottomSection}>
         <TouchableOpacity
           style={styles.primaryBtn}
-          onPress={() => router.push('/(auth)/register')}
+          onPress={() => router.push('/(auth)/onboarding')}
           activeOpacity={0.85}
         >
           <Text style={styles.primaryBtnText}>Get Started</Text>

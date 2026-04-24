@@ -304,9 +304,9 @@ export default function VendorOrdersPage() {
         
         const filteredBySearch = validOrders.filter(order => {
             const q = searchQuery.toLowerCase();
-            const idMatch = order.id.toLowerCase().includes(q);
-            const statusMatch = order.status.toLowerCase().includes(q);
-            const itemMatch = order.items?.some(i => i.name.toLowerCase().includes(q));
+            const idMatch = (order.id || '').toLowerCase().includes(q);
+            const statusMatch = (order.status || '').toLowerCase().includes(q);
+            const itemMatch = order.items?.some(i => (i.name || '').toLowerCase().includes(q));
             return idMatch || statusMatch || itemMatch;
         });
 

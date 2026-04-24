@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { playNotificationSound } from '@/lib/sound';
 import { useGeolocation } from '@/hooks/use-geolocation';
+import { useBackgroundLocation } from '@/hooks/use-background-location';
 import { haversineDistance, cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { 
@@ -121,6 +122,14 @@ export default function AgentDashboardPage() {
   }, [firestore, user]);
 
   const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
+
+  useBackgroundLocation({
+    enabled: !!(agent?.isOnline && user?.uid),
+    userId: user?.uid || '',
+    role: 'agent',
+    minDistanceMetres: 10,
+    maxIntervalMs: 5000,
+  });
 
   // FINANCIAL AUDIT ENGINE (Transparency Mode)
   const foodOrdersQuery = useMemoFirebase(() => {

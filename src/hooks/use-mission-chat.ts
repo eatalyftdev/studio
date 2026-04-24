@@ -144,6 +144,8 @@ export function useMissionChat({
             [otherPartyUid]: otherData,
           },
           [field]: missionId,
+          unreadCounts: { [myUid]: 0, [otherPartyUid]: 0 },
+          lastMessage: null,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };

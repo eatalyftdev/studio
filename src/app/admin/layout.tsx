@@ -38,6 +38,7 @@ import {
     Megaphone, 
     Tag, 
     Coins, 
+    Percent,
     Plane, 
     Handshake, 
     Quote,
@@ -69,10 +70,15 @@ import {
     Radio,
     Lock,
     Loader2,
+    KeyRound,
+    Plug2,
+    Timer,
+    HeartPulse,
+    Siren,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { signOut } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
@@ -123,6 +129,8 @@ const AdminSidebar = () => {
           { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench, permission: 'handymen' },
           { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby, permission: 'nannies' },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building, permission: 'agencies' },
+          { href: '/admin/management/stations', label: 'Station Management', icon: MapPin, permission: 'agencies' },
+          { href: '/admin/management/sub-agents', label: 'Sub-Agent Registry', icon: Users, permission: 'agencies' },
           { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus, permission: 'trips' },
           { href: '/admin/management/menu', label: 'Global Menu', icon: LayoutGrid, permission: 'menu' },
           { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket, permission: 'bus_tickets' },
@@ -154,6 +162,7 @@ const AdminSidebar = () => {
         label: 'Communication & Finance',
         items: [
           { href: '/admin/management/payouts', label: 'Payout Hub', icon: CreditCard, permission: 'payouts' },
+          { href: '/admin/management/commissions', label: 'Commission Engine', icon: Percent, permission: 'commissions' },
           { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag, permission: 'promotions' },
           { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone, permission: 'broadcasts' },
           { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy, permission: 'tickets' },
@@ -162,6 +171,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/email-templates', label: 'Template Builder', icon: FileText, permission: 'email_templates' },
           { href: '/admin/management/campaigns', label: 'Campaign Engine', icon: Send, permission: 'campaigns' },
           { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare, permission: 'messages' },
+          { href: '/admin/management/chat-monitor', label: 'Chat Monitor', icon: MessageSquare, permission: 'chat_monitor' },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText, permission: 'transactions' },
         ],
       },
@@ -177,6 +187,7 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/assets', label: 'Asset Audit', icon: ShieldCheck, permission: 'assets' },
           { href: '/admin/management/fleet', label: 'Fleet Audit', icon: Bus, permission: 'fleet' },
+          { href: '/admin/settings/modules', label: 'Modules Control', icon: Power, permission: 'settings' },
           { href: '/admin/settings/system', label: 'System Config', icon: Settings, permission: 'settings' },
           { href: '/admin/settings/email', label: 'Email Control', icon: Mail, permission: 'settings' },
           { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation, permission: 'settings' },
@@ -187,6 +198,11 @@ const AdminSidebar = () => {
           { href: '/admin/settings/loyalty', label: 'Star Rewards', icon: Coins, permission: 'settings' },
           { href: '/admin/settings/seo', label: 'SEO & Metadata', icon: Globe, permission: 'settings' },
           { href: '/admin/settings/third-party', label: 'Third-Party Hub', icon: Boxes, permission: 'settings' },
+          { href: '/admin/settings/env-manager', label: 'Env Manager', icon: KeyRound, permission: 'settings' },
+          { href: '/admin/settings/integrations', label: 'Integrations', icon: Plug2, permission: 'settings' },
+          { href: '/admin/settings/jobs', label: 'System Jobs', icon: Timer, permission: 'settings' },
+          { href: '/admin/settings/health', label: 'System Health', icon: HeartPulse, permission: 'settings' },
+          { href: '/admin/settings/incidents', label: 'Incidents', icon: Siren, permission: 'settings' },
           { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles, permission: 'settings' },
           { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash, permission: 'settings' },
           { href: '/status', label: 'System Status', icon: ActivityIcon },
@@ -314,12 +330,7 @@ const AdminTopHeader = () => {
         }
     };
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/admin/login');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/admin/login'); };
 
     const getIcon = (type: string) => {
         switch (type) {

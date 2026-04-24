@@ -10,10 +10,11 @@ const SERVICES = [
   { id: 'rides', icon: '🚗', label: 'LyftGo', subtitle: 'Book a ride', route: '/(tabs)/rides', color: '#DC2626' },
   { id: 'food', icon: '🍔', label: 'Eatz', subtitle: 'Order food', route: '/(tabs)/food', color: '#F59E0B' },
   { id: 'parcel', icon: '📦', label: 'Parcels', subtitle: 'Send packages', route: '/parcel/', color: '#3B82F6' },
-  { id: 'handyman', icon: '🔧', label: 'LyftCare', subtitle: 'Home services', route: null, color: '#22C55E' },
+  { id: 'bus', icon: '🚌', label: 'Bus', subtitle: 'Book a seat', route: '/bus/', color: '#EAB308' },
+  { id: 'handyman', icon: '🔧', label: 'LyftCare', subtitle: 'Home services', route: '/services/', color: '#22C55E' },
   { id: 'grocery', icon: '🛒', label: 'Grocery', subtitle: 'Fresh delivery', route: null, color: '#8B5CF6' },
   { id: 'pharmacy', icon: '💊', label: 'Pharmacy', subtitle: 'Medicines', route: null, color: '#EC4899' },
-  { id: 'hotel', icon: '🏨', label: 'Hotels', subtitle: 'Book a stay', route: null, color: '#06B6D4' },
+  { id: 'hotel', icon: '🏨', label: 'Hotels', subtitle: 'Book a stay', route: '/hotel/', color: '#06B6D4' },
   { id: 'rental', icon: '🚙', label: 'Car Rental', subtitle: 'Rent a car', route: null, color: '#84CC16' },
 ];
 

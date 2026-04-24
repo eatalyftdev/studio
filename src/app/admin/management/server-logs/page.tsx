@@ -84,7 +84,7 @@ function LogRow({ log, onUpdate, onDelete }: {
         {/* Body */}
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="text-sm font-black uppercase tracking-tight text-foreground">{log.title}</span>
+            <span className="text-sm font-semibold tracking-tight text-foreground">{log.title}</span>
             <Badge className={cn('text-[9px] font-black uppercase tracking-widest h-5 px-2 border', lvl.badgeClass)}>{lvl.label}</Badge>
             <Badge className={cn('text-[9px] font-black uppercase tracking-widest h-5 px-2 border', sta.badgeClass)}>{sta.label}</Badge>
           </div>

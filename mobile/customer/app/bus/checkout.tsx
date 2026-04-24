@@ -1,0 +1,135 @@
+import { useState } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
+  ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
+} from 'react-native';
+import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { useAuthStore } from '../../../shared/store';
+import { api } from '../../../shared/api';
+import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { formatCurrency } from '../../../shared/utils';
+
+const PAYMENT_METHODS = [
+  { id: 'wallet', icon: '💳', label: 'EataPay Wallet' },
+  { id: 'mtn', icon: '📱', label: 'MTN Mobile Money' },
+  { id: 'orange', icon: '🟠', label: 'Orange Money' },
+];
+
+export default function BusCheckout() {
+  const { tripId, seats, fare } = useLocalSearchParams<{ tripId: string; seats: string; fare: string }>();
+  const router = useRouter();
+  const { user } = useAuthStore();
+  const seatList = (seats || '').split(',').filter(Boolean);
+
+  const [name, setName] = useState(user?.displayName || '');
+  const [phone, setPhone] = useState((user as any)?.phoneNumber || '');
+  const [payment, setPayment] = useState('wallet');
+  const [submitting, setSubmitting] = useState(false);
+
+  const totalFare = parseInt(fare || '0', 10);
+  const bookingFee = 500 * seatList.length;
+  const grand = totalFare + bookingFee;
+
+  const submit = async () => {
+    if (!name.trim() || !phone.trim()) {
+      Alert.alert('Missing info', 'Please fill in passenger name and phone.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.post<{ bookingId: string; status: string }>('/api/bus/book-trip', {
+        tripId,
+        seats: seatList,
+        passengerName: name,
+        passengerPhone: phone,
+        paymentMethod: payment,
+        totalAmount: grand,
+      });
+      router.replace(`/bus/ticket/${res.bookingId}` as any);
+    } catch (e: any) {
+      Alert.alert('Booking failed', e.message || 'Please try again.');
+    } finally { setSubmitting(false); }
+  };
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
+      <Stack.Screen options={{ title: 'Checkout', headerStyle: { backgroundColor: Colors.background }, headerTintColor: Colors.white }} />
+      <ScrollView contentContainerStyle={{ padding: Spacing.md, paddingBottom: 120 }}>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Your seats</Text>
+          <Text style={styles.cardValue}>{seatList.join(', ')}</Text>
+        </View>
+
+        <Text style={styles.section}>Passenger details</Text>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Full name</Text>
+          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Jane Doe" placeholderTextColor={Colors.textMuted} />
+        </View>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Phone number</Text>
+          <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="+237 6XX XXX XXX" placeholderTextColor={Colors.textMuted} keyboardType="phone-pad" />
+        </View>
+
+        <Text style={styles.section}>Payment method</Text>
+        {PAYMENT_METHODS.map(m => (
+          <TouchableOpacity
+            key={m.id}
+            style={[styles.payOption, payment === m.id && styles.payOptionActive]}
+            onPress={() => setPayment(m.id)}
+          >
+            <Text style={styles.payIcon}>{m.icon}</Text>
+            <Text style={styles.payLabel}>{m.label}</Text>
+            <View style={[styles.radio, payment === m.id && styles.radioActive]} />
+          </TouchableOpacity>
+        ))}
+
+        <View style={styles.summary}>
+          <View style={styles.row}><Text style={styles.sumLabel}>Fare</Text><Text style={styles.sumValue}>{formatCurrency(totalFare)}</Text></View>
+          <View style={styles.row}><Text style={styles.sumLabel}>Booking fee</Text><Text style={styles.sumValue}>{formatCurrency(bookingFee)}</Text></View>
+          <View style={[styles.row, { marginTop: 8 }]}><Text style={styles.totalLabel}>Total</Text><Text style={styles.totalValue}>{formatCurrency(grand)}</Text></View>
+        </View>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <TouchableOpacity style={[styles.cta, submitting && { opacity: 0.6 }]} onPress={submit} disabled={submitting}>
+          {submitting ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.ctaText}>Confirm & Pay</Text>}
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: Colors.background },
+  card: { backgroundColor: Colors.surface, borderRadius: BorderRadius.lg, padding: Spacing.md, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.border },
+  cardTitle: { ...Fonts.regular, fontSize: 12, color: Colors.textSecondary },
+  cardValue: { ...Fonts.bold, fontSize: 18, color: Colors.white, marginTop: 4 },
+  section: { ...Fonts.bold, fontSize: 14, color: Colors.white, marginTop: Spacing.md, marginBottom: Spacing.sm },
+  inputGroup: { gap: 6, marginBottom: Spacing.sm },
+  label: { ...Fonts.semibold, fontSize: 12, color: Colors.textSecondary },
+  input: {
+    backgroundColor: Colors.surface, borderRadius: BorderRadius.md,
+    paddingHorizontal: 16, paddingVertical: 14, color: Colors.white, fontSize: 15,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  payOption: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: Colors.surface, borderRadius: BorderRadius.md,
+    paddingHorizontal: 16, paddingVertical: 14,
+    borderWidth: 1, borderColor: Colors.border, marginBottom: 8,
+  },
+  payOptionActive: { borderColor: Colors.primary, backgroundColor: Colors.primary + '15' },
+  payIcon: { fontSize: 20 },
+  payLabel: { ...Fonts.semibold, fontSize: 14, color: Colors.white, flex: 1 },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: Colors.border },
+  radioActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  summary: { backgroundColor: Colors.surface, borderRadius: BorderRadius.lg, padding: Spacing.md, marginTop: Spacing.md, borderWidth: 1, borderColor: Colors.border },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 3 },
+  sumLabel: { ...Fonts.regular, fontSize: 13, color: Colors.textSecondary },
+  sumValue: { ...Fonts.semibold, fontSize: 14, color: Colors.white },
+  totalLabel: { ...Fonts.bold, fontSize: 16, color: Colors.white },
+  totalValue: { ...Fonts.extrabold, fontSize: 22, color: Colors.primary },
+  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: Spacing.md, paddingBottom: 28, backgroundColor: Colors.background, borderTopWidth: 1, borderTopColor: Colors.border },
+  cta: { backgroundColor: Colors.primary, borderRadius: BorderRadius.xl, paddingVertical: 18, alignItems: 'center' },
+  ctaText: { ...Fonts.bold, color: Colors.white, fontSize: 16 },
+});

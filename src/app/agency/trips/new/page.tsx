@@ -24,7 +24,8 @@ import {
     ArrowRight,
     Activity,
     Globe,
-    ShieldAlert
+    ShieldAlert,
+    Building2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,6 +68,12 @@ type AgencyProfile = {
     operatingCities: string[];
 };
 
+type StationOption = {
+    id: string;
+    name: string;
+    location?: string;
+};
+
 export default function ScheduleTripPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
@@ -75,6 +82,8 @@ export default function ScheduleTripPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
     const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
+    const [stations, setStations] = useState<StationOption[]>([]);
+    const [selectedStationId, setSelectedStationId] = useState<string>('');
 
     useEffect(() => {
         if (!user || !firestore) return;
@@ -82,7 +91,20 @@ export default function ScheduleTripPage() {
             const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
             if (userDocSnap.exists()) {
                 const userData = userDocSnap.data();
-                setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
+                const aid = userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid;
+                setResolvedAgencyId(aid);
+                // Load stations for this agency
+                const { getDocs, collection: col } = await import('firebase/firestore');
+                const stationsSnap = await getDocs(col(firestore, 'agencies', aid, 'stations'));
+                const loadedStations: StationOption[] = [];
+                stationsSnap.forEach(s => {
+                    if (s.id !== '_init') {
+                        const d = s.data();
+                        loadedStations.push({ id: s.id, name: d.name || s.id, location: d.location || d.city || '' });
+                    }
+                });
+                setStations(loadedStations);
+                if (loadedStations.length > 0) setSelectedStationId(loadedStations[0].id);
             } else {
                 setResolvedAgencyId(user.uid);
             }
@@ -151,6 +173,7 @@ export default function ScheduleTripPage() {
 
         setIsSaving(true);
         const selectedVehicle = vehicles.find(v => v.id === selectedVehicleId);
+        const selectedStation = stations.find(s => s.id === selectedStationId);
 
         try {
             const tripCol = collection(firestore, 'trips');
@@ -159,22 +182,26 @@ export default function ScheduleTripPage() {
             const departureAt = new Date(year, month - 1, day, hours, minutes);
 
             const tripData = {
-                agencyId: resolvedAgencyId,
-                origin: data.origin,
-                destination: data.destination,
-                departureAt: Timestamp.fromDate(departureAt),
-                price: Number(data.price),
-                totalSeats: Number(data.totalSeats),
-                occupancy: 0,
-                status: 'scheduled',
-                vehicleId: selectedVehicleId,
-                busNumber: data.busNumber,
-                busClass: data.busClass,
+                agencyId:        resolvedAgencyId,
+                origin:          data.origin,
+                destination:     data.destination,
+                departureAt:     Timestamp.fromDate(departureAt),
+                price:           Number(data.price),
+                totalSeats:      Number(data.totalSeats),
+                occupancy:       0,
+                status:          'scheduled',
+                vehicleId:       selectedVehicleId,
+                busNumber:       data.busNumber,
+                busClass:        data.busClass,
                 vehicleDetails: {
                     model: selectedVehicle?.vehicleDetails.model,
-                    plate: data.busNumber
+                    plate: data.busNumber,
                 },
-                createdAt: serverTimestamp(),
+                // Station snapshot — denormalized for performance
+                stationId:       selectedStation?.id       || '',
+                stationName:     selectedStation?.name     || '',
+                stationLocation: selectedStation?.location || '',
+                createdAt:       serverTimestamp(),
             };
 
             const docRef = await addDocumentNonBlocking(tripCol, tripData);
@@ -310,6 +337,50 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         <div className="pt-4 flex items-center gap-3 text-amber-500 animate-in fade-in duration-500">
                                             <Globe size={14} className="animate-pulse" />
                                             <p className="text-[9px] font-black uppercase tracking-widest">Configure operating cities in your profile first.</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+
+                            {/* Station Selection */}
+                            <section className="space-y-4">
+                                <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Departure Station</h2>
+                                <div className="bg-card rounded-[2rem] p-6 shadow-sm border border-border/50 space-y-4">
+                                    {stations.length > 0 ? (
+                                        <div className="grid grid-cols-1 gap-3">
+                                            {stations.map(station => (
+                                                <button
+                                                    type="button"
+                                                    key={station.id}
+                                                    onClick={() => setSelectedStationId(station.id)}
+                                                    className={cn(
+                                                        "flex items-center gap-4 p-4 rounded-2xl border-2 transition-all text-left",
+                                                        selectedStationId === station.id
+                                                            ? "bg-primary/5 border-primary shadow-sm"
+                                                            : "bg-secondary/20 border-border/50 hover:border-primary/30"
+                                                    )}
+                                                >
+                                                    <div className={cn("size-10 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+                                                        selectedStationId === station.id ? "bg-primary text-white" : "bg-secondary text-muted-foreground"
+                                                    )}>
+                                                        <Building2 size={18} />
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="font-black text-sm uppercase tracking-tighter truncate">{station.name}</p>
+                                                        {station.location && (
+                                                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5 opacity-70 truncate">
+                                                                <MapPin size={8} className="inline mr-1" />{station.location}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    {selectedStationId === station.id && <CheckCircle2 size={18} className="text-primary shrink-0" />}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="py-10 flex flex-col items-center gap-3 opacity-40 border-2 border-dashed border-border/50 rounded-2xl">
+                                            <Building2 size={28} className="text-muted-foreground" />
+                                            <p className="text-[9px] font-black uppercase tracking-widest text-center">No stations configured yet.<br/>Trip will not be station-locked.</p>
                                         </div>
                                     )}
                                 </div>

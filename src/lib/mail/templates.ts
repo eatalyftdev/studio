@@ -7,6 +7,15 @@
 const ACCENT = "#f20d0d";
 const DARK = "#1c2434";
 
+function safeHref(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return parsed.toString().replace(/&/g, '&amp;');
+  } catch {
+    return url.replace(/&/g, '&amp;');
+  }
+}
+
 const baseLayout = (content: string, previewText = '') => `
 <!DOCTYPE html>
 <html lang="en">
@@ -89,7 +98,8 @@ export const templates = {
     <h2>Reset Your Master Key</h2>
     <p>A request was received to re-initialize the security manifest for your account. Click the button below to establish a new access key.</p>
     <div class="highlight-box"><p>⚠️ This link expires in 1 hour. If you did not request this, your account remains secure.</p></div>
-    <a href="${resetUrl}" class="btn">Reset Access Key →</a>
+    <a href="${safeHref(resetUrl)}" class="btn">Reset Access Key →</a>
+    <p style="margin-top:16px;font-size:12px;color:#94a3b8;word-break:break-all;">If the button doesn&apos;t work, copy and paste this link into your browser:<br/><span style="color:${ACCENT};">${safeHref(resetUrl)}</span></p>
   `, 'Reset your EataLyft password.'),
 
   invoice: (data: { type: string, id: string, amount: number, tax?: number, fees?: number, date: string, route?: string }) => baseLayout(`
@@ -252,6 +262,32 @@ export const templates = {
     <a href="https://eatalyft.cm/driver/dashboard" class="btn">Access Driver Dashboard →</a>
   `),
 
+  tripCompleted: (data: { name: string; origin: string; destination: string; tripId: string; stationName: string }) => baseLayout(`
+    <div class="badge">Journey Complete</div>
+    <h2>Your Trip Has Arrived, ${data.name}! ✅</h2>
+    <p>Your bus journey from <strong>${data.origin}</strong> to <strong>${data.destination}</strong> has been marked as completed by the station.</p>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Route</td><td class="value">${data.origin} → ${data.destination}</td></tr>
+      <tr class="ledger-row"><td class="label">Station</td><td class="value">${data.stationName}</td></tr>
+      <tr class="ledger-row"><td class="label">Trip Reference</td><td class="value">${data.tripId.substring(0,8).toUpperCase()}</td></tr>
+    </table>
+    <p style="margin-top:16px;">Thank you for travelling with EataLyft Bus. We hope you had a comfortable journey.</p>
+    <a href="https://eatalyft.cm/travel" class="btn">Book Your Next Trip →</a>
+  `, 'Your trip has been completed.'),
+
+  tripCancelled: (data: { name: string; origin: string; destination: string; tripId: string; stationName: string }) => baseLayout(`
+    <div class="badge" style="background:rgba(239,68,68,0.15);color:#ef4444;border-color:rgba(239,68,68,0.3);">Trip Cancelled</div>
+    <h2>Your Trip Was Cancelled, ${data.name} ❌</h2>
+    <p>Unfortunately your bus trip from <strong>${data.origin}</strong> to <strong>${data.destination}</strong> has been cancelled by the station.</p>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Route</td><td class="value">${data.origin} → ${data.destination}</td></tr>
+      <tr class="ledger-row"><td class="label">Station</td><td class="value">${data.stationName}</td></tr>
+      <tr class="ledger-row"><td class="label">Trip Reference</td><td class="value">${data.tripId.substring(0,8).toUpperCase()}</td></tr>
+    </table>
+    <div class="highlight-box"><p>If you made a payment, a refund will be processed within 24–48 hours. Contact support if you have any questions.</p></div>
+    <a href="https://eatalyft.cm/travel" class="btn">Find an Alternative Trip →</a>
+  `, 'Your trip has been cancelled.'),
+
   vendorWelcome: (name: string) => baseLayout(`
     <div class="badge-dark">Vendor Hub</div>
     <h2>Your Restaurant is Now Live, ${name}! 🍽️</h2>
@@ -263,4 +299,180 @@ export const templates = {
     </ul>
     <a href="https://eatalyft.cm/vendor/dashboard" class="btn">Access Vendor Dashboard →</a>
   `),
+
+  // ─── SERVICE-SPECIFIC TRANSACTIONAL ──────────────────────────────────────
+
+  /** 🚗 LyftGo — Ride confirmation */
+  rideBooked: (data: {
+    userName: string;
+    bookingId: string;
+    pickupLocation: string;
+    dropoffLocation: string;
+    dateTime: string;
+    driverName?: string;
+    vehicleDetails?: string;
+    eta?: string;
+    totalAmount: number;
+    paymentMethod: string;
+    trackingUrl?: string;
+  }) => baseLayout(`
+    <div class="badge">🚗 LyftGo · Ride Confirmed</div>
+    <h2>Your ride is booked, ${data.userName}!</h2>
+    <p>Your driver is on the way. Here are your trip details:</p>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Booking ID</td><td class="value">${data.bookingId.substring(0,10).toUpperCase()}</td></tr>
+      <tr class="ledger-row"><td class="label">Pickup</td><td class="value">${data.pickupLocation}</td></tr>
+      <tr class="ledger-row"><td class="label">Drop-off</td><td class="value">${data.dropoffLocation}</td></tr>
+      <tr class="ledger-row"><td class="label">When</td><td class="value">${data.dateTime}</td></tr>
+      ${data.driverName ? `<tr class="ledger-row"><td class="label">Driver</td><td class="value">${data.driverName}</td></tr>` : ''}
+      ${data.vehicleDetails ? `<tr class="ledger-row"><td class="label">Vehicle</td><td class="value">${data.vehicleDetails}</td></tr>` : ''}
+      ${data.eta ? `<tr class="ledger-row"><td class="label">ETA</td><td class="value" style="color:${ACCENT};">${data.eta}</td></tr>` : ''}
+      <tr class="ledger-row"><td class="label">Payment</td><td class="value">${data.paymentMethod}</td></tr>
+      <tr style="background:#f8fafc;"><td style="padding:20px 24px; font-weight:900; color:${DARK};">FARE</td><td style="padding:20px 24px; text-align:right; font-weight:900; color:${ACCENT}; font-size:20px;">₣${data.totalAmount.toLocaleString()}</td></tr>
+    </table>
+    <a href="${safeHref(data.trackingUrl || `https://eatalyft.cm/ride/${data.bookingId}`)}" class="btn">Track Ride →</a>
+    <a href="https://eatalyft.cm/support" class="btn-outline">Contact Support</a>
+  `, `Ride confirmed — ${data.pickupLocation} → ${data.dropoffLocation}`),
+
+  /** 🍔 Eatz — Food order receipt */
+  foodOrdered: (data: {
+    userName: string;
+    bookingId: string;
+    restaurantName: string;
+    orderItems: Array<{ name: string; qty: number; price: number }> | string;
+    deliveryAddress: string;
+    estimatedDeliveryTime: string;
+    totalAmount: number;
+    paymentMethod: string;
+    trackingUrl?: string;
+  }) => {
+    const itemsHtml = Array.isArray(data.orderItems)
+      ? data.orderItems.map(i =>
+          `<li><span style="font-weight:700;">${i.qty}× ${i.name}</span><span style="float:right; color:${DARK};">₣${i.price.toLocaleString()}</span></li>`
+        ).join('')
+      : `<li>${data.orderItems}</li>`;
+    return baseLayout(`
+      <div class="badge">🍔 Eatz · Order Received</div>
+      <h2>Your order is on the way, ${data.userName}!</h2>
+      <p><strong>${data.restaurantName}</strong> is preparing your meal. We'll notify you when a delivery agent picks it up.</p>
+      <table class="ledger-table">
+        <tr class="ledger-row"><td class="label">Order ID</td><td class="value">${data.bookingId.substring(0,10).toUpperCase()}</td></tr>
+        <tr class="ledger-row"><td class="label">Restaurant</td><td class="value">${data.restaurantName}</td></tr>
+        <tr class="ledger-row"><td class="label">Deliver To</td><td class="value">${data.deliveryAddress}</td></tr>
+        <tr class="ledger-row"><td class="label">Estimated Arrival</td><td class="value" style="color:${ACCENT};">${data.estimatedDeliveryTime}</td></tr>
+        <tr class="ledger-row"><td class="label">Payment</td><td class="value">${data.paymentMethod}</td></tr>
+      </table>
+      <h3 style="margin:24px 0 12px; font-size:14px; color:${DARK}; text-transform:uppercase; letter-spacing:0.1em;">Your Items</h3>
+      <ul style="background:#f8fafc; border-radius:16px; padding:16px 20px;">${itemsHtml}</ul>
+      <table class="ledger-table">
+        <tr style="background:#f8fafc;"><td style="padding:20px 24px; font-weight:900; color:${DARK};">TOTAL</td><td style="padding:20px 24px; text-align:right; font-weight:900; color:${ACCENT}; font-size:20px;">₣${data.totalAmount.toLocaleString()}</td></tr>
+      </table>
+      <a href="${safeHref(data.trackingUrl || `https://eatalyft.cm/orders/${data.bookingId}`)}" class="btn">View Order →</a>
+    `, `Order from ${data.restaurantName} — ETA ${data.estimatedDeliveryTime}`);
+  },
+
+  /** 📦 Parcel shipment confirmation */
+  parcelCreated: (data: {
+    userName: string;
+    bookingId: string;
+    referenceCode: string;
+    senderName: string;
+    senderPhone: string;
+    receiverName: string;
+    receiverPhone: string;
+    pickupLocation: string;
+    dropoffLocation: string;
+    parcelDescription: string;
+    totalAmount: number;
+    paymentMethod: string;
+    trackingUrl?: string;
+  }) => baseLayout(`
+    <div class="badge">📦 Parcel · Shipment Created</div>
+    <h2>Shipment confirmed, ${data.userName}!</h2>
+    <p>Your parcel has been booked and assigned a tracking reference. Here's everything you need:</p>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Tracking ID</td><td class="value" style="color:${ACCENT};">${data.referenceCode}</td></tr>
+      <tr class="ledger-row"><td class="label">Booking</td><td class="value">${data.bookingId.substring(0,10).toUpperCase()}</td></tr>
+      <tr class="ledger-row"><td class="label">From</td><td class="value">${data.senderName} · ${data.senderPhone}</td></tr>
+      <tr class="ledger-row"><td class="label">To</td><td class="value">${data.receiverName} · ${data.receiverPhone}</td></tr>
+      <tr class="ledger-row"><td class="label">Pickup</td><td class="value">${data.pickupLocation}</td></tr>
+      <tr class="ledger-row"><td class="label">Drop-off</td><td class="value">${data.dropoffLocation}</td></tr>
+      <tr class="ledger-row"><td class="label">Description</td><td class="value">${data.parcelDescription}</td></tr>
+      <tr class="ledger-row"><td class="label">Payment</td><td class="value">${data.paymentMethod}</td></tr>
+      <tr style="background:#f8fafc;"><td style="padding:20px 24px; font-weight:900; color:${DARK};">TOTAL</td><td style="padding:20px 24px; text-align:right; font-weight:900; color:${ACCENT}; font-size:20px;">₣${data.totalAmount.toLocaleString()}</td></tr>
+    </table>
+    <div class="highlight-box"><p>📲 Share the tracking ID <strong>${data.referenceCode}</strong> with your receiver so they can follow the delivery.</p></div>
+    <a href="${safeHref(data.trackingUrl || `https://eatalyft.cm/track/${data.bookingId}`)}" class="btn">Track Parcel →</a>
+  `, `Parcel shipment ${data.referenceCode} created`),
+
+  /** 🚌 Bus e-ticket with embedded QR code */
+  busTicketBooked: (data: {
+    userName: string;
+    bookingId: string;
+    referenceCode: string;
+    busCompany: string;
+    pickupLocation: string;
+    dropoffLocation: string;
+    departureDateTime: string;
+    seatNumber: string | string[];
+    totalAmount: number;
+    paymentMethod: string;
+    qrCodeDataUrl: string;
+    downloadUrl?: string;
+  }) => {
+    const seats = Array.isArray(data.seatNumber) ? data.seatNumber.join(', ') : data.seatNumber;
+    return baseLayout(`
+      <div class="badge">🚌 EataLyft Bus · E-Ticket</div>
+      <h2>Bon Voyage, ${data.userName}! 🎫</h2>
+      <p>Your ticket is confirmed. Show the QR code below at boarding — it works offline.</p>
+
+      <div style="text-align:center; background:#fff; border:2px dashed ${ACCENT}; border-radius:20px; padding:24px; margin:24px 0;">
+        <img src="${data.qrCodeDataUrl}" alt="Boarding QR Code" width="200" height="200" style="display:block; margin:0 auto; image-rendering:pixelated;"/>
+        <p style="margin:14px 0 0; font-size:11px; color:${DARK}; font-weight:900; letter-spacing:0.2em; text-transform:uppercase;">${data.referenceCode}</p>
+        <p style="margin:4px 0 0; font-size:10px; color:#94a3b8;">Scan at boarding</p>
+      </div>
+
+      <table class="ledger-table">
+        <tr class="ledger-row"><td class="label">Passenger</td><td class="value">${data.userName}</td></tr>
+        <tr class="ledger-row"><td class="label">Bus Company</td><td class="value">${data.busCompany}</td></tr>
+        <tr class="ledger-row"><td class="label">From</td><td class="value">${data.pickupLocation}</td></tr>
+        <tr class="ledger-row"><td class="label">To</td><td class="value">${data.dropoffLocation}</td></tr>
+        <tr class="ledger-row"><td class="label">Departure</td><td class="value" style="color:${ACCENT};">${data.departureDateTime}</td></tr>
+        <tr class="ledger-row"><td class="label">Seat${Array.isArray(data.seatNumber) && data.seatNumber.length > 1 ? 's' : ''}</td><td class="value" style="font-size:16px; color:${ACCENT};">${seats}</td></tr>
+        <tr class="ledger-row"><td class="label">Booking Ref</td><td class="value">${data.bookingId.substring(0,10).toUpperCase()}</td></tr>
+        <tr class="ledger-row"><td class="label">Payment</td><td class="value">${data.paymentMethod}</td></tr>
+        <tr style="background:#f8fafc;"><td style="padding:20px 24px; font-weight:900; color:${DARK};">TOTAL PAID</td><td style="padding:20px 24px; text-align:right; font-weight:900; color:${ACCENT}; font-size:20px;">₣${data.totalAmount.toLocaleString()}</td></tr>
+      </table>
+
+      <div class="highlight-box"><p>⏰ Please arrive at the station <strong>30 minutes</strong> before departure. Carry a valid ID.</p></div>
+
+      <a href="${safeHref(data.downloadUrl || `https://eatalyft.cm/history/bus/${data.bookingId}`)}" class="btn">Download Ticket →</a>
+      <a href="https://eatalyft.cm/travel" class="btn-outline">Book Return Trip</a>
+    `, `Bus ticket ${data.referenceCode} — ${data.pickupLocation} → ${data.dropoffLocation}`);
+  },
+
+  /** 💰 EataPay wallet top-up confirmation */
+  walletFunded: (data: {
+    userName: string;
+    transactionId: string;
+    amount: number;
+    previousBalance: number;
+    newBalance: number;
+    paymentMethod: string;
+    dateTime: string;
+  }) => baseLayout(`
+    <div class="badge-dark">💰 EataPay · Wallet Funded</div>
+    <h2>Top-up successful, ${data.userName}!</h2>
+    <p>Your wallet has been credited. Here's a summary of the transaction:</p>
+    <table class="ledger-table">
+      <tr class="ledger-row"><td class="label">Transaction ID</td><td class="value">${data.transactionId.substring(0,12).toUpperCase()}</td></tr>
+      <tr class="ledger-row"><td class="label">Date</td><td class="value">${data.dateTime}</td></tr>
+      <tr class="ledger-row"><td class="label">Method</td><td class="value">${data.paymentMethod}</td></tr>
+      <tr class="ledger-row"><td class="label">Previous Balance</td><td class="value">₣${data.previousBalance.toLocaleString()}</td></tr>
+      <tr class="ledger-row"><td class="label">Amount Funded</td><td class="value" style="color:${ACCENT};">+ ₣${data.amount.toLocaleString()}</td></tr>
+      <tr style="background:#f8fafc;"><td style="padding:20px 24px; font-weight:900; color:${DARK};">NEW BALANCE</td><td style="padding:20px 24px; text-align:right; font-weight:900; color:${ACCENT}; font-size:22px;">₣${data.newBalance.toLocaleString()}</td></tr>
+    </table>
+    <div class="highlight-box"><p>🔒 If you didn't authorise this top-up, contact support immediately.</p></div>
+    <a href="https://eatalyft.cm/wallet" class="btn">View Wallet →</a>
+  `, `Wallet funded — ₣${data.amount.toLocaleString()} via ${data.paymentMethod}`),
 };

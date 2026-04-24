@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { generatePublicIdClient } from '@/lib/public-id-client';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -96,12 +97,19 @@ export default function AgentSignupPage() {
       const lastName = lastNameParts.join(' ');
       await updateProfile(user, { displayName: data.fullName, photoURL: syncedAvatarUrl });
 
+      const [userPub, walletPub, agentPub] = await Promise.all([
+          generatePublicIdClient(firestore, 'user'),
+          generatePublicIdClient(firestore, 'wallet'),
+          generatePublicIdClient(firestore, 'agent'),
+      ]);
+
       const batch = writeBatch(firestore);
       
       // 1. Central User Identity
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
           uid: user.uid,
+          publicId: userPub,
           role: "agent",
           active: true,
           firstName,
@@ -116,6 +124,7 @@ export default function AgentSignupPage() {
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
+          publicId: walletPub,
           role: "agent",
           balance: 0,
           points: 0,
@@ -129,6 +138,7 @@ export default function AgentSignupPage() {
       const agentRef = doc(firestore, 'agents', user.uid);
       batch.set(agentRef, {
         id: user.uid,
+        publicId: agentPub,
         firstName,
         lastName,
         email: data.email,

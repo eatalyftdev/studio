@@ -10,7 +10,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, serverTimestamp, updateDoc, collection, query, where, limit, orderBy, arrayUnion, arrayRemove } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -57,6 +57,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import NannyNav from '@/components/nanny/nanny-nav';
 import Image from 'next/image';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
@@ -238,12 +239,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         }
     };
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
     if (isUserLoading || isProLoading || isReviewsLoading) return <LoadingSpinner />;
     if (!pro) return <div className="p-20 text-center font-black uppercase opacity-20 text-foreground">Node Missing</div>;
@@ -494,6 +490,10 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                     </div>
                 </div>
             )}
+
+            <div className="px-4 max-w-2xl mx-auto pb-24">
+              <PWAInstallCard />
+            </div>
 
             <NannyNav />
         </div>

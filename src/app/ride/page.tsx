@@ -1,485 +1,336 @@
 'use client';
 
 /**
- * @fileOverview Refined Horizon Mobility Terminal.
- * Optimized for maximum map visibility and streamlined interaction.
- * Redesigned with a compact, premium aesthetic and multi-theme visibility.
+ * @fileOverview Ride Onboarding / Service Selection.
+ * Customers choose between Cars (active) and Bikes (coming soon) before
+ * entering the actual booking flow at /ride/book.
  */
 
-import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import Image from 'next/image';
+import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import LoadingSpinner from '@/components/loading-spinner';
-import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField } from '@/components/ui/form';
-import {
-  ArrowLeft,
-  Wallet,
-  CircleDollarSign,
-  LocateFixed,
-  MapPin,
-  Tag,
-  X,
-  Car,
-  Gem,
-  Navigation,
-  SmartphoneNfc,
-  Calendar as CalendarIcon,
-  Ticket
-} from 'lucide-react';
+import { GoogleMap, useLoadScript, MarkerF, Autocomplete } from '@react-google-maps/api';
+import { ArrowRight, Bike, Car, ChevronRight, Grid3X3, MapPin, Navigation, Search } from 'lucide-react';
+import { useGeolocation } from '@/hooks/use-geolocation';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
-import { Input } from '@/components/ui/input';
-import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
-import { useBooking } from '@/hooks/use-booking';
-import { useGeolocation } from '@/hooks/use-geolocation';
-import { validatePromoAction } from '@/ai/flows/promo-flow';
-import { useUserNotifications } from '@/hooks/use-user-notifications';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import Head from 'next/head';
-
-const formSchema = z.object({
-  pickupLocation: z.string().min(1, 'Pickup node required.'),
-  dropoffLocation: z.string().min(1, 'Destination node required.'),
-  paymentMethod: z.enum(['wallet', 'cash', 'momo']),
-  serviceClass: z.string(),
-});
-
-type RideFormValue = z.infer<typeof formSchema>;
-
-const paymentMethods = [
-    { id: 'wallet', name: 'EataPay', icon: Wallet },
-    { id: 'momo', name: 'MoMo', icon: SmartphoneNfc },
-    { id: 'cash', name: 'Cash', icon: CircleDollarSign },
-];
-
-const darkMapStyle = [
-    { elementType: 'geometry', stylers: [{ color: '#120505' }] },
-    { elementType: 'labels.text.stroke', stylers: [{ color: '#120505' }] },
-    { elementType: 'labels.text.fill', stylers: [{ color: '#d1c1c0' }] },
-    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#341818' }] },
-    { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#2a1212' }] },
-    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a0303' }] },
-];
-
-const mapOptions = {
-  disableDefaultUI: true,
-  zoomControl: false,
-  styles: darkMapStyle,
-};
+import LoadingSpinner from '@/components/loading-spinner';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 
 const libraries: ('places')[] = ['places'];
 
-function RidePageContent() {
-  const { user } = useUser();
-  const firestore = useFirestore();
+const lightMapStyle = [
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#f6f6f4' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#dbe9f1' }] },
+];
+
+const darkMapStyle = [
+  { elementType: 'geometry', stylers: [{ color: '#120505' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#120505' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#d1c1c0' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#341818' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a0303' }] },
+];
+
+function RideOnboardingContent() {
+  const { user, isUserLoading } = useUser();
   const router = useRouter();
-  const { toast } = useToast();
+  const firestore = useFirestore();
   const { location } = useGeolocation();
-  
-  const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
-  const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
-  
-  const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
-  const [distance, setDistance] = useState<string>('');
-  const [duration, setDuration] = useState<string>('');
-  
-  const [promoCode, setPromoCode] = useState<string>('');
-  const [appliedPromo, setAppliedPromo] = useState<any>(null);
-  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const { toast } = useToast();
+  const [cityName, setCityName] = useState<string>('Locating...');
+  const [searchValue, setSearchValue] = useState('');
+  const [isDark, setIsDark] = useState(false);
+  const [destinationAutocomplete, setDestinationAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
 
-  const [pickupPosition, setPickupPosition] = useState<{latitude: number, longitude: number} | null>(null);
-  const [dropoffPosition, setDropoffPosition] = useState<{latitude: number, longitude: number} | null>(null);
-
-  const mapRef = useRef<google.maps.Map | null>(null);
-
-  const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
-  const configRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/rides', 'config') : null, [firestore]);
-
-  const { data: walletData } = useDoc<{balance: number}>(walletRef);
-  const { data: rideConfig } = useDoc<{tiers: RideTierConfig[]}>(configRef);
-  const { requestRide, isBooking } = useBooking();
-
-  const form = useForm<RideFormValue>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      pickupLocation: 'Locating...',
-      dropoffLocation: '',
-      paymentMethod: 'wallet',
-      serviceClass: 'lyftgo'
-    },
-  });
+  const userRef = useMemoFirebase(
+    () => (firestore && user ? doc(firestore, 'users', user.uid) : null),
+    [firestore, user]
+  );
+  const { data: profile } = useDoc<{ firstName?: string; lastName?: string; photoURL?: string }>(userRef);
 
   useEffect(() => {
-    if (location && window.google && form.getValues('pickupLocation') === 'Locating...') {
-      const latlng = { latitude: location.latitude, longitude: location.longitude };
-      setPickupPosition(latlng);
-      const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location: { lat: latlng.latitude, lng: latlng.longitude } }, (results, status) => {
-        if (status === 'OK' && results && results[0]) {
-          form.setValue('pickupLocation', results[0].formatted_address);
-        } else {
-            form.setValue('pickupLocation', 'Current Position');
-        }
-      });
-    }
-  }, [location, form]);
+    setIsDark((localStorage.getItem('theme') || 'light') === 'dark');
+    if (!isUserLoading && !user) router.push('/login');
+  }, [isUserLoading, user, router]);
 
-  const calculateRoute = React.useCallback(() => {
-    if (!window.google || !pickupPosition || !dropoffPosition) {
-      setDirectionsResponse(null);
-      return;
-    }
-  
-    const directionsService = new google.maps.DirectionsService();
-    directionsService.route(
-      {
-        origin: { lat: pickupPosition.latitude, lng: pickupPosition.longitude },
-        destination: { lat: dropoffPosition.latitude, lng: dropoffPosition.longitude },
-        travelMode: google.maps.TravelMode.DRIVING,
-      },
-      (result, status) => {
-        if (status === google.maps.DirectionsStatus.OK && result) {
-          setDirectionsResponse(result);
-          const leg = result.routes[0].legs[0];
-          setDistance(leg.distance?.text ?? '');
-          setDuration(leg.duration?.text ?? '');
-          
-          if (mapRef.current) {
-              const bounds = new google.maps.LatLngBounds();
-              bounds.extend({ lat: pickupPosition.latitude, lng: pickupPosition.longitude });
-              bounds.extend({ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude });
-              mapRef.current.fitBounds(bounds, 80);
-          }
+  useEffect(() => {
+    if (!location || !window.google) return;
+    const geocoder = new window.google.maps.Geocoder();
+    geocoder.geocode(
+      { location: { lat: location.latitude, lng: location.longitude } },
+      (results, status) => {
+        if (status === 'OK' && results && results[0]) {
+          const city = results[0].address_components.find((c: any) =>
+            c.types.includes('locality') || c.types.includes('sublocality')
+          );
+          setCityName(city?.long_name || results[0].formatted_address.split(',')[0]);
+        } else {
+          setCityName('Cameroon Hub');
         }
       }
     );
-  }, [pickupPosition, dropoffPosition]);
-  
-  useEffect(() => {
-    calculateRoute();
-  }, [pickupPosition, dropoffPosition, calculateRoute]);
-  
-  const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
-  const selectedClassId = form.watch('serviceClass');
-  const selectedTier = rideConfig?.tiers.find(t => t.id === selectedClassId) || (rideConfig?.tiers?.[0]);
+  }, [location]);
 
-  const baseFare = useMemo(() => {
-    if (!selectedTier || distanceInKm === 0) return 0;
-    return calculateRideFare({
-        distanceMeters: distanceInKm * 1000,
-        durationMinutes: duration ? parseInt(duration) : 0,
-        config: selectedTier,
-    });
-  }, [distanceInKm, duration, selectedTier]);
+  if (isUserLoading) return <LoadingSpinner />;
+  if (!user) return null;
 
-  const discount = appliedPromo ? appliedPromo.discountAmount : 0;
-  const finalFare = Math.max(0, baseFare - discount);
+  const firstName = profile?.firstName || user.displayName?.split(' ')[0] || 'there';
+  const photoURL = profile?.photoURL || user.photoURL || '';
 
-  const onSubmit = async (data: RideFormValue) => {
-    if (isBooking) return;
-    if (!pickupPosition || !dropoffPosition) {
-      toast({ variant: 'destructive', title: 'Route required' });
-      return;
-    }
+  const initials = (() => {
+    const name = profile?.firstName ? `${profile.firstName} ${profile.lastName || ''}` : user.displayName || 'U';
+    const parts = name.split(' ');
+    return `${parts[0]?.[0] || ''}${parts.length > 1 ? parts[parts.length - 1][0] : ''}`.toUpperCase() || 'U';
+  })();
 
-    if (data.paymentMethod === 'wallet' && (walletData?.balance ?? 0) < finalFare) {
-        toast({ variant: 'destructive', title: 'Insufficient balance' });
-        return;
-    }
+  const center = location
+    ? { lat: location.latitude, lng: location.longitude }
+    : { lat: 4.04, lng: 9.7 };
 
-    if (data.paymentMethod === 'momo') {
-        router.push(`/checkout?type=Ride&fare=${finalFare}&pickup=${encodeURIComponent(data.pickupLocation)}&dropoff=${encodeURIComponent(data.dropoffLocation)}&lat1=${pickupPosition.latitude}&lng1=${pickupPosition.longitude}&lat2=${dropoffPosition.latitude}&lng2=${dropoffPosition.longitude}&class=${data.serviceClass}`);
-        return;
-    }
-  
-    await requestRide({
-        pickupCoords: pickupPosition,
-        dropoffCoords: dropoffPosition,
-        pickupAddress: data.pickupLocation,
-        dropoffAddress: data.dropoffLocation,
-        fare: finalFare,
-        distanceKm: distanceInKm,
-        etaMinutes: duration ? parseInt(duration) : 0,
-        paymentMethod: data.paymentMethod as 'wallet' | 'cash',
-        serviceClass: selectedClassId,
-        ...(appliedPromo && { 
-            promoId: appliedPromo.promo.id,
-            promoCode: appliedPromo.promo.code,
-            discount: appliedPromo.discountAmount
-        }),
+  const handleCars = () => router.push('/ride/book');
+
+  const handleBikes = () => {
+    toast({
+      title: 'Service Coming Soon',
+      description: 'Bike rides are being added to the EataLyft grid. Stay tuned.',
     });
   };
-  
-  const handleApplyPromo = async () => {
-    if (!promoCode || !user) return;
-    if (baseFare <= 0) {
-        toast({ variant: 'destructive', title: "Route nodes missing" });
-        return;
-    }
-    setIsValidatingPromo(true);
-    try {
-        const result = await validatePromoAction({
-            code: promoCode,
-            userId: user.uid,
-            serviceType: 'Rides',
-            orderAmount: baseFare
-        });
-        if (result.isValid) {
-            setAppliedPromo(result);
-            toast({ title: "Promo synchronized", variant: "success" });
-        } else {
-            toast({ variant: 'destructive', title: (result as { error?: string }).error });
-        }
-    } catch (error) {
-        toast({ variant: 'destructive', title: "Network latency" });
-    } finally {
-        setIsValidatingPromo(false);
-    }
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchValue.trim();
+    if (q) router.push(`/ride/book?dropoff=${encodeURIComponent(q)}`);
+    else router.push('/ride/book');
   };
 
-  const handlePickupPlaceChanged = () => {
-    if (pickupAutocomplete) {
-        const place = pickupAutocomplete.getPlace();
-        if (place.formatted_address) form.setValue('pickupLocation', place.formatted_address);
-        if (place.geometry?.location) {
-            setPickupPosition({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
-        }
+  const handleDestinationSelected = () => {
+    if (!destinationAutocomplete) return;
+    const place = destinationAutocomplete.getPlace();
+    const address = place.formatted_address || place.name || searchValue.trim();
+    if (!address) return;
+    const params = new URLSearchParams({ dropoff: address });
+    if (place.geometry?.location) {
+      params.set('dlat', String(place.geometry.location.lat()));
+      params.set('dlng', String(place.geometry.location.lng()));
     }
-  };
-  
-  const handleDropoffPlaceChanged = () => {
-      if (dropoffAutocomplete) {
-          const place = dropoffAutocomplete.getPlace();
-          if (place.formatted_address) form.setValue('dropoffLocation', place.formatted_address);
-          if (place.geometry?.location) {
-              setDropoffPosition({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
-          }
-      }
+    router.push(`/ride/book?${params.toString()}`);
   };
 
   return (
-    <div className="bg-background text-on-surface font-body overflow-hidden h-screen w-full relative">
-        <Head>
-            <title>EATALYFT | Horizon Terminal</title>
-            <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
-        </Head>
+    <div className="relative h-dvh w-full overflow-hidden bg-background text-foreground">
+      {/* Map Background */}
+      <div className="absolute inset-0 z-0">
+        <GoogleMap
+          mapContainerStyle={{ width: '100%', height: '100%' }}
+          center={center}
+          zoom={15}
+          options={{
+            disableDefaultUI: true,
+            zoomControl: false,
+            styles: isDark ? darkMapStyle : lightMapStyle,
+            gestureHandling: 'none',
+            clickableIcons: false,
+          }}
+        >
+          {location && (
+            <MarkerF
+              position={{ lat: location.latitude, lng: location.longitude }}
+              icon={{ url: '/user-location-marker.svg', scaledSize: new window.google.maps.Size(36, 36) }}
+            />
+          )}
+        </GoogleMap>
+        {/* Soft fades */}
+        <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-background/70 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background via-background/80 to-transparent pointer-events-none" />
+      </div>
 
-        {/* Top Floating Navigator */}
-        <nav className="fixed top-4 left-4 right-4 z-50 flex items-center justify-between pointer-events-none">
-            <div className="flex items-center gap-2 pointer-events-auto bg-background/80 dark:bg-surface/80 backdrop-blur-md rounded-2xl p-1.5 border border-white/5 shadow-xl">
-                <button onClick={() => router.back()} className="w-10 h-10 flex items-center justify-center text-on-surface hover:text-primary transition-colors active:scale-95">
-                    <ArrowLeft size={20} />
-                </button>
-                <span className="font-headline font-black tracking-tighter text-base text-black dark:text-white px-2">EATALYFT</span>
+      {/* Apple-Safe Sticky Header */}
+      <header className="sticky top-0 z-30 w-full pt-safe">
+        <div className="flex items-center justify-between px-5 pt-4 pb-3">
+          <Link href="/profile" className="active:scale-95 transition-transform">
+            <div className="size-12 rounded-full p-0.5 bg-background shadow-lg ring-2 ring-primary/20 overflow-hidden">
+              <Avatar className="size-full">
+                <AvatarImage src={photoURL} alt={firstName} />
+                <AvatarFallback className="font-black bg-secondary text-primary text-xs">{initials}</AvatarFallback>
+              </Avatar>
             </div>
-            <div className="flex items-center gap-2 pointer-events-auto">
-                <button onClick={() => toast({ title: "Beta Protocol", description: "Scheduling active soon." })} className="w-10 h-10 bg-background/80 dark:bg-surface/80 backdrop-blur-md rounded-2xl flex items-center justify-center text-on-surface border border-white/5 active:scale-95 shadow-xl">
-                    <CalendarIcon size={18} />
-                </button>
-                <div className="w-10 h-10 rounded-2xl overflow-hidden border-2 border-primary/20 bg-background shadow-xl">
-                    <img alt="Node profile" className="w-full h-full object-cover" src={user?.photoURL || "https://avatar.vercel.sh/user"} />
-                </div>
-            </div>
-        </nav>
+          </Link>
 
-        {/* Seamless Map Canvas */}
-        <div className="fixed inset-0 z-0">
-            <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/20 z-10 pointer-events-none"></div>
-            <GoogleMap
-                onLoad={(map) => { mapRef.current = map; }}
-                mapContainerStyle={{ width: '100%', height: '100%' }}
-                center={pickupPosition ? { lat: pickupPosition.latitude, lng: pickupPosition.longitude } : { lat: 4.04, lng: 9.7 }}
-                zoom={14}
-                options={mapOptions}
-            >
-                {directionsResponse && (
-                    <DirectionsRenderer
-                        directions={directionsResponse}
-                        options={{
-                            suppressMarkers: true,
-                            polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 5, zIndex: 50 },
-                        }}
-                    />
-                )}
-            </GoogleMap>
+          <div className="flex flex-col items-center gap-0.5 bg-background/80 backdrop-blur-xl px-4 py-2 rounded-2xl border border-border/40 shadow-md">
+            <div className="flex items-center gap-1.5">
+              <Navigation className="size-3 text-primary" />
+              <span className="text-[9px] font-black uppercase tracking-[0.25em] text-muted-foreground">Your location</span>
+            </div>
+            <span className="text-[13px] font-black uppercase tracking-tighter text-foreground truncate max-w-[180px]">
+              {cityName}
+            </span>
+          </div>
+
+          <Link href="/services" className="active:scale-95 transition-transform">
+            <div className="size-12 rounded-2xl bg-background shadow-lg flex items-center justify-center border border-border/40">
+              <Grid3X3 className="size-5 text-foreground" />
+            </div>
+          </Link>
         </div>
+      </header>
 
-        {/* Tactical Interface Shell */}
-        <main className="relative z-30 flex flex-col h-full max-w-sm mx-auto pointer-events-none p-4 justify-between">
-            {/* Input Node Card */}
-            <div className="bg-background/90 dark:bg-surface/90 backdrop-blur-xl rounded-[2rem] p-4 border border-white/5 shadow-2xl mt-16 pointer-events-auto">
-                <Form {...form}>
-                    <form className="relative flex flex-col gap-3">
-                        <div className="absolute left-6 top-8 bottom-8 w-px bg-gradient-to-b from-white/20 via-primary/40 to-primary/20"></div>
-                        
-                        <div className="flex items-center gap-3 bg-surface-container-low p-2.5 rounded-xl border border-white/5">
-                            <LocateFixed className="text-primary size-4 shrink-0" />
-                            <Autocomplete onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
-                                <FormField control={form.control} name="pickupLocation" render={({ field }) => (
-                                    <FormControl><Input className="bg-transparent border-none p-0 h-auto text-[13px] font-bold focus-visible:ring-0 w-full text-black dark:text-white" {...field} /></FormControl>
-                                )} />
-                            </Autocomplete>
-                        </div>
+      {/* Bottom Sheet */}
+      <div className="absolute inset-x-0 bottom-0 z-20 pb-safe">
+        <div className="bg-background/95 backdrop-blur-2xl rounded-t-[2.5rem] border-t border-border/40 shadow-[0_-20px_60px_rgba(0,0,0,0.15)]">
+          {/* Drag handle */}
+          <div className="flex justify-center pt-3 pb-1">
+            <div className="w-10 h-1.5 bg-muted-foreground/20 rounded-full" />
+          </div>
 
-                        <div className="flex items-center gap-3 bg-surface-container-highest/30 p-2.5 rounded-xl border border-primary/10 shadow-inner">
-                            <MapPin className="text-primary size-4 shrink-0" />
-                            <Autocomplete onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
-                                <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
-                                    <FormControl><Input className="bg-transparent border-none p-0 h-auto text-[13px] font-bold focus-visible:ring-0 w-full text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20" placeholder="Set destination node..." {...field} /></FormControl>
-                                )} />
-                            </Autocomplete>
-                            {form.watch('dropoffLocation') && (
-                                <button type="button" onClick={() => { form.setValue('dropoffLocation', ''); setDropoffPosition(null); }} className="text-on-surface/30 hover:text-primary transition-colors">
-                                    <X size={14} />
-                                </button>
-                            )}
-                        </div>
-                    </form>
-                </Form>
+          <div className="px-6 pt-3 pb-6 space-y-5">
+            {/* Greeting */}
+            <div className="space-y-1">
+              <h2 className="text-2xl font-black tracking-tighter text-foreground leading-tight">
+                Hello there, {firstName}! <span aria-hidden>👋</span>
+              </h2>
+              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-muted-foreground/70">
+                Choose your mobility node
+              </p>
             </div>
 
-            {/* Selection Engine Container */}
-            <section className="pointer-events-auto mb-4">
-                <div className="bg-background/95 dark:bg-[#0a0303]/95 backdrop-blur-2xl rounded-[2.5rem] p-5 border border-white/5 shadow-[0_0_50px_rgba(0,0,0,0.4)]">
-                    <div className="w-8 h-1 bg-white/10 rounded-full mx-auto mb-5"></div>
-                    
-                    {/* Compact Stream of Service Nodes */}
-                    <div className="flex gap-3 overflow-x-auto pb-5 no-scrollbar snap-x">
-                        {rideConfig?.tiers?.map((tier) => {
-                            const tierFare = calculateRideFare({ distanceMeters: distanceInKm * 1000, durationMinutes: parseInt(duration) || 0, config: tier });
-                            const isActive = selectedClassId === tier.id;
-                            
-                            return (
-                                <div 
-                                    key={tier.id}
-                                    onClick={() => form.setValue('serviceClass', tier.id)}
-                                    className={cn(
-                                        "min-w-[110px] aspect-[4/5] relative rounded-2xl p-3.5 transition-all duration-300 snap-center flex flex-col justify-between overflow-hidden cursor-pointer active:scale-95",
-                                        isActive 
-                                            ? "bg-surface-container-highest/50 border border-primary/40 shadow-xl opacity-100" 
-                                            : "bg-surface-container-low border border-white/5 opacity-60 hover:opacity-100"
-                                    )}
-                                >
-                                    {isActive && <div className="absolute top-0 right-0 w-12 h-12 bg-primary/10 blur-xl rounded-full"></div>}
-                                    <div className={cn(
-                                        "w-8 h-8 rounded-lg flex items-center justify-center transition-colors",
-                                        isActive ? "bg-primary text-white" : "bg-white/5 text-on-surface/70"
-                                    )}>
-                                        {tier.id === 'premium' ? <Gem size={16} /> : <Car size={16} />}
-                                    </div>
-                                    <div className="mt-auto">
-                                        <h3 className="font-black text-[11px] uppercase tracking-tighter text-black dark:text-white">{tier.name}</h3>
-                                        <span className={cn("text-sm font-black mt-0.5 block", isActive ? "text-primary" : "text-black/70 dark:text-white/70")}>
-                                            ₣{tierFare.toLocaleString()}
-                                        </span>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                    {/* Integrated Promo Logic */}
-                    <div className="flex items-center gap-2 mb-4 bg-surface-container-low p-2 rounded-2xl border border-white/5 group focus-within:border-primary/30 transition-all">
-                        <Ticket className={cn("size-4 shrink-0 transition-colors", appliedPromo ? "text-primary" : "text-on-surface/30")} />
-                        <Input 
-                            className="bg-transparent border-none p-0 h-6 text-[10px] font-black uppercase tracking-widest focus-visible:ring-0 text-black dark:text-white placeholder:text-black/20 dark:placeholder:text-white/10" 
-                            placeholder={appliedPromo ? `NODE SYNCED: -₣${appliedPromo.discountAmount}` : "INPUT VOUCHER CODE"} 
-                            value={promoCode} 
-                            onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                        />
-                        {promoCode && !appliedPromo && (
-                           <button onClick={handleApplyPromo} disabled={isValidatingPromo} className="text-[10px] font-bold text-primary px-3 py-1 rounded-lg bg-primary/10 active:scale-90 transition-all">
-                               APPLY
-                           </button>
-                        )}
-                        {appliedPromo && (
-                            <button onClick={() => { setAppliedPromo(null); setPromoCode(''); }} className="text-on-surface/30">
-                                <X size={12} />
-                            </button>
-                        )}
-                    </div>
-
-                    {/* Final Deployment Vector */}
-                    <div className="flex gap-2.5">
-                        <Button 
-                            onClick={form.handleSubmit(onSubmit)} 
-                            disabled={isBooking || finalFare <= 0}
-                            className="flex-1 h-12 bg-primary text-white font-black uppercase tracking-widest text-xs rounded-2xl shadow-lg shadow-primary/20 active:scale-95 transition-all"
-                        >
-                            {isBooking ? "SYNCHRONIZING..." : `Initialize Node ${finalFare > 0 ? `(₣${finalFare.toLocaleString()})` : ''}`}
-                        </Button>
-                        <Dialog>
-                            <DialogTrigger asChild>
-                                <button className="w-12 h-12 flex items-center justify-center bg-surface-container-highest rounded-2xl border border-white/5 active:scale-90 transition-all shadow-lg">
-                                    <SmartphoneNfc size={20} className="text-black dark:text-white" />
-                                </button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-[280px] rounded-[2rem] p-6 border-white/5 shadow-2xl bg-background/95 backdrop-blur-xl">
-                                <DialogHeader><DialogTitle className="font-headline font-black uppercase tracking-tighter text-lg text-primary text-center">Settlement</DialogTitle></DialogHeader>
-                                <div className="grid gap-2 mt-5">
-                                    {paymentMethods.map(method => (
-                                        <button
-                                            key={method.id}
-                                            onClick={() => form.setValue('paymentMethod', method.id as any)}
-                                            className={cn(
-                                                "flex items-center gap-3 p-3.5 rounded-xl border transition-all active:scale-95",
-                                                form.watch('paymentMethod') === method.id ? "bg-primary/10 border-primary/30 text-primary" : "bg-surface-container/30 border-white/5 text-black dark:text-white/60"
-                                            )}
-                                        >
-                                            <method.icon className="size-4" />
-                                            <span className="text-[11px] font-black uppercase tracking-widest">{method.name}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </DialogContent>
-                        </Dialog>
-                    </div>
+            {/* Service cards */}
+            <div className="grid grid-cols-2 gap-3">
+              {/* Cars - Active */}
+              <button
+                onClick={handleCars}
+                className="group relative bg-card border border-border rounded-3xl p-4 text-left active:scale-[0.97] transition-all hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10 overflow-hidden"
+              >
+                <div className="absolute -top-6 -right-6 size-24 bg-primary/5 rounded-full blur-2xl group-hover:bg-primary/10 transition-all" />
+                <div className="relative h-20 mb-2 flex items-center justify-center">
+                  <Image
+                    src="/eatalyft-car.png"
+                    alt="Cars"
+                    width={130}
+                    height={80}
+                    className="object-contain drop-shadow-xl group-hover:scale-105 transition-transform"
+                    priority
+                  />
                 </div>
-            </section>
-        </main>
-        
-        {/* Environment Glow Aura */}
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full h-24 bg-gradient-to-t from-primary/5 to-transparent pointer-events-none z-40"></div>
+                <div className="space-y-0.5 relative">
+                  <h3 className="font-black text-base tracking-tight text-foreground">Cars</h3>
+                  <p className="text-[10px] font-bold text-muted-foreground leading-tight">
+                    Ride with favorite car
+                  </p>
+                </div>
+                <div className="absolute top-3 right-3 size-6 rounded-full bg-primary/10 flex items-center justify-center">
+                  <ChevronRight className="size-3.5 text-primary" />
+                </div>
+              </button>
+
+              {/* Bikes - Coming Soon */}
+              <button
+                onClick={handleBikes}
+                className="group relative bg-card border border-dashed border-border/60 rounded-3xl p-4 text-left active:scale-[0.97] transition-all overflow-hidden opacity-90"
+              >
+                <div className="absolute -top-6 -right-6 size-24 bg-primary/5 rounded-full blur-2xl" />
+                <div className="relative h-20 mb-2 flex items-center justify-center">
+                  <Bike
+                    className="size-16 text-primary drop-shadow-xl"
+                    strokeWidth={1.5}
+                  />
+                </div>
+                <div className="space-y-0.5 relative">
+                  <h3 className="font-black text-base tracking-tight text-muted-foreground">Bikes</h3>
+                  <p className="text-[10px] font-bold text-muted-foreground/70 leading-tight">
+                    Service to be added
+                  </p>
+                </div>
+                <div className="absolute top-2.5 right-2.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30">
+                  <span className="text-[8px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">
+                    Soon
+                  </span>
+                </div>
+              </button>
+            </div>
+
+            {/* Search Bar — real Google Places Autocomplete */}
+            <form onSubmit={handleSearch} className="relative">
+              <div className="flex items-center gap-3 bg-card border border-border rounded-2xl h-14 px-4 shadow-sm focus-within:border-primary/40 focus-within:shadow-md transition-all">
+                <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <Search className="size-4 text-primary" />
+                </div>
+                <Autocomplete
+                  onLoad={setDestinationAutocomplete}
+                  onPlaceChanged={handleDestinationSelected}
+                  fields={['formatted_address', 'name', 'geometry']}
+                  options={{
+                    componentRestrictions: { country: 'cm' },
+                  }}
+                  className="flex-1"
+                >
+                  <input
+                    type="text"
+                    value={searchValue}
+                    onChange={(e) => setSearchValue(e.target.value)}
+                    placeholder="Where are you going?"
+                    className="w-full bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground/50"
+                  />
+                </Autocomplete>
+                {searchValue && (
+                  <button
+                    type="submit"
+                    className="size-9 rounded-xl bg-primary text-white flex items-center justify-center active:scale-90 transition-all"
+                    aria-label="Continue"
+                  >
+                    <ArrowRight className="size-4" />
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
-export default function RidePage() {
+export default function RideOnboardingPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
-  
-  const { isLoaded, loadError } = useLoadScript({ 
-    googleMapsApiKey: isKeyValid ? apiKey : '', 
+
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: isKeyValid ? apiKey : '',
     libraries,
   });
 
   if (!isKeyValid) {
-      return (
-          <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-4">
-              <Navigation className="text-primary size-12" />
-              <div className="space-y-1">
-                  <h2 className="text-xl font-black uppercase tracking-tighter">Node Restricted</h2>
-                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest max-w-[200px] leading-relaxed opacity-60">
-                      Geospatial authentication requires a manifest key.
-                  </p>
-              </div>
-              <Button variant="ghost" className="text-[10px] font-black uppercase tracking-widest text-primary" onClick={() => window.location.reload()}>RE-INITIALIZE</Button>
-          </div>
-      );
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-4">
+        <Car className="text-primary size-12" />
+        <div className="space-y-1">
+          <h2 className="text-xl font-black uppercase tracking-tighter">Mobility Node Restricted</h2>
+          <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest max-w-[220px] leading-relaxed opacity-60">
+            Geospatial authentication requires a manifest key.
+          </p>
+        </div>
+        <Button variant="ghost" className="text-[10px] font-black uppercase tracking-widest text-primary" onClick={() => window.location.reload()}>
+          Re-Initialize
+        </Button>
+      </div>
+    );
   }
 
-  if (loadError) return <div className="flex min-h-screen items-center justify-center font-black uppercase text-primary bg-background">Critical Node Failure</div>;
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center font-black uppercase text-primary bg-background">
+        Critical Node Failure
+      </div>
+    );
+  }
   if (!isLoaded) return <LoadingSpinner />;
-  
-  return (
-    <Suspense fallback={<LoadingSpinner />}>
-        <RidePageContent />
-    </Suspense>
-  );
+
+  return <RideOnboardingContent />;
 }

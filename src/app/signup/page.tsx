@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowRight, Mail, User as UserIcon, Phone, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { generatePublicIdClient } from '@/lib/public-id-client';
 
 const formSchema = z
   .object({
@@ -137,9 +138,15 @@ export default function SignupPage() {
         const [firstName = 'Google', ...lastNameParts] = (user.displayName || '').split(' ');
         const lastName = lastNameParts.join(' ') || 'User';
 
+        const [userPub, walletPub] = await Promise.all([
+            generatePublicIdClient(firestore, 'user'),
+            generatePublicIdClient(firestore, 'wallet'),
+        ]);
+
         batch.set(userDocRef, {
           id: user.uid,
           uid: user.uid,
+          publicId: userPub,
           role: "user",
           firstName,
           lastName,
@@ -153,6 +160,7 @@ export default function SignupPage() {
         batch.set(walletRef, {
             id: user.uid,
             uid: user.uid,
+            publicId: walletPub,
             role: "user",
             balance: 0,
             points: 0,
@@ -200,11 +208,17 @@ export default function SignupPage() {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
+        const [userPub, walletPub] = await Promise.all([
+            generatePublicIdClient(firestore, 'user'),
+            generatePublicIdClient(firestore, 'wallet'),
+        ]);
+
         const batch = writeBatch(firestore);
         const userRef = doc(firestore, 'users', user.uid);
         batch.set(userRef, {
           id: user.uid,
           uid: user.uid,
+          publicId: userPub,
           role: "user",
           firstName: data.firstName,
           lastName: data.lastName,
@@ -218,6 +232,7 @@ export default function SignupPage() {
         batch.set(walletRef, {
             id: user.uid,
             uid: user.uid,
+            publicId: walletPub,
             role: "user",
             balance: 0,
             points: 0,

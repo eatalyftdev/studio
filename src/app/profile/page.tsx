@@ -3,7 +3,7 @@
 import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { signOut } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { 
     LogOut, 
@@ -34,8 +34,10 @@ import { useState, useEffect, useMemo } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
+import PWAInstallCard from '@/components/PWAInstallCard';
 import { Badge } from '@/components/ui/badge';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import EatalyftBot from '@/components/eatalyft-bot';
 
 type UserProfile = {
   wallet?: {
@@ -131,12 +133,7 @@ export default function ProfilePage() {
     else document.documentElement.classList.remove('dark');
   };
 
-  const handleLogout = async () => {
-    if (auth) {
-      await signOut(auth);
-      router.push('/');
-    }
-  };
+  const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
   const getInitials = (displayName: string | null) => {
     if (!displayName) return 'U';
@@ -248,7 +245,10 @@ export default function ProfilePage() {
                         <MenuNode icon={LifeBuoy} label="Support Nexus" sub="Administrative assistance" href="/profile/support" />
                         <MenuNode icon={BookOpen} label="Documentation" sub="Ecosystem knowledge base" href="/faq" />
                     </div>
+                    <EatalyftBot variant="inline" href="/profile/support" label="Talk to EataBot" sublabel="AI Support · Tickets" />
                 </section>
+
+                <PWAInstallCard />
 
                 <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">
                     <div className="size-14 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-inner">

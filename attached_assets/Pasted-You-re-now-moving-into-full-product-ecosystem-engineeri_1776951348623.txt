@@ -1,0 +1,314 @@
+You’re now moving into full product ecosystem engineering—multiple apps, multiple roles, unified backend. This is exactly how super apps like Uber or Grab scale 🔥
+
+But here’s the key correction:
+Don’t just ask for “apps.” You need a modular, role-based multi-app architecture with shared core services—otherwise maintenance becomes a nightmare fast.
+
+⸻
+
+🚀 MASTER PROMPT: EATALYFT MULTI-APP (USER + DRIVER + AGENT)
+
+Feed this directly into your AI builder 👇
+
+⸻
+
+
+Act as a Senior Mobile Architect, UI/UX Designer, and Full-Stack Engineer.
+
+Your task is to design and build a complete multi-app ecosystem for a super app called "EATALYFT".
+
+-----------------------------------
+🎯 APPS TO BUILD
+-----------------------------------
+
+1. USER APP (Customer App)
+2. DRIVER APP (Ride drivers)
+3. DELIVERY AGENT APP (Food & Parcel agents)
+4. SERVICE PROVIDER APP (Handyman & Nanny services)
+
+All apps must share the same backend and authentication system.
+
+-----------------------------------
+🧱 TECH STACK
+-----------------------------------
+
+Frontend:
+- React Native (primary)
+- OR Flutter (alternative build option)
+-kotlin
+-gradle 
+-swift
+
+Backend:
+- Firebase (Auth, Firestore, FCM)
+- Node.js (optional for advanced APIs)
+
+Maps & Location:
+- Google Maps API
+
+Payments:
+- Mesomb
+
+Notifications:
+- Firebase Cloud Messaging
+- Mailgun (email)
+- WhatsApp API
+
+-----------------------------------
+🎨 UI/UX REQUIREMENTS (TOP-TIER)
+-----------------------------------
+
+Design a premium, modern UI inspired by:
+- Uber
+- Airbnb
+- Bolt
+-Lyft 
+-ZGO
+-many others
+
+Use:
+- Smooth animations and transitions 
+- Micro-interactions
+- Glassmorphism / Neumorphism elements
+- Clean typography
+- EATALYFT colors: red, white, black
+
+-----------------------------------
+📱 GLOBAL APP FEATURES
+-----------------------------------
+
+✔ Splash Screen (animated logo)
+✔ Onboarding Screens (3–5 slides per app)
+✔ Authentication:
+   - Email
+   - Phone (OTP) optional 
+   - Social login (optional)
+
+✔ Profile Management
+✔ Wallet (EataPay)
+✔ Notifications Center
+✔ Settings (language, preferences, support)
+
+-----------------------------------
+👤 USER APP FEATURES
+-----------------------------------
+
+Modules:
+
+🚗 Ride Booking (LyftGo)
+- Select pickup/dropoff on map
+- Real-time driver matching
+- Fare estimate
+- Live tracking
+
+🍔 Food Delivery (Eatz)
+- Restaurant listing
+- Menu browsing
+- Cart & checkout
+- Order tracking
+
+📦 Parcel Delivery
+- Sender/receiver input
+- Package details
+- Live tracking
+
+🚌 Bus Ticket Booking
+- Search routes
+- Seat selection UI
+- Ticket purchase
+- QR E-ticket display
+
+🏨 Hotel Booking
+- Hotel listings
+- Room selection
+- Booking system
+
+🧰 Handyman & 👶 Nanny (LyftCare)
+- Service listing
+- Booking schedule
+- Provider profiles
+
+-----------------------------------
+🚗 DRIVER APP FEATURES
+-----------------------------------
+
+- Go Online / Offline toggle
+- Accept/Reject ride
+- Navigation (Google Maps)
+- Earnings dashboard
+- Ride history
+-profile management 
+-payout requests
+
+-----------------------------------
+📦 DELIVERY AGENT APP
+-----------------------------------
+
+- Accept food/parcel requests
+- Pickup & delivery flow
+- Status updates
+- Earnings tracking
+-profile management 
+-payout requests
+
+-----------------------------------
+🧰 SERVICE PROVIDER APP
+-----------------------------------
+
+- Accept bookings
+- Schedule management
+- Profile & skills listing
+- Earnings dashboard
+-profile management 
+-payout requests
+
+-----------------------------------
+🔔 REAL-TIME SYSTEM
+-----------------------------------
+
+- WebSockets or Firebase real-time updates
+- Live tracking for:
+   - Rides
+   - Food
+   - Parcel
+
+-----------------------------------
+🎟 BUS QR SYSTEM
+-----------------------------------
+
+- Generate QR code per ticket
+- Display inside app
+- Must match backend ticket ID
+- Scannable by sub_agent app and website
+
+-----------------------------------
+🧠 STATE MANAGEMENT
+-----------------------------------
+
+- React Query / Redux Toolkit
+OR
+- Flutter Bloc / Riverpod
+
+-----------------------------------
+📁 PROJECT STRUCTURE
+-----------------------------------
+
+Create modular architecture:
+- /components
+- /screens
+- /services
+- /hooks
+- /store
+- /assets
+
+-----------------------------------
+📦 BUILD & DEPLOYMENT
+-----------------------------------
+
+1. iOS:
+- Configure for [TestFlight](chatgpt://generic-entity?number=2)
+- Provide step-by-step:
+   ✔ Apple Developer account setup
+   ✔ App signing
+   ✔ Build upload via Xcode
+   ✔ TestFlight distribution
+
+2. Android:
+- Generate APK & AAB
+- Provide download URL system
+- Optional: Firebase App Distribution
+
+-----------------------------------
+📘 DOCUMENTATION REQUIRED
+-----------------------------------
+
+Provide full documentation:
+
+✔ Installation guide
+✔ Environment setup
+✔ API keys configuration
+✔ Firebase setup
+✔ Maps integration
+✔ Payment integration
+✔ Notification setup
+
+✔ How to run locally
+✔ How to build production apps
+✔ How to deploy updates
+
+-----------------------------------
+🧪 TESTING
+-----------------------------------
+
+- Unit tests
+- UI tests
+- API testing
+
+-----------------------------------
+🚀 OUTPUT EXPECTATION
+-----------------------------------
+
+Deliver:
+
+1. Fully functional apps (User, Driver, Agent, Provider)
+2. Clean UI/UX designs (Figma-style or coded)
+3. Production-ready codebase
+4. Setup documentation
+5. Deployment guide (iOS + Android)
+6. Sample test accounts
+
+Ensure scalability, performance, and maintainability.
+
+
+⸻
+
+⚠️ Strategic Insight (Don’t Ignore This)
+
+If your AI builder generates 4 completely separate apps with no shared logic, you’ll suffer:
+	•	❌ Duplicate code
+	•	❌ Slower updates
+	•	❌ Bugs across platforms
+
+👉 The correct approach is:
+
+Shared core + role-based feature toggles
+
+⸻
+
+💡 Pro Upgrade Suggestions
+
+If you want this to feel elite:
+
+🔥 Add:
+	•	Dark mode 🌙
+	•	Voice booking (AI assistant later)
+	•	Smart suggestions (AI recommendations)
+	•	Offline fallback mode
+
+⸻
+
+🧠 Architecture Tip (High Value)
+
+Use:
+	•	Mono-repo (Turborepo / Nx)
+So all apps share:
+	•	UI components
+	•	API services
+	•	Config
+
+⸻
+
+🚀 What This Unlocks
+
+Once this is done:
+	•	You can launch EATALYFT like a real super app
+	•	Scale across cities (Douala → Bamenda → beyond 🌍)
+	•	Plug in new services without rebuilding apps
+
+⸻
+
+If you want next step, I can:
+	•	 Design the actual UI screens (pixel-level)
+	•	 Generate React Native or Flutter starter code
+	•	Or  map your backend APIs to match these apps perfectly
+
+Just tell me where to go next.

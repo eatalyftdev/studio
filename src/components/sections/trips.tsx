@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Bus, ArrowRight, ArrowRightLeft, Users, Clock, ShieldCheck, Sparkles, Building2 } from 'lucide-react';
+import { Bus, ArrowRight, ArrowRightLeft, Users, Clock, ShieldCheck, Sparkles, Building2, MapPin, UserCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Carousel,
@@ -32,6 +32,9 @@ type Trip = {
     busNumber?: string;
     busClass?: string;
     agencyId: string;
+    stationName?: string;
+    stationId?: string;
+    subAgentName?: string;
 };
 
 const AgencyBadge = ({ agencyId }: { agencyId: string }) => {
@@ -136,7 +139,7 @@ export default function TripsSection() {
                                                         <ArrowRightLeft className="size-5 text-muted-foreground opacity-20 shrink-0" />
                                                         <span className="text-2xl font-black uppercase tracking-tighter text-primary leading-none">{trip.destination.split(' ')[0]}</span>
                                                     </div>
-                                                    <div className="flex items-center gap-3">
+                                                    <div className="flex items-center gap-3 flex-wrap">
                                                         <div className="flex items-center gap-1.5 text-muted-foreground font-black text-[10px] uppercase tracking-widest">
                                                             <Clock size={12} className="text-primary" />
                                                             {format(departureAt, 'p')}
@@ -145,13 +148,30 @@ export default function TripsSection() {
                                                         <div className="text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">
                                                             Bus #{trip.busNumber || 'TBD'}
                                                         </div>
+                                                        {(trip.stationName || trip.subAgentName) && (
+                                                            <>
+                                                                <span className="text-border text-xs">•</span>
+                                                                <div className="flex items-center gap-1 text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">
+                                                                    <MapPin size={9} className="text-primary opacity-70" />
+                                                                    {trip.stationName || trip.subAgentName}
+                                                                </div>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </div>
 
                                                 <div className="pt-6 border-t border-border/10">
                                                     <div className="flex justify-between items-end mb-3 px-1">
-                                                        <div className="flex items-center gap-2">
+                                                        <div className="flex items-center gap-2 flex-wrap">
                                                             <AgencyBadge agencyId={trip.agencyId} />
+                                                            {trip.busClass && (
+                                                                <span className={cn(
+                                                                    "text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-lg border",
+                                                                    trip.busClass === 'vip' ? "bg-amber-500/10 text-amber-600 border-amber-500/20" : "bg-secondary text-muted-foreground border-border/30"
+                                                                )}>
+                                                                    {trip.busClass}
+                                                                </span>
+                                                            )}
                                                             <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">LF: {percent.toFixed(0)}%</span>
                                                         </div>
                                                         <span className="text-xl font-black tracking-tighter text-foreground">₣{trip.price.toLocaleString()}</span>

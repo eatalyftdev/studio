@@ -3,7 +3,7 @@
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, setPersistence, browserLocalPersistence } from 'firebase/auth';
-import { getFirestore, initializeFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getAnalytics, isSupported, Analytics } from 'firebase/analytics';
 
 /**
@@ -45,14 +45,18 @@ export function initializeFirebase() {
 export function getSdks(firebaseApp: FirebaseApp) {
   let firestore;
   try {
-    // Attempt to retrieve existing Firestore instance
-    firestore = getFirestore(firebaseApp);
-  } catch (e) {
-    // If not initialized, perform a hardened initialization with Long Polling enabled.
-    // This is critical for stability in cloud-based development environments (proxies/firewalls).
+    // initializeFirestore must be called before getFirestore to apply custom settings.
+    // It throws if Firestore was already initialized for this app instance — that's the
+    // expected path on subsequent calls (e.g. hot-reload, re-render).
     firestore = initializeFirestore(firebaseApp, {
-      experimentalForceLongPolling: true,
+      experimentalForceLongPolling: true, // stability in proxied/cloud environments
+      localCache: persistentLocalCache({  // offline write durability across navigations
+        tabManager: persistentMultipleTabManager(),
+      }),
     });
+  } catch (e) {
+    // Firestore already initialized — retrieve the existing instance
+    firestore = getFirestore(firebaseApp);
   }
 
   const auth = getAuth(firebaseApp);

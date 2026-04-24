@@ -9,7 +9,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth } from '@/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { signOut, updateProfile } from 'firebase/auth';
+import { updateProfile } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -38,6 +39,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { cn } from '@/lib/utils';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 export default function InfluencerProfilePage() {
     const { user, isUserLoading } = useUser();
@@ -110,12 +112,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         }
     };
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/login');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
     if (isUserLoading || isProfileLoading) return <LoadingSpinner />;
 
@@ -244,6 +241,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                             </div>
                         </div>
                     </section>
+
+                    <PWAInstallCard />
                 </div>
             </div>
         </div>

@@ -23,10 +23,15 @@ function tryPlay(src: string): void {
   }
 }
 
-/** General mission / message notification. */
+/** General mission / message notification — plays sound + triggers haptic pulse. */
 export const playNotificationSound = (): void => {
   if (typeof window === 'undefined') return;
   tryPlay('/notification.mp3');
+
+  /* Haptic alert: two short pulses so the device vibrates on every notification. */
+  if ('vibrate' in navigator) {
+    navigator.vibrate([120, 60, 120]);
+  }
 };
 
 /** Played when an action succeeds. */

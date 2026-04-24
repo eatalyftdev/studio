@@ -10,6 +10,7 @@ import { auth, db } from '../../../shared/firebase';
 import { useAuthStore, useAgentStore } from '../../../shared/store';
 import { disconnectSocket } from '../../../shared/socket';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { HapticButton } from '../../../shared/components';
 
 function formatCurrency(amount: number) {
   return `${Math.round(amount).toLocaleString()} XAF`;
@@ -145,6 +146,14 @@ export default function AgentProfileScreen() {
           </View>
         ))}
       </View>
+
+      <HapticButton
+        haptic="medium"
+        style={{ marginHorizontal: Spacing.lg, marginTop: Spacing.md, backgroundColor: Colors.success, borderRadius: BorderRadius.xl, paddingVertical: 14, alignItems: 'center' } as any}
+        onPress={() => router.push('/payout' as any)}
+      >
+        <Text style={{ ...Fonts.bold, color: Colors.white, fontSize: 15 }}>💸 Request payout</Text>
+      </HapticButton>
 
       {/* Sign Out */}
       <TouchableOpacity

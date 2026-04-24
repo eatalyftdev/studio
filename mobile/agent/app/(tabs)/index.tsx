@@ -8,6 +8,7 @@ import { doc, updateDoc, serverTimestamp, collection, query, where, getDocs, ord
 import { db } from '../../../shared/firebase';
 import { useAuthStore, useAgentStore } from '../../../shared/store';
 import { useSocket, useLocationTracking } from '../../../shared/hooks';
+import { startBackgroundLocation, stopBackgroundLocation } from '../../../shared/backgroundLocation';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency, formatDate } from '../../../shared/utils';
 import { FoodOrder, Parcel } from '../../../shared/types';
@@ -127,12 +128,20 @@ export default function AgentDashboard() {
     });
     if (value) {
       startTracking();
+      const ok = await startBackgroundLocation({ userId: user.uid, role: 'agent' });
+      if (!ok) {
+        Alert.alert(
+          'Background location off',
+          'You will only receive deliveries while the app is open. Enable "Always" location in Settings to stay online in the background.',
+        );
+      }
       emit('agent_online', { agentId: user.uid });
     } else {
       stopTracking();
+      await stopBackgroundLocation();
       emit('agent_offline', { agentId: user.uid });
     }
-  }, [user?.uid, emit]);
+  }, [user?.uid, emit, startTracking, stopTracking, setOnline]);
 
   useEffect(() => {
     loadActiveDelivery();

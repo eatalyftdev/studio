@@ -106,12 +106,20 @@ export const POST = withAuth(async (request, decoded) => {
       const errMsg = msResult.error || msResult.message || 'Microservice rejected payment';
       console.error("[EataPay] Payment failed:", errMsg);
 
+      const errLower = errMsg.toLowerCase();
+      const reason =
+        errLower.includes('insufficient') || errLower.includes('balance') ? 'INSUFFICIENT_FUNDS' :
+        errLower.includes('cancel') ? 'USER_CANCELLED' :
+        errLower.includes('timeout') ? 'TIMEOUT' :
+        errLower.includes('blocked') || errLower.includes('cloudflare') ? 'MICROSERVICE_ERROR' :
+        'MICROSERVICE_ERROR';
+
       const batch = db.batch();
-      batch.update(paymentRef, { status: 'FAILED', failureReason: errMsg, updatedAt: Timestamp.now() });
+      batch.update(paymentRef, { status: 'FAILED', failureReason: errMsg, failureReason_code: reason, updatedAt: Timestamp.now() });
       batch.update(transactionRef, { status: 'failed', error: errMsg, updatedAt: Timestamp.now() });
       await batch.commit();
 
-      return NextResponse.json({ error: "Payment rejected.", detail: errMsg }, { status: 502 });
+      return NextResponse.json({ error: "Payment rejected.", detail: errMsg, reason }, { status: 502 });
     }
 
     // 6. Payment succeeded — update Firestore immediately

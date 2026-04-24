@@ -14,20 +14,22 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { 
     ArrowLeft, Wallet, Sparkles, Receipt, ShieldCheck, Smartphone, Loader2, ArrowRight, Tag,
-    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X, CircleDollarSign, Wrench, Baby, BedDouble, ShieldAlert, Zap, CheckCircle2
+    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X, CircleDollarSign, Wrench, Baby, BedDouble, ShieldAlert, Zap, CheckCircle2,
+    Building2, MapPin
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { onSnapshot, serverTimestamp, collection, addDoc, updateDoc } from 'firebase/firestore';
+import { onSnapshot, serverTimestamp, collection, addDoc, updateDoc, getDoc, doc as fsDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useCart } from '@/context/cart-context';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
-import { initiateRailwayPayment } from '@/lib/payment';
+import { initiateRailwayPayment, PaymentError, PAYMENT_ERROR_MESSAGES } from '@/lib/payment';
+import { generatePublicIdClient } from '@/lib/public-id-client';
 
-const paymentMethods = [
+const allPaymentMethods = [
     { id: 'wallet', name: 'EataPay', icon: Wallet, sub: 'Digital Balance' },
     { id: 'momo', name: 'MoMo Pay', icon: SmartphoneNfc, sub: 'Mobile Money' },
     { id: 'cash', name: 'Cash / COD', icon: CircleDollarSign, sub: 'Direct Settlement' },
@@ -53,6 +55,16 @@ function CheckoutFlow() {
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'momo' | 'cash'>('wallet');
   const [momoNumber, setMomoNumber] = useState('');
   const [momoService, setMomoService] = useState<'MTN' | 'ORANGE'>('MTN');
+
+  // Bus-specific passenger fields
+  const [passengerName, setPassengerName] = useState('');
+  const [passengerPhone, setPassengerPhone] = useState('');
+
+  // Filter out cash for bus bookings
+  const paymentMethods = useMemo(
+    () => serviceType === 'Bus' ? allPaymentMethods.filter((m) => m.id !== 'cash') : allPaymentMethods,
+    [serviceType]
+  );
 
   const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -93,10 +105,17 @@ function CheckoutFlow() {
     if (parcelConfig?.weightTiers?.length) return parcelConfig.weightTiers[0].baseFare;
     return 500;
   }, [serviceType, searchParams, parcelConfig]);
-  const platformTax = taxConfig?.enabled ? subtotal * (taxConfig.rate / 100) : 0;
+
+  const seatCount = useMemo(() => {
+    if (serviceType !== 'Bus') return 0;
+    return searchParams.get('seats')?.split(',').filter(Boolean).length || 1;
+  }, [serviceType, searchParams]);
+
+  const busBookingFee = serviceType === 'Bus' ? 500 * seatCount : 0;
+  const platformTax = (serviceType !== 'Bus' && taxConfig?.enabled) ? subtotal * (taxConfig.rate / 100) : 0;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   
-  const netPayable = Math.max(0, subtotal + platformTax + deliveryFee - discount);
+  const netPayable = Math.max(0, subtotal + platformTax + deliveryFee + busBookingFee - discount);
   const protocolFee = (paymentMethod === 'momo') ? Math.ceil(netPayable * 0.02) : 0;
   const finalPayable = netPayable + protocolFee;
 
@@ -130,12 +149,17 @@ function CheckoutFlow() {
       setIsProcessing(true);
 
       let missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || searchParams.get('bookingId');
+      let busAgencyId: string | undefined;
+      let busTripId: string | undefined;
+      let busSeats: string[] = [];
+      let busWalletPaid = false;
       
       const commonData = {
           subtotal: subtotal,
           taxAmount: platformTax,
           taxRate: taxConfig?.rate || 0,
           deliveryFee: deliveryFee,
+          busBookingFee: busBookingFee,
           discountAmount: discount,
           amount: netPayable,
           fee: protocolFee,
@@ -154,8 +178,10 @@ function CheckoutFlow() {
                   return;
               }
               const vendorId = searchParams.get('vendorId');
+              const foodPublicId = await generatePublicIdClient(firestore, 'food_order');
               const orderRef = await addDoc(collection(firestore, 'food_orders'), {
                   ...commonData,
+                  publicId: foodPublicId,
                   userId: user.uid,
                   vendorId: vendorId,
                   items: cart.map(i => ({ name: i.name, quantity: i.quantity, price: i.price, imageUrl: i.imageUrl })),
@@ -186,21 +212,47 @@ function CheckoutFlow() {
               if (!rideResponse.ok) throw new Error(rideResult.error || rideResult.message || 'Ride dispatch failed');
               missionId = rideResult.rideId;
           } else if (serviceType === 'Bus' && !missionId) {
-              const tripId = searchParams.get('tripId');
-              const seats = searchParams.get('seats')?.split(',') || [];
-              const bookingRef = await addDoc(collection(firestore, 'bus'), {
-                  ...commonData,
-                  userId: user.uid,
-                  tripId: tripId,
-                  seatNumbers: seats,
-                  price: netPayable,
-                  status: 'booked',
-                  createdAt: serverTimestamp()
+              busTripId = searchParams.get('tripId') || undefined;
+              const seatNumbersParam = searchParams.get('seatNumbers') || searchParams.get('seats') || '';
+              busSeats = seatNumbersParam.split(',').filter(Boolean);
+
+              if (!busTripId || busSeats.length === 0) {
+                  throw new Error('Missing trip or seat information. Please start over.');
+              }
+              if (!passengerName.trim() || !passengerPhone.trim()) {
+                  throw new Error('Passenger name and phone number are required.');
+              }
+
+              const token = await user.getIdToken();
+              const busApiRes = await fetch('/api/bus/book-trip', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                  body: JSON.stringify({
+                      tripId: busTripId,
+                      seatNumbers: busSeats,
+                      passengerName: passengerName.trim(),
+                      passengerPhone: passengerPhone.trim(),
+                      paymentMethod: paymentMethod === 'momo' ? 'momopay' : 'wallet',
+                  }),
               });
-              missionId = bookingRef.id;
+              const busApiResult = await busApiRes.json();
+              if (!busApiRes.ok) {
+                  throw new Error(busApiResult.error || 'Bus booking failed. Please try again.');
+              }
+
+              missionId = busApiResult.bookingId || busApiResult.ticketIds?.[0] || '';
+              busAgencyId = busApiResult.agencyId || undefined;
+
+              // For wallet payments the API already deducted the balance and recorded the transaction.
+              // Skip processWalletPayment below to avoid a double deduction.
+              if (paymentMethod === 'wallet') {
+                  busWalletPaid = true;
+              }
           } else if (serviceType === 'Handyman' && !missionId) {
+              const handymanPublicId = await generatePublicIdClient(firestore, 'handyman_job');
               const jobRef = await addDoc(collection(firestore, 'handyman_jobs'), {
                   ...commonData,
+                  publicId: handymanPublicId,
                   userId: user.uid,
                   handymanId: searchParams.get('proId'),
                   category: searchParams.get('category'),
@@ -213,8 +265,10 @@ function CheckoutFlow() {
               });
               missionId = jobRef.id;
           } else if (serviceType === 'Nanny' && !missionId) {
+              const nannyPublicId = await generatePublicIdClient(firestore, 'nanny_job');
               const jobRef = await addDoc(collection(firestore, 'nanny_jobs'), {
                   ...commonData,
+                  publicId: nannyPublicId,
                   userId: user.uid,
                   nannyId: searchParams.get('proId'),
                   serviceType: searchParams.get('category'),
@@ -238,21 +292,28 @@ function CheckoutFlow() {
       if (paymentMethod === 'wallet') {
           setPaymentStatus('finalizing');
           try {
-              const result = await processWalletPayment({
-                  userId: user.uid,
-                  amount: netPayable,
-                  serviceType,
-                  missionMetadata,
-                  promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined,
-                  taxAmount: platformTax
-              });
+              if (busWalletPaid) {
+                  // Bus API already handled wallet deduction — just redirect
+                  await finalizeMissionRedirection(missionId, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
+                  toast({ title: "Booking Confirmed", description: `${busSeats.length} seat${busSeats.length > 1 ? 's' : ''} reserved successfully.` });
+              } else {
+                  const result = await processWalletPayment({
+                      userId: user.uid,
+                      amount: netPayable,
+                      serviceType,
+                      missionMetadata,
+                      promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined,
+                      taxAmount: platformTax,
+                      agencyId: busAgencyId,
+                  });
 
-              if (result.success) {
-                  await finalizeMissionRedirection(missionId);
-                  toast({ title: "Settlement Confirmed" });
-              } else throw new Error((result as { error?: string }).error);
+                  if (result.success) {
+                      await finalizeMissionRedirection(missionId, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
+                      toast({ title: "Settlement Confirmed" });
+                  } else throw new Error((result as { error?: string }).error);
+              }
           } catch (error) {
-toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
+              toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
@@ -291,7 +352,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   const state = snap.data();
                   if (state?.status === 'SUCCESS') {
                       unsub();
-                      void finalizeMissionRedirection(missionId!);
+                      void finalizeMissionRedirection(missionId!, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
                   } else if (state?.status === 'FAILED') {
                       toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason });
                       setPaymentStatus('idle');
@@ -300,14 +361,17 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   }
               });
           } catch (e: any) {
-              toast({ variant: 'destructive', title: "Network Error", description: e.message });
+              const userMessage = e instanceof PaymentError
+                ? e.userMessage
+                : PAYMENT_ERROR_MESSAGES.NETWORK_ERROR;
+              toast({ variant: 'destructive', title: 'Payment Failed', description: userMessage });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
       } else {
           setPaymentStatus('finalizing');
           try {
-              await finalizeMissionRedirection(missionId);
+              await finalizeMissionRedirection(missionId, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
               toast({ title: "Cash Manifest Synchronized" });
           } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
@@ -317,7 +381,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       }
   };
 
-  const finalizeMissionRedirection = async (missionId: string) => {
+  const finalizeMissionRedirection = async (missionId: string, busInfo?: { tripId: string; seats: string[] }) => {
       if (serviceType === 'Food') {
           clearCart();
           if (firestore && missionId && !missionId.startsWith('UNLINKED')) {
@@ -349,6 +413,26 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                   paymentStatus: 'paid', paymentMethod, paidAmount: netPayable, updatedAt: serverTimestamp()
               });
           } catch {}
+      }
+      if (serviceType === 'Bus' && firestore && missionId && !missionId.startsWith('UNLINKED')) {
+          try {
+              const isCash = paymentMethod === 'cash';
+              await updateDoc(doc(firestore, 'bus', missionId), {
+                  paymentStatus: isCash ? 'pending' : 'paid',
+                  bookingStatus: 'confirmed',
+                  status: 'confirmed',
+                  paymentMethod,
+                  paidAmount: isCash ? 0 : netPayable,
+                  updatedAt: serverTimestamp()
+              });
+              if (busInfo && busInfo.tripId && busInfo.seats.length > 0) {
+                  await updateDoc(fsDoc(firestore, 'trips', busInfo.tripId), {
+                      pendingSeats: arrayRemove(...busInfo.seats),
+                      bookedSeats: arrayUnion(...busInfo.seats),
+                      updatedAt: serverTimestamp()
+                  });
+              }
+          } catch { /* non-fatal */ }
       }
       switch(serviceType) {
           case 'Food': router.push(`/food/track/${missionId}`); break;
@@ -481,6 +565,72 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         )}
                     </section>
 
+                    {/* Bus boarding station */}
+                    {serviceType === 'Bus' && searchParams.get('stationName') && (
+                        <section className="space-y-4 animate-in slide-in-from-top-2 duration-700">
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Boarding Station</h3>
+                            <div className="rounded-[2.5rem] bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 p-6 flex items-start gap-5">
+                                <div className="size-12 rounded-2xl bg-primary/15 flex items-center justify-center text-primary shrink-0 border border-primary/20">
+                                    <Building2 size={22} />
+                                </div>
+                                <div className="space-y-1 min-w-0">
+                                    <p className="text-base font-black uppercase tracking-tighter text-foreground leading-tight">{searchParams.get('stationName')}</p>
+                                    {searchParams.get('stationLocation') && (
+                                        <div className="flex items-center gap-1.5 mt-1">
+                                            <MapPin size={11} className="text-primary shrink-0" />
+                                            <p className="text-xs text-muted-foreground font-bold">{searchParams.get('stationLocation')}</p>
+                                        </div>
+                                    )}
+                                    <p className="text-[10px] font-black text-primary uppercase tracking-widest mt-2 opacity-70">Present your ticket at this location</p>
+                                </div>
+                            </div>
+                        </section>
+                    )}
+
+                    {/* Bus booking fee notice */}
+                    {serviceType === 'Bus' && busBookingFee > 0 && (
+                        <div className="flex items-start gap-3 px-5 py-4 rounded-2xl bg-primary/5 border border-primary/20">
+                            <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                                <Bus className="size-4 text-primary" />
+                            </div>
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-0.5">Booking Fee Notice</p>
+                                <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                                    A non-refundable platform fee of <span className="font-black text-foreground">₣500 × {seatCount} seat{seatCount !== 1 ? 's' : ''} = ₣{busBookingFee.toLocaleString()}</span> is included in your total. This covers seat reservation processing.
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Bus passenger details */}
+                    {serviceType === 'Bus' && (
+                        <section className="space-y-6">
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Passenger Details</h3>
+                            <div className="rounded-[2.5rem] bg-card p-8 border border-border/50 space-y-4">
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Full Name *</Label>
+                                    <Input
+                                        value={passengerName}
+                                        onChange={(e) => setPassengerName(e.target.value)}
+                                        placeholder="Passenger full name"
+                                        required
+                                        className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Phone Number *</Label>
+                                    <Input
+                                        value={passengerPhone}
+                                        onChange={(e) => setPassengerPhone(e.target.value)}
+                                        placeholder="+237 6XX XXX XXX"
+                                        required
+                                        className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner"
+                                    />
+                                </div>
+                            </div>
+                        </section>
+                    )}
+
                     <section className="space-y-6">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Payment Protocol</h3>
                         <RadioGroup value={paymentMethod} onValueChange={(val: any) => setPaymentMethod(val)} className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -575,7 +725,17 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         </div>
                                     )}
 
-                                    {platformTax > 0 && (
+                                    {busBookingFee > 0 && (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Bus size={16}/></div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Booking Fee ({seatCount} × ₣500)</span>
+                                            </div>
+                                            <span className="font-black">₣{busBookingFee.toLocaleString()}</span>
+                                        </div>
+                                    )}
+
+                                    {platformTax > 0 && serviceType !== 'Bus' && (
                                         <div className="flex justify-between items-center text-sm">
                                             <div className="flex items-center gap-3">
                                                 <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Receipt size={16}/></div>

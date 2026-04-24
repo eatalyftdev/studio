@@ -22,7 +22,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import Head from 'next/head';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { signOut } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import { useAuth } from '@/firebase';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
@@ -135,12 +135,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         };
     }, [driver?.isOnline, firebaseApp, firestore, user, isAuthPage, isApproved]);
 
-    const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.push('/driver/login');
-        }
-    };
+    const handleLogout = () => { if (auth) performLogout(auth, '/driver/login'); };
 
     if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;
@@ -162,7 +157,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         <link rel="manifest" href="/driver-manifest.json" />
         <meta name="theme-color" content="#1a0c0c" />
       </Head>
-      <div className="min-h-screen bg-background text-foreground font-display flex transition-colors duration-700">
+      <div className="min-h-dvh bg-background text-foreground font-display flex transition-colors duration-700">
         
         {showNav && (
             <aside className="hidden md:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">

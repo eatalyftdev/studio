@@ -71,7 +71,7 @@ type Review = {
 export default function NannyPortfolioPage() {
   const params = useParams();
   const router = useRouter();
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
   const proId = params.proId as string;
@@ -111,7 +111,9 @@ export default function NannyPortfolioPage() {
   };
 
   const handleStartChat = async () => {
-    if (!user || !pro || !firestore) { router.push('/login'); return; }
+    if (isUserLoading) return;
+    if (!user) { router.push('/login?redirect=' + encodeURIComponent(window.location.pathname)); return; }
+    if (!pro || !firestore) return;
     try {
       const chatCol = collection(firestore, 'chats');
       const q = query(chatCol, where('participants', 'array-contains', user.uid));

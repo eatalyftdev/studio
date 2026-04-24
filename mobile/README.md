@@ -71,29 +71,28 @@ Restaurant and store management app.
 
 ## App 4 — Agent (`mobile/agent/`)
 
-Operations command center for authorized agents and administrators.
+**Delivery agent** app for partners that pick up and drop off food orders and parcels.
+
+> The previous version of this README described the agent app as an admin/operations console. That console actually lives in the **web app** under `/admin`, `/dispatch`, and `/agency`. This native app is purely for delivery partners on the road.
 
 **Screens:**
-- Welcome (restricted access notice)
-- Agent Sign In (role-verified — only `role: 'agent'` accounts allowed)
-- Dashboard with live stats (users, active drivers, pending rides/orders/parcels, approval queue)
-- User Management (search, filter by role, suspend/activate)
-- User Detail (full profile, ride & order history, status controls)
-- Live Operations monitor (Rides / Orders / Parcels tabs, real-time refresh)
-- Ride Detail (full info, cancel capability)
-- Order Detail (full info, assign delivery agent)
-- Parcel Detail (full info, assign driver)
-- Approvals Queue (approve/reject driver & vendor registrations)
+- Welcome
+- Agent Sign In (role-gated — only `role: 'agent'` accounts allowed)
+- Live Dashboard with online/offline toggle + real-time food/parcel request modal (30-second accept window)
+- Active Deliveries
+- History
+- Order Detail (food pickup + delivery flow)
+- Parcel Detail (parcel pickup + delivery flow)
 - Notifications center
 - Agent Profile & sign out
 
 **Key features:**
-- Role-gated login — signs out non-agent accounts automatically
-- Real-time alert banner when approvals are pending
-- One-tap approve/reject for KYC registrations
-- Assign delivery agents to food orders and parcels
-- Cancel active rides with audit trail
-- Full Firestore user activity history per user
+- Role-gated login — non-agent accounts are signed out immediately
+- Real-time GPS streaming via Socket.IO when online
+- Push notification + in-app modal on new delivery assignments
+- One-tap status updates (picked up / delivered)
+
+**Onboarding new agents:** create the user via the web `/admin/management/users` portal and set `role: 'agent'`, `status: 'active'`. There is no in-app registration screen.
 
 ---
 

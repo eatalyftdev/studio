@@ -50,7 +50,7 @@ export default function InfluencerLayout({ children }: { children: ReactNode }) 
     if (!isAuthorized) return notFound();
 
     return (
-        <div className="min-h-screen bg-background text-foreground font-display flex flex-col transition-colors duration-700">
+        <div className="min-h-dvh bg-background text-foreground font-display flex flex-col transition-colors duration-700">
             <main className="flex-1 flex flex-col relative overflow-x-hidden">
                 {children}
             </main>

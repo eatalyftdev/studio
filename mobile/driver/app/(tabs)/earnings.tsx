@@ -3,14 +3,17 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuthStore } from '../../../shared/store';
 import { useRealtimeCollection } from '../../../shared/hooks';
+import { useRouter } from 'expo-router';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency, formatDate } from '../../../shared/utils';
+import { HapticButton } from '../../../shared/components';
 import { Ride } from '../../../shared/types';
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns';
 
 const PERIODS = ['Today', 'Week', 'Month', 'All Time'];
 
 export default function EarningsScreen() {
+  const router = useRouter();
   const { user } = useAuthStore();
   const [period, setPeriod] = useState('Week');
   const { data: rides } = useRealtimeCollection<Ride>(
@@ -78,6 +81,14 @@ export default function EarningsScreen() {
           </View>
         </View>
       </LinearGradient>
+
+      <HapticButton
+        haptic="medium"
+        style={{ marginHorizontal: Spacing.lg, marginBottom: Spacing.md, backgroundColor: Colors.success, borderRadius: BorderRadius.xl, paddingVertical: 14, alignItems: 'center' } as any}
+        onPress={() => router.push('/payout' as any)}
+      >
+        <Text style={{ ...Fonts.bold, color: Colors.white, fontSize: 15 }}>💸 Request payout</Text>
+      </HapticButton>
 
       <View style={styles.metricsRow}>
         {[

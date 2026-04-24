@@ -46,6 +46,7 @@ import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { format } from 'date-fns';
+import EatalyftCarLoader from '@/components/eatalyft-car-loader';
 
 type Ride = {
     id: string;
@@ -219,7 +220,11 @@ export default function RideStatusPage() {
                 const rideData = rideSnap.data() as Ride;
                 setRide(rideData);
 
-                if (rideData.status === 'completed' || rideData.status === 'cancelled') {
+                if (rideData.status === 'cancelled') {
+                    router.push(`/canceled/ride/${rideId}`);
+                    return;
+                }
+                if (rideData.status === 'completed') {
                     router.push(`/ride/${rideId}/complete`);
                     return;
                 }
@@ -227,7 +232,7 @@ export default function RideStatusPage() {
                 if (rideData.status === 'searching' && rideData.createdAt) {
                     const createdDate = rideData.createdAt.toDate ? rideData.createdAt.toDate() : new Date(rideData.createdAt.seconds * 1000);
                     const elapsed = (Date.now() - createdDate.getTime()) / 1000;
-                    if (elapsed >= 90) { // Reduced to 90s (1.5 min)
+                    if (elapsed >= 60) { // 1 minute search window
                         setHasTimedOut(true);
                     }
                 }
@@ -254,7 +259,7 @@ export default function RideStatusPage() {
         if (ride?.status === 'searching' && !hasTimedOut) {
             const timer = setTimeout(() => {
                 setHasTimedOut(true);
-            }, 90000); // 1.5 min
+            }, 60000); // 1 minute search window
             return () => clearTimeout(timer);
         }
     }, [ride?.status, hasTimedOut]);
@@ -266,7 +271,7 @@ export default function RideStatusPage() {
             const result = await cancelMissionAndRefund({ missionId: ride.id, missionType: 'Ride' });
             if (result.success) {
                 toast({ title: "Mission Terminated", description: "Funds returned to wallet node.", variant: "success" });
-                router.push('/dashboard');
+                router.push(`/canceled/ride/${ride.id}`);
             }
         } catch (e: any) {
             toast({ variant: 'destructive', title: "Protocol Failure", description: e.message });
@@ -284,7 +289,7 @@ export default function RideStatusPage() {
             const message = `RE-SYNC REQUEST: Manual Matching Protocol
             
 MISSION MANIFEST:
-Ride ID: #${ride.id.substring(0, 12).toUpperCase()}
+Ride ID: ${(ride as any).publicId || `#${ride.id.substring(0, 12).toUpperCase()}`}
 User node: ${ride.userId}
 Pickup Hub: ${ride.pickupAddress}
 Drop-off Node: ${ride.dropoffAddress}
@@ -322,7 +327,7 @@ Please synchronize a pilot to this node immediately.`;
                     <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">
                         {isSearching ? 'Synchronizing Cluster' : 'Pilot Synchronized'}
                     </span>
-                    <h2 className="text-[10px] font-black uppercase tracking-widest mt-0.5 text-black dark:text-white">#{ride.id.substring(0,8)}</h2>
+                    <h2 className="text-[10px] font-black uppercase tracking-widest mt-0.5 text-black dark:text-white">{(ride as any).publicId || `#${ride.id.substring(0,8)}`}</h2>
                 </div>
 
                 <Button variant="ghost" size="icon" className="pointer-events-auto rounded-xl bg-background/80 dark:bg-surface/80 backdrop-blur-md border border-white/5 shadow-xl size-10 active:scale-95 transition-all">
@@ -339,27 +344,30 @@ Please synchronize a pilot to this node immediately.`;
             {/* Tactical Search Modal Overlay */}
             {isSearching && (
                 <div className="absolute inset-0 z-40 bg-black/40 backdrop-blur-sm flex items-center justify-center p-6 transition-all duration-700">
-                    <div className="bg-background/95 dark:bg-[#0a0303]/95 rounded-[3rem] p-8 w-full max-w-sm border border-white/5 shadow-[0_0_80px_rgba(0,0,0,0.6)] flex flex-col items-center gap-8 relative overflow-hidden animate-in zoom-in-95 duration-500">
-                        {/* Status Pulse */}
-                        <div className="relative size-32 mb-2">
-                            <div className={cn("absolute inset-0 rounded-full border-2 border-primary/20 animate-ping", ride.status === 'whatsapp' && "border-green-500/20")}></div>
-                            <div className={cn("absolute inset-4 rounded-full border-2 border-primary/40 animate-ping [animation-delay:0.5s]", ride.status === 'whatsapp' && "border-green-500/40")}></div>
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <div className={cn(
-                                    "size-16 rounded-2xl flex items-center justify-center shadow-2xl relative overflow-hidden transition-colors duration-700",
-                                    ride.status === 'whatsapp' ? "bg-green-500 shadow-green-500/30" : "bg-primary shadow-primary/30"
-                                )}>
-                                    {ride.status === 'whatsapp' ? <MessageCircle className="text-white size-8" /> : <Loader2 className="text-white size-8 animate-spin" />}
+                    <div className="bg-background/95 dark:bg-[#0a0303]/95 rounded-[3rem] p-8 w-full max-w-sm border border-white/5 shadow-[0_0_80px_rgba(0,0,0,0.6)] flex flex-col items-center gap-6 relative overflow-hidden animate-in zoom-in-95 duration-500">
+                        {/* Animated EataLyft Car — driver matching visual */}
+                        {ride.status === 'whatsapp' ? (
+                            <div className="relative size-32 mb-2">
+                                <div className="absolute inset-0 rounded-full border-2 border-green-500/20 animate-ping"></div>
+                                <div className="absolute inset-4 rounded-full border-2 border-green-500/40 animate-ping [animation-delay:0.5s]"></div>
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                    <div className="size-16 rounded-2xl flex items-center justify-center shadow-2xl bg-green-500 shadow-green-500/30">
+                                        <MessageCircle className="text-white size-8" />
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        ) : (
+                            <div className="w-full -mb-2">
+                                <EatalyftCarLoader size={150} label="Locating nearest pilot" />
+                            </div>
+                        )}
 
                         {hasTimedOut && ride.status === 'searching' ? (
                             <div className="text-center space-y-6 w-full animate-in slide-in-from-bottom-4 duration-700">
-                                <div className="space-y-1">
-                                    <h3 className="text-xl font-black uppercase tracking-tighter text-black dark:text-white">Pilot Matching Latency</h3>
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed opacity-60">
-                                        No pilot found in your immediate corridor. Coordinate manually via WhatsApp?
+                                <div className="space-y-2">
+                                    <h3 className="text-xl font-black uppercase tracking-tighter text-black dark:text-white">No Drivers Available</h3>
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed opacity-70">
+                                        No drivers in the system right now. Coordinate manually via WhatsApp instead?
                                     </p>
                                 </div>
                                 <Button 

@@ -77,7 +77,7 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
     }
 
     return (
-        <div className="min-h-screen bg-background text-foreground font-display transition-colors duration-700">
+        <div className="min-h-dvh bg-background text-foreground font-display transition-colors duration-700">
             {children}
         </div>
     );

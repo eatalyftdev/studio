@@ -68,6 +68,7 @@ export const PERMISSION_REGISTRY: PermissionGroup[] = [
     permissions: [
       { id: 'transactions', label: 'Ledger Audit', description: 'View financial transaction ledger', group: 'finance_comms' },
       { id: 'payouts', label: 'Payout Hub', description: 'Manage partner payout requests', group: 'finance_comms' },
+      { id: 'commissions', label: 'Commission Engine', description: 'Configure service commission rates and splits', group: 'finance_comms' },
       { id: 'promotions', label: 'Promo Codes', description: 'Manage promotional codes and campaigns', group: 'finance_comms' },
       { id: 'broadcasts', label: 'Push Hub', description: 'Send broadcast push notifications', group: 'finance_comms' },
       { id: 'tickets', label: 'Support Nexus', description: 'Handle customer support tickets', group: 'finance_comms' },
@@ -76,6 +77,7 @@ export const PERMISSION_REGISTRY: PermissionGroup[] = [
       { id: 'email_templates', label: 'Template Builder', description: 'Manage email templates', group: 'finance_comms' },
       { id: 'campaigns', label: 'Campaign Engine', description: 'Manage marketing campaigns', group: 'finance_comms' },
       { id: 'messages', label: 'Inter-App Comms', description: 'Access inter-app messaging system', group: 'finance_comms' },
+      { id: 'chat_monitor', label: 'Chat Monitor', description: 'Monitor all platform conversations in real time', group: 'finance_comms' },
     ],
   },
   {

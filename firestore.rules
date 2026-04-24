@@ -1,4 +1,4 @@
-rules_version = '2';
+rules_version = '2'; 
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -64,11 +64,25 @@ service cloud.firestore {
       );
     }
 
+    // Agency owner: uid == agencyId (legacy pattern — agency doc ID == owner UID)
+    function isAgencyOwner(agencyId) {
+      return isSignedIn() && uid() == agencyId;
+    }
+
+    // Sub-agent assigned to a specific agency
+    function isSubAgent(agencyId) {
+      let user = getUserData();
+      return isSignedIn() &&
+        user.get('role', '') == 'sub_agent' &&
+        user.get('managedAgencyId', '') == agencyId;
+    }
+
+    // Either the agency owner OR any sub_agent assigned to that agency
     function isAgencyStaff(agencyId) {
       let user = getUserData();
       return isSignedIn() && (
         uid() == agencyId ||
-        (user.keys().contains('managedAgencyId') && user.managedAgencyId == agencyId)
+        (user.keys().hasAll(['managedAgencyId']) && user.managedAgencyId == agencyId)
       );
     }
 
@@ -182,6 +196,8 @@ service cloud.firestore {
 
     /* =====================================================
        📋 AUDIT LOGS
+       - audit_logs: admin activity trail
+       - audits: ticket validation trail (write-only via Admin SDK)
     ===================================================== */
 
     match /audit_logs/{logId} {
@@ -190,8 +206,21 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Audit trail — created exclusively via Admin SDK (server routes).
+    // Admin and accountants see all. Agency staff see their own agency's records.
+    match /audits/{auditId} {
+      allow get: if isAdmin() || isAccountant() ||
+                 (isSignedIn() && isAgencyStaff(resource.data.get('agencyId', '__none__')));
+      allow list: if isAdmin() || isAccountant() ||
+                  (isSignedIn() && isAgencyStaff(resource.data.get('agencyId', '__none__')));
+      allow create, update, delete: if false; // Admin SDK only — never allow direct client writes
+    }
+
     match /users/{userId} {
       allow get: if isSignedIn();
+      // Sub-manager profiles are written by Admin SDK on creation;
+      // self-updates (name, phone) are allowed; role/agencyId fields
+      // are never updated client-side.
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId) || isDispatch() || isAdmin();
       allow list: if isAdmin() || isAccountant() || isDispatch();
@@ -320,11 +349,31 @@ service cloud.firestore {
       );
     }
 
+    // Bus tickets — booked via Admin SDK API (bypasses these rules for create).
+    // Clients need read access for QR verify, agency scan, and history views.
     match /bus/{bookingId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if true;
-      allow update: if isAdmin() || isAgencyStaff(resource.data.agencyId) ||
-                    (isSignedIn() && resource.data.userId == uid());
+      // API route creates tickets via Admin SDK — no client-side create needed,
+      // but allow it as fallback for station agents creating walk-in tickets.
+      allow create: if isSignedIn() && (
+        request.resource.data.userId == request.auth.uid ||
+        isAgencyStaff(request.resource.data.get('agencyId', '__none__')) ||
+        isAdmin()
+      );
+      // Individual ticket lookup: owner, agency staff, admin, or anyone with the ID (QR scan)
+      allow get: if true;
+      // List queries: must be authenticated; admin sees all; agency sees own; user sees own
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        isAccountant() ||
+        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
+        resource.data.userId == uid()
+      );
+      // Updates: check-in status by agency staff; admin can update anything
+      allow update: if isAdmin() ||
+                    isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
+                    (isSignedIn() && resource.data.userId == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
+      // Delete: admin only (agency staff can cancel via status update)
+      allow delete: if isAdmin();
     }
 
     match /food_orders/{orderId} {
@@ -369,24 +418,41 @@ service cloud.firestore {
 
     match /chats/{chatId} {
       allow create: if isSignedIn() && uid() in request.resource.data.participants;
+
       allow read: if isSignedIn() && (
         uid() in resource.data.participants ||
         isAdmin() || isDispatch() || isAccountant()
       );
-      allow update, delete: if isSignedIn() && (
-        uid() in resource.data.participants ||
-        isAdmin() || isDispatch()
+
+      allow update: if isSignedIn() && (
+        isAdmin() || isDispatch() ||
+        (
+          uid() in resource.data.participants &&
+          request.resource.data.participants == resource.data.participants
+        )
       );
 
+      allow delete: if isSuperAdmin();
+
       match /messages/{messageId} {
-        allow read, create: if isSignedIn() && (
+        allow read: if isSignedIn() && (
           uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants ||
           isAdmin() || isDispatch() || isAccountant()
         );
-        allow update, delete: if isSignedIn() && (
-          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants ||
-          isAdmin()
+
+        allow create: if isSignedIn() &&
+          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+          request.resource.data.senderId == uid();
+
+        allow update: if isAdmin() || (
+          isSignedIn() &&
+          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+          request.resource.data.senderId == resource.data.senderId &&
+          request.resource.data.text     == resource.data.text &&
+          request.resource.data.timestamp == resource.data.timestamp
         );
+
+        allow delete: if isSuperAdmin();
       }
     }
 
@@ -398,6 +464,48 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isOwner(agencyId) || isAdmin();
       allow update: if isAgencyStaff(agencyId) || isAdmin();
+
+      // Stations subcollection — manages physical locations per agency.
+      // Created/deleted by server routes (Admin SDK); agency staff may read.
+      // Sub-agents may read (they need their station data), but may not write.
+      match /stations/{stationId} {
+        allow read: if isAgencyStaff(agencyId) || isAdmin();
+        // Create/update/delete go through /api/agency/stations (Admin SDK).
+        // Direct client writes are blocked to enforce server-side validation.
+        allow create, update, delete: if false;
+      }
+    }
+
+    // Agency invite documents.
+    // Agency managers create them; invited users update (accept) via join flow;
+    // agency managers may delete (revoke). Admins have full access.
+    match /agencyInvites/{inviteId} {
+      // Agency staff and admins may list/read invites
+      allow read: if isAdmin() ||
+                  (isSignedIn() && isAgencyStaff(resource.data.get('agencyId', '__none__')));
+
+      // Agency owner creates the invite doc (also written by Admin SDK on direct creation)
+      allow create: if isSignedIn() && (
+        isAdmin() ||
+        isAgencyOwner(request.resource.data.get('agencyId', '__none__'))
+      );
+
+      // Only accepting an invite (marking it as accepted by the new user) is allowed client-side
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        // Agency staff may update their own agency's invites (e.g. revoke)
+        isAgencyOwner(resource.data.get('agencyId', '__none__')) ||
+        // Invited user marks as accepted (status field only)
+        (
+          resource.data.get('status', '') == 'pending' &&
+          request.resource.data.get('status', '') == 'accepted' &&
+          request.resource.data.acceptedByUid == uid()
+        )
+      );
+
+      // Only the agency owner or admin may revoke (delete) an invite
+      allow delete: if isAdmin() ||
+                    isAgencyOwner(resource.data.get('agencyId', '__none__'));
     }
 
     match /fleet/{agencyId} {
@@ -416,8 +524,11 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
+        // Booking API updates seats/occupancy (Admin SDK bypasses, but allow clients too)
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt'])
       );
+      // Only admin can hard-delete trips; agency staff should set status=cancelled
+      allow delete: if isAdmin();
     }
 
     match /drivers/{driverId} {

@@ -31,10 +31,9 @@ export async function apiClient(url: string, options: any = {}) {
         : {})
     };
 
-    console.log("API REQUEST:", {
-      url,
-      hasToken: !!headers.Authorization
-    });
+    if (process.env.NODE_ENV !== 'production') {
+      console.log("API REQUEST:", { url, hasToken: !!headers.Authorization });
+    }
 
     let response = await fetch(url, {
       ...options,

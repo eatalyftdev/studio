@@ -49,24 +49,32 @@ export default function AgencyLoginPage() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
-    
-    // Check agencies collection for existing node
+
+    // Check users collection first — source of truth for role
+    const userRef = doc(firestore, 'users', user.uid);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+      const role = userSnap.data().role as string;
+      if (role === 'sub_agent') {
+        // Station managers have a dedicated portal
+        router.replace('/station/dashboard');
+        return;
+      }
+      if (role === 'agency_manager') {
+        router.replace('/agency/dashboard');
+        return;
+      }
+    }
+
+    // Fallback: check agencies collection for owner doc (uid == agencyId)
     const agencyRef = doc(firestore, 'agencies', user.uid);
     const agencySnap = await getDoc(agencyRef);
     if (agencySnap.exists()) {
       router.replace('/agency/dashboard');
       return;
     }
-    
-    // Check users collection for role backup
-    const userRef = doc(firestore, 'users', user.uid);
-    const userSnap = await getDoc(userRef);
-    if (userSnap.exists() && userSnap.data().role === 'agency_manager') {
-        router.replace('/agency/dashboard');
-        return;
-    }
-    
-    toast({ variant: 'destructive', title: 'Access Denied', description: 'Not a registered agency.' });
+
+    toast({ variant: 'destructive', title: 'Access Denied', description: 'No agency or station account found for this email.' });
     if (auth) await auth.signOut();
   };
 

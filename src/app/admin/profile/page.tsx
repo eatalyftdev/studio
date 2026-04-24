@@ -33,12 +33,14 @@ import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
 import { useAuth } from '@/firebase';
-import { signOut, updatePassword } from 'firebase/auth';
+import { updatePassword } from 'firebase/auth';
+import { performLogout } from '@/lib/logout';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { PWAInstallButton } from '@/components/pwa-install-button';
+import PWAInstallCard from '@/components/PWAInstallCard';
 
 export default function AdminProfilePage() {
   const { user } = useAdmin();
@@ -79,12 +81,7 @@ export default function AdminProfilePage() {
     });
   };
 
-  const handleLogout = async () => {
-    if (auth) {
-      await signOut(auth);
-      router.push('/admin/login');
-    }
-  };
+  const handleLogout = () => { if (auth) performLogout(auth, '/admin/login'); };
 
   const getInitials = (displayName: string | null | undefined) => {
     if (!displayName) return 'A';
@@ -280,6 +277,9 @@ export default function AdminProfilePage() {
                     <LogOut className="mr-2 h-4 w-4" />
                     Sign Out
                 </Button>
+            </div>
+            <div className="mt-6">
+              <PWAInstallCard />
             </div>
         </div>
       </div>

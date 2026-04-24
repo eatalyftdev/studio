@@ -221,15 +221,12 @@ function ParcelHubContent() {
         </Head>
 
         {/* Top App Bar */}
-        <header className="fixed top-0 w-full z-50 bg-background/80 dark:bg-background/80 backdrop-blur-md border-b border-white/5 shadow-lg flex items-center justify-between px-4 h-16 transition-colors">
+        <header className="fixed top-0 w-full z-50 bg-background/80 dark:bg-background/80 backdrop-blur-md border-b border-white/5 shadow-lg flex items-center justify-between px-4 h-16 transition-colors pt-safe">
             <div className="flex items-center gap-2">
                 <button onClick={() => router.back()} className="text-primary active:scale-95 duration-200 hover:bg-white/5 p-2 rounded-full transition-all">
                     <ArrowLeft size={24} />
                 </button>
-                <h1 className="font-headline font-black tracking-tight text-xl text-black dark:text-white uppercase">Delivery</h1>
-            </div>
-            <div className="flex items-center">
-                <span className="text-primary font-black italic tracking-tighter text-2xl uppercase">EATALYFT</span>
+                <h1 className="font-headline font-black tracking-tight text-xl text-primary italic uppercase">Esend</h1>
             </div>
             <div className="w-10 flex justify-end">
                 <button onClick={() => setIsInfoOpen(true)} className="text-muted-foreground hover:text-primary transition-colors">

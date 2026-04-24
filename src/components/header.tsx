@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTr
 import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, Download, Smartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
-import { signOut } from "firebase/auth";
+import { performLogout } from '@/lib/logout';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -153,12 +153,7 @@ export default function Header() {
   }, [user, isUserLoading, firestore]);
 
 
-  const handleLogout = async () => {
-    if (auth) {
-      await signOut(auth);
-      setDashboardUrl('/login');
-    }
-  };
+  const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
   useEffect(() => {
     const handleScroll = () => {
