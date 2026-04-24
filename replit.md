@@ -837,3 +837,22 @@ Each app enforces role-based access:
 - **Maps**: Google Maps API (Customer + Driver)
 
 See `mobile/README.md` for full API reference and setup instructions.
+
+---
+
+## Recent Fixes (Apr 24, 2026)
+
+### Mouse wheel scroll blocked in web mode
+- **File**: `src/components/SplashScreen.tsx`
+- **Cause**: Splash overlay used `pointerEvents: 'all'` while visible, trapping wheel/click events for ~4s on every page load.
+- **Fix**: Splash is purely decorative — set `pointerEvents: 'none'` permanently so the page underneath stays interactive even while the splash is on screen.
+
+### Per-trip base fare set by managers/sub-agents not reflecting
+- **File**: `src/lib/bus/pricing.ts` → `calculateBusBreakdown`
+- **Cause**: Route overrides (`system/settings/bus/config.routeOverrides`) were prioritized **above** the trip's own `price`, so any global route override silently replaced the per-trip fare an agency manager / station sub-agent had set.
+- **Fix**: Resolution order is now `trip.price (>0) → route override → config default`. Manager-set fares always win.
+
+### Bus booking fee not reflected on checkout (wallet + Mobile Money)
+- **File**: `src/app/trips/[tripId]/page.tsx` (this is the actual bus checkout page; `/checkout` is not used for bus)
+- **Cause**: The order summary only showed `seats × price`, but `/api/bus/book-trip` charges an additional `500 XAF/seat` platform fee server-side. The wallet balance check and the displayed total both omitted the fee, so users were charged more than they saw.
+- **Fix**: Added `BOOKING_FEE_PER_SEAT = 500` constant. Order summary now shows Subtotal + Booking Fee + Total. `totalFare` includes the fee, so wallet sufficiency check and Mobile Money handoff both reflect the actual amount that will be deducted.
