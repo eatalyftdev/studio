@@ -67,9 +67,11 @@ export default function HistoryScreen() {
     }));
     buses.data.forEach((b: any) => all.push({
       id: b.id, kind: 'bus',
-      title: `${b.origin || '—'} → ${b.destination || '—'}`,
-      subtitle: `Seat${(b.seats || []).length === 1 ? '' : 's'} ${(b.seats || []).join(', ')}`,
-      amount: b.totalAmount || 0, status: b.status || 'confirmed', createdAt: b.createdAt,
+      title: `${b.from || b.origin || '—'} → ${b.to || b.destination || '—'}`,
+      subtitle: `Seat ${b.seatNumber || (b.seats || []).join(', ') || '—'}`,
+      amount: b.totalCharge ?? b.totalAmount ?? b.price ?? 0,
+      status: b.status || (b.checkedIn ? 'used' : 'confirmed'),
+      createdAt: b.createdAt,
       route: `/bus/ticket/${b.id}`,
     }));
     hotels.data.forEach((h: any) => all.push({
