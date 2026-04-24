@@ -11,6 +11,7 @@ const MENU_ITEMS = [
   { icon: '👤', label: 'Edit Profile', route: null },
   { icon: '📍', label: 'Saved Addresses', route: null },
   { icon: '🗂', label: 'My Activity', route: '/history/' },
+  { icon: '🏨', label: 'Browse Hotels', route: '/hotel/' },
   { icon: '🔔', label: 'Notifications', route: '/notifications' },
   { icon: '🔐', label: 'Security', route: null },
   { icon: '❓', label: 'Help & Support', route: null },

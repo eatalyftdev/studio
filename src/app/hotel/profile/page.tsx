@@ -56,6 +56,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PWAInstallButton } from '@/components/pwa-install-button';
 import PWAInstallCard from '@/components/PWAInstallCard';
 
@@ -96,9 +97,15 @@ const profileSchema = z.object({
     description: z.string().min(10, "Minimum description required"),
     phoneNumber: z.string().min(1, "Valid phone required"),
     address: z.string().min(5, "Address required"),
+    city: z.string().optional(),
+    category: z.string().optional(),
     amenities: z.array(z.string()),
     latitude: z.number(),
     longitude: z.number(),
+    pricePerNight: z.coerce.number().min(0).optional(),
+    checkInTime: z.string().optional(),
+    checkOutTime: z.string().optional(),
+    cancellationPolicy: z.string().optional(),
 });
 
 type ProfileValues = z.infer<typeof profileSchema>;
@@ -134,9 +141,15 @@ export default function HotelProfilePage() {
             description: hotel?.description || '',
             phoneNumber: hotel?.phoneNumber || '',
             address: hotel?.address || '',
+            city: hotel?.city || '',
+            category: hotel?.category || 'hotel',
             amenities: hotel?.amenities || [],
             latitude: hotel?.location?.latitude || defaultCenter.lat,
             longitude: hotel?.location?.longitude || defaultCenter.lng,
+            pricePerNight: hotel?.pricePerNight ?? undefined,
+            checkInTime: hotel?.checkInTime || '14:00',
+            checkOutTime: hotel?.checkOutTime || '11:00',
+            cancellationPolicy: hotel?.cancellationPolicy || '',
         }
     });
 
@@ -340,6 +353,51 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         </label>
                                     ))}
                                 </div>
+                            </section>
+
+                            <section className="space-y-6">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary ml-1">Operational Settings</h3>
+                                <Card className="border-none shadow-sm bg-card rounded-[2.5rem] overflow-hidden">
+                                    <CardContent className="p-8 space-y-8">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Property Category</Label>
+                                                <Select value={form.watch('category')} onValueChange={(v) => form.setValue('category', v)}>
+                                                    <SelectTrigger className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner">
+                                                        <SelectValue placeholder="Select category" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {HOTEL_CATEGORIES.map(c => (
+                                                            <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">City</Label>
+                                                <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" placeholder="e.g. Douala" {...form.register('city')} />
+                                            </div>
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Default Nightly Rate (XAF)</Label>
+                                                <Input type="number" min={0} className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" placeholder="25000" {...form.register('pricePerNight', { valueAsNumber: true })} />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Check-in Time</Label>
+                                                <Input type="time" className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" {...form.register('checkInTime')} />
+                                            </div>
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Check-out Time</Label>
+                                                <Input type="time" className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" {...form.register('checkOutTime')} />
+                                            </div>
+                                            <div className="space-y-3 md:col-span-1">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Cancellation Policy</Label>
+                                                <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" placeholder="e.g. Free cancellation up to 24h before" {...form.register('cancellationPolicy')} />
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
                             </section>
 
                             <section className="space-y-6">

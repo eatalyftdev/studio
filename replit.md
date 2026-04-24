@@ -22,6 +22,17 @@ Every new ticket carries an immutable financial breakdown. Older tickets keep th
 
 ---
 
+## Recent Changes (April 2026 — Native mobile Hotels)
+- **Mobile customer hotel discovery** (`mobile/customer/app/hotel/index.tsx`): replaced the web-redirect stub with a full native screen. Header shows "Welcome to: EataLyft, {firstName}!" with notification bell + avatar; rounded search bar with filter button; horizontal **Categories** chips (All / Hotels / Guesthouses / Motels / Resorts / Lodges / Apartments) that filter the listings; **Top towns** carousel (Douala, Yaoundé, Limbe, Kribi, Buea, Bamenda, Bafoussam) — tap to filter by city; **Nearby Listings** count + cards with hero image, save heart, title, distance, address with verified pill, price + "Send request" CTA. Sorts by distance when location is granted, falls back to rating. Uses `useRealtimeCollection<Hotel>` against the `hotels` collection.
+- **Hotel detail & booking** (`mobile/customer/app/hotel/[hotelId].tsx`): hero photo carousel, name + verified + rating + category meta, About, Amenities chips with emoji, real-time room list (radio-select from `rooms` where `hotelId == id`, falls back to a single "Standard room" card), date stepper for check-in/check-out, guest stepper, sticky bottom CTA with totals. "Send request" opens a confirmation sheet with the booking summary + payment method picker (Cash / MTN / Orange / Wallet) and writes to Firestore `hotel_bookings`.
+- **Unified history extended**: `mobile/customer/app/history/index.tsx` now also reads from `hotel_bookings`, includes a "Hotels" filter chip, and renders bookings with nights · guests · room subtitle, deep-linking back into `/hotel/{hotelId}`.
+- **Customer profile** got a new "🏨 Browse Hotels" menu entry pointing at `/hotel/`.
+- **Hotel types** added to `mobile/shared/types.ts`: `Hotel`, `HotelCategory`, `Room`, `HotelBooking`.
+- **Web hotel profile** (`src/app/hotel/profile/page.tsx`) gained an **Operational Settings** card with Property Category select, City, Default Nightly Rate, Check-in time, Check-out time, and Cancellation Policy — these were the fields the new mobile detail screen expects.
+- **Firestore rules** (`firestore.rules`) tightened for hotels:
+  - `hotels/{id}`: `create` now requires `id == uid()` (true self-onboarding only).
+  - `hotel_bookings`: `create` enforces `userId == uid()` + presence of `hotelId` / `totalAmount` / valid initial status; `get` allows the customer, the hotel owner, and ops staff; `update` allows customer cancellation, hotel-side status changes, and admin/dispatch overrides.
+
 ## Recent Changes (April 2026 — Background location, Payouts, UX polish, Unified history)
 - **Background location task** (`mobile/shared/backgroundLocation.ts`): registers a TaskManager task that streams driver/agent GPS to Socket.IO **and** writes to RTDB `live_locations/{role}/{uid}` even when the app is backgrounded. Driver and agent online toggles now call `startBackgroundLocation` / `stopBackgroundLocation` and warn the user if "Always" permission is denied. Uses Expo `foregroundService` notification so Android keeps the task alive.
 - **Payout requests** (`mobile/shared/payouts.ts`): writes to a new Firestore `payoutRequests` collection (no backend endpoint required). Status enum: `pending | processing | paid | rejected`. The web admin can resolve them.

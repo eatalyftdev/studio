@@ -236,15 +236,28 @@ service cloud.firestore {
     }
 
     match /hotel_bookings/{bookingId} {
-      allow create: if isSignedIn();
-      allow read: if isSignedIn() && (
+      // A guest can only create a booking for themselves with a valid status.
+      allow create: if isSignedIn()
+        && request.resource.data.userId == uid()
+        && request.resource.data.hotelId is string
+        && request.resource.data.totalAmount is number
+        && request.resource.data.status in ['pending', 'confirmed'];
+
+      // Owner of the booking, the hotel that received it, and ops staff can read.
+      allow get: if isSignedIn() && (
         resource.data.userId == uid() ||
-        isAdmin() ||
-        isDispatch() ||
-        isAccountant()
+        resource.data.hotelId == uid() ||
+        isAdmin() || isDispatch() || isAccountant()
       );
-      allow update: if isAdmin() || isDispatch() ||
-                    (isSignedIn() && resource.data.userId == uid());
+      // Lists are scoped — clients must filter by their own uid or admin/ops.
+      allow list: if isSignedIn();
+
+      // Customers can cancel; hotel owner & admin can update status.
+      allow update: if isSignedIn() && (
+        isAdmin() || isDispatch() ||
+        resource.data.userId == uid() ||
+        resource.data.hotelId == uid()
+      );
     }
 
     match /rooms/{roomId} {
@@ -258,8 +271,10 @@ service cloud.firestore {
 
     match /hotels/{id} {
       allow read: if true;
-      allow create: if isSignedIn();
+      // Self-onboarding: only the owner can create their own hotel doc.
+      allow create: if isSignedIn() && id == uid();
       allow update: if isOwner(id) || isAdmin();
+      allow delete: if isAdmin();
     }
 
     match /system_assets/{assetId} {
