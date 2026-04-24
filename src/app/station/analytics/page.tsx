@@ -54,6 +54,21 @@ type UserProfile = {
     stationName?: string;
     stationId?: string;
     managedAgencyId?: string;
+    agencyId?: string;
+};
+
+type Trip = {
+    id: string;
+    origin?: string;
+    destination?: string;
+    departureAt?: any;
+    price?: number;
+    busNumber?: string;
+    busClass?: string;
+    agencyId?: string;
+    bookedSeats?: string[];
+    pendingSeats?: string[];
+    status?: string;
 };
 
 const ticketAmount = (t: BusTicket) =>
@@ -102,6 +117,28 @@ export default function StationAnalyticsPage() {
         () => (rawTickets ?? []).filter(t => t.id !== '_init' && !t.deleted),
         [rawTickets]
     );
+
+    // Trips published by THIS agency — used to enrich per-trip groupings
+    // (bus tickets only store from/to/amount, not departureAt / busNumber / busClass)
+    const agencyKey = profile?.managedAgencyId || profile?.agencyId || null;
+    const tripsQuery = useMemoFirebase(() => {
+        if (!firestore || !agencyKey) return null;
+        return query(
+            collection(firestore, 'trips'),
+            where('agencyId', '==', agencyKey),
+            orderBy('departureAt', 'desc')
+        );
+    }, [firestore, agencyKey]);
+
+    const { data: rawTrips, isLoading: tripsLoading } = useCollection<Trip>(tripsQuery);
+
+    const tripsMap = useMemo(() => {
+        const map = new Map<string, Trip>();
+        (rawTrips ?? []).forEach(t => {
+            if (t.id && t.id !== '_init') map.set(t.id, t);
+        });
+        return map;
+    }, [rawTrips]);
 
     // Aggregate stats across every ticket this agent ever sold
     const stats = useMemo(() => {
