@@ -19,7 +19,7 @@ export default function SeatPicker() {
 
   useEffect(() => {
     if (!tripId) return;
-    const unsub = onSnapshot(doc(db, 'busTrips', tripId), snap => {
+    const unsub = onSnapshot(doc(db, 'trips', tripId), snap => {
       setTrip(snap.exists() ? { id: snap.id, ...snap.data() } : null);
       setLoading(false);
     });
@@ -44,7 +44,8 @@ export default function SeatPicker() {
     });
   };
 
-  const totalFare = selected.length * (trip.fare || 0);
+  const farePerSeat = trip.price ?? trip.fare ?? 0;
+  const totalFare = selected.length * farePerSeat;
 
   const proceed = () => {
     if (selected.length === 0) return;
@@ -60,7 +61,7 @@ export default function SeatPicker() {
       <ScrollView contentContainerStyle={{ padding: Spacing.md, paddingBottom: 200 }}>
         <View style={styles.summary}>
           <Text style={styles.route}>{trip.origin} → {trip.destination}</Text>
-          <Text style={styles.meta}>{formatCurrency(trip.fare)} per seat</Text>
+          <Text style={styles.meta}>{formatCurrency(farePerSeat)} per seat</Text>
         </View>
 
         <View style={styles.legendRow}>

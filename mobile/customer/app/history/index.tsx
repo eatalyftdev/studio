@@ -37,7 +37,7 @@ export default function HistoryScreen() {
   const rides = useRealtimeCollection<any>('rides', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
   const orders = useRealtimeCollection<any>('foodOrders', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
   const parcels = useRealtimeCollection<any>('parcels', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
-  const buses = useRealtimeCollection<any>('busBookings', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
+  const buses = useRealtimeCollection<any>('bus', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
   const hotels = useRealtimeCollection<any>('hotel_bookings', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
 
   const loading = rides.loading || orders.loading || parcels.loading || buses.loading || hotels.loading;

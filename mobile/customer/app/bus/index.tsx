@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
-import { collection, query, where, orderBy, limit, getDocs, Timestamp } from 'firebase/firestore';
+import {
+  collection, query, where, orderBy, limit, onSnapshot, Timestamp,
+} from 'firebase/firestore';
 import { db } from '../../../shared/firebase';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency, formatDate } from '../../../shared/utils';
@@ -12,100 +15,121 @@ type Trip = {
   id: string;
   origin: string;
   destination: string;
-  departureTime: any;
-  fare: number;
+  departureAt: any;
+  price: number;
   totalSeats: number;
   bookedSeats?: string[];
+  pendingSeats?: string[];
   agencyName?: string;
+  agencyId?: string;
   busNumber?: string;
+  busClass?: string;
+  status?: string;
 };
 
 export default function BusListing() {
   const router = useRouter();
-  const [origin, setOrigin] = useState('');
-  const [destination, setDestination] = useState('');
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => { load(); }, []);
+  // Live subscription to all upcoming trips on the system.
+  useEffect(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const q = query(
-        collection(db, 'busTrips'),
-        where('departureTime', '>=', Timestamp.now()),
-        orderBy('departureTime', 'asc'),
-        limit(50),
-      );
-      const snap = await getDocs(q);
-      setTrips(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) })));
-    } catch (e) { console.warn('[Bus] load failed', e); }
-    finally { setLoading(false); }
-  };
+    const q = query(
+      collection(db, 'trips'),
+      where('departureAt', '>=', Timestamp.fromDate(startOfToday)),
+      orderBy('departureAt', 'asc'),
+      limit(100),
+    );
+    const unsub = onSnapshot(
+      q,
+      snap => {
+        const items = snap.docs
+          .map(d => ({ id: d.id, ...(d.data() as any) }))
+          .filter(t => t.status !== 'cancelled' && t.status !== 'completed');
+        setTrips(items);
+        setLoading(false);
+        setRefreshing(false);
+      },
+      err => {
+        console.warn('[Bus] subscribe failed', err);
+        setLoading(false);
+        setRefreshing(false);
+      },
+    );
+    return () => unsub();
+  }, []);
 
-  const filtered = trips.filter(t => {
-    const o = (origin || '').trim().toLowerCase();
-    const d = (destination || '').trim().toLowerCase();
-    if (o && !(t.origin || '').toLowerCase().includes(o)) return false;
-    if (d && !(t.destination || '').toLowerCase().includes(d)) return false;
-    return true;
-  });
+  const onRefresh = useCallback(() => setRefreshing(true), []);
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: 'Bus Tickets', headerStyle: { backgroundColor: Colors.background }, headerTintColor: Colors.white }} />
-      <View style={styles.search}>
-        <TextInput
-          style={styles.input}
-          placeholder="From (e.g. Douala)"
-          placeholderTextColor={Colors.textMuted}
-          value={origin}
-          onChangeText={setOrigin}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="To (e.g. Yaoundé)"
-          placeholderTextColor={Colors.textMuted}
-          value={destination}
-          onChangeText={setDestination}
-        />
+      <Stack.Screen
+        options={{
+          title: 'Bus Tickets',
+          headerStyle: { backgroundColor: Colors.background },
+          headerTintColor: Colors.white,
+        }}
+      />
+
+      <View style={styles.heroBlock}>
+        <Text style={styles.heroTitle}>All available trips</Text>
+        <Text style={styles.heroSub}>
+          Pick a trip, choose your seat and pay. Your e-ticket works at the station scanner.
+        </Text>
       </View>
 
       {loading ? (
         <ActivityIndicator color={Colors.primary} style={{ marginTop: Spacing.xl }} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: Spacing.md, gap: Spacing.sm, paddingBottom: 80 }}>
-          {filtered.length === 0 ? (
+        <ScrollView
+          contentContainerStyle={{ padding: Spacing.md, gap: Spacing.sm, paddingBottom: 80 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
+        >
+          {trips.length === 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyIcon}>🚌</Text>
-              <Text style={styles.emptyText}>No trips found</Text>
-              <Text style={styles.emptySubtext}>Try a different route or check back later</Text>
+              <Text style={styles.emptyText}>No trips available right now</Text>
+              <Text style={styles.emptySubtext}>
+                Agencies haven't published any upcoming trips yet — pull down to refresh.
+              </Text>
             </View>
           ) : (
-            filtered.map(trip => {
-              const booked = trip.bookedSeats?.length ?? 0;
-              const available = (trip.totalSeats || 0) - booked;
-              const dt = trip.departureTime?.toDate ? trip.departureTime.toDate() : new Date();
+            trips.map(trip => {
+              const booked = (trip.bookedSeats?.length ?? 0) + (trip.pendingSeats?.length ?? 0);
+              const available = Math.max(0, (trip.totalSeats || 0) - booked);
+              const dt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
+              const soldOut = available === 0;
               return (
                 <TouchableOpacity
                   key={trip.id}
-                  style={styles.card}
-                  onPress={() => router.push(`/bus/${trip.id}/seats` as any)}
+                  style={[styles.card, soldOut && { opacity: 0.55 }]}
+                  onPress={() => !soldOut && router.push(`/bus/${trip.id}/seats` as any)}
                   activeOpacity={0.85}
+                  disabled={soldOut}
                 >
                   <View style={styles.row}>
                     <Text style={styles.route}>{trip.origin} → {trip.destination}</Text>
-                    <Text style={styles.fare}>{formatCurrency(trip.fare)}</Text>
+                    <Text style={styles.fare}>{formatCurrency(trip.price || 0)}</Text>
                   </View>
                   <Text style={styles.meta}>
-                    {formatDate(dt)} • {trip.agencyName || 'EataLyft Bus'} {trip.busNumber ? `• ${trip.busNumber}` : ''}
+                    {formatDate(dt)} • {trip.agencyName || 'Bus operator'}
+                    {trip.busNumber ? `  •  ${trip.busNumber}` : ''}
+                    {trip.busClass ? `  •  ${trip.busClass.toString().toUpperCase()}` : ''}
                   </Text>
                   <View style={styles.row}>
-                    <Text style={[styles.seats, available <= 5 && { color: Colors.warning }]}>
-                      {available} of {trip.totalSeats} seats left
+                    <Text
+                      style={[
+                        styles.seats,
+                        soldOut ? { color: Colors.error } : available <= 5 && { color: Colors.warning },
+                      ]}
+                    >
+                      {soldOut ? 'Sold out' : `${available} of ${trip.totalSeats} seats left`}
                     </Text>
-                    <Text style={styles.cta}>Select seats →</Text>
+                    <Text style={styles.cta}>{soldOut ? '—' : 'Select seats →'}</Text>
                   </View>
                 </TouchableOpacity>
               );
@@ -119,18 +143,21 @@ export default function BusListing() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  search: { padding: Spacing.md, gap: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  input: {
-    backgroundColor: Colors.surface, borderRadius: BorderRadius.md,
-    paddingHorizontal: 16, paddingVertical: 14, color: Colors.white, fontSize: 15,
-    borderWidth: 1, borderColor: Colors.border,
+  heroBlock: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
+  heroTitle: { ...Fonts.bold, fontSize: 20, color: Colors.white },
+  heroSub: { ...Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 4 },
   card: {
     backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
     padding: Spacing.md, gap: 6, borderWidth: 1, borderColor: Colors.border,
   },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  route: { ...Fonts.bold, fontSize: 16, color: Colors.white },
+  route: { ...Fonts.bold, fontSize: 16, color: Colors.white, flex: 1, marginRight: 8 },
   fare: { ...Fonts.bold, fontSize: 16, color: Colors.primary },
   meta: { ...Fonts.regular, fontSize: 12, color: Colors.textSecondary },
   seats: { ...Fonts.medium, fontSize: 12, color: Colors.success },
@@ -138,5 +165,5 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', paddingVertical: Spacing.xxl, gap: 8 },
   emptyIcon: { fontSize: 56 },
   emptyText: { ...Fonts.semibold, fontSize: 16, color: Colors.textSecondary },
-  emptySubtext: { ...Fonts.regular, fontSize: 13, color: Colors.textMuted, textAlign: 'center' },
+  emptySubtext: { ...Fonts.regular, fontSize: 13, color: Colors.textMuted, textAlign: 'center', paddingHorizontal: Spacing.lg },
 });
