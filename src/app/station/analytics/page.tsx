@@ -156,6 +156,7 @@ export default function StationAnalyticsPage() {
                 .map(t => t.userId || t.bookedBy)
                 .filter((u): u is string => !!u && u !== user?.uid)
         );
+        const agencyTripCount = (rawTrips ?? []).filter(t => t.id && t.id !== '_init').length;
         return {
             total,
             paid,
@@ -164,11 +165,13 @@ export default function StationAnalyticsPage() {
             grossRevenue,
             settledRevenue,
             tripCount: tripIds.size,
+            agencyTripCount,
             uniqueCustomers: uniqueCustomers.size,
         };
-    }, [tickets, user?.uid]);
+    }, [tickets, user?.uid, rawTrips]);
 
-    // Group tickets by trip
+    // Group tickets by trip — enrich with trip doc so per-trip cards
+    // show full route, departure, bus number and class
     const tripGroups = useMemo(() => {
         const map = new Map<string, BusTicket[]>();
         for (const t of tickets) {
@@ -178,18 +181,26 @@ export default function StationAnalyticsPage() {
         }
         const groups = Array.from(map.entries()).map(([tripId, list]) => {
             const head = list[0];
+            const trip = tripsMap.get(tripId);
             const total = list.reduce((sum, t) => sum + ticketAmount(t), 0);
             const paidTotal = list
                 .filter(t => t.paymentStatus === 'paid')
                 .reduce((sum, t) => sum + ticketAmount(t), 0);
             const paidCount = list.filter(t => t.paymentStatus === 'paid').length;
+            const tripBookedSeats = trip?.bookedSeats?.length ?? 0;
+            const tripPendingSeats = trip?.pendingSeats?.length ?? 0;
             return {
                 tripId,
-                from: head.from || '—',
-                to: head.to || '—',
-                departureAt: head.departureAt,
-                busNumber: head.busNumber,
-                busClass: head.busClass,
+                from: trip?.origin || head.from || '—',
+                to: trip?.destination || head.to || '—',
+                departureAt: trip?.departureAt || head.departureAt,
+                busNumber: trip?.busNumber || head.busNumber,
+                busClass: trip?.busClass || head.busClass,
+                tripPrice: Number(trip?.price ?? 0),
+                tripStatus: trip?.status,
+                tripBookedSeats,
+                tripPendingSeats,
+                tripExists: !!trip,
                 tickets: list,
                 count: list.length,
                 total,
@@ -215,7 +226,7 @@ export default function StationAnalyticsPage() {
             );
         }
         return groups;
-    }, [tickets, search]);
+    }, [tickets, tripsMap, search]);
 
     const toggleExpand = (tripId: string) => {
         setExpanded(prev => {
@@ -322,7 +333,7 @@ export default function StationAnalyticsPage() {
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                             {[
                                 { label: 'Tickets Sold', value: stats.total, icon: Ticket, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-                                { label: 'Trips Served', value: stats.tripCount, icon: Activity, color: 'text-purple-500', bg: 'bg-purple-500/10' },
+                                { label: stats.agencyTripCount > 0 ? `Trips Served / ${stats.agencyTripCount}` : 'Trips Served', value: stats.tripCount, icon: Activity, color: 'text-purple-500', bg: 'bg-purple-500/10' },
                                 { label: 'Gross Revenue (XAF)', value: stats.grossRevenue.toLocaleString(), icon: TrendingUp, color: 'text-primary', bg: 'bg-primary/10' },
                                 { label: 'Settled (Paid) XAF', value: stats.settledRevenue.toLocaleString(), icon: Wallet, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
                             ].map(s => (
@@ -413,6 +424,17 @@ export default function StationAnalyticsPage() {
                                                             <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest h-4 px-1.5 border-border/50">
                                                                 {g.busClass}
                                                             </Badge>
+                                                        )}
+                                                        {!g.tripExists && !tripsLoading && (
+                                                            <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest h-4 px-1.5 border-amber-500/30 text-amber-600">
+                                                                Trip Removed
+                                                            </Badge>
+                                                        )}
+                                                        {g.tripExists && (g.tripBookedSeats + g.tripPendingSeats) > 0 && (
+                                                            <span className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                                                                <Users size={10} />
+                                                                {g.tripBookedSeats + g.tripPendingSeats} seats filled
+                                                            </span>
                                                         )}
                                                     </div>
                                                 </div>
