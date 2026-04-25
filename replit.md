@@ -35,6 +35,7 @@ I want iterative development. Ask before making major changes.
 - **Ticket Registry & Management**: Comprehensive CRUD operations for bus tickets, including seat conflict validation, atomic updates, and an immutable audit log for every change. Global manager views and station-level booking management are provided.
 - **Travel Agency Manager Portal**: Dedicated portals for `agency_manager` and `sub_agent` roles with specific dashboards, trip management, sub-account management, fleet registry, wallet, and analytics.
 - **Admin Control Center**: New admin pages for managing environment variables, integrations, system jobs, and health checks.
+- **WAHA WhatsApp Gateway**: Self-hosted WhatsApp notification microservice integration. Includes `src/lib/waha.ts` (gateway client), `src/lib/notifications.ts` (unified dispatcher with NotificationEvent enum wired into all service flows), 6 admin API routes under `/api/admin/waha/*` (status, restart, qr, check, logs, resend), and `/admin/whatsapp` admin management page with real-time Socket.IO `waha:status` events. New routes: `/api/wallet/credit`, `/api/wallet/debit`, `/api/auth/otp`. Wallet and OTP operations fire WhatsApp + FCM notifications.
 - **Intelligent Layout Monitoring System**: A core module and set of React hooks for monitoring and reacting to layout changes, enabling adaptive UI components.
 
 ## External Dependencies
@@ -43,7 +44,8 @@ I want iterative development. Ask before making major changes.
 - **AWS S3**: For file storage (region `af-south-1`)
 - **Mailgun**: For transactional email services
 - **MeSomb**: Payment gateway
-- **Twilio**: For SMS and WhatsApp notifications
+- **WAHA (WhatsApp HTTP API)**: Self-hosted WhatsApp gateway (primary), with Twilio as fallback
+- **Twilio**: For SMS and WhatsApp notifications (fallback)
 - **Google Maps API**: For mapping and location services
 - **Socket.IO**: For real-time communication
 - **Zustand**: State management for web and mobile
