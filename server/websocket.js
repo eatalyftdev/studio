@@ -557,6 +557,86 @@ async function runAutoComplete() {
 setInterval(runAutoComplete, 30 * 60 * 1000);
 setTimeout(runAutoComplete, 10_000); // run 10 s after start
 
+// ── WAHA Session Keepalive — checks every 5 min, auto-restarts if not WORKING ─
+const WAHA_GATEWAY_URL    = process.env.WAHA_GATEWAY_URL    || '';
+const WAHA_GATEWAY_SECRET = process.env.WAHA_GATEWAY_SECRET || '';
+const WAHA_SESSION        = process.env.WAHA_SESSION        || 'default';
+const WAHA_ENGINE         = process.env.WAHA_ENGINE         || 'NOWEB';
+const WAHA_WEBHOOK_URL    = process.env.WAHA_WEBHOOK_URL    || '';
+
+const { createHmac } = require('crypto');
+
+function wahaSign(body) {
+  return createHmac('sha256', WAHA_GATEWAY_SECRET).update(body).digest('hex');
+}
+
+async function wahaKeepalive() {
+  if (!WAHA_GATEWAY_URL) return; // no gateway configured — skip silently
+
+  try {
+    // 1. Check current status
+    const statusBody = JSON.stringify({});
+    const statusRes  = await fetch(`${WAHA_GATEWAY_URL}/status`, {
+      headers: { 'x-waha-signature': wahaSign(statusBody), 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+
+    let currentStatus = 'UNKNOWN';
+    if (statusRes.ok) {
+      const s = await statusRes.json();
+      currentStatus = s.status || s.sessionStatus || 'UNKNOWN';
+    }
+
+    // Broadcast live status to all admin clients
+    io.to('admin').emit('waha:status', { status: currentStatus, session: WAHA_SESSION });
+
+    if (currentStatus === 'WORKING') return; // healthy — nothing to do
+
+    console.log(`[WAHA] Session not WORKING (${currentStatus}) — attempting auto-restart…`);
+
+    // 2. Auto-restart with session persistence config
+    const restartCfg = JSON.stringify({
+      config: {
+        sessionPersistence: true,
+        debug: false,
+        engine: { implementation: WAHA_ENGINE },
+        noweb: { store: { enabled: true, fullSync: false } },
+        webhooks: WAHA_WEBHOOK_URL
+          ? [{ url: WAHA_WEBHOOK_URL, events: ['message', 'session.status'] }]
+          : [],
+      },
+    });
+
+    // Try v2/v3 API endpoint first, fall back to legacy
+    let restartRes = await fetch(`${WAHA_GATEWAY_URL}/api/sessions/${WAHA_SESSION}/restart`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', 'x-waha-signature': wahaSign(restartCfg) },
+      body:    restartCfg,
+      signal:  AbortSignal.timeout(10000),
+    }).catch(() => null);
+
+    if (!restartRes || !restartRes.ok) {
+      restartRes = await fetch(`${WAHA_GATEWAY_URL}/restart-session`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json', 'x-waha-signature': wahaSign(restartCfg) },
+        body:    restartCfg,
+        signal:  AbortSignal.timeout(10000),
+      }).catch(() => null);
+    }
+
+    const ok = restartRes && restartRes.ok;
+    console.log(`[WAHA] Auto-restart ${ok ? 'succeeded' : 'failed'}`);
+    io.to('admin').emit('waha:status', { status: ok ? 'RESTARTING' : 'STOPPED', session: WAHA_SESSION });
+  } catch (err) {
+    console.warn('[WAHA] Keepalive error:', err.message);
+  }
+}
+
+// Run keepalive every 5 minutes; first check 30s after boot
+const WAHA_KEEPALIVE_INTERVAL = 5 * 60 * 1000;
+setInterval(wahaKeepalive, WAHA_KEEPALIVE_INTERVAL);
+setTimeout(wahaKeepalive, 30_000);
+
 // ── Start ────────────────────────────────────────────────────────────────────
 httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 EataLyft WebSocket Engine v3.0 on port ${PORT}`);

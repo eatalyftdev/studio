@@ -21,15 +21,47 @@ function sign(body: string): string {
 }
 
 export const POST = withAdminAuth(async (_req: NextRequest): Promise<NextResponse> => {
-  const rawBody = JSON.stringify({});
+  /* Session config for long-lived persistence:
+   * - sessionPersistence: save auth state to disk so QR scan survives restarts
+   * - engine.implementation: NOWEB (most stable, no Chrome dependency)
+   * - noweb.store.enabled: persist message store between restarts
+   */
+  const sessionConfig = {
+    config: {
+      sessionPersistence: true,
+      debug: false,
+      engine: {
+        implementation: process.env.WAHA_ENGINE ?? 'NOWEB',
+      },
+      noweb: {
+        store: { enabled: true, fullSync: false },
+      },
+      webhooks: process.env.WAHA_WEBHOOK_URL
+        ? [{ url: process.env.WAHA_WEBHOOK_URL, events: ['message', 'session.status'] }]
+        : [],
+    },
+  };
+  const rawBody = JSON.stringify(sessionConfig);
 
   try {
-    const res = await fetch(`${GATEWAY_URL}/restart-session`, {
+    /* Try WAHA v2/v3 REST session restart first */
+    const sessionName = process.env.WAHA_SESSION ?? 'default';
+    let res = await fetch(`${GATEWAY_URL}/api/sessions/${sessionName}/restart`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-waha-signature': sign(rawBody) },
       body: rawBody,
       signal: AbortSignal.timeout(10000),
-    });
+    }).catch(() => null);
+
+    /* Fall back to legacy /restart-session endpoint */
+    if (!res || !res.ok) {
+      res = await fetch(`${GATEWAY_URL}/restart-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-waha-signature': sign(rawBody) },
+        body: rawBody,
+        signal: AbortSignal.timeout(10000),
+      });
+    }
 
     if (!res.ok) {
       return NextResponse.json({ success: false, error: 'Gateway refused restart' }, { status: 502 });

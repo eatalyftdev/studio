@@ -112,7 +112,7 @@ function StatusBadge({ status }: { status: SessionStatus | string }) {
 
 export default function WhatsAppAdminPage() {
   const { toast } = useToast();
-  const { admin, loading: adminLoading } = useAdmin();
+  const { isAdmin, isLoading: adminLoading } = useAdmin();
 
   /* ── Section A: session status ─────────────────────────────────────────── */
   const [statusData, setStatusData]         = useState<WahaStatusResponse | null>(null);
@@ -342,7 +342,7 @@ export default function WhatsAppAdminPage() {
       </div>
     );
   }
-  if (!admin) {
+  if (!isAdmin) {
     return (
       <div className="flex items-center justify-center h-64 text-muted-foreground">
         Accès refusé — compte administrateur requis.
