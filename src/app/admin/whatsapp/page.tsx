@@ -312,6 +312,7 @@ export default function WhatsAppAdminPage() {
       try {
         const { getSocket } = await import('@/lib/socket');
         socket = getSocket();
+        if (!socket) return;
 
         socket.on('waha:status', (payload: { status?: string; session?: string }) => {
           setStatusData(prev => ({
