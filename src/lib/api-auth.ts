@@ -140,17 +140,42 @@ export async function requireAdmin(
   const role: string | undefined = decoded.role || (decoded as any).customClaims?.role;
   const uid = decoded.uid;
 
-  if (!ADMIN_ROLES.has(role ?? '')) {
-    logger.warn('[RBAC] Unauthorized admin access attempt', {
-      route: request.nextUrl.pathname,
-      userId: uid,
-    });
-    return {
-      error: NextResponse.json({ error: 'FORBIDDEN', message: 'Insufficient privileges.' }, { status: 403 }),
-    };
+  // Fast-path: token claims already mark this user as admin.
+  if (ADMIN_ROLES.has(role ?? '')) {
+    return { decoded, uid };
   }
 
-  return { decoded, uid };
+  // Fall back to Firestore-based admin context — admins created via the UI
+  // typically don't have custom-claims set on their tokens, so we must look
+  // them up in /admins or check role inside /users.
+  try {
+    const ctx = await resolveAdminContext(uid);
+    if (ctx) return { decoded, uid };
+
+    const { getDb } = await import('@/ai/firebase');
+    const db = getDb();
+    if (db) {
+      const userSnap = await db.collection('users').doc(uid).get();
+      const userRole = userSnap.exists ? (userSnap.data()?.role as string | undefined) : undefined;
+      if (ADMIN_ROLES.has(userRole ?? '')) {
+        return { decoded, uid };
+      }
+    }
+  } catch (err: any) {
+    logger.warn('[RBAC] Admin Firestore fallback check failed', {
+      route: request.nextUrl.pathname,
+      userId: uid,
+      extra: { err: err?.message },
+    });
+  }
+
+  logger.warn('[RBAC] Unauthorized admin access attempt', {
+    route: request.nextUrl.pathname,
+    userId: uid,
+  });
+  return {
+    error: NextResponse.json({ error: 'FORBIDDEN', message: 'Insufficient privileges.' }, { status: 403 }),
+  };
 }
 
 /* ── Server-Side Rate Limiting ─────────────────────────────────────────────── */

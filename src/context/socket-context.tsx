@@ -201,15 +201,36 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
   const showBrowserNotification = useCallback((title: string, body: string, url?: string) => {
     if (typeof window === 'undefined') return;
+    if (typeof Notification === 'undefined') return;
     if (Notification.permission !== 'granted') return;
-    const n = new Notification(title, {
-      body,
-      icon: '/icons/icon-192x192.png',
-      badge: '/icons/icon-192x192.png',
-      tag: `eatalyft-${Date.now()}`,
-    });
-    if (url) n.onclick = () => { window.focus(); window.location.href = url; };
+    try {
+      const n = new Notification(title, {
+        body,
+        icon: '/icons/icon-192x192.png',
+        badge: '/icons/icon-192x192.png',
+        tag: `eatalyft-${Date.now()}`,
+      });
+      if (url) n.onclick = () => { window.focus(); window.location.href = url; };
+    } catch (err) {
+      // Some browsers (iOS Safari) throw when constructing Notification outside a SW.
+      console.warn('[EataSync] Browser notification failed:', err);
+    }
   }, []);
+
+  // Auto-request browser Notification permission once the user is authenticated.
+  // This is critical for operator paths (/admin, /driver, /agent, /vendor) that
+  // are excluded from <PermissionGate>. Without this, those users never get an
+  // OS-level prompt and silently miss every real-time push.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof Notification === 'undefined') return;
+    if (!user) return;
+    if (Notification.permission !== 'default') return;
+    // Defer slightly so it doesn't fight with route navigation
+    const t = setTimeout(() => {
+      try { Notification.requestPermission().catch(() => {}); } catch { /* ignore */ }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [user]);
 
   const handleNotification = useCallback(
     (payload: NotificationPayload & { timestamp?: number }) => {

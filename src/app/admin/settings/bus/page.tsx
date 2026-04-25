@@ -242,7 +242,7 @@ export default function AdminBusSettingsPage() {
                 </Label>
                 <Input
                   type="number" step="100" min="0"
-                  {...register('defaultBasePrice')}
+                  {...register('defaultBasePrice', { valueAsNumber: true })}
                   className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-lg"
                 />
                 <p className="text-[10px] text-muted-foreground font-bold">
@@ -290,7 +290,7 @@ export default function AdminBusSettingsPage() {
                   </Label>
                   <Input
                     type="number" step="any" min="0"
-                    {...register('platformFee.value')}
+                    {...register('platformFee.value', { valueAsNumber: true })}
                     className="h-12 bg-secondary/50 border-none rounded-xl font-bold"
                   />
                 </div>
@@ -322,7 +322,7 @@ export default function AdminBusSettingsPage() {
                   </Label>
                   <Input
                     type="number" step="any" min="0" max="100"
-                    {...register('agencyCommission')}
+                    {...register('agencyCommission', { valueAsNumber: true })}
                     className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-lg"
                   />
                 </div>
@@ -332,7 +332,7 @@ export default function AdminBusSettingsPage() {
                   </Label>
                   <Input
                     type="number" step="any" min="0" max="100"
-                    {...register('subAgentCommission')}
+                    {...register('subAgentCommission', { valueAsNumber: true })}
                     className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-lg"
                   />
                 </div>
@@ -373,7 +373,7 @@ export default function AdminBusSettingsPage() {
                 <Input
                   type="number" step="0.05" min="1"
                   disabled={!watched.peakPricingEnabled}
-                  {...register('peakMultiplier')}
+                  {...register('peakMultiplier', { valueAsNumber: true })}
                   className="h-12 bg-secondary/50 border-none rounded-xl font-bold disabled:opacity-50"
                 />
               </div>
@@ -416,9 +416,9 @@ export default function AdminBusSettingsPage() {
                     <Input placeholder="To (city)" {...register(`routeOverrides.${idx}.toCity` as const)} className="h-10 bg-background border-border/50 rounded-xl font-bold text-sm" />
                   </div>
                   <div className="grid grid-cols-3 gap-3">
-                    <Input type="number" placeholder="Base XAF" {...register(`routeOverrides.${idx}.basePrice` as const)} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
-                    <Input type="number" placeholder="Agency %" {...register(`routeOverrides.${idx}.agencyCommission` as const)} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
-                    <Input type="number" placeholder="Sub-Agent %" {...register(`routeOverrides.${idx}.subAgentCommission` as const)} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
+                    <Input type="number" placeholder="Base XAF" {...register(`routeOverrides.${idx}.basePrice` as const, { valueAsNumber: true })} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
+                    <Input type="number" placeholder="Agency %" {...register(`routeOverrides.${idx}.agencyCommission` as const, { valueAsNumber: true })} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
+                    <Input type="number" placeholder="Sub-Agent %" {...register(`routeOverrides.${idx}.subAgentCommission` as const, { valueAsNumber: true })} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
                   </div>
                 </div>
               ))}

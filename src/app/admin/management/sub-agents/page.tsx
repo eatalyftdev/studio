@@ -74,8 +74,25 @@ export default function SubAgentsManagementPage() {
     return query(collection(firestore, 'users'), where('role', '==', 'sub_agent'));
   }, [firestore]);
 
+  const agenciesRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'agencies'));
+  }, [firestore]);
+
   const { data: rawAgents, isLoading } = useCollection<SubAgent>(subAgentsRef);
+  const { data: rawAgencies } = useCollection<{ id: string; name?: string; isVerified?: boolean; status?: string }>(agenciesRef);
   const allAgents = useMemo(() => (rawAgents || []).filter(a => a.id !== '_init'), [rawAgents]);
+  const allAgencies = useMemo(
+    () => (rawAgencies || [])
+      .filter(a => a.id !== '_init')
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+    [rawAgencies],
+  );
+  const agencyNameById = useMemo(() => {
+    const map: Record<string, string> = {};
+    allAgencies.forEach(a => { if (a.name) map[a.id] = a.name; });
+    return map;
+  }, [allAgencies]);
 
   const uniqueAgencies = useMemo(() => [...new Set(allAgents.map(a => a.managedAgencyId).filter(Boolean))], [allAgents]);
 
@@ -208,10 +225,14 @@ export default function SubAgentsManagementPage() {
         </div>
         {uniqueAgencies.length > 0 && (
           <Select value={agencyFilter} onValueChange={setAgencyFilter}>
-            <SelectTrigger className="h-11 w-auto min-w-[180px] rounded-xl bg-card border-border/50 font-bold text-xs"><SelectValue placeholder="All Agencies" /></SelectTrigger>
+            <SelectTrigger className="h-11 w-auto min-w-[200px] rounded-xl bg-card border-border/50 font-bold text-xs"><SelectValue placeholder="All Agencies" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Agencies</SelectItem>
-              {uniqueAgencies.map(id => <SelectItem key={id!} value={id!}>Agency ···{id!.slice(-6)}</SelectItem>)}
+              {uniqueAgencies.map(id => (
+                <SelectItem key={id!} value={id!}>
+                  {agencyNameById[id!] || `Agency ···${id!.slice(-6)}`}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}
@@ -270,7 +291,10 @@ export default function SubAgentsManagementPage() {
                           <span className="flex items-center gap-1 text-primary font-black"><Building2 size={9} />{agent.stationName}</span>
                         )}
                         {agent.managedAgencyId && (
-                          <span className="opacity-50">Agency: ···{agent.managedAgencyId.slice(-8)}</span>
+                          <span className="opacity-70 font-bold">
+                            <Building2 size={9} className="inline mr-1" />
+                            {agencyNameById[agent.managedAgencyId] || `Agency ···${agent.managedAgencyId.slice(-8)}`}
+                          </span>
                         )}
                         {createdAt && <span className="opacity-40">Joined {format(createdAt, 'MMM d, yyyy')}</span>}
                       </div>
@@ -342,8 +366,30 @@ export default function SubAgentsManagementPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Agency ID * <span className="opacity-50 normal-case">(the agency manager's UID)</span></Label>
-              <Input value={createForm.agencyId} onChange={e => formChange('agencyId', e.target.value)} placeholder="Agency manager UID" className="h-12 bg-secondary/50 border-none rounded-xl font-mono font-bold text-xs" />
+              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Agency *</Label>
+              {allAgencies.length === 0 ? (
+                <Input value={createForm.agencyId} onChange={e => formChange('agencyId', e.target.value)} placeholder="No agencies found — paste agency UID" className="h-12 bg-secondary/50 border-none rounded-xl font-mono font-bold text-xs" />
+              ) : (
+                <Select value={createForm.agencyId} onValueChange={(v) => formChange('agencyId', v)}>
+                  <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-sm">
+                    <SelectValue placeholder="Select an agency" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {allAgencies.map(a => (
+                      <SelectItem key={a.id} value={a.id}>
+                        <div className="flex items-center gap-2">
+                          <Building2 size={12} className="text-primary" />
+                          <span className="font-bold">{a.name || `Agency ···${a.id.slice(-6)}`}</span>
+                          {a.isVerified && <CheckCircle2 size={11} className="text-emerald-500" />}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {createForm.agencyId && (
+                <p className="text-[9px] font-mono text-muted-foreground opacity-60">UID: {createForm.agencyId}</p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
