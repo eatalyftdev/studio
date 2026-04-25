@@ -4,6 +4,7 @@ import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { verifyToken, corsHeaders, handleCors } from '@/lib/api-auth';
 import { triggerBusTicketBooked } from '@/lib/mail/triggers';
 import { calculateBusBreakdown, loadBusConfigAdmin } from '@/lib/bus/pricing';
+import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 
 function getAdminDb() {
   if (!getApps().length) {
@@ -363,6 +364,19 @@ export async function POST(request: NextRequest) {
     } catch (mailErr) {
       console.warn('[Bus/Book] Email lookup failed:', (mailErr as Error).message);
     }
+
+    /* Notify passenger via WhatsApp + FCM (non-blocking) */
+    fetchUserForNotification(bookingUserId).then(async u => {
+      if (!u) return;
+      const tripSnap3 = await db.collection('trips').doc(tripId).get().catch(() => null);
+      const t3 = tripSnap3?.data() || {};
+      await notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.BUS_TICKET_BOOKED, {
+        route:     `${t3.origin || ''} → ${t3.destination || ''}`,
+        departure: t3.departureAt?.toDate?.()?.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) || '',
+        seat:      seatNumbers.join(', '),
+        ref:       result.ticketCodes?.[0] ?? result.bookingId,
+      });
+    }).catch(() => {});
 
     return NextResponse.json({ success: true, ...result }, { status: 200, headers: cors });
 

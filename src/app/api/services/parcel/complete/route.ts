@@ -3,6 +3,7 @@ import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 import { verifyToken } from '@/lib/api-auth';
+import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';

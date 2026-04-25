@@ -3,6 +3,7 @@ import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { fetchDriverRequestsInTx, syncDriverRequestsWrite } from '@/lib/sync-driver-request';
 import { verifyToken } from '@/lib/api-auth';
+import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -60,6 +61,14 @@ export async function POST(request: NextRequest) {
 
       syncDriverRequestsWrite(tx, driverRequestsSnap, 'cancelled', ride.driverId);
     });
+
+    /* Notify user that their ride was cancelled (non-blocking) */
+    fetchUserForNotification(callerId).then(u => {
+      if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.RIDE_CANCELLED, {
+        tripId: rideId,
+        reason: 'Annulation demandée',
+      }).catch(() => {});
+    }).catch(() => {});
 
     return NextResponse.json({ success: true });
   } catch {
