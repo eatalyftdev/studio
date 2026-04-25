@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 import { verifyToken } from '@/lib/api-auth';
+import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -65,7 +66,16 @@ export async function POST(request: NextRequest) {
       const data = await upstream.json();
       logger.info('[Food/Create] Handled by food microservice', { route: '/api/services/food/create', userId });
       const oid = data?.orderId || data?.id;
-      if (oid) fireFoodEmail(oid);
+      if (oid) {
+        fireFoodEmail(oid);
+        fetchUserForNotification(userId).then(u => {
+          if (u) notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_CONFIRMED, {
+            orderId: oid,
+            total: Number(body.totalAmount || 0) + Number(body.deliveryFee || 0),
+            eta: '30–45 min',
+          }).catch(() => {});
+        }).catch(() => {});
+      }
       return NextResponse.json(data);
     }
     if (upstream.status < 500) {
@@ -94,6 +104,13 @@ export async function POST(request: NextRequest) {
     });
     logger.info('[Food/Create] Order created via Firebase fallback', { route: '/api/services/food/create', userId, extra: { orderId: orderRef.id } });
     fireFoodEmail(orderRef.id);
+    fetchUserForNotification(userId).then(u => {
+      if (u) notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_CONFIRMED, {
+        orderId: orderRef.id,
+        total: Number(totalAmount || 0) + Number(deliveryFee || 0),
+        eta: '30–45 min',
+      }).catch(() => {});
+    }).catch(() => {});
     return NextResponse.json({ success: true, orderId: orderRef.id });
   } catch (error) {
     logger.error('[Food/Create] Order creation failed', { route: '/api/services/food/create', userId, extra: { error: (error as Error).message } });
