@@ -36,6 +36,7 @@ export const viewport: Viewport = {
   minimumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
+  interactiveWidget: 'resizes-visual',
 };
 
 export async function generateMetadata(): Promise<Metadata> {

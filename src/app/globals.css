@@ -525,4 +525,23 @@ img[loading="lazy"] {
     opacity: 0.5;
     pointer-events: none;
   }
+
+  /* ── Prevent iOS Safari auto-zoom on PlaceAutocompleteInput focus ──
+     iOS zooms any input with font-size < 16px. We force 16px here on
+     all mobile breakpoints, overriding the visual 0.875rem defaults.
+     This ONLY affects font-size — all other styles (padding, border,
+     color, background) are preserved from the variant rules above. */
+  @media (max-width: 767px) {
+    .place-autocomplete-host[data-variant="default"] input,
+    .place-autocomplete-host[data-variant="default"] gmp-place-autocomplete input,
+    .place-autocomplete-host[data-variant="default"] gmpx-place-autocomplete input,
+    .place-autocomplete-host[data-variant="inline"] input,
+    .place-autocomplete-host[data-variant="inline"] gmp-place-autocomplete input,
+    .place-autocomplete-host[data-variant="inline"] gmpx-place-autocomplete input,
+    .place-autocomplete-host[data-variant="soft"] input,
+    .place-autocomplete-host[data-variant="soft"] gmp-place-autocomplete input,
+    .place-autocomplete-host[data-variant="soft"] gmpx-place-autocomplete input {
+      font-size: 16px !important;
+    }
+  }
 }
