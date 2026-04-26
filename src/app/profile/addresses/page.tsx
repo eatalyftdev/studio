@@ -8,13 +8,14 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, MapPin, Plus, Trash2, Home, Briefcase, Heart, Star, Loader2 } from 'lucide-react';
+import { MapPin, Plus, Trash2, Home, Briefcase, Heart, Star, Loader2 } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, addDoc, deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { Autocomplete, useLoadScript } from '@react-google-maps/api';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { ProfileSubHeader } from '@/components/profile-sub-header';
 
 type Address = {
   id: string;
@@ -226,16 +227,3 @@ export default function AddressesPage() {
   );
 }
 
-export function ProfileSubHeader({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-xl border-b border-border/30" style={{ paddingTop: 'env(safe-area-inset-top, 0)' }}>
-      <div className="max-w-xl mx-auto w-full px-5 pt-3 pb-3 flex items-center justify-between">
-        <button type="button" onClick={onBack} aria-label="Back" className="size-10 rounded-full bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors">
-          <ArrowLeft size={18} />
-        </button>
-        <h1 className="text-base font-black tracking-tight">{title}</h1>
-        <span className="size-10" aria-hidden />
-      </div>
-    </header>
-  );
-}

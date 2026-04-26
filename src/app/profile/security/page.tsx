@@ -14,7 +14,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
 import { performLogout } from '@/lib/logout';
-import { ProfileSubHeader } from '@/app/profile/addresses/page';
+import { ProfileSubHeader } from '@/components/profile-sub-header';
 
 export default function SecurityPage() {
   const { user } = useUser();

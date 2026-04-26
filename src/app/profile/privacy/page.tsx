@@ -12,7 +12,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
-import { ProfileSubHeader } from '@/app/profile/addresses/page';
+import { ProfileSubHeader } from '@/components/profile-sub-header';
 
 type Key = 'shareLocation' | 'profileVisibility' | 'analytics' | 'personalizedAds';
 

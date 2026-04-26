@@ -13,7 +13,7 @@ import { collection, query, addDoc, deleteDoc, doc, serverTimestamp, updateDoc }
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { ProfileSubHeader } from '@/app/profile/addresses/page';
+import { ProfileSubHeader } from '@/components/profile-sub-header';
 
 type PaymentMethod = {
   id: string;
