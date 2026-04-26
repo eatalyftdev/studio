@@ -421,3 +421,52 @@ img[loading="lazy"] {
   }
 }
 
+
+@layer components {
+  /* Style the new google.maps.places.PlaceAutocompleteElement to look like our Inputs */
+  .place-autocomplete-host {
+    position: relative;
+    display: block;
+    width: 100%;
+  }
+  .place-autocomplete-host gmp-place-autocomplete,
+  .place-autocomplete-host gmpx-place-autocomplete {
+    display: block;
+    width: 100%;
+    --gmpx-color-surface: hsl(var(--background));
+    --gmpx-color-on-surface: hsl(var(--foreground));
+    --gmpx-color-on-surface-variant: hsl(var(--muted-foreground));
+    --gmpx-color-primary: hsl(var(--primary));
+    --gmpx-font-family-base: inherit;
+    --gmpx-font-family-headings: inherit;
+    --gmpx-font-size-base: 0.875rem;
+  }
+  .place-autocomplete-host input,
+  .place-autocomplete-host gmp-place-autocomplete input,
+  .place-autocomplete-host gmpx-place-autocomplete input {
+    width: 100% !important;
+    height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    background: transparent !important;
+    color: hsl(var(--foreground)) !important;
+    border: 1px solid hsl(var(--input)) !important;
+    border-radius: var(--radius) !important;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  .place-autocomplete-host.pl-10 input,
+  .place-autocomplete-host.pl-10 gmp-place-autocomplete input,
+  .place-autocomplete-host.pl-10 gmpx-place-autocomplete input {
+    padding-left: 2.5rem !important;
+  }
+  .place-autocomplete-host input:focus {
+    border-color: hsl(var(--ring)) !important;
+    box-shadow: 0 0 0 2px hsl(var(--ring) / 0.25) !important;
+  }
+  .place-autocomplete-host[data-disabled="true"] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
