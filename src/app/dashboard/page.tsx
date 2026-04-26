@@ -21,6 +21,7 @@ import { WelcomeHero } from '@/components/dashboard/welcome-hero';
 import { LiveRideTracker } from '@/components/dashboard/live-ride-tracker';
 import { EataPaySection } from '@/components/dashboard/eatapay-section';
 import { RecommendedForYou } from '@/components/dashboard/recommended-for-you';
+import { SupermarketsNearby } from '@/components/dashboard/supermarkets-nearby';
 import { OffersBanner } from '@/components/dashboard/offers-banner';
 import BottomNav from '@/components/bottom-nav';
 
@@ -122,6 +123,7 @@ export default function DashboardPage() {
         <LiveRideTracker />
         <EataPaySection balance={balance} />
         <RecommendedForYou />
+        <SupermarketsNearby />
         <OffersBanner />
 
         <p className="text-center text-[8px] font-black uppercase tracking-[0.4em] text-muted-foreground/40 pt-4">

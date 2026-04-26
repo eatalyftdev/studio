@@ -7,7 +7,8 @@
  */
 
 import Link from 'next/link';
-import { Bell, MapPin, Search, ChevronDown, Wallet as WalletIcon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Bell, MapPin, Search, ChevronDown, Wallet as WalletIcon, X } from 'lucide-react';
 import { useUser } from '@/firebase';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
@@ -20,10 +21,18 @@ type MobileHeaderProps = {
 
 export function MobileHeader({ walletBalance }: MobileHeaderProps) {
   const { user } = useUser();
+  const router = useRouter();
   const { location } = useGeolocation();
   const [cityName, setCityName] = useState('Cameroon');
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
+  const [searchValue, setSearchValue] = useState('');
+
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchValue.trim();
+    router.push(q ? `/food?q=${encodeURIComponent(q)}` : '/food');
+  };
 
   useEffect(() => {
     const stored = localStorage.getItem('user_last_read_notif') || '0';
@@ -98,13 +107,29 @@ export function MobileHeader({ walletBalance }: MobileHeaderProps) {
             <span className="text-foreground text-xs font-bold truncate">{cityName}</span>
             <ChevronDown size={12} className="text-muted-foreground shrink-0" />
           </button>
-          <Link
-            href="/search"
-            className="flex-1 flex items-center gap-2 h-11 px-4 rounded-2xl bg-card border border-border/50 hover:border-primary/30 transition-colors min-w-0"
+          <form
+            onSubmit={submitSearch}
+            className="flex-1 flex items-center gap-2 h-11 px-4 rounded-2xl bg-card border border-border/50 focus-within:border-primary/40 transition-colors min-w-0"
           >
             <Search size={14} className="text-muted-foreground shrink-0" />
-            <span className="text-muted-foreground text-xs font-medium truncate">Search rides, food, places...</span>
-          </Link>
+            <input
+              type="search"
+              value={searchValue}
+              onChange={(e) => setSearchValue(e.target.value)}
+              placeholder="Search rides, food, places..."
+              className="flex-1 bg-transparent border-none outline-none text-xs font-medium text-foreground placeholder:text-muted-foreground/60 min-w-0"
+            />
+            {searchValue && (
+              <button
+                type="button"
+                onClick={() => setSearchValue('')}
+                aria-label="Clear search"
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </form>
         </div>
       </div>
     </header>

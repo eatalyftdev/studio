@@ -139,11 +139,12 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    match /vendors/{id}   { allow read: if true; }
-    match /menu/{id}      { allow read: if true; }
-    match /handymen/{id}  { allow read: if true; }
-    match /nannies/{id}   { allow read: if true; }
-    match /trips/{id}     { allow read: if true; }
+    match /vendors/{id}      { allow read: if true; }
+    match /supermarkets/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /menu/{id}         { allow read: if true; }
+    match /handymen/{id}     { allow read: if true; }
+    match /nannies/{id}      { allow read: if true; }
+    match /trips/{id}        { allow read: if true; }
 
     match /broadcast_notifications/{id} {
       allow read: if isSignedIn();

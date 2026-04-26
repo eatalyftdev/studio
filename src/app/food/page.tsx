@@ -1,33 +1,31 @@
 'use client';
 
 /**
- * @fileOverview Refined Horizon Food Discovery Hub.
- * Features high-fidelity theme synchronization and tactical kitchen matching.
- * Dynamic layout optimized for discovery velocity and premium aesthetics.
+ * EataLyft Horizon — Eatz Food Discovery (mobile-first redesign).
+ *
+ * Maintains real proximity-based search using haversine distance and the
+ * `system/settings/parcels` deliveryRadiusKm config. Search bar accepts a
+ * `?q=` URL parameter so it can be deep-linked from the homepage.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser, useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, limit, doc } from 'firebase/firestore';
 import Image from 'next/image';
-import { 
-    Star, 
-    ShoppingBag, 
-    Search, 
-    X, 
-    ArrowLeft, 
-    MapPin, 
-    ChevronDown, 
-    History, 
-    Bike, 
-    Clock, 
-    SlidersHorizontal,
-    UtensilsCrossed,
-    Flame,
-    Tag,
-    Sparkles,
-    CheckCircle2
+import {
+  Star,
+  ShoppingBag,
+  Search,
+  X,
+  ChevronDown,
+  SlidersHorizontal,
+  UtensilsCrossed,
+  Plus,
+  MapPin,
+  Bike,
+  Clock,
+  Grid3X3,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -36,344 +34,453 @@ import { useLoadScript } from '@react-google-maps/api';
 import { haversineDistance, cn } from '@/lib/utils';
 import { useCart } from '@/context/cart-context';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-
+import BottomNav from '@/components/bottom-nav';
 
 const libraries: ('places')[] = ['places'];
 
 type Restaurant = {
-    id: string;
-    name: string;
-    rating: number;
-    discount?: string;
-    address: string;
-    slogan?: string;
-    location?: { latitude: number; longitude: number };
-    distance?: number;
-    photoUrl?: string;
-    status?: string;
-    cuisine?: string[];
-    estimatedPrepTime?: number;
+  id: string;
+  name: string;
+  rating?: number;
+  discount?: string;
+  address?: string;
+  slogan?: string;
+  location?: { latitude: number; longitude: number };
+  distance?: number;
+  photoUrl?: string;
+  coverUrl?: string;
+  status?: string;
+  cuisine?: string[];
+  estimatedPrepTime?: number;
+  freeDelivery?: boolean;
 };
 
 type MenuItem = {
-    id: string;
-    name: string;
-    price: number;
-    imageUrl?: string;
-    category: string;
-    vendorId: string;
+  id: string;
+  name: string;
+  price: number;
+  imageUrl?: string;
+  category: string;
+  vendorId: string;
+  vendorName?: string;
+  rating?: number;
+  prepMinutes?: number;
 };
 
-const categories = [
-    { id: 'All', label: 'All Grid' },
-    { id: 'Trending', label: 'Trending', icon: Flame },
-    { id: 'Fastest', label: 'Fastest', icon: Clock },
-    { id: 'Offers', label: 'Offers', icon: Tag },
-    { id: 'Burger', label: 'Burger' },
-    { id: 'African', label: 'African' },
-    { id: 'Pizza', label: 'Pizza' },
-    { id: 'Vegan', label: 'Vegan' },
+const CATEGORIES = [
+  { id: 'All',     label: 'All',     emoji: '🛒' },
+  { id: 'Popular', label: 'Popular', emoji: '🔥' },
+  { id: 'Pizza',   label: 'Pizza',   emoji: '🍕' },
+  { id: 'Local',   label: 'Local',   emoji: '🍲' },
+  { id: 'Burger',  label: 'Burger',  emoji: '🍔' },
 ];
 
 function FoodHubContent() {
-    const { user, isUserLoading } = useUser();
-    const router = useRouter();
-    const firestore = useFirestore();
-    const { location } = useGeolocation();
-    const [address, setAddress] = useState('Locating Terminal...');
-    const [searchQuery, setSearchQuery] = useState('');
-    const [activeCategory, setActiveCategory] = useState('All');
-    const [isDark, setIsDark] = useState(false);
-    const { cartCount } = useCart();
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const firestore = useFirestore();
+  const { location } = useGeolocation();
+  const { cartCount } = useCart();
 
-    useEffect(() => {
-        const theme = localStorage.getItem('theme') || 'light';
-        setIsDark(theme === 'dark');
-        
-        if (!isUserLoading && !user) router.push('/login');
-    }, [isUserLoading, user, router]);
+  const [address, setAddress] = useState('Locating...');
+  const [searchQuery, setSearchQuery] = useState(searchParams?.get('q') || '');
+  const [activeCategory, setActiveCategory] = useState('All');
 
-    useEffect(() => {
-        if (location && window.google) {
-            const geocoder = new window.google.maps.Geocoder();
-            geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
-                if (status === 'OK' && results && results[0]) {
-                    const cityComp = results[0].address_components.find(c => 
-                        c.types.includes('locality') || c.types.includes('sublocality') || c.types.includes('neighborhood')
-                    );
-                    setAddress(cityComp?.long_name || results[0].formatted_address.split(',')[0]);
-                } else {
-                    setAddress('Logistics Hub');
-                }
-            });
-        }
-    }, [location]);
+  useEffect(() => {
+    if (!isUserLoading && !user) router.push('/login');
+  }, [isUserLoading, user, router]);
 
-    const vendorsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'vendors'));
-    }, [firestore]);
+  // Reverse-geocode delivery address.
+  useEffect(() => {
+    if (location && (window as any).google) {
+      const geocoder = new (window as any).google.maps.Geocoder();
+      geocoder.geocode(
+        { location: { lat: location.latitude, lng: location.longitude } },
+        (results: any, status: any) => {
+          if (status === 'OK' && results?.[0]) {
+            const c = results[0].address_components.find((a: any) =>
+              a.types.includes('sublocality') || a.types.includes('locality') || a.types.includes('neighborhood'),
+            );
+            setAddress(c?.long_name || results[0].formatted_address.split(',')[0]);
+          } else {
+            setAddress('Cameroon');
+          }
+        },
+      );
+    }
+  }, [location]);
 
-    const trendingItemsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'menu'), limit(24));
-    }, [firestore]);
+  // Real-time data
+  const vendorsQuery   = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
+  const menuQuery      = useMemoFirebase(() => firestore ? query(collection(firestore, 'menu'), limit(48)) : null, [firestore]);
+  const parcelCfgRef   = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/parcels', 'config') : null, [firestore]);
 
-    const parcelConfigRef = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return doc(firestore, 'system/settings/parcels', 'config');
-    }, [firestore]);
+  const { data: parcelCfg }   = useDoc<any>(parcelCfgRef);
+  const { data: vendors, isLoading: vendorsLoading } = useCollection<Restaurant>(vendorsQuery);
+  const { data: menu,    isLoading: menuLoading }    = useCollection<MenuItem>(menuQuery);
 
-    const { data: parcelConfig } = useDoc<any>(parcelConfigRef);
-    const { data: vendors, isLoading: areVendorsLoading } = useCollection<Restaurant>(vendorsQuery);
-    const { data: trendingItems, isLoading: areItemsLoading } = useCollection<MenuItem>(trendingItemsQuery);
+  const deliveryFee     = useMemo(() => parcelCfg?.weightTiers?.[0]?.baseFare || 500, [parcelCfg]);
+  const deliveryRadiusKm = useMemo(() => parcelCfg?.foodDeliveryRadiusKm || 20, [parcelCfg]);
 
-    const deliveryFee = useMemo(() => parcelConfig?.weightTiers?.[0]?.baseFare || 500, [parcelConfig]);
-    const deliveryRadiusKm = useMemo(() => parcelConfig?.foodDeliveryRadiusKm || 20, [parcelConfig]);
+  /* ----- Proximity filtering (haversine) ----- */
+  const restaurantsWithDistance = useMemo(() => {
+    if (!vendors) return [] as Restaurant[];
+    let list = vendors.filter(r => r.id !== '_init');
+    if (location) {
+      list = list
+        .map(r => r.location?.latitude && r.location?.longitude
+          ? { ...r, distance: haversineDistance(location, r.location) }
+          : { ...r, distance: Infinity })
+        .filter(r => (r.distance ?? Infinity) <= deliveryRadiusKm);
+    }
+    return list.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+  }, [vendors, location, deliveryRadiusKm]);
 
-    const filteredAndSortedRestaurants = useMemo(() => {
-        if (!vendors) return [];
-        let result = vendors.filter(r => r.id !== '_init');
+  /* ----- Search match (vendors + menu items) ----- */
+  const filteredRestaurants = useMemo(() => {
+    let list = [...restaurantsWithDistance];
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      const matchedVendorIds = new Set(
+        (menu || []).filter(m => m.id !== '_init' && (
+          m.name?.toLowerCase().includes(q) || m.category?.toLowerCase().includes(q)
+        )).map(m => m.vendorId),
+      );
+      list = list.filter(r =>
+        r.name?.toLowerCase().includes(q) ||
+        r.slogan?.toLowerCase().includes(q) ||
+        r.cuisine?.some(c => c.toLowerCase().includes(q)) ||
+        matchedVendorIds.has(r.id),
+      );
+    }
+    if (activeCategory === 'Popular')      list = [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    else if (activeCategory !== 'All')     list = list.filter(r => r.cuisine?.some(c => c.toLowerCase().includes(activeCategory.toLowerCase())));
+    return list;
+  }, [restaurantsWithDistance, searchQuery, activeCategory, menu]);
 
-        if (location) {
-            result = result.map(r => {
-                if (r.location?.latitude && r.location?.longitude) {
-                    return { ...r, distance: haversineDistance(location, r.location) };
-                }
-                return { ...r, distance: Infinity };
-            }).filter(r => r.distance <= deliveryRadiusKm);
-        }
+  // Items used for "Recommended for you" — flatten dishes from nearby vendors.
+  const recommendedDishes = useMemo(() => {
+    const nearbyIds = new Set(restaurantsWithDistance.map(r => r.id));
+    const all = (menu || []).filter(m => m.id !== '_init' && nearbyIds.has(m.vendorId));
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return all.filter(m =>
+        m.name?.toLowerCase().includes(q) || m.category?.toLowerCase().includes(q),
+      ).slice(0, 8);
+    }
+    return all.slice(0, 5);
+  }, [menu, restaurantsWithDistance, searchQuery]);
 
-        if (searchQuery.trim()) {
-            const q = searchQuery.toLowerCase();
-            const matchedVendorIds = new Set(trendingItems?.filter(i => i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)).map(i => i.vendorId) || []);
-            result = result.filter(r => r.name.toLowerCase().includes(q) || r.slogan?.toLowerCase().includes(q) || r.cuisine?.some(c => c.toLowerCase().includes(q)) || matchedVendorIds.has(r.id));
-        }
+  if (isUserLoading || vendorsLoading || menuLoading) return <LoadingSpinner />;
 
-        if (activeCategory !== 'All') {
-            if (activeCategory === 'Trending') result.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-            else if (activeCategory === 'Fastest') result.sort((a, b) => (a.estimatedPrepTime || 99) - (b.estimatedPrepTime || 99));
-            else if (activeCategory === 'Offers') result = result.filter(r => !!r.discount);
-            else result = result.filter(r => r.cuisine?.some(c => c.toLowerCase().includes(activeCategory.toLowerCase())));
-        } else {
-            result.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
-        }
+  const popularNearby = filteredRestaurants.slice(0, 6);
 
-        return result;
-    }, [vendors, location, searchQuery, activeCategory, trendingItems, deliveryRadiusKm]);
-
-    const filteredItems = useMemo(() => {
-        if (!trendingItems) return [];
-        const valid = trendingItems.filter(i => i.id !== '_init');
-        if (!searchQuery.trim()) return valid.slice(0, 12);
-        const q = searchQuery.toLowerCase();
-        return valid.filter(i => i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q));
-    }, [trendingItems, searchQuery]);
-
-    if (isUserLoading || areVendorsLoading || areItemsLoading) return <LoadingSpinner />;
-
-    return (
-        <div className="min-h-screen bg-background text-foreground font-body transition-colors duration-700 antialiased flex flex-col items-center">
-            
-            {/* Immersive Top Bar */}
-            <header className="sticky top-0 w-full z-50 bg-background/80 backdrop-blur-2xl border-b border-white/5 flex items-center justify-between px-6 h-20 max-w-5xl mx-auto rounded-b-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.1)] pt-safe">
-                <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="icon" className="rounded-xl size-10 bg-surface border border-white/5 shadow-sm active:scale-90 transition-all" onClick={() => router.push('/dashboard')}>
-                        <ArrowLeft size={18} />
-                    </Button>
-                    <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Horizon Food</span>
-                        <div className="flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer">
-                            <MapPin size={12} className="text-primary" />
-                            <span className="text-[13px] font-black uppercase tracking-tighter truncate max-w-[150px] text-black dark:text-white">{address}</span>
-                            <ChevronDown size={12} className="text-muted-foreground opacity-40" />
-                        </div>
-                    </div>
+  return (
+    <div className="min-h-screen-d bg-background text-foreground font-body antialiased">
+      {/* Header */}
+      <header
+        className="sticky top-0 z-40 bg-background/95 backdrop-blur-xl border-b border-border/30"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0)' }}
+      >
+        <div className="px-5 pt-3 pb-3 max-w-xl mx-auto space-y-3">
+          <div className="flex items-center justify-between">
+            <Link href="/dashboard" className="flex items-center gap-2 active:scale-95 transition-transform">
+              <span className="text-primary text-2xl font-black tracking-tighter">EATZ</span>
+              <div className="flex flex-col leading-none">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Delivering to you</span>
+                <div className="flex items-center gap-1 text-foreground">
+                  <span className="text-xs font-black tracking-tight truncate max-w-[140px]">{address}</span>
+                  <ChevronDown size={11} className="text-muted-foreground" />
                 </div>
-                
-                <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="rounded-xl size-10 bg-surface border border-white/5 active:scale-90 transition-all font-black" onClick={() => router.push('/profile/history')}>
-                        <History size={18} />
-                    </Button>
-                    <Link href="/cart" className="relative group">
-                        <Button variant="ghost" size="icon" className="rounded-xl size-10 bg-surface border border-white/5 active:scale-90 transition-all relative">
-                            <ShoppingBag size={18} />
-                            {cartCount > 0 && (
-                                <span className="absolute -top-1 -right-1 size-5 bg-primary text-white text-[10px] font-black rounded-lg flex items-center justify-center border-2 border-background shadow-lg shadow-primary/30 animate-in zoom-in-50">
-                                    {cartCount}
-                                </span>
-                            )}
-                        </Button>
-                    </Link>
-                </div>
-            </header>
-
-            <main className="w-full max-w-5xl px-6 pt-8 pb-32 flex flex-col gap-10">
-                
-                {/* Search Console */}
-                <section className="relative group">
-                    <div className="absolute inset-0 bg-primary/5 blur-3xl rounded-full opacity-0 group-focus-within:opacity-100 transition-opacity duration-700"></div>
-                    <div className="relative bg-surface border border-white/5 rounded-2xl h-16 flex items-center px-5 gap-4 shadow-xl shadow-black/5 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
-                        <Search size={20} className="text-muted-foreground opacity-40 shrink-0" />
-                        <input 
-                            className="bg-transparent border-none outline-none w-full text-sm font-black uppercase tracking-widest placeholder:text-muted-foreground/30 text-black dark:text-white"
-                            placeholder="Identify Your Craving..."
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
-                        />
-                        {searchQuery ? (
-                            <Button variant="ghost" size="icon" className="size-8 rounded-full" onClick={() => setSearchQuery('')}>
-                                <X size={16} />
-                            </Button>
-                        ) : (
-                            <div className="size-9 bg-primary/10 text-primary rounded-xl flex items-center justify-center shrink-0 border border-primary/20">
-                                <SlidersHorizontal size={16} />
-                            </div>
-                        )}
-                    </div>
-                </section>
-
-                {/* Discovery Nodes (Categories) */}
-                <section className="flex gap-3 overflow-x-auto no-scrollbar py-2 -mx-6 px-6">
-                    {categories.map((cat: any) => {
-                        const Icon = cat.icon;
-                        return (
-                            <Button
-                                key={cat.id}
-                                onClick={() => setActiveCategory(cat.id)}
-                                variant={activeCategory === cat.id ? 'default' : 'ghost'}
-                                className={cn(
-                                    "px-6 h-11 rounded-2xl text-[10px] font-black uppercase tracking-[0.1em] shrink-0 transition-all active:scale-95",
-                                    activeCategory === cat.id ? "bg-primary text-white shadow-xl shadow-primary/20" : "bg-surface border border-white/5 text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                {Icon && <Icon size={14} className="mr-2" />}
-                                {cat.label}
-                            </Button>
-                        );
-                    })}
-                </section>
-
-                {/* Performance Grid: Trending */}
-                {filteredItems.length > 0 && (
-                    <section className="flex flex-col gap-6">
-                        <div className="flex justify-between items-end">
-                            <div className="flex flex-col gap-1">
-                                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Viral Manifests</span>
-                                <h2 className="text-xl font-black uppercase tracking-tighter text-black dark:text-white">Trending Now</h2>
-                            </div>
-                            <Button variant="ghost" className="text-[10px] font-black uppercase tracking-widest text-primary hover:bg-primary/10 rounded-xl px-4 h-9">Global Overview</Button>
-                        </div>
-                        <div className="flex gap-5 overflow-x-auto no-scrollbar -mx-6 px-6 pb-4">
-                            {filteredItems.map(item => (
-                                <Link key={item.id} href={`/food/${item.vendorId}`} className="group relative flex-shrink-0 w-72 aspect-[16/10] rounded-[2.5rem] overflow-hidden shadow-2xl shadow-black/10 active:scale-95 transition-all">
-                                    <Image 
-                                        src={item.imageUrl || `https://placehold.co/600x400/f20d0d/white.png?text=${encodeURIComponent(item.name[0])}`} 
-                                        alt={item.name} 
-                                        fill 
-                                        className="object-cover transition-transform duration-700 group-hover:scale-110"
-                                        sizes="300px"
-                                    />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
-                                    <div className="absolute inset-x-6 bottom-6 flex flex-col gap-1">
-                                        <Badge className="w-fit bg-primary/20 text-primary border-primary/30 backdrop-blur-md text-[8px] font-black uppercase tracking-widest h-5 px-2 mb-1">
-                                            {item.category}
-                                        </Badge>
-                                        <h3 className="text-white font-black text-lg uppercase tracking-tighter line-clamp-1">{item.name}</h3>
-                                        <p className="text-white/60 text-[10px] font-bold tracking-widest leading-none">₣ {item.price.toLocaleString()} PER MANIFEST</p>
-                                    </div>
-                                </Link>
-                            ))}
-                        </div>
-                    </section>
+              </div>
+            </Link>
+            <div className="flex items-center gap-2">
+              <Link href="/cart" className="relative size-10 rounded-full bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors">
+                <ShoppingBag size={18} />
+                {cartCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[9px] font-black flex items-center justify-center border-2 border-background">
+                    {cartCount > 9 ? '9+' : cartCount}
+                  </span>
                 )}
+              </Link>
+              <button type="button" className="size-10 rounded-full bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors">
+                <SlidersHorizontal size={16} />
+              </button>
+            </div>
+          </div>
 
-                {/* Fleet Hub: Kitchens */}
-                <section className="flex flex-col gap-6">
-                    <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Fleet Deployment</span>
-                        <h2 className="text-xl font-black uppercase tracking-tighter text-black dark:text-white">Nearby Kitchen Nodes</h2>
-                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60 mt-1">
-                            Verified Logistics Protocol within {deliveryRadiusKm} KM
-                        </p>
-                    </div>
-
-                    <div className="flex flex-col gap-4">
-                        {filteredAndSortedRestaurants.length > 0 ? (
-                            filteredAndSortedRestaurants.map(restaurant => {
-                                const photo = restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl;
-                                return (
-                                    <Link key={restaurant.id} href={`/food/${restaurant.id}`} className="relative group bg-surface border border-white/5 rounded-[2.5rem] p-4 flex gap-5 active:scale-[0.98] transition-all duration-500 hover:border-primary/20 hover:shadow-2xl hover:shadow-primary/5">
-                                        <div className="size-24 rounded-3xl overflow-hidden shrink-0 border border-white/5 shadow-inner">
-                                            <Image src={photo} alt={restaurant.name} width={96} height={96} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
-                                        </div>
-                                        <div className="flex-1 min-w-0 flex flex-col justify-between py-1">
-                                            <div className="flex justify-between items-start">
-                                                <div className="flex flex-col gap-1">
-                                                    <h3 className="text-base font-black uppercase tracking-tighter text-black dark:text-white truncate">{restaurant.name}</h3>
-                                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest truncate opacity-60">
-                                                        {restaurant.cuisine?.join(' • ') || 'Culinary Logistics'}
-                                                    </p>
-                                                </div>
-                                                <Badge variant="outline" className="h-6 gap-1 bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px] font-black rounded-lg">
-                                                    <Star size={10} className="fill-current" />
-                                                    {restaurant.rating?.toFixed(1) || '5.0'}
-                                                </Badge>
-                                            </div>
-
-                                            <div className="flex items-center gap-4 flex-wrap">
-                                                <div className="flex items-center gap-1.5 text-[9px] font-black text-muted-foreground/60 uppercase tracking-widest">
-                                                    <Clock size={12} className="text-primary/60" />
-                                                    {restaurant.estimatedPrepTime || 20}–{(restaurant.estimatedPrepTime || 20) + 10} min
-                                                </div>
-                                                {restaurant.distance != null && (
-                                                    <div className="flex items-center gap-1.5 text-[9px] font-black text-muted-foreground/60 uppercase tracking-widest">
-                                                        <MapPin size={12} className="text-primary/60" />
-                                                        {restaurant.distance.toFixed(1)} KM
-                                                    </div>
-                                                )}
-                                                <div className="flex items-center gap-1.5 bg-primary/5 border border-primary/10 text-primary px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-[0.1em]">
-                                                    <Bike size={11} />
-                                                    ₣ {deliveryFee.toLocaleString()}
-                                                </div>
-                                                {restaurant.discount && (
-                                                    <div className="bg-green-500/10 border border-green-500/20 text-green-500 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-lg">
-                                                        {restaurant.discount}
-                                                    </div>
-                                                )}
-                                                <div className="flex items-center gap-2">
-                                                    <div className={cn("size-2 rounded-full", restaurant.status === 'open' ? 'bg-green-500' : 'bg-red-500')} />
-                                                    <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground/40">{restaurant.status === 'open' ? 'Online' : 'Offline'}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </Link>
-                                );
-                            })
-                        ) : (
-                            <div className="py-24 text-center border-2 border-dashed border-white/5 rounded-[3rem] flex flex-col items-center gap-4">
-                                <UtensilsCrossed size={48} className="text-muted-foreground/20" />
-                                <div className="space-y-1">
-                                    <h3 className="text-base font-black uppercase tracking-tighter text-muted-foreground">Grid Node Silent</h3>
-                                    <p className="text-[10px] font-bold text-muted-foreground/40 uppercase tracking-widest max-w-[200px]">No kitchen deployment detected in your current geospatial sector.</p>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </section>
-            </main>
+          {/* Search bar — functional */}
+          <form
+            onSubmit={(e) => { e.preventDefault(); }}
+            className="flex items-center gap-2 h-11 px-4 rounded-2xl bg-card border border-border/50 focus-within:border-primary/40 transition-colors"
+          >
+            <Search size={15} className="text-muted-foreground shrink-0" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search for restaurants or dishes..."
+              className="flex-1 bg-transparent border-none outline-none text-sm font-medium text-foreground placeholder:text-muted-foreground/60 min-w-0"
+            />
+            {searchQuery && (
+              <button type="button" onClick={() => setSearchQuery('')} className="text-muted-foreground hover:text-foreground">
+                <X size={14} />
+              </button>
+            )}
+          </form>
         </div>
-    );
+      </header>
+
+      <main
+        className="max-w-xl mx-auto w-full px-5 pt-4 space-y-6"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0) + 7rem)' }}
+      >
+        {/* Promo banner */}
+        <PromoCard />
+
+        {/* Categories */}
+        <section className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 pb-1">
+          {CATEGORIES.map(cat => (
+            <button
+              key={cat.id}
+              onClick={() => setActiveCategory(cat.id)}
+              className={cn(
+                'flex flex-col items-center gap-1.5 shrink-0 active:scale-95 transition-all',
+                activeCategory === cat.id ? 'opacity-100' : 'opacity-70 hover:opacity-100',
+              )}
+            >
+              <div className={cn(
+                'size-14 rounded-2xl flex items-center justify-center text-2xl border transition-all',
+                activeCategory === cat.id
+                  ? 'bg-primary text-white border-primary shadow-lg shadow-primary/30'
+                  : 'bg-card border-border/50',
+              )}>
+                {cat.emoji}
+              </div>
+              <span className={cn('text-[10px] font-black tracking-tight', activeCategory === cat.id ? 'text-primary' : 'text-muted-foreground')}>
+                {cat.label}
+              </span>
+            </button>
+          ))}
+          <button onClick={() => router.push('/services')} className="flex flex-col items-center gap-1.5 shrink-0 active:scale-95 opacity-70 hover:opacity-100 transition-all">
+            <div className="size-14 rounded-2xl bg-card border border-border/50 flex items-center justify-center text-muted-foreground">
+              <Grid3X3 size={20} />
+            </div>
+            <span className="text-[10px] font-black tracking-tight text-muted-foreground">More</span>
+          </button>
+        </section>
+
+        {/* Popular Near You */}
+        {popularNearby.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <h3 className="font-black text-base tracking-tight">Popular Near You</h3>
+              <Link href="/food?q=" className="text-[10px] font-black text-primary uppercase tracking-widest hover:underline">See all</Link>
+            </div>
+            <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-5 px-5 pb-2 snap-x">
+              {popularNearby.map(r => <PopularCard key={r.id} restaurant={r} deliveryFee={deliveryFee} />)}
+            </div>
+          </section>
+        )}
+
+        {/* Recommended for you */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="font-black text-base tracking-tight">Recommended for you</h3>
+            <Link href="/food" className="text-[10px] font-black text-primary uppercase tracking-widest hover:underline">See all</Link>
+          </div>
+          {recommendedDishes.length > 0 ? (
+            <div className="space-y-2.5">
+              {recommendedDishes.map(item => <DishRow key={item.id} item={item} />)}
+            </div>
+          ) : filteredRestaurants.length > 0 ? (
+            <div className="space-y-2.5">
+              {filteredRestaurants.map(r => <RestaurantRow key={r.id} restaurant={r} deliveryFee={deliveryFee} />)}
+            </div>
+          ) : (
+            <EmptyState />
+          )}
+        </section>
+
+        {/* Eatz Express */}
+        <ExpressBanner />
+      </main>
+
+      <BottomNav />
+    </div>
+  );
+}
+
+/* ─────────── Sub-components ─────────── */
+
+function PromoCard() {
+  return (
+    <Link
+      href="/food?promo=EATZ50"
+      className="relative block rounded-[1.5rem] overflow-hidden bg-gradient-to-br from-primary via-red-600 to-red-700 shadow-xl shadow-primary/20 active:scale-[0.99] transition-transform"
+    >
+      <div className="absolute -top-8 -right-8 size-32 bg-white/10 rounded-full blur-2xl" />
+      <div className="relative px-5 py-4 flex items-center gap-4">
+        <div className="flex-1 min-w-0 text-white">
+          <h3 className="text-2xl font-black tracking-tighter leading-none">50% OFF</h3>
+          <p className="text-[11px] font-bold mt-1 opacity-90">Up to FCFA 3,000</p>
+          <p className="text-[10px] font-bold mt-0.5 opacity-75">On your first 3 orders!</p>
+          <span className="inline-block mt-2.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur border border-white/30 font-mono text-[11px] font-black tracking-widest">
+            EATZ50
+          </span>
+        </div>
+        <div className="size-20 rounded-2xl bg-white/15 flex items-center justify-center text-4xl shrink-0">
+          🍔
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function PopularCard({ restaurant, deliveryFee }: { restaurant: Restaurant; deliveryFee: number }) {
+  const photo = restaurant.photoUrl
+    || restaurant.coverUrl
+    || PlaceHolderImages.find(img => img.id === 'restaurant-1')?.imageUrl
+    || `https://placehold.co/400x300/f20d0d/white.png?text=${encodeURIComponent(restaurant.name?.[0] || 'E')}`;
+  const minPrep = restaurant.estimatedPrepTime || 25;
+
+  return (
+    <Link
+      href={`/food/${restaurant.id}`}
+      className="group flex-shrink-0 w-40 snap-start rounded-2xl bg-card border border-border/50 shadow-sm hover:shadow-lg active:scale-[0.97] transition-all overflow-hidden"
+    >
+      <div className="relative aspect-square bg-secondary">
+        <Image src={photo} alt={restaurant.name} fill sizes="160px" className="object-cover group-hover:scale-105 transition-transform duration-700" />
+      </div>
+      <div className="p-2.5 space-y-1">
+        <p className="text-foreground text-xs font-black tracking-tight truncate">{restaurant.name}</p>
+        <div className="flex items-center gap-1.5 text-[10px] font-bold">
+          <Star size={10} className="fill-amber-500 text-amber-500" />
+          <span className="text-foreground">{(restaurant.rating || 4.5).toFixed(1)}</span>
+          <span className="text-muted-foreground">·</span>
+          <span className="text-muted-foreground">{minPrep}–{minPrep + 10} min</span>
+        </div>
+        <p className="text-muted-foreground text-[10px] font-bold">FCFA {deliveryFee.toLocaleString()}</p>
+        {restaurant.freeDelivery !== false && deliveryFee === 0 && (
+          <span className="inline-block text-[9px] font-black text-emerald-600 uppercase tracking-wider">Free delivery</span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+function DishRow({ item }: { item: MenuItem }) {
+  const photo = item.imageUrl || `https://placehold.co/120x120/f20d0d/white.png?text=${encodeURIComponent(item.name?.[0] || '🍽️')}`;
+  const prep = item.prepMinutes || 30;
+  return (
+    <Link href={`/food/${item.vendorId}`} className="flex items-center gap-3 p-2.5 rounded-2xl bg-card border border-border/50 hover:shadow-md active:scale-[0.99] transition-all">
+      <div className="size-16 rounded-xl overflow-hidden shrink-0 bg-secondary relative">
+        <Image src={photo} alt={item.name} fill sizes="64px" className="object-cover" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-foreground text-sm font-black tracking-tight truncate">{item.name}</p>
+        <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest truncate">{item.vendorName || item.category}</p>
+        <div className="flex items-center gap-2 mt-1 text-[10px] font-bold">
+          <Star size={10} className="fill-amber-500 text-amber-500" />
+          <span className="text-foreground">{(item.rating || 4.6).toFixed(1)}</span>
+          <span className="text-muted-foreground">·</span>
+          <span className="text-muted-foreground">{prep} min</span>
+        </div>
+        <p className="text-foreground text-xs font-black mt-0.5">FCFA {(item.price || 0).toLocaleString()}</p>
+      </div>
+      <button
+        type="button"
+        onClick={(e) => { e.preventDefault(); }}
+        aria-label="Add to cart"
+        className="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary hover:text-white active:scale-90 transition-all shrink-0"
+      >
+        <Plus size={16} />
+      </button>
+    </Link>
+  );
+}
+
+function RestaurantRow({ restaurant, deliveryFee }: { restaurant: Restaurant; deliveryFee: number }) {
+  const photo = restaurant.photoUrl
+    || restaurant.coverUrl
+    || PlaceHolderImages.find(img => img.id === 'restaurant-1')?.imageUrl!;
+  return (
+    <Link href={`/food/${restaurant.id}`} className="flex items-center gap-3 p-2.5 rounded-2xl bg-card border border-border/50 hover:shadow-md active:scale-[0.99] transition-all">
+      <div className="size-16 rounded-xl overflow-hidden shrink-0 bg-secondary relative">
+        <Image src={photo} alt={restaurant.name} fill sizes="64px" className="object-cover" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-foreground text-sm font-black tracking-tight truncate">{restaurant.name}</p>
+        <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest truncate">{restaurant.cuisine?.join(' · ') || 'Restaurant'}</p>
+        <div className="flex items-center gap-2 mt-1 text-[10px] font-bold">
+          <Star size={10} className="fill-amber-500 text-amber-500" />
+          <span className="text-foreground">{(restaurant.rating || 4.5).toFixed(1)}</span>
+          <span className="text-muted-foreground">·</span>
+          <span className="text-muted-foreground">{restaurant.estimatedPrepTime || 25} min</span>
+          {restaurant.distance != null && Number.isFinite(restaurant.distance) && (
+            <>
+              <span className="text-muted-foreground">·</span>
+              <span className="text-muted-foreground flex items-center gap-0.5"><MapPin size={9} /> {restaurant.distance.toFixed(1)} km</span>
+            </>
+          )}
+        </div>
+      </div>
+      <span className="text-[10px] font-black text-emerald-600 uppercase tracking-wider shrink-0">
+        {deliveryFee === 0 ? 'Free' : `FCFA ${deliveryFee.toLocaleString()}`}
+      </span>
+    </Link>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="py-16 text-center border-2 border-dashed border-border/50 rounded-3xl flex flex-col items-center gap-3">
+      <UtensilsCrossed size={36} className="text-muted-foreground/30" />
+      <div className="space-y-0.5">
+        <h3 className="text-sm font-black tracking-tight text-muted-foreground">Nothing nearby yet</h3>
+        <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest max-w-[220px]">Try a different category or expand your search.</p>
+      </div>
+    </div>
+  );
+}
+
+function ExpressBanner() {
+  return (
+    <Link
+      href="/food?express=1"
+      className="relative block rounded-2xl overflow-hidden bg-gradient-to-br from-rose-50 to-rose-100 dark:from-rose-950/40 dark:to-rose-900/40 border border-rose-200/50 dark:border-rose-900/40 active:scale-[0.99] transition-transform"
+    >
+      <div className="px-5 py-4 flex items-center gap-4">
+        <div className="flex-1 min-w-0">
+          <h4 className="text-foreground text-base font-black tracking-tight">EATZ EXPRESS</h4>
+          <p className="text-muted-foreground text-[11px] font-bold mt-0.5">Fast delivery in 30 mins</p>
+          <span className="inline-flex items-center gap-1 mt-2 text-primary text-[11px] font-black uppercase tracking-widest">
+            Order now <span aria-hidden>→</span>
+          </span>
+        </div>
+        <div className="relative size-16 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-3xl">
+          🛵
+        </div>
+        <div className="absolute top-3 right-3 size-12 rounded-full bg-white shadow-lg flex flex-col items-center justify-center border border-rose-200">
+          <span className="text-primary text-sm font-black leading-none">30</span>
+          <span className="text-muted-foreground text-[8px] font-bold uppercase tracking-widest">min</span>
+        </div>
+      </div>
+    </Link>
+  );
 }
 
 export default function FoodPage() {
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
-    
-    if (!isLoaded) return <LoadingSpinner />;
-    return <FoodHubContent />;
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
+  if (!isLoaded) return <LoadingSpinner />;
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <FoodHubContent />
+    </Suspense>
+  );
 }
