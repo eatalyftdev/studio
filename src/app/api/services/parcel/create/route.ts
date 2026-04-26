@@ -62,7 +62,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { pickupLocation, dropoffLocation, price, pickupCoords, dropoffCoords, itemName, packageWeight } = payload;
+    const {
+      pickupLocation, dropoffLocation, price, pickupCoords, dropoffCoords,
+      itemName, packageWeight, packageSize, deliverySpeed,
+      promoId, promoCode, discount,
+      routeDistanceMeters, routeDurationSeconds, routePolyline,
+      distanceFareXAF, baseFareXAF,
+    } = payload;
 
     if (!pickupCoords || !dropoffCoords) {
       return NextResponse.json({ error: 'INVALID_MANIFEST', message: 'Geospatial telemetry nodes required.' }, { status: 400 });
@@ -87,11 +93,24 @@ export async function POST(request: NextRequest) {
       dropoffCoords,
       itemName: itemName || 'Standard Package',
       packageWeight: packageWeight || 1,
+      packageSize: packageSize || 'medium',
+      deliverySpeed: deliverySpeed || 'eco',
       price: price || 0,
       status: 'requested',
       paymentStatus: 'pending',
       createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp()
+      updatedAt: FieldValue.serverTimestamp(),
+      // ── Live route metadata captured from Google Directions API
+      //    on the parcel page; powers the live tracking card.
+      ...(typeof routeDistanceMeters  === 'number' && { routeDistanceMeters }),
+      ...(typeof routeDurationSeconds === 'number' && { routeDurationSeconds }),
+      ...(typeof routePolyline        === 'string' && routePolyline && { routePolyline }),
+      ...(typeof distanceFareXAF      === 'number' && { distanceFareXAF }),
+      ...(typeof baseFareXAF          === 'number' && { baseFareXAF }),
+      // Promo metadata (already client-validated)
+      ...(promoId   && { promoId   }),
+      ...(promoCode && { promoCode }),
+      ...(typeof discount === 'number' && { discount }),
     };
 
     await parcelRef.set(parcelData);

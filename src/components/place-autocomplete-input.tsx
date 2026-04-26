@@ -184,10 +184,18 @@ export function PlaceAutocompleteInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync external `value` changes into the element (controlled-ish)
+  // Sync external `value` changes into the element (controlled-ish).
+  // CRITICAL: skip sync while the user is focused/typing — overwriting the
+  // web-component's internal input mid-keystroke breaks typing entirely
+  // (which is what was happening on the parcel page pickup/dropoff fields).
   useEffect(() => {
     const el = elementRef.current;
     if (!el || value === undefined) return;
+    const active = (typeof document !== 'undefined' ? document.activeElement : null) as Node | null;
+    const isFocusedHere =
+      el === active ||
+      (typeof (el as any).contains === 'function' && (el as any).contains(active));
+    if (isFocusedHere) return;
     try {
       if (el.value !== value) el.value = value;
     } catch {}

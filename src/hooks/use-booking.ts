@@ -34,6 +34,14 @@ interface ParcelRequestData {
     promoId?: string;
     promoCode?: string;
     discount?: number;
+    // Live route metadata (Google Directions API). Optional so legacy
+    // callers continue to work; populated by the parcel page when both
+    // pickup + dropoff coordinates are set.
+    routeDistanceMeters?: number;
+    routeDurationSeconds?: number;
+    routePolyline?: string;
+    distanceFareXAF?: number;
+    baseFareXAF?: number;
 }
 
 /**

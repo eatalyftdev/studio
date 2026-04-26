@@ -7,7 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import {
   ArrowLeft, Bell, Package, Bike, Zap, Tag, X, Navigation, MapPin,
   ChevronRight, ShieldCheck, Clock, Loader2, Package2, Activity,
-  PackageCheck, PackageSearch, PackageX,
+  PackageCheck, PackageSearch, PackageX, Route, Timer,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -89,6 +89,13 @@ function ParcelPageContent() {
   const [appliedPromo,    setAppliedPromo]    = useState<any>(null);
   const [isValidating,    setIsValidating]    = useState(false);
 
+  // Live route metadata (Google Directions API)
+  const [routeDistanceMeters,  setRouteDistanceMeters]  = useState<number | null>(null);
+  const [routeDurationSeconds, setRouteDurationSeconds] = useState<number | null>(null);
+  const [routePolyline,        setRoutePolyline]        = useState<string | null>(null);
+  const [isRouting,            setIsRouting]            = useState(false);
+  const [routeError,           setRouteError]           = useState<string | null>(null);
+
   const configRef = useMemoFirebase(
     () => (firestore ? doc(firestore, 'system/settings/parcels', 'config') : null),
     [firestore],
@@ -123,22 +130,123 @@ function ParcelPageContent() {
     if (p?.geometry?.location) setDropoffPos({ lat: p.geometry.location.lat(), lng: p.geometry.location.lng() });
   };
 
-  const price = useMemo(() => {
+  // ── Live Directions API: recompute road distance + ETA whenever
+  //    pickup or dropoff coordinates change. Debounced + race-safe. ──
+  useEffect(() => {
+    if (!pickupPos || !dropoffPos || !(window as any).google?.maps) {
+      setRouteDistanceMeters(null);
+      setRouteDurationSeconds(null);
+      setRoutePolyline(null);
+      setRouteError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setIsRouting(true);
+    setRouteError(null);
+
+    const t = setTimeout(() => {
+      try {
+        const svc = new (window as any).google.maps.DirectionsService();
+        svc.route(
+          {
+            origin: pickupPos,
+            destination: dropoffPos,
+            travelMode: (window as any).google.maps.TravelMode.DRIVING,
+          },
+          (res: any, status: any) => {
+            if (cancelled) return;
+            setIsRouting(false);
+            if (status === 'OK' && res?.routes?.[0]?.legs?.[0]) {
+              const leg = res.routes[0].legs[0];
+              setRouteDistanceMeters(leg.distance?.value ?? null);
+              setRouteDurationSeconds(leg.duration?.value ?? null);
+              setRoutePolyline(res.routes[0].overview_polyline ?? null);
+            } else {
+              setRouteDistanceMeters(null);
+              setRouteDurationSeconds(null);
+              setRoutePolyline(null);
+              setRouteError('No road route found between those points.');
+            }
+          },
+        );
+      } catch (err) {
+        if (!cancelled) {
+          setIsRouting(false);
+          setRouteError('Unable to compute route.');
+        }
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [pickupPos?.lat, pickupPos?.lng, dropoffPos?.lat, dropoffPos?.lng]);
+
+  // ── Fare breakdown — driven by live road distance when available. ──
+  const fareBreakdown = useMemo(() => {
+    const spd  = deliverySpeeds.find(s => s.id === selectedSpeed);
+    const mult = spd?.multiplier ?? 1;
+
     const tier = config?.weightTiers?.find((t: any) => weight >= t.minWeight && weight <= t.maxWeight)
       ?? config?.weightTiers?.[0];
-    if (!tier) return Math.round(weight * 500);
-    const spd   = deliverySpeeds.find(s => s.id === selectedSpeed);
-    const base  = tier.baseFare ?? 500;
-    const fare  = base * (spd?.multiplier ?? 1);
-    return Math.max(0, Math.round(fare - (appliedPromo?.discountAmount ?? 0)));
-  }, [weight, config, selectedSpeed, appliedPromo]);
+
+    const baseFare      = tier?.baseFare ?? 500;
+    const includedKm    = tier?.baseKm   ?? 5;
+    const perKmCost     = config?.perKmCost ?? 200;
+    const distanceKm    = routeDistanceMeters ? routeDistanceMeters / 1000 : 0;
+    const billableKm    = Math.max(0, distanceKm - includedKm);
+    const distanceFare  = Math.round(billableKm * perKmCost);
+
+    const subtotal = Math.round((baseFare + distanceFare) * mult);
+    const discount = appliedPromo?.discountAmount ?? 0;
+    const total    = Math.max(0, subtotal - discount);
+
+    return {
+      baseFare,
+      includedKm,
+      perKmCost,
+      distanceKm,
+      billableKm,
+      distanceFare,
+      multiplier: mult,
+      subtotal,
+      discount,
+      total,
+    };
+  }, [weight, config, selectedSpeed, appliedPromo, routeDistanceMeters]);
+
+  const price = fareBreakdown.total;
 
   const etaDate = useMemo(() => {
+    // Prefer live driving duration when both pins are set; otherwise
+    // fall back to the speed-tier default (3–5d / 1–2d).
+    if (routeDurationSeconds && routeDurationSeconds > 0) {
+      const spd = deliverySpeeds.find(s => s.id === selectedSpeed);
+      // Express = pure drive time + 30min handling.
+      // Standard = drive time scaled (intercity batching, ~3x).
+      const handlingSec = selectedSpeed === 'express' ? 30 * 60 : 60 * 60;
+      const scale       = selectedSpeed === 'express' ? 1 : 2.5;
+      const ms          = (routeDurationSeconds * scale + handlingSec) * 1000;
+      return new Date(Date.now() + ms);
+    }
     const spd = deliverySpeeds.find(s => s.id === selectedSpeed);
     const d   = addDays(new Date(), spd?.etaDays ?? 4);
     d.setHours(10, 0, 0, 0);
     return d;
-  }, [selectedSpeed]);
+  }, [selectedSpeed, routeDurationSeconds]);
+
+  const etaLabel = useMemo(() => {
+    if (routeDurationSeconds && routeDurationSeconds > 0) {
+      // Live driving time, formatted as "1h 24m" or "32m".
+      const total = Math.round(routeDurationSeconds / 60);
+      const h = Math.floor(total / 60);
+      const m = total % 60;
+      return h > 0 ? `${h}h ${m}m` : `${m} min`;
+    }
+    return null;
+  }, [routeDurationSeconds]);
 
   const handleApplyPromo = async () => {
     if (!promoCode || !user) return;
@@ -162,6 +270,13 @@ function ParcelPageContent() {
       dropoffCoords: dropoffPos ?? { lat: 4.04, lng: 9.70 },
       packageSize: selectedSize, packageWeight: weight,
       deliverySpeed: selectedSpeed, itemName, price,
+      // Persist live route metadata so tracking + receipts can render
+      // the actual road distance / drive time / polyline.
+      routeDistanceMeters:  routeDistanceMeters  ?? undefined,
+      routeDurationSeconds: routeDurationSeconds ?? undefined,
+      routePolyline:        routePolyline        ?? undefined,
+      distanceFareXAF:      fareBreakdown.distanceFare,
+      baseFareXAF:          fareBreakdown.baseFare,
       ...(appliedPromo && { promoId: appliedPromo.promo.id, promoCode: appliedPromo.promo.code, discount: appliedPromo.discountAmount }),
     }, false);
     if (r?.id) router.push(`/checkout?type=Parcel&parcelId=${r.id}&fare=${price}`);
@@ -172,22 +287,24 @@ function ParcelPageContent() {
   return (
     <div className="min-h-screen bg-[#f7f7f8] pb-28">
 
-      {/* ── Fixed Header ── */}
-      <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 h-14 bg-white border-b border-zinc-100">
-        <button
-          onClick={() => router.back()}
-          className="w-8 h-8 flex items-center justify-center rounded-xl text-zinc-700 active:scale-90 transition"
-        >
-          <ArrowLeft size={20} strokeWidth={2.5} />
-        </button>
-        <h1 className="font-black text-[15px] tracking-tight text-zinc-900">Parcels</h1>
-        <Link href="/parcel/history" className="w-8 h-8 flex items-center justify-center rounded-xl text-zinc-700 relative">
-          <Bell size={20} strokeWidth={2} />
-          <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />
-        </Link>
+      {/* ── Fixed Header (Apple-safe — extends into iOS notch / dynamic island) ── */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-zinc-100 pt-safe">
+        <div className="flex items-center justify-between px-4 h-14">
+          <button
+            onClick={() => router.back()}
+            className="w-8 h-8 flex items-center justify-center rounded-xl text-zinc-700 active:scale-90 transition"
+          >
+            <ArrowLeft size={20} strokeWidth={2.5} />
+          </button>
+          <h1 className="font-black text-[15px] tracking-tight text-zinc-900">Parcels</h1>
+          <Link href="/parcel/history" className="w-8 h-8 flex items-center justify-center rounded-xl text-zinc-700 relative">
+            <Bell size={20} strokeWidth={2} />
+            <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />
+          </Link>
+        </div>
       </header>
 
-      <div className="pt-14 px-4 space-y-3">
+      <div className="pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] px-4 space-y-3">
 
         {/* ── Hero Card ── */}
         <div className="mt-4 bg-white rounded-3xl p-5 border border-zinc-100 shadow-sm flex items-center gap-4 overflow-hidden relative">
@@ -258,6 +375,46 @@ function ParcelPageContent() {
             </div>
             <ChevronRight size={16} className="text-zinc-300 shrink-0" />
           </div>
+
+          {/* ── Live Route Bar — populated by Google Directions API ── */}
+          {(pickupPos && dropoffPos) && (
+            <div className="border-t border-zinc-100 bg-gradient-to-r from-primary/5 via-white to-primary/5 px-5 py-2.5 flex items-center gap-3 text-[10px] font-bold">
+              {isRouting ? (
+                <>
+                  <Loader2 size={12} className="animate-spin text-primary shrink-0" />
+                  <span className="text-zinc-500">Calculating live road route…</span>
+                </>
+              ) : routeError ? (
+                <>
+                  <X size={12} className="text-red-500 shrink-0" />
+                  <span className="text-red-500">{routeError}</span>
+                </>
+              ) : routeDistanceMeters && routeDurationSeconds ? (
+                <>
+                  <div className="flex items-center gap-1.5 text-zinc-700">
+                    <Route size={12} className="text-primary" />
+                    <span className="font-black tabular-nums">
+                      {(routeDistanceMeters / 1000).toFixed(1)} km
+                    </span>
+                  </div>
+                  <span className="text-zinc-300">·</span>
+                  <div className="flex items-center gap-1.5 text-zinc-700">
+                    <Timer size={12} className="text-primary" />
+                    <span className="font-black tabular-nums">{etaLabel}</span>
+                    <span className="text-zinc-400 font-semibold">drive</span>
+                  </div>
+                  {fareBreakdown.distanceFare > 0 && (
+                    <>
+                      <span className="text-zinc-300 ml-auto">·</span>
+                      <span className="text-zinc-500 font-semibold">
+                        +XAF <span className="text-zinc-800 font-black">{fareBreakdown.distanceFare.toLocaleString()}</span>
+                      </span>
+                    </>
+                  )}
+                </>
+              ) : null}
+            </div>
+          )}
         </div>
 
         {/* ── Asset Manifest ── */}
@@ -383,19 +540,74 @@ function ParcelPageContent() {
           </div>
 
           <div className="space-y-1 mb-4 relative z-10">
-            <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Estimated Total</p>
-            <p className="text-3xl font-black text-white tracking-tight">
+            <div className="flex items-center gap-2">
+              <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Estimated Total</p>
+              {isRouting && (
+                <span className="flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-amber-400">
+                  <Loader2 size={9} className="animate-spin" /> Live
+                </span>
+              )}
+              {!isRouting && routeDistanceMeters && (
+                <span className="text-[8px] font-black uppercase tracking-widest text-emerald-400">
+                  · Live route
+                </span>
+              )}
+            </div>
+            <p className="text-3xl font-black text-white tracking-tight tabular-nums">
               XAF {price > 0 ? price.toLocaleString() : '—'}
             </p>
+
+            {/* Live distance + drive time row */}
+            {routeDistanceMeters && routeDurationSeconds && (
+              <div className="flex items-center gap-3 pt-1">
+                <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-300">
+                  <Route size={10} className="text-primary" />
+                  <span className="tabular-nums">{(routeDistanceMeters / 1000).toFixed(1)} km</span>
+                </span>
+                <span className="text-zinc-600">·</span>
+                <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-300">
+                  <Timer size={10} className="text-primary" />
+                  <span className="tabular-nums">{etaLabel}</span>
+                  <span className="text-zinc-500 font-semibold">drive</span>
+                </span>
+              </div>
+            )}
+
             <div className="space-y-0.5 pt-1">
               <p className="text-[11px] font-bold text-zinc-400">
-                Pickup ETA &nbsp;·&nbsp;
+                Delivery ETA &nbsp;·&nbsp;
                 <span className="text-zinc-200">
                   {format(etaDate, "EEEE, h:mm aa")}
                 </span>
               </p>
               <p className="text-[11px] text-zinc-500 font-medium">{pickupCity}</p>
             </div>
+
+            {/* Fare breakdown — only render once distance is computed */}
+            {routeDistanceMeters && fareBreakdown.distanceFare > 0 && (
+              <div className="mt-3 pt-3 border-t border-white/5 space-y-1 text-[10px] font-semibold">
+                <div className="flex justify-between text-zinc-400">
+                  <span>Base fare ({fareBreakdown.includedKm} km included)</span>
+                  <span className="text-zinc-200 tabular-nums">XAF {fareBreakdown.baseFare.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-zinc-400">
+                  <span>Distance · {fareBreakdown.billableKm.toFixed(1)} km × XAF {fareBreakdown.perKmCost}</span>
+                  <span className="text-zinc-200 tabular-nums">XAF {fareBreakdown.distanceFare.toLocaleString()}</span>
+                </div>
+                {fareBreakdown.multiplier !== 1 && (
+                  <div className="flex justify-between text-zinc-400">
+                    <span>Express multiplier</span>
+                    <span className="text-zinc-200 tabular-nums">×{fareBreakdown.multiplier}</span>
+                  </div>
+                )}
+                {fareBreakdown.discount > 0 && (
+                  <div className="flex justify-between text-emerald-400">
+                    <span>Promo discount</span>
+                    <span className="tabular-nums">−XAF {fareBreakdown.discount.toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <button

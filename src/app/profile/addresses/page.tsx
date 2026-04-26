@@ -7,7 +7,7 @@
 
 import React, { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { MapPin, Plus, Trash2, Home, Briefcase, Heart, Star, Loader2, Navigation2, Move } from 'lucide-react';
+import { MapPin, Plus, Trash2, Home, Briefcase, Heart, Star, Loader2, Navigation2, Move, Pencil, X } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, addDoc, deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
