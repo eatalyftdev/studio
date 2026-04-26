@@ -76,6 +76,7 @@ NEXT_PUBLIC_PARCEL_API = "https://parcel-service-production-af09.up.railway.app"
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = "studio-5970129460-290fb.appspot.com"
 WEBSOCKET_URL = "http://localhost:3001"
 AWS_REGION = "us-east-1"
+REDIS_KEY_PREFIX = "eatalyft:dev:"
 
 [[ports]]
 localPort = 1000

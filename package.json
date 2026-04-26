@@ -10,7 +10,11 @@
     "build": "NODE_ENV=production next build",
     "start": "next start -p 5000 -H 0.0.0.0",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "redis:ping": "node scripts/redis-ping.js",
+    "redis:init": "node scripts/redis-init.js",
+    "redis:warmup": "node scripts/redis-warmup.js",
+    "redis:validate": "node scripts/redis-validate.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1037.0",
