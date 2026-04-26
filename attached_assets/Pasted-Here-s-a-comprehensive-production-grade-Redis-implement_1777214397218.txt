@@ -1,0 +1,946 @@
+Here's a comprehensive, production-grade Redis implementation prompt for the entire Eatalyft super app system:
+
+---
+
+## 🔴 Eatalyft Redis Caching — Master Implementation Prompt
+
+---
+
+### SYSTEM CONTEXT
+
+You are a senior backend engineer implementing Redis caching across the **Eatalyft Super App** — a multi-service platform with 10 service verticals:
+
+1. Ride-Hailing (standard, pooled, premium, corporate)
+2. Parcel & B2B Logistics
+3. Food Delivery
+4. Grocery & Pharmacy
+5. Bus & Intercity Travel
+6. Hotel Booking
+7. Flight Booking
+8. Home Services (Handymen)
+9. Nanny & Childcare
+10. Vehicle & Equipment Rental
+
+**Tech Stack:** Node.js microservices · Firebase Realtime DB · PostgreSQL · Next.js frontend · React Native mobile · AI dispatch engine (Python/FastAPI)
+
+---
+
+### OBJECTIVE
+
+Implement a **production-grade Redis caching layer** across all 10 service verticals and all shared platform infrastructure. Redis must:
+
+* Reduce database load by 60–70%
+* Cut API response times from ~400ms to <80ms for cached routes
+* Support real-time features (pub/sub, live tracking, driver presence)
+* Handle session management, rate limiting, and job queues
+* Be environment-aware (local dev, staging, production with Redis Cluster)
+
+---
+
+### PART 1 — REDIS SETUP & CONFIGURATION
+
+#### 1A. Install Dependencies
+
+```bash
+# Core Redis client
+npm install ioredis
+
+# For job queues (delivery dispatch, notifications)
+npm install bullmq
+
+# For session caching
+npm install connect-redis express-session
+
+# For rate limiting
+npm install rate-limiter-flexible
+```
+
+#### 1B. Redis Client Singleton (`/lib/redis/client.ts`)
+
+```typescript
+// Implement a singleton Redis client with:
+// - Primary connection for reads/writes
+// - Subscriber connection for pub/sub (SEPARATE client — ioredis requirement)
+// - Publisher connection for pub/sub
+// - Cluster mode support for production
+// - Automatic reconnection with exponential backoff
+// - Connection health monitoring
+// - Graceful shutdown handling
+
+// Config must read from environment:
+// REDIS_URL (single node) OR REDIS_CLUSTER_NODES (comma-separated host:port)
+// REDIS_PASSWORD, REDIS_TLS (boolean), REDIS_KEY_PREFIX="eatalyft:"
+
+// Export: { redis, subscriber, publisher }
+```
+
+#### 1C. Environment Configuration
+
+```env
+# .env.local (development)
+REDIS_URL=redis://localhost:6379
+REDIS_KEY_PREFIX=eatalyft:dev:
+
+# .env.staging
+REDIS_URL=redis://:password@staging-redis:6379
+REDIS_KEY_PREFIX=eatalyft:staging:
+
+# .env.production
+REDIS_CLUSTER_NODES=redis-node-1:6379,redis-node-2:6379,redis-node-3:6379
+REDIS_PASSWORD=<strong-password>
+REDIS_TLS=true
+REDIS_KEY_PREFIX=eatalyft:prod:
+```
+
+#### 1D. Key Naming Convention
+
+```
+eatalyft:{env}:{vertical}:{entity}:{id}:{field?}
+
+Examples:
+eatalyft:prod:rides:driver:dr_123:location
+eatalyft:prod:food:restaurant:rst_456:menu
+eatalyft:prod:bus:route:rt_789:schedule
+eatalyft:prod:hotel:listing:htl_321:availability
+eatalyft:prod:auth:session:usr_111
+eatalyft:prod:ratelimit:ip:102.88.4.1
+eatalyft:prod:queue:dispatch:rides
+```
+
+---
+
+### PART 2 — SHARED INFRASTRUCTURE CACHING
+
+#### 2A. Session & Auth Cache
+
+```typescript
+// File: /lib/redis/session.ts
+// Cache: User sessions, JWT refresh tokens, OTP codes
+
+// Implement:
+// setSession(userId, sessionData, ttl=86400)     // 24hr — standard session
+// getSession(userId) → sessionData | null
+// deleteSession(userId)                           // logout
+// setOTP(phone, code, ttl=300)                   // 5min OTP
+// getOTP(phone) → code | null
+// setRefreshToken(userId, token, ttl=604800)     // 7-day refresh
+// blacklistToken(token, ttl)                     // logout invalidation
+// isTokenBlacklisted(token) → boolean
+
+// Key patterns:
+// eatalyft:prod:auth:session:{userId}
+// eatalyft:prod:auth:otp:{phone}
+// eatalyft:prod:auth:refresh:{userId}
+// eatalyft:prod:auth:blacklist:{tokenHash}
+```
+
+#### 2B. Rate Limiting
+
+```typescript
+// File: /lib/redis/rateLimiter.ts
+// Use rate-limiter-flexible with Redis backend
+
+// Implement limiters for:
+// API_GENERAL: 100 req/min per IP
+// API_AUTH: 5 attempts/15min per IP (login/OTP)
+// API_SEARCH: 30 req/min per user
+// API_BOOKING: 10 bookings/min per user
+// DRIVER_LOCATION: 1 update/sec per driver
+
+// Each limiter returns: { success: boolean, remaining: number, retryAfter?: number }
+// On limit hit: return HTTP 429 with Retry-After header
+```
+
+#### 2C. Geospatial Driver/Provider Index
+
+```typescript
+// File: /lib/redis/geoIndex.ts
+// Use Redis GEOADD / GEORADIUS / GEOPOS commands
+// ONE geo index per service vertical that has live providers
+
+// Implement:
+// updateProviderLocation(vertical, providerId, lat, lng, ttl=30)
+// getNearbyProviders(vertical, lat, lng, radiusKm, limit=20)
+//   → [{ providerId, distanceKm }]
+// removeProvider(vertical, providerId)  // offline/inactive
+// getProviderLocation(vertical, providerId) → { lat, lng } | null
+
+// Geo keys:
+// eatalyft:prod:geo:rides:drivers       (ZSET — sorted by geohash)
+// eatalyft:prod:geo:delivery:couriers
+// eatalyft:prod:geo:food:riders
+// eatalyft:prod:geo:homeservices:providers
+// etc. — one per active-location vertical
+
+// TTL strategy: provider location auto-expires in 30s if no update
+// (detects offline drivers without explicit logout)
+```
+
+#### 2D. Real-Time Pub/Sub (Live Tracking & Notifications)
+
+```typescript
+// File: /lib/redis/pubsub.ts
+// Use SEPARATE subscriber/publisher clients (ioredis requirement)
+
+// Channels:
+// eatalyft:prod:tracking:{orderId}          — GPS updates → customer app
+// eatalyft:prod:dispatch:{vertical}:{zone}  — new order broadcasts → drivers
+// eatalyft:prod:notifications:{userId}      — push notification queue
+// eatalyft:prod:surge:{vertical}:{zoneId}   — surge price broadcasts
+
+// Implement:
+// publishLocation(orderId, { lat, lng, eta, driverId })
+// subscribeToOrder(orderId, callback)
+// publishDispatch(vertical, zone, orderPayload)
+// subscribeToDispatch(vertical, zone, driverCallback)
+// publishNotification(userId, notificationPayload)
+// publishSurge(vertical, zoneId, multiplier)
+```
+
+---
+
+### PART 3 — PER-VERTICAL CACHING IMPLEMENTATION
+
+#### 3.1 — RIDE-HAILING
+
+```typescript
+// File: /services/rides/cache.ts
+
+// CACHE THESE:
+// 1. Active driver pool per zone (ZSET by availability score)
+//    Key: eatalyft:prod:rides:available:{zoneId}
+//    TTL: 10 seconds (high churn — drivers go on/offline rapidly)
+
+// 2. Trip fare estimate
+//    Key: eatalyft:prod:rides:fare:{originHash}:{destHash}:{vehicleType}
+//    TTL: 120 seconds (pricing rarely changes faster)
+
+// 3. Surge multiplier per zone
+//    Key: eatalyft:prod:rides:surge:{zoneId}
+//    TTL: 60 seconds (recalculated each minute by AI engine)
+
+// 4. Active trip state (in-progress rides)
+//    Key: eatalyft:prod:rides:trip:{tripId}
+//    TTL: 3600 seconds (auto-expires if trip abandoned)
+//    Value: { driverId, customerId, status, pickup, dropoff, startTime }
+
+// 5. Driver status
+//    Key: eatalyft:prod:rides:driver:{driverId}:status
+//    TTL: 30 seconds
+//    Value: "available" | "on_trip" | "offline"
+
+// 6. Corporate account ride limits (daily budget tracking)
+//    Key: eatalyft:prod:rides:corp:{accountId}:daily:{YYYY-MM-DD}
+//    TTL: 86400 (expires at midnight)
+
+// DO NOT CACHE: Payment processing, trip completion, earnings settlement
+```
+
+#### 3.2 — PARCEL & LOGISTICS
+
+```typescript
+// File: /services/logistics/cache.ts
+
+// CACHE THESE:
+// 1. Delivery fee estimate
+//    Key: eatalyft:prod:logistics:fee:{fromZone}:{toZone}:{weightBand}
+//    TTL: 300 seconds
+
+// 2. Parcel tracking state (real-time status)
+//    Key: eatalyft:prod:logistics:parcel:{trackingId}
+//    TTL: 86400 * 7 (7 days — parcel lifecycle)
+//    Value: { status, driverId, lastLocation, eta, events[] }
+
+// 3. Available couriers per zone
+//    Key: eatalyft:prod:logistics:couriers:{zoneId}
+//    TTL: 15 seconds
+
+// 4. B2B client daily order count (for subscription limit enforcement)
+//    Key: eatalyft:prod:logistics:b2b:{clientId}:count:{YYYY-MM-DD}
+//    TTL: 86400
+
+// 5. Multi-drop route plan (computed by AI engine)
+//    Key: eatalyft:prod:logistics:route:{batchId}
+//    TTL: 1800 (30min — routes recomputed if stale)
+
+// 6. COD float per courier (real-time cash balance tracking)
+//    Key: eatalyft:prod:logistics:cod:{courierId}
+//    TTL: none (persistent until settlement)
+```
+
+#### 3.3 — FOOD DELIVERY
+
+```typescript
+// File: /services/food/cache.ts
+
+// CACHE THESE:
+// 1. Restaurant menu (most frequently read data)
+//    Key: eatalyft:prod:food:menu:{restaurantId}
+//    TTL: 900 seconds (15min — menus change infrequently)
+//    Invalidate: on merchant dashboard menu update event
+
+// 2. Restaurant list per zone (homepage feed)
+//    Key: eatalyft:prod:food:restaurants:{zoneId}:{sortMode}
+//    TTL: 120 seconds
+//    sortMode: "popular" | "nearby" | "fast" | "new"
+
+// 3. Restaurant open/closed status
+//    Key: eatalyft:prod:food:status:{restaurantId}
+//    TTL: 60 seconds
+
+// 4. Estimated prep time per restaurant (dynamic, updated by AI)
+//    Key: eatalyft:prod:food:preptime:{restaurantId}
+//    TTL: 300 seconds
+
+// 5. Active order state
+//    Key: eatalyft:prod:food:order:{orderId}
+//    TTL: 7200 (2hr — order lifecycle)
+//    Value: { status, restaurantStatus, riderStatus, riderLocation, eta }
+
+// 6. Rider availability per zone
+//    Key: eatalyft:prod:food:riders:{zoneId}
+//    TTL: 15 seconds
+
+// 7. Featured restaurants (editorial + paid placement)
+//    Key: eatalyft:prod:food:featured:{zoneId}
+//    TTL: 3600 (1hr — curated content)
+
+// 8. User's recent orders (for reorder feature)
+//    Key: eatalyft:prod:food:recentorders:{userId}
+//    TTL: 2592000 (30 days)
+```
+
+#### 3.4 — GROCERY & PHARMACY
+
+```typescript
+// File: /services/grocery/cache.ts
+
+// CACHE THESE:
+// 1. Product catalogue per store (paginated)
+//    Key: eatalyft:prod:grocery:catalogue:{storeId}:{categoryId}:{page}
+//    TTL: 300 seconds
+//    Invalidate: on inventory webhook from store API
+
+// 2. Product availability (stock status — high read, frequent change)
+//    Key: eatalyft:prod:grocery:stock:{storeId}:{productId}
+//    TTL: 60 seconds (sync with store inventory API every minute)
+
+// 3. Store list per zone
+//    Key: eatalyft:prod:grocery:stores:{zoneId}
+//    TTL: 600 seconds
+
+// 4. Pharmacy prescription validation status
+//    Key: eatalyft:prod:pharmacy:prescription:{prescriptionId}
+//    TTL: 3600 (1hr — prescription review window)
+
+// 5. Active basket / cart state
+//    Key: eatalyft:prod:grocery:cart:{userId}
+//    TTL: 86400 (24hr cart persistence across app restarts)
+
+// 6. Flash sale / promotion catalogue
+//    Key: eatalyft:prod:grocery:promotions:{storeId}
+//    TTL: 300 seconds
+```
+
+#### 3.5 — BUS & INTERCITY TRAVEL
+
+```typescript
+// File: /services/bus/cache.ts
+
+// CACHE THESE:
+// 1. Route schedule (departures per route per day)
+//    Key: eatalyft:prod:bus:schedule:{routeId}:{YYYY-MM-DD}
+//    TTL: 1800 (30min — schedules rarely change intraday)
+
+// 2. Seat availability per departure
+//    Key: eatalyft:prod:bus:seats:{departureId}
+//    TTL: 30 seconds (high contention — users booking simultaneously)
+//    Implement optimistic locking: WATCH + MULTI/EXEC for seat reservation
+
+// 3. Route list (origin → destination options)
+//    Key: eatalyft:prod:bus:routes:{originCity}:{destCity}
+//    TTL: 3600 (routes don't change often)
+
+// 4. Ticket state (post-booking, pre-travel)
+//    Key: eatalyft:prod:bus:ticket:{ticketId}
+//    TTL: 86400 * 30 (30-day ticket validity window)
+
+// 5. Bus live location (for passenger tracking)
+//    Key: eatalyft:prod:bus:location:{busId}
+//    TTL: 60 seconds
+
+// 6. Operator dashboard stats (aggregated, refreshed every 5min)
+//    Key: eatalyft:prod:bus:operator:{operatorId}:stats:{YYYY-MM-DD}
+//    TTL: 300 seconds
+
+// CRITICAL: Seat reservation must use Redis transactions (MULTI/EXEC)
+// to prevent double-booking under concurrent load
+```
+
+#### 3.6 — HOTEL BOOKING
+
+```typescript
+// File: /services/hotel/cache.ts
+
+// CACHE THESE:
+// 1. Hotel listing catalogue per city
+//    Key: eatalyft:prod:hotel:listings:{cityId}:{sortMode}:{page}
+//    TTL: 1800 (30min)
+
+// 2. Hotel detail page (photos, amenities, policies)
+//    Key: eatalyft:prod:hotel:detail:{hotelId}
+//    TTL: 3600 (1hr — static content)
+
+// 3. Room availability + pricing per date range
+//    Key: eatalyft:prod:hotel:availability:{hotelId}:{checkIn}:{checkOut}
+//    TTL: 120 seconds (pricing volatile, especially near check-in)
+
+// 4. Search results cache (popular searches)
+//    Key: eatalyft:prod:hotel:search:{cityId}:{checkIn}:{checkOut}:{guests}
+//    TTL: 180 seconds
+
+// 5. User's saved/favourited hotels
+//    Key: eatalyft:prod:hotel:favourites:{userId}
+//    TTL: 86400 (24hr)
+
+// 6. Corporate negotiated rates per account
+//    Key: eatalyft:prod:hotel:corprates:{accountId}:{hotelId}
+//    TTL: 86400 (refreshed daily from contract data)
+```
+
+#### 3.7 — FLIGHT BOOKING
+
+```typescript
+// File: /services/flights/cache.ts
+
+// CACHE THESE:
+// 1. Flight search results (GDS calls are expensive — $0.02–$0.08 per search)
+//    Key: eatalyft:prod:flights:search:{origin}:{dest}:{date}:{class}:{pax}
+//    TTL: 180 seconds (fares change fast but 3min acceptable for UX)
+
+// 2. Fare rules per flight (baggage, change, refund policies)
+//    Key: eatalyft:prod:flights:farerules:{fareCode}
+//    TTL: 3600 (rules rarely change intraday)
+
+// 3. Popular route pairs for homepage suggestions
+//    Key: eatalyft:prod:flights:popular:{originCity}
+//    TTL: 86400 (updated once daily by analytics job)
+
+// 4. Airport lookup / autocomplete
+//    Key: eatalyft:prod:flights:airports:{queryPrefix}
+//    TTL: 604800 (7 days — airport data is essentially static)
+
+// 5. Price alert subscriptions (user watching a route)
+//    Key: eatalyft:prod:flights:alerts:{userId}:{origin}:{dest}
+//    TTL: 86400 * 30 (30-day alert window)
+
+// 6. Booking hold state (PNR reserved but not ticketed)
+//    Key: eatalyft:prod:flights:hold:{holdId}
+//    TTL: 900 (15min — standard GDS hold window)
+//    CRITICAL: Expired holds must trigger GDS cancellation via Bull queue
+
+// GDS COST OPTIMISATION: Log cache hit/miss ratio per route.
+// Target >70% cache hit rate on search to control GDS API costs.
+```
+
+#### 3.8 — HOME SERVICES
+
+```typescript
+// File: /services/homeservices/cache.ts
+
+// CACHE THESE:
+// 1. Available providers per service category per zone
+//    Key: eatalyft:prod:homeservices:available:{categoryId}:{zoneId}
+//    TTL: 60 seconds
+
+// 2. Provider profile + ratings (public-facing)
+//    Key: eatalyft:prod:homeservices:provider:{providerId}:profile
+//    TTL: 1800 (30min — ratings update after each job)
+//    Invalidate: on new review submission
+
+// 3. Service catalogue + pricing
+//    Key: eatalyft:prod:homeservices:catalogue:{categoryId}
+//    TTL: 3600 (1hr — pricing set by platform)
+
+// 4. Active booking state
+//    Key: eatalyft:prod:homeservices:booking:{bookingId}
+//    TTL: 86400 * 3 (3-day booking lifecycle max)
+
+// 5. Provider schedule / calendar (when they're free)
+//    Key: eatalyft:prod:homeservices:schedule:{providerId}:{YYYY-MM-DD}
+//    TTL: 3600
+
+// 6. Zone coverage map (which providers cover which areas)
+//    Key: eatalyft:prod:homeservices:coverage:{zoneId}
+//    TTL: 86400 (coverage changes are rare)
+```
+
+#### 3.9 — NANNY & CHILDCARE
+
+```typescript
+// File: /services/nanny/cache.ts
+
+// CACHE THESE:
+// 1. Available nannies per zone (with age-group specialization filter)
+//    Key: eatalyft:prod:nanny:available:{zoneId}:{ageGroup}
+//    TTL: 120 seconds
+
+// 2. Nanny profile (public — bio, certifications, verified badge status)
+//    Key: eatalyft:prod:nanny:profile:{nannyId}
+//    TTL: 3600 (1hr — profile changes are infrequent)
+//    Invalidate: on background check status change or new review
+
+// 3. Family's saved/favourite nannies
+//    Key: eatalyft:prod:nanny:favourites:{familyUserId}
+//    TTL: 86400 * 30
+
+// 4. Active booking state
+//    Key: eatalyft:prod:nanny:booking:{bookingId}
+//    TTL: 86400 * 7 (7-day engagement lifecycle)
+
+// 5. Subscription family plan limits
+//    Key: eatalyft:prod:nanny:sub:{familyUserId}:usage:{YYYY-MM}
+//    TTL: 2592000 (30 days — monthly subscription window)
+
+// 6. Emergency availability pool (nannies marked available for same-day)
+//    Key: eatalyft:prod:nanny:emergency:{zoneId}
+//    TTL: 30 seconds (real-time availability pool)
+```
+
+#### 3.10 — RENTAL SERVICES
+
+```typescript
+// File: /services/rentals/cache.ts
+
+// CACHE THESE:
+// 1. Vehicle/equipment listings per category per zone
+//    Key: eatalyft:prod:rentals:listings:{categoryId}:{zoneId}
+//    TTL: 300 seconds
+
+// 2. Item availability calendar
+//    Key: eatalyft:prod:rentals:availability:{itemId}:{YYYY-MM}
+//    TTL: 120 seconds (bookings can come in rapidly)
+//    Implement optimistic locking for concurrent booking prevention
+
+// 3. Rental pricing tiers
+//    Key: eatalyft:prod:rentals:pricing:{categoryId}
+//    TTL: 3600 (pricing tiers are stable)
+
+// 4. Active rental contract state
+//    Key: eatalyft:prod:rentals:contract:{contractId}
+//    TTL: 86400 * 30 (full rental period + buffer)
+
+// 5. Vendor catalogue (all items a specific vendor offers)
+//    Key: eatalyft:prod:rentals:vendor:{vendorId}:catalogue
+//    TTL: 3600
+
+// 6. Insurance options per rental category
+//    Key: eatalyft:prod:rentals:insurance:{categoryId}
+//    TTL: 86400 (updated daily from insurance partner API)
+```
+
+---
+
+### PART 4 — BULL/BULLMQ JOB QUEUES
+
+```typescript
+// File: /lib/redis/queues.ts
+// All queues use BullMQ with Redis as the broker
+
+// Define these queues:
+
+// DISPATCH QUEUE — per vertical, per zone
+// eatalyft:queue:dispatch:{vertical}:{zoneId}
+// Jobs: { orderId, orderType, location, priority }
+// Concurrency: 20 workers per zone
+// Retry: 3 attempts, exponential backoff (1s, 5s, 25s)
+
+// NOTIFICATION QUEUE
+// eatalyft:queue:notifications
+// Jobs: { userId, channel (push|sms|email), template, data }
+// Concurrency: 50 workers
+// Retry: 5 attempts
+
+// PAYMENT SETTLEMENT QUEUE (drivers/providers)
+// eatalyft:queue:settlements
+// Jobs: { providerId, amount, currency, vertical }
+// Concurrency: 10 workers (rate-limited by mobile money API)
+// No retry on final failure — escalate to manual review
+
+// SURGE RECALCULATION QUEUE
+// eatalyft:queue:surge
+// Runs every 60 seconds per active zone per vertical
+// Jobs: { vertical, zoneId }
+
+// ANALYTICS INGEST QUEUE
+// eatalyft:queue:analytics
+// All order/event data → async ingest to PostgreSQL + BigQuery
+// Concurrency: 30 workers
+// Ensures analytics never blocks real-time order flow
+
+// GDS FLIGHT HOLD EXPIRY QUEUE (delayed jobs)
+// eatalyft:queue:flights:holdexpiry
+// Delayed job set at booking time, fires at TTL to cancel GDS hold
+// Jobs: { holdId, pnr, gdsProvider }
+
+// For each queue, implement:
+// addJob(queueName, jobData, options?)
+// processQueue(queueName, workerFn, concurrency)
+// getQueueStats(queueName) → { waiting, active, completed, failed }
+// retryFailed(queueName)
+// clearCompleted(queueName, olderThanHours)
+```
+
+---
+
+### PART 5 — CACHE INVALIDATION STRATEGY
+
+```typescript
+// File: /lib/redis/invalidation.ts
+
+// INVALIDATION PATTERNS:
+
+// 1. EVENT-DRIVEN (preferred — triggered by domain events)
+//    On: menu update → invalidate food:menu:{restaurantId}
+//    On: driver goes offline → remove from geo index + status key
+//    On: hotel updates pricing → invalidate hotel:availability:{hotelId}:*
+//    On: nanny background check complete → invalidate nanny:profile:{nannyId}
+//    On: bus seat booked → invalidate bus:seats:{departureId}
+
+// 2. TTL-BASED (automatic — no code needed, just set correct TTL)
+//    Driver location: 30s
+//    Surge multiplier: 60s
+//    Seat availability: 30s
+//    Flight search: 180s
+//    Menu: 900s
+
+// 3. PATTERN-BASED INVALIDATION (use sparingly — expensive on clusters)
+//    redis.keys("eatalyft:prod:hotel:availability:{hotelId}:*")
+//    → then delete all matching keys
+//    NOTE: Use SCAN not KEYS in production to avoid blocking
+
+// Implement:
+// invalidateByPattern(pattern: string): Promise<number>  // returns deleted count
+// invalidateKeys(keys: string[]): Promise<void>
+// invalidateVertical(vertical: string): Promise<void>    // nuclear option — full vertical flush
+
+// EVENT BUS INTEGRATION:
+// Each microservice publishes domain events to Redis pub/sub
+// Invalidation service subscribes and clears relevant keys
+// Channel: eatalyft:prod:events:{vertical}
+```
+
+---
+
+### PART 6 — MONITORING & OBSERVABILITY
+
+```typescript
+// File: /lib/redis/monitoring.ts
+
+// METRICS TO TRACK (expose via /metrics endpoint for Prometheus):
+
+// Cache hit rate per vertical:
+// eatalyft_cache_hits_total{vertical, key_type}
+// eatalyft_cache_misses_total{vertical, key_type}
+
+// Redis memory usage:
+// eatalyft_redis_memory_used_bytes
+// eatalyft_redis_memory_peak_bytes
+
+// Queue depth per queue:
+// eatalyft_queue_waiting{queue_name}
+// eatalyft_queue_failed{queue_name}
+
+// Key expiry rate:
+// eatalyft_keys_expired_total
+
+// Connection pool health:
+// eatalyft_redis_connected_clients
+// eatalyft_redis_blocked_clients
+
+// Implement:
+// getCacheStats() → { hitRate, missRate, memoryUsed, keyCount }
+// getQueueHealth() → { [queueName]: { waiting, active, failed } }
+// getSlowLogs(threshold=10ms) → slowlog entries
+// runHealthCheck() → { status: 'ok'|'degraded'|'down', latencyMs }
+```
+
+---
+
+### PART 7 — EATALYFT-SPECIFIC HELPER UTILITIES
+
+```typescript
+// File: /lib/redis/helpers.ts
+
+// Build these reusable utilities used across all 10 verticals:
+
+// 1. withCache<T>(key, ttl, fetchFn) → T
+//    Generic cache-aside pattern. Checks cache first, calls fetchFn on miss,
+//    stores result, returns value. Use for all GET endpoints.
+
+// 2. withLock(resource, ttl, workFn)
+//    Distributed lock using SET NX PX. Prevents race conditions on:
+//    - seat reservation (bus, rental)
+//    - driver assignment
+//    - inventory deduction (grocery)
+//    Throws LockAcquisitionError if lock held by another process.
+
+// 3. atomicIncrement(key, ttl?) → number
+//    INCR with optional EXPIRE. Used for:
+//    - Daily booking counters (B2B limits)
+//    - Subscription usage tracking
+//    - Rate limiter fallback
+
+// 4. safeGetJSON<T>(key) → T | null
+//    GET + JSON.parse with error handling. Never throws.
+
+// 5. safeSetJSON(key, value, ttlSeconds)
+//    JSON.stringify + SET EX. Validates JSON-serializability first.
+
+// 6. mGetCached(keys[]) → (T | null)[]
+//    MGET for batch cache reads. Used for:
+//    - Loading multiple restaurant statuses at once
+//    - Fetching driver details for dispatch list
+
+// 7. pipeline(operations[]) → results[]
+//    Wraps Redis pipeline for batching multiple operations.
+//    Use when setting multiple keys after a DB query (e.g., full order hydration).
+
+// 8. buildKey(...segments: string[]) → string
+//    Constructs namespaced key: join with ":" + prepend KEY_PREFIX
+//    Ensures consistent naming across all services.
+```
+
+---
+
+### PART 8 — SETUP GUIDE (POST-BUILD)
+
+> **Run this sequentially after the full Eatalyft platform is built and all services are running correctly without Redis. Redis is a performance and scalability layer — never introduce it before the core logic is stable.**
+
+---
+
+#### Step 1 — Local Development Setup
+
+```bash
+# Install Redis locally (macOS)
+brew install redis
+brew services start redis
+
+# Install Redis locally (Ubuntu/WSL)
+sudo apt-get install redis-server
+sudo systemctl start redis
+
+# Verify it's running
+redis-cli ping
+# Expected: PONG
+
+# Check version (must be 7.0+ for all features used)
+redis-cli INFO server | grep redis_version
+```
+
+---
+
+#### Step 2 — Install Redis GUI (Optional but Recommended)
+
+```bash
+# RedisInsight — official Redis GUI
+# Download from: https://redis.com/redis-enterprise/redis-insight/
+
+# Or use TablePlus / Another Redis Desktop Manager
+# Connect to: redis://localhost:6379
+```
+
+---
+
+#### Step 3 — Run the Eatalyft Redis Init Script
+
+```bash
+# After npm install, run the init script to:
+# - Verify connection
+# - Set up key prefixes
+# - Pre-warm static caches (airport data, service catalogues)
+# - Create BullMQ queues
+
+node scripts/redis-init.js
+
+# Expected output:
+# ✅ Redis connected: localhost:6379
+# ✅ Key prefix set: eatalyft:dev:
+# ✅ Static data pre-warmed: airports (3,847 entries)
+# ✅ Static data pre-warmed: service catalogue (6 categories)
+# ✅ Queues created: dispatch, notifications, settlements, surge, analytics
+# ✅ Redis ready for Eatalyft
+```
+
+---
+
+#### Step 4 — Enable Redis Per Service (Feature Flags)
+
+```typescript
+// /config/redis-flags.ts
+// Toggle Redis on service-by-service. Start with lowest-risk verticals.
+
+export const REDIS_FLAGS = {
+  sessions:         true,   // Enable first — lowest risk
+  rateLimiting:     true,   // Enable second — pure performance win
+  rideHailing:      false,  // Enable after session/rate works
+  logistics:        false,
+  foodDelivery:     false,
+  groceryPharmacy:  false,
+  busTravel:        false,
+  hotelBooking:     false,
+  flightBooking:    false,
+  homeServices:     false,
+  nannyChildcare:   false,
+  rentalServices:   false,
+  geoIndex:         false,  // Enable last — requires driver app integration
+  pubsub:           false,  // Enable after geo — real-time tracking
+  jobQueues:        false,  // Enable last — replaces synchronous dispatch
+};
+```
+
+---
+
+#### Step 5 — Validate Per Vertical (Before Enabling Each Flag)
+
+```bash
+# Run the validation suite for a specific vertical before enabling its flag:
+npm run redis:validate -- --vertical=rides
+
+# Each validation test checks:
+# ✅ Cache reads return correct data
+# ✅ Cache TTL is within expected range
+# ✅ Invalidation clears correct keys
+# ✅ Concurrent requests don't produce stale data
+# ✅ Cache miss falls back to DB correctly
+# ✅ No data written to cache that should be DB-only (payments, etc.)
+```
+
+---
+
+#### Step 6 — Staging Deployment (Redis ElastiCache or Upstash)
+
+```bash
+# Option A: AWS ElastiCache (Redis 7.x, single node for staging)
+# - Provision in same VPC as your ECS/EC2 services
+# - Set: REDIS_URL=redis://:password@your-elasticache-endpoint:6379
+
+# Option B: Upstash (serverless Redis — zero infra management)
+# - Create cluster at upstash.com
+# - Set: REDIS_URL=rediss://:token@your-endpoint.upstash.io:6379
+# - Enable TLS: REDIS_TLS=true
+
+# Verify staging connection:
+npm run redis:ping -- --env=staging
+```
+
+---
+
+#### Step 7 — Production Redis Cluster Setup
+
+```bash
+# Minimum production cluster: 3 primary + 3 replica nodes
+# (protects against single-node failure)
+
+# Recommended sizing for 10K MAU:
+# Node type: cache.r7g.large (AWS) — 6.38GB RAM, 2 vCPU
+# Nodes: 3 primaries, 3 replicas
+# Estimated Redis memory usage at 10K MAU: ~1.2GB
+
+# For 100K MAU:
+# Node type: cache.r7g.xlarge — 12.93GB RAM
+# Consider sharding by vertical (separate cluster per high-load vertical)
+
+# Enable:
+# - Redis AUTH (password)
+# - TLS in-transit
+# - Encryption at rest
+# - Automatic failover
+# - Daily snapshots (RDB) + AOF persistence
+```
+
+---
+
+#### Step 8 — Cache Warm-Up on Deployment
+
+```bash
+# Run after every production deployment to pre-warm critical caches
+# Prevents cold-start latency spike after deploys
+
+npm run redis:warmup -- --env=production
+
+# Warms:
+# - Airport autocomplete data
+# - All active bus route schedules (today + 7 days)
+# - Top 50 restaurant menus per city
+# - Top 20 hotel listings per city
+# - Service catalogue for all home service categories
+# - Surge multipliers (initialized to 1.0 per zone)
+```
+
+---
+
+#### Step 9 — Set Up Monitoring Alerts
+
+```bash
+# Add these Redis alerts to your monitoring system (Datadog / Grafana / CloudWatch):
+
+# 🔴 CRITICAL alerts:
+# - Redis connection failure (any node) → page on-call
+# - Memory usage > 85% → page on-call + scale immediately
+# - Queue "dispatch" depth > 500 jobs → page on-call
+# - Cache hit rate < 40% (sustained 5min) → alert engineering
+
+# 🟡 WARNING alerts:
+# - Memory usage > 70% → alert
+# - Queue "notifications" depth > 1000 → alert
+# - Any queue has > 100 failed jobs → alert
+# - p99 Redis latency > 50ms → alert
+# - GDS flight search cache hit rate < 60% → alert (GDS cost risk)
+```
+
+---
+
+#### Step 10 — Load Test Redis Layer
+
+```bash
+# Before go-live, run load test to validate Redis handles peak load:
+
+# Install k6
+brew install k6
+
+# Run the Eatalyft Redis load test suite
+k6 run scripts/redis-load-test.js --vus=500 --duration=5m
+
+# Target results:
+# ✅ p95 cached API response < 80ms
+# ✅ p95 uncached (DB fallback) response < 400ms
+# ✅ Zero Redis connection errors under 500 concurrent users
+# ✅ Cache hit rate > 65% under simulated load
+# ✅ Dispatch queue processes 200 jobs/minute without backlog
+```
+
+---
+
+### QUICK REFERENCE — TTL CHEAT SHEET
+
+| Data Type | TTL | Reason |
+|---|---|---|
+| User session | 86400s (24h) | Balance security vs. UX |
+| OTP code | 300s (5min) | Security constraint |
+| Driver location | 30s | Real-time accuracy |
+| Surge multiplier | 60s | Recalculated each minute |
+| Seat availability | 30s | High-contention booking |
+| Active trip/order | 3600s (1hr) | Order lifecycle |
+| Restaurant menu | 900s (15min) | Infrequent merchant changes |
+| Hotel availability | 120s | Pricing volatility |
+| Flight search | 180s | GDS cost vs. freshness |
+| Bus schedule | 1800s (30min) | Stable intraday |
+| Static catalogues | 3600s (1hr) | Config-level data |
+| Airport data | 604800s (7 days) | Essentially static |
+| Cart/basket | 86400s (24h) | Cross-session persistence |
+| B2B daily counters | 86400s | Resets at midnight |
+
+---
+
+This prompt is designed to be dropped directly into a new conversation with your engineering team or an AI coding assistant. It covers the complete Redis architecture for all 10 Eatalyft service verticals, is sequenced for safe incremental rollout, and gives your team the exact setup steps to follow once the core platform is running.
