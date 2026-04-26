@@ -239,7 +239,7 @@ export default function ProfilePage() {
           </p>
           <div className="mt-4 grid grid-cols-3 gap-2">
             <ActionPill icon={Plus} label="Add Money" href="/profile/wallet?action=topup" />
-            <ActionPill icon={Send} label="Send" href="/profile/wallet?action=send" />
+            <ActionPill icon={Send} label="Send" href="/profile/wallet/send" />
             <ActionPill icon={Receipt} label="Transactions" href="/profile/wallet" />
           </div>
         </section>

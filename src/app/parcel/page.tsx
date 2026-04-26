@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { useToast } from '@/hooks/use-toast';
 import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
@@ -28,10 +28,26 @@ const packageSizes = [
   { id: 'large',  label: 'Large',  desc: '20 – 50 KG' },
 ];
 
-const deliverySpeeds = [
-  { id: 'eco',     label: 'Standard', sub: '3 – 5 Days', icon: Bike, multiplier: 1.0, etaDays: 4 },
-  { id: 'express', label: 'Express',  sub: '1 – 2 Days', icon: Zap,  multiplier: 1.5, etaDays: 1 },
+type SpeedTier = {
+  id: string;
+  label: string;
+  sub: string;
+  multiplier: number;
+  etaDays: number;
+  enabled?: boolean;
+};
+
+const DEFAULT_DELIVERY_SPEEDS: SpeedTier[] = [
+  { id: 'eco',      label: 'Standard', sub: '3 – 5 Days', multiplier: 1.0, etaDays: 4, enabled: true },
+  { id: 'express',  label: 'Express',  sub: '1 – 2 Days', multiplier: 1.5, etaDays: 1, enabled: true },
+  { id: 'same_day', label: 'Same Day', sub: 'Today',      multiplier: 2.2, etaDays: 0, enabled: true },
 ];
+
+const speedIcon = (id: string) => {
+  if (id === 'same_day') return Timer;
+  if (id === 'express') return Zap;
+  return Bike;
+};
 
 const whyFeatures = [
   { icon: Activity,    label: 'Real-time',   sub: 'Tracking'  },
@@ -101,6 +117,21 @@ function ParcelPageContent() {
     [firestore],
   );
   const { data: config } = useDoc<any>(configRef);
+
+  // Delivery speeds — sync from admin config, fall back to defaults.
+  const deliverySpeeds: SpeedTier[] = useMemo(() => {
+    const fromAdmin: SpeedTier[] = Array.isArray(config?.deliverySpeeds) ? config!.deliverySpeeds : [];
+    const enabled = fromAdmin.filter((s) => s?.id && s?.enabled !== false);
+    return enabled.length > 0 ? enabled : DEFAULT_DELIVERY_SPEEDS;
+  }, [config]);
+
+  // Make sure the selected speed always points at a tier that exists.
+  useEffect(() => {
+    if (!deliverySpeeds.find((s) => s.id === selectedSpeed)) {
+      setSelectedSpeed(deliverySpeeds[0]?.id ?? 'eco');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deliverySpeeds]);
 
   const parcelsRef = useMemoFirebase(
     () => (firestore && user)
@@ -341,14 +372,14 @@ function ParcelPageContent() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-0.5">Collection Node</p>
-              <PlaceAutocompleteInput
+              <InAppPlaceAutocomplete
                 variant="soft"
-                showIcon={false}
                 value={pickupLocation}
                 onInputChange={setPickupLocation}
                 onPlaceSelect={handlePickupSelect}
                 countryRestriction="cm"
                 placeholder="Enter pickup address..."
+                enableCurrentLocation
               />
             </div>
             <ChevronRight size={16} className="text-zinc-300 shrink-0" />
@@ -363,14 +394,13 @@ function ParcelPageContent() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-0.5">Delivery Terminal</p>
-              <PlaceAutocompleteInput
+              <InAppPlaceAutocomplete
                 variant="soft"
-                showIcon={false}
                 value={dropoffLocation}
                 onInputChange={setDropoffLocation}
                 onPlaceSelect={handleDropoffSelect}
                 countryRestriction="cm"
-                placeholder="Enter delivery terminal..."
+                placeholder="Enter delivery destination..."
               />
             </div>
             <ChevronRight size={16} className="text-zinc-300 shrink-0" />
@@ -472,9 +502,9 @@ function ParcelPageContent() {
         {/* ── Delivery Speed ── */}
         <div className="space-y-2">
           <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500 px-1">Delivery Speed</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className={cn('grid gap-3', deliverySpeeds.length >= 3 ? 'grid-cols-3' : 'grid-cols-2')}>
             {deliverySpeeds.map(spd => {
-              const Icon = spd.icon;
+              const Icon = speedIcon(spd.id);
               const active = selectedSpeed === spd.id;
               return (
                 <button
