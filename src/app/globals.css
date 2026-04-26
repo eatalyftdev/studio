@@ -332,15 +332,17 @@ img[loading="lazy"] {
    Critical: minimum 16px font-size on all interactive form elements.
    ───────────────────────────────────────────────────────────────────── */
 @layer base {
-  /* Prevent zoom on input focus across all mobile browsers */
+  /* Prevent zoom on input focus across all mobile browsers.
+     Buttons are intentionally excluded — they don't trigger zoom and
+     many of our buttons use small uppercase tracking text. */
   input,
   textarea,
-  select,
-  button {
+  select {
     font-size: 16px;
   }
 
-  /* iOS-specific: ensure search/email/tel/number/url inputs also stay 16px */
+  /* iOS-specific: force 16px on every text-bearing input variant.
+     Anything below 16px causes Safari to zoom on focus. */
   input[type="text"],
   input[type="email"],
   input[type="password"],
@@ -352,12 +354,12 @@ img[loading="lazy"] {
   input[type="datetime-local"],
   input[type="month"],
   input[type="week"],
-  input[type="time"] {
+  input[type="time"],
+  input:not([type]),
+  textarea,
+  select {
     font-size: 16px !important;
-    /* Prevent iOS rounded styling from breaking layout */
-    -webkit-appearance: none;
-    appearance: none;
-    /* Smooth focus, no layout jump */
+    /* Smooth focus state — no layout jump */
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
   }
 
