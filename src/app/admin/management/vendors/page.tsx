@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils';
 import { createVendorAction } from './vendor-actions';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
 
@@ -232,7 +232,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                             <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Search Address</Label>
                             <div className="relative group">
                                 <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary z-10" />
-                                <PlaceAutocompleteInput
+                                <InAppPlaceAutocomplete
                                     showIcon={false}
                                     inputClassName="pl-12"
                                     placeholder="Search for your kitchen address..."

@@ -41,8 +41,12 @@ interface Suggestion {
 }
 
 export interface InAppPlaceAutocompleteProps {
-  value: string;
-  onInputChange: (value: string) => void;
+  /** Controlled value. Omit to use uncontrolled mode with `defaultValue`. */
+  value?: string;
+  /** Required when `value` is provided. */
+  onInputChange?: (value: string) => void;
+  /** Initial value for uncontrolled mode. */
+  defaultValue?: string;
   onPlaceSelect: (place: InAppPlaceLite | null) => void;
   placeholder?: string;
   countryRestriction?: string | string[];
@@ -52,6 +56,8 @@ export interface InAppPlaceAutocompleteProps {
   enableCurrentLocation?: boolean;
   /** Visual style. `soft` = no border, transparent (for use inside cards). */
   variant?: 'default' | 'soft';
+  /** Show the leading magnifier icon on `default` variant. */
+  showIcon?: boolean;
   disabled?: boolean;
   id?: string;
 }
@@ -82,6 +88,7 @@ function whenPlacesReady(): Promise<typeof google.maps.places> {
 export function InAppPlaceAutocomplete({
   value,
   onInputChange,
+  defaultValue,
   onPlaceSelect,
   placeholder = 'Search for an address',
   countryRestriction,
@@ -89,11 +96,22 @@ export function InAppPlaceAutocomplete({
   inputClassName,
   enableCurrentLocation = false,
   variant = 'default',
+  showIcon = true,
   disabled = false,
   id,
 }: InAppPlaceAutocompleteProps) {
   const reactId = useId();
   const inputId = id ?? `inapp-ac-${reactId}`;
+  const isControlled = value !== undefined;
+  const [internalValue, setInternalValue] = useState<string>(defaultValue ?? '');
+  const currentValue = isControlled ? (value as string) : internalValue;
+  const emit = useCallback(
+    (next: string) => {
+      if (!isControlled) setInternalValue(next);
+      onInputChange?.(next);
+    },
+    [isControlled, onInputChange],
+  );
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -173,7 +191,7 @@ export function InAppPlaceAutocomplete({
   );
 
   const handleChange = (next: string) => {
-    onInputChange(next);
+    emit(next);
     setOpen(true);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => runFetch(next), DEBOUNCE_MS);
@@ -182,7 +200,7 @@ export function InAppPlaceAutocomplete({
   // ── Resolve a placeId → full Place details and bubble up ────────────────
   const handlePick = async (s: Suggestion) => {
     setOpen(false);
-    onInputChange(s.secondary ? `${s.primary}, ${s.secondary}` : s.primary);
+    emit(s.secondary ? `${s.primary}, ${s.secondary}` : s.primary);
     try {
       const places = await whenPlacesReady();
       const place = new (places as any).Place({ id: s.placeId, requestedLanguage: 'en' });
@@ -202,7 +220,7 @@ export function InAppPlaceAutocomplete({
           : undefined,
         address_components: place.addressComponents as any,
       };
-      if (lite.formatted_address) onInputChange(lite.formatted_address);
+      if (lite.formatted_address) emit(lite.formatted_address);
       onPlaceSelect(lite);
     } catch (err) {
       // eslint-disable-next-line no-console
@@ -243,7 +261,7 @@ export function InAppPlaceAutocomplete({
         } catch {
           /* keep "Current Location" fallback */
         }
-        onInputChange(formatted);
+        emit(formatted);
         onPlaceSelect({
           formatted_address: formatted,
           name: formatted,
@@ -280,7 +298,7 @@ export function InAppPlaceAutocomplete({
   };
 
   const showCurrentLocationItem =
-    enableCurrentLocation && open && (value.trim().length === 0 || suggestions.length === 0 || !loading);
+    enableCurrentLocation && open && (currentValue.trim().length === 0 || suggestions.length === 0 || !loading);
 
   return (
     <div ref={wrapperRef} className={cn('relative w-full', className)}>
@@ -292,7 +310,7 @@ export function InAppPlaceAutocomplete({
             : 'rounded-xl px-0',
         )}
       >
-        {variant === 'default' && (
+        {variant === 'default' && showIcon && (
           <Search size={16} className="text-muted-foreground shrink-0" aria-hidden />
         )}
         <input
@@ -305,7 +323,7 @@ export function InAppPlaceAutocomplete({
           spellCheck={false}
           enterKeyHint="search"
           disabled={disabled}
-          value={value}
+          value={currentValue}
           placeholder={placeholder}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={() => setOpen(true)}
@@ -317,12 +335,12 @@ export function InAppPlaceAutocomplete({
             inputClassName,
           )}
         />
-        {value && !disabled && (
+        {currentValue && !disabled && (
           <button
             type="button"
             onPointerDown={(e) => e.preventDefault()}
             onClick={() => {
-              onInputChange('');
+              emit('');
               onPlaceSelect(null);
               setSuggestions([]);
               setOpen(true);

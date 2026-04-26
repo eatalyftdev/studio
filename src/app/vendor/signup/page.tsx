@@ -17,7 +17,7 @@ import { AuthForm } from '@/components/auth-form';
 import { User, Building, MapPin, Phone, Mail, Lock, ArrowRight, Clock, Image as ImageIcon, Map as MapIcon, LocateFixed } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Label } from '@/components/ui/label';
 
@@ -251,7 +251,7 @@ export default function VendorSignupPage() {
                     <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Search Address</Label>
                     <div className="relative group">
                         <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
-                        <PlaceAutocompleteInput
+                        <InAppPlaceAutocomplete
                             showIcon={false}
                             inputClassName="pl-12"
                             placeholder="Search for your kitchen address..."

@@ -50,7 +50,7 @@ import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -283,7 +283,7 @@ export default function HotelSignupPage() {
                     <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Search Terminal</Label>
                     <div className="relative group">
                         <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
-                        <PlaceAutocompleteInput
+                        <InAppPlaceAutocomplete
                             showIcon={false}
                             inputClassName="pl-12"
                             placeholder="Search physical address..."

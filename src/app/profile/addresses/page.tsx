@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { MapPin, Plus, Trash2, Home, Briefcase, Heart, Star, Loader2, Navigation2, Move, Pencil, X } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, addDoc, deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -326,13 +326,14 @@ export default function AddressesPage() {
             />
 
             {/* Place autocomplete */}
-            <PlaceAutocompleteInput
+            <InAppPlaceAutocomplete
               countryRestriction="cm"
-              showIcon={false}
+              variant="soft"
               value={addressText}
               onInputChange={setAddressText}
               placeholder="Search address"
               inputClassName="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 text-sm font-medium"
+              enableCurrentLocation
               onPlaceSelect={place => {
                 if (place?.formatted_address) setAddressText(place.formatted_address);
                 if (place?.geometry?.location) {

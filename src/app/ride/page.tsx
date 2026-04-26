@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { ArrowRight, Bike, Car, ChevronRight, Grid3X3, MapPin, Navigation, Search } from 'lucide-react';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useToast } from '@/hooks/use-toast';
@@ -260,14 +260,14 @@ function RideOnboardingContent() {
                   <Search className="size-4 text-primary" />
                 </div>
                 <div className="flex-1">
-                  <PlaceAutocompleteInput
-                    variant="inline"
-                    showIcon={false}
+                  <InAppPlaceAutocomplete
+                    variant="soft"
                     value={searchValue}
                     onInputChange={setSearchValue}
                     onPlaceSelect={handleDestinationSelected}
                     countryRestriction="cm"
                     placeholder="Where are you going?"
+                    enableCurrentLocation
                   />
                 </div>
                 {searchValue && (

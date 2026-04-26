@@ -16,7 +16,7 @@ import { User, Baby, Phone, Mail, Lock, ArrowRight, Sparkles, LocateFixed, MapPi
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import LoadingSpinner from '@/components/loading-spinner';
 import { createNannyAction } from '@/app/admin/admin-actions';
 import { useS3Upload } from '@/hooks/use-s3-upload';
@@ -212,7 +212,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">Care Hub Location</h3>
             <div className="relative mb-4 group">
                 <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
-                <PlaceAutocompleteInput
+                <InAppPlaceAutocomplete
                     showIcon={false}
                     inputClassName="pl-10"
                     placeholder="Search care address..."

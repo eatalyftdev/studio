@@ -50,7 +50,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useForm } from 'react-hook-form';
@@ -306,7 +306,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                                 <FormLabel className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Verified physical Node</FormLabel>
                                                 <div className="relative group">
                                                     <LocateFixed className="absolute left-5 top-1/2 -translate-y-1/2 size-5 text-primary opacity-40 group-focus-within:opacity-100 transition-opacity z-10" />
-                                                    <PlaceAutocompleteInput
+                                                    <InAppPlaceAutocomplete
                                                         showIcon={false}
                                                         inputClassName="pl-14"
                                                         placeholder="Search address node..."
