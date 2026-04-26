@@ -1,0 +1,39 @@
+07:24:38.630 Running build in Washington, D.C., USA (East) – iad1
+07:24:38.631 Build machine configuration: 2 cores, 8 GB
+07:24:38.777 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: a418d0d)
+07:24:40.297 Warning: Failed to fetch one or more git submodules
+07:24:40.298 Cloning completed: 1.520s
+07:24:42.342 Restored build cache from previous deployment (C1djVVENRxsCi2gyTkv4df3w67vh)
+07:24:43.007 Running "vercel build"
+07:24:43.679 Vercel CLI 51.6.1
+07:24:44.263 Installing dependencies...
+07:24:46.131 
+07:24:46.132 up to date in 2s
+07:24:46.133 
+07:24:46.133 134 packages are looking for funding
+07:24:46.133   run `npm fund` for details
+07:24:46.163 Detected Next.js version: 15.5.15
+07:24:46.170 Running "npm run build"
+07:24:46.280 
+07:24:46.280 > nextn@0.1.0 build
+07:24:46.280 > NODE_ENV=production next build
+07:24:46.281 
+07:24:47.048    ▲ Next.js 15.5.15
+07:24:47.049 
+07:24:47.271    Creating an optimized production build ...
+07:25:42.219  ✓ Compiled successfully in 51s
+07:25:42.222    Linting and checking validity of types ...
+07:26:22.134 Failed to compile.
+07:26:22.135 
+07:26:22.135 ./src/app/profile/page.tsx:143:21
+07:26:22.135 Type error: 'value' is specified more than once, so this usage will be overwritten.
+07:26:22.135 
+07:26:22.136 [0m [90m 141 |[39m
+07:26:22.136  [90m 142 |[39m     [36mreturn[39m {
+07:26:22.136 [31m[1m>[22m[39m[90m 143 |[39m       rides[33m:[39m      { value[33m:[39m (ridesAll   [33m||[39m [])[33m.[39mlength[33m,[39m [33m...[39mr }[33m,[39m
+07:26:22.136  [90m     |[39m                     [31m[1m^[22m[39m
+07:26:22.136  [90m 144 |[39m       orders[33m:[39m     { value[33m:[39m (ordersAll  [33m||[39m [])[33m.[39mlength[33m,[39m [33m...[39mo }[33m,[39m
+07:26:22.136  [90m 145 |[39m       parcels[33m:[39m    { value[33m:[39m (parcelsAll [33m||[39m [])[33m.[39mlength[33m,[39m [33m...[39mp }[33m,[39m
+07:26:22.136  [90m 146 |[39m       totalSpent[33m:[39m { value[33m:[39m t[33m.[39mvalue[33m,[39m pct[33m:[39m t[33m.[39mpct }[33m,[39m[0m
+07:26:22.219 Next.js build worker exited with code: 1 and signal: null
+07:26:22.256 Error: Command "npm run build" exited with 1

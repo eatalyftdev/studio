@@ -140,9 +140,9 @@ export default function ProfilePage() {
     const t = bucket(totalSpentRows, 'createdAt', '_amt');
 
     return {
-      rides:      { value: (ridesAll   || []).length, ...r },
-      orders:     { value: (ordersAll  || []).length, ...o },
-      parcels:    { value: (parcelsAll || []).length, ...p },
+      rides:      { ...r, value: (ridesAll   || []).length },
+      orders:     { ...o, value: (ordersAll  || []).length },
+      parcels:    { ...p, value: (parcelsAll || []).length },
       totalSpent: { value: t.value, pct: t.pct },
     };
   }, [ridesAll, ordersAll, parcelsAll, period]);
