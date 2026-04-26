@@ -43,7 +43,8 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
 import { Input } from '@/components/ui/input';
 import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
 import { useBooking } from '@/hooks/use-booking';
@@ -104,9 +105,6 @@ function RideBookContent() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const { location } = useGeolocation();
-
-  const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
-  const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
 
   const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
   const [distance, setDistance] = useState<string>('');
@@ -311,19 +309,15 @@ function RideBookContent() {
     }
   };
 
-  const handlePickupPlaceChanged = () => {
-    if (!pickupAutocomplete) return;
-    const place = pickupAutocomplete.getPlace();
-    if (place.formatted_address) form.setValue('pickupLocation', place.formatted_address);
-    if (place.geometry?.location) {
+  const handlePickupPlaceChanged = (place: any) => {
+    if (place?.formatted_address) form.setValue('pickupLocation', place.formatted_address);
+    if (place?.geometry?.location) {
       setPickupPosition({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
     }
   };
-  const handleDropoffPlaceChanged = () => {
-    if (!dropoffAutocomplete) return;
-    const place = dropoffAutocomplete.getPlace();
-    if (place.formatted_address) form.setValue('dropoffLocation', place.formatted_address);
-    if (place.geometry?.location) {
+  const handleDropoffPlaceChanged = (place: any) => {
+    if (place?.formatted_address) form.setValue('dropoffLocation', place.formatted_address);
+    if (place?.geometry?.location) {
       setDropoffPosition({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
     }
   };
@@ -395,41 +389,32 @@ function RideBookContent() {
             <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-border/40 overflow-hidden">
               <div className="flex items-center gap-3 px-4 py-3 border-b border-border/40">
                 <span className="size-2.5 rounded-full bg-primary shrink-0" />
-                <Autocomplete
-                  onLoad={setPickupAutocomplete}
-                  onPlaceChanged={handlePickupPlaceChanged}
-                  fields={['formatted_address', 'geometry']}
-                  options={{ componentRestrictions: { country: 'cm' } }}
-                >
-                  <FormField control={form.control} name="pickupLocation" render={({ field }) => (
-                    <FormControl>
-                      <Input
-                        className="bg-transparent border-none p-0 h-auto text-[13px] font-bold focus-visible:ring-0 w-full text-foreground"
-                        {...field}
-                      />
-                    </FormControl>
-                  )} />
-                </Autocomplete>
+                <div className="flex-1 min-w-0">
+                  <PlaceAutocompleteInput
+                    variant="inline"
+                    showIcon={false}
+                    value={form.watch('pickupLocation') || ''}
+                    onInputChange={(v) => form.setValue('pickupLocation', v)}
+                    onPlaceSelect={handlePickupPlaceChanged}
+                    countryRestriction="cm"
+                    placeholder="Pickup location"
+                  />
+                </div>
                 <span className="text-[9px] uppercase font-black tracking-widest text-muted-foreground shrink-0">Pickup</span>
               </div>
               <div className="flex items-center gap-3 px-4 py-3">
                 <MapPin className="text-primary size-4 shrink-0" />
-                <Autocomplete
-                  onLoad={setDropoffAutocomplete}
-                  onPlaceChanged={handleDropoffPlaceChanged}
-                  fields={['formatted_address', 'geometry']}
-                  options={{ componentRestrictions: { country: 'cm' } }}
-                >
-                  <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
-                    <FormControl>
-                      <Input
-                        className="bg-transparent border-none p-0 h-auto text-[13px] font-bold focus-visible:ring-0 w-full text-foreground placeholder:text-muted-foreground/60"
-                        placeholder="Drop-off location"
-                        {...field}
-                      />
-                    </FormControl>
-                  )} />
-                </Autocomplete>
+                <div className="flex-1 min-w-0">
+                  <PlaceAutocompleteInput
+                    variant="inline"
+                    showIcon={false}
+                    value={form.watch('dropoffLocation') || ''}
+                    onInputChange={(v) => form.setValue('dropoffLocation', v)}
+                    onPlaceSelect={handleDropoffPlaceChanged}
+                    countryRestriction="cm"
+                    placeholder="Drop-off location"
+                  />
+                </div>
                 {form.watch('dropoffLocation') ? (
                   <button
                     type="button"

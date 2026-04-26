@@ -198,13 +198,15 @@ function ParcelHubContent() {
             </div>
             <div className="flex-1">
               <label className="text-[9px] text-zinc-400 font-black uppercase tracking-widest">Pickup</label>
-              <Autocomplete onLoad={setPickupAuto} onPlaceChanged={handlePickupChange} fields={['formatted_address', 'geometry']}>
-                <input
-                  className="w-full mt-0.5 bg-zinc-50 dark:bg-zinc-800 rounded-2xl py-3 px-4 text-sm font-semibold text-zinc-900 dark:text-white placeholder:text-zinc-400 border border-transparent focus:border-primary/40 focus:outline-none transition"
-                  value={pickupLocation}
-                  onChange={e => setPickupLocation(e.target.value)}
-                />
-              </Autocomplete>
+              <PlaceAutocompleteInput
+                variant="soft"
+                showIcon={false}
+                value={pickupLocation}
+                onInputChange={setPickupLocation}
+                onPlaceSelect={handlePickupChange}
+                countryRestriction="cm"
+                placeholder="Pickup address"
+              />
             </div>
           </div>
 
@@ -215,14 +217,15 @@ function ParcelHubContent() {
             </div>
             <div className="flex-1">
               <label className="text-[9px] text-zinc-400 font-black uppercase tracking-widest">Destination</label>
-              <Autocomplete onLoad={setDropoffAuto} onPlaceChanged={handleDropoffChange} fields={['formatted_address', 'geometry']}>
-                <input
-                  className="w-full mt-0.5 bg-zinc-50 dark:bg-zinc-800 rounded-2xl py-3 px-4 text-sm font-semibold text-zinc-900 dark:text-white placeholder:text-zinc-400 border border-transparent focus:border-primary/40 focus:outline-none transition"
-                  placeholder="Where to deliver?"
-                  value={dropoffLocation}
-                  onChange={e => setDropoffLocation(e.target.value)}
-                />
-              </Autocomplete>
+              <PlaceAutocompleteInput
+                variant="soft"
+                showIcon={false}
+                value={dropoffLocation}
+                onInputChange={setDropoffLocation}
+                onPlaceSelect={handleDropoffChange}
+                countryRestriction="cm"
+                placeholder="Where to deliver?"
+              />
             </div>
           </div>
         </div>

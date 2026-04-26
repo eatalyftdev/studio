@@ -12,7 +12,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { GoogleMap, useLoadScript, MarkerF, Autocomplete } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
 import { ArrowRight, Bike, Car, ChevronRight, Grid3X3, MapPin, Navigation, Search } from 'lucide-react';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useToast } from '@/hooks/use-toast';
@@ -48,8 +49,6 @@ function RideOnboardingContent() {
   const [cityName, setCityName] = useState<string>('Locating...');
   const [searchValue, setSearchValue] = useState('');
   const [isDark, setIsDark] = useState(false);
-  const [destinationAutocomplete, setDestinationAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
-
   const userRef = useMemoFirebase(
     () => (firestore && user ? doc(firestore, 'users', user.uid) : null),
     [firestore, user]
@@ -111,13 +110,11 @@ function RideOnboardingContent() {
     else router.push('/ride/book');
   };
 
-  const handleDestinationSelected = () => {
-    if (!destinationAutocomplete) return;
-    const place = destinationAutocomplete.getPlace();
-    const address = place.formatted_address || place.name || searchValue.trim();
+  const handleDestinationSelected = (place: any) => {
+    const address = place?.formatted_address || place?.name || searchValue.trim();
     if (!address) return;
     const params = new URLSearchParams({ dropoff: address });
-    if (place.geometry?.location) {
+    if (place?.geometry?.location) {
       params.set('dlat', String(place.geometry.location.lat()));
       params.set('dlng', String(place.geometry.location.lng()));
     }
@@ -262,23 +259,17 @@ function RideOnboardingContent() {
                 <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                   <Search className="size-4 text-primary" />
                 </div>
-                <Autocomplete
-                  onLoad={setDestinationAutocomplete}
-                  onPlaceChanged={handleDestinationSelected}
-                  fields={['formatted_address', 'name', 'geometry']}
-                  options={{
-                    componentRestrictions: { country: 'cm' },
-                  }}
-                  className="flex-1"
-                >
-                  <input
-                    type="text"
+                <div className="flex-1">
+                  <PlaceAutocompleteInput
+                    variant="inline"
+                    showIcon={false}
                     value={searchValue}
-                    onChange={(e) => setSearchValue(e.target.value)}
+                    onInputChange={setSearchValue}
+                    onPlaceSelect={handleDestinationSelected}
+                    countryRestriction="cm"
                     placeholder="Where are you going?"
-                    className="w-full bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground/50"
                   />
-                </Autocomplete>
+                </div>
                 {searchValue && (
                   <button
                     type="submit"
