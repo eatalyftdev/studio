@@ -637,6 +637,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    /* Platform fee revenue ledger — written exclusively by Admin SDK
+       inside wallet transfer transactions. Visible to finance roles only. */
+    match /platform_fees/{id} {
+      allow read:  if isAdmin() || isAccountant();
+      allow write: if false;
+    }
+
     match /server_logs/{logId} {
       allow create: if isSignedIn();
       allow read, update, delete: if isAdmin() || isAccountant();
