@@ -13,6 +13,7 @@ import OfflineDetector from '@/components/OfflineDetector';
 import LogoutSyncListener from '@/components/LogoutSyncListener';
 import { getDb } from '@/ai/firebase';
 import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
+import { Analytics } from '@vercel/analytics/next';
 
 const notoSans = Noto_Sans({
   subsets: ['latin'],
@@ -175,6 +176,7 @@ export default function RootLayout({
         <LogoutSyncListener />
         <Toaster />
         <OfflineDetector />
+        <Analytics />
       </body>
     </html>
   );

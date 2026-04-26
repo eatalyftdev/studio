@@ -47,6 +47,7 @@
     "@react-email/components": "^0.0.22",
     "@react-google-maps/api": "^2.20.8",
     "@tanstack/react-table": "^8.21.3",
+    "@vercel/analytics": "^2.0.1",
     "bullmq": "^5.76.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
