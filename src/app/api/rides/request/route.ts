@@ -73,7 +73,15 @@ export const POST = withAuth(async (request, decoded) => {
   }
 
   try {
-    const { pickupAddress, dropoffAddress, pickupCoords, dropoffCoords, serviceClass, paymentMethod, fare } = payload;
+    const {
+      pickupAddress, dropoffAddress, pickupCoords, dropoffCoords,
+      serviceClass, paymentMethod, fare,
+      distanceKm, etaMinutes,
+      // Live route metadata captured at booking time. Stored on the ride doc
+      // so /ride/[rideId] can render the planned route without re-routing.
+      routeDistanceMeters, routeDurationSeconds, routePolyline,
+      promoId, promoCode, discount,
+    } = payload;
 
     const driversSnap = await db.collection('drivers')
       .where('isOnline', '==', true)
@@ -102,7 +110,7 @@ export const POST = withAuth(async (request, decoded) => {
 
     const rideRef = db.collection('rides').doc();
     const publicId = await generatePublicId('ride');
-    const rideData = {
+    const rideData: Record<string, any> = {
       id: rideRef.id,
       publicId,
       userId,
@@ -119,6 +127,17 @@ export const POST = withAuth(async (request, decoded) => {
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
     };
+
+    // Persist optional live-route metadata so the customer tracking page can
+    // render the planned route without paying for another Directions API call.
+    if (typeof routeDistanceMeters  === 'number') rideData.routeDistanceMeters  = routeDistanceMeters;
+    if (typeof routeDurationSeconds === 'number') rideData.routeDurationSeconds = routeDurationSeconds;
+    if (typeof routePolyline        === 'string') rideData.routePolyline        = routePolyline;
+    if (typeof distanceKm           === 'number') rideData.distanceKm           = distanceKm;
+    if (typeof etaMinutes           === 'number') rideData.etaMinutes           = etaMinutes;
+    if (typeof promoId              === 'string') rideData.promoId              = promoId;
+    if (typeof promoCode            === 'string') rideData.promoCode            = promoCode;
+    if (typeof discount             === 'number') rideData.discount             = discount;
 
     await rideRef.set(rideData);
 

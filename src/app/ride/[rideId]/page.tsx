@@ -6,7 +6,7 @@
  * Enhanced with a centered Search Modal and WhatsApp fallback.
  */
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useDoc, useFirestore } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -44,9 +44,11 @@ import { updateMissionStatusAction } from '@/app/admin/admin-actions';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { useLoadScript } from '@react-google-maps/api';
 import { format } from 'date-fns';
 import EatalyftCarLoader from '@/components/eatalyft-car-loader';
+import { LiveRouteMap } from '@/components/live-route-map';
+import { useLivePartnerLocation } from '@/hooks/use-live-partner-location';
 
 type Ride = {
     id: string;
@@ -60,6 +62,10 @@ type Ride = {
     chatId: string;
     fare: number;
     createdAt: any;
+    // Live route metadata persisted at booking time.
+    routeDistanceMeters?: number;
+    routeDurationSeconds?: number;
+    routePolyline?: string;
 };
 
 type Driver = {
@@ -78,8 +84,7 @@ type Driver = {
     isVerified?: boolean;
 };
 
-const mapContainerStyle = { width: '100%', height: '100%' };
-const darkMapStyle = [
+const darkMapStyle: google.maps.MapTypeStyle[] = [
     { elementType: 'geometry', stylers: [{ color: '#120505' }] },
     { elementType: 'labels.text.stroke', stylers: [{ color: '#120505' }] },
     { elementType: 'labels.text.fill', stylers: [{ color: '#d1c1c0' }] },
@@ -88,94 +93,8 @@ const darkMapStyle = [
     { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a0303' }] },
 ];
 
-const libraries: ('places')[] = ['places'];
-
-function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: { 
-    ride: Ride, 
-    driver: Driver | null, 
-    isDark: boolean,
-    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
-}) {
-    const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
-    const mapRef = useRef<google.maps.Map | null>(null);
-
-    const mapOptions = useMemo(() => ({
-        disableDefaultUI: true,
-        zoomControl: false,
-        styles: darkMapStyle,
-    }), []);
-
-    useEffect(() => {
-        if (!window.google || !ride.pickupCoords || !ride.dropoffCoords) return;
-        const svc = new google.maps.DirectionsService();
-        svc.route({
-            origin: { lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude },
-            destination: { lat: ride.dropoffCoords.latitude, lng: ride.dropoffCoords.longitude },
-            travelMode: google.maps.TravelMode.DRIVING,
-        }, (res, stat) => {
-            if (stat === 'OK' && res) {
-                setDirections(res);
-                const leg = res.routes[0].legs[0];
-                onRouteInfo({
-                    distance: leg.distance?.text || '',
-                    duration: leg.duration?.text || '',
-                    durationValue: leg.duration?.value || 0
-                });
-                if (mapRef.current) {
-                    const bounds = new google.maps.LatLngBounds();
-                    bounds.extend({ lat: ride.pickupCoords!.latitude, lng: ride.pickupCoords!.longitude });
-                    bounds.extend({ lat: ride.dropoffCoords!.latitude, lng: ride.dropoffCoords!.longitude });
-                    if (driver?.location) {
-                        bounds.extend({ lat: driver.location.latitude, lng: driver.location.longitude });
-                    }
-                    mapRef.current.fitBounds(bounds, 100);
-                }
-            }
-        });
-    }, [ride.pickupCoords, ride.dropoffCoords, driver?.location, onRouteInfo]);
-
-    return (
-        <GoogleMap 
-            onLoad={(m) => { mapRef.current = m; }}
-            mapContainerStyle={mapContainerStyle} 
-            center={ride.pickupCoords ? { lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude } : { lat: 4.04, lng: 9.7 }} 
-            zoom={14} 
-            options={mapOptions}
-        >
-            {directions && (
-                <DirectionsRenderer 
-                    directions={directions} 
-                    options={{ 
-                        suppressMarkers: true, 
-                        polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 5, strokeOpacity: 0.8 } 
-                    }} 
-                />
-            )}
-            {driver?.location && (
-                <MarkerF 
-                    position={{ lat: driver.location.latitude, lng: driver.location.longitude }} 
-                    icon={{ 
-                        url: '/car-icon.svg', 
-                        scaledSize: new window.google.maps.Size(40, 40), 
-                        anchor: new window.google.maps.Point(20, 20) 
-                    }} 
-                />
-            )}
-            {ride.pickupCoords && !driver?.location && (
-                <MarkerF 
-                    position={{ lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude }} 
-                    icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} 
-                />
-            )}
-            {ride.dropoffCoords && (
-                <MarkerF 
-                    position={{ lat: ride.dropoffCoords.latitude, lng: ride.dropoffCoords.longitude }} 
-                    icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 40) }} 
-                />
-            )}
-        </GoogleMap>
-    );
-}
+// `geometry` is required so <LiveRouteMap /> can decode the stored polyline.
+const libraries: ('places' | 'geometry')[] = ['places', 'geometry'];
 
 export default function RideStatusPage() {
     const { user, isUserLoading } = useUser();
@@ -201,6 +120,20 @@ export default function RideStatusPage() {
     const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
         setRouteInfo(info);
     }, []);
+
+    // ── Live driver GPS via the WebSocket Engine. Falls back to Firestore.
+    const livePartner = useLivePartnerLocation(driver?.id ?? ride?.driverId ?? null);
+    const partnerPosition = useMemo(() => {
+        if (livePartner.position) return livePartner.position;
+        if (driver?.location) {
+            return {
+                lat: driver.location.latitude,
+                lng: driver.location.longitude,
+                timestamp: Date.now(),
+            };
+        }
+        return null;
+    }, [livePartner.position, driver?.location]);
 
     const arrivalTime = useMemo(() => {
         if (!routeInfo.durationValue) return format(new Date(), 'p');
@@ -337,8 +270,24 @@ Please synchronize a pilot to this node immediately.`;
 
             {/* Immersive Map Engine */}
             <div className="flex-1 relative z-0">
-                <RideTrackingMap ride={ride} driver={driver} isDark={isDark} onRouteInfo={handleRouteInfo} />
+                <LiveRouteMap
+                    pickup={ride.pickupCoords ? { lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude } : null}
+                    dropoff={ride.dropoffCoords ? { lat: ride.dropoffCoords.latitude, lng: ride.dropoffCoords.longitude } : null}
+                    routePolyline={ride.routePolyline}
+                    routeDistanceMeters={ride.routeDistanceMeters}
+                    routeDurationSeconds={ride.routeDurationSeconds}
+                    partnerPosition={partnerPosition}
+                    partnerTrail={livePartner.trail}
+                    darkStyle={darkMapStyle}
+                    onRouteInfo={handleRouteInfo}
+                />
                 <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-transparent to-background/40 pointer-events-none"></div>
+                {livePartner.isLive && (
+                    <div className="absolute top-20 right-4 z-30 pointer-events-none flex items-center gap-1.5 bg-emerald-500/95 text-white px-2.5 py-1 rounded-full shadow-lg shadow-emerald-500/30 text-[10px] font-black uppercase tracking-widest">
+                        <span className="size-1.5 rounded-full bg-white animate-pulse" />
+                        Live
+                    </div>
+                )}
             </div>
 
             {/* Tactical Search Modal Overlay */}

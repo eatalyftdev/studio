@@ -336,7 +336,16 @@ service cloud.firestore {
         resource.data.userId == uid() ||
         resource.data.get('driverId', '') == uid()
       );
-      allow create: if isSignedIn();
+      // Create: signed-in. Live route metadata
+      // (routeDistanceMeters / routeDurationSeconds / routePolyline) is
+      // captured client-side from the Google Directions API on the booking
+      // page and persisted here to power the live tracking screen.
+      // These fields are optional and, when present, must be the correct
+      // primitive types.
+      allow create: if isSignedIn()
+        && (!('routeDistanceMeters'  in request.resource.data) || request.resource.data.routeDistanceMeters  is number)
+        && (!('routeDurationSeconds' in request.resource.data) || request.resource.data.routeDurationSeconds is number)
+        && (!('routePolyline'        in request.resource.data) || request.resource.data.routePolyline        is string);
       allow update: if isSignedIn() && (
         isAdmin() ||
         isDispatch() ||

@@ -19,6 +19,13 @@ interface RideRequestData {
     promoId?: string;
     promoCode?: string;
     discount?: number;
+    // Live route metadata (Google Directions API). Optional so legacy
+    // callers continue to work; populated by the ride booking page when both
+    // pickup + dropoff coordinates are set, and consumed by the live tracking
+    // map at /ride/[rideId] to render the planned route without re-routing.
+    routeDistanceMeters?: number;
+    routeDurationSeconds?: number;
+    routePolyline?: string;
 }
 
 interface ParcelRequestData {

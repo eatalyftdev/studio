@@ -82,7 +82,7 @@ const darkMapStyle = [
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a0303' }] },
 ];
 
-const libraries: ('places')[] = ['places'];
+const libraries: ('places' | 'geometry')[] = ['places', 'geometry'];
 
 function tierIcon(tierId: string) {
   const id = tierId?.toLowerCase() || '';
@@ -107,6 +107,14 @@ function RideBookContent() {
   const { location } = useGeolocation();
 
   const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
+  // Live route metadata captured from the Google Directions API and persisted
+  // on the ride doc so the customer tracking page can render the planned route
+  // without re-routing.
+  const [routeMeta, setRouteMeta] = useState<{
+    distanceMeters:  number;
+    durationSeconds: number;
+    polyline:        string;
+  } | null>(null);
   const [distance, setDistance] = useState<string>('');
   const [duration, setDuration] = useState<string>('');
 
@@ -199,10 +207,13 @@ function RideBookContent() {
     }
   }, [searchParams, dropoffPosition]);
 
-  // Compute the route whenever both points are present.
+  // Compute the route whenever both points are present. We also capture the
+  // encoded `overview_polyline` so that downstream tracking screens can render
+  // the planned path without spending another Directions API call.
   const calculateRoute = React.useCallback(() => {
     if (!(window as any).google || !pickupPosition || !dropoffPosition) {
       setDirectionsResponse(null);
+      setRouteMeta(null);
       return;
     }
     const directionsService = new google.maps.DirectionsService();
@@ -215,9 +226,29 @@ function RideBookContent() {
       (result, status) => {
         if (status === google.maps.DirectionsStatus.OK && result) {
           setDirectionsResponse(result);
-          const leg = result.routes[0].legs[0];
+          const route = result.routes[0];
+          const leg   = route.legs[0];
           setDistance(leg.distance?.text ?? '');
           setDuration(leg.duration?.text ?? '');
+
+          // Prefer the overview_polyline if Google encoded it; otherwise
+          // synthesize one by encoding the leg path. Either gives us a
+          // compact string we can persist on the ride doc.
+          const overview = (route as any).overview_polyline as string | undefined;
+          let polyline = overview || '';
+          if (!polyline && (window as any).google?.maps?.geometry?.encoding) {
+            try {
+              const path: google.maps.LatLng[] = [];
+              leg.steps.forEach(step => step.path.forEach(p => path.push(p)));
+              polyline = google.maps.geometry.encoding.encodePath(path);
+            } catch { /* polyline stays empty */ }
+          }
+          setRouteMeta({
+            distanceMeters:  leg.distance?.value || 0,
+            durationSeconds: leg.duration?.value || 0,
+            polyline,
+          });
+
           if (mapRef.current) {
             const bounds = new google.maps.LatLngBounds();
             bounds.extend({ lat: pickupPosition.latitude, lng: pickupPosition.longitude });
@@ -274,6 +305,12 @@ function RideBookContent() {
       etaMinutes: duration ? parseInt(duration) : 0,
       paymentMethod: data.paymentMethod as 'wallet' | 'cash',
       serviceClass: selectedClassId,
+      // Live route metadata for the customer tracking page (/ride/[rideId]).
+      ...(routeMeta && {
+        routeDistanceMeters:  routeMeta.distanceMeters,
+        routeDurationSeconds: routeMeta.durationSeconds,
+        ...(routeMeta.polyline && { routePolyline: routeMeta.polyline }),
+      }),
       ...(appliedPromo && {
         promoId: appliedPromo.promo.id,
         promoCode: appliedPromo.promo.code,
