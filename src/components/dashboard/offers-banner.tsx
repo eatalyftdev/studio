@@ -19,8 +19,9 @@ type Promotion = {
   description?: string;
   code?: string;
   discountPercent?: number;
+  discountValue?: number;
   href?: string;
-  active?: boolean;
+  isActive?: boolean;
 };
 
 export function OffersBanner() {
@@ -28,13 +29,19 @@ export function OffersBanner() {
   const { toast } = useToast();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
+  // Source from `promo_codes` collection (publicly readable, indexed, synced from admin panel).
   const promosQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'promotions'), where('active', '==', true), orderBy('createdAt', 'desc'), limit(3));
+    return query(collection(firestore, 'promo_codes'), where('isActive', '==', true), orderBy('createdAt', 'desc'), limit(3));
   }, [firestore]);
 
-  const { data: promos } = useCollection<Promotion>(promosQuery);
-  const activePromos = (promos || []).filter(p => p.id !== '_init');
+  const { data: promos } = useCollection<Promotion & { code?: string; description?: string }>(promosQuery);
+  const activePromos = (promos || []).filter(p => p.id !== '_init').map(p => ({
+    ...p,
+    title: p.title || (p.discountPercent ? `${p.discountPercent}% OFF` : p.code || 'Special'),
+    description: p.description || 'Tap to redeem your reward',
+    href: p.href || '/food',
+  }));
 
   // Default fallback offer if no promotions configured in admin panel
   const fallback: Promotion[] = [{

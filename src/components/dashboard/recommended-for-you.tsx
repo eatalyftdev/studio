@@ -30,20 +30,24 @@ type Recommendation = {
 export function RecommendedForYou() {
   const firestore = useFirestore();
 
-  const restaurantsQuery = useMemoFirebase(() => {
+  // Source from `vendors` collection (publicly readable, managed by admin panel).
+  const vendorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'restaurants'), orderBy('rating', 'desc'), limit(3));
+    return query(collection(firestore, 'vendors'), limit(12));
   }, [firestore]);
 
-  const { data: restaurants, isLoading } = useCollection<Recommendation>(restaurantsQuery);
+  const { data: vendors, isLoading } = useCollection<Recommendation & { businessName?: string; logoUrl?: string; coverUrl?: string; isApproved?: boolean }>(vendorsQuery);
 
-  const items: (Recommendation & { href: string; subtitle: string })[] = (restaurants || [])
-    .filter(r => r.id !== '_init')
+  const items: (Recommendation & { href: string; subtitle: string })[] = (vendors || [])
+    .filter(v => v.id !== '_init' && v.isApproved !== false)
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0))
     .slice(0, 3)
-    .map(r => ({
-      ...r,
-      href: `/food/${r.id}`,
-      subtitle: r.cuisine || r.category || r.subtitle || 'Top rated',
+    .map(v => ({
+      id: v.id,
+      name: v.name || v.businessName || v.title,
+      imageUrl: v.imageUrl || v.coverUrl || v.photoUrl || v.logoUrl,
+      href: `/food/${v.id}`,
+      subtitle: v.cuisine || v.category || v.subtitle || 'Top rated',
     }));
 
   if (isLoading) {
