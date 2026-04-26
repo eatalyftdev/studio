@@ -16,8 +16,12 @@ export interface PlaceLite {
   address_components?: google.maps.GeocoderAddressComponent[];
 }
 
+export type PlaceAutocompleteVariant = 'default' | 'inline' | 'soft';
+
 export interface PlaceAutocompleteInputProps {
   onPlaceSelect: (place: PlaceLite | null) => void;
+  onInputChange?: (value: string) => void;
+  value?: string;
   defaultValue?: string;
   placeholder?: string;
   className?: string;
@@ -27,6 +31,13 @@ export interface PlaceAutocompleteInputProps {
   showIcon?: boolean;
   disabled?: boolean;
   id?: string;
+  /**
+   * Visual style:
+   * - default: bordered input matching shadcn <Input/>
+   * - inline: transparent, no border (for use inside cards)
+   * - soft: rounded-2xl tinted background (for parcel-style cards)
+   */
+  variant?: PlaceAutocompleteVariant;
 }
 
 declare global {
@@ -37,6 +48,8 @@ declare global {
 
 export function PlaceAutocompleteInput({
   onPlaceSelect,
+  onInputChange,
+  value,
   defaultValue = '',
   placeholder = 'Enter a location',
   className,
@@ -46,13 +59,23 @@ export function PlaceAutocompleteInput({
   showIcon = true,
   disabled = false,
   id,
+  variant = 'default',
 }: PlaceAutocompleteInputProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const elementRef = useRef<any>(null);
+  const onPlaceSelectRef = useRef(onPlaceSelect);
+  const onInputChangeRef = useRef(onInputChange);
+
+  useEffect(() => {
+    onPlaceSelectRef.current = onPlaceSelect;
+    onInputChangeRef.current = onInputChange;
+  });
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    let cleanup: (() => void) | null = null;
 
     const tryInit = () => {
       const places = (window as any).google?.maps?.places;
@@ -70,21 +93,23 @@ export function PlaceAutocompleteInput({
           options.types = types;
         }
 
-        const el = new places.PlaceAutocompleteElement(options);
+        const el: any = new places.PlaceAutocompleteElement(options);
         el.id = id || `place-ac-${Math.random().toString(36).slice(2)}`;
 
         if (placeholder) {
           el.setAttribute('placeholder', placeholder);
         }
-        if (defaultValue) {
-          el.setAttribute('value', defaultValue);
+        const initial = value ?? defaultValue;
+        if (initial) {
+          try { el.value = initial; } catch {}
+          el.setAttribute('value', initial);
         }
 
         const handleSelect = async (event: any) => {
           try {
             const prediction = event.placePrediction;
             if (!prediction) {
-              onPlaceSelect(null);
+              onPlaceSelectRef.current?.(null);
               return;
             }
             const place = prediction.toPlace();
@@ -105,18 +130,33 @@ export function PlaceAutocompleteInput({
                 : undefined,
               address_components: place.addressComponents as any,
             };
-            onPlaceSelect(lite);
+            onPlaceSelectRef.current?.(lite);
           } catch (err) {
             console.error('PlaceAutocompleteInput select failed', err);
-            onPlaceSelect(null);
+            onPlaceSelectRef.current?.(null);
           }
         };
 
+        const handleInput = (e: any) => {
+          const v = (e?.target?.value ?? el.value ?? '') as string;
+          onInputChangeRef.current?.(v);
+        };
+
         el.addEventListener('gmp-select', handleSelect);
+        el.addEventListener('input', handleInput);
 
         container.innerHTML = '';
         container.appendChild(el);
         elementRef.current = el;
+
+        cleanup = () => {
+          try {
+            el.removeEventListener('gmp-select', handleSelect);
+            el.removeEventListener('input', handleInput);
+            el.remove();
+          } catch {}
+          elementRef.current = null;
+        };
         return true;
       } catch (err) {
         console.error('Failed to init PlaceAutocompleteElement', err);
@@ -124,27 +164,34 @@ export function PlaceAutocompleteInput({
       }
     };
 
-    if (tryInit()) return;
-
-    const interval = setInterval(() => {
-      if (tryInit()) clearInterval(interval);
-    }, 200);
-
-    const timeout = setTimeout(() => clearInterval(interval), 10000);
+    if (!tryInit()) {
+      const interval = setInterval(() => {
+        if (tryInit()) clearInterval(interval);
+      }, 200);
+      const timeout = setTimeout(() => clearInterval(interval), 10000);
+      return () => {
+        clearInterval(interval);
+        clearTimeout(timeout);
+        cleanup?.();
+        if (container) container.innerHTML = '';
+      };
+    }
 
     return () => {
-      clearInterval(interval);
-      clearTimeout(timeout);
-      if (elementRef.current) {
-        try {
-          elementRef.current.remove();
-        } catch {}
-        elementRef.current = null;
-      }
+      cleanup?.();
       if (container) container.innerHTML = '';
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Sync external `value` changes into the element (controlled-ish)
+  useEffect(() => {
+    const el = elementRef.current;
+    if (!el || value === undefined) return;
+    try {
+      if (el.value !== value) el.value = value;
+    } catch {}
+  }, [value]);
 
   return (
     <div className={cn('relative w-full', className)}>
@@ -154,9 +201,10 @@ export function PlaceAutocompleteInput({
       <div
         ref={containerRef}
         data-disabled={disabled}
+        data-variant={variant}
         className={cn(
           'place-autocomplete-host w-full',
-          showIcon && 'pl-10',
+          showIcon && variant === 'default' && 'pl-10',
           inputClassName,
         )}
       />

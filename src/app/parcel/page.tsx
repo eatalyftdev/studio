@@ -13,7 +13,8 @@ import {
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
 import { useToast } from '@/hooks/use-toast';
 import { doc } from 'firebase/firestore';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
@@ -83,8 +84,6 @@ function ParcelHubContent() {
   const [pickupLocation, setPickupLocation]     = useState('Locating your position...');
   const [dropoffLocation, setDropoffLocation]   = useState('');
   const [itemName, setItemName]                 = useState('');
-  const [pickupAuto, setPickupAuto]             = useState<google.maps.places.Autocomplete | null>(null);
-  const [dropoffAuto, setDropoffAuto]           = useState<google.maps.places.Autocomplete | null>(null);
   const [pickupPos, setPickupPos]               = useState<{ lat: number; lng: number } | null>(null);
   const [dropoffPos, setDropoffPos]             = useState<{ lat: number; lng: number } | null>(null);
   const [directionsResp, setDirectionsResp]     = useState<google.maps.DirectionsResult | null>(null);
@@ -134,14 +133,12 @@ function ParcelHubContent() {
     );
   }, [pickupPos, dropoffPos]);
 
-  const handlePickupChange = () => {
-    const p = pickupAuto?.getPlace();
+  const handlePickupChange = (p: any) => {
     if (p?.formatted_address) setPickupLocation(p.formatted_address);
     if (p?.geometry?.location) setPickupPos({ lat: p.geometry.location.lat(), lng: p.geometry.location.lng() });
   };
 
-  const handleDropoffChange = () => {
-    const p = dropoffAuto?.getPlace();
+  const handleDropoffChange = (p: any) => {
     if (p?.formatted_address) setDropoffLocation(p.formatted_address);
     if (p?.geometry?.location) setDropoffPos({ lat: p.geometry.location.lat(), lng: p.geometry.location.lng() });
   };
