@@ -325,3 +325,97 @@ body { min-height: 100dvh; }
 img[loading="lazy"] {
   background-color: hsl(var(--muted));
 }
+
+/* ─────────────────────────────────────────────────────────────────────
+   MOBILE-NATIVE INPUT BEHAVIOR
+   Prevent iOS Safari & Android Chrome auto-zoom on input focus.
+   Critical: minimum 16px font-size on all interactive form elements.
+   ───────────────────────────────────────────────────────────────────── */
+@layer base {
+  /* Prevent zoom on input focus across all mobile browsers */
+  input,
+  textarea,
+  select,
+  button {
+    font-size: 16px;
+  }
+
+  /* iOS-specific: ensure search/email/tel/number/url inputs also stay 16px */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="url"],
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"],
+  input[type="time"] {
+    font-size: 16px !important;
+    /* Prevent iOS rounded styling from breaking layout */
+    -webkit-appearance: none;
+    appearance: none;
+    /* Smooth focus, no layout jump */
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+
+  /* Re-allow custom appearance on radios/checkboxes */
+  input[type="radio"],
+  input[type="checkbox"] {
+    -webkit-appearance: auto;
+    appearance: auto;
+  }
+
+  /* Ensure tap targets are at least 44px tall on touch devices */
+  @media (hover: none) and (pointer: coarse) {
+    input:not([type="radio"]):not([type="checkbox"]),
+    textarea,
+    select,
+    button[type="submit"],
+    button[type="button"]:not([data-icon-only="true"]) {
+      min-height: 44px;
+    }
+  }
+
+  /* Smooth iOS scroll inside scrollable containers */
+  html, body {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none; /* prevent iOS rubber-band on body */
+  }
+
+  /* Use dynamic viewport height where possible, fallback to vh */
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+}
+
+/* Tailwind utility classes for dynamic viewport units */
+@layer utilities {
+  .h-screen-d   { height: 100dvh; }
+  .min-h-screen-d { min-height: 100dvh; }
+  .max-h-screen-d { max-height: 100dvh; }
+  .h-screen-s   { height: 100svh; } /* small viewport: keyboard open */
+  .min-h-screen-s { min-height: 100svh; }
+  .h-screen-l   { height: 100lvh; } /* large viewport */
+  .min-h-screen-l { min-height: 100lvh; }
+
+  /* Form-friendly scrolling region: keeps the active input visible
+     when the on-screen keyboard appears. Apply to scrollable form wrappers. */
+  .keyboard-safe {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-block-end: 6rem;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  /* Prevents fixed/absolute elements from covering inputs when keyboard is open */
+  .input-stable {
+    scroll-margin-top: 6rem;
+    scroll-margin-bottom: 6rem;
+  }
+}
+
