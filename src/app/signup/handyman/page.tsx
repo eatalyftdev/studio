@@ -15,7 +15,8 @@ import { AuthForm } from '@/components/auth-form';
 import { User, Wrench, Phone, Mail, Lock, ArrowRight, MapPin, LocateFixed, ShieldCheck, Camera, Loader2, UploadCloud, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
 import LoadingSpinner from '@/components/loading-spinner';
 import { createHandymanAction } from '@/app/admin/admin-actions';
 import { useS3Upload } from '@/hooks/use-s3-upload';
@@ -23,7 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 
-const libraries: ("places")[] = ["places"];
+const libraries: never[] = [];
 
 const mapContainerStyle = {
   width: '100%',
@@ -72,7 +73,6 @@ export default function HandymanSignupPage() {
   
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   const [syncedAvatarUrl, setSyncedAvatarUrl] = useState<string | null>(null);
   const [syncedDocs, setSyncedDocs] = useState<string[]>([]);
 
@@ -115,17 +115,6 @@ export default function HandymanSignupPage() {
           setSyncedDocs(prev => [...prev, result.publicUrl]);
           toast({ title: "Credential Logged" });
       }
-  };
-
-  const onPlaceChanged = () => {
-    if (autocomplete !== null) {
-      const place = autocomplete.getPlace();
-      if (place.formatted_address) form.setValue('address', place.formatted_address);
-      if (place.geometry?.location) {
-        form.setValue('latitude', place.geometry.location.lat());
-        form.setValue('longitude', place.geometry.location.lng());
-      }
-    }
   };
 
   const onSubmit = async (data: HandymanFormValue) => {
@@ -210,10 +199,20 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         <section className="space-y-4 p-5 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner">
             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">Node Hub Location</h3>
             <div className="relative mb-4 group">
-                <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}>
-                    <Input className="h-12 pl-10 rounded-xl bg-background border-border/50 font-bold text-sm shadow-inner" placeholder="Search service address..." {...form.register('address')} />
-                </Autocomplete>
+                <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
+                <PlaceAutocompleteInput
+                    showIcon={false}
+                    inputClassName="pl-10"
+                    placeholder="Search service address..."
+                    defaultValue={form.watch('address') || ''}
+                    onPlaceSelect={(place) => {
+                        if (place?.formatted_address) form.setValue('address', place.formatted_address);
+                        if (place?.geometry?.location) {
+                            form.setValue('latitude', place.geometry.location.lat());
+                            form.setValue('longitude', place.geometry.location.lng());
+                        }
+                    }}
+                />
             </div>
             <div className="relative overflow-hidden rounded-2xl border border-border/50 h-[200px]">
                 <GoogleMap mapContainerStyle={mapContainerStyle} center={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} zoom={15} options={mapOptions}>

@@ -49,11 +49,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
-import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const libraries: ("places")[] = ["places"];
+const libraries: never[] = [];
 const mapContainerStyle = { width: '100%', height: '250px', borderRadius: '1.5rem' };
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 const mapOptions = {
@@ -110,8 +111,6 @@ export default function HotelSignupPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
-
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
     libraries,
@@ -132,17 +131,6 @@ export default function HotelSignupPage() {
       password: '',
     },
   });
-
-  const onPlaceChanged = () => {
-    if (autocomplete !== null) {
-      const place = autocomplete.getPlace();
-      if (place.formatted_address) form.setValue('address', place.formatted_address);
-      if (place.geometry?.location) {
-        form.setValue('latitude', place.geometry.location.lat());
-        form.setValue('longitude', place.geometry.location.lng());
-      }
-    }
-  };
 
   const onSubmit = async (data: HotelFormValue) => {
     setLoading(true);
@@ -294,10 +282,20 @@ export default function HotelSignupPage() {
                 <div className="space-y-2">
                     <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Search Terminal</Label>
                     <div className="relative group">
-                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}>
-                            <Input className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm shadow-sm" placeholder="Search physical address..." {...form.register('address')} />
-                        </Autocomplete>
+                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
+                        <PlaceAutocompleteInput
+                            showIcon={false}
+                            inputClassName="pl-12"
+                            placeholder="Search physical address..."
+                            defaultValue={form.watch('address') || ''}
+                            onPlaceSelect={(place) => {
+                                if (place?.formatted_address) form.setValue('address', place.formatted_address);
+                                if (place?.geometry?.location) {
+                                    form.setValue('latitude', place.geometry.location.lat());
+                                    form.setValue('longitude', place.geometry.location.lng());
+                                }
+                            }}
+                        />
                     </div>
                     <FormMessage className="text-[9px] font-bold uppercase ml-1" />
                 </div>

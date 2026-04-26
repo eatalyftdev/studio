@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { MapPin, Plus, Trash2, Home, Briefcase, Heart, Star, Loader2 } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, addDoc, deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { Autocomplete, useLoadScript } from '@react-google-maps/api';
+import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -26,8 +26,6 @@ type Address = {
   location?: { latitude: number; longitude: number };
 };
 
-const libraries: ('places')[] = ['places'];
-
 const CATS: { id: Address['category']; label: string; icon: React.ElementType }[] = [
   { id: 'home',     label: 'Home',     icon: Home },
   { id: 'work',     label: 'Work',     icon: Briefcase },
@@ -40,14 +38,11 @@ export default function AddressesPage() {
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
-  const { isLoaded } = useLoadScript({ googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '', libraries });
-
   const [showForm, setShowForm]     = useState(false);
   const [label, setLabel]           = useState('');
   const [addressText, setAddressText] = useState('');
   const [category, setCategory]     = useState<Address['category']>('home');
   const [coords, setCoords]         = useState<{ latitude: number; longitude: number } | null>(null);
-  const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   const [saving, setSaving] = useState(false);
 
   const addressesQ = useMemoFirebase(
@@ -57,15 +52,6 @@ export default function AddressesPage() {
   const { data: addresses, isLoading } = useCollection<Address>(addressesQ);
 
   if (!user) return <LoadingSpinner />;
-
-  const onPlaceChanged = () => {
-    if (!autocomplete) return;
-    const place = autocomplete.getPlace();
-    if (place.formatted_address) setAddressText(place.formatted_address);
-    if (place.geometry?.location) {
-      setCoords({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
-    }
-  };
 
   const handleSave = async () => {
     if (!firestore || !user || !addressText.trim()) {
@@ -191,23 +177,20 @@ export default function AddressesPage() {
               className="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 text-sm font-medium"
             />
 
-            {isLoaded ? (
-              <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} options={{ componentRestrictions: { country: 'cm' } }}>
-                <input
-                  value={addressText}
-                  onChange={(e) => setAddressText(e.target.value)}
-                  placeholder="Search address"
-                  className="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 text-sm font-medium"
-                />
-              </Autocomplete>
-            ) : (
-              <input
-                value={addressText}
-                onChange={(e) => setAddressText(e.target.value)}
-                placeholder="Address"
-                className="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 text-sm font-medium"
-              />
-            )}
+            <PlaceAutocompleteInput
+              countryRestriction="cm"
+              showIcon={false}
+              value={addressText}
+              onInputChange={setAddressText}
+              placeholder="Search address"
+              inputClassName="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 text-sm font-medium"
+              onPlaceSelect={(place) => {
+                if (place?.formatted_address) setAddressText(place.formatted_address);
+                if (place?.geometry?.location) {
+                  setCoords({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
+                }
+              }}
+            />
 
             <div className="flex gap-2">
               <button type="button" onClick={() => setShowForm(false)} className="flex-1 h-11 rounded-xl bg-secondary text-foreground font-black text-sm tracking-tight">Cancel</button>
