@@ -14,6 +14,7 @@ import {
   Ticket,
   Truck,
   Sparkles,
+  ShoppingBasket,
   ArrowLeft,
   ChevronRight,
   ShieldCheck,
@@ -36,6 +37,8 @@ const services = [
   { icon: Bus, title: 'Travey', href: '/bus', sub: 'Inter-City', desc: 'Bus ticket booking', color: 'text-blue-500', bg: 'bg-blue-500/10' },
   { icon: Wrench, title: 'FixHub', href: '/handyman', sub: 'Services', desc: 'Professional repairs', color: 'text-purple-500', bg: 'bg-purple-500/10' },
   { icon: Sparkles, title: 'Nanny', href: '/nanny', sub: 'Care Core', desc: 'Reliable home support', color: 'text-pink-500', bg: 'bg-pink-500/10' },
+  { icon: ShoppingBasket, title: 'Groceries', href: '/shop', sub: 'Daily Essentials', desc: 'Fresh produce & home delivery', color: 'text-lime-600', bg: 'bg-lime-500/10' },
+  { icon: Bus, title: 'Bus Tickets', href: '/bus', sub: 'Inter-City Travel', desc: 'Book buses across Cameroon', color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
   { icon: Ticket, title: 'FlyHub', href: '/travel', sub: 'Global Travel', desc: 'Flights & Hotel stays', color: 'text-cyan-500', bg: 'bg-cyan-500/10' },
   { icon: Truck, title: 'Cargo', href: '#', sub: 'Fleet Logic', desc: 'Heavy transport solutions', color: 'text-slate-500', bg: 'bg-slate-500/10' },
 ];
