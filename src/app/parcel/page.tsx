@@ -522,7 +522,7 @@ function ParcelHubContent() {
 
           {/* Scrollable form */}
           <div className="flex-1 overflow-y-auto px-6 pt-5 pb-8 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-700">
-            <FormPanel />
+            {FormPanel()}
           </div>
         </div>
       </div>
@@ -604,7 +604,7 @@ function ParcelHubContent() {
 
         {/* Scrollable form */}
         <div className="px-4 pt-4 pb-32 space-y-4">
-          <FormPanel />
+          {FormPanel()}
         </div>
 
         {/* Bottom nav — always shown */}
