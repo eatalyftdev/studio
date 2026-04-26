@@ -14,6 +14,10 @@ I want iterative development. Ask before making major changes.
 - **Apple-Safe Headers**: Mobile app headers (e.g., in Ride onboarding, Food, Parcel) are designed to be "Apple-safe" using `pt-safe` to accommodate iOS notches and dynamic islands.
 - **PWA Features**: Includes splash screens, an install banner for seamless PWA adoption (with iOS-specific guides), and app update notifications.
 
+### Critical Environment Notes
+- **SWC Binary Fix (Apr 2026)**: The `@next/swc-linux-x64-gnu` and `swc-linux-x64-musl` native binaries were corrupted during a failed `npm install` (ENOTEMPTY error). This caused Next.js to crash with a Bus error (SIGBUS) immediately after printing "✓ Starting...". Fix: downloaded fresh binaries from the Next.js CDN via `.cache/next-swc/` and replaced them in `node_modules/@next/swc-linux-x64-*/`. If this happens again, delete the `.node` files and restart — Next.js will auto-download fresh ones.
+- **Custom Dev Server**: `server/dev-server.js` — uses the Next.js programmatic API (`next({ dev: true })`) instead of the CLI's IPC parent-child architecture. More stable in the Replit environment. `npm run dev` points to this script.
+
 ### Technical Implementations
 - **Next.js 15 App Router**: The core framework for the web application, leveraging server components and modern Next.js features.
 - **Firebase**: Used for real-time database (Firestore), authentication (Firebase Auth), and server-side operations (Firebase Admin SDK).
