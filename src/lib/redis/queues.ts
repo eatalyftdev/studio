@@ -81,7 +81,7 @@ function ensureQueue(name: QueueName): Queue | null {
   const connection = getRedis();
   if (!connection) return null;
   const q = new Queue(name, {
-    connection: connection as unknown as ConstructorParameters<typeof Queue>[1]["connection"],
+    connection: connection as never,
     prefix: bullPrefix(),
     defaultJobOptions: {
       removeOnComplete: { age: 3_600, count: 1_000 },
@@ -132,7 +132,7 @@ export function processQueue<T>(
   const connection = getRedis();
   if (!connection) return null;
   const w = new Worker<T>(name, processor, {
-    connection: connection as unknown as ConstructorParameters<typeof Worker>[2]["connection"],
+    connection: connection as never,
     prefix: bullPrefix(),
     concurrency,
   });
@@ -183,7 +183,8 @@ export async function clearCompleted(name: QueueName, olderThanHours = 24): Prom
   const q = ensureQueue(name);
   if (!q) return 0;
   const ms = olderThanHours * 3_600_000;
-  return q.clean(ms, 1_000, "completed");
+  const cleaned = await q.clean(ms, 1_000, "completed");
+  return Array.isArray(cleaned) ? cleaned.length : 0;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
