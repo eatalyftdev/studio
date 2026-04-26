@@ -230,6 +230,16 @@ service cloud.firestore {
         allow read: if isOwner(userId) || isAdmin() || isAccountant() || isInfluencer();
       }
 
+      // Owner-managed subcollections (profile redesign):
+      // saved addresses + saved payment methods can be created/edited/deleted
+      // by the account owner; admin retains full oversight.
+      match /addresses/{addressId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+      match /payment_methods/{methodId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+
       match /{allSubcollections=**} {
         allow read: if isOwner(userId) || isAdmin() || isAccountant() || isDispatch();
         allow write: if isAdmin();

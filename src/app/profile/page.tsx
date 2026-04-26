@@ -1,286 +1,423 @@
 'use client';
 
-import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+/**
+ * EataLyft Horizon — Profile (mobile-first redesign).
+ *
+ * Sections (top → bottom): identity card · 4 stats · EataPay wallet ·
+ * Account menu · Preferences menu (live values from user doc) · Premium
+ * subscription · Activity summary (this-month vs prev-month % delta) ·
+ * Log Out.
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { performLogout } from '@/lib/logout';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { 
-    LogOut, 
-    ChevronRight, 
-    User as UserIcon, 
-    History, 
-    Settings, 
-    LifeBuoy, 
-    Wallet, 
-    Star, 
-    CreditCard, 
-    ArrowLeft, 
-    Edit, 
-    ShieldCheck, 
-    BookOpen, 
-    Crown,
-    CheckCircle2,
-    Moon,
-    Sun,
-    Activity,
-    ArrowUpRight,
-    ArrowDownLeft,
-    TrendingUp
-} from 'lucide-react';
 import Link from 'next/link';
-import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { useState, useEffect, useMemo } from 'react';
+import {
+  ArrowUpRight,
+  Bell,
+  ChevronRight,
+  Crown,
+  Eye,
+  EyeOff,
+  Globe,
+  HeartHandshake,
+  Lock,
+  LogOut,
+  MapPin as MapPinIcon,
+  Moon,
+  Sun,
+  Settings,
+  ShieldCheck,
+  Star,
+  Box,
+  ShoppingBag,
+  Car,
+  CreditCard,
+  Plus,
+  Send,
+  Receipt,
+  CheckCircle2,
+  User as UserIcon,
+  Utensils,
+  Accessibility,
+  ChevronDown,
+} from 'lucide-react';
+import { collection, doc, query, where, updateDoc } from 'firebase/firestore';
+import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
-import PWAInstallCard from '@/components/PWAInstallCard';
-import { Badge } from '@/components/ui/badge';
-import { PWAInstallButton } from '@/components/pwa-install-button';
-import EatalyftBot from '@/components/eatalyft-bot';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { performLogout } from '@/lib/logout';
+import { useTranslation } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
+type Preferences = {
+  defaultRideType?: string;
+  foodPreferences?: string[];
+  accessibility?: { largeText?: boolean; reduceMotion?: boolean; screenReader?: boolean };
+  notifications?: Record<string, boolean>;
+  privacy?: Record<string, boolean>;
+};
+type Subscription = { active?: boolean; planId?: string; planName?: string; expiresAt?: any };
 type UserProfile = {
-  wallet?: {
-    balance?: number;
-    points?: number;
-  };
+  firstName?: string;
+  lastName?: string;
+  phoneNumber?: string;
+  phone?: string;
+  email?: string;
   isVerified?: boolean;
+  rating?: number;
+  preferences?: Preferences;
+  subscription?: Subscription;
 };
-
-type Transaction = {
-    id: string;
-    amount: number;
-    type: string;
-    details: string;
-    serviceType?: string;
-    transactionDate: any;
-};
-
-const StatNode = ({ title, value, icon: Icon, color }: { title: string, value: string, icon: any, color: string }) => (
-    <div className="flex flex-col gap-2 rounded-[2rem] p-6 bg-card border border-border/50 shadow-sm transition-all hover:border-primary/30 group relative overflow-hidden">
-        <div className="flex items-center justify-between relative z-10">
-            <p className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.2em]">{title}</p>
-            <div className={cn("p-2 rounded-xl bg-secondary group-hover:bg-primary/10 transition-colors", color)}>
-                <Icon size={16} />
-            </div>
-        </div>
-        <div className="flex items-baseline gap-2 relative z-10">
-            <p className="text-foreground text-3xl font-black tracking-tighter">{value}</p>
-        </div>
-        <div className="absolute -right-2 -bottom-2 size-12 bg-primary/5 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-    </div>
-);
-
-const MenuNode = ({ icon: Icon, label, sub, href = "#" }: { icon: any, label: string, sub?: string, href?: string }) => (
-    <Link href={href} className="flex items-center justify-between p-6 border-b border-border/10 group hover:bg-secondary/50 transition-all">
-        <div className="flex items-center gap-5">
-            <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-white transition-all duration-500"><Icon size={22} /></div>
-            <div className="flex flex-col">
-                <span className="font-black text-sm uppercase tracking-tighter">{label}</span>
-                {sub && <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">{sub}</span>}
-            </div>
-        </div>
-        <ChevronRight className="text-muted-foreground size-5 transition-transform group-hover:translate-x-1" />
-    </Link>
-);
 
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const router = useRouter();
   const firestore = useFirestore();
-  const [isDarkTheme, setIsDarkTheme] = useState(false);
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, `users/${user.uid}`);
-  }, [firestore, user]);
-
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-
-  const latestTxQuery = useMemoFirebase(() => {
-      if (!firestore || !user) return null;
-      return query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(1));
-  }, [firestore, user]);
-
-  const { data: latestTx, isLoading: isTxLoading } = useCollection<Transaction>(latestTxQuery);
-
-  const ridesQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'rides'), where('userId', '==', user.uid), where('status', '==', 'completed')) : null, [firestore, user]);
-  const foodQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'food_orders'), where('userId', '==', user.uid), where('status', '==', 'delivered')) : null, [firestore, user]);
-  const parcelsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'parcels'), where('userId', '==', user.uid), where('status', '==', 'delivered')) : null, [firestore, user]);
-  const busQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'bus'), where('userId', '==', user.uid), where('status', '==', 'used')) : null, [firestore, user]);
-
-  const { data: completedRides } = useCollection(ridesQuery);
-  const { data: completedFood } = useCollection(foodQuery);
-  const { data: completedParcels } = useCollection(parcelsQuery);
-  const { data: completedBus } = useCollection(busQuery);
-
-  const totalCompletedMissions = useMemo(() => {
-      return (completedRides?.length || 0) + (completedFood?.length || 0) + (completedParcels?.length || 0) + (completedBus?.length || 0);
-  }, [completedRides, completedFood, completedParcels, completedBus]);
+  const { language } = useTranslation();
+  const [hideBalance, setHideBalance] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [period, setPeriod] = useState<'This Month' | 'Last Month' | 'All Time'>('This Month');
 
   useEffect(() => {
     if (!isUserLoading && !user) router.push('/login');
-    const theme = localStorage.getItem('theme') || 'light';
-    setIsDarkTheme(theme === 'dark');
+    setTheme((localStorage.getItem('theme') as any) || 'light');
   }, [isUserLoading, user, router]);
 
+  const userRef   = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'users', user.uid) : null, [firestore, user]);
+  const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
+
+  const { data: profile, isLoading: profileLoading } = useDoc<UserProfile>(userRef);
+  const { data: wallet,  isLoading: walletLoading }  = useDoc<{ balance?: number }>(walletRef);
+
+  // All-time totals (any status)
+  const ridesAllQ   = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'rides'),       where('userId', '==', user.uid)) : null, [firestore, user]);
+  const ordersAllQ  = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'food_orders'), where('userId', '==', user.uid)) : null, [firestore, user]);
+  const parcelsAllQ = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'parcels'),     where('userId', '==', user.uid)) : null, [firestore, user]);
+
+  const { data: ridesAll }   = useCollection<any>(ridesAllQ);
+  const { data: ordersAll }  = useCollection<any>(ordersAllQ);
+  const { data: parcelsAll } = useCollection<any>(parcelsAllQ);
+
+  // Derive monthly buckets and % delta vs previous month
+  const stats = useMemo(() => {
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const startOfPrev  = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
+    const ts = (d: any): number => {
+      if (!d) return 0;
+      if (typeof d?.toDate === 'function') return d.toDate().getTime();
+      if (typeof d?.seconds === 'number') return d.seconds * 1000;
+      const t = new Date(d).getTime();
+      return Number.isNaN(t) ? 0 : t;
+    };
+
+    const bucket = (rows: any[] | null | undefined, dateField: string, amountField?: string) => {
+      const safe = (rows || []).filter(r => r.id !== '_init');
+      const inThis = safe.filter(r => ts(r[dateField] || r.createdAt || r.transactionDate) >= startOfMonth);
+      const inPrev = safe.filter(r => {
+        const t = ts(r[dateField] || r.createdAt || r.transactionDate);
+        return t >= startOfPrev && t < startOfMonth;
+      });
+      const list = period === 'Last Month' ? inPrev : period === 'All Time' ? safe : inThis;
+      const sum  = amountField ? list.reduce((s, r) => s + (Number(r[amountField]) || 0), 0) : list.length;
+      const prev = amountField ? inPrev.reduce((s, r) => s + (Number(r[amountField]) || 0), 0) : inPrev.length;
+      const cur  = amountField ? inThis.reduce((s, r) => s + (Number(r[amountField]) || 0), 0) : inThis.length;
+      const pct  = prev === 0 ? (cur > 0 ? 100 : 0) : Math.round(((cur - prev) / prev) * 100);
+      return { value: sum, pct };
+    };
+
+    const r = bucket(ridesAll,   'createdAt');
+    const o = bucket(ordersAll,  'createdAt');
+    const p = bucket(parcelsAll, 'createdAt');
+    const totalSpentRows = [
+      ...(ridesAll || []).map(r => ({ ...r, _amt: Number(r.fare || 0) })),
+      ...(ordersAll || []).map(r => ({ ...r, _amt: Number(r.total || r.totalAmount || 0) })),
+      ...(parcelsAll || []).map(r => ({ ...r, _amt: Number(r.price || 0) })),
+    ];
+    const t = bucket(totalSpentRows, 'createdAt', '_amt');
+
+    return {
+      rides:      { value: (ridesAll   || []).length, ...r },
+      orders:     { value: (ordersAll  || []).length, ...o },
+      parcels:    { value: (parcelsAll || []).length, ...p },
+      totalSpent: { value: t.value, pct: t.pct },
+    };
+  }, [ridesAll, ordersAll, parcelsAll, period]);
+
   const toggleTheme = () => {
-    const newTheme = isDarkTheme ? 'light' : 'dark';
-    setIsDarkTheme(!isDarkTheme);
-    localStorage.setItem('theme', newTheme);
-    if (newTheme === 'dark') document.documentElement.classList.add('dark');
-    else document.documentElement.classList.remove('dark');
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    localStorage.setItem('theme', next);
+    document.documentElement.classList.toggle('dark', next === 'dark');
+    if (firestore && user) updateDoc(doc(firestore, 'users', user.uid), { 'preferences.theme': next }).catch(() => {});
   };
 
   const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
-  const getInitials = (displayName: string | null) => {
-    if (!displayName) return 'U';
-    const names = displayName.split(' ');
-    return `${names[0]?.[0] ?? ''}${names[names.length - 1]?.[0] ?? ''}`.toUpperCase();
-  };
+  if (isUserLoading || !user || profileLoading) return <LoadingSpinner />;
 
-  if (isUserLoading || isProfileLoading || isTxLoading || !user) return <LoadingSpinner />;
+  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ').trim() || user.displayName || 'EataLyft User';
+  const initials = (fullName.split(' ').map(p => p[0] || '').join('').slice(0, 2) || 'U').toUpperCase();
+  const phone = profile?.phoneNumber || profile?.phone || user.phoneNumber || '';
+  const email = profile?.email || user.email || '';
+  const balance = wallet?.balance ?? 0;
+  const rideTypeLabel = (profile?.preferences?.defaultRideType || 'lyftgo').toUpperCase();
+  const langLabel = language === 'fr' ? 'Français' : 'English';
 
-  const lastTransaction = latestTx && latestTx.length > 0 ? latestTx[0] : null;
+  const subActive = profile?.subscription?.active === true;
+  const subPlanName = profile?.subscription?.planName || 'EataLyft Premium';
+
+  const fmtAvg = (n: number | undefined) => (n != null ? n.toFixed(1) : '5.0');
+  const ratingValue = profile?.rating ?? 4.8;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-display transition-all duration-700 max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl pb-32">
-      <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
-                <ArrowLeft size={20} />
-            </Button>
-            <div className="flex flex-col">
-                <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Identity Node</span>
-                <h1 className="text-xl font-black uppercase tracking-tighter leading-none text-foreground">My Profile</h1>
-            </div>
+    <div className="min-h-screen-d bg-background text-foreground font-body antialiased flex flex-col">
+      {/* Header */}
+      <header
+        className="sticky top-0 z-40 bg-background/95 backdrop-blur-xl border-b border-border/30"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0)' }}
+      >
+        <div className="max-w-xl mx-auto w-full px-5 pt-3 pb-3 flex items-center justify-between">
+          <span className="size-10" aria-hidden />
+          <h1 className="text-lg font-black tracking-tight">Profile</h1>
+          <Link href="/profile/settings" aria-label="Settings" className="size-10 rounded-full bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors">
+            <Settings size={18} />
+          </Link>
         </div>
-        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
-            {isDarkTheme ? <Sun className="size-5 text-amber-500" /> : <Moon className="size-5 text-primary" />}
-        </Button>
       </header>
 
-      <main className="p-6 md:p-10 lg:p-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-            
-            <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
-                <section className="flex flex-col items-center gap-8 py-10 bg-secondary/30 rounded-[3rem] border border-border/50 relative overflow-hidden group">
-                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-primary/5 rounded-full blur-[100px] pointer-events-none"></div>
-                    
-                    <div className="relative group/avatar">
-                        <div className="size-36 rounded-full p-1.5 border-2 border-primary/30 border-dashed animate-[spin_25s_linear_infinite] absolute inset-0"></div>
-                        <Avatar className="size-36 border-4 border-background shadow-2xl relative z-10">
-                            <AvatarImage src={user.photoURL ?? ''} className="object-cover" />
-                            <AvatarFallback className="text-4xl font-black bg-secondary text-primary uppercase">{getInitials(user.displayName)}</AvatarFallback>
-                        </Avatar>
-                        <Link href="/profile/edit" className="absolute bottom-1 right-1 bg-primary text-white rounded-full size-10 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform active:scale-95 group-hover/avatar:rotate-12">
-                            <Edit size={18} />
-                        </Link>
-                    </div>
-
-                    <div className="text-center space-y-3 relative z-10">
-                        <h2 className="text-4xl font-black tracking-tighter uppercase text-foreground leading-none">{user.displayName || 'Horizon User'}</h2>
-                        <div className="flex items-center justify-center gap-3">
-                            <Badge variant="outline" className="bg-primary/5 border-primary/20 text-primary font-black uppercase text-[10px] px-4 h-7 tracking-widest">
-                                {userProfile?.isVerified ? <Crown className="size-3 mr-2 fill-current" /> : <ShieldCheck size={12} className="mr-2" />}
-                                {userProfile?.isVerified ? 'Elite Node' : 'Standard Node'}
-                            </Badge>
-                            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-40">UID: {user.uid.substring(0,8).toUpperCase()}</span>
-                        </div>
-                    </div>
-                </section>
-
-                <section className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                    <StatNode title="Mission Log" value={totalCompletedMissions.toString()} icon={Activity} color="text-primary" />
-                    <StatNode title="Rewards Pool" value={userProfile?.wallet?.points?.toLocaleString() || '0'} icon={Star} color="text-amber-500" />
-                    <StatNode title="Audit Rating" value="4.9" icon={TrendingUp} color="text-emerald-500" />
-                </section>
-
-                <section className="space-y-6">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Mission Control</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Link href="/profile/wallet" className="group flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 hover:bg-secondary/50 transition-all duration-700 shadow-sm active:scale-[0.98] overflow-hidden relative">
-                            <div className="flex justify-between items-start relative z-10">
-                                <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-white/5">
-                                    <Wallet size={28} />
-                                </div>
-                                <div className="text-right">
-                                    <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Settlement</span>
-                                    <p className="text-2xl font-black tracking-tighter text-foreground">₣{userProfile?.wallet?.balance?.toLocaleString() || '0.00'}</p>
-                                </div>
-                            </div>
-                            <div className="space-y-1 relative z-10">
-                                <h4 className="font-black text-lg uppercase tracking-tighter">EataPay Wallet</h4>
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
-                                    {lastTransaction ? `${lastTransaction.serviceType || 'Audit'}: ${lastTransaction.type === 'credit' ? '+' : '-'}₣${lastTransaction.amount.toLocaleString()}` : 'No recent financial nodes'}
-                                </p>
-                            </div>
-                            <div className="absolute -right-4 -bottom-4 size-20 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                        </Link>
-
-                        <Link href="/profile/history" className="group flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 hover:bg-secondary/50 transition-all duration-700 shadow-sm active:scale-[0.98] overflow-hidden relative">
-                            <div className="flex justify-between items-start relative z-10">
-                                <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-white/5">
-                                    <History size={28} />
-                                </div>
-                                <ArrowUpRight className="size-5 text-primary opacity-0 group-hover:opacity-100 transition-all group-hover:translate-x-1 group-hover:-translate-y-1" />
-                            </div>
-                            <div className="space-y-1 relative z-10">
-                                <h4 className="font-black text-lg uppercase tracking-tighter">Mission Ledger</h4>
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Complete platform-wide audit</p>
-                            </div>
-                            <div className="absolute -right-4 -bottom-4 size-20 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                        </Link>
-                    </div>
-                </section>
+      <main
+        className="flex-1 max-w-xl mx-auto w-full px-5 pt-4 space-y-5"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0) + 7rem)' }}
+      >
+        {/* Identity card */}
+        <Link
+          href="/profile/edit"
+          className="block rounded-3xl bg-zinc-900 dark:bg-zinc-950 text-white p-4 shadow-xl active:scale-[0.99] transition-transform"
+        >
+          <div className="flex items-center gap-4">
+            <Avatar className="size-16 border-2 border-white/10 shadow-lg">
+              <AvatarImage src={user.photoURL || ''} alt={fullName} className="object-cover" />
+              <AvatarFallback className="bg-zinc-800 text-white text-lg font-black">{initials}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="text-base font-black tracking-tight truncate">{fullName}</p>
+                {profile?.isVerified && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    <CheckCircle2 size={10} /> Verified
+                  </span>
+                )}
+              </div>
+              {phone && <p className="text-[12px] text-white/70 mt-0.5 truncate">{phone}</p>}
+              {email && <p className="text-[11px] text-white/50 truncate">{email}</p>}
             </div>
+          </div>
 
-            <div className="lg:col-span-5 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
-                <section className="space-y-6">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">System Configuration</h3>
-                    <div className="flex flex-col rounded-[2.5rem] bg-card border border-border/50 overflow-hidden shadow-sm">
-                        <MenuNode icon={Settings} label="Preferences" sub="Theme, Notifications, Lang" href="/profile/settings" />
-                        <MenuNode icon={LifeBuoy} label="Support Nexus" sub="Administrative assistance" href="/profile/support" />
-                        <MenuNode icon={BookOpen} label="Documentation" sub="Ecosystem knowledge base" href="/faq" />
-                    </div>
-                    <EatalyftBot variant="inline" href="/profile/support" label="Talk to EataBot" sublabel="AI Support · Tickets" />
-                </section>
+          {/* Stats row */}
+          <div className="mt-4 grid grid-cols-4 gap-2 pt-3 border-t border-white/10">
+            <StatCell icon={Car} value={(ridesAll || []).length.toLocaleString()} label="Rides" tone="white" />
+            <StatCell icon={ShoppingBag} value={(ordersAll || []).length.toLocaleString()} label="Orders" tone="white" />
+            <StatCell icon={Box} value={(parcelsAll || []).length.toLocaleString()} label="Parcels" tone="white" />
+            <StatCell icon={Star} value={fmtAvg(ratingValue)} label="Rating" tone="white" amber />
+          </div>
+        </Link>
 
-                <PWAInstallCard />
+        {/* EataPay Wallet */}
+        <section className="rounded-3xl bg-card border border-border/50 p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">EataPay Wallet</span>
+            <button type="button" onClick={() => setHideBalance(v => !v)} className="text-muted-foreground hover:text-foreground" aria-label={hideBalance ? 'Show balance' : 'Hide balance'}>
+              {hideBalance ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+          </div>
+          <p className="text-2xl font-black tracking-tight mt-1">
+            {walletLoading ? '...' : (hideBalance ? 'XAF ••••••' : `XAF ${balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)}
+          </p>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <ActionPill icon={Plus} label="Add Money" href="/profile/wallet?action=topup" />
+            <ActionPill icon={Send} label="Send" href="/profile/wallet?action=send" />
+            <ActionPill icon={Receipt} label="Transactions" href="/profile/wallet" />
+          </div>
+        </section>
 
-                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">
-                    <div className="size-14 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
-                        <CheckCircle2 className="size-8 text-primary" />
-                    </div>
-                    <div className="space-y-2">
-                        <h4 className="text-base font-black uppercase tracking-tighter">Protocol Verification</h4>
-                        <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
-                            Your account is synchronized with the Eatalyft national grid. Node integrity secured by biometric audit.
-                        </p>
-                    </div>
-                    <PWAInstallButton
-                        label="Install EataLyft App"
-                        fullWidth
-                        variant="outline"
-                        size="default"
-                        className="w-full h-14 rounded-2xl border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white shadow-sm transition-all active:scale-[0.98]"
-                    />
-                    <Button onClick={handleLogout} variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white shadow-sm transition-all active:scale-[0.98]">
-                        <LogOut size={16} className="mr-2" /> DISCONNECT ACCOUNT
-                    </Button>
-                </div>
+        {/* Account */}
+        <SectionHeading>Account</SectionHeading>
+        <MenuList>
+          <MenuRow icon={UserIcon}     label="Personal Information" href="/profile/edit" />
+          <MenuRow icon={Lock}         label="Security"             href="/profile/security" />
+          <MenuRow icon={CreditCard}   label="Payment Methods"      href="/profile/payment-methods" />
+          <MenuRow icon={MapPinIcon}   label="Saved Addresses"      href="/profile/addresses" />
+          <MenuRow icon={Bell}         label="Notifications"        href="/profile/notifications" />
+          <MenuRow icon={ShieldCheck}  label="Privacy"              href="/profile/privacy" />
+        </MenuList>
 
-                <div className="text-center space-y-1 opacity-20 hover:opacity-40 transition-opacity">
-                    <p className="text-[10px] font-black uppercase tracking-[0.4em] text-foreground">EATALYFT HORIZON v2.0.4</p>
-                    <p className="text-[8px] font-bold uppercase tracking-widest text-foreground">Secure Cluster Node: AM-04</p>
-                </div>
+        {/* Preferences */}
+        <SectionHeading>Preferences</SectionHeading>
+        <MenuList>
+          <MenuRow icon={Car}           label="Default Ride Type" trailing={rideTypeLabel}                 href="/profile/preferences" />
+          <MenuRow icon={Utensils}      label="Food Preferences"  trailing={(profile?.preferences?.foodPreferences?.length || 0) ? `${profile?.preferences?.foodPreferences!.length} chosen` : 'Set'} href="/profile/preferences" />
+          <MenuRow icon={Globe}         label="Language"          trailing={langLabel}                     href="/profile/settings" />
+          <MenuRow
+            icon={theme === 'dark' ? Moon : Sun}
+            label="Theme"
+            trailing={theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+            onClick={toggleTheme}
+          />
+          <MenuRow icon={Accessibility} label="Accessibility"     href="/profile/preferences" />
+        </MenuList>
+
+        {/* Premium Subscription */}
+        <Link
+          href="/profile/subscriptions"
+          className="block rounded-3xl bg-zinc-900 dark:bg-zinc-950 text-white p-4 shadow-xl active:scale-[0.99] transition-transform"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="text-base font-black tracking-tight">{subPlanName}</p>
+                {subActive ? (
+                  <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 uppercase tracking-widest">Active</span>
+                ) : (
+                  <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 uppercase tracking-widest">Inactive</span>
+                )}
+              </div>
+              <p className="text-[12px] text-white/70 mt-1 leading-relaxed">
+                Enjoy exclusive benefits and lower service fees.
+              </p>
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); router.push('/profile/subscriptions'); }}
+                className="mt-3 h-10 px-4 rounded-xl bg-primary text-white text-xs font-black tracking-tight active:scale-95 transition-transform"
+              >
+                {subActive ? 'Manage Subscription' : 'Get Premium'}
+              </button>
             </div>
-        </div>
+            <div className="size-16 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0">
+              <Crown className="size-8 text-amber-400 fill-amber-400" />
+            </div>
+          </div>
+        </Link>
+
+        {/* Activity Summary */}
+        <section className="rounded-3xl bg-card border border-border/50 p-4 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-black tracking-tight">Activity Summary</h3>
+            <div className="relative">
+              <select
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as any)}
+                className="appearance-none pr-6 pl-2 h-7 text-[11px] font-black text-foreground bg-secondary/50 border border-border/40 rounded-lg outline-none focus:border-primary/40"
+              >
+                <option>This Month</option>
+                <option>Last Month</option>
+                <option>All Time</option>
+              </select>
+              <ChevronDown size={11} className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <SummaryRow icon={Car}         label="Rides"        value={stats.rides.value}        delta={stats.rides.pct} />
+            <SummaryRow icon={ShoppingBag} label="Food Orders"  value={stats.orders.value}       delta={stats.orders.pct} />
+            <SummaryRow icon={Box}         label="Parcels"      value={stats.parcels.value}      delta={stats.parcels.pct} />
+            <SummaryRow icon={CreditCard}  label="Total Spent"  value={`XAF ${stats.totalSpent.value.toLocaleString()}`} delta={stats.totalSpent.pct} highlight />
+          </div>
+        </section>
+
+        {/* Logout */}
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full h-13 min-h-[3.25rem] rounded-2xl border border-destructive/30 text-destructive bg-destructive/5 hover:bg-destructive hover:text-white text-sm font-black tracking-tight flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
+        >
+          <LogOut size={16} /> Log Out
+        </button>
       </main>
-      
+
       <BottomNav />
+    </div>
+  );
+}
+
+/* ─────────── Sub-components ─────────── */
+
+function StatCell({ icon: Icon, value, label, tone = 'foreground', amber = false }: { icon: React.ElementType; value: string; label: string; tone?: 'foreground' | 'white'; amber?: boolean }) {
+  const dim = tone === 'white' ? 'text-white/60' : 'text-muted-foreground';
+  const acc = tone === 'white' ? 'text-white' : 'text-foreground';
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className={cn('flex items-center gap-1', acc)}>
+        {amber ? <Star size={11} className="fill-amber-400 text-amber-400" /> : <Icon size={11} className={dim} />}
+        <span className="text-sm font-black tracking-tight">{value}</span>
+      </div>
+      <span className={cn('text-[9px] font-bold uppercase tracking-widest', dim)}>{label}</span>
+    </div>
+  );
+}
+
+function ActionPill({ icon: Icon, label, href }: { icon: React.ElementType; label: string; href: string }) {
+  return (
+    <Link
+      href={href}
+      className="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl bg-secondary/40 hover:bg-secondary border border-border/40 active:scale-[0.97] transition-all"
+    >
+      <span className="size-7 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+        <Icon size={14} />
+      </span>
+      <span className="text-[10px] font-black text-foreground tracking-tight">{label}</span>
+    </Link>
+  );
+}
+
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return <h3 className="text-[11px] font-black uppercase tracking-widest text-muted-foreground px-1 pt-2">{children}</h3>;
+}
+
+function MenuList({ children }: { children: React.ReactNode }) {
+  return <div className="rounded-3xl bg-card border border-border/50 overflow-hidden divide-y divide-border/40 shadow-sm">{children}</div>;
+}
+
+function MenuRow({ icon: Icon, label, href, trailing, onClick }: { icon: React.ElementType; label: string; href?: string; trailing?: string; onClick?: () => void }) {
+  const inner = (
+    <>
+      <span className="size-9 rounded-xl bg-secondary text-foreground flex items-center justify-center shrink-0">
+        <Icon size={16} />
+      </span>
+      <span className="flex-1 text-sm font-black tracking-tight text-foreground truncate">{label}</span>
+      {trailing && <span className="text-xs font-bold text-muted-foreground truncate max-w-[110px]">{trailing}</span>}
+      <ChevronRight size={16} className="text-muted-foreground/60 shrink-0" />
+    </>
+  );
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-secondary/40 active:bg-secondary transition-colors">
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <Link href={href || '#'} className="flex items-center gap-3 px-4 py-3.5 hover:bg-secondary/40 active:bg-secondary transition-colors">
+      {inner}
+    </Link>
+  );
+}
+
+function SummaryRow({ icon: Icon, label, value, delta, highlight }: { icon: React.ElementType; label: string; value: number | string; delta: number; highlight?: boolean }) {
+  const positive = delta >= 0;
+  return (
+    <div className="flex items-center gap-3">
+      <span className={cn('size-9 rounded-xl flex items-center justify-center shrink-0', highlight ? 'bg-primary/10 text-primary' : 'bg-secondary text-foreground/70')}>
+        <Icon size={15} />
+      </span>
+      <span className="flex-1 text-sm font-black tracking-tight text-foreground">{label}</span>
+      <span className={cn('text-sm font-black tracking-tight', highlight ? 'text-foreground' : 'text-foreground')}>{value}</span>
+      <span className={cn('text-[10px] font-black px-1.5 py-0.5 rounded-md min-w-[44px] text-center', positive ? 'text-emerald-600 bg-emerald-500/10' : 'text-rose-600 bg-rose-500/10')}>
+        {positive ? '+' : ''}{delta}%
+      </span>
     </div>
   );
 }
