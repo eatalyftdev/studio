@@ -22,7 +22,7 @@
  */
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { ArrowUpLeft, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface InAppPlaceLite {
@@ -340,7 +340,7 @@ export function InAppPlaceAutocomplete({
 
       {open && (suggestions.length > 0 || showCurrentLocationItem || loading) && (
         <div
-          className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-zinc-100 rounded-2xl shadow-2xl shadow-black/10 overflow-hidden z-50 max-h-[280px] overflow-y-auto"
+          className="absolute left-0 right-0 top-full mt-2 bg-white border border-zinc-100 rounded-2xl shadow-2xl shadow-black/15 overflow-hidden z-50 max-h-[340px] overflow-y-auto"
           role="listbox"
         >
           {showCurrentLocationItem && (
@@ -386,19 +386,24 @@ export function InAppPlaceAutocomplete({
               onClick={() => handlePick(s)}
               onMouseEnter={() => setActiveIndex(i)}
               className={cn(
-                'w-full flex items-start gap-3 px-4 py-3 text-left transition-colors border-b border-zinc-50 last:border-b-0',
+                'w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors border-b border-zinc-50 last:border-b-0 group',
                 i === activeIndex ? 'bg-zinc-50' : 'bg-white hover:bg-zinc-50',
               )}
             >
-              <div className="size-8 rounded-full bg-zinc-100 flex items-center justify-center shrink-0 mt-0.5">
-                <MapPin size={13} className="text-zinc-500" />
+              <div className="size-9 rounded-full bg-zinc-900 flex items-center justify-center shrink-0">
+                <MapPin size={15} className="text-white" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-bold text-zinc-900 truncate">{s.primary}</p>
+                <p className="text-[14px] font-bold text-zinc-900 truncate leading-tight">{s.primary}</p>
                 {s.secondary && (
                   <p className="text-[11px] text-zinc-500 font-medium truncate mt-0.5">{s.secondary}</p>
                 )}
               </div>
+              <ArrowUpLeft
+                size={16}
+                className="text-zinc-300 group-hover:text-zinc-500 shrink-0 transition-colors"
+                aria-hidden
+              />
             </button>
           ))}
         </div>

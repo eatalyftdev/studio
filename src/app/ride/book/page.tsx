@@ -44,7 +44,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
-import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { Input } from '@/components/ui/input';
 import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
 import { useBooking } from '@/hooks/use-booking';
@@ -427,14 +427,14 @@ function RideBookContent() {
               <div className="flex items-center gap-3 px-4 py-3 border-b border-border/40">
                 <span className="size-2.5 rounded-full bg-primary shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <PlaceAutocompleteInput
-                    variant="inline"
-                    showIcon={false}
+                  <InAppPlaceAutocomplete
+                    variant="soft"
                     value={form.watch('pickupLocation') || ''}
                     onInputChange={(v) => form.setValue('pickupLocation', v)}
                     onPlaceSelect={handlePickupPlaceChanged}
                     countryRestriction="cm"
                     placeholder="Pickup location"
+                    enableCurrentLocation
                   />
                 </div>
                 <span className="text-[9px] uppercase font-black tracking-widest text-muted-foreground shrink-0">Pickup</span>
@@ -442,9 +442,8 @@ function RideBookContent() {
               <div className="flex items-center gap-3 px-4 py-3">
                 <MapPin className="text-primary size-4 shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <PlaceAutocompleteInput
-                    variant="inline"
-                    showIcon={false}
+                  <InAppPlaceAutocomplete
+                    variant="soft"
                     value={form.watch('dropoffLocation') || ''}
                     onInputChange={(v) => form.setValue('dropoffLocation', v)}
                     onPlaceSelect={handleDropoffPlaceChanged}
