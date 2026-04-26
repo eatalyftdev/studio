@@ -15,7 +15,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
 import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
 import { useToast } from '@/hooks/use-toast';
-import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useBooking } from '@/hooks/use-booking';
 import Link from 'next/link';
@@ -97,7 +97,7 @@ function ParcelPageContent() {
 
   const parcelsRef = useMemoFirebase(
     () => (firestore && user)
-      ? query(collection(firestore, 'parcels'), orderBy('createdAt', 'desc'), limit(3))
+      ? query(collection(firestore, 'parcels'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'), limit(3))
       : null,
     [firestore, user],
   );
