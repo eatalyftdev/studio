@@ -50,12 +50,15 @@ export default function AddressesPage() {
   const mapRef      = useRef<google.maps.Map | null>(null);
 
   const [showForm,     setShowForm]     = useState(false);
+  const [editingId,    setEditingId]    = useState<string | null>(null);
   const [label,        setLabel]        = useState('');
   const [addressText,  setAddressText]  = useState('');
   const [category,     setCategory]     = useState<Address['category']>('home');
   const [coords,       setCoords]       = useState<{ latitude: number; longitude: number } | null>(null);
   const [isDragging,   setIsDragging]   = useState(false);
   const [saving,       setSaving]       = useState(false);
+
+  const isEditing = editingId !== null;
 
   const { isLoaded } = useLoadScript({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -72,7 +75,21 @@ export default function AddressesPage() {
 
   const resetForm = () => {
     setLabel(''); setAddressText(''); setCoords(null); setShowForm(false);
-    setCategory('home');
+    setCategory('home'); setEditingId(null);
+  };
+
+  const handleStartEdit = (a: Address) => {
+    setEditingId(a.id);
+    setLabel(a.label || '');
+    setAddressText(a.address || '');
+    setCategory(a.category || 'home');
+    setCoords(a.location ? { latitude: a.location.latitude, longitude: a.location.longitude } : null);
+    setShowForm(true);
+    // Smooth-scroll the form into view so the user sees the map + pin.
+    setTimeout(() => {
+      const el = document.getElementById('address-form');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
   };
 
   const handleSave = async () => {
@@ -82,15 +99,27 @@ export default function AddressesPage() {
     }
     setSaving(true);
     try {
-      await addDoc(collection(firestore, 'users', user.uid, 'addresses'), {
-        label: label.trim() || (CATS.find(c => c.id === category)?.label || 'Address'),
-        address: addressText.trim(),
-        category,
-        location: coords,
-        isDefault: !(addresses && addresses.length > 0),
-        createdAt: serverTimestamp(),
-      });
-      toast({ title: 'Address saved' });
+      if (isEditing && editingId) {
+        // ── Update existing address (preserves isDefault + createdAt) ──
+        await updateDoc(doc(firestore, 'users', user.uid, 'addresses', editingId), {
+          label: label.trim() || (CATS.find(c => c.id === category)?.label || 'Address'),
+          address: addressText.trim(),
+          category,
+          location: coords,
+          updatedAt: serverTimestamp(),
+        });
+        toast({ title: 'Address updated' });
+      } else {
+        await addDoc(collection(firestore, 'users', user.uid, 'addresses'), {
+          label: label.trim() || (CATS.find(c => c.id === category)?.label || 'Address'),
+          address: addressText.trim(),
+          category,
+          location: coords,
+          isDefault: !(addresses && addresses.length > 0),
+          createdAt: serverTimestamp(),
+        });
+        toast({ title: 'Address saved' });
+      }
       resetForm();
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Save failed', description: e?.message });
@@ -158,28 +187,54 @@ export default function AddressesPage() {
         ) : (
           <ul className="space-y-2">
             {addresses!.filter(a => a.id !== '_init').map(a => {
-              const Icon = CATS.find(c => c.id === a.category)?.icon || MapPin;
+              const Icon    = CATS.find(c => c.id === a.category)?.icon || MapPin;
+              const editing = editingId === a.id;
               return (
-                <li key={a.id} className="rounded-2xl bg-card border border-border/50 p-3 flex items-center gap-3">
-                  <span className="size-10 rounded-xl bg-secondary flex items-center justify-center shrink-0 text-foreground">
-                    <Icon size={16} />
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-black tracking-tight truncate">{a.label || 'Address'}</p>
-                      {a.isDefault && (
-                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-primary/10 text-primary uppercase tracking-widest">
-                          Default
-                        </span>
+                <li
+                  key={a.id}
+                  className={cn(
+                    'rounded-2xl bg-card border p-3 flex items-center gap-3 transition-colors',
+                    editing
+                      ? 'border-primary/50 ring-2 ring-primary/20 bg-primary/5'
+                      : 'border-border/50',
+                  )}
+                >
+                  {/* ── Tap the icon + text region to enter edit mode ── */}
+                  <button
+                    type="button"
+                    onClick={() => handleStartEdit(a)}
+                    className="flex-1 min-w-0 flex items-center gap-3 text-left active:opacity-70 transition-opacity"
+                    aria-label={`Edit ${a.label || 'address'}`}
+                  >
+                    <span className="size-10 rounded-xl bg-secondary flex items-center justify-center shrink-0 text-foreground">
+                      <Icon size={16} />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-black tracking-tight truncate">{a.label || 'Address'}</p>
+                        {a.isDefault && (
+                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-primary/10 text-primary uppercase tracking-widest">
+                            Default
+                          </span>
+                        )}
+                        {editing && (
+                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-primary text-primary-foreground uppercase tracking-widest">
+                            Editing
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground truncate">{a.address}</p>
+                      {a.location && (
+                        <p className="text-[9px] text-muted-foreground/50 font-mono mt-0.5">
+                          {a.location.latitude.toFixed(5)}, {a.location.longitude.toFixed(5)}
+                        </p>
                       )}
-                    </div>
-                    <p className="text-[11px] text-muted-foreground truncate">{a.address}</p>
-                    {a.location && (
-                      <p className="text-[9px] text-muted-foreground/50 font-mono mt-0.5">
-                        {a.location.latitude.toFixed(5)}, {a.location.longitude.toFixed(5)}
+                      <p className="text-[9px] text-primary/70 font-bold mt-0.5 flex items-center gap-1">
+                        <Pencil size={9} /> Tap to re-search or drag the pin
                       </p>
-                    )}
-                  </div>
+                    </div>
+                  </button>
+
                   {!a.isDefault && (
                     <button
                       type="button"
@@ -191,8 +246,17 @@ export default function AddressesPage() {
                   )}
                   <button
                     type="button"
+                    onClick={() => handleStartEdit(a)}
+                    className="size-9 rounded-xl hover:bg-primary/10 text-primary flex items-center justify-center shrink-0"
+                    aria-label="Edit address"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleDelete(a.id)}
                     className="size-9 rounded-xl hover:bg-destructive/10 text-destructive flex items-center justify-center shrink-0"
+                    aria-label="Delete address"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -202,17 +266,32 @@ export default function AddressesPage() {
           </ul>
         )}
 
-        {/* ── Add Address Form ── */}
+        {/* ── Add / Edit Address Form ── */}
         {!showForm ? (
           <button
             type="button"
-            onClick={() => setShowForm(true)}
+            onClick={() => { resetForm(); setShowForm(true); }}
             className="w-full h-12 rounded-2xl bg-primary text-white font-black text-sm tracking-tight flex items-center justify-center gap-2 active:scale-[0.99] transition-transform shadow-md shadow-primary/20"
           >
             <Plus size={16} /> Add Address
           </button>
         ) : (
-          <div className="rounded-2xl bg-card border border-border/50 p-4 space-y-3">
+          <div id="address-form" className="rounded-2xl bg-card border border-border/50 p-4 space-y-3 scroll-mt-24">
+            <div className="flex items-center justify-between -mt-1 -mb-1">
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                {isEditing ? 'Update address' : 'New address'}
+              </p>
+              {isEditing && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="size-7 rounded-full bg-secondary/60 hover:bg-secondary flex items-center justify-center text-muted-foreground"
+                  aria-label="Cancel edit"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
 
             {/* Category selector */}
             <div className="grid grid-cols-4 gap-2">
@@ -358,7 +437,7 @@ export default function AddressesPage() {
                 className="flex-1 h-11 rounded-xl bg-primary text-white font-black text-sm tracking-tight flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {saving && <Loader2 size={14} className="animate-spin" />}
-                Save
+                {isEditing ? 'Update' : 'Save'}
               </button>
             </div>
           </div>

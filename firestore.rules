@@ -358,7 +358,19 @@ service cloud.firestore {
     }
 
     match /parcels/{parcelId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Create: owner-only. Live route metadata
+      // (routeDistanceMeters / routeDurationSeconds / routePolyline /
+      //  distanceFareXAF / baseFareXAF) is captured client-side from the
+      // Google Directions API on the parcel page and persisted here to
+      // power the live tracking card. These fields are optional and,
+      // when present, must be the correct primitive types.
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && (!('routeDistanceMeters'  in request.resource.data) || request.resource.data.routeDistanceMeters  is number)
+        && (!('routeDurationSeconds' in request.resource.data) || request.resource.data.routeDurationSeconds is number)
+        && (!('routePolyline'        in request.resource.data) || request.resource.data.routePolyline        is string)
+        && (!('distanceFareXAF'      in request.resource.data) || request.resource.data.distanceFareXAF      is number)
+        && (!('baseFareXAF'          in request.resource.data) || request.resource.data.baseFareXAF          is number);
       allow get: if true;
       allow list: if isSignedIn() && (
         isAdmin() ||
@@ -367,6 +379,8 @@ service cloud.firestore {
         resource.data.userId == uid() ||
         resource.data.get('agentId', '') == uid()
       );
+      // Update: owner / assigned agent / admin / dispatch. Route metadata
+      // may be refined post-creation (e.g. when the agent re-routes).
       allow update: if isSignedIn() && (
         isAdmin() ||
         isDispatch() ||
