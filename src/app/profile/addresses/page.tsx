@@ -2,13 +2,12 @@
 
 /**
  * Saved Addresses — CRUD on `users/{uid}/addresses`.
- * Uses Google Places autocomplete to capture coordinates.
+ * Includes GoogleMap drag-to-refine after autocomplete selection.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { MapPin, Plus, Trash2, Home, Briefcase, Heart, Star, Loader2 } from 'lucide-react';
+import { MapPin, Plus, Trash2, Home, Briefcase, Heart, Star, Loader2, Navigation2, Move } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, addDoc, deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
@@ -16,6 +15,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { ProfileSubHeader } from '@/components/profile-sub-header';
+import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
 
 type Address = {
   id: string;
@@ -33,17 +33,34 @@ const CATS: { id: Address['category']; label: string; icon: React.ElementType }[
   { id: 'other',    label: 'Other',    icon: Star },
 ];
 
+const MAP_LIBRARIES: never[] = [];
+const mapContainerStyle = { width: '100%', height: '100%' };
+const mapOptions: google.maps.MapOptions = {
+  disableDefaultUI: true,
+  zoomControl: true,
+  clickableIcons: false,
+  gestureHandling: 'cooperative',
+};
+
 export default function AddressesPage() {
-  const { user } = useUser();
-  const router = useRouter();
-  const firestore = useFirestore();
-  const { toast } = useToast();
-  const [showForm, setShowForm]     = useState(false);
-  const [label, setLabel]           = useState('');
-  const [addressText, setAddressText] = useState('');
-  const [category, setCategory]     = useState<Address['category']>('home');
-  const [coords, setCoords]         = useState<{ latitude: number; longitude: number } | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { user }    = useUser();
+  const router      = useRouter();
+  const firestore   = useFirestore();
+  const { toast }   = useToast();
+  const mapRef      = useRef<google.maps.Map | null>(null);
+
+  const [showForm,     setShowForm]     = useState(false);
+  const [label,        setLabel]        = useState('');
+  const [addressText,  setAddressText]  = useState('');
+  const [category,     setCategory]     = useState<Address['category']>('home');
+  const [coords,       setCoords]       = useState<{ latitude: number; longitude: number } | null>(null);
+  const [isDragging,   setIsDragging]   = useState(false);
+  const [saving,       setSaving]       = useState(false);
+
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries: MAP_LIBRARIES,
+  });
 
   const addressesQ = useMemoFirebase(
     () => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'addresses')) : null,
@@ -52,6 +69,11 @@ export default function AddressesPage() {
   const { data: addresses, isLoading } = useCollection<Address>(addressesQ);
 
   if (!user) return <LoadingSpinner />;
+
+  const resetForm = () => {
+    setLabel(''); setAddressText(''); setCoords(null); setShowForm(false);
+    setCategory('home');
+  };
 
   const handleSave = async () => {
     if (!firestore || !user || !addressText.trim()) {
@@ -69,7 +91,7 @@ export default function AddressesPage() {
         createdAt: serverTimestamp(),
       });
       toast({ title: 'Address saved' });
-      setLabel(''); setAddressText(''); setCoords(null); setShowForm(false);
+      resetForm();
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Save failed', description: e?.message });
     } finally {
@@ -96,13 +118,37 @@ export default function AddressesPage() {
     } catch {}
   };
 
+  const handleMarkerDragEnd = (e: google.maps.MapMouseEvent) => {
+    if (!e.latLng) return;
+    const lat = e.latLng.lat();
+    const lng = e.latLng.lng();
+    setCoords({ latitude: lat, longitude: lng });
+    setIsDragging(false);
+    // Reverse geocode to update address text
+    if (isLoaded && window.google) {
+      new window.google.maps.Geocoder().geocode({ location: { lat, lng } }, (res, status) => {
+        if (status === 'OK' && res?.[0]) {
+          setAddressText(res[0].formatted_address);
+        }
+      });
+    }
+  };
+
+  const mapCenter = coords
+    ? { lat: coords.latitude, lng: coords.longitude }
+    : { lat: 4.04827, lng: 9.70428 };
+
   return (
     <div className="min-h-screen-d bg-background text-foreground font-body antialiased">
       <ProfileSubHeader title="Saved Addresses" onBack={() => router.back()} />
 
       <main className="max-w-xl mx-auto w-full px-5 pt-4 pb-24 space-y-4">
+
+        {/* ── Address List ── */}
         {isLoading ? (
-          <div className="space-y-2">{[1, 2].map(i => <div key={i} className="h-16 rounded-2xl bg-secondary animate-pulse" />)}</div>
+          <div className="space-y-2">
+            {[1, 2].map(i => <div key={i} className="h-16 rounded-2xl bg-secondary animate-pulse" />)}
+          </div>
         ) : (addresses?.filter(a => a.id !== '_init').length || 0) === 0 ? (
           <div className="py-12 text-center border-2 border-dashed border-border/50 rounded-3xl">
             <MapPin size={32} className="mx-auto text-muted-foreground/40" />
@@ -121,16 +167,33 @@ export default function AddressesPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-black tracking-tight truncate">{a.label || 'Address'}</p>
-                      {a.isDefault && <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-primary/10 text-primary uppercase tracking-widest">Default</span>}
+                      {a.isDefault && (
+                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-primary/10 text-primary uppercase tracking-widest">
+                          Default
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-muted-foreground truncate">{a.address}</p>
+                    {a.location && (
+                      <p className="text-[9px] text-muted-foreground/50 font-mono mt-0.5">
+                        {a.location.latitude.toFixed(5)}, {a.location.longitude.toFixed(5)}
+                      </p>
+                    )}
                   </div>
                   {!a.isDefault && (
-                    <button type="button" onClick={() => handleSetDefault(a.id)} aria-label="Set default" className="text-[10px] font-black text-primary px-2 py-1 rounded-md hover:bg-primary/10">
+                    <button
+                      type="button"
+                      onClick={() => handleSetDefault(a.id)}
+                      className="text-[10px] font-black text-primary px-2 py-1 rounded-md hover:bg-primary/10 shrink-0"
+                    >
                       Set default
                     </button>
                   )}
-                  <button type="button" onClick={() => handleDelete(a.id)} aria-label="Delete address" className="size-9 rounded-xl hover:bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(a.id)}
+                    className="size-9 rounded-xl hover:bg-destructive/10 text-destructive flex items-center justify-center shrink-0"
+                  >
                     <Trash2 size={14} />
                   </button>
                 </li>
@@ -139,6 +202,7 @@ export default function AddressesPage() {
           </ul>
         )}
 
+        {/* ── Add Address Form ── */}
         {!showForm ? (
           <button
             type="button"
@@ -149,6 +213,8 @@ export default function AddressesPage() {
           </button>
         ) : (
           <div className="rounded-2xl bg-card border border-border/50 p-4 space-y-3">
+
+            {/* Category selector */}
             <div className="grid grid-cols-4 gap-2">
               {CATS.map(c => {
                 const I = c.icon;
@@ -160,7 +226,9 @@ export default function AddressesPage() {
                     onClick={() => setCategory(c.id)}
                     className={cn(
                       'flex flex-col items-center gap-1 py-2 rounded-xl border transition-all active:scale-95',
-                      active ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-secondary/40 border-border/40 text-foreground',
+                      active
+                        ? 'bg-primary/10 border-primary/40 text-primary'
+                        : 'bg-secondary/40 border-border/40 text-foreground',
                     )}
                   >
                     <I size={15} />
@@ -170,13 +238,15 @@ export default function AddressesPage() {
               })}
             </div>
 
+            {/* Label */}
             <input
               value={label}
-              onChange={(e) => setLabel(e.target.value)}
+              onChange={e => setLabel(e.target.value)}
               placeholder="Label (optional, e.g. Mom's house)"
               className="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 text-sm font-medium"
             />
 
+            {/* Place autocomplete */}
             <PlaceAutocompleteInput
               countryRestriction="cm"
               showIcon={false}
@@ -184,23 +254,111 @@ export default function AddressesPage() {
               onInputChange={setAddressText}
               placeholder="Search address"
               inputClassName="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 text-sm font-medium"
-              onPlaceSelect={(place) => {
+              onPlaceSelect={place => {
                 if (place?.formatted_address) setAddressText(place.formatted_address);
                 if (place?.geometry?.location) {
-                  setCoords({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
+                  const lat = place.geometry.location.lat();
+                  const lng = place.geometry.location.lng();
+                  setCoords({ latitude: lat, longitude: lng });
+                  // Pan the map to the new place
+                  if (mapRef.current) {
+                    mapRef.current.panTo({ lat, lng });
+                    mapRef.current.setZoom(17);
+                  }
                 }
               }}
             />
 
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setShowForm(false)} className="flex-1 h-11 rounded-xl bg-secondary text-foreground font-black text-sm tracking-tight">Cancel</button>
+            {/* ── Map pin drag ── */}
+            {isLoaded && coords && (
+              <div className="space-y-2">
+                {/* Header */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <Move size={12} className="text-primary" />
+                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                      Drag pin to fine-tune
+                    </p>
+                  </div>
+                  <p className="text-[9px] font-mono text-muted-foreground/60">
+                    {coords.latitude.toFixed(5)}, {coords.longitude.toFixed(5)}
+                  </p>
+                </div>
+
+                {/* Map container */}
+                <div className="relative rounded-2xl overflow-hidden border border-border/50 h-48 shadow-sm">
+                  <GoogleMap
+                    onLoad={m => {
+                      mapRef.current = m;
+                      m.setCenter(mapCenter);
+                      m.setZoom(17);
+                    }}
+                    mapContainerStyle={mapContainerStyle}
+                    center={mapCenter}
+                    zoom={17}
+                    options={mapOptions}
+                  >
+                    <MarkerF
+                      position={mapCenter}
+                      draggable
+                      onDragStart={() => setIsDragging(true)}
+                      onDragEnd={handleMarkerDragEnd}
+                      icon={
+                        isLoaded && window.google
+                          ? {
+                              url: '/location-pin.svg',
+                              scaledSize: new window.google.maps.Size(38, 38),
+                              anchor: new window.google.maps.Point(19, 38),
+                            }
+                          : undefined
+                      }
+                    />
+                  </GoogleMap>
+
+                  {/* Dragging overlay */}
+                  {isDragging && (
+                    <div className="absolute inset-0 bg-primary/5 pointer-events-none flex items-end justify-center pb-3">
+                      <div className="bg-black/70 text-white text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full">
+                        Adjusting location…
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Crosshair hint */}
+                  {!isDragging && (
+                    <div className="absolute top-2 right-2 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shadow-sm border border-border/30">
+                      <Navigation2 size={10} className="text-primary" />
+                      <span className="text-[8px] font-black uppercase tracking-widest text-zinc-600 dark:text-zinc-300">
+                        Drag to adjust
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Accuracy hint */}
+                <p className="text-[9px] text-muted-foreground/60 text-center font-medium">
+                  Drag the pin to your exact door or entrance for better pickup accuracy.
+                </p>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={resetForm}
+                className="flex-1 h-11 rounded-xl bg-secondary text-foreground font-black text-sm tracking-tight"
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={saving}
+                disabled={saving || !addressText.trim()}
                 className="flex-1 h-11 rounded-xl bg-primary text-white font-black text-sm tracking-tight flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {saving && <Loader2 size={14} className="animate-spin" />} Save
+                {saving && <Loader2 size={14} className="animate-spin" />}
+                Save
               </button>
             </div>
           </div>
@@ -209,4 +367,3 @@ export default function AddressesPage() {
     </div>
   );
 }
-
