@@ -1,690 +1,501 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useMemoFirebase, useFirestore } from '@/firebase';
-import { Button } from '@/components/ui/button';
+import { useUser, useDoc, useMemoFirebase, useFirestore, useCollection } from '@/firebase';
 import { Slider } from '@/components/ui/slider';
 import {
-  ArrowLeft, History, Mail, Package, Package2, Bike, Zap, Tag, X,
-  Navigation, Info, Weight, Clock, ChevronRight, Truck, MapPin,
-  ShieldCheck, Activity, Star, CheckCircle2, Loader2, Search,
+  ArrowLeft, Bell, Package, Bike, Zap, Tag, X, Navigation, MapPin,
+  ChevronRight, ShieldCheck, Clock, Loader2, Package2, Activity,
+  PackageCheck, PackageSearch, PackageX,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { useLoadScript } from '@react-google-maps/api';
 import { PlaceAutocompleteInput } from '@/components/place-autocomplete-input';
 import { useToast } from '@/hooks/use-toast';
-import { doc } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useBooking } from '@/hooks/use-booking';
-import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import BottomNav from '@/components/bottom-nav';
+import { format, addDays } from 'date-fns';
 
 const packageSizes = [
-  {
-    id: 'small', label: 'Small', sublabel: 'Documents & Envelopes', description: 'Up to 1 kg', icon: Mail,
-    img: 'https://images.unsplash.com/photo-1586769852044-692d6e3703f0?w=400&q=80',
-    accent: '#3b82f6',
-  },
-  {
-    id: 'medium', label: 'Medium', sublabel: 'Standard Packages', description: '1 – 5 kg', icon: Package,
-    img: 'https://images.unsplash.com/photo-1553413077-190dd305871c?w=400&q=80',
-    accent: '#ef4444',
-  },
-  {
-    id: 'large', label: 'Large', sublabel: 'Bulk Goods', description: '5 – 20 kg', icon: Package2,
-    img: 'https://images.unsplash.com/photo-1566576721346-d4a3b4eaeb55?w=400&q=80',
-    accent: '#f97316',
-  },
+  { id: 'small',  label: 'Small',  desc: 'Up to 5 KG' },
+  { id: 'medium', label: 'Medium', desc: '5 – 20 KG' },
+  { id: 'large',  label: 'Large',  desc: '20 – 50 KG' },
 ];
 
 const deliverySpeeds = [
-  {
-    id: 'eco', label: 'Standard', sub: 'Eco-friendly city transit', time: '~ 60 min', icon: Bike, multiplier: 1.0,
-    img: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&q=80',
-    badge: 'ECO', badgeCls: 'bg-green-500 text-white',
-  },
-  {
-    id: 'express', label: 'Express', sub: 'Instant pickup, fastest route', time: '~ 30 min', icon: Zap, multiplier: 1.5,
-    img: 'https://images.unsplash.com/photo-1568013516613-5cf7c0f57e50?w=600&q=80',
-    badge: 'FASTEST', badgeCls: 'bg-red-600 text-white',
-  },
+  { id: 'eco',     label: 'Standard', sub: '3 – 5 Days', icon: Bike, multiplier: 1.0, etaDays: 4 },
+  { id: 'express', label: 'Express',  sub: '1 – 2 Days', icon: Zap,  multiplier: 1.5, etaDays: 1 },
 ];
 
-const features = [
-  { icon: ShieldCheck, label: 'Insured Delivery', sub: 'All parcels covered' },
-  { icon: Clock,       label: 'Real-time Tracking', sub: 'Live GPS updates' },
-  { icon: Star,        label: 'Rated Pilots',  sub: '4.8 ★ average' },
+const whyFeatures = [
+  { icon: Activity,    label: 'Real-time',   sub: 'Tracking'  },
+  { icon: ShieldCheck, label: 'Secure',       sub: 'Delivery'  },
+  { icon: Tag,         label: 'Best',         sub: 'Prices'    },
+  { icon: Clock,       label: '24/7',         sub: 'Support'   },
 ];
 
-const libraries: ('places')[] = ['places'];
-const mapContainerStyle = { width: '100%', height: '100%' };
-const darkMapStyle = [
-  { elementType: 'geometry',           stylers: [{ color: '#12080a' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#12080a' }] },
-  { elementType: 'labels.text.fill',   stylers: [{ color: '#c9a9a9' }] },
-  { featureType: 'road', elementType: 'geometry',        stylers: [{ color: '#2c1616' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#200e0e' }] },
-  { featureType: 'water', elementType: 'geometry',       stylers: [{ color: '#070203' }] },
-];
-const mapOptions = { disableDefaultUI: true, zoomControl: false, clickableIcons: false, styles: darkMapStyle };
+const libraries: never[] = [];
 
-function ParcelHubContent() {
-  const { user } = useUser();
-  const router = useRouter();
-  const firestore = useFirestore();
-  const { toast } = useToast();
+type RecentParcel = {
+  id: string;
+  trackingId: string;
+  pickupLocation: string;
+  dropoffLocation: string;
+  price: number;
+  packageWeight?: number;
+  packageSize?: string;
+  createdAt: any;
+  status: string;
+};
+
+const statusConfig = (status: string) => {
+  switch ((status || '').toLowerCase()) {
+    case 'delivered':  return { label: 'Delivered',  cls: 'text-green-600 bg-green-50',  icon: PackageCheck };
+    case 'cancelled':  return { label: 'Cancelled',  cls: 'text-red-500 bg-red-50',      icon: PackageX };
+    case 'in_transit': return { label: 'In Transit', cls: 'text-blue-600 bg-blue-50',    icon: Package };
+    default:           return { label: 'Pending',    cls: 'text-amber-600 bg-amber-50',  icon: PackageSearch };
+  }
+};
+
+function shortAddr(addr: string, max = 10) {
+  if (!addr) return '—';
+  const city = addr.split(',')[0]?.trim();
+  return city.length > max ? city.slice(0, max) + '…' : city;
+}
+
+function ParcelPageContent() {
+  const { user }    = useUser();
+  const router      = useRouter();
+  const firestore   = useFirestore();
+  const { toast }   = useToast();
   const { location } = useGeolocation();
   const { requestParcel, isBooking } = useBooking();
 
-  const [pickupLocation, setPickupLocation]     = useState('Locating your position...');
-  const [dropoffLocation, setDropoffLocation]   = useState('');
-  const [itemName, setItemName]                 = useState('');
-  const [pickupPos, setPickupPos]               = useState<{ lat: number; lng: number } | null>(null);
-  const [dropoffPos, setDropoffPos]             = useState<{ lat: number; lng: number } | null>(null);
-  const [directionsResp, setDirectionsResp]     = useState<google.maps.DirectionsResult | null>(null);
-  const [distance, setDistance]                 = useState('');
-  const [duration, setDuration]                 = useState('');
-  const [weight, setWeight]                     = useState(2.5);
-  const [selectedSize, setSelectedSize]         = useState('medium');
-  const [selectedSpeed, setSelectedSpeed]       = useState('eco');
-  const [promoCode, setPromoCode]               = useState('');
-  const [appliedPromo, setAppliedPromo]         = useState<any>(null);
-  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
-  const [isInfoOpen, setIsInfoOpen]             = useState(false);
+  const [pickupLocation,  setPickupLocation]  = useState('Locating your position...');
+  const [dropoffLocation, setDropoffLocation] = useState('');
+  const [pickupPos,       setPickupPos]       = useState<{ lat: number; lng: number } | null>(null);
+  const [dropoffPos,      setDropoffPos]      = useState<{ lat: number; lng: number } | null>(null);
+  const [itemName,        setItemName]        = useState('');
+  const [weight,          setWeight]          = useState(10.5);
+  const [selectedSize,    setSelectedSize]    = useState('medium');
+  const [selectedSpeed,   setSelectedSpeed]   = useState('eco');
+  const [promoCode,       setPromoCode]       = useState('');
+  const [appliedPromo,    setAppliedPromo]    = useState<any>(null);
+  const [isValidating,    setIsValidating]    = useState(false);
 
-  const mapRef = useRef<google.maps.Map | null>(null);
   const configRef = useMemoFirebase(
     () => (firestore ? doc(firestore, 'system/settings/parcels', 'config') : null),
     [firestore],
   );
   const { data: config } = useDoc<any>(configRef);
 
+  const parcelsRef = useMemoFirebase(
+    () => (firestore && user)
+      ? query(collection(firestore, 'parcels'), orderBy('createdAt', 'desc'), limit(3))
+      : null,
+    [firestore, user],
+  );
+  const { data: recentParcels } = useCollection<RecentParcel>(parcelsRef);
+
   useEffect(() => {
-    if (location && window.google && pickupLocation.includes('Locating')) {
+    if (location && (window as any).google && pickupLocation.includes('Locating')) {
       const ll = { lat: location.latitude, lng: location.longitude };
       setPickupPos(ll);
-      new window.google.maps.Geocoder().geocode({ location: ll }, (res, st) => {
+      new (window as any).google.maps.Geocoder().geocode({ location: ll }, (res: any, st: any) => {
         setPickupLocation(st === 'OK' && res?.[0] ? res[0].formatted_address : 'Current Location');
       });
     }
   }, [location, pickupLocation]);
 
-  useEffect(() => {
-    if (!window.google || !pickupPos || !dropoffPos) return;
-    new google.maps.DirectionsService().route(
-      { origin: pickupPos, destination: dropoffPos, travelMode: google.maps.TravelMode.DRIVING },
-      (res, st) => {
-        if (st === 'OK' && res) {
-          setDirectionsResp(res);
-          setDistance(res.routes[0].legs[0].distance?.text ?? '');
-          setDuration(res.routes[0].legs[0].duration?.text ?? '');
-          if (mapRef.current) {
-            const b = new google.maps.LatLngBounds();
-            b.extend(pickupPos); b.extend(dropoffPos);
-            mapRef.current.fitBounds(b, 80);
-          }
-        }
-      },
-    );
-  }, [pickupPos, dropoffPos]);
-
-  const handlePickupChange = (p: any) => {
+  const handlePickupSelect = (p: any) => {
     if (p?.formatted_address) setPickupLocation(p.formatted_address);
     if (p?.geometry?.location) setPickupPos({ lat: p.geometry.location.lat(), lng: p.geometry.location.lng() });
   };
 
-  const handleDropoffChange = (p: any) => {
+  const handleDropoffSelect = (p: any) => {
     if (p?.formatted_address) setDropoffLocation(p.formatted_address);
     if (p?.geometry?.location) setDropoffPos({ lat: p.geometry.location.lat(), lng: p.geometry.location.lng() });
   };
 
-  const distKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
-
   const price = useMemo(() => {
-    if (distKm <= 0 || !config) return 0;
-    const tier = config.weightTiers?.find((t: any) => weight >= t.minWeight && weight <= t.maxWeight)
-      ?? config.weightTiers?.[0];
-    if (!tier) return 500;
-    let fare = tier.baseFare + Math.max(0, distKm - tier.baseKm) * config.perKmCost;
-    const spd = deliverySpeeds.find(s => s.id === selectedSpeed);
-    if (spd) fare *= spd.multiplier;
+    const tier = config?.weightTiers?.find((t: any) => weight >= t.minWeight && weight <= t.maxWeight)
+      ?? config?.weightTiers?.[0];
+    if (!tier) return Math.round(weight * 500);
+    const spd   = deliverySpeeds.find(s => s.id === selectedSpeed);
+    const base  = tier.baseFare ?? 500;
+    const fare  = base * (spd?.multiplier ?? 1);
     return Math.max(0, Math.round(fare - (appliedPromo?.discountAmount ?? 0)));
-  }, [weight, distKm, config, selectedSpeed, appliedPromo]);
+  }, [weight, config, selectedSpeed, appliedPromo]);
+
+  const etaDate = useMemo(() => {
+    const spd = deliverySpeeds.find(s => s.id === selectedSpeed);
+    const d   = addDays(new Date(), spd?.etaDays ?? 4);
+    d.setHours(10, 0, 0, 0);
+    return d;
+  }, [selectedSpeed]);
 
   const handleApplyPromo = async () => {
     if (!promoCode || !user) return;
-    if (price <= 0) { toast({ variant: 'destructive', title: 'Set your destination first' }); return; }
-    setIsValidatingPromo(true);
+    setIsValidating(true);
     try {
       const r = await validatePromoAction({ code: promoCode, userId: user.uid, serviceType: 'Parcels', orderAmount: price + (appliedPromo?.discountAmount || 0) });
       if (r.isValid) { setAppliedPromo(r); toast({ title: 'Promo applied!', variant: 'success' }); }
       else toast({ variant: 'destructive', title: 'Invalid promo', description: (r as any).error });
     } catch { toast({ variant: 'destructive', title: 'Could not validate promo' }); }
-    finally { setIsValidatingPromo(false); }
+    finally { setIsValidating(false); }
   };
 
   const handleConfirm = async () => {
-    if (!user || !pickupPos || !dropoffPos || price <= 0) return;
+    if (!user || !dropoffLocation || price <= 0) {
+      toast({ variant: 'destructive', title: 'Set your destination first' });
+      return;
+    }
     const r = await requestParcel({
-      pickupLocation, dropoffLocation, pickupCoords: pickupPos, dropoffCoords: dropoffPos,
-      packageSize: selectedSize, packageWeight: weight, deliverySpeed: selectedSpeed,
-      itemName, price,
+      pickupLocation, dropoffLocation,
+      pickupCoords:  pickupPos  ?? { lat: 4.04, lng: 9.70 },
+      dropoffCoords: dropoffPos ?? { lat: 4.04, lng: 9.70 },
+      packageSize: selectedSize, packageWeight: weight,
+      deliverySpeed: selectedSpeed, itemName, price,
       ...(appliedPromo && { promoId: appliedPromo.promo.id, promoCode: appliedPromo.promo.code, discount: appliedPromo.discountAmount }),
     }, false);
     if (r?.id) router.push(`/checkout?type=Parcel&parcelId=${r.id}&fare=${price}`);
   };
 
-  const mapCenter = pickupPos ?? { lat: 4.04, lng: 9.7 };
+  const pickupCity = pickupLocation.split(',')[0]?.trim() || 'Your Location';
 
-  const FormPanel = () => (
-    <div className="space-y-5 pb-4">
+  return (
+    <div className="min-h-screen bg-[#f7f7f8] pb-28">
 
-      {/* ─── Route Card ─── */}
-      <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-lg border border-zinc-100 dark:border-zinc-800 p-5 space-y-4">
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary">Route</p>
+      {/* ── Fixed Header ── */}
+      <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 h-14 bg-white border-b border-zinc-100">
+        <button
+          onClick={() => router.back()}
+          className="w-8 h-8 flex items-center justify-center rounded-xl text-zinc-700 active:scale-90 transition"
+        >
+          <ArrowLeft size={20} strokeWidth={2.5} />
+        </button>
+        <h1 className="font-black text-[15px] tracking-tight text-zinc-900">Parcels</h1>
+        <Link href="/parcel/history" className="w-8 h-8 flex items-center justify-center rounded-xl text-zinc-700 relative">
+          <Bell size={20} strokeWidth={2} />
+          <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />
+        </Link>
+      </header>
 
-        <div className="relative space-y-3">
-          <div className="absolute left-[11px] top-10 bottom-10 w-px bg-gradient-to-b from-primary via-primary/30 to-zinc-300 dark:to-zinc-600 pointer-events-none" />
+      <div className="pt-14 px-4 space-y-3">
 
-          {/* Pickup */}
-          <div className="flex items-center gap-3">
-            <div className="w-5 h-5 rounded-full bg-primary ring-4 ring-primary/20 shrink-0 flex items-center justify-center">
-              <Navigation size={9} className="text-white" />
+        {/* ── Hero Card ── */}
+        <div className="mt-4 bg-white rounded-3xl p-5 border border-zinc-100 shadow-sm flex items-center gap-4 overflow-hidden relative">
+          <div className="flex-1 space-y-1 z-10">
+            <h2 className="text-xl font-black text-zinc-900 leading-tight tracking-tight">Send a Parcel</h2>
+            <p className="text-xs text-zinc-500 font-medium leading-relaxed max-w-[180px]">
+              Fast, safe and reliable delivery anywhere in{' '}
+              <span className="text-primary font-black">Cameroon.</span>
+            </p>
+          </div>
+          <div className="relative shrink-0 w-24 h-20 z-10">
+            <div className="w-24 h-20 flex items-end justify-center">
+              <div className="relative">
+                <div className="w-16 h-16 bg-amber-100 rounded-2xl flex items-center justify-center shadow-lg rotate-6 border-2 border-amber-200">
+                  <Package size={28} className="text-amber-500 -rotate-6" />
+                </div>
+                <div className="absolute -top-2 -right-2 w-6 h-6 bg-primary rounded-full flex items-center justify-center shadow-md">
+                  <Navigation size={10} className="text-white" />
+                </div>
+                <div className="absolute -bottom-1 -left-2 w-4 h-4 bg-primary/20 rounded-full" />
+              </div>
             </div>
-            <div className="flex-1">
-              <label className="text-[9px] text-zinc-400 font-black uppercase tracking-widest">Pickup</label>
+          </div>
+          <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-primary/5 rounded-full" />
+          <div className="absolute -right-2 top-2 w-12 h-12 bg-amber-50 rounded-full" />
+        </div>
+
+        {/* ── Route Card ── */}
+        <div className="bg-white rounded-3xl border border-zinc-100 shadow-sm overflow-hidden">
+          {/* Pickup */}
+          <div className="flex items-center gap-3 px-5 py-4">
+            <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
+              <div className="w-3 h-3 bg-primary rounded-full" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-0.5">Collection Node</p>
               <PlaceAutocompleteInput
                 variant="soft"
                 showIcon={false}
                 value={pickupLocation}
                 onInputChange={setPickupLocation}
-                onPlaceSelect={handlePickupChange}
+                onPlaceSelect={handlePickupSelect}
                 countryRestriction="cm"
-                placeholder="Pickup address"
+                placeholder="Enter pickup address..."
               />
             </div>
+            <ChevronRight size={16} className="text-zinc-300 shrink-0" />
           </div>
 
+          <div className="mx-5 h-px bg-zinc-100" />
+
           {/* Dropoff */}
-          <div className="flex items-center gap-3">
-            <div className="w-5 h-5 rounded-full bg-white dark:bg-zinc-800 border-2 border-primary/60 shrink-0 flex items-center justify-center">
-              <MapPin size={9} className="text-primary" />
+          <div className="flex items-center gap-3 px-5 py-4">
+            <div className="w-8 h-8 border-2 border-zinc-200 rounded-full flex items-center justify-center shrink-0">
+              <MapPin size={13} className="text-zinc-400" />
             </div>
-            <div className="flex-1">
-              <label className="text-[9px] text-zinc-400 font-black uppercase tracking-widest">Destination</label>
+            <div className="flex-1 min-w-0">
+              <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-0.5">Delivery Terminal</p>
               <PlaceAutocompleteInput
                 variant="soft"
                 showIcon={false}
                 value={dropoffLocation}
                 onInputChange={setDropoffLocation}
-                onPlaceSelect={handleDropoffChange}
+                onPlaceSelect={handleDropoffSelect}
                 countryRestriction="cm"
-                placeholder="Where to deliver?"
+                placeholder="Enter delivery terminal..."
               />
             </div>
+            <ChevronRight size={16} className="text-zinc-300 shrink-0" />
           </div>
         </div>
 
-        {distance && (
-          <div className="flex gap-3 pt-1">
-            <div className="flex-1 bg-zinc-50 dark:bg-zinc-800 rounded-2xl py-2.5 px-4 text-center">
-              <p className="text-[9px] text-zinc-400 font-black uppercase">Distance</p>
-              <p className="text-sm font-black text-zinc-900 dark:text-white">{distance}</p>
-            </div>
-            <div className="flex-1 bg-zinc-50 dark:bg-zinc-800 rounded-2xl py-2.5 px-4 text-center">
-              <p className="text-[9px] text-zinc-400 font-black uppercase">ETA</p>
-              <p className="text-sm font-black text-zinc-900 dark:text-white">{duration}</p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ─── Package Config ─── */}
-      <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-lg border border-zinc-100 dark:border-zinc-800 p-5 space-y-5">
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary">Package Details</p>
-
-        <div>
-          <label className="text-[9px] text-zinc-400 font-black uppercase tracking-widest mb-2 block">Item Name</label>
+        {/* ── Asset Manifest ── */}
+        <div className="bg-white rounded-3xl border border-zinc-100 shadow-sm px-5 py-4">
+          <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-2">Asset Manifest</p>
           <input
-            className="w-full bg-zinc-50 dark:bg-zinc-800 rounded-2xl py-3 px-4 text-sm font-semibold text-zinc-900 dark:text-white placeholder:text-zinc-400 border border-transparent focus:border-primary/40 focus:outline-none transition"
-            placeholder="e.g. Birthday Gift, Documents..."
+            className="w-full bg-transparent text-sm font-semibold text-zinc-800 placeholder:text-zinc-300 outline-none"
+            placeholder="e.g. Critical Hard Drive"
             value={itemName}
             onChange={e => setItemName(e.target.value)}
           />
         </div>
 
-        {/* Size cards */}
-        <div>
-          <label className="text-[9px] text-zinc-400 font-black uppercase tracking-widest mb-2 block">Package Size</label>
+        {/* ── Size Selector ── */}
+        <div className="bg-white rounded-3xl border border-zinc-100 shadow-sm p-4 space-y-3">
           <div className="grid grid-cols-3 gap-2">
             {packageSizes.map(sz => (
               <button
                 key={sz.id}
                 onClick={() => setSelectedSize(sz.id)}
                 className={cn(
-                  'relative overflow-hidden rounded-2xl border-2 transition-all duration-300 active:scale-95 group',
-                  selectedSize === sz.id ? 'border-primary shadow-lg shadow-primary/20' : 'border-zinc-100 dark:border-zinc-800 opacity-60 hover:opacity-100',
+                  'flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl border-2 transition-all duration-200 active:scale-95',
+                  selectedSize === sz.id
+                    ? 'border-primary bg-primary text-white shadow-lg shadow-primary/25'
+                    : 'border-zinc-100 bg-zinc-50/80 text-zinc-500 hover:border-zinc-200',
                 )}
               >
-                <img
-                  src={sz.img}
-                  alt={sz.label}
-                  className="w-full h-16 object-cover"
-                  loading="lazy"
-                />
-                <div className={cn(
-                  'absolute inset-0 transition-all duration-300',
-                  selectedSize === sz.id ? 'bg-primary/40' : 'bg-black/40 group-hover:bg-black/30',
-                )} />
-                <div className="absolute inset-0 flex flex-col items-center justify-end pb-2 px-1">
-                  <span className="text-[9px] font-black text-white uppercase tracking-tight leading-none">{sz.label}</span>
-                  <span className="text-[7px] text-white/80 font-bold leading-none mt-0.5">{sz.description}</span>
-                </div>
-                {selectedSize === sz.id && (
-                  <div className="absolute top-1.5 right-1.5 w-4 h-4 bg-white rounded-full flex items-center justify-center">
-                    <CheckCircle2 size={12} className="text-primary" />
-                  </div>
-                )}
+                <span className={cn('text-[11px] font-black tracking-tight', selectedSize === sz.id ? 'text-white' : 'text-zinc-800')}>
+                  {sz.label}
+                </span>
+                <span className={cn('text-[9px] font-semibold', selectedSize === sz.id ? 'text-white/80' : 'text-zinc-400')}>
+                  {sz.desc}
+                </span>
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Weight */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1.5">
-              <Weight size={13} className="text-primary" />
-              <span className="text-[9px] font-black uppercase tracking-widest text-zinc-500">Weight</span>
+          {/* Weight slider */}
+          <div className="pt-2 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500">Verified Mass</p>
+              <span className="text-sm font-black text-primary">{weight.toFixed(1)} KG</span>
             </div>
-            <span className="text-sm font-black text-primary bg-primary/10 px-3 py-1 rounded-xl">{weight.toFixed(1)} kg</span>
-          </div>
-          <Slider defaultValue={[weight]} max={20} min={0.5} step={0.5} onValueChange={v => setWeight(v[0])} className="py-1" />
-          <div className="flex justify-between mt-1">
-            <span className="text-[8px] text-zinc-400 font-bold">0.5 kg</span>
-            <span className="text-[8px] text-zinc-400 font-bold">20 kg</span>
+            <Slider
+              value={[weight]}
+              max={50}
+              min={0.5}
+              step={0.5}
+              onValueChange={v => setWeight(v[0])}
+              className="py-1"
+            />
           </div>
         </div>
-      </div>
 
-      {/* ─── Delivery Speed ─── */}
-      <div className="space-y-2">
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-primary px-1">Delivery Speed</p>
-        <div className="grid grid-cols-2 gap-3">
-          {deliverySpeeds.map(spd => (
-            <button
-              key={spd.id}
-              onClick={() => setSelectedSpeed(spd.id)}
-              className={cn(
-                'relative rounded-3xl overflow-hidden border-2 transition-all duration-300 active:scale-95 text-left group',
-                selectedSpeed === spd.id ? 'border-primary shadow-xl shadow-primary/20' : 'border-zinc-100 dark:border-zinc-800 opacity-60 hover:opacity-100',
-              )}
-            >
-              <img
-                src={spd.img}
-                alt={spd.label}
-                className="w-full h-28 object-cover"
-                loading="lazy"
-              />
-              <div className={cn(
-                'absolute inset-0 transition-all',
-                selectedSpeed === spd.id ? 'bg-gradient-to-t from-black/80 via-black/30 to-transparent' : 'bg-gradient-to-t from-black/70 via-black/20 to-transparent',
-              )} />
-              <div className="absolute top-2.5 left-2.5">
-                <span className={cn('text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest', spd.badgeCls)}>
-                  {spd.badge}
-                </span>
-              </div>
-              {selectedSpeed === spd.id && (
-                <div className="absolute top-2.5 right-2.5 w-5 h-5 bg-white rounded-full flex items-center justify-center shadow-md">
-                  <CheckCircle2 size={13} className="text-primary" />
-                </div>
-              )}
-              <div className="absolute bottom-0 left-0 right-0 p-3">
-                <p className="text-white font-black text-sm leading-none">{spd.label}</p>
-                <p className="text-white/70 text-[9px] font-bold mt-0.5 leading-none">{spd.time}</p>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ─── Trust Badges ─── */}
-      <div className="grid grid-cols-3 gap-2">
-        {features.map(f => (
-          <div key={f.label} className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-100 dark:border-zinc-800 p-3 text-center">
-            <div className="w-8 h-8 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-1.5">
-              <f.icon size={15} className="text-primary" />
-            </div>
-            <p className="text-[8px] font-black text-zinc-800 dark:text-white uppercase leading-tight">{f.label}</p>
-            <p className="text-[7px] text-zinc-400 font-medium leading-tight mt-0.5">{f.sub}</p>
+        {/* ── Delivery Speed ── */}
+        <div className="space-y-2">
+          <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500 px-1">Delivery Speed</p>
+          <div className="grid grid-cols-2 gap-3">
+            {deliverySpeeds.map(spd => {
+              const Icon = spd.icon;
+              const active = selectedSpeed === spd.id;
+              return (
+                <button
+                  key={spd.id}
+                  onClick={() => setSelectedSpeed(spd.id)}
+                  className={cn(
+                    'flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 transition-all duration-200 active:scale-95',
+                    active
+                      ? 'border-primary bg-primary shadow-lg shadow-primary/25'
+                      : 'border-zinc-100 bg-white hover:border-zinc-200',
+                  )}
+                >
+                  <div className={cn(
+                    'w-8 h-8 rounded-xl flex items-center justify-center shrink-0',
+                    active ? 'bg-white/20' : 'bg-zinc-100',
+                  )}>
+                    <Icon size={15} className={active ? 'text-white' : 'text-zinc-500'} />
+                  </div>
+                  <div className="text-left">
+                    <p className={cn('text-[11px] font-black leading-none', active ? 'text-white' : 'text-zinc-800')}>
+                      {spd.label}
+                    </p>
+                    <p className={cn('text-[9px] font-semibold mt-0.5', active ? 'text-white/75' : 'text-zinc-400')}>
+                      {spd.sub}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
-        ))}
-      </div>
+        </div>
 
-      {/* ─── Payment Module ─── */}
-      <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-lg border border-zinc-100 dark:border-zinc-800 p-5 space-y-4">
-        {/* Promo */}
-        <div className="flex items-center gap-2 bg-zinc-50 dark:bg-zinc-800 rounded-2xl px-4 py-2.5 border border-transparent focus-within:border-primary/30 transition">
-          <Tag size={14} className={cn('shrink-0', appliedPromo ? 'text-primary' : 'text-zinc-400')} />
+        {/* ── Promo Code ── */}
+        <div className="bg-white rounded-3xl border border-zinc-100 shadow-sm px-5 py-3.5 flex items-center gap-3">
+          <Tag size={14} className={cn('shrink-0', appliedPromo ? 'text-primary' : 'text-zinc-300')} />
           <input
-            className="flex-1 bg-transparent text-[11px] font-black uppercase tracking-widest text-zinc-800 dark:text-white placeholder:text-zinc-400 border-none outline-none"
-            placeholder={appliedPromo ? `PROMO APPLIED: -₣${appliedPromo.discountAmount}` : 'ENTER PROMO CODE'}
+            className="flex-1 bg-transparent text-sm font-semibold text-zinc-800 placeholder:text-zinc-300 outline-none uppercase tracking-widest"
+            placeholder="Promo Code (Optional)"
             value={promoCode}
             onChange={e => setPromoCode(e.target.value.toUpperCase())}
           />
           {promoCode && !appliedPromo && (
-            <button onClick={handleApplyPromo} disabled={isValidatingPromo} className="text-[9px] font-black text-primary px-3 py-1 rounded-xl bg-primary/10 active:scale-90 transition-all">
-              {isValidatingPromo ? <Loader2 size={12} className="animate-spin" /> : 'APPLY'}
+            <button
+              onClick={handleApplyPromo}
+              disabled={isValidating}
+              className="text-[10px] font-black text-primary bg-primary/10 px-3 py-1.5 rounded-xl active:scale-90 transition"
+            >
+              {isValidating ? <Loader2 size={11} className="animate-spin" /> : 'Apply'}
             </button>
           )}
           {appliedPromo && (
-            <button onClick={() => { setAppliedPromo(null); setPromoCode(''); }} className="text-zinc-400">
-              <X size={14} />
+            <button onClick={() => { setAppliedPromo(null); setPromoCode(''); }}>
+              <X size={14} className="text-zinc-400" />
             </button>
           )}
         </div>
 
-        {/* Price row */}
-        <div className="flex items-end justify-between">
-          <div>
-            <p className="text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1">Estimated Total</p>
-            <div className="flex items-baseline gap-2">
-              <span className="text-4xl font-black text-zinc-900 dark:text-white tracking-tighter">
-                {price > 0 ? `₣${price.toLocaleString()}` : '—'}
-              </span>
-              {price > 0 && <span className="text-[9px] text-primary font-black uppercase">FCFA</span>}
+        {/* ── Summary Card ── */}
+        <div className="bg-zinc-950 rounded-3xl p-5 shadow-xl relative overflow-hidden">
+          {/* Box icon decoration */}
+          <div className="absolute right-4 top-4 opacity-10">
+            <Package2 size={56} className="text-white" />
+          </div>
+
+          <div className="space-y-1 mb-4 relative z-10">
+            <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Estimated Total</p>
+            <p className="text-3xl font-black text-white tracking-tight">
+              XAF {price > 0 ? price.toLocaleString() : '—'}
+            </p>
+            <div className="space-y-0.5 pt-1">
+              <p className="text-[11px] font-bold text-zinc-400">
+                Pickup ETA &nbsp;·&nbsp;
+                <span className="text-zinc-200">
+                  {format(etaDate, "EEEE, h:mm aa")}
+                </span>
+              </p>
+              <p className="text-[11px] text-zinc-500 font-medium">{pickupCity}</p>
             </div>
           </div>
-          {price > 0 && (
-            <div className="text-right">
-              <p className="text-[9px] font-black text-zinc-400 uppercase">Speed</p>
-              <p className="text-sm font-black text-zinc-800 dark:text-white capitalize">{selectedSpeed}</p>
-            </div>
-          )}
-        </div>
 
-        <Button
-          onClick={handleConfirm}
-          disabled={isBooking || price <= 0 || !itemName || !dropoffLocation}
-          className="w-full h-14 bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-lg shadow-primary/30 rounded-2xl flex items-center justify-center gap-3 group"
-        >
-          {isBooking
-            ? <><Loader2 size={16} className="animate-spin" /><span className="text-[10px] font-black uppercase tracking-[0.25em]">Booking...</span></>
-            : <><span className="text-[10px] font-black uppercase tracking-[0.25em]">Dispatch Now</span><ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" /></>
-          }
-        </Button>
-
-        <p className="text-[9px] text-zinc-400 text-center font-medium">
-          Secure payment · No hidden fees · Cancel anytime
-        </p>
-      </div>
-    </div>
-  );
-
-  return (
-    <>
-      {/* ══════════════════════════════════════════
-          DESKTOP LAYOUT  (md and above)
-      ══════════════════════════════════════════ */}
-      <div className="hidden md:flex h-screen bg-zinc-50 dark:bg-zinc-950 overflow-hidden">
-
-        {/* LEFT — Map panel */}
-        <div className="relative w-[45%] xl:w-[50%] shrink-0 flex flex-col">
-          {/* Map */}
-          <div className="flex-1 relative">
-            <GoogleMap
-              onLoad={m => { mapRef.current = m; }}
-              mapContainerStyle={mapContainerStyle}
-              center={mapCenter}
-              zoom={14}
-              options={mapOptions}
-            >
-              {directionsResp && (
-                <DirectionsRenderer
-                  directions={directionsResp}
-                  options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#ef4444', strokeOpacity: 0.85, strokeWeight: 5 } }}
-                />
-              )}
-              {pickupPos && <MarkerF position={pickupPos} icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(38, 38) }} />}
-              {dropoffPos && <MarkerF position={dropoffPos} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(38, 38) }} />}
-            </GoogleMap>
-
-            {/* Map overlay gradient */}
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-zinc-50/20 dark:to-zinc-950/20 pointer-events-none" />
-
-            {/* Map top badge */}
-            <div className="absolute top-4 left-4 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md rounded-2xl px-4 py-2.5 shadow-lg border border-zinc-100 dark:border-zinc-800 flex items-center gap-2.5">
-              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-white">
-                {pickupPos && dropoffPos ? 'Route Active' : 'Live Map'}
-              </span>
-            </div>
-
-            {/* Hero promo card on map */}
-            {!dropoffPos && (
-              <div className="absolute bottom-6 left-4 right-4">
-                <div className="relative rounded-3xl overflow-hidden h-40 shadow-2xl">
-                  <img
-                    src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?w=800&q=80"
-                    alt="EataLyft Delivery"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <div className="absolute bottom-0 left-0 right-0 p-5">
-                    <p className="text-white font-black text-lg leading-tight tracking-tight">Fast & Reliable Delivery</p>
-                    <p className="text-white/70 text-xs font-medium mt-1">Enter a destination to get started</p>
-                  </div>
-                </div>
-              </div>
+          <button
+            onClick={handleConfirm}
+            disabled={isBooking || !dropoffLocation || price <= 0}
+            className={cn(
+              'w-full h-12 rounded-2xl flex items-center justify-center gap-2 font-black text-[11px] uppercase tracking-widest transition-all active:scale-[0.98]',
+              (!dropoffLocation || price <= 0)
+                ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                : 'bg-gradient-to-r from-primary to-red-400 text-white shadow-lg shadow-primary/30',
             )}
-          </div>
-        </div>
-
-        {/* RIGHT — Form panel */}
-        <div className="flex-1 flex flex-col overflow-hidden border-l border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
-
-          {/* Desktop top bar */}
-          <header className="flex items-center justify-between px-6 py-4 bg-white dark:bg-zinc-900 border-b border-zinc-100 dark:border-zinc-800 shrink-0">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => router.back()}
-                className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center hover:bg-zinc-200 dark:hover:bg-zinc-700 transition active:scale-95"
-              >
-                <ArrowLeft size={18} className="text-zinc-700 dark:text-white" />
-              </button>
-              <div>
-                <h1 className="font-black text-lg tracking-tight text-zinc-900 dark:text-white leading-none">Parcel Delivery</h1>
-                <p className="text-[10px] text-zinc-400 font-medium mt-0.5">Cameroon-wide logistics</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/parcel/history"
-                className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-zinc-500 hover:text-primary transition px-3 py-2 rounded-xl hover:bg-primary/5"
-              >
-                <History size={14} />
-                History
-              </Link>
-              <button
-                onClick={() => setIsInfoOpen(true)}
-                className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center hover:bg-zinc-200 dark:hover:bg-zinc-700 transition"
-              >
-                <Info size={16} className="text-zinc-500" />
-              </button>
-            </div>
-          </header>
-
-          {/* Scrollable form */}
-          <div className="flex-1 overflow-y-auto px-6 pt-5 pb-8 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-700">
-            {FormPanel()}
-          </div>
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════════
-          MOBILE LAYOUT  (below md)
-      ══════════════════════════════════════════ */}
-      <div className="md:hidden min-h-screen bg-zinc-50 dark:bg-zinc-950">
-
-        {/* Mobile header */}
-        <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 h-14 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-zinc-100 dark:border-zinc-800">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => router.back()}
-              className="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center active:scale-90 transition"
-            >
-              <ArrowLeft size={16} className="text-zinc-700 dark:text-white" />
-            </button>
-            <span className="font-black text-base tracking-tight text-zinc-900 dark:text-white">Send a Parcel</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Link href="/parcel/history" className="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
-              <History size={15} className="text-zinc-500" />
-            </Link>
-            <button onClick={() => setIsInfoOpen(true)} className="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
-              <Info size={15} className="text-zinc-500" />
-            </button>
-          </div>
-        </header>
-
-        {/* Map section (top half) */}
-        <div className="relative h-56 mt-14">
-          <GoogleMap
-            onLoad={m => { mapRef.current = m; }}
-            mapContainerStyle={mapContainerStyle}
-            center={mapCenter}
-            zoom={14}
-            options={mapOptions}
           >
-            {directionsResp && (
-              <DirectionsRenderer
-                directions={directionsResp}
-                options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#ef4444', strokeOpacity: 0.85, strokeWeight: 4 } }}
-              />
-            )}
-            {pickupPos && <MarkerF position={pickupPos} icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(32, 32) }} />}
-            {dropoffPos && <MarkerF position={dropoffPos} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(32, 32) }} />}
-          </GoogleMap>
-
-          {/* Map status pill */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-full px-4 py-1.5 shadow-lg flex items-center gap-2 border border-zinc-100 dark:border-zinc-800">
-            <div className={cn('w-2 h-2 rounded-full', pickupPos && dropoffPos ? 'bg-green-500 animate-pulse' : 'bg-zinc-300')} />
-            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-600 dark:text-white">
-              {pickupPos && dropoffPos ? `Route: ${distance}` : 'Set your route'}
-            </span>
-          </div>
-
-          {/* Map bottom fade */}
-          <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-zinc-50 dark:from-zinc-950 to-transparent pointer-events-none" />
+            {isBooking
+              ? <><Loader2 size={14} className="animate-spin" /> Booking...</>
+              : <>Initialize Node {price > 0 ? `(XAF ${price.toLocaleString()})` : ''} <ChevronRight size={14} /></>
+            }
+          </button>
         </div>
 
-        {/* Hero strip with delivery image */}
-        <div className="mx-4 -mt-1 rounded-3xl overflow-hidden h-32 relative shadow-lg">
-          <img
-            src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?w=800&q=80"
-            alt="Parcel delivery"
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-transparent" />
-          <div className="absolute inset-0 flex flex-col justify-center pl-5">
-            <p className="text-white font-black text-base leading-tight">Same-Day Delivery</p>
-            <p className="text-white/70 text-[10px] font-medium mt-0.5">Across Cameroon</p>
-            <div className="flex items-center gap-1 mt-2">
-              <div className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
-              <span className="text-green-400 text-[9px] font-black uppercase tracking-widest">Agents Online</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Scrollable form */}
-        <div className="px-4 pt-4 pb-32 space-y-4">
-          {FormPanel()}
-        </div>
-
-        {/* Bottom nav — always shown */}
-        <BottomNav />
-      </div>
-
-      {/* ─── Info Dialog ─── */}
-      <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
-        <DialogContent className="max-w-sm rounded-3xl p-0 overflow-hidden border-none bg-white dark:bg-zinc-900 shadow-2xl">
-          <div className="relative h-40">
-            <img
-              src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=600&q=80"
-              alt="Parcel info"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-            <div className="absolute bottom-4 left-5">
-              <DialogTitle className="text-xl font-black text-white tracking-tight">How It Works</DialogTitle>
-              <DialogDescription className="text-white/70 text-[10px] font-bold uppercase tracking-widest">EataLyft Parcel</DialogDescription>
-            </div>
-          </div>
-          <div className="p-5 space-y-4">
-            {[
-              { icon: MapPin, title: 'Set Your Route', desc: 'Enter pickup and destination addresses.' },
-              { icon: Package, title: 'Configure Package', desc: 'Choose size, weight and delivery speed.' },
-              { icon: Truck, title: 'Dispatch & Track', desc: 'A rated pilot picks up and delivers in real-time.' },
-            ].map((s, i) => (
-              <div key={i} className="flex items-start gap-3">
-                <div className="w-8 h-8 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
-                  <s.icon size={15} className="text-primary" />
+        {/* ── Why EataLyft ── */}
+        <div className="bg-white rounded-3xl border border-zinc-100 shadow-sm p-5 space-y-3">
+          <p className="text-[11px] font-black uppercase tracking-widest text-zinc-800">Why choose EataLyft?</p>
+          <div className="grid grid-cols-4 gap-2">
+            {whyFeatures.map(f => (
+              <div key={f.label} className="flex flex-col items-center gap-2 py-2">
+                <div className="w-10 h-10 bg-zinc-50 rounded-2xl border border-zinc-100 flex items-center justify-center">
+                  <f.icon size={17} className="text-zinc-500" />
                 </div>
-                <div>
-                  <p className="text-sm font-black text-zinc-900 dark:text-white">{s.title}</p>
-                  <p className="text-[11px] text-zinc-500 font-medium">{s.desc}</p>
+                <div className="text-center">
+                  <p className="text-[9px] font-black text-zinc-800 leading-none">{f.label}</p>
+                  <p className="text-[8px] text-zinc-400 font-medium leading-none mt-0.5">{f.sub}</p>
                 </div>
               </div>
             ))}
-            <Button onClick={() => setIsInfoOpen(false)} className="w-full h-11 rounded-2xl font-black uppercase tracking-widest text-[10px] mt-2">
-              Got It
-            </Button>
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        </div>
+
+        {/* ── Recent Shipments ── */}
+        {recentParcels && recentParcels.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <p className="text-[11px] font-black uppercase tracking-widest text-zinc-800">Recent Shipments</p>
+              <Link href="/parcel/history" className="text-[10px] font-black text-primary">View all</Link>
+            </div>
+            <div className="bg-white rounded-3xl border border-zinc-100 shadow-sm overflow-hidden divide-y divide-zinc-50">
+              {recentParcels.map(parcel => {
+                const sc   = statusConfig(parcel.status);
+                const Icon = sc.icon;
+                const safeDate = parcel.createdAt?.toDate
+                  ? parcel.createdAt.toDate()
+                  : parcel.createdAt?.seconds
+                    ? new Date(parcel.createdAt.seconds * 1000)
+                    : new Date();
+
+                return (
+                  <Link key={parcel.id} href={`/parcel/${parcel.id}`} className="flex items-center gap-3 px-4 py-3.5 active:bg-zinc-50 transition">
+                    <div className={cn('w-8 h-8 rounded-xl flex items-center justify-center shrink-0', sc.cls)}>
+                      <Icon size={14} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-black text-zinc-800 font-mono">#{parcel.trackingId}</span>
+                        <span className={cn('text-[8px] font-black px-2 py-0.5 rounded-full', sc.cls)}>{sc.label}</span>
+                      </div>
+                      <p className="text-[10px] text-zinc-400 font-medium mt-0.5 truncate">
+                        {shortAddr(parcel.pickupLocation)} → {shortAddr(parcel.dropoffLocation)}
+                        {parcel.packageWeight ? ` · ${parcel.packageWeight} KG` : ''}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {parcel.price > 0 && (
+                        <p className="text-[10px] font-black text-zinc-800">
+                          XAF {parcel.price.toLocaleString()}
+                        </p>
+                      )}
+                      <p className="text-[8px] text-zinc-400 font-medium mt-0.5">
+                        {format(safeDate, 'dd MMM, hh:mm aa')}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <BottomNav />
+    </div>
   );
 }
 
-export default function ParcelHubPage() {
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+export default function ParcelPage() {
+  const apiKey     = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: isKeyValid ? apiKey : '',
     libraries,
   });
-
-  if (!isKeyValid) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-zinc-50 dark:bg-zinc-950 text-center gap-6">
-        <img
-          src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?w=600&q=80"
-          alt="Delivery"
-          className="w-64 h-40 object-cover rounded-3xl shadow-xl"
-        />
-        <div className="space-y-2">
-          <Truck className="text-primary size-10 mx-auto animate-bounce" />
-          <h2 className="text-xl font-black uppercase tracking-tight text-zinc-900 dark:text-white">Map Not Available</h2>
-          <p className="text-xs text-zinc-500 font-medium max-w-xs mx-auto">
-            A Google Maps API key is required. Add NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to your environment.
-          </p>
-        </div>
-        <button
-          onClick={() => window.location.reload()}
-          className="text-sm font-black uppercase tracking-widest text-primary hover:underline"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
 
   if (loadError) return (
     <div className="flex h-svh items-center justify-center text-primary font-black text-sm uppercase animate-pulse">
@@ -696,7 +507,7 @@ export default function ParcelHubPage() {
 
   return (
     <Suspense fallback={<LoadingSpinner />}>
-      <ParcelHubContent />
+      <ParcelPageContent />
     </Suspense>
   );
 }
