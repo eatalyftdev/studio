@@ -132,3 +132,29 @@ The earlier `POST /api/ai/{book-ride,order-food,send-parcel}` and `GET /api/ai/{
 - The actual booking/order/status executors inside the `/ai/*` routes — currently 501 stubs
 - Socket.IO push hooks → Jarvis (Phase 2)
 - Incoming webhook handler at `/api/webhook/meta` (Phase 2)
+
+## Jarvis Command Center (admin observability)
+
+Single-pane-of-glass admin console at **`/admin/management/jarvis`** (nav entry under "System & Integrations", `Bot` icon, permission `'settings'`).
+
+### Server-side logger
+- `src/lib/jarvis-logger.ts` — `logJarvisEvent({ kind, level, message, route, userId, phone, intent, httpStatus, durationMs, ok, extra })`. Writes to Firestore `jarvis_logs` and bumps `jarvis_metrics/{YYYY-MM-DD}` (`FieldValue.increment`). Also exports `withJarvisLogging(handler, { kind, route, intent })` to wrap any route handler. Skips Firestore writes in dev unless `JARVIS_LOG_PERSIST=1`.
+- Already wired into `src/lib/jarvis-auth.ts` (auth rejections), `src/lib/jarvis-rate-limit.ts` (quota exceeded), and `src/app/api/whatsapp/meta-webhook/route.ts` (signature reject + bridge success/non-2xx/forward-fail).
+
+### Firestore collections
+- `jarvis_logs/{auto-id}` — fields: `kind` (`webhook|bridge|auth|rate_limit|api|intent`), `level` (`info|warn|error`), `status` (`open|acknowledged|resolved`), `message`, `route`, `userId`, `phone`, `intent`, `httpStatus`, `durationMs`, `ok`, `extra`, `timestamp` (server). Status defaults to `resolved` for `info`, `open` otherwise.
+- `jarvis_metrics/{YYYY-MM-DD}` — daily rollup: `total.{kind}`, `level.{level}`, `intent.{name}`, `ok.true`, `ok.false`, `latency.sumMs`, `latency.count`, `updatedAt`.
+
+### Firestore rules + indexes
+- Rules block client writes; reads allowed for `isAdmin() || isAccountant()`. Server SDK bypass handles all writes.
+- 7 composite indexes on `jarvis_logs`: `kind+ts`, `level+ts`, `status+ts`, `route+ts`, `userId+ts`, `intent+ts`, `kind+level+ts` (timestamp DESC).
+
+### Admin UI features
+- 5 stat tiles (Events Today / Errors / Warnings / Success Rate / Avg Latency) sourced from the daily rollup doc (single read).
+- 5 tabs: Live Feed (all kinds), API Calls, Bridge (webhook+bridge), Guards (auth+rate_limit), Intents.
+- Filter bar: free-text search (route/message/user/phone/intent), level pills (info/warn/error), status pills (open/ack/resolved).
+- Per-row actions: Acknowledge, Resolve, Reopen, Delete (`updateDoc`/`deleteDoc` against `jarvis_logs`).
+- Top intents chip cloud sourced from `jarvis_metrics.intent` map.
+
+### Builder prompt for the Jarvis Python service
+- `JARVIS_BUILDER_PROMPT.md` at the project root contains a copy-paste prompt for the Jarvis Python service builder. It instructs the Python side to install `firebase-admin`, mount its own service-account JSON via `JARVIS_FIREBASE_CREDENTIALS`, and mirror events into the same `jarvis_logs` collection (tagged `source: "jarvis"`). The schema in that doc is byte-compatible with `src/lib/jarvis-logger.ts`.
