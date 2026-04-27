@@ -75,6 +75,7 @@ import {
     Timer,
     HeartPulse,
     Siren,
+    Bot,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -172,6 +173,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/campaigns', label: 'Campaign Engine', icon: Send, permission: 'campaigns' },
           { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare, permission: 'messages' },
           { href: '/admin/management/chat-monitor', label: 'Chat Monitor', icon: MessageSquare, permission: 'chat_monitor' },
+          { href: '/admin/management/jarvis', label: 'Jarvis Command Center', icon: Bot, permission: 'settings' },
           { href: '/admin/whatsapp', label: 'WhatsApp Gateway', icon: QrCode, permission: 'settings' },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText, permission: 'transactions' },
         ],

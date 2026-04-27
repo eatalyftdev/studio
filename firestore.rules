@@ -681,6 +681,31 @@ service cloud.firestore {
     }
 
     /* =====================================================
+       🤖 JARVIS — AI BRIDGE OBSERVABILITY
+       jarvis_logs    — every Jarvis event (webhook / bridge / auth /
+                         rate_limit / api / intent). Written by the
+                         Eatalyft server (Admin SDK) AND by the Jarvis
+                         Python service (server-to-server, also via
+                         Admin SDK using its own service account).
+                         Admins read via the Jarvis Command Center.
+       jarvis_metrics — daily rollup doc per `YYYY-MM-DD` for cheap
+                         dashboard reads. Bumped by `incrementCounter`
+                         from server-side code only.
+    ===================================================== */
+    match /jarvis_logs/{logId} {
+      // Server-side writes only. Both the Next.js Admin SDK and the
+      // Jarvis Python service authenticate as service accounts, which
+      // bypass these rules entirely; no client-side write is allowed.
+      allow create, update, delete: if false;
+      allow read: if isAdmin() || isAccountant();
+    }
+
+    match /jarvis_metrics/{bucketId} {
+      allow create, update, delete: if false;
+      allow read: if isAdmin() || isAccountant();
+    }
+
+    /* =====================================================
        🎫 5. SUBSCRIPTIONS
     ===================================================== */
 

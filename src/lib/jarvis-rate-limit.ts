@@ -10,6 +10,7 @@
 import { RateLimiterRedis } from 'rate-limiter-flexible';
 import { getRedis, isRedisConfigured } from './redis/client';
 import { KEY_PREFIX } from './redis/keys';
+import { logJarvisEvent } from './jarvis-logger';
 
 export interface JarvisRateLimitResult {
   success: boolean;
@@ -55,12 +56,15 @@ export async function consumeJarvisQuota(phone: string): Promise<JarvisRateLimit
     return { success: true, remaining: r.remainingPoints, limit: points };
   } catch (err: any) {
     if (err && typeof err === 'object' && 'msBeforeNext' in err) {
-      return {
-        success: false,
-        remaining: 0,
-        retryAfter: Math.ceil(err.msBeforeNext / 1000),
-        limit: points,
-      };
+      const retryAfter = Math.ceil(err.msBeforeNext / 1000);
+      void logJarvisEvent({
+        kind: 'rate_limit',
+        level: 'warn',
+        message: 'quota exceeded',
+        phone,
+        extra: { limit: points, retryAfter },
+      });
+      return { success: false, remaining: 0, retryAfter, limit: points };
     }
     return { success: true, remaining: points, limit: points };
   }

@@ -16,6 +16,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
+import { logJarvisEvent } from '@/lib/jarvis-logger';
 
 export interface JarvisAuthOk {
   ok: true;
@@ -54,8 +55,10 @@ function safeEqual(a: string, b: string): boolean {
  * Use at the top of any /api/ai/* or /api/v1/* route handler.
  */
 export function requireJarvisKey(req: NextRequest): JarvisAuthResult {
+  const route = req.nextUrl?.pathname;
   const expected = jarvisKey();
   if (!expected) {
+    void logJarvisEvent({ kind: 'auth', level: 'error', message: 'service key not configured', route });
     return {
       ok: false,
       response: NextResponse.json(
@@ -67,6 +70,7 @@ export function requireJarvisKey(req: NextRequest): JarvisAuthResult {
   const header = req.headers.get('authorization') || req.headers.get('Authorization') || '';
   const match = /^Bearer\s+(.+)$/.exec(header.trim());
   if (!match) {
+    void logJarvisEvent({ kind: 'auth', level: 'warn', message: 'missing Bearer token', route });
     return {
       ok: false,
       response: NextResponse.json(
@@ -76,6 +80,7 @@ export function requireJarvisKey(req: NextRequest): JarvisAuthResult {
     };
   }
   if (!safeEqual(match[1], expected)) {
+    void logJarvisEvent({ kind: 'auth', level: 'warn', message: 'invalid Bearer token', route });
     return {
       ok: false,
       response: NextResponse.json(

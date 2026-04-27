@@ -28,6 +28,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { logJarvisEvent } from '@/lib/jarvis-logger';
 import { verifyMetaSubscription, verifyMetaSignature } from '@/lib/meta-webhook';
 import { logger } from '@/lib/server-logger';
 
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
   const sig = req.headers.get('x-hub-signature-256');
   if (!verifyMetaSignature(raw, sig)) {
     logger.warn('[meta-webhook] signature rejected', { route: '/api/whatsapp/meta-webhook' });
+    void logJarvisEvent({ kind: 'webhook', level: 'warn', message: 'signature rejected', route: '/api/whatsapp/meta-webhook' });
     return NextResponse.json({ error: 'invalid_signature' }, { status: 401 });
   }
 
@@ -188,10 +190,28 @@ async function forwardToBridge(bridgeUrl: string, key: string, msg: NormalisedMe
       logger.warn('[meta-webhook] Bridge non-2xx', {
         extra: { status: r.status, body: txt.slice(0, 200), from: msg.from, type: msg.type },
       });
+      void logJarvisEvent({
+        kind: 'bridge', level: 'warn', message: `bridge ${r.status}`,
+        route: '/api/whatsapp/meta-webhook', phone: msg.from,
+        httpStatus: r.status, ok: false,
+        extra: { type: msg.type, body: txt.slice(0, 200) },
+      });
+    } else {
+      void logJarvisEvent({
+        kind: 'bridge', level: 'info', message: 'forwarded to bridge',
+        route: '/api/whatsapp/meta-webhook', phone: msg.from,
+        httpStatus: r.status, ok: true,
+        extra: { type: msg.type },
+      });
     }
   } catch (err) {
     logger.error('[meta-webhook] Bridge forward failed', {
       extra: { error: err instanceof Error ? err.message : String(err), from: msg.from },
+    });
+    void logJarvisEvent({
+      kind: 'bridge', level: 'error', message: 'bridge forward failed',
+      route: '/api/whatsapp/meta-webhook', phone: msg.from, ok: false,
+      extra: { error: err instanceof Error ? err.message : String(err) },
     });
   }
 }
