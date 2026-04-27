@@ -3,13 +3,21 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Jarvis WhatsApp pipeline — server-only.
+    // Jarvis + backend services write via Admin SDK (which bypasses these rules).
+    // Clients must NOT read or write these docs directly in production.
     match /whatsapp_bookings/{phone} {
-      allow read: if isAdmin();
-      allow write: if isSignedIn() || request.auth == null;
-
+      allow read, write: if false;
       match /{subcollection}/{docId} {
-        allow read: if isAdmin();
-        allow write: if isSignedIn() || request.auth == null;
+        allow read, write: if false;
+      }
+    }
+
+    // Jarvis user profiles + per-user chat logs — server-only (Admin SDK).
+    match /jarvis_users/{phone} {
+      allow read, write: if false;
+      match /chat_logs/{logId} {
+        allow read, write: if false;
       }
     }
 

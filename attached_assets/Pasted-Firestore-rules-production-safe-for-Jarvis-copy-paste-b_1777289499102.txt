@@ -1,0 +1,36 @@
+Firestore rules (production-safe) for Jarvis (copy/paste blocks)
+Firestore rules do not affect Jarvis when it uses firebase-admin (Admin SDK bypasses rules). So the production-safe posture is: deny client writes/reads for Jarvis collections, and let only your server (Jarvis + any other backend using Admin SDK) write.
+
+Paste these blocks inside match /databases/{database}/documents { ... } and replace your current /whatsapp_bookings/{phone} block with the one below.
+
+1) Replace your whatsapp_bookings block with “server-only”
+match /whatsapp_bookings/{phone} {
+  // Jarvis + backend servers write with Admin SDK (bypasses rules).
+  // Clients should NOT read/write these docs directly in production.
+  allow read, write: if false;
+  match /{subcollection}/{docId} {
+    allow read, write: if false;
+  }
+}
+2) Add Jarvis persistence collections (profiles + chat logs)
+This matches what we implemented (jarvis_users/{phone} and chat_logs subcollection):
+
+match /jarvis_users/{phone} {
+  // Server only (Admin SDK).
+  allow read, write: if false;
+  match /chat_logs/{logId} {
+    allow read, write: if false;
+  }
+}
+Important note (so you don’t break your app)
+Your previous rule had:
+
+allow write: if isSignedIn() || request.auth == null;
+That effectively allows public unauthenticated writes to whatsapp_bookings (anyone can spam/overwrite data). The blocks above close that hole while keeping Jarvis working via Admin SDK.
+
+If you also want users to see their own bookings in the client
+Because your docs are keyed by {phone}, you cannot safely authorize “owner” access via Firebase Auth UID. The safe production approach is to store client-readable booking records under a UID-keyed path (example):
+
+users/{uid}/whatsapp_bookings/{bookingId} (client readable)
+whatsapp_bookings/{phone} (server-only, webhook pipeline)
+If you want, tell me which client path you prefer and I’ll give you the exact rules block for it (and the minimal code change for Jarvis to dual-write).
