@@ -322,7 +322,8 @@ export default function AddressesPage() {
               value={label}
               onChange={e => setLabel(e.target.value)}
               placeholder="Label (optional, e.g. Mom's house)"
-              className="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 text-sm font-medium"
+              style={{ fontSize: '16px' }}
+              className="w-full h-11 px-3 rounded-xl bg-secondary/40 border border-border/40 outline-none focus:border-primary/40 font-medium"
             />
 
             {/* Place autocomplete */}

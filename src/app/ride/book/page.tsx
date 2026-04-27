@@ -435,6 +435,7 @@ function RideBookContent() {
                     countryRestriction="cm"
                     placeholder="Pickup location"
                     enableCurrentLocation
+                    dropUp
                   />
                 </div>
                 <span className="text-[9px] uppercase font-black tracking-widest text-muted-foreground shrink-0">Pickup</span>
@@ -449,6 +450,7 @@ function RideBookContent() {
                     onPlaceSelect={handleDropoffPlaceChanged}
                     countryRestriction="cm"
                     placeholder="Drop-off location"
+                    dropUp
                   />
                 </div>
                 {form.watch('dropoffLocation') ? (
