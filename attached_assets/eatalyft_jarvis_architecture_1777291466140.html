@@ -1,0 +1,197 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.wrap{padding:16px 0;width:100%}
+.tier-label{font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-tertiary);margin-bottom:6px;padding-left:2px}
+.tier{display:flex;gap:8px;margin-bottom:8px;align-items:stretch}
+.box{border-radius:8px;padding:10px 14px;flex:1;cursor:pointer;transition:opacity .15s;border:0.5px solid transparent;position:relative}
+.box:hover{opacity:.85}
+.box .bname{font-size:13px;font-weight:500;line-height:1.3}
+.box .bsub{font-size:11px;margin-top:2px;line-height:1.4;opacity:.75}
+.box.wide{flex:1 1 100%}
+.connector{display:flex;justify-content:center;margin:0 0 8px;height:16px;align-items:center}
+.connector svg{width:100%;height:16px}
+
+/* Interface layer — purple */
+.l-interface{background:#EEEDFE;border-color:#AFA9EC;color:#3C3489}
+/* Gateway — gray */
+.l-gateway{background:#F1EFE8;border-color:#B4B2A9;color:#444441}
+/* Bridge — teal */
+.l-bridge{background:#E1F5EE;border-color:#5DCAA5;color:#085041}
+/* AI Core — blue */
+.l-core{background:#E6F1FB;border-color:#85B7EB;color:#0C447C}
+/* Skills — coral */
+.l-skills{background:#FAECE7;border-color:#F0997B;color:#4A1B0C}
+/* Services — amber */
+.l-services{background:#FAEEDA;border-color:#EF9F27;color:#412402}
+/* Data — green */
+.l-data{background:#EAF3DE;border-color:#97C459;color:#173404}
+
+@media(prefers-color-scheme:dark){
+  .l-interface{background:#26215C;border-color:#7F77DD;color:#CECBF6}
+  .l-gateway{background:#2C2C2A;border-color:#888780;color:#D3D1C7}
+  .l-bridge{background:#04342C;border-color:#1D9E75;color:#9FE1CB}
+  .l-core{background:#042C53;border-color:#378ADD;color:#B5D4F4}
+  .l-skills{background:#4A1B0C;border-color:#D85A30;color:#F5C4B3}
+  .l-services{background:#412402;border-color:#BA7517;color:#FAC775}
+  .l-data{background:#173404;border-color:#639922;color:#C0DD97}
+}
+
+.detail-panel{border-radius:10px;padding:14px 16px;margin-top:4px;border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);font-size:12px;color:var(--color-text-secondary);line-height:1.6;display:none}
+.detail-panel.open{display:block}
+.detail-panel strong{color:var(--color-text-primary);font-weight:500}
+.badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:10px;font-weight:500;margin:2px 2px 0 0}
+</style>
+<div class="wrap">
+  <div style="font-size:15px;font-weight:500;color:var(--color-text-primary);margin-bottom:4px">EATALYFT Jarvis — System Architecture</div>
+  <div style="font-size:12px;color:var(--color-text-tertiary);margin-bottom:16px">Click any component for details · Built on OpenJarvis (Stanford)</div>
+
+  <div class="tier-label">Interface layer</div>
+  <div class="tier">
+    <div class="box l-interface" onclick="show('whatsapp')">
+      <div class="bname">WhatsApp</div>
+      <div class="bsub">Primary user interface</div>
+    </div>
+    <div class="box l-interface" onclick="show('app')">
+      <div class="bname">Mobile App</div>
+      <div class="bsub">iOS · Android · Web</div>
+    </div>
+    <div class="box l-interface" onclick="show('admin')">
+      <div class="bname">Admin Dashboard</div>
+      <div class="bsub">Founder Jarvis command center</div>
+    </div>
+  </div>
+
+  <div class="connector"><svg viewBox="0 0 680 16"><line x1="113" y1="0" x2="113" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="340" y1="0" x2="340" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="567" y1="0" x2="567" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/></svg></div>
+
+  <div class="tier-label">Gateway</div>
+  <div class="tier">
+    <div class="box l-gateway wide" onclick="show('nginx')">
+      <div class="bname">NGINX Reverse Proxy + SSL + Rate Limiter</div>
+      <div class="bsub">Single entry point · Routes traffic · Auth middleware · Domain termination</div>
+    </div>
+  </div>
+
+  <div class="connector"><svg viewBox="0 0 680 16"><line x1="200" y1="0" x2="200" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="480" y1="0" x2="480" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/></svg></div>
+
+  <div class="tier-label">Bridge layer</div>
+  <div class="tier">
+    <div class="box l-bridge" onclick="show('waha')">
+      <div class="bname">WhatsApp Bridge</div>
+      <div class="bsub">WAHA · Webhook parser · Session manager</div>
+    </div>
+    <div class="box l-bridge" onclick="show('voice')">
+      <div class="bname">Voice Pipeline</div>
+      <div class="bsub">Whisper STT · Kokoro TTS · Audio processor</div>
+    </div>
+  </div>
+
+  <div class="connector"><svg viewBox="0 0 680 16"><line x1="340" y1="0" x2="340" y2="16" stroke="var(--color-border-secondary)" stroke-width="1.5"/></svg></div>
+
+  <div class="tier-label">AI core (OpenJarvis)</div>
+  <div class="tier">
+    <div class="box l-core wide" onclick="show('jarvis')">
+      <div class="bname">Jarvis Orchestrator — OpenJarvis Operative Agent</div>
+      <div class="bsub">Multi-turn reasoning · Tool selection · Role router (user / driver / admin) · FastAPI server · Ollama local LLM</div>
+    </div>
+  </div>
+
+  <div class="connector"><svg viewBox="0 0 680 16"><line x1="113" y1="0" x2="113" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="340" y1="0" x2="340" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="567" y1="0" x2="567" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/></svg></div>
+
+  <div class="tier-label">Intelligence layer</div>
+  <div class="tier">
+    <div class="box l-skills" onclick="show('skills')">
+      <div class="bname">EATALYFT Skills</div>
+      <div class="bsub">Book ride · Order food · Track parcel · Wallet · FAQ</div>
+    </div>
+    <div class="box l-skills" onclick="show('memory')">
+      <div class="bname">Memory Manager</div>
+      <div class="bsub">Conversation context · User prefs · History · FAISS</div>
+    </div>
+    <div class="box l-skills" onclick="show('analytics')">
+      <div class="bname">Analytics Agent</div>
+      <div class="bsub">Anomaly detection · Daily reports · Insights</div>
+    </div>
+  </div>
+
+  <div class="connector"><svg viewBox="0 0 680 16"><line x1="113" y1="0" x2="113" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="260" y1="0" x2="260" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="420" y1="0" x2="420" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="567" y1="0" x2="567" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/></svg></div>
+
+  <div class="tier-label">EATALYFT services</div>
+  <div class="tier">
+    <div class="box l-services" onclick="show('lyftgo')">
+      <div class="bname">LyftGo</div>
+      <div class="bsub">Rides API</div>
+    </div>
+    <div class="box l-services" onclick="show('eatz')">
+      <div class="bname">Eatz</div>
+      <div class="bsub">Food API</div>
+    </div>
+    <div class="box l-services" onclick="show('eatapay')">
+      <div class="bname">EataPay</div>
+      <div class="bsub">Wallet API</div>
+    </div>
+    <div class="box l-services" onclick="show('parcels')">
+      <div class="bname">Parcels</div>
+      <div class="bsub">Logistics API</div>
+    </div>
+  </div>
+
+  <div class="connector"><svg viewBox="0 0 680 16"><line x1="113" y1="0" x2="113" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="260" y1="0" x2="260" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="420" y1="0" x2="420" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/><line x1="567" y1="0" x2="567" y2="16" stroke="var(--color-border-secondary)" stroke-width="1"/></svg></div>
+
+  <div class="tier-label">Data layer</div>
+  <div class="tier">
+    <div class="box l-data" onclick="show('firebase')">
+      <div class="bname">Firebase</div>
+      <div class="bsub">Auth · Firestore · FCM · Storage</div>
+    </div>
+    <div class="box l-data" onclick="show('faiss')">
+      <div class="bname">FAISS / Weaviate</div>
+      <div class="bsub">Vector memory store</div>
+    </div>
+    <div class="box l-data" onclick="show('redis')">
+      <div class="bname">Redis</div>
+      <div class="bsub">Sessions · Queue · Cache</div>
+    </div>
+    <div class="box l-data" onclick="show('ollama')">
+      <div class="bname">Ollama</div>
+      <div class="bsub">Local LLM · Qwen3 / Llama3</div>
+    </div>
+  </div>
+
+  <div id="detail" class="detail-panel"></div>
+</div>
+
+<script>
+const info = {
+  whatsapp: {title:'WhatsApp Interface', color:'#7F77DD', body:`<strong>Primary UI for all users in Cameroon/Central Africa.</strong><br>Handles text, voice notes, quick-reply buttons, and media. Uses WAHA (self-hosted) or WhatsApp Business API. Session stored in Redis per phone number.<br><br><span class="badge" style="background:#EEEDFE;color:#3C3489">Text chat</span><span class="badge" style="background:#EEEDFE;color:#3C3489">Voice notes</span><span class="badge" style="background:#EEEDFE;color:#3C3489">Quick replies</span><span class="badge" style="background:#EEEDFE;color:#3C3489">Order status</span>`},
+  app:{title:'Mobile / Web App', color:'#7F77DD', body:`<strong>Future channel — in-app Jarvis assistant.</strong><br>Connects to the same FastAPI Jarvis endpoint via WebSocket. Renders text + voice. Shares the same memory layer as WhatsApp sessions.<br><br><span class="badge" style="background:#EEEDFE;color:#3C3489">React Native</span><span class="badge" style="background:#EEEDFE;color:#3C3489">Next.js 15</span><span class="badge" style="background:#EEEDFE;color:#3C3489">WebSocket</span>`},
+  admin:{title:'Admin / Founder Jarvis', color:'#7F77DD', body:`<strong>Your personal Jarvis command center.</strong><br>Voice + text interface giving you system status, business metrics, anomaly alerts, driver reports, and executive decisions. Accessible via web dashboard or WhatsApp private number.<br><br><span class="badge" style="background:#EEEDFE;color:#3C3489">Business insights</span><span class="badge" style="background:#EEEDFE;color:#3C3489">System alerts</span><span class="badge" style="background:#EEEDFE;color:#3C3489">Voice commands</span>`},
+  nginx:{title:'NGINX Gateway', color:'#888780', body:`<strong>Single entry point for all traffic.</strong><br>Terminates SSL, routes <code>/whatsapp/*</code> → WhatsApp bridge, <code>/api/*</code> → Jarvis core, <code>/admin/*</code> → admin dashboard. Rate limiting per IP + per phone. JWT validation middleware.<br><br><span class="badge" style="background:#F1EFE8;color:#444441">SSL/TLS</span><span class="badge" style="background:#F1EFE8;color:#444441">Rate limit</span><span class="badge" style="background:#F1EFE8;color:#444441">Auth middleware</span><span class="badge" style="background:#F1EFE8;color:#444441">Load balance</span>`},
+  waha:{title:'WhatsApp Bridge (WAHA)', color:'#1D9E75', body:`<strong>Self-hosted WhatsApp gateway.</strong><br>Runs WAHA Docker container. Receives webhooks from WhatsApp, parses message type (text / audio / button), extracts sender phone, forwards to Jarvis as structured JSON. Sends Jarvis responses back as WhatsApp messages or voice notes.<br><br><span class="badge" style="background:#E1F5EE;color:#085041">WAHA OSS</span><span class="badge" style="background:#E1F5EE;color:#085041">Webhook server</span><span class="badge" style="background:#E1F5EE;color:#085041">Session memory</span>`},
+  voice:{title:'Voice Pipeline', color:'#1D9E75', body:`<strong>Full voice note support for WhatsApp and in-app.</strong><br>Receives OGG audio from WhatsApp → Whisper STT → text to Jarvis → Jarvis response → Kokoro TTS → OGG back to WhatsApp. Runs locally (no cloud API needed for STT/TTS).<br><br><span class="badge" style="background:#E1F5EE;color:#085041">Whisper (local)</span><span class="badge" style="background:#E1F5EE;color:#085041">Kokoro TTS</span><span class="badge" style="background:#E1F5EE;color:#085041">OGG encode</span>`},
+  jarvis:{title:'Jarvis AI Core — OpenJarvis Operative', color:'#378ADD', body:`<strong>The intelligence engine. Built on OpenJarvis's Operative agent.</strong><br>Runs a persistent multi-turn reasoning loop. Identifies caller role (user / driver / admin), selects the right EATALYFT skill, calls the service API, formats the response. Powered by Ollama (Qwen3:8b local) with cloud fallback to Claude/GPT-4.<br><br><span class="badge" style="background:#E6F1FB;color:#0C447C">OpenJarvis Operative</span><span class="badge" style="background:#E6F1FB;color:#0C447C">FastAPI server</span><span class="badge" style="background:#E6F1FB;color:#0C447C">Qwen3:8b (local)</span><span class="badge" style="background:#E6F1FB;color:#0C447C">Role routing</span><span class="badge" style="background:#E6F1FB;color:#0C447C">Tool selection</span>`},
+  skills:{title:'EATALYFT Custom Skills', color:'#D85A30', body:`<strong>Custom OpenJarvis skills for every EATALYFT service.</strong><br>Each skill is a tool Jarvis discovers and invokes. <code>book_ride(origin, dest)</code>, <code>order_food(restaurant, items)</code>, <code>track_parcel(id)</code>, <code>check_wallet()</code>, <code>get_eta()</code>. Skills call the service APIs and return structured results for Jarvis to narrate.<br><br><span class="badge" style="background:#FAECE7;color:#4A1B0C">agentskills.io</span><span class="badge" style="background:#FAECE7;color:#4A1B0C">Tool functions</span><span class="badge" style="background:#FAECE7;color:#4A1B0C">Service adapters</span>`},
+  memory:{title:'Memory Manager', color:'#D85A30', body:`<strong>Two-layer memory: conversation + long-term.</strong><br>Short-term: last N messages stored in Redis per session. Long-term: user preferences, ride history, food habits vectorized and stored in FAISS. Jarvis queries both before responding so context is always fresh and personalized.<br><br><span class="badge" style="background:#FAECE7;color:#4A1B0C">Redis sessions</span><span class="badge" style="background:#FAECE7;color:#4A1B0C">FAISS vectors</span><span class="badge" style="background:#FAECE7;color:#4A1B0C">User profiles</span>`},
+  analytics:{title:'Analytics Agent', color:'#D85A30', body:`<strong>OpenJarvis monitor_operative running on a schedule.</strong><br>Monitors failed rides, delayed deliveries, payment issues. Generates daily/weekly founder reports. Pushes anomaly alerts to admin WhatsApp instantly. Uses Jarvis's deep_research agent to surface business insights from Firestore data.<br><br><span class="badge" style="background:#FAECE7;color:#4A1B0C">monitor_operative</span><span class="badge" style="background:#FAECE7;color:#4A1B0C">Scheduled reports</span><span class="badge" style="background:#FAECE7;color:#4A1B0C">Anomaly detection</span>`},
+  lyftgo:{title:'LyftGo Rides API', color:'#BA7517', body:`<strong>Ride booking and tracking integration.</strong><br>Jarvis calls <code>POST /rides/request</code>, <code>GET /rides/{id}/status</code>, <code>GET /drivers/nearby</code>. Returns ETA, driver info, price estimate. Socket.IO events push real-time driver location updates back to WhatsApp session.`},
+  eatz:{title:'Eatz Food API', color:'#BA7517', body:`<strong>Restaurant and food order integration.</strong><br>Jarvis calls <code>GET /restaurants</code>, <code>POST /orders</code>, <code>GET /orders/{id}/track</code>. Supports menu browsing via WhatsApp quick-replies. Order status pushed via FCM + WhatsApp message.`},
+  eatapay:{title:'EataPay Wallet API', color:'#BA7517', body:`<strong>In-app payment and wallet integration.</strong><br>Jarvis can check balance (<code>GET /wallet/balance</code>), initiate payments (<code>POST /wallet/pay</code>), query transaction history. All authenticated via JWT. Never exposes raw card/account data to chat.`},
+  parcels:{title:'Parcels Logistics API', color:'#BA7517', body:`<strong>Parcel send and tracking integration.</strong><br>Jarvis calls <code>POST /parcels/send</code>, <code>GET /parcels/{id}/track</code>, <code>GET /parcels/{id}/eta</code>. Users can say "where is my parcel?" and Jarvis returns a full status update with map link.`},
+  firebase:{title:'Firebase (Auth + Firestore + FCM)', color:'#639922', body:`<strong>Primary structured data and auth backend.</strong><br>Firebase Auth validates all user tokens. Firestore stores orders, rides, profiles, parcel records. FCM sends push notifications. Jarvis reads Firestore via Admin SDK for analytics. Writes go through the service APIs (never direct from Jarvis).`},
+  faiss:{title:'FAISS / Weaviate Vector Store', color:'#639922', body:`<strong>Long-term AI memory layer.</strong><br>User preferences and interaction history are embedded (sentence-transformers) and stored as vectors. Jarvis queries via similarity search before each response to personalize answers. Start with local FAISS; migrate to Weaviate for production scale.`},
+  redis:{title:'Redis — Sessions, Queue, Cache', color:'#639922', body:`<strong>Three jobs: session store, task queue, cache.</strong><br>Stores WhatsApp session context (TTL 24h). Queues voice processing jobs (audio → STT → Jarvis → TTS). Caches frequent Firestore reads (restaurant menus, driver availability). Uses Bull/Celery workers.`},
+  ollama:{title:'Ollama — Local LLM Server', color:'#639922', body:`<strong>The local AI brain. Zero API costs.</strong><br>Runs Qwen3:8b or Llama3.1:8b on your server GPU/CPU. Serves OpenAI-compatible endpoint that Jarvis hits. Falls back to Claude (via Anthropic API) or GPT-4 for complex tasks. Keeps 95%+ of traffic local and private.`},
+};
+
+function show(key) {
+  const d = document.getElementById('detail');
+  const item = info[key];
+  if(d.dataset.key === key && d.classList.contains('open')) {
+    d.classList.remove('open'); d.dataset.key=''; return;
+  }
+  d.innerHTML = `<strong style="font-size:13px;color:var(--color-text-primary)">${item.title}</strong><br><br>${item.body}`;
+  d.classList.add('open'); d.dataset.key = key;
+  d.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+</script>
