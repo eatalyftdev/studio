@@ -96,6 +96,30 @@ function makeBypassToken(uid: string): DecodedIdToken {
 
 /* ── Token Verification ────────────────────────────────────────────────────── */
 
+/**
+ * Server-to-server bypass.
+ *
+ * When `ADMIN_SECRET` is presented as the Bearer token, treat the request as
+ * trusted (cron, Jarvis, internal). If `X-On-Behalf-Of-Uid` is also set, the
+ * request executes as that user — the canonical pattern used by `/api/v1/*`
+ * to forward Jarvis-resolved user identities into existing Firebase-auth
+ * routes without minting custom tokens.
+ *
+ * Safe by construction: only callers in possession of ADMIN_SECRET can ever
+ * reach this branch.
+ */
+function tryAdminBypass(request: NextRequest): DecodedIdToken | null {
+  const secret = process.env.ADMIN_SECRET;
+  if (!secret) return null;
+  const authHeader = request.headers.get('Authorization') || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token || token !== secret) return null;
+  const onBehalfOf = request.headers.get('x-on-behalf-of-uid')?.trim();
+  const uid = onBehalfOf || 'CRON_SYSTEM';
+  const role = onBehalfOf ? (request.headers.get('x-on-behalf-of-role')?.trim() || 'user') : 'admin';
+  return { uid, role } as unknown as DecodedIdToken;
+}
+
 export async function verifyToken(request: NextRequest): Promise<{ decoded: DecodedIdToken } | { error: NextResponse }> {
   // ⚠️  DEV BYPASS — only when NODE_ENV !== 'production' AND DEV_AUTH_BYPASS=true
   if (DEV_BYPASS_ACTIVE) {
@@ -106,6 +130,10 @@ export async function verifyToken(request: NextRequest): Promise<{ decoded: Deco
     });
     return { decoded: makeBypassToken(bypassUid) };
   }
+
+  // Server-to-server bypass (cron + Jarvis-mode v1 forwarders).
+  const adminDecoded = tryAdminBypass(request);
+  if (adminDecoded) return { decoded: adminDecoded };
 
   const authHeader = request.headers.get('Authorization');
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
@@ -425,13 +453,22 @@ export function withAuth(
           return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing Authorization header' }, { status: 401 });
       }
 
-      // 4b. ADMIN_SECRET Bypass (for Cron/Vercel)
+      // 4b. ADMIN_SECRET Bypass (for Cron/Vercel/Jarvis-mode v1 forwarders).
+      //     If `X-On-Behalf-Of-Uid` is also present, run as that user — this
+      //     is how `/api/v1/*` propagates Jarvis-resolved identities into the
+      //     existing Firebase-auth routes without minting custom tokens.
       const isAdminBypass = !!process.env.ADMIN_SECRET && rawToken === process.env.ADMIN_SECRET;
 
       let decoded: any;
-      
+
       if (isAdminBypass) {
-          decoded = { uid: 'CRON_SYSTEM', role: 'admin' };
+          const onBehalfOf = request.headers.get('x-on-behalf-of-uid')?.trim();
+          if (onBehalfOf) {
+            const role = request.headers.get('x-on-behalf-of-role')?.trim() || 'user';
+            decoded = { uid: onBehalfOf, role };
+          } else {
+            decoded = { uid: 'CRON_SYSTEM', role: 'admin' };
+          }
       } else {
           const tokenResult = await verifyToken(request);
           if ('error' in tokenResult) return tokenResult.error;

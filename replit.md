@@ -82,28 +82,44 @@ The Jarvis Python service (FastAPI bridge + OpenJarvis core) calls these. Set `E
 - `GET  /api/v1/wallet/balance?user_id=…`   — reads `wallets/{userId}.balance` (XAF)
 - `GET  /api/v1/admin/anomalies?severity=…` — reads `system/settings/incidents`, filters out resolved
 
-**Action stubs (501, contract-shape envelope):**
-- Rides:    `POST /api/v1/rides/request` · `GET /api/v1/rides/{id}/status` · `POST /api/v1/rides/{id}/cancel`
-- Food:     `GET /api/v1/restaurants` · `GET /api/v1/restaurants/{id}/menu` · `POST /api/v1/orders` · `GET /api/v1/orders/{id}/track` · `POST /api/v1/orders/{id}/cancel`
-- Parcels:  `POST /api/v1/parcels/send` · `GET /api/v1/parcels/{id}/track` · `GET /api/v1/parcels/{id}/eta`
+**Wired Phase 2 actions (forward to existing `/api/*` routes via `ADMIN_SECRET` + `X-On-Behalf-Of-Uid`):**
+- `POST /api/v1/rides/request`   → `/api/rides/request`            (full pilot-matching pipeline)
+- `POST /api/v1/orders`          → `/api/services/food/create`     (full vendor + email + notify pipeline)
+- `POST /api/v1/parcels/send`    → `/api/services/parcel/create`   (full agent-assign + tracking pipeline)
+- `GET  /api/v1/admin/health`    → `/api/health`                   (reshaped for Jarvis envelope)
+
+**Remaining Phase-1 stubs (501, contract-shape envelope):**
+- Rides:    `GET /api/v1/rides/{id}/status` · `POST /api/v1/rides/{id}/cancel`
+- Food:     `GET /api/v1/restaurants` · `GET /api/v1/restaurants/{id}/menu` · `GET /api/v1/orders/{id}/track` · `POST /api/v1/orders/{id}/cancel`
+- Parcels:  `GET /api/v1/parcels/{id}/track` · `GET /api/v1/parcels/{id}/eta`
 - Wallet:   `POST /api/v1/wallet/pay` · `GET /api/v1/wallet/transactions`
-- Admin:    `GET /api/v1/admin/health` · `GET /api/v1/admin/reports/daily` · `GET /api/v1/admin/metrics` · `GET /api/v1/admin/drivers/active` · `POST /api/v1/admin/refund`
+- Admin:    `GET /api/v1/admin/reports/daily` · `GET /api/v1/admin/metrics` · `GET /api/v1/admin/drivers/active` · `POST /api/v1/admin/refund`
 
 All routes:
 - Require `Authorization: Bearer <JARVIS_SERVICE_KEY>` (server reads `JARVIS_SERVICE_KEY` *or* `EATALYFT_API_KEY` — same shared secret, two names allowed for cross-team convenience).
 - Read context from `X-User-Id`, `X-User-Role`, `X-Service: jarvis` headers (set by the Bridge after the phone-lookup hop).
-- POST endpoints consume one point from the per-user sliding-window rate limit (`RATE_LIMIT_PER_USER`/min, default 30).
+- POST endpoints consume one point from the per-user sliding-window rate limit (`RATE_LIMIT_PER_USER`/min, default 30; returns 429 + `retryAfter` seconds).
 - Admin-flagged endpoints additionally require `X-User-Role: admin`.
+
+### Server-to-server bypass: `ADMIN_SECRET` + `X-On-Behalf-Of-Uid`
+- `src/lib/api-auth.ts` (`tryAdminBypass` + `withAuth` admin-bypass branch) accepts the `ADMIN_SECRET` env value as a Bearer token. When `X-On-Behalf-Of-Uid` is also present, the request executes as that user (with optional `X-On-Behalf-Of-Role`). This is how `/api/v1/*` forwarders propagate Jarvis-resolved Eatalyft user identities into Firebase-auth routes without minting custom tokens.
+- `src/lib/internal-fetch.ts` (`callInternal`) is the canonical helper used by every wired v1 route — base URL falls back to `INTERNAL_API_URL` → `NEXT_PUBLIC_APP_URL` → request host.
+
+### Inbound Meta WhatsApp webhook + voice
+- `GET  /api/whatsapp/meta-webhook` — Meta `hub.challenge` handshake (uses `WEBHOOK_VERIFY_TOKEN`).
+- `POST /api/whatsapp/meta-webhook` — HMAC-SHA256 verified (`META_APP_SECRET`); normalises `text`, `audio`/`voice`, `image`, `interactive`; for audio it resolves the short-lived Graph media URL using `WHATSAPP_TOKEN` and forwards `{message_id, from, type, text|audio:{media_id, media_url}}` to `${JARVIS_BRIDGE_URL}/process_message` with the shared bearer key. The Bridge runs Whisper on the audio and continues with normal intent extraction. Eatalyft never persists audio bytes. The webhook returns 200 immediately; bridge forward is fire-and-forget so we never trip Meta's webhook timeout.
 
 ### Phase-1 transitional `/api/ai/*` stubs (kept for safety, do not target from Jarvis)
 The earlier `POST /api/ai/{book-ride,order-food,send-parcel}` and `GET /api/ai/{user-profile,order-status}` stubs are still mounted but superseded by the v1 surface above. Remove them once the Jarvis container is confirmed pointing at `/api/v1/*`.
 
 ### Required secrets (request via env-secrets)
 - `EATALYFT_API_KEY` *or* `JARVIS_SERVICE_KEY` — shared bearer key for `/api/v1/*` and `/api/ai/*`
-- `WHATSAPP_TOKEN` — Meta long-lived system-user token
+- `ADMIN_SECRET` — server-to-server bypass, required for v1 → internal forwarding
+- `WHATSAPP_TOKEN` — Meta long-lived system-user token (also used to resolve audio media URLs)
 - `PHONE_NUMBER_ID` — Meta phone-number ID
 - `META_APP_SECRET` — used to verify `X-Hub-Signature-256` on incoming webhooks
 - `WEBHOOK_VERIFY_TOKEN` — Meta GET-handshake verification token
+- `JARVIS_BRIDGE_URL` — public URL of the Jarvis Python Bridge container (e.g. `https://jarvis.eatalyft.cm`)
 - `WABA_ID` — WhatsApp Business Account ID (for template management)
 - `ADMIN_PHONE` — phone allowed to use admin-mode commands
 - (optional env) `RATE_LIMIT_PER_USER` — defaults to 30
