@@ -73,17 +73,33 @@ The Eatalyft super-app exposes a small surface for the external **Jarvis** Pytho
 - `src/lib/jarvis-rate-limit.ts` — per-phone sliding-window limiter on Redis, `RATE_LIMIT_PER_USER` msgs/minute (default 30). Fails open if Redis is offline.
 - `src/lib/jarvis-auth.ts` — `requireJarvisKey(req)` Bearer-token guard validating `EATALYFT_API_KEY`. Returns 503 if the key is unconfigured, 401 if missing/invalid.
 
-### `/api/ai/*` endpoints (Bearer-guarded, Phase 1 stubs returning 501)
-- `POST /api/ai/book-ride`     — intent BOOK_RIDE
-- `POST /api/ai/order-food`    — intent ORDER_FOOD
-- `POST /api/ai/send-parcel`   — intent SEND_PARCEL
-- `GET  /api/ai/user-profile?phone=…`
-- `GET  /api/ai/order-status?phone=…&orderId=…&kind=…`
+### `/api/v1/*` Jarvis contract surface (matches `attached_assets/api_contracts.md`)
 
-All POST routes also consume one rate-limit point per call.
+The Jarvis Python service (FastAPI bridge + OpenJarvis core) calls these. Set `EATALYFT_API_URL=https://eatalyft.cm/api` on the Jarvis side so its `/v1/...` paths resolve here.
+
+**Lookup (real, wired to Firestore):**
+- `GET  /api/v1/auth/phone/{phone}`         — phone → `{ user_id, firebase_uid, role, displayName, hasWallet }`
+- `GET  /api/v1/wallet/balance?user_id=…`   — reads `wallets/{userId}.balance` (XAF)
+- `GET  /api/v1/admin/anomalies?severity=…` — reads `system/settings/incidents`, filters out resolved
+
+**Action stubs (501, contract-shape envelope):**
+- Rides:    `POST /api/v1/rides/request` · `GET /api/v1/rides/{id}/status` · `POST /api/v1/rides/{id}/cancel`
+- Food:     `GET /api/v1/restaurants` · `GET /api/v1/restaurants/{id}/menu` · `POST /api/v1/orders` · `GET /api/v1/orders/{id}/track` · `POST /api/v1/orders/{id}/cancel`
+- Parcels:  `POST /api/v1/parcels/send` · `GET /api/v1/parcels/{id}/track` · `GET /api/v1/parcels/{id}/eta`
+- Wallet:   `POST /api/v1/wallet/pay` · `GET /api/v1/wallet/transactions`
+- Admin:    `GET /api/v1/admin/health` · `GET /api/v1/admin/reports/daily` · `GET /api/v1/admin/metrics` · `GET /api/v1/admin/drivers/active` · `POST /api/v1/admin/refund`
+
+All routes:
+- Require `Authorization: Bearer <JARVIS_SERVICE_KEY>` (server reads `JARVIS_SERVICE_KEY` *or* `EATALYFT_API_KEY` — same shared secret, two names allowed for cross-team convenience).
+- Read context from `X-User-Id`, `X-User-Role`, `X-Service: jarvis` headers (set by the Bridge after the phone-lookup hop).
+- POST endpoints consume one point from the per-user sliding-window rate limit (`RATE_LIMIT_PER_USER`/min, default 30).
+- Admin-flagged endpoints additionally require `X-User-Role: admin`.
+
+### Phase-1 transitional `/api/ai/*` stubs (kept for safety, do not target from Jarvis)
+The earlier `POST /api/ai/{book-ride,order-food,send-parcel}` and `GET /api/ai/{user-profile,order-status}` stubs are still mounted but superseded by the v1 surface above. Remove them once the Jarvis container is confirmed pointing at `/api/v1/*`.
 
 ### Required secrets (request via env-secrets)
-- `EATALYFT_API_KEY` — shared bearer key the Jarvis service uses to call `/api/ai/*`
+- `EATALYFT_API_KEY` *or* `JARVIS_SERVICE_KEY` — shared bearer key for `/api/v1/*` and `/api/ai/*`
 - `WHATSAPP_TOKEN` — Meta long-lived system-user token
 - `PHONE_NUMBER_ID` — Meta phone-number ID
 - `META_APP_SECRET` — used to verify `X-Hub-Signature-256` on incoming webhooks
