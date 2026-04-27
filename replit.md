@@ -62,3 +62,41 @@ I want iterative development. Ask before making major changes.
 - **shadcn/ui (Radix UI)**: UI component library
 - **qrcode / react-native-qrcode-svg**: QR code generation
 - **html2canvas**: For capturing HTML elements as images
+
+## Jarvis AI Bridge — Phase 1 (alongside WAHA, no breakage)
+
+The Eatalyft super-app exposes a small surface for the external **Jarvis** Python service (FastAPI + Ollama + Whisper, runs in its own container) to drive WhatsApp conversations and trigger real actions. Phase 1 ships the security envelope and endpoint stubs only — WAHA stays in place until the Meta path is proven.
+
+### What's live
+- `src/lib/meta-whatsapp.ts` — outbound Meta Cloud API client (`sendText`, `sendAudio`, `sendMetaTemplate`, `sendLocalisedNotification`). Hits `POST https://graph.facebook.com/v19.0/{PHONE_NUMBER_ID}/messages`. Re-uses the localised French template builder from `src/lib/waha.ts`.
+- `src/lib/meta-webhook.ts` — `verifyMetaSubscription` (GET handshake) + `verifyMetaSignature` (HMAC-SHA256 against `X-Hub-Signature-256`). Strict in production, soft-pass in dev (toggle via `SIGNATURE_VALIDATION`).
+- `src/lib/jarvis-rate-limit.ts` — per-phone sliding-window limiter on Redis, `RATE_LIMIT_PER_USER` msgs/minute (default 30). Fails open if Redis is offline.
+- `src/lib/jarvis-auth.ts` — `requireJarvisKey(req)` Bearer-token guard validating `EATALYFT_API_KEY`. Returns 503 if the key is unconfigured, 401 if missing/invalid.
+
+### `/api/ai/*` endpoints (Bearer-guarded, Phase 1 stubs returning 501)
+- `POST /api/ai/book-ride`     — intent BOOK_RIDE
+- `POST /api/ai/order-food`    — intent ORDER_FOOD
+- `POST /api/ai/send-parcel`   — intent SEND_PARCEL
+- `GET  /api/ai/user-profile?phone=…`
+- `GET  /api/ai/order-status?phone=…&orderId=…&kind=…`
+
+All POST routes also consume one rate-limit point per call.
+
+### Required secrets (request via env-secrets)
+- `EATALYFT_API_KEY` — shared bearer key the Jarvis service uses to call `/api/ai/*`
+- `WHATSAPP_TOKEN` — Meta long-lived system-user token
+- `PHONE_NUMBER_ID` — Meta phone-number ID
+- `META_APP_SECRET` — used to verify `X-Hub-Signature-256` on incoming webhooks
+- `WEBHOOK_VERIFY_TOKEN` — Meta GET-handshake verification token
+- `WABA_ID` — WhatsApp Business Account ID (for template management)
+- `ADMIN_PHONE` — phone allowed to use admin-mode commands
+- (optional env) `RATE_LIMIT_PER_USER` — defaults to 30
+- (optional env) `META_GRAPH_VERSION` — defaults to v19.0
+- (optional env) `SIGNATURE_VALIDATION` — `true|false`, defaults true in production
+
+### Out of scope for Phase 1
+- The Jarvis Python service itself (FastAPI + Ollama + Whisper) — runs externally
+- Removing WAHA — stays wired into wallet, trips, parcel, bus, ride, support, notifications until Phase 3
+- The actual booking/order/status executors inside the `/ai/*` routes — currently 501 stubs
+- Socket.IO push hooks → Jarvis (Phase 2)
+- Incoming webhook handler at `/api/webhook/meta` (Phase 2)
