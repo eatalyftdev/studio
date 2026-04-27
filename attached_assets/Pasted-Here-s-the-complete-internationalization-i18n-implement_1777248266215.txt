@@ -1,0 +1,957 @@
+Here's the complete internationalization (i18n) implementation prompt for the entire Eatalyft super app system:
+________________________________________
+🌍 Eatalyft i18n & Multi-Language System — Master Implementation Prompt
+________________________________________
+SYSTEM CONTEXT
+You are a senior full-stack engineer implementing a complete internationalization (i18n) system across the Eatalyft Super App — a multi-service platform with 10 service verticals running on:
+•	Frontend: Next.js (web/PWA) + React Native (iOS/Android)
+•	Backend: Node.js microservices
+•	Database: PostgreSQL + Firebase
+•	Cache: Redis
+•	Notifications: Firebase Cloud Messaging + SMS gateway
+•	AI Layer: Python/FastAPI dispatch engine
+________________________________________
+OBJECTIVE
+Build a user-scoped, persistent, real-time language switching system where:
+•	A user changes their language once from their Profile page
+•	The entire platform — web app, mobile app, notifications, emails, SMS, admin dashboard, driver app, merchant portal — switches to that language immediately and permanently
+•	Language preference is stored in the user's profile (PostgreSQL) and cached in Redis
+•	No page reload required on web. No app restart required on mobile
+•	New languages can be added by dropping in a translation file — zero code changes
+________________________________________
+SUPPORTED LANGUAGES (Launch Set)
+export const SUPPORTED_LOCALES = {
+  'en':    { name: 'English',    nativeName: 'English',    dir: 'ltr', flag: '🇬🇧' },
+  'fr':    { name: 'French',     nativeName: 'Français',   dir: 'ltr', flag: '🇫🇷' },
+} as const;
+
+export type Locale = keyof typeof SUPPORTED_LOCALES;
+export const DEFAULT_LOCALE: Locale = 'en';
+export const RTL_LOCALES: Locale[] = ['ar'];
+________________________________________
+PART 1 — TRANSLATION FILE STRUCTURE
+1A. File Organization
+/locales/
+├── en/
+│   ├── common.json          # Shared: buttons, errors, status labels
+│   ├── auth.json            # Login, register, OTP screens
+│   ├── rides.json           # Ride-hailing vertical
+│   ├── logistics.json       # Parcel & delivery vertical
+│   ├── food.json            # Food delivery vertical
+│   ├── grocery.json         # Grocery & pharmacy vertical
+│   ├── bus.json             # Bus & travel vertical
+│   ├── hotels.json          # Hotel booking vertical
+│   ├── flights.json         # Flight booking vertical
+│   ├── homeservices.json    # Handyman & home services
+│   ├── nanny.json           # Nanny & childcare vertical
+│   ├── rentals.json         # Rental services vertical
+│   ├── profile.json         # Profile, settings, language picker
+│   ├── notifications.json   # Push, SMS, email notification templates
+│   ├── emails.json          # Email content templates
+│   └── errors.json          # Error messages & validation
+├── fr/
+│   └── [same structure]
+1B. Translation File Schema
+// /locales/en/common.json
+{
+  "app": {
+    "name": "Eatalyft",
+    "tagline": "The Future Of Transportation"
+  },
+  "actions": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "retry": "Try Again",
+    "share": "Share",
+    "track": "Track",
+    "book": "Book Now",
+    "call": "Call",
+    "chat": "Chat"
+  },
+  "status": {
+    "loading": "Loading...",
+    "searching": "Searching...",
+    "processing": "Processing...",
+    "success": "Success!",
+    "failed": "Something went wrong",
+    "noResults": "No results found",
+    "offline": "You're offline",
+    "syncing": "Syncing..."
+  },
+  "currency": {
+    "symbol": "XAF",
+    "format": "{{amount}} XAF"
+  },
+  "time": {
+    "now": "Now",
+    "minutesAgo": "{{count}} min ago",
+    "hoursAgo": "{{count}}h ago",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "eta": "ETA: {{time}}"
+  }
+}
+// /locales/en/rides.json
+{
+  "rides": {
+    "title": "Book a Ride",
+    "whereAreYouGoing": "Where are you going?",
+    "pickupLocation": "Pickup location",
+    "dropoffLocation": "Drop-off location",
+    "searchingDriver": "Finding your driver...",
+    "driverFound": "Driver found!",
+    "driverArriving": "Your driver is arriving",
+    "driverArrived": "Your driver has arrived",
+    "tripStarted": "Trip started",
+    "tripCompleted": "Trip completed",
+    "estimatedFare": "Estimated fare: {{amount}}",
+    "surgeWarning": "High demand — {{multiplier}}x pricing active",
+    "noDriversNearby": "No drivers available nearby. Try again shortly.",
+    "rateYourDriver": "How was your trip?",
+    "vehicleTypes": {
+      "standard": "Standard",
+      "shared": "Shared Ride",
+      "premium": "Premium",
+      "corporate": "Corporate"
+    },
+    "pooling": {
+      "matchFound": "Ride match found — save {{percentage}}%",
+      "waitingForMatch": "Looking for ride matches..."
+    }
+  }
+}
+// /locales/en/notifications.json
+{
+  "notifications": {
+    "rides": {
+      "driverAssigned": {
+        "title": "Driver on the way!",
+        "body": "{{driverName}} is heading to you. ETA: {{eta}} min"
+      },
+      "driverArrived": {
+        "title": "Your driver has arrived",
+        "body": "{{driverName}} is waiting at {{pickupLocation}}"
+      },
+      "tripCompleted": {
+        "title": "Trip completed",
+        "body": "You arrived at {{destination}}. Fare: {{amount}}"
+      }
+    },
+    "food": {
+      "orderConfirmed": {
+        "title": "Order confirmed!",
+        "body": "{{restaurantName}} is preparing your order"
+      },
+      "orderOnTheWay": {
+        "title": "Order on the way!",
+        "body": "{{riderName}} picked up your order. ETA: {{eta}} min"
+      },
+      "orderDelivered": {
+        "title": "Order delivered!",
+        "body": "Enjoy your meal from {{restaurantName}}!"
+      }
+    },
+    "logistics": {
+      "parcelPickedUp": {
+        "title": "Parcel picked up",
+        "body": "Your parcel is on its way to {{destination}}"
+      },
+      "parcelDelivered": {
+        "title": "Parcel delivered!",
+        "body": "Your parcel was delivered successfully. Tracking: {{trackingId}}"
+      }
+    },
+    "bus": {
+      "bookingConfirmed": {
+        "title": "Bus ticket confirmed!",
+        "body": "{{route}} — Departing {{date}} at {{time}}. Seat: {{seat}}"
+      },
+      "boardingReminder": {
+        "title": "Your bus departs in 1 hour",
+        "body": "{{route}} leaves at {{time}}. Please arrive 15 min early."
+      }
+    }
+  }
+}
+// /locales/fr/rides.json
+{
+  "rides": {
+    "title": "Réserver un trajet",
+    "whereAreYouGoing": "Où allez-vous?",
+    "pickupLocation": "Lieu de prise en charge",
+    "dropoffLocation": "Destination",
+    "searchingDriver": "Recherche de votre chauffeur...",
+    "driverFound": "Chauffeur trouvé!",
+    "driverArriving": "Votre chauffeur arrive",
+    "driverArrived": "Votre chauffeur est arrivé",
+    "tripStarted": "Trajet commencé",
+    "tripCompleted": "Trajet terminé",
+    "estimatedFare": "Tarif estimé: {{amount}}",
+    "surgeWarning": "Forte demande — tarif x{{multiplier}} actif",
+    "noDriversNearby": "Aucun chauffeur disponible à proximité. Réessayez.",
+    "rateYourDriver": "Comment était votre trajet?",
+    "vehicleTypes": {
+      "standard": "Standard",
+      "shared": "Trajet partagé",
+      "premium": "Premium",
+      "corporate": "Corporate"
+    }
+  }
+}
+________________________________________
+PART 2 — BACKEND: LANGUAGE PERSISTENCE & API
+2A. Database Schema
+-- Add to users table (PostgreSQL)
+ALTER TABLE users 
+ADD COLUMN locale VARCHAR(10) NOT NULL DEFAULT 'en',
+ADD COLUMN locale_updated_at TIMESTAMPTZ;
+
+-- Add constraint for valid locales
+ALTER TABLE users 
+ADD CONSTRAINT valid_locale 
+CHECK (locale IN ('en','fr'));
+
+-- Index for locale-based queries (analytics, bulk notifications)
+CREATE INDEX idx_users_locale ON users(locale);
+
+-- Notification preferences per language
+CREATE TABLE user_notification_preferences (
+  user_id UUID REFERENCES users(id),
+  locale VARCHAR(10) NOT NULL DEFAULT 'en',
+  push_enabled BOOLEAN DEFAULT true,
+  sms_enabled BOOLEAN DEFAULT true,
+  email_enabled BOOLEAN DEFAULT true,
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (user_id)
+);
+2B. Language API Endpoints
+// File: /api/users/language/route.ts
+
+// GET /api/users/language
+// Returns the current user's locale preference
+// Response: { locale: 'fr', dir: 'ltr', nativeName: 'Français' }
+
+// PUT /api/users/language
+// Updates user's locale preference
+// Body: { locale: 'fr' }
+// Actions:
+//   1. Validate locale is in SUPPORTED_LOCALES
+//   2. Update users.locale in PostgreSQL
+//   3. Update Redis cache: SET eatalyft:prod:user:{userId}:locale "fr" EX 86400
+//   4. Publish language change event to Redis pub/sub
+//      Channel: eatalyft:prod:events:language
+//      Payload: { userId, locale, timestamp }
+//   5. Return updated locale data
+
+// The pub/sub event triggers:
+//   - WebSocket push to all active sessions of that user
+//   - Notification service updates user's preferred language
+//   - Any cached user-facing content for that user is invalidated
+
+// GET /api/locales/supported
+// Public endpoint — no auth required
+// Returns: SUPPORTED_LOCALES object
+// Cache in Redis: TTL 86400 (changes only on deploy)
+2C. Redis Language Cache
+// File: /lib/redis/language.ts
+
+// Implement these functions:
+
+// getUserLocale(userId: string): Promise<Locale>
+//   1. Check Redis: GET eatalyft:prod:user:{userId}:locale
+//   2. If miss: query PostgreSQL users.locale
+//   3. Store in Redis with TTL 86400
+//   4. Return locale (default 'en' if not set)
+
+// setUserLocale(userId: string, locale: Locale): Promise<void>
+//   1. SET eatalyft:prod:user:{userId}:locale {locale} EX 86400
+//   2. Publish to channel: eatalyft:prod:events:language
+//      Payload: { userId, locale }
+
+// invalidateUserLocale(userId: string): Promise<void>
+//   DEL eatalyft:prod:user:{userId}:locale
+
+// getBulkUserLocales(userIds: string[]): Promise<Map<string, Locale>>
+//   MGET for batch locale fetching (used by notification service)
+//   Returns Map<userId, locale> with fallback to 'en' for misses
+
+// Key: eatalyft:prod:user:{userId}:locale
+// TTL: 86400 (refreshed on every read — sliding window)
+2D. i18n Middleware (All API Responses)
+// File: /middleware/i18n.ts
+// Applied globally to all API routes
+
+// For API responses that contain user-facing strings
+// (error messages, status labels, notification content):
+
+// 1. Extract locale from request (priority order):
+//    a. Redis cache (fastest): getUserLocale(req.userId)
+//    b. Authorization header user claim
+//    c. Accept-Language header (for unauthenticated requests)
+//    d. Default: 'en'
+
+// 2. Attach to request context:
+//    req.locale = locale
+//    req.t = createTranslator(locale)  // see Part 3A
+
+// 3. Use in route handlers:
+//    return { message: req.t('errors.orderNotFound') }
+//    // Returns in user's language, not server's default
+
+// For unauthenticated routes (login, register):
+//    Use Accept-Language header
+//    Fallback to 'en'
+________________________________________
+PART 3 — SHARED i18n UTILITY LAYER
+3A. Core Translator Function
+// File: /lib/i18n/translator.ts
+
+// Implement:
+
+// loadNamespace(locale: Locale, namespace: string): Promise<Record<string, any>>
+//   Loads translation JSON for a specific locale + namespace
+//   Cache loaded namespaces in memory (Map) — don't re-read files on every call
+//   Fallback chain: requested locale → 'en' → key itself
+
+// translate(locale, key, interpolations?): string
+//   Key format: "namespace.path.to.string"
+//   Example: translate('fr', 'rides.driverFound')
+//            → "Chauffeur trouvé!"
+//   Example: translate('en', 'rides.estimatedFare', { amount: '2,500 XAF' })
+//            → "Estimated fare: 2,500 XAF"
+//   Interpolation: replace {{variable}} with provided values
+//   Missing key: log warning + return key path as fallback
+
+// createTranslator(locale: Locale): (key: string, vars?: object) => string
+//   Returns a pre-bound translate function for a given locale
+//   Usage: const t = createTranslator('fr')
+//          t('common.actions.confirm') → "Confirmer"
+
+// formatCurrency(amount: number, locale: Locale, currency: string): string
+//   Uses Intl.NumberFormat for locale-aware currency display
+//   en: "2,500 XAF"
+//   fr: "2 500 XAF"
+// formatDate(date: Date, locale: Locale, options?): string
+//   Uses Intl.DateTimeFormat
+//   en: "Monday, 28 April 2026"
+//   fr: "lundi 28 avril 2026"
+
+// formatRelativeTime(date: Date, locale: Locale): string
+//   "2 minutes ago" / "il y a 2 minutes" 
+//   Uses Intl.RelativeTimeFormat
+
+// pluralize(locale, key, count): string
+//   Handles plural rules per language
+//   Arabic has 6 plural forms; handled via Intl.PluralRules
+//   en: "1 driver" / "3 drivers"
+
+________________________________________
+PART 4 — NEXT.JS WEB APP
+4A. Setup next-intl
+npm install next-intl
+// next.config.ts
+import createNextIntlPlugin from 'next-intl/plugin';
+const withNextIntl = createNextIntlPlugin('./lib/i18n/request.ts');
+export default withNextIntl({ /* your existing next config */ });
+// /lib/i18n/request.ts
+import { getRequestConfig } from 'next-intl/server';
+import { getUserLocale } from '@/lib/redis/language';
+import { getServerSession } from '@/lib/auth';
+
+export default getRequestConfig(async () => {
+  // 1. Get authenticated user from session
+  const session = await getServerSession();
+  
+  // 2. Resolve locale (Redis → DB → Accept-Language → default)
+  let locale = 'en';
+  if (session?.userId) {
+    locale = await getUserLocale(session.userId);
+  }
+  
+  // 3. Load all namespaces for this locale
+  // Use dynamic imports for code splitting
+  const messages = {
+    common:       (await import(`../../locales/${locale}/common.json`)).default,
+    auth:         (await import(`../../locales/${locale}/auth.json`)).default,
+    rides:        (await import(`../../locales/${locale}/rides.json`)).default,
+    logistics:    (await import(`../../locales/${locale}/logistics.json`)).default,
+    food:         (await import(`../../locales/${locale}/food.json`)).default,
+    grocery:      (await import(`../../locales/${locale}/grocery.json`)).default,
+    bus:          (await import(`../../locales/${locale}/bus.json`)).default,
+    hotels:       (await import(`../../locales/${locale}/hotels.json`)).default,
+    flights:      (await import(`../../locales/${locale}/flights.json`)).default,
+    homeservices: (await import(`../../locales/${locale}/homeservices.json`)).default,
+    nanny:        (await import(`../../locales/${locale}/nanny.json`)).default,
+    rentals:      (await import(`../../locales/${locale}/rentals.json`)).default,
+    profile:      (await import(`../../locales/${locale}/profile.json`)).default,
+    errors:       (await import(`../../locales/${locale}/errors.json`)).default,
+  };
+  
+  return { locale, messages };
+});
+4B. Language Context Provider (Client-Side)
+// /providers/LanguageProvider.tsx
+// Wraps the entire app. Handles:
+// 1. Provides current locale to all client components via context
+// 2. Listens on WebSocket for real-time language change events
+// 3. Triggers UI update without page reload when language changes
+// 4. Applies RTL direction to <html> element for Arabic
+
+// Implement:
+// - LanguageContext: { locale, dir, setLocale, t, formatCurrency, formatDate }
+// - useLanguage() hook — consumes context
+// - On mount: subscribe to WebSocket channel 'user:language:changed'
+// - On event received: call setLocale(newLocale) → React re-render
+// - dir changes: document.documentElement.dir = 'rtl' | 'ltr'
+//                document.documentElement.lang = locale
+4C. Language Switcher Component (Profile Page)
+// /components/profile/LanguageSwitcher.tsx
+
+// UI: Dropdown or bottom sheet showing all SUPPORTED_LOCALES
+// Each option shows: flag emoji + nativeName + english name
+// Currently selected: highlighted with checkmark
+// RTL locales: show RTL indicator badge
+
+// On language select:
+// 1. Optimistic UI update — immediately show new language in UI
+// 2. Call PUT /api/users/language { locale }
+// 3. Store in localStorage as backup: localStorage.setItem('eatalyft_locale', locale)
+// 4. WebSocket event fires → LanguageProvider updates globally
+// 5. On error: revert to previous locale + show error toast
+
+// The component must render its own labels in the TARGET language
+// (not the current language) so users can always find their language
+// e.g., "Français" not "French" for the French option
+
+// Accessibility:
+// - aria-label per option in that language
+// - keyboard navigation
+// - screen reader: announce language change on select
+4D. RTL Support
+// /lib/i18n/rtl.ts
+
+// RTL-aware CSS class utility:
+// rtl('mr-4') → 'mr-4' for LTR, 'ml-4' for RTL (mirror margins)
+// rtl('left-0') → 'left-0' for LTR, 'right-0' for RTL
+
+// Global RTL CSS in globals.css:
+// [dir="rtl"] .flip-x { transform: scaleX(-1); }  /* arrows, chevrons */
+// [dir="rtl"] .text-left { text-align: right; }
+// [dir="rtl"] .pl-4 { padding-left: 0; padding-right: 1rem; }
+
+
+// Tailwind RTL plugin:
+// npm install tailwindcss-rtl
+// Provides: rtl:mr-4, ltr:ml-4 utility classes
+________________________________________
+PART 5 — REACT NATIVE MOBILE APP
+5A. Setup i18next for React Native
+npm install i18next react-i18next
+npm install @react-native-async-storage/async-storage
+npm install intl-pluralrules  # Polyfill for older Android
+// /src/lib/i18n/setup.ts
+
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getUserLocaleFromStorage, getUserLocaleFromAPI } from './localeResolver';
+
+// Language detector: checks (in order):
+// 1. AsyncStorage ('eatalyft_locale') — persisted from last session
+// 2. API call to GET /api/users/language (if authenticated)
+// 3. Device locale (RNLocalize)
+// 4. Default 'en'
+
+const languageDetector = {
+  type: 'languageDetector' as const,
+  async: true,
+  detect: async (callback: (locale: string) => void) => {
+    const stored = await AsyncStorage.getItem('eatalyft_locale');
+    if (stored) return callback(stored);
+    const apiLocale = await getUserLocaleFromAPI();
+    if (apiLocale) return callback(apiLocale);
+    callback('en');
+  },
+  init: () => {},
+  cacheUserLanguage: async (locale: string) => {
+    await AsyncStorage.setItem('eatalyft_locale', locale);
+  },
+};
+
+i18n
+  .use(languageDetector)
+  .use(initReactI18next)
+  .init({
+    fallbackLng: 'en',
+    ns: ['common','auth','rides','food','logistics','bus','hotels',
+         'flights','homeservices','nanny','rentals','grocery','profile','errors'],
+    defaultNS: 'common',
+    resources: {
+      en: { /* import all en namespaces */ },
+      fr: { /* import all fr namespaces */ },
+      // ... all locales
+    },
+    interpolation: { escapeValue: false },
+    react: { useSuspense: false },
+  });
+
+export default i18n;
+5B. Language Change Handler (Mobile)
+// /src/lib/i18n/changeLanguage.ts
+
+// Implement changeLanguage(locale: Locale): Promise<void>
+// This function is called when user picks a language on Profile screen
+
+// Steps:
+// 1. Call i18n.changeLanguage(locale)
+//    → All useTranslation() hooks re-render immediately
+// 2. Save to AsyncStorage: 'eatalyft_locale' = locale
+// 3. Call PUT /api/users/language { locale } (sync to server)
+// 4. Handle RTL:
+//    import { I18nManager } from 'react-native';
+//    const isRTL = RTL_LOCALES.includes(locale);
+//    if (I18nManager.isRTL !== isRTL) {
+//      I18nManager.allowRTL(isRTL);
+//      I18nManager.forceRTL(isRTL);
+//      // RTL layout change requires app restart on React Native
+//      // Show: "Restart required for Arabic layout. Restart now?"
+//      // RNRestart.Restart(); // react-native-restart
+//    }
+// 5. Emit local event: DeviceEventEmitter.emit('LANGUAGE_CHANGED', { locale })
+//    → Components that need to respond (e.g., re-fetch translated content) listen here
+
+// Note on RTL restart:
+// Only Arabic requires restart for full RTL layout flip
+// All other language switches are instant (text-only change)
+5C. useTranslation Hook Usage Pattern
+// Pattern for ALL screens and components in React Native:
+
+import { useTranslation } from 'react-i18next';
+
+// Single namespace:
+const { t } = useTranslation('rides');
+<Text>{t('rides.driverFound')}</Text>
+
+// Multiple namespaces:
+const { t } = useTranslation(['rides', 'common']);
+<Text>{t('rides:driverFound')}</Text>
+<Button title={t('common:actions.confirm')} />
+
+// With interpolation:
+<Text>{t('rides.estimatedFare', { amount: formatCurrency(2500) })}</Text>
+
+// With plurals:
+<Text>{t('common.driversNearby', { count: 5 })}</Text>
+// en: "5 drivers nearby"
+// fr: "5 chauffeurs à proximité"
+________________________________________
+PART 6 — NOTIFICATION SYSTEM (TRANSLATED)
+6A. Push Notifications
+// File: /services/notifications/push.ts
+
+// ALL push notifications must be sent in the USER'S language
+
+// Implement: sendPushNotification(userId, templateKey, variables)
+
+// Steps:
+// 1. Fetch user locale: getUserLocale(userId) — from Redis cache
+// 2. Load notification template:
+//    const template = translate(locale, `notifications.${templateKey}`)
+// 3. Interpolate variables:
+//    title = interpolate(template.title, variables)
+//    body = interpolate(template.body, variables)
+// 4. Send via FCM:
+//    firebase.messaging().send({
+//      token: user.fcmToken,
+//      notification: { title, body },
+//      data: { locale, ...eventData }
+//    })
+
+// Example call:
+// sendPushNotification('user_123', 'rides.driverAssigned', {
+//   driverName: 'Jean-Pierre',
+//   eta: '4'
+// })
+// → French user receives: "Jean-Pierre arrive. ETA: 4 min"
+// → English user receives: "Jean-Pierre is heading to you. ETA: 4 min"
+
+// BULK NOTIFICATIONS (marketing, system alerts):
+// Group users by locale first using getBulkUserLocales(userIds)
+// Send one FCM batch per locale group
+// Never send 8 separate FCM calls — batch by locale
+6B. SMS Notifications
+// File: /services/notifications/sms.ts
+
+// SMS templates stored in /locales/{locale}/notifications.json
+// under a dedicated "sms" namespace (shorter than push — SMS has 160 char limit)
+
+// Example:
+// en sms.rides.driverAssigned: "Eatalyft: {{driverName}} arriving in {{eta}}min. Track: {{link}}"
+// fr sms.rides.driverAssigned: "Eatalyft: {{driverName}} arrive en {{eta}}min. Suivi: {{link}}"
+
+// Implement: sendSMS(userId, templateKey, variables)
+// Same pattern as push — fetch locale first, then translate
+
+// Character limit enforcement:
+// After translation, if SMS > 160 chars, use truncated template variant
+// Add "sms_short" namespace for truncated versions
+6C. Email Notifications
+// File: /services/notifications/email.ts
+
+// Email templates: /locales/{locale}/emails.json
+// Full HTML emails with translated subject + body
+// Use React Email or Handlebars for template rendering
+
+// Implement: sendEmail(userId, templateKey, variables)
+// 1. getUserLocale(userId)
+// 2. Load email template for locale
+// 3. Render HTML template with translated strings + variables
+// 4. Set email subject from template
+// 5. Set email direction: for 'ar', add dir="rtl" to <html> tag
+// 6. Send via SendGrid / Mailgun
+
+// RTL email support:
+// Arabic emails need: <html dir="rtl" lang="ar">
+// All text elements: style="text-align: right; direction: rtl"
+// Use table-based layout (not flexbox) for maximum email client support
+________________________________________
+PART 7 — DRIVER & MERCHANT APPS
+7A. Driver App Language
+// The driver app follows the SAME pattern as the consumer app
+// but uses driver-specific namespaces:
+
+// /locales/{locale}/driver.json
+{
+  "driver": {
+    "goOnline": "Go Online",
+    "goOffline": "Go Offline",
+    "newRequest": "New {{serviceType}} request",
+    "accept": "Accept",
+    "decline": "Decline",
+    "navigate": "Navigate",
+    "arrivedAtPickup": "I've arrived at pickup",
+    "startTrip": "Start Trip",
+    "completeTrip": "Complete Trip",
+    "earningsToday": "Today's earnings: {{amount}}",
+    "tripsToday": "{{count}} trips today",
+    "rating": "Your rating: {{rating}}",
+    "serviceTypes": {
+      "rides": "Ride Request",
+      "delivery": "Delivery Request",
+      "food": "Food Delivery",
+      "grocery": "Grocery Delivery"
+    }
+  }
+}
+
+// Driver language preference:
+// Stored separately in drivers table: drivers.locale
+// Defaults to locale of the city they operate in
+// (Cameroon drivers default to 'fr', Nigeria drivers default to 'en')
+// Driver can override from their Profile screen — same mechanism
+7B. Merchant / Restaurant Portal
+// /locales/{locale}/merchant.json
+{
+  "merchant": {
+    "dashboard": "Dashboard",
+    "orders": "Orders",
+    "menu": "Menu Management",
+    "earnings": "Earnings",
+    "newOrder": "New Order — {{itemCount}} items",
+    "acceptOrder": "Accept Order",
+    "rejectOrder": "Reject Order",
+    "markReady": "Mark as Ready",
+    "estimatedPrepTime": "Estimated prep time: {{minutes}} min",
+    "outOfStock": "Mark as out of stock",
+    "pauseOrders": "Pause accepting orders",
+    "salesReport": "Sales Report",
+    "totalSalesToday": "Today's Sales: {{amount}}"
+  }
+}
+
+// Merchant locale: stored in merchants table: merchants.locale
+// Defaults to city/market locale
+// Admin can set per-merchant during onboarding
+________________________________________
+PART 8 — ADMIN DASHBOARD
+// Admin dashboard is internal — defaults to English only
+// But must display USER-generated content in original language
+// Plus show locale metadata for each user/order
+
+// Admin i18n requirements:
+// 1. Admin UI itself: English only (no multi-language for internal tools)
+// 2. Display user locale: show flag + locale code in user tables
+// 3. Order details: show in original language user submitted
+// 4. Notification preview: admin can preview notifications in any locale
+// 5. Translation management panel (optional, Year 2):
+//    CRUD interface for translation strings without developer involvement
+
+// /components/admin/LocaleIndicator.tsx
+// Small flag badge showing user's locale on any admin table row
+// Click to see full locale details
+________________________________________
+PART 9 — AI DISPATCH ENGINE (Python)
+# File: /ai-engine/lib/i18n.py
+# The AI engine sends translated status messages via internal APIs
+
+import json
+import os
+from functools import lru_cache
+from typing import Optional
+
+SUPPORTED_LOCALES = ['en', 'fr']
+DEFAULT_LOCALE = 'en'
+
+@lru_cache(maxsize=64)  # Cache loaded translation files in memory
+def load_translations(locale: str, namespace: str) -> dict:
+    """Load translation JSON for locale + namespace."""
+    path = f"locales/{locale}/{namespace}.json"
+    fallback_path = f"locales/en/{namespace}.json"
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        with open(fallback_path) as f:
+            return json.load(f)
+
+def t(locale: str, key: str, **kwargs) -> str:
+    """
+    Translate a key for the AI engine's outbound messages.
+    key format: "namespace.path.to.string"
+    kwargs: interpolation variables
+    
+    Example:
+    t('fr', 'notifications.rides.driverAssigned.body', 
+      driverName='Kouamé', eta='5')
+    → "Kouamé arrive. ETA: 5 min"
+    """
+    parts = key.split('.')
+    namespace = parts[0]
+    path = parts[1:]
+    
+    translations = load_translations(locale, namespace)
+    
+    # Navigate nested keys
+    value = translations
+    for part in path:
+        if isinstance(value, dict):
+            value = value.get(part, key)  # Fallback to key on miss
+        else:
+            return key
+    
+    # Interpolate {{variable}} patterns
+    if isinstance(value, str) and kwargs:
+        for var, val in kwargs.items():
+            value = value.replace(f'{{{{{var}}}}}', str(val))
+    
+    return value if isinstance(value, str) else key
+
+# Usage in dispatch engine:
+# user_locale = await get_user_locale_from_redis(user_id)
+# message = t(user_locale, 'notifications.rides.driverAssigned.body',
+#              driverName=driver['name'], eta=estimated_eta)
+# await send_push_notification(user_id, message)
+________________________________________
+PART 10 — PROFILE PAGE IMPLEMENTATION
+// /app/(app)/profile/language/page.tsx (Next.js)
+// /src/screens/Profile/LanguageScreen.tsx (React Native)
+
+// This is the single entry point for language changes
+// Must be the most polished, intuitive screen in the settings flow
+
+// UI Layout:
+// ─────────────────────────────────────
+// < Language Settings
+// ─────────────────────────────────────
+// Choose your language
+// The entire app will update immediately
+// ─────────────────────────────────────
+// [🇬🇧] English          English    ✓  ← currently selected
+// [🇫🇷] Français         French
+// ─────────────────────────────────────
+
+// Behaviour on selection:
+// 1. Show loading indicator on selected option
+// 2. Call changeLanguage(locale)
+// 3. All text on screen changes to new language WHILE still on screen
+// 4. Show success toast: "Language updated to Français" (in French)
+// 6. Navigate back — all previous screens now in new language
+
+// Analytics event:
+// track('language_changed', { from: previousLocale, to: newLocale, userId })
+________________________________________
+PART 11 — WEBSOCKET REAL-TIME LANGUAGE SYNC
+// File: /lib/websocket/languageSync.ts
+
+// When a user changes language, ALL their active sessions
+// (phone + tablet + web) must update simultaneously
+
+// Server-side (Node.js WebSocket server):
+// 1. Subscribe to Redis channel: eatalyft:prod:events:language
+// 2. On message received: { userId, locale }
+// 3. Find all active WebSocket connections for that userId
+//    (store connection → userId map in memory or Redis)
+// 4. Send to all connections:
+//    { type: 'LANGUAGE_CHANGED', payload: { locale } }
+
+// Client-side (Next.js):
+// In LanguageProvider:
+// socket.on('LANGUAGE_CHANGED', ({ locale }) => {
+//   i18n.changeLanguage(locale);
+//   document.documentElement.lang = locale;
+//   document.documentElement.dir = RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr';
+// });
+
+// Client-side (React Native):
+// In app root:
+// socket.on('LANGUAGE_CHANGED', ({ locale }) => {
+//   i18n.changeLanguage(locale);
+//   AsyncStorage.setItem('eatalyft_locale', locale);
+// });
+
+// This ensures: change on phone → web dashboard updates too (and vice versa)
+________________________________________
+PART 12 — SETUP GUIDE (POST-BUILD)
+Implement i18n after all features work correctly in English. Never build with i18n from scratch — it adds complexity before the core logic is stable.
+________________________________________
+Step 1 — Install Dependencies
+# Next.js web app
+npm install next-intl
+
+# React Native app
+npm install i18next react-i18next
+npm install @react-native-async-storage/async-storage
+npm install react-native-restart          # For RTL Arabic restart
+npm install tailwindcss-rtl              # RTL Tailwind utilities
+
+# Shared backend
+npm install accept-language-parser       # Parse Accept-Language headers
+
+# Testing
+npm install --save-dev jest-i18next      # i18n testing utilities
+________________________________________
+Step 2 — Create English Translations First
+# Create the full English translation set before any other language
+# Use this script to extract all hardcoded strings from your codebase:
+
+node scripts/i18n-extract.js
+
+# The script scans all .tsx/.ts files for:
+# - Hardcoded string literals in JSX
+# - Alert/Toast messages
+# - Placeholder text
+# Outputs a report of strings that need to be moved to translation files
+________________________________________
+Step 3 — Database Migration
+# Run the locale column migration
+npx prisma migrate dev --name add_user_locale
+
+# Backfill existing users to 'en'
+psql $DATABASE_URL -c "UPDATE users SET locale = 'en' WHERE locale IS NULL;"
+
+# Verify
+psql $DATABASE_URL -c "SELECT locale, COUNT(*) FROM users GROUP BY locale;"
+________________________________________
+Step 4 — Enable Language Per Layer (Staged Rollout)
+// /config/i18n-flags.ts — enable one layer at a time
+export const I18N_FLAGS = {
+  webApp:          true,    // Enable first — lowest risk
+  mobileApp:       false,   // Enable after web is verified
+  pushNotifications: false, // Enable after mobile is verified
+  smsNotifications:  false, // Enable after push is verified
+  emailNotifications:false, // Enable after SMS is verified
+  driverApp:       false,   // Enable after consumer apps verified
+  merchantPortal:  false,   // Enable last
+  aiEngine:        false,   // Enable with driver app
+};
+________________________________________
+Step 5 — Validate Each Language
+# Run the i18n validation suite — checks for:
+# - Missing translation keys (en has key, fr doesn't)
+# - Extra keys (fr has key, en doesn't — orphaned translations)
+# - Untranslated strings (value === key)
+# - Broken interpolation ({{variable}} missing in translation)
+# - RTL direction issues in Arabic
+# - Character limit violations in SMS templates
+
+npm run i18n:validate
+
+# Expected output:
+# ✅ en: 847 keys — complete
+# ✅ fr: 847 keys — complete
+________________________________________
+Step 6 — Test Language Switch Flow
+# Run the end-to-end language switch test:
+npm run test:i18n:switch
+
+# Test scenarios:
+# 1. User changes en → fr on web: all text updates without reload 
+# 3. User changes en → fr on mobile: all text updates without restart ✅
+# 5. User changes on mobile: web session updates via WebSocket ✅
+# 6. Notification sent after language change: arrives in new language ✅
+# 7. Redis cache returns correct locale after DB update ✅
+# 8. Logged-out user: Accept-Language header used correctly ✅
+________________________________________
+Step 7 — Add New Language (Future Process)
+# Adding a new language requires ZERO code changes:
+
+# 1. Create translation directory
+mkdir locales/am  # Amharic (Ethiopia)
+
+# 2. Copy English as template
+cp -r locales/en/* locales/am/
+
+# 3. Translate all JSON files (human translator or DeepL + review)
+
+# 4. Add to SUPPORTED_LOCALES constant:
+#    'am': { name: 'Amharic', nativeName: 'አማርኛ', dir: 'ltr', flag: '🇪🇹' }
+
+# 5. Run validation:
+npm run i18n:validate -- --locale=am
+
+# 6. Deploy — no other changes needed
+# The system auto-discovers locales from SUPPORTED_LOCALES
+________________________________________
+QUICK REFERENCE — WHERE EACH LAYER STORES LOCALE
+Layer	Storage	TTL / Persistence
+PostgreSQL users.locale	Source of truth	Permanent
+Redis user:{id}:locale	Read cache	24hr sliding
+AsyncStorage eatalyft_locale	Mobile offline	Until cleared
+localStorage eatalyft_locale	Web offline backup	Until cleared
+Accept-Language header	Unauthenticated fallback	Per-request
+i18next instance	In-memory (mobile)	App session
+next-intl context	In-memory (web)	Page session
+________________________________________
+QUICK REFERENCE — LANGUAGE CHANGE FLOW
+User taps "Français" on Profile screen
+         │
+         ▼
+i18n.changeLanguage('fr')          ← Instant UI update (all hooks re-render)
+AsyncStorage.set('locale', 'fr')   ← Mobile persistence
+         │
+         ▼
+PUT /api/users/language { locale: 'fr' }
+         │
+         ├─→ UPDATE users SET locale='fr'    ← PostgreSQL (source of truth)
+         ├─→ SET user:{id}:locale "fr"       ← Redis cache update
+         └─→ PUBLISH events:language         ← Redis pub/sub
+                   │
+                   ▼
+         WebSocket server receives event
+                   │
+                   ├─→ Web session: i18n.changeLanguage('fr') + dir update
+                   └─→ Other mobile sessions: i18n.changeLanguage('fr')
+         │
+         ▼
+All future notifications, emails, SMS → sent in French
+All future API error messages → returned in French
+All future AI dispatch messages → generated in French
+________________________________________
+Drop this prompt into a new conversation with your engineering team or AI coding assistant. It covers every layer of the Eatalyft stack — web, mobile, backend, notifications, driver app, merchant portal, and AI engine — with a safe, staged rollout sequence that keeps English working perfectly at every step.
+
