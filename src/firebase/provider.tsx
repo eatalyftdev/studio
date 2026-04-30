@@ -3,10 +3,11 @@
 import React, { DependencyList, createContext, useContext, ReactNode, useMemo, useState, useEffect } from 'react';
 import { FirebaseApp } from 'firebase/app';
 import { Firestore } from 'firebase/firestore';
-import { Auth, User, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
+import { Auth, User, onIdTokenChanged, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
 import { Analytics } from 'firebase/analytics';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
 import { initializeAnalytics } from '@/firebase';
+import { setSessionFromIdToken, clearSessionCookie } from '@/lib/session-client';
 
 interface FirebaseProviderProps {
   children: ReactNode;
@@ -97,13 +98,30 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
 
     setUserAuthState({ user: null, isUserLoading: true, userError: null }); // Reset on auth instance change
 
-    const unsubscribe = onAuthStateChanged(
+    // onIdTokenChanged fires on:
+    //   - initial auth restore           → sync session cookie
+    //   - sign-in / sign-up              → mint session cookie
+    //   - hourly token refresh           → refresh session cookie
+    //   - sign-out                       → clear session cookie
+    // This single subscription replaces wiring 14 individual login pages.
+    const unsubscribe = onIdTokenChanged(
       auth,
-      (firebaseUser) => { // Auth state determined
+      async (firebaseUser) => {
         setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
+        if (firebaseUser) {
+          try {
+            const idToken = await firebaseUser.getIdToken();
+            await setSessionFromIdToken(idToken);
+          } catch (e) {
+            console.warn('[FirebaseProvider] Failed to sync session cookie:', e);
+          }
+        } else {
+          // No user — make sure any stale cookie is cleared.
+          await clearSessionCookie();
+        }
       },
       (error) => { // Auth listener error
-        console.error("FirebaseProvider: onAuthStateChanged error:", error);
+        console.error("FirebaseProvider: onIdTokenChanged error:", error);
         setUserAuthState({ user: null, isUserLoading: false, userError: error });
       }
     );

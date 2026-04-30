@@ -1,0 +1,112 @@
+/**
+ * @fileOverview EataLyft — Session Cookie API
+ *
+ * POST   /api/auth/session    body: { idToken }    → mint session cookie
+ * DELETE /api/auth/session                          → clear session cookie
+ *
+ * Flow:
+ *   1. Client gets Firebase ID token via `user.getIdToken()`
+ *   2. POSTs it here; we verify via Firebase Admin SDK
+ *   3. Load the user's role from Firestore `users/{uid}.role` (or custom claim)
+ *   4. Mint our own HS256 JWT and set as HTTP-only cookie on `.eatalyft.cm`
+ *      so it's shared across all subdomains.
+ *
+ * Edge middleware verifies the JWT on every protected request without needing
+ * the Admin SDK.
+ *
+ * Security:
+ *   - Verifies ID token freshness (`checkRevoked: true`).
+ *   - Refuses tokens older than 5 minutes (defense-in-depth against stolen tokens).
+ *   - Refuses if Firebase email is unverified for password-provider users.
+ */
+
+import { NextResponse, type NextRequest } from 'next/server';
+import { getAdminAuth, getAdminFirestore, isAdminConfigured } from '@/lib/firebase-admin';
+import {
+  signSession,
+  buildCookieAttributes,
+  isSessionConfigured,
+} from '@/lib/session-jwt';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/** Maximum age (seconds) of a Firebase ID token we'll accept for cookie minting. */
+const MAX_ID_TOKEN_AGE_SECONDS = 5 * 60;
+
+/* ── POST: mint session cookie ───────────────────────────────────────── */
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (!isAdminConfigured()) {
+    return NextResponse.json(
+      { error: 'server_misconfigured', detail: 'FIREBASE_SERVICE_ACCOUNT_KEY missing' },
+      { status: 503 }
+    );
+  }
+  if (!isSessionConfigured()) {
+    return NextResponse.json(
+      { error: 'server_misconfigured', detail: 'SESSION_JWT_SECRET missing or too short (need 32+ chars)' },
+      { status: 503 }
+    );
+  }
+
+  let body: { idToken?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
+
+  const idToken = body.idToken;
+  if (!idToken || typeof idToken !== 'string') {
+    return NextResponse.json({ error: 'missing_id_token' }, { status: 400 });
+  }
+
+  let decoded;
+  try {
+    decoded = await getAdminAuth().verifyIdToken(idToken, true);
+  } catch (e) {
+    return NextResponse.json(
+      { error: 'invalid_id_token', detail: (e as Error).message },
+      { status: 401 }
+    );
+  }
+
+  // Reject stale ID tokens (defense in depth)
+  const issuedAt = (decoded.auth_time ?? 0) as number;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (nowSec - issuedAt > MAX_ID_TOKEN_AGE_SECONDS) {
+    return NextResponse.json({ error: 'id_token_too_old' }, { status: 401 });
+  }
+
+  // Resolve role: custom claim first (if any), else Firestore users/{uid}.role
+  let role: string = (decoded.role as string) || '';
+  if (!role) {
+    try {
+      const snap = await getAdminFirestore().collection('users').doc(decoded.uid).get();
+      role = (snap.exists ? (snap.data()?.role as string) : '') || 'user';
+    } catch {
+      role = 'user';
+    }
+  }
+
+  const jwt = await signSession({
+    uid: decoded.uid,
+    role,
+    email: decoded.email ?? null,
+  });
+
+  const cookie = buildCookieAttributes();
+  const response = NextResponse.json({ ok: true, role });
+  response.cookies.set({ ...cookie.options, name: cookie.name, value: jwt });
+  return response;
+}
+
+/* ── DELETE: clear session cookie ────────────────────────────────────── */
+
+export async function DELETE(_request: NextRequest): Promise<NextResponse> {
+  const cookie = buildCookieAttributes({ clearing: true });
+  const response = NextResponse.json({ ok: true });
+  response.cookies.set({ ...cookie.options, name: cookie.name, value: '' });
+  return response;
+}

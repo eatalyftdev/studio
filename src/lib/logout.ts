@@ -14,6 +14,7 @@
 
 import { Auth, signOut } from 'firebase/auth';
 import { destroySocket } from '@/lib/socket';
+import { clearSessionCookie } from '@/lib/session-client';
 
 /** BroadcastChannel name used for cross-tab session sync. */
 export const SESSION_CHANNEL = 'eatalyft-session';
