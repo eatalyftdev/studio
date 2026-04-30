@@ -188,16 +188,40 @@ Apex (`eatalyft.cm`) serves users, drivers, agents, and all auth pages (`/login`
   7. Added `*.eatalyft.cm` to CSP `connect-src` for cross-subdomain XHR.
 - **No role enforcement yet** — anyone authenticated (or not) can hit any panel.
 
-### Phase 2 — TODO (auth refactor)
-- New `/api/auth/session` POST/DELETE endpoint (Node runtime) that mints HTTP-only cookie on `Domain=.eatalyft.cm` after Firebase login. Cookie holds a custom JWT signed with server secret containing `{uid, role, exp}`.
-- Edge-compatible `verifySession()` helper using `jose` HS256.
-- Wire all 8 login pages to call `/api/auth/session` after Firebase sign-in: `/login`, `/admin/login`, `/agent/login`, `/driver/login`, `/vendor/login`, `/login/dispatch`, `/login/handyman`, `/login/hotel`, `/login/nanny`.
-- Same call from logout to clear the cookie.
+### Phase 2 — DONE (session cookies)
+- Installed `jose` (edge-compatible JWT lib).
+- `src/lib/firebase-admin.ts` — centralized `getAdminApp()`, `getAdminAuth()`, `getAdminFirestore()` (replaces duplicated `if (!getApps().length)` pattern).
+- `src/lib/session-jwt.ts` — `signSession()`, `verifySession()`, `SESSION_COOKIE = '__eatalyft_session'`, `SESSION_MAX_AGE_SECONDS = 5 days`, `buildCookieAttributes()`. Uses HS256 via `jose`. Cookie domain `.eatalyft.cm` in production, host-only in dev.
+- `src/lib/session-client.ts` — `setSessionFromIdToken(idToken)`, `clearSessionCookie()` (browser fetch helpers).
+- `src/app/api/auth/session/route.ts` — `POST` verifies Firebase ID token via Admin SDK, loads role from Firestore `users/{uid}.role` (or custom claim), mints HS256 JWT, sets HTTP-only cookie. `DELETE` clears it. Returns 503 with helpful error when secrets missing (graceful degradation).
+- `src/firebase/provider.tsx` — switched from `onAuthStateChanged` → `onIdTokenChanged`. Auto-syncs session cookie on login, signup, hourly token refresh, and logout. **Zero changes needed to any of the 14 login pages** — they all benefit automatically.
+- `src/lib/logout.ts` — also calls `clearSessionCookie()` explicitly to avoid race with redirect.
 
-### Phase 3 — TODO (enforcement)
-- Turn on RBAC redirects in middleware: unauth → apex `/login`, wrong role → apex `/unauthorized`.
-- Optional: refactor internal `<Link>` hrefs from `/admin/dashboard` → `/dashboard` for clean URLs (purely cosmetic; both forms work today).
+### Phase 3 — DONE (enforcement + unauthorized page)
+- `SUBDOMAIN_MAP` switched from single `role: string` to `roles: string[]` to handle role aliases:
+  - `admin`: `['admin', 'superAdmin', 'super_admin']`
+  - `agency`: `['agency', 'agency_manager', 'sub_agent']`
+  - `dispatch`: `['dispatch', 'dispatcher']`
+  - `vendor`: `['vendor']`, `ledger`: `['accountant']`, `creators`: `['creator']`
+- `isRoleAllowed(subdomain, role)` helper added.
+- Middleware enforces RBAC on every subdomain page request:
+  1. No session cookie → 307 redirect to apex `/login?next=<original-url>`
+  2. Cookie present but role not in `SUBDOMAIN_MAP[sub].roles` → 307 redirect to apex `/unauthorized`
+  3. Skips `/api/*` and `/_next/*` (those routes have their own auth guards)
+- **Graceful degradation**: when `SESSION_JWT_SECRET` is unset, RBAC is bypassed entirely (warn-and-allow). Lets the app keep working through the secret rollout. Activates the moment the secret is added.
+- `src/app/unauthorized/page.tsx` — new page with friendly "Access denied" UX, links back home or to re-login.
+
+### Required secrets (Phase 2 + Phase 3 activation)
+Both must be set for session cookies + RBAC to actually enforce:
+- `SESSION_JWT_SECRET` — random 32+ char string (use `openssl rand -base64 48`)
+- `FIREBASE_SERVICE_ACCOUNT_KEY` — full JSON of Firebase Admin service account key
+
+Until both are set, login flows still work normally (Firebase client auth) but no session cookie is minted; subdomain pages remain accessible without role checks.
 
 ### Dev workflow
-- On localhost there is no subdomain; use `?_subdomain=admin` to simulate.
-- Legacy apex paths (`/admin/dashboard`, `/vendor/dashboard`) keep working in dev — redirects only fire when `NODE_ENV=production`.
+- On localhost there is no real subdomain; use `?_subdomain=admin` (or `vendor`, `agency`, `dispatch`, `ledger`, `creators`) to simulate.
+- Legacy apex paths (`/admin/dashboard`, `/vendor/dashboard`) keep working in dev — 301 redirects to subdomains only fire when `NODE_ENV=production`.
+- RBAC redirects in dev go to relative `/login` and `/unauthorized` (not absolute apex URLs).
+
+### Optional Phase 4 (future, cosmetic)
+- Refactor internal `<Link href="/admin/dashboard">` → `<Link href="/dashboard">` for clean URLs across all 6 panels. Both forms work today thanks to the pass-through rule.
