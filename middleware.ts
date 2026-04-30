@@ -122,7 +122,7 @@ function applyNoStore(response: NextResponse): void {
 
 /* ── Middleware ────────────────────────────────────────────────────────── */
 
-export function middleware(request: NextRequest): NextResponse {
+export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const origin = request.headers.get('origin');
   const host = request.headers.get('host');
