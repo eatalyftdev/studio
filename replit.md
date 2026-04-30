@@ -158,3 +158,46 @@ Single-pane-of-glass admin console at **`/admin/management/jarvis`** (nav entry 
 
 ### Builder prompt for the Jarvis Python service
 - `JARVIS_BUILDER_PROMPT.md` at the project root contains a copy-paste prompt for the Jarvis Python service builder. It instructs the Python side to install `firebase-admin`, mount its own service-account JSON via `JARVIS_FIREBASE_CREDENTIALS`, and mirror events into the same `jarvis_logs` collection (tagged `source: "jarvis"`). The schema in that doc is byte-compatible with `src/lib/jarvis-logger.ts`.
+## Subdomain Routing (Phase 1 of 3)
+
+Multi-panel architecture using role-based subdomains of `eatalyft.cm`.
+
+### Subdomain map (`src/lib/subdomains.ts`)
+| Subdomain | Internal path | Required role |
+|---|---|---|
+| `agency.eatalyft.cm` | `/agency` | `agency` |
+| `vendor.eatalyft.cm` | `/vendor` | `vendor` |
+| `admin.eatalyft.cm` | `/admin` | `admin` |
+| `creators.eatalyft.cm` | `/creators` | `creator` (route TBD) |
+| `ledger.eatalyft.cm` | `/ledger` | `accountant` |
+| `dispatch.eatalyft.cm` | `/dispatch` | `dispatcher` |
+
+Apex (`eatalyft.cm`) serves users, drivers, agents, and all auth pages (`/login`, `/signup/*`, `/forgot-password`, `/verify-email`).
+
+### Phase 1 — DONE (this commit)
+- Deleted dead duplicate `src/middleware.ts` (Next.js was only using root `middleware.ts`).
+- Deleted `src/app/accountants/page.tsx` (was a 1-line redirect to `/ledger/account/login`).
+- Created `src/lib/subdomains.ts` with `getSubdomain(host)`, `rewriteForSubdomain()`, `legacyApexRedirect()`, `isProtectedPath()`, `SUBDOMAIN_MAP`.
+- Rewrote root `middleware.ts` to:
+  1. Detect subdomain from `Host` header (production) or `?_subdomain=admin` query param (dev).
+  2. Rewrite `subdomain.eatalyft.cm/<path>` → `/<panel>/<path>` internally; pre-prefixed paths pass through unchanged so legacy absolute `<Link>` hrefs keep working.
+  3. 301-redirect legacy apex paths (`eatalyft.cm/admin/*` → `admin.eatalyft.cm/*`) — production only.
+  4. Auth pages on subdomains 307-redirect to apex (production only).
+  5. Merged in cache-control no-store logic (was in dead `src/middleware.ts`).
+  6. Added all subdomain origins to CORS allow-list.
+  7. Added `*.eatalyft.cm` to CSP `connect-src` for cross-subdomain XHR.
+- **No role enforcement yet** — anyone authenticated (or not) can hit any panel.
+
+### Phase 2 — TODO (auth refactor)
+- New `/api/auth/session` POST/DELETE endpoint (Node runtime) that mints HTTP-only cookie on `Domain=.eatalyft.cm` after Firebase login. Cookie holds a custom JWT signed with server secret containing `{uid, role, exp}`.
+- Edge-compatible `verifySession()` helper using `jose` HS256.
+- Wire all 8 login pages to call `/api/auth/session` after Firebase sign-in: `/login`, `/admin/login`, `/agent/login`, `/driver/login`, `/vendor/login`, `/login/dispatch`, `/login/handyman`, `/login/hotel`, `/login/nanny`.
+- Same call from logout to clear the cookie.
+
+### Phase 3 — TODO (enforcement)
+- Turn on RBAC redirects in middleware: unauth → apex `/login`, wrong role → apex `/unauthorized`.
+- Optional: refactor internal `<Link>` hrefs from `/admin/dashboard` → `/dashboard` for clean URLs (purely cosmetic; both forms work today).
+
+### Dev workflow
+- On localhost there is no subdomain; use `?_subdomain=admin` to simulate.
+- Legacy apex paths (`/admin/dashboard`, `/vendor/dashboard`) keep working in dev — redirects only fire when `NODE_ENV=production`.
