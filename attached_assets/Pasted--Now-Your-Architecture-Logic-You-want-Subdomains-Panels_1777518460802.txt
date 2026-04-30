@@ -1,0 +1,112 @@
+
+
+Now Your Architecture Logic
+
+You want:
+
+Subdomains (Panels)
+
+* agency.eatalyft.cm → sub agents
+* vendor.eatalyft.cm → vendors
+* admin.eatalyft.cm → admin
+* creators.eatalyft.cm → creators
+* ledger.eatalyft.cm → accounting
+* dispatch.eatalyft.cm → dispatch
+
+Main Domain:
+
+* eatalyft.cm → users, drivers, agents
+
+✔ Perfect architecture
+
+⸻
+
+🤖 4. AI BUILDER PROMPT (Production Ready)
+
+Use this EXACT prompt 👇
+
+⸻
+
+🔧 Prompt: Next.js Middleware + Role-Based Subdomain Routing
+
+You are a senior Next.js 15 engineer building a production-grade middleware system for a multi-service platform (EATALYFT).
+Context:
+- Single codebase deployed on Vercel
+- Multiple subdomains mapped to different dashboards
+- Firebase Authentication is used
+- Roles are stored in Firestore and also embedded in JWT/custom claims
+Subdomains and routing:
+- agency.eatalyft.cm → /agency (sub-agents dashboard)
+- vendor.eatalyft.cm → /vendor
+- admin.eatalyft.cm → /admin
+- creators.eatalyft.cm → /creators
+- ledger.eatalyft.cm → /ledger (accounting)
+- dispatch.eatalyft.cm → /dispatch
+Main domain:
+- eatalyft.cm → users, drivers, agents
+Requirements:
+1. Build a middleware.ts file that:
+   - Detects subdomain from request host
+   - Rewrites URL to corresponding internal route
+   - Keeps clean URLs (no /vendor in browser)
+2. Implement role-based access control:
+   - admin → only access admin subdomain
+   - vendor → only vendor
+   - agency → only agency
+   - accountant → ledger
+   - dispatcher → dispatch
+   - creators → creators
+3. If user is NOT authenticated:
+   - redirect to https://eatalyft.cm/login
+4. If authenticated BUT wrong role:
+   - redirect to https://eatalyft.cm/unauthorized
+5. Extract user session from:
+   - Firebase Auth cookie or JWT
+   - Validate token in middleware (edge-compatible)
+6. Support shared auth across subdomains:
+   - cookie domain: .eatalyft.cm
+7. Use a scalable mapping system:
+Example:
+const subdomainMap = {
+  agency: { path: '/agency', role: 'agency' },
+  vendor: { path: '/vendor', role: 'vendor' },
+  admin: { path: '/admin', role: 'admin' },
+  creators: { path: '/creators', role: 'creator' },
+  ledger: { path: '/ledger', role: 'accountant' },
+  dispatch: { path: '/dispatch', role: 'dispatcher' }
+}
+8. Ensure middleware:
+   - is optimized for edge runtime
+   - avoids blocking static assets
+   - handles localhost/dev environment
+9. Also generate:
+   - helper function: getSubdomain(host)
+   - helper: verifyUserRole(token, requiredRole)
+10. Include comments explaining each section clearly
+Goal:
+Enterprise-grade, scalable, secure routing system like Uber or Amazon dashboards.
+
+⸻
+
+🔐 5. Critical Auth Note
+
+Make sure:
+
+cookieDomain = ".eatalyft.cm"
+
+Otherwise:
+❌ login won’t persist across subdomains
+
+⸻
+
+⚡ 6. Final Checklist
+
+Before it works:
+
+* Fix DNS (CNAME → cname.vercel-dns.com)
+* Turn OFF Cloudflare proxy temporarily
+* Wait for Vercel verification
+* Add middleware
+* Deploy
+
+⸻
