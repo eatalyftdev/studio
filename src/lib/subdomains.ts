@@ -18,8 +18,8 @@ export const APEX_DOMAIN =
 export interface SubdomainConfig {
   /** Internal Next.js route segment (no trailing slash) */
   path: string;
-  /** Firestore role string required to access this panel */
-  role: string;
+  /** Firestore role strings allowed on this panel (any one grants access) */
+  roles: readonly string[];
   /** Human-readable label for logging/UX */
   label: string;
 }
@@ -27,18 +27,29 @@ export interface SubdomainConfig {
 /**
  * Subdomain → panel mapping.
  *
- * NOTE: `creators` does not yet have a corresponding /creators route.
- * Wired here so that when the route is built later, no middleware change is
- * needed.
+ * `roles` lists every Firestore `users/{uid}.role` value allowed on this panel.
+ * Multiple roles are listed where the same panel serves several role variants
+ * (e.g. agency_manager + sub_agent both use /agency).
+ *
+ * NOTE: `creators` has no /creators route yet. Wired here so that when the
+ * route is built later, no middleware change is needed.
  */
 export const SUBDOMAIN_MAP: Record<string, SubdomainConfig> = {
-  agency:   { path: '/agency',   role: 'agency',     label: 'Agency'      },
-  vendor:   { path: '/vendor',   role: 'vendor',     label: 'Vendor'      },
-  admin:    { path: '/admin',    role: 'admin',      label: 'Admin'       },
-  creators: { path: '/creators', role: 'creator',    label: 'Creators'    },
-  ledger:   { path: '/ledger',   role: 'accountant', label: 'Ledger'      },
-  dispatch: { path: '/dispatch', role: 'dispatcher', label: 'Dispatch'    },
+  agency:   { path: '/agency',   roles: ['agency', 'agency_manager', 'sub_agent'], label: 'Agency'   },
+  vendor:   { path: '/vendor',   roles: ['vendor'],                                label: 'Vendor'   },
+  admin:    { path: '/admin',    roles: ['admin', 'superAdmin', 'super_admin'],    label: 'Admin'    },
+  creators: { path: '/creators', roles: ['creator'],                               label: 'Creators' },
+  ledger:   { path: '/ledger',   roles: ['accountant'],                            label: 'Ledger'   },
+  dispatch: { path: '/dispatch', roles: ['dispatch', 'dispatcher'],                label: 'Dispatch' },
 };
+
+/** Returns true if the role grants access to the given subdomain panel. */
+export function isRoleAllowed(subdomain: string, role: string | null | undefined): boolean {
+  if (!role) return false;
+  const cfg = SUBDOMAIN_MAP[subdomain];
+  if (!cfg) return false;
+  return cfg.roles.includes(role);
+}
 
 /** Hosts that resolve to the public apex (users / drivers / agents). */
 const APEX_HOSTS = new Set<string>([

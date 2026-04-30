@@ -4,15 +4,19 @@
  * Responsibilities (in order):
  *   1. Subdomain detection + URL rewrite to internal panel routes
  *      (admin.eatalyft.cm/dashboard → /admin/dashboard)
- *   2. Legacy apex → subdomain 301 redirects
+ *   2. Role-based access control via signed session cookie (HS256 JWT)
+ *      verified at the edge with `jose`. Unauth → apex /login. Wrong role →
+ *      apex /unauthorized.
+ *   3. Legacy apex → subdomain 301 redirects
  *      (eatalyft.cm/admin/dashboard → admin.eatalyft.cm/dashboard)
- *   3. CORS preflight handling on /api/*
- *   4. Strict security headers on every response
- *   5. Cache-Control: no-store on authenticated pages (prevents bfcache leaks)
- *   6. HTTP → HTTPS upgrade in production
+ *   4. CORS preflight handling on /api/*
+ *   5. Strict security headers on every response
+ *   6. Cache-Control: no-store on authenticated pages (prevents bfcache leaks)
+ *   7. HTTP → HTTPS upgrade in production
  *
- * Phase 1 of subdomain rollout: routing + redirects only — NO role-based
- * access control yet. Phase 2 introduces session cookies + edge JWT verify.
+ * Graceful degradation: when SESSION_JWT_SECRET is not configured, role
+ * enforcement is skipped (warn-and-allow) so the app keeps working until the
+ * secret is added. Rewrites and redirects continue to function.
  *
  * Runs on Vercel's edge runtime — no Node.js APIs.
  */
@@ -26,9 +30,11 @@ import {
   legacyApexRedirect,
   isProtectedPath,
   buildSubdomainUrl,
+  isRoleAllowed,
   APEX_ONLY_PATHS,
   SUBDOMAIN_MAP,
 } from './src/lib/subdomains';
+import { verifySession, SESSION_COOKIE, isSessionConfigured } from './src/lib/session-jwt';
 
 /* ── CORS allow-list ───────────────────────────────────────────────────── */
 
@@ -153,7 +159,7 @@ export function middleware(request: NextRequest): NextResponse {
   const subdomain =
     realSubdomain ?? (process.env.NODE_ENV !== 'production' ? getDevSubdomain(host, simulated) : null);
 
-  /* ── 4. Subdomain → internal route rewrite ─────────────────────────── */
+  /* ── 4. Subdomain handling: auth-page bounce + RBAC + rewrite ──────── */
   if (subdomain) {
     // Auth pages live ONLY on apex — bounce subdomain visitors to apex login etc.
     const isApexOnlyPath = APEX_ONLY_PATHS.some(
@@ -164,6 +170,42 @@ export function middleware(request: NextRequest): NextResponse {
       return NextResponse.redirect(apexUrl, 307);
     }
 
+    // Skip auth checks for API routes and static assets — they pass through
+    // and are individually protected by their own auth middleware.
+    const skipAuth = pathname.startsWith('/api/') || pathname.startsWith('/_next/');
+
+    /* ── 4a. Role-based access control (graceful degradation) ──────── */
+    if (!skipAuth && isSessionConfigured()) {
+      const cookie = request.cookies.get(SESSION_COOKIE)?.value;
+      const claims = await verifySession(cookie);
+
+      if (!claims) {
+        // Not authenticated → bounce to apex /login with return-to URL
+        const loginUrl = new URL(`https://${APEX_DOMAIN}/login`);
+        loginUrl.searchParams.set('next', `https://${subdomain}.${APEX_DOMAIN}${pathname}${search}`);
+        // In dev, no real subdomain → use relative redirect
+        if (process.env.NODE_ENV !== 'production') {
+          const dev = request.nextUrl.clone();
+          dev.pathname = '/login';
+          dev.search = `?next=${encodeURIComponent(pathname + search)}`;
+          return NextResponse.redirect(dev, 307);
+        }
+        return NextResponse.redirect(loginUrl, 307);
+      }
+
+      if (!isRoleAllowed(subdomain, claims.role)) {
+        // Authenticated but wrong role → /unauthorized on apex
+        if (process.env.NODE_ENV !== 'production') {
+          const dev = request.nextUrl.clone();
+          dev.pathname = '/unauthorized';
+          dev.search = '';
+          return NextResponse.redirect(dev, 307);
+        }
+        return NextResponse.redirect(new URL(`https://${APEX_DOMAIN}/unauthorized`), 307);
+      }
+    }
+
+    /* ── 4b. Internal route rewrite ────────────────────────────────── */
     const rewritten = rewriteForSubdomain(subdomain, pathname);
     if (rewritten) {
       const url = request.nextUrl.clone();
