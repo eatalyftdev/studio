@@ -86,10 +86,18 @@ export async function performLogout(auth: Auth, loginPath?: string): Promise<voi
   // 2. Tell every other open tab to also log out
   broadcastLogout(destination);
 
-  // 3. Sign out from Firebase (async — token revoked server-side)
+  // 3. Clear the cross-subdomain session cookie (best-effort, runs in parallel)
+  //    onIdTokenChanged would also clear it, but doing it explicitly avoids
+  //    a race between the redirect and the listener firing.
+  const clearCookiePromise = clearSessionCookie().catch(() => false);
+
+  // 4. Sign out from Firebase (async — token revoked server-side)
   try {
     await signOut(auth);
   } catch {}
+
+  // Wait for cookie clear to complete (best-effort, max ~1s in practice)
+  await clearCookiePromise;
 
   // 4. Replace the current history entry so pressing Back leads nowhere authenticated,
   //    then navigate to the login page without adding a new history entry.
