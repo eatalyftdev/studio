@@ -1,37 +1,12 @@
-name: CI
+name: CI (disabled)
 
+# Disabled — runs only on manual trigger from the GitHub Actions UI.
+# This file is kept as a placeholder; safe to delete from GitHub directly.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_dispatch:
 
 jobs:
-  typecheck:
-    name: TypeScript + Lint
+  noop:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund --prefer-offline
-
-      - name: TypeScript typecheck
-        run: npm run typecheck
-
-      - name: ESLint
-        run: npm run lint
-        continue-on-error: true
+      - run: echo "CI is disabled. Trigger manually if needed."

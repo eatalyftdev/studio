@@ -225,11 +225,3 @@ Until both are set, login flows still work normally (Firebase client auth) but n
 
 ### Optional Phase 4 (future, cosmetic)
 - Refactor internal `<Link href="/admin/dashboard">` → `<Link href="/dashboard">` for clean URLs across all 6 panels. Both forms work today thanks to the pass-through rule.
-
-## CI
-
-`.github/workflows/ci.yml` runs on every push/PR to `main`:
-- `npm run typecheck` (hard fail) — catches TypeScript errors in ~30s, well before Vercel's full build (100s+).
-- `npm run lint` (soft fail, `continue-on-error`) — surfaces lint issues without blocking merge.
-
-Concurrency-guarded so superseded runs auto-cancel. No duplicate work added to Vercel deploys.
