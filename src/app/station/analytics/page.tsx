@@ -12,7 +12,8 @@ import {
     ArrowLeft, BarChart3, Ticket, Wallet, TrendingUp, Users, Search,
     LayoutDashboard, Activity, QrCode, BookOpen, Settings, LogOut,
     ChevronDown, ChevronUp, Hash, Phone, User as UserIcon, Copy, Check,
-    MapPin, Bus, CalendarClock, Receipt, ShieldCheck, Banknote
+    MapPin, Bus, CalendarClock, Receipt, ShieldCheck, Banknote,
+    Download, Mail, Loader2 as Spin
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -91,7 +92,8 @@ export default function StationAnalyticsPage() {
     const [isReady, setIsReady] = useState(false);
     const [search, setSearch] = useState('');
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
-    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [copiedId,   setCopiedId]   = useState<string | null>(null);
+    const [emailingId, setEmailingId] = useState<string | null>(null);
 
     useEffect(() => {
         if (!user || !firestore) return;
@@ -245,6 +247,64 @@ export default function StationAnalyticsPage() {
             toast({ title: 'UID copied', description: uid });
         } catch {
             toast({ title: 'Copy failed', variant: 'destructive' });
+        }
+    };
+
+    const downloadCSV = (g: typeof tripGroups[number]) => {
+        const agencyName  = profile?.stationName || 'Agency';
+        const subAgent    = profile?.name || 'Sub-Agent';
+        const depLabel    = g.departureAt?.toDate
+            ? format(g.departureAt.toDate(), 'MMM d yyyy HH:mm')
+            : 'Unknown';
+        const header = [
+            `Agency: ${agencyName}`,
+            `Sub-Agent: ${subAgent}`,
+            `Trip: ${g.from} → ${g.to}  |  ${depLabel}  |  Bus: ${g.busNumber || '—'}`,
+            `Trip Reference: ${g.tripId}`,
+            '',
+            'No,Passenger Name,Phone,Seat,Ticket Price (XAF),Destination,Payment Status',
+        ];
+        const rows = g.tickets.map((t, i) => [
+            String(i + 1),
+            `"${(t.customerName || 'Anonymous').replace(/"/g, '""')}"`,
+            t.phone || t.customerPhone || '',
+            t.seatNumber || '',
+            ticketAmount(t).toString(),
+            `"${g.to.replace(/"/g, '""')}"`,
+            t.paymentStatus || 'pending',
+        ].join(','));
+        const csv  = [...header, ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href     = url;
+        a.download = `manifest_${g.from.replace(/\s+/g, '_')}_${g.to.replace(/\s+/g, '_')}_${g.tripId.slice(0, 8)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const emailManifest = async (tripId: string) => {
+        if (emailingId) return;
+        setEmailingId(tripId);
+        try {
+            const res = await fetch('/api/bus/manifest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tripId }),
+            });
+            const data = await res.json();
+            if (res.ok) {
+                toast({
+                    title: 'Manifest emailed',
+                    description: `Sent to ${data.managerEmail} (${data.passengerCount} passengers)`,
+                });
+            } else {
+                toast({ variant: 'destructive', title: 'Email failed', description: data.error || data.message });
+            }
+        } catch {
+            toast({ variant: 'destructive', title: 'Network error' });
+        } finally {
+            setEmailingId(null);
         }
     };
 
@@ -449,6 +509,29 @@ export default function StationAnalyticsPage() {
 
                                             {isOpen && (
                                                 <div className="border-t border-border/50">
+                                                    {/* Action bar — Download CSV + Email Manifest */}
+                                                    <div className="flex items-center gap-2 px-5 pt-4 pb-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => downloadCSV(g)}
+                                                            className="flex items-center gap-2 h-9 px-4 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground text-[11px] font-black uppercase tracking-widest transition-colors"
+                                                        >
+                                                            <Download size={13} />
+                                                            Download CSV
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => emailManifest(g.tripId)}
+                                                            disabled={!!emailingId}
+                                                            className="flex items-center gap-2 h-9 px-4 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-[11px] font-black uppercase tracking-widest transition-colors disabled:opacity-50"
+                                                        >
+                                                            {emailingId === g.tripId
+                                                                ? <><Spin size={12} className="animate-spin" /> Sending…</>
+                                                                : <><Mail size={13} /> Email Manager</>
+                                                            }
+                                                        </button>
+                                                    </div>
+
                                                     {/* Trip-level summary */}
                                                     <div className="grid grid-cols-3 gap-3 p-5 bg-secondary/20">
                                                         <div>

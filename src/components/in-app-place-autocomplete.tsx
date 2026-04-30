@@ -8,29 +8,26 @@
  * native browser address bar) so we get the same chrome on every device
  * and no page zoom when the keyboard opens.
  *
- * Dropdown direction — "drop-up" vs "drop-down":
- *   • Pass `dropUp={true}` to force the list above the input always.
- *   • Leave `dropUp` unset (default) to let the component auto-detect:
- *     on focus AND on every `visualViewport` resize (keyboard open/close),
- *     it measures the space below the input. If less than DROP_UP_THRESHOLD
- *     pixels remain, it switches to drop-up so the keyboard never covers
- *     the suggestion list.
+ * ── Autocomplete fix ──────────────────────────────────────────────────────
+ * Pages that use `libraries: never[]` in useLoadScript (e.g. the parcel
+ * page) don't pre-load the Places library. We now call
+ * `google.maps.importLibrary('places')` which dynamically loads it on first
+ * use — no pre-load needed. The old polling path is kept as a fallback for
+ * environments that don't support importLibrary.
  *
- * Critical iOS detail: Mobile Safari auto-zooms any text input whose
- * computed font-size is < 16px. We force `font-size: 16px` on the input
- * via inline style so Tailwind text-sm utilities cannot accidentally
- * override it.
+ * ── Drop-up detection ─────────────────────────────────────────────────────
+ * Pass `dropUp={true}` to force the list above the input always.
+ * Without it, auto-detect fires on every focus + visualViewport resize:
+ * if fewer than DROP_UP_THRESHOLD px remain below the input (keyboard is
+ * likely open), the list pivots upward so the keyboard never covers it.
  *
- * Uses the modern Google Places API (AutocompleteSuggestion +
- * Place.fetchFields) — same library the rest of the app already loads.
- *
- * Optional "Use my current location" item appears at the top of the list
- * when `enableCurrentLocation` is true; it asks for geolocation permission
- * on tap, then reverse-geocodes into a formatted address.
+ * ── iOS zoom prevention ───────────────────────────────────────────────────
+ * `font-size: 16px` is forced inline — Mobile Safari zooms any input
+ * whose computed font-size is < 16px.
  */
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowUpLeft, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { ArrowUpRight, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface InAppPlaceLite {
@@ -49,55 +46,61 @@ interface Suggestion {
 }
 
 export interface InAppPlaceAutocompleteProps {
-  /** Controlled value. Omit to use uncontrolled mode with `defaultValue`. */
   value?: string;
-  /** Required when `value` is provided. */
   onInputChange?: (value: string) => void;
-  /** Initial value for uncontrolled mode. */
   defaultValue?: string;
   onPlaceSelect: (place: InAppPlaceLite | null) => void;
   placeholder?: string;
   countryRestriction?: string | string[];
   className?: string;
   inputClassName?: string;
-  /** Show a "Use my current location" suggestion at the top of the list. */
   enableCurrentLocation?: boolean;
-  /** Visual style. `soft` = no border, transparent (for use inside cards). */
   variant?: 'default' | 'soft';
-  /** Show the leading magnifier icon on `default` variant. */
   showIcon?: boolean;
   disabled?: boolean;
   id?: string;
   /**
-   * Force the dropdown to open above the input instead of below.
-   * When omitted, direction is auto-detected using visualViewport so the
-   * keyboard never covers the suggestion list.
+   * Force drop-up (list above the input). When omitted, auto-detected via
+   * visualViewport so the keyboard never covers the list.
    */
   dropUp?: boolean;
 }
 
 const DEBOUNCE_MS       = 250;
-/** If fewer than this many px remain below the input (in the visual viewport),
- *  the dropdown switches to drop-up automatically. */
 const DROP_UP_THRESHOLD = 280;
 
-/** Wait until the Google Maps Places library is loaded. */
-function whenPlacesReady(): Promise<typeof google.maps.places> {
-  return new Promise((resolve, reject) => {
-    const tick = () => {
-      const places = (window as any).google?.maps?.places;
-      if (places?.AutocompleteSuggestion) return resolve(places);
-      return null;
-    };
-    if (tick() !== null) return;
+/**
+ * Resolves `google.maps.places` using the modern async importLibrary path
+ * first (works even if 'places' was not specified in useLoadScript), then
+ * falls back to the polling approach for older Maps JS API deployments.
+ */
+async function whenPlacesReady(): Promise<any> {
+  // Fast path — already available
+  const existing = (window as any).google?.maps?.places;
+  if (existing?.AutocompleteSuggestion) return existing;
+
+  // Dynamic library import (official; works without `libraries:['places']`)
+  const g = (window as any).google?.maps;
+  if (g?.importLibrary) {
+    try {
+      const lib = await g.importLibrary('places');
+      if ((lib as any)?.AutocompleteSuggestion) return lib;
+    } catch {
+      // fall through to polling
+    }
+  }
+
+  // Polling fallback (~10 s max)
+  return new Promise<any>((resolve, reject) => {
     const interval = setInterval(() => {
-      if (tick() !== null) clearInterval(interval);
-    }, 200);
+      const p = (window as any).google?.maps?.places;
+      if (p?.AutocompleteSuggestion) { clearInterval(interval); resolve(p); }
+    }, 250);
     setTimeout(() => {
       clearInterval(interval);
       const p = (window as any).google?.maps?.places;
       if (p?.AutocompleteSuggestion) resolve(p);
-      else reject(new Error('Google Places library never loaded'));
+      else reject(new Error('[InAppPlaceAutocomplete] Google Places library never loaded'));
     }, 10_000);
   });
 }
@@ -123,6 +126,7 @@ export function InAppPlaceAutocomplete({
   const isControlled = value !== undefined;
   const [internalValue, setInternalValue] = useState<string>(defaultValue ?? '');
   const currentValue = isControlled ? (value as string) : internalValue;
+
   const emit = useCallback(
     (next: string) => {
       if (!isControlled) setInternalValue(next);
@@ -131,89 +135,74 @@ export function InAppPlaceAutocomplete({
     [isControlled, onInputChange],
   );
 
-  const [open,        setOpen]        = useState(false);
-  const [loading,     setLoading]     = useState(false);
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [geoBusy,     setGeoBusy]     = useState(false);
-  /** true = dropdown renders above the input */
-  const [autoDropUp,  setAutoDropUp]  = useState(false);
+  const [open,        setOpen]       = useState(false);
+  const [loading,     setLoading]    = useState(false);
+  const [suggestions, setSuggestions]= useState<Suggestion[]>([]);
+  const [activeIndex, setActiveIndex]= useState(0);
+  const [geoBusy,     setGeoBusy]    = useState(false);
+  const [autoDropUp,  setAutoDropUp] = useState(false);
 
-  const wrapperRef       = useRef<HTMLDivElement>(null);
-  const sessionTokenRef  = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
-  const debounceRef      = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const requestSeqRef    = useRef(0);
+  const wrapperRef      = useRef<HTMLDivElement>(null);
+  const sessionTokenRef = useRef<any>(null);
+  const debounceRef     = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestSeqRef   = useRef(0);
 
   const isDropUp = dropUpProp !== undefined ? dropUpProp : autoDropUp;
 
-  /** Measure space below the input and set autoDropUp accordingly. */
   const measureDirection = useCallback(() => {
-    if (dropUpProp !== undefined) return; // manual override — skip
+    if (dropUpProp !== undefined) return;
     if (!wrapperRef.current) return;
     const rect = wrapperRef.current.getBoundingClientRect();
     const vvh  = (typeof window !== 'undefined' && window.visualViewport?.height)
       ? window.visualViewport.height
       : (typeof window !== 'undefined' ? window.innerHeight : 800);
-    const spaceBelow = vvh - rect.bottom;
-    setAutoDropUp(spaceBelow < DROP_UP_THRESHOLD);
+    setAutoDropUp(vvh - rect.bottom < DROP_UP_THRESHOLD);
   }, [dropUpProp]);
 
   const includedRegionCodes = useMemo(() => {
     if (!countryRestriction) return undefined;
-    return (Array.isArray(countryRestriction) ? countryRestriction : [countryRestriction]).map((c) =>
-      c.toLowerCase(),
-    );
+    return (Array.isArray(countryRestriction) ? countryRestriction : [countryRestriction])
+      .map((c) => c.toLowerCase());
   }, [countryRestriction]);
 
-  // ── Close dropdown on outside click / tap ───────────────────────────────
+  // Close on outside pointer
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
-      if (!wrapperRef.current) return;
-      if (!wrapperRef.current.contains(e.target as Node)) setOpen(false);
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
   }, []);
 
-  // ── Re-measure when keyboard opens / closes (visualViewport resize) ─────
+  // Re-measure when keyboard opens / closes
   useEffect(() => {
     if (!open) return;
     const vv = typeof window !== 'undefined' ? window.visualViewport : null;
     if (!vv) return;
-    vv.addEventListener('resize', measureDirection);
-    vv.addEventListener('scroll', measureDirection);
+    vv.addEventListener('resize',  measureDirection);
+    vv.addEventListener('scroll',  measureDirection);
     return () => {
-      vv.removeEventListener('resize', measureDirection);
-      vv.removeEventListener('scroll', measureDirection);
+      vv.removeEventListener('resize',  measureDirection);
+      vv.removeEventListener('scroll',  measureDirection);
     };
   }, [open, measureDirection]);
 
   // ── Debounced predictions fetch ──────────────────────────────────────────
   const runFetch = useCallback(
-    async (query: string) => {
+    async (q: string) => {
       const seq = ++requestSeqRef.current;
-      if (!query || query.trim().length < 2) {
-        setSuggestions([]);
-        setLoading(false);
-        return;
-      }
+      if (!q || q.trim().length < 2) { setSuggestions([]); setLoading(false); return; }
       setLoading(true);
       try {
         const places = await whenPlacesReady();
         if (!sessionTokenRef.current) {
           sessionTokenRef.current = new places.AutocompleteSessionToken();
         }
-        const request: any = {
-          input: query,
-          sessionToken: sessionTokenRef.current,
-        };
-        if (includedRegionCodes) request.includedRegionCodes = includedRegionCodes;
-
-        const { suggestions: raw } = await (places as any).AutocompleteSuggestion.fetchAutocompleteSuggestions(
-          request,
-        );
+        const req: any = { input: q, sessionToken: sessionTokenRef.current };
+        if (includedRegionCodes) req.includedRegionCodes = includedRegionCodes;
+        const { suggestions: raw } = await (places as any).AutocompleteSuggestion
+          .fetchAutocompleteSuggestions(req);
         if (seq !== requestSeqRef.current) return;
-
         const mapped: Suggestion[] = (raw ?? [])
           .map((s: any) => {
             const pp = s?.placePrediction;
@@ -247,9 +236,13 @@ export function InAppPlaceAutocomplete({
   const handleFocus = () => {
     measureDirection();
     setOpen(true);
+    if (currentValue.trim().length >= 2) {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => runFetch(currentValue), DEBOUNCE_MS);
+    }
   };
 
-  // ── Resolve a placeId → full Place details and bubble up ────────────────
+  // ── Resolve placeId → full details ──────────────────────────────────────
   const handlePick = async (s: Suggestion) => {
     setOpen(false);
     emit(s.secondary ? `${s.primary}, ${s.secondary}` : s.primary);
@@ -263,12 +256,7 @@ export function InAppPlaceAutocomplete({
         formatted_address: place.formattedAddress ?? `${s.primary}${s.secondary ? ', ' + s.secondary : ''}`,
         name: place.displayName ?? s.primary,
         geometry: place.location
-          ? {
-              location: {
-                lat: () => place.location.lat(),
-                lng: () => place.location.lng(),
-              },
-            }
+          ? { location: { lat: () => place.location.lat(), lng: () => place.location.lng() } }
           : undefined,
         address_components: place.addressComponents as any,
       };
@@ -285,12 +273,10 @@ export function InAppPlaceAutocomplete({
     }
   };
 
-  // ── "Use my current location" handler ───────────────────────────────────
+  // ── Current location ─────────────────────────────────────────────────────
   const handleUseCurrentLocation = () => {
-    if (geoBusy) return;
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      onPlaceSelect(null);
-      return;
+    if (geoBusy || typeof navigator === 'undefined' || !navigator.geolocation) {
+      onPlaceSelect(null); return;
     }
     setGeoBusy(true);
     navigator.geolocation.getCurrentPosition(
@@ -308,9 +294,7 @@ export function InAppPlaceAutocomplete({
             );
             if (res?.formatted_address) formatted = res.formatted_address;
           }
-        } catch {
-          /* keep "Current Location" fallback */
-        }
+        } catch { /* keep fallback */ }
         emit(formatted);
         onPlaceSelect({
           formatted_address: formatted,
@@ -320,49 +304,33 @@ export function InAppPlaceAutocomplete({
         setGeoBusy(false);
         setOpen(false);
       },
-      () => {
-        setGeoBusy(false);
-        onPlaceSelect(null);
-      },
+      () => { setGeoBusy(false); onPlaceSelect(null); },
       { enableHighAccuracy: true, maximumAge: 30_000, timeout: 8_000 },
     );
   };
 
-  // ── Keyboard navigation ────────────────────────────────────────────────
+  // ── Keyboard navigation ─────────────────────────────────────────────────
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open) return;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, suggestions.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveIndex((i) => Math.max(0, i - 1));
-    } else if (e.key === 'Enter') {
-      if (suggestions[activeIndex]) {
-        e.preventDefault();
-        handlePick(suggestions[activeIndex]);
-      }
-    } else if (e.key === 'Escape') {
-      setOpen(false);
-    }
+    if (e.key === 'ArrowDown')       { e.preventDefault(); setActiveIndex(i => Math.min(i + 1, suggestions.length - 1)); }
+    else if (e.key === 'ArrowUp')    { e.preventDefault(); setActiveIndex(i => Math.max(0, i - 1)); }
+    else if (e.key === 'Enter')      { if (suggestions[activeIndex]) { e.preventDefault(); handlePick(suggestions[activeIndex]); } }
+    else if (e.key === 'Escape')     { setOpen(false); }
   };
 
   const showCurrentLocationItem =
     enableCurrentLocation && open && (currentValue.trim().length === 0 || suggestions.length === 0 || !loading);
-
-  const hasDropdownContent = suggestions.length > 0 || showCurrentLocationItem || loading;
+  const hasContent = suggestions.length > 0 || showCurrentLocationItem || loading;
 
   return (
     <div ref={wrapperRef} className={cn('relative w-full', className)}>
       {/* ── Input row ── */}
-      <div
-        className={cn(
-          'flex items-center gap-2 w-full transition-colors',
-          variant === 'default'
-            ? 'h-12 rounded-xl border border-input bg-background px-3 focus-within:border-primary'
-            : 'rounded-xl px-0',
-        )}
-      >
+      <div className={cn(
+        'flex items-center gap-2 w-full transition-colors',
+        variant === 'default'
+          ? 'h-12 rounded-xl border border-input bg-background px-3 focus-within:border-primary'
+          : 'rounded-xl px-0',
+      )}>
         {variant === 'default' && showIcon && (
           <Search size={16} className="text-muted-foreground shrink-0" aria-hidden />
         )}
@@ -381,10 +349,10 @@ export function InAppPlaceAutocomplete({
           onChange={(e) => handleChange(e.target.value)}
           onFocus={handleFocus}
           onKeyDown={onKeyDown}
-          /* CRITICAL: 16px prevents iOS Safari auto-zoom on focus. */
           style={{ fontSize: '16px' }}
           className={cn(
-            'flex-1 min-w-0 bg-transparent outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-zinc-900 dark:text-zinc-100 font-semibold',
+            'flex-1 min-w-0 bg-transparent outline-none font-semibold',
+            'placeholder:text-muted-foreground text-foreground',
             inputClassName,
           )}
         />
@@ -392,86 +360,79 @@ export function InAppPlaceAutocomplete({
           <button
             type="button"
             onPointerDown={(e) => e.preventDefault()}
-            onClick={() => {
-              emit('');
-              onPlaceSelect(null);
-              setSuggestions([]);
-              setOpen(true);
-            }}
-            className="shrink-0 size-7 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-200 flex items-center justify-center text-zinc-400"
+            onClick={() => { emit(''); onPlaceSelect(null); setSuggestions([]); setOpen(true); }}
+            className="shrink-0 size-7 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground"
             aria-label="Clear"
           >
             <X size={14} />
           </button>
         )}
         {loading && (
-          <Loader2 size={14} className="animate-spin text-zinc-400 shrink-0" aria-hidden />
+          <Loader2 size={14} className="animate-spin text-primary shrink-0" aria-hidden />
         )}
       </div>
 
-      {/* ── Suggestion list ── */}
-      {open && hasDropdownContent && (
+      {/* ── Suggestion dropdown ── */}
+      {open && hasContent && (
         <div
           role="listbox"
           className={cn(
             'absolute left-0 right-0 z-[200]',
-            'bg-white dark:bg-zinc-900',
-            'border border-zinc-100 dark:border-zinc-700/60',
-            'rounded-2xl shadow-2xl shadow-black/20',
-            'overflow-hidden overflow-y-auto',
+            /* Premium card styling — matches app theme */
+            'bg-card border border-border/60',
+            'rounded-2xl overflow-hidden overflow-y-auto',
+            'shadow-xl shadow-black/15',
             'max-h-[260px]',
-            /* Drop-up: anchor to the bottom of this div = top of the input */
-            isDropUp
-              ? 'bottom-[calc(100%+8px)]'
-              : 'top-[calc(100%+8px)]',
+            isDropUp ? 'bottom-[calc(100%+8px)]' : 'top-[calc(100%+8px)]',
           )}
         >
-          {/* ── Drop-up visual indicator ── */}
+          {/* Drop-up indicator strip */}
           {isDropUp && (
-            <div className="px-3 pt-2 pb-1 flex items-center gap-1.5 border-b border-zinc-100 dark:border-zinc-800">
-              <div className="size-1.5 rounded-full bg-primary/60" />
-              <p className="text-[9px] font-black uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
-                Results above keyboard
+            <div className="px-4 pt-2.5 pb-1.5 flex items-center gap-2 border-b border-border/40">
+              <div className="size-1.5 rounded-full bg-primary animate-pulse" />
+              <p className="text-[9px] font-black uppercase tracking-[0.15em] text-muted-foreground">
+                Suggestions above keyboard
               </p>
             </div>
           )}
 
-          {/* ── Current location ── */}
+          {/* Current location row */}
           {showCurrentLocationItem && (
             <button
               type="button"
               onPointerDown={(e) => e.preventDefault()}
               onClick={handleUseCurrentLocation}
               disabled={geoBusy}
-              className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-primary/5 hover:bg-primary/5 transition-colors border-b border-zinc-100 dark:border-zinc-800"
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-left
+                hover:bg-primary/5 active:bg-primary/10 transition-colors
+                border-b border-border/40 group"
             >
-              <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                {geoBusy ? (
-                  <Loader2 size={14} className="text-primary animate-spin" />
-                ) : (
-                  <LocateFixed size={14} className="text-primary" />
-                )}
+              <div className="size-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+                {geoBusy
+                  ? <Loader2 size={14} className="text-primary animate-spin" />
+                  : <LocateFixed size={14} className="text-primary" />
+                }
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-bold text-primary truncate">
+                <p className="text-[13px] font-black text-primary truncate tracking-tight">
                   {geoBusy ? 'Locating you…' : 'Use my current location'}
                 </p>
-                <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-semibold uppercase tracking-widest">
+                <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-[0.15em] mt-0.5">
                   GPS · Live
                 </p>
               </div>
             </button>
           )}
 
-          {/* ── Loading state ── */}
+          {/* Loading state */}
           {loading && suggestions.length === 0 && (
-            <div className="px-4 py-3 flex items-center gap-3 text-zinc-500">
-              <Loader2 size={14} className="animate-spin" />
-              <span className="text-[12px] font-semibold">Searching…</span>
+            <div className="px-4 py-4 flex items-center gap-3 text-muted-foreground">
+              <Loader2 size={14} className="animate-spin text-primary" />
+              <span className="text-[12px] font-bold">Searching…</span>
             </div>
           )}
 
-          {/* ── Suggestion rows ── */}
+          {/* Suggestion rows */}
           {suggestions.map((s, i) => (
             <button
               key={s.placeId}
@@ -482,29 +443,47 @@ export function InAppPlaceAutocomplete({
               onClick={() => handlePick(s)}
               onMouseEnter={() => setActiveIndex(i)}
               className={cn(
-                'w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors',
-                'border-b border-zinc-50 dark:border-zinc-800 last:border-b-0 group',
+                'w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors group',
+                'border-b border-border/30 last:border-b-0',
                 i === activeIndex
-                  ? 'bg-zinc-50 dark:bg-zinc-800'
-                  : 'bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                  ? 'bg-primary/5'
+                  : 'hover:bg-secondary/60',
               )}
             >
-              <div className="size-9 rounded-full bg-zinc-900 dark:bg-zinc-700 flex items-center justify-center shrink-0">
-                <MapPin size={15} className="text-white" />
+              {/* Icon */}
+              <div className={cn(
+                'size-9 rounded-xl flex items-center justify-center shrink-0 transition-colors',
+                i === activeIndex
+                  ? 'bg-primary text-white'
+                  : 'bg-secondary text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary',
+              )}>
+                <MapPin size={14} />
               </div>
+
+              {/* Text */}
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-bold text-zinc-900 dark:text-zinc-100 truncate leading-tight">
+                <p className={cn(
+                  'text-[13px] font-black tracking-tight truncate leading-tight',
+                  i === activeIndex ? 'text-foreground' : 'text-foreground',
+                )}>
                   {s.primary}
                 </p>
                 {s.secondary && (
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate mt-0.5">
+                  <p className="text-[10px] text-muted-foreground font-medium truncate mt-0.5">
                     {s.secondary}
                   </p>
                 )}
               </div>
-              <ArrowUpLeft
-                size={16}
-                className="text-zinc-300 group-hover:text-zinc-500 dark:text-zinc-600 dark:group-hover:text-zinc-300 shrink-0 transition-colors"
+
+              {/* Arrow indicator */}
+              <ArrowUpRight
+                size={14}
+                className={cn(
+                  'shrink-0 transition-all',
+                  i === activeIndex
+                    ? 'text-primary'
+                    : 'text-muted-foreground/40 group-hover:text-primary/60',
+                )}
                 aria-hidden
               />
             </button>
