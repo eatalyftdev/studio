@@ -1,19 +1,43 @@
 /**
  * @fileOverview EataLyft Horizon — Next.js Edge Middleware
  *
- * Applies security headers to every response and enforces strict CORS
- * on all /api/* routes. Runs on Vercel's edge runtime (no Node.js APIs).
+ * Responsibilities (in order):
+ *   1. Subdomain detection + URL rewrite to internal panel routes
+ *      (admin.eatalyft.cm/dashboard → /admin/dashboard)
+ *   2. Legacy apex → subdomain 301 redirects
+ *      (eatalyft.cm/admin/dashboard → admin.eatalyft.cm/dashboard)
+ *   3. CORS preflight handling on /api/*
+ *   4. Strict security headers on every response
+ *   5. Cache-Control: no-store on authenticated pages (prevents bfcache leaks)
+ *   6. HTTP → HTTPS upgrade in production
  *
- * Rate limiting is enforced per-route in API handlers via serverRateLimit()
- * (see src/lib/api-auth.ts). Stateful limits require a Node.js context.
+ * Phase 1 of subdomain rollout: routing + redirects only — NO role-based
+ * access control yet. Phase 2 introduces session cookies + edge JWT verify.
+ *
+ * Runs on Vercel's edge runtime — no Node.js APIs.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  APEX_DOMAIN,
+  getSubdomain,
+  getDevSubdomain,
+  rewriteForSubdomain,
+  legacyApexRedirect,
+  isProtectedPath,
+  buildSubdomainUrl,
+  APEX_ONLY_PATHS,
+  SUBDOMAIN_MAP,
+} from './src/lib/subdomains';
+
+/* ── CORS allow-list ───────────────────────────────────────────────────── */
 
 const ALLOWED_ORIGINS = new Set([
-  'https://eatalyft.cm',
-  'https://www.eatalyft.cm',
-  'https://dev.eatalyft.cm',
+  `https://${APEX_DOMAIN}`,
+  `https://www.${APEX_DOMAIN}`,
+  `https://dev.${APEX_DOMAIN}`,
+  // Subdomain panels (auto-generated)
+  ...Object.keys(SUBDOMAIN_MAP).map(s => `https://${s}.${APEX_DOMAIN}`),
   'http://localhost:3000',
   'http://localhost:5000',
   'http://0.0.0.0:5000',
@@ -34,7 +58,8 @@ function isAllowedOrigin(origin: string | null): boolean {
   return ALLOWED_ORIGIN_PATTERNS.some(p => p.test(origin));
 }
 
-/** Security headers applied to every response */
+/* ── Security headers ──────────────────────────────────────────────────── */
+
 const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -48,7 +73,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://*.googleusercontent.com https://*.firebase.com https://*.amazonaws.com",
-    "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://eatalyft.cm wss://eatalyft.cm https://*.mesomb.com ws://localhost:3001 wss://*.replit.dev wss://*.repl.co wss://*.replit.app",
+    "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://eatalyft.cm wss://eatalyft.cm https://*.eatalyft.cm wss://*.eatalyft.cm https://*.mesomb.com ws://localhost:3001 wss://*.replit.dev wss://*.repl.co wss://*.replit.app",
     "frame-src 'self' https://www.google.com https://www.recaptcha.net",
     "object-src 'none'",
     "base-uri 'self'",
@@ -56,17 +81,53 @@ const SECURITY_HEADERS: Record<string, string> = {
   ].join('; '),
 };
 
-export function middleware(request: NextRequest): NextResponse {
-  const { pathname } = request.nextUrl;
-  const origin = request.headers.get('origin');
+const NO_STORE_HEADERS: Record<string, string> = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0, private',
+  'Pragma': 'no-cache',
+  'Surrogate-Control': 'no-store',
+  'Vary': 'Cookie',
+};
 
-  /* ── Preflight (CORS) ──────────────────────────────────────────────── */
+/* ── Helpers ───────────────────────────────────────────────────────────── */
+
+function applySecurityHeaders(response: NextResponse): void {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    response.headers.set(k, v);
+  }
+}
+
+function applyCors(response: NextResponse, origin: string | null): void {
+  const allowed = isAllowedOrigin(origin);
+  if (origin) {
+    response.headers.set(
+      'Access-Control-Allow-Origin',
+      allowed ? origin : `https://${APEX_DOMAIN}`
+    );
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+    response.headers.set('Vary', 'Origin');
+  }
+}
+
+function applyNoStore(response: NextResponse): void {
+  for (const [k, v] of Object.entries(NO_STORE_HEADERS)) {
+    response.headers.set(k, v);
+  }
+}
+
+/* ── Middleware ────────────────────────────────────────────────────────── */
+
+export function middleware(request: NextRequest): NextResponse {
+  const { pathname, search } = request.nextUrl;
+  const origin = request.headers.get('origin');
+  const host = request.headers.get('host');
+
+  /* ── 1. CORS preflight (must come first) ───────────────────────────── */
   if (request.method === 'OPTIONS' && pathname.startsWith('/api/')) {
     const allowed = isAllowedOrigin(origin);
     return new NextResponse(null, {
       status: 204,
       headers: {
-        'Access-Control-Allow-Origin': allowed ? (origin as string) : 'https://eatalyft.cm',
+        'Access-Control-Allow-Origin': allowed ? (origin as string) : `https://${APEX_DOMAIN}`,
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
         'Access-Control-Allow-Credentials': 'true',
@@ -76,27 +137,7 @@ export function middleware(request: NextRequest): NextResponse {
     });
   }
 
-  /* ── Standard request — attach security headers ────────────────────── */
-  const response = NextResponse.next();
-
-  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
-    response.headers.set(key, value);
-  }
-
-  /* ── CORS for API routes ────────────────────────────────────────────── */
-  if (pathname.startsWith('/api/')) {
-    const allowed = isAllowedOrigin(origin);
-    if (origin) {
-      response.headers.set(
-        'Access-Control-Allow-Origin',
-        allowed ? origin : 'https://eatalyft.cm'
-      );
-      response.headers.set('Access-Control-Allow-Credentials', 'true');
-      response.headers.set('Vary', 'Origin');
-    }
-  }
-
-  /* ── Block non-HTTPS in production ─────────────────────────────────── */
+  /* ── 2. HTTPS upgrade (production only) ────────────────────────────── */
   if (
     process.env.NODE_ENV === 'production' &&
     request.headers.get('x-forwarded-proto') === 'http'
@@ -106,11 +147,72 @@ export function middleware(request: NextRequest): NextResponse {
     return NextResponse.redirect(httpsUrl, 301);
   }
 
+  /* ── 3. Detect active subdomain (real or simulated for dev) ────────── */
+  const realSubdomain = getSubdomain(host);
+  const simulated = request.nextUrl.searchParams.get('_subdomain');
+  const subdomain =
+    realSubdomain ?? (process.env.NODE_ENV !== 'production' ? getDevSubdomain(host, simulated) : null);
+
+  /* ── 4. Subdomain → internal route rewrite ─────────────────────────── */
+  if (subdomain) {
+    // Auth pages live ONLY on apex — bounce subdomain visitors to apex login etc.
+    const isApexOnlyPath = APEX_ONLY_PATHS.some(
+      p => pathname === p || pathname.startsWith(p + '/')
+    );
+    if (isApexOnlyPath && process.env.NODE_ENV === 'production') {
+      const apexUrl = new URL(`https://${APEX_DOMAIN}${pathname}${search}`);
+      return NextResponse.redirect(apexUrl, 307);
+    }
+
+    const rewritten = rewriteForSubdomain(subdomain, pathname);
+    if (rewritten) {
+      const url = request.nextUrl.clone();
+      url.pathname = rewritten;
+      const response = NextResponse.rewrite(url);
+      applySecurityHeaders(response);
+      applyCors(response, origin);
+      // Always no-store on subdomain panels (all are authenticated)
+      applyNoStore(response);
+      response.headers.set('x-eatalyft-subdomain', subdomain);
+      return response;
+    }
+  }
+
+  /* ── 5. Legacy apex → subdomain 301 redirect ───────────────────────── */
+  if (!realSubdomain && process.env.NODE_ENV === 'production') {
+    const onApex = host === APEX_DOMAIN || host === `www.${APEX_DOMAIN}`;
+    if (onApex) {
+      const legacy = legacyApexRedirect(pathname);
+      if (legacy) {
+        return NextResponse.redirect(
+          buildSubdomainUrl(legacy.subdomain, legacy.cleanPath, search),
+          301
+        );
+      }
+    }
+  }
+
+  /* ── 6. Standard pass-through with headers ─────────────────────────── */
+  const response = NextResponse.next();
+  applySecurityHeaders(response);
+
+  if (pathname.startsWith('/api/')) {
+    applyCors(response, origin);
+  }
+
+  if (isProtectedPath(pathname)) {
+    applyNoStore(response);
+  }
+
   return response;
 }
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)',
+    /*
+     * Apply to all routes except Next.js internals and common static assets.
+     * We exclude image extensions and font/media files via the negative lookahead.
+     */
+    '/((?!_next/static|_next/image|favicon\\.ico|robots\\.txt|sitemap\\.xml|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|css|js|woff2?|ttf|eot|mp3|mp4|wav)).*)',
   ],
 };
