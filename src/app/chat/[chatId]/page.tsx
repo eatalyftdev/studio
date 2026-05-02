@@ -54,6 +54,8 @@ import { playNotificationSound } from '@/lib/sound';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
 
+const ACTIVE_BOOKING_STATUSES = new Set(['accepted', 'ongoing', 'matched', 'in_progress', 'active', 'assigned']);
+
 type Message = {
   id: string;
   senderId: string;
@@ -101,6 +103,7 @@ export default function UnifiedChatPage() {
   const [isFinishing, setIsFinishing] = useState(false);
   const [otherIsTyping, setOtherIsTyping] = useState(false);
   const [wsMessages, setWsMessages] = useState<{ senderId: string; text: string; timestamp: number }[]>([]);
+  const [isCallLoading, setIsCallLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
@@ -275,6 +278,33 @@ export default function UnifiedChatPage() {
     }, 3000);
   }, [socket, rawChatId, user?.uid, otherParticipantId]);
 
+  const isChatActive = !missionData || ACTIVE_BOOKING_STATUSES.has(missionData?.status);
+
+  const handleCallUser = async () => {
+    if (!isValidId || isCallLoading) return;
+    setIsCallLoading(true);
+    try {
+      const token = await user?.getIdToken();
+      const res = await fetch(`/api/chat/phone?chatId=${rawChatId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          variant: 'destructive',
+          title: 'Call Unavailable',
+          description: data.message || 'Phone number could not be retrieved.',
+        });
+        return;
+      }
+      window.location.href = `tel:${data.phone}`;
+    } catch {
+      toast({ variant: 'destructive', title: 'Call Failed', description: 'Unable to initiate call.' });
+    } finally {
+      setIsCallLoading(false);
+    }
+  };
+
   const handleFinishMission = async () => {
       if (!firestore || !user || !missionData || isFinishing) return;
       setIsFinishing(true);
@@ -379,9 +409,18 @@ export default function UnifiedChatPage() {
                     {isFinishing ? 'Syncing...' : 'Finish Task'}
                 </Button>
             )}
-            <Button size="icon" variant="ghost" className="rounded-xl size-10 bg-secondary/50 text-foreground hover:bg-primary hover:text-white transition-all">
-                <Phone size={20} />
-            </Button>
+            {isChatActive && (
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={handleCallUser}
+                disabled={isCallLoading}
+                title="Call counterpart"
+                className="rounded-xl size-10 bg-secondary/50 text-foreground hover:bg-primary hover:text-white transition-all disabled:opacity-40"
+              >
+                <Phone size={20} className={cn(isCallLoading && 'animate-pulse')} />
+              </Button>
+            )}
         </div>
       </header>
 
@@ -464,7 +503,19 @@ export default function UnifiedChatPage() {
       </main>
 
       <footer className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-xl border-t border-border/50 p-6 pb-10">
-        <div className="flex gap-2 mb-6 overflow-x-auto no-scrollbar pb-1">
+
+        {/* Booking inactive banner */}
+        {!isChatActive && (
+          <div className="mb-4 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-secondary/60 border border-border/50">
+            <X size={14} className="text-muted-foreground opacity-60 shrink-0" />
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+              Chat closed — mission {missionData?.status || 'ended'}
+            </span>
+          </div>
+        )}
+
+        {isChatActive && (
+          <div className="flex gap-2 mb-6 overflow-x-auto no-scrollbar pb-1">
             {amIProvider ? (
                 ["On My Way", "At Location", "Mission Accomplished", "Synchronized"].map(reply => (
                     <button key={reply} onClick={() => handleSendMessage(reply)} className="whitespace-nowrap h-9 px-5 rounded-full bg-primary/5 border border-primary/20 text-[9px] font-black uppercase tracking-widest hover:bg-primary hover:text-white transition-all active:scale-95 shadow-sm">{reply}</button>
@@ -474,10 +525,11 @@ export default function UnifiedChatPage() {
                     <button key={reply} onClick={() => handleSendMessage(reply)} className="whitespace-nowrap h-9 px-5 rounded-full bg-secondary/50 border border-border/50 text-[9px] font-black uppercase tracking-widest hover:bg-primary hover:text-white transition-all active:scale-95 shadow-sm">{reply}</button>
                 ))
             )}
-        </div>
+          </div>
+        )}
 
         <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="size-12 rounded-2xl bg-secondary/50 text-muted-foreground hover:bg-primary hover:text-white transition-all active:scale-90">
+            <Button variant="ghost" size="icon" disabled={!isChatActive} className="size-12 rounded-2xl bg-secondary/50 text-muted-foreground hover:bg-primary hover:text-white transition-all active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed">
                 <Camera size={22} />
             </Button>
             
@@ -486,15 +538,18 @@ export default function UnifiedChatPage() {
                     value={newMessage}
                     onChange={(e) => handleTypingInput(e.target.value)}
                     onKeyDown={(e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(newMessage); } }}
-                    placeholder="Enter message..." 
-                    className="h-14 rounded-2xl bg-secondary/50 border-none pl-6 pr-12 font-medium text-sm focus-visible:ring-1 focus-visible:ring-primary/20 shadow-inner"
+                    placeholder={isChatActive ? "Enter message..." : "Chat closed"} 
+                    disabled={!isChatActive}
+                    className="h-14 rounded-2xl bg-secondary/50 border-none pl-6 pr-12 font-medium text-sm focus-visible:ring-1 focus-visible:ring-primary/20 shadow-inner disabled:opacity-40 disabled:cursor-not-allowed"
                 />
-                <button className="absolute right-4 top-1/2 -translate-y-1/2 text-primary hover:scale-110 transition-transform">
-                    <Mic size={18} />
-                </button>
+                {isChatActive && (
+                  <button className="absolute right-4 top-1/2 -translate-y-1/2 text-primary hover:scale-110 transition-transform">
+                      <Mic size={18} />
+                  </button>
+                )}
             </div>
 
-            <Button size="icon" onClick={() => handleSendMessage(newMessage)} disabled={isSending || !newMessage.trim()} className="size-14 rounded-2xl bg-primary hover:bg-red-600 shadow-xl shadow-primary/30 active:scale-90 transition-all">
+            <Button size="icon" onClick={() => handleSendMessage(newMessage)} disabled={isSending || !newMessage.trim() || !isChatActive} className="size-14 rounded-2xl bg-primary hover:bg-red-600 shadow-xl shadow-primary/30 active:scale-90 transition-all disabled:opacity-40">
                 <Send size={22} className={cn(isSending && "animate-pulse")} />
             </Button>
         </div>

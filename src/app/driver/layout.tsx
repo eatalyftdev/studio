@@ -13,7 +13,8 @@ import {
     ShieldCheck,
     Activity,
     Map as MapIcon,
-    History
+    History,
+    MessageSquare
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
@@ -30,6 +31,7 @@ import { startRtdbPresence } from '@/lib/presence-rtdb';
 const navItems = [
   { href: '/driver/dashboard', label: 'Radar', icon: Activity },
   { href: '/driver/map', label: 'Grid Map', icon: MapIcon },
+  { href: '/driver/chats', label: 'Comms', icon: MessageSquare },
   { href: '/driver/history', label: 'History', icon: History },
   { href: '/driver/profile', label: 'Identity', icon: Settings },
 ];

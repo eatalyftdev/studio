@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
-import { Home, Wallet, History, Settings, User as UserIcon, ClipboardList, Activity, Zap, ShieldCheck } from 'lucide-react';
+import { Home, Wallet, History, Settings, User as UserIcon, ClipboardList, Activity, Zap, ShieldCheck, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { ReactNode, useState, useEffect, useRef } from 'react';
@@ -17,6 +17,7 @@ const navItems = [
   { href: '/agent/dashboard', label: 'Radar', icon: Activity },
   { href: '/agent/orders', label: 'Tasks', icon: ClipboardList },
   { label: 'Mission', icon: Zap, isCentral: true },
+  { href: '/agent/chats', label: 'Comms', icon: MessageSquare },
   { href: '/agent/history', label: 'Ledger', icon: History },
   { href: '/agent/profile', label: 'Identity', icon: UserIcon },
 ];
