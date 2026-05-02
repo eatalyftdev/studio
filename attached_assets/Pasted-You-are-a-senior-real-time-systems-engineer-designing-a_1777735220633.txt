@@ -1,0 +1,208 @@
+You are a senior real-time systems engineer designing a secure, scalable communication system for a super app (like EATALYFT).
+
+The platform includes multiple services:
+- Ride booking (user ↔ driver)
+- Food delivery (user ↔ delivery agent)
+- Maid/Nanny service (user ↔ nanny)
+- Handyman service (user ↔ technician)
+
+Each booking must enable:
+1. Real-time chat between assigned participants
+2. Phone call via carrier network using registered phone numbers
+3. Strict access control (only matched participants can communicate)
+
+---
+
+## 🎯 OBJECTIVE
+
+Build a complete communication workflow where:
+
+- Chat is only available when a booking is active
+- Users can only chat with the assigned counterpart
+- Messages are stored and indexed efficiently
+- Calls use native dialer (tel:) with verified numbers
+- All interactions are tied to booking_id and user_uid
+
+---
+
+## 🧱 STEP 1 — DATA MODEL (MANDATORY)
+
+### Users
+
+ts id="mj5b4n" interface User {   uid: string;   role: "user" | "driver" | "delivery" | "nanny" | "handyman";   phone: string;   name: string; } 
+
+---
+
+### Bookings
+
+ts id="4tq9y7" interface Booking {   id: string;   type: "ride" | "food" | "nanny" | "handyman";   user_uid: string;   provider_uid: string; // driver, agent, nanny, handyman   status: "pending" | "accepted" | "ongoing" | "completed";   createdAt: number; } 
+
+---
+
+### Chat Messages
+
+ts id="9l8c1r" interface Message {   id: string;   booking_id: string;   sender_uid: string;   receiver_uid: string;   text: string;   createdAt: number; } 
+
+---
+
+## 🗂️ STEP 2 — DATABASE STRUCTURE
+
+Use a structure like:
+
+id="q7n2kp" /chats/{booking_id}/messages/{message_id}
+
+---
+
+## ⚡ STEP 3 — INDEXING (CRITICAL)
+
+Create indexes for:
+
+- booking_id
+- createdAt
+- sender_uid
+
+Example (Firestore-style):
+
+json id="5b6m3h" {   "indexes": [     {       "collectionGroup": "messages",       "queryScope": "COLLECTION",       "fields": [         { "fieldPath": "booking_id", "order": "ASCENDING" },         { "fieldPath": "createdAt", "order": "ASCENDING" }       ]     }   ] } 
+
+---
+
+## 🔐 STEP 4 — SECURITY RULES
+
+ONLY allow access if:
+
+- User is either:
+  - user_uid
+  - provider_uid
+- Booking exists and is active
+
+Pseudo rule:
+
+ts id="h3v2sk" allow read, write: if request.auth.uid == resource.data.sender_uid   || request.auth.uid == resource.data.receiver_uid; 
+
+AND verify booking ownership:
+
+ts id="y8p1lx" function isParticipant(booking) {   return request.auth.uid == booking.user_uid     || request.auth.uid == booking.provider_uid; } 
+
+---
+
+## 💬 STEP 5 — CHAT WORKFLOW
+
+### Send Message:
+
+- Validate:
+  - Booking exists
+  - Sender is participant
+- Store message under booking
+- Include:
+  - sender_uid
+  - receiver_uid
+  - timestamp
+
+---
+
+### Listen for Messages:
+
+- Real-time subscription by booking_id
+- Order by createdAt ASC
+
+---
+
+## 📞 STEP 6 — CALL FUNCTIONALITY
+
+Use native dial:
+
+js id="mj9k2c" function callUser(phone) {   window.location.href = `tel:${phone}`; } 
+
+---
+
+### Requirements:
+
+- Use phone number from user profile
+- DO NOT allow manual input (prevent abuse)
+- Only show call button if booking is active
+
+---
+
+## 🧠 STEP 7 — UI LOGIC (SMART MATCHING)
+
+When opening a booking:
+
+1. Fetch booking
+2. Determine current user role
+3. Identify counterpart:
+
+js id="v3k7zp" const otherUser =   currentUser.uid === booking.user_uid     ? booking.provider_uid     : booking.user_uid; 
+
+---
+
+## 🟢 STEP 8 — CHAT STATES
+
+- Only allow chat if:
+  - booking.status = "accepted" or "ongoing"
+
+- Disable chat if:
+  - completed
+  - cancelled
+
+---
+
+## 🔄 STEP 9 — REAL-TIME ENGINE
+
+Use:
+- Firebase Firestore OR WebSocket backend
+
+Ensure:
+- Instant updates
+- No duplicate messages
+- Proper cleanup on unmount
+
+---
+
+## 🧾 STEP 10 — MESSAGE FEATURES
+
+Include:
+
+- Timestamps
+- Delivery state (sent)
+- Optional:
+  - read receipts
+  - typing indicator
+
+---
+
+## ⚠️ STRICT RULES
+
+- NEVER allow chat outside booking context
+- NEVER expose phone numbers publicly
+- ALWAYS validate UID before sending message
+- ALWAYS tie messages to booking_id
+- DO NOT allow cross-booking messaging
+
+---
+
+## ✅ FINAL OUTPUT REQUIREMENTS
+
+Return:
+
+1. Database schema (users, bookings, messages)
+2. IndexedDB / Firestore structure
+3. Security rules implementation
+4. Chat send + receive logic
+5. Real-time listener implementation
+6. Call button logic (tel:)
+7. UI logic for identifying counterpart
+8. Example integration (ride or delivery booking page)
+
+---
+
+## 💡 GOAL
+
+Deliver a secure, real-time communication system that:
+
+- Feels instant like WhatsApp
+- Is restricted like a banking system
+- Works per booking session
+- Supports all service roles seamlessly
+
+This must scale across all services without rewriting logic per service
