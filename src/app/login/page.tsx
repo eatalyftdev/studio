@@ -57,32 +57,52 @@ export default function LoginPage() {
 
   const redirectByRole = async (user: User) => {
     if (!firestore) return;
+
+    const apex = process.env.NEXT_PUBLIC_APEX_DOMAIN;
+    const isProd = Boolean(apex);
+
+    const subdomainUrl = (sub: string, path: string) =>
+      isProd ? `https://${sub}.${apex}${path}` : path;
+
+    const go = (path: string) => {
+      if (isProd && path.startsWith('https://')) {
+        window.location.href = path;
+      } else {
+        router.replace(path);
+      }
+    };
+
     try {
-      const userDocRef = doc(firestore, 'users', user.uid);
-      const userDocSnap = await getDoc(userDocRef);
+      const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
       if (userDocSnap.exists()) {
         const role = userDocSnap.data().role || 'user';
         switch (role) {
-          case 'admin': router.replace('/admin/dashboard'); break;
-          case 'dispatch': router.replace('/dispatch/dashboard'); break;
-          case 'driver': router.replace('/driver/dashboard'); break;
-          case 'agent': router.replace('/agent/dashboard'); break;
-          case 'vendor': router.replace('/vendor/dashboard'); break;
-          case 'handyman': router.replace('/handyman/dashboard'); break;
-          case 'nanny': router.replace('/nanny/dashboard'); break;
-          case 'hotel_manager': router.replace('/hotel/dashboard'); break;
+          case 'admin':
+          case 'super_admin':
+          case 'superAdmin':     go(subdomainUrl('admin',    '/dashboard')); break;
+          case 'dispatch':
+          case 'dispatcher':     go(subdomainUrl('dispatch', '/dashboard')); break;
+          case 'vendor':         go(subdomainUrl('vendor',   '/dashboard')); break;
+          case 'accountant':     go(subdomainUrl('ledger',   '/dashboard')); break;
           case 'agency_manager':
-          case 'sub_agent': router.replace('/agency/dashboard'); break;
-          case 'influencer': router.replace('/influencer/dashboard'); break;
+          case 'sub_agent':
+          case 'agency':         go(subdomainUrl('agency',   '/dashboard')); break;
+          case 'creator':
+          case 'influencer':     go(subdomainUrl('creators', '/dashboard')); break;
+          case 'driver':         go('/driver/dashboard'); break;
+          case 'agent':          go('/agent/dashboard'); break;
+          case 'handyman':       go('/handyman/dashboard'); break;
+          case 'nanny':          go('/nanny/dashboard'); break;
+          case 'hotel_manager':  go('/hotel/dashboard'); break;
           default:
             if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
-              router.replace('/verify-email');
+              go('/verify-email');
             } else {
-              router.replace('/dashboard');
+              go('/dashboard');
             }
         }
       } else {
-        router.replace('/dashboard');
+        go('/dashboard');
       }
     } catch {
       router.replace('/dashboard');
