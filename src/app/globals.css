@@ -60,6 +60,11 @@
   body {
     -webkit-tap-highlight-color: transparent;
   }
+  /* Eliminate 300ms tap delay and prevent double-tap zoom on
+     interactive elements without disabling user zoom on the page. */
+  button, a, input, select, textarea, label, [role="button"] {
+    touch-action: manipulation;
+  }
   /* Prevent rubber-band scroll only on touch devices; on desktop this
      was hijacking the wheel scroll context in some Chromium versions. */
   @media (pointer: coarse) {
@@ -112,7 +117,11 @@
 
 html {
   scroll-behavior: smooth;
-  font-size: clamp(14px, 1.5vw, 18px);
+  /* 16px minimum prevents iOS Safari auto-zoom on focused inputs.
+     iOS zooms any input whose computed font-size is below 16px.
+     Since inputs use text-base (1rem), the html font-size floor must
+     be ≥ 16px. On desktop the vw value kicks in above 1067px. */
+  font-size: clamp(16px, 1.5vw, 18px);
 }
 
 h1 { font-size: clamp(1.5rem, 3vw, 2.5rem); line-height: 1.15; }
