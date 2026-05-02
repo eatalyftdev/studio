@@ -16,7 +16,9 @@
  * Safe to import from edge middleware (uses Web Crypto via `jose`).
  */
 
-import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
+import { SignJWT } from 'jose/jwt/sign';
+import { jwtVerify } from 'jose/jwt/verify';
+import type { JWTPayload } from 'jose';
 
 /** Cookie name for the session JWT. Same name across all subdomains. */
 export const SESSION_COOKIE = '__eatalyft_session';

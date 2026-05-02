@@ -182,7 +182,7 @@ async function processWebhook(rawBody: string) {
 
       // 4. Promo / influencer payout (65/35 split)
       const promoId = prData?.promoId;
-      if (promoId && prData?.discountAmount > 0) {
+      if (promoId && prData && prData.discountAmount > 0) {
         const promoRef = db.collection('promo_codes').doc(promoId);
         const promoSnap = await tx.get(promoRef);
         const promo = promoSnap.exists ? promoSnap.data() : null;
