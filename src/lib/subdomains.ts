@@ -38,7 +38,7 @@ export const SUBDOMAIN_MAP: Record<string, SubdomainConfig> = {
   agency:   { path: '/agency',   roles: ['agency', 'agency_manager', 'sub_agent'], label: 'Agency'   },
   vendor:   { path: '/vendor',   roles: ['vendor'],                                label: 'Vendor'   },
   admin:    { path: '/admin',    roles: ['admin', 'superAdmin', 'super_admin'],    label: 'Admin'    },
-  creators: { path: '/creators', roles: ['creator'],                               label: 'Creators' },
+  creators: { path: '/creators', roles: ['creator', 'influencer'],                label: 'Creators' },
   ledger:   { path: '/ledger',   roles: ['accountant'],                            label: 'Ledger'   },
   dispatch: { path: '/dispatch', roles: ['dispatch', 'dispatcher'],                label: 'Dispatch' },
 };
