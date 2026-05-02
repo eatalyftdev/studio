@@ -18,6 +18,7 @@ import { Mail, Lock, ArrowRight, ShieldCheck, Activity, ShieldAlert, Clock } fro
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
+import { isLockedOut } from '@/lib/auth-rate-limiter';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid pilot email.' }),
@@ -90,8 +91,10 @@ export default function DriverLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
     setEmailForLock(email);
-    if (isLocked) {
-      toast({ variant: 'destructive', title: 'Account Locked', description: `Try again in ${countdown}.` });
+    const lockStatus = isLockedOut(email);
+    if (lockStatus.locked) {
+      const mins = Math.ceil(lockStatus.remainingMs / 60000);
+      toast({ variant: 'destructive', title: 'Account Locked', description: `Too many failed attempts. Try again in ${mins} minute${mins !== 1 ? 's' : ''}.` });
       return;
     }
     const captchaOk = await verifyRecaptcha('driver_login');
@@ -200,8 +203,6 @@ export default function DriverLoginPage() {
       activeTab="login"
       formFields={loginFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Pilot Access"
       subtitle="Synchronize with the national mobility grid."
       heroTitle="PILOT COMMAND"

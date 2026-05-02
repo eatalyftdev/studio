@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { AuthForm } from '@/components/auth-form';
 import { Mail, Lock, ArrowRight, Building, ShieldAlert, Clock } from 'lucide-react';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
+import { isLockedOut } from '@/lib/auth-rate-limiter';
 import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
@@ -81,8 +82,10 @@ export default function AgencyLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
     setEmailForLock(email);
-    if (isLocked) {
-      toast({ variant: 'destructive', title: 'Account Locked', description: `Try again in ${countdown}.` });
+    const lockStatus = isLockedOut(email);
+    if (lockStatus.locked) {
+      const mins = Math.ceil(lockStatus.remainingMs / 60000);
+      toast({ variant: 'destructive', title: 'Account Locked', description: `Too many failed attempts. Try again in ${mins} minute${mins !== 1 ? 's' : ''}.` });
       return;
     }
     const captchaOk = await verifyRecaptcha('agency_login');
@@ -171,8 +174,6 @@ export default function AgencyLoginPage() {
       activeTab="login"
       formFields={loginFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Agency Panel"
       subtitle="Manage your transport fleet and ticketing."
       heroTitle="E-TRAVEY AGENCY"

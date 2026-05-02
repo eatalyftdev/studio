@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,6 +17,7 @@ import { Mail, ArrowRight, Lock, ShieldAlert, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
+import { isLockedOut } from '@/lib/auth-rate-limiter';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -34,10 +35,11 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [emailForLock, setEmailForLock] = useState('');
+  const isRedirectingRef = useRef(false);
 
   const { user: currentUser, isUserLoading } = useUser();
 
-  const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
+  const { verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: emailForLock,
     onLockout: async () => {
       if (auth) await auth.signOut();
@@ -56,7 +58,10 @@ export default function LoginPage() {
   });
 
   const redirectByRole = async (user: User) => {
-    if (!firestore) return;
+    if (!firestore) {
+      router.replace('/dashboard');
+      return;
+    }
 
     const apex = process.env.NEXT_PUBLIC_APEX_DOMAIN;
     const isProd = Boolean(apex);
@@ -94,12 +99,7 @@ export default function LoginPage() {
           case 'handyman':       go('/handyman/dashboard'); break;
           case 'nanny':          go('/nanny/dashboard'); break;
           case 'hotel_manager':  go('/hotel/dashboard'); break;
-          default:
-            if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
-              go('/verify-email');
-            } else {
-              go('/dashboard');
-            }
+          default:               go('/dashboard'); break;
         }
       } else {
         go('/dashboard');
@@ -139,24 +139,31 @@ export default function LoginPage() {
         await batch.commit();
       }
 
+      isRedirectingRef.current = true;
       await redirectByRole(user);
     } catch (error) {
-toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
+      toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
     } finally {
       setGoogleLoading(false);
     }
   };
 
   useEffect(() => {
-    if (!isUserLoading && currentUser) redirectByRole(currentUser);
+    if (!isUserLoading && currentUser && !isRedirectingRef.current) {
+      isRedirectingRef.current = true;
+      redirectByRole(currentUser);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser, isUserLoading]);
 
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
     setEmailForLock(email);
 
-    if (isLocked) {
-      toast({ variant: 'destructive', title: 'Account Locked', description: `Please wait ${countdown} before trying again.` });
+    const lockStatus = isLockedOut(email);
+    if (lockStatus.locked) {
+      const mins = Math.ceil(lockStatus.remainingMs / 60000);
+      toast({ variant: 'destructive', title: 'Account Locked', description: `Too many failed attempts. Try again in ${mins} minute${mins !== 1 ? 's' : ''}.` });
       return;
     }
 
@@ -175,11 +182,11 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
     try {
       const cred = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
+      isRedirectingRef.current = true;
       await redirectByRole(cred.user);
     } catch (error) {
       const result = handleLoginFailure(email);
       if (result.locked) {
-        // lockout callback handles redirect
         return;
       }
       toast({
@@ -194,15 +201,17 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
     }
   };
 
+  const lockStatus = isLockedOut(emailForLock || '');
+
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 lg:space-y-5">
-      {isLocked && (
+      {lockStatus.locked && (
         <div className="flex items-center gap-3 p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive">
           <ShieldAlert className="size-5 shrink-0" />
           <div>
             <p className="text-xs font-black uppercase tracking-widest">Account Temporarily Locked</p>
             <p className="text-xs mt-0.5 font-medium opacity-80 flex items-center gap-1">
-              <Clock className="size-3" /> Try again in {countdown}
+              <Clock className="size-3" /> Try again in {Math.ceil(lockStatus.remainingMs / 60000)} min
             </p>
           </div>
         </div>
@@ -212,7 +221,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
           <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Email</FormLabel>
           <FormControl>
             <div className="relative group">
-              <Input className="h-12 lg:h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="name@example.com" {...field} disabled={isLocked} />
+              <Input className="h-12 lg:h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="name@example.com" autoComplete="email" {...field} disabled={lockStatus.locked} />
               <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
             </div>
           </FormControl>
@@ -227,7 +236,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
           </div>
           <FormControl>
             <div className="relative group">
-              <Input className="h-12 lg:h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} disabled={isLocked} />
+              <Input className="h-12 lg:h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} autoComplete="current-password" {...field} disabled={lockStatus.locked} />
               <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
               <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
                 <ArrowRight className={cn('size-5 transition-transform', showPassword && 'rotate-180')} />
@@ -237,8 +246,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
           <FormMessage />
         </FormItem>
       )} />
-      <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-12 lg:h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || isLocked}>
-        <span>{loading ? 'ACCESSING...' : isLocked ? `LOCKED — ${countdown}` : 'SIGN IN'}</span>
+      <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-12 lg:h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || lockStatus.locked}>
+        <span>{loading ? 'ACCESSING...' : lockStatus.locked ? 'LOCKED' : 'SIGN IN'}</span>
         <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5" />
       </Button>
     </form>
