@@ -3,379 +3,575 @@
 import React, { useState, useMemo } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import {
-    collection, query, where, orderBy, doc,
-    addDoc, serverTimestamp, updateDoc
+    collection, query, orderBy, limit, doc,
 } from 'firebase/firestore';
 import {
-    TrendingUp, DollarSign, Eye, Users, Star, ArrowUpRight, Sparkles,
-    Tag, Activity, Plus, Loader2, CheckCircle2, X, Zap, ShieldCheck,
-    ChevronRight, BarChart3, Megaphone, Wallet,
+    Copy, Share2, Bell, Sun, Moon, TrendingUp, TrendingDown,
+    MousePointerClick, UserPlus, Send, BarChart2,
+    Trophy, Crown, Medal, Lock, Gift, CheckCircle2,
+    Wallet, Star, Heart, ChevronRight, Users,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { AnimatePresence, motion } from 'framer-motion';
+import { format, subDays } from 'date-fns';
+import {
+    AreaChart, Area, XAxis, YAxis, Tooltip as ReTooltip, ResponsiveContainer,
+} from 'recharts';
+import { useCreatorTheme } from '@/components/creators/theme-context';
 
-type PromoCode = {
-    id: string; code: string; name: string;
-    discountType: 'percentage' | 'fixed'; discountValue: number;
-    usedCount: number; maxUses?: number; isActive: boolean;
-    applicableServices: string[]; createdAt: any;
+/* ─────────────────────────────────────────────────────────── types ── */
+type CreatorStats = {
+    clicks: number; signups: number; invites: number; conversions: number;
+    totalEarnings: number; weeklyGrowthPct: number;
+    earningsTrend: { day: string; amount: number }[];
+    clicksGrowth: number; signupsGrowth: number; invitesGrowth: number; conversionGrowth: number;
 };
+type LeaderEntry = { id: string; displayName: string; handle?: string; photoURL?: string; totalEarnings: number };
+type MilestoneDef = { id: string; order: number; invitesRequired: number; label: string; rewardLabel: string; rewardType: string };
+type CreatorProgress = { totalInvites: number; completedMilestoneIds: string[] };
+type Payout = { id: string; amount: number; status: string; createdAt: any };
 
-const SERVICES = ['Rides', 'Food', 'Parcels', 'Bus'];
-
-const QUICK_LINKS = [
-    { label: 'Analytics',   href: '/creators/analytics',  icon: BarChart3,   desc: 'Views & reach' },
-    { label: 'Brand Deals', href: '/creators/collabs',    icon: Megaphone,   desc: 'Sponsorships' },
-    { label: 'Earnings',    href: '/creators/earnings',   icon: DollarSign,  desc: 'Your ledger' },
-    { label: 'Rewards',     href: '/creators/rewards',    icon: Star,        desc: 'Bonuses' },
+/* ─────────────────────────────────────────────────────── constants ── */
+const DEFAULT_MILESTONES: MilestoneDef[] = [
+    { id: 'm10',  order: 1, invitesRequired: 10,  label: '10 Invites',  rewardLabel: '5,000 FCFA',    rewardType: 'cash' },
+    { id: 'm50',  order: 2, invitesRequired: 50,  label: '50 Invites',  rewardLabel: '25,000 FCFA',   rewardType: 'cash' },
+    { id: 'm100', order: 3, invitesRequired: 100, label: '100 Invites', rewardLabel: '250,000 FCFA',  rewardType: 'cash' },
+    { id: 'm500', order: 4, invitesRequired: 500, label: '500 Invites', rewardLabel: '1.5M FCFA + Gold Tier', rewardType: 'cash+tier' },
 ];
 
+const DEFAULT_CHART: { day: string; amount: number }[] = Array.from({ length: 7 }, (_, i) => ({
+    day: format(subDays(new Date(), 6 - i), 'EEE'),
+    amount: 0,
+}));
+
+/* ─────────────────────────────────────────────────── custom tooltip ── */
+function ChartTooltip({ active, payload, isDark }: any) {
+    if (!active || !payload?.length) return null;
+    return (
+        <div className={cn('px-3 py-2 rounded-xl text-xs font-bold shadow-xl border',
+            isDark ? 'bg-[#1a1a1a] border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900')}>
+            <span className="text-[#f20d0d]">{(payload[0].value as number).toLocaleString()} FCFA</span>
+        </div>
+    );
+}
+
+/* ─────────────────────────────────────────────────── rank decoration ── */
+function RankBadge({ rank }: { rank: number }) {
+    if (rank === 1) return <Crown size={16} className="text-yellow-400 shrink-0" />;
+    if (rank === 2) return <Medal size={16} className="text-slate-300 shrink-0" />;
+    if (rank === 3) return <Medal size={16} className="text-amber-600 shrink-0" />;
+    return <span className="text-[11px] font-black text-white/40 w-4 text-center shrink-0">{rank}</span>;
+}
+
+/* ══════════════════════════════════════════════════════════ PAGE ══ */
 export default function CreatorsDashboardPage() {
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
-    const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const [isSaving, setIsSaving] = useState(false);
+    const { isDark, toggleTheme } = useCreatorTheme();
+    const [chartRange, setChartRange] = useState<'week' | 'month'>('week');
+    const [copying, setCopying] = useState(false);
 
-    const firstName = user?.displayName?.split(' ')[0] ?? 'Creator';
+    const firstName = user?.displayName?.split(' ')[0] ?? 'Champion';
 
-    const influencerRef = useMemoFirebase(() =>
-        (firestore && user) ? doc(firestore, 'influencers', user.uid) : null,
-        [firestore, user]);
-    const walletRef = useMemoFirebase(() =>
-        (firestore && user) ? doc(firestore, 'wallets', user.uid) : null,
-        [firestore, user]);
-    const promosQuery = useMemoFirebase(() =>
-        (firestore && user)
-            ? query(collection(firestore, 'promo_codes'), where('creatorId', '==', user.uid), orderBy('createdAt', 'desc'))
-            : null,
-        [firestore, user]);
+    /* ── Firestore refs ── */
+    const statsRef     = useMemoFirebase(() => user && firestore ? doc(firestore, 'creator_stats',    user.uid) : null, [user, firestore]);
+    const walletRef    = useMemoFirebase(() => user && firestore ? doc(firestore, 'wallets',           user.uid) : null, [user, firestore]);
+    const profileRef   = useMemoFirebase(() => user && firestore ? doc(firestore, 'influencers',      user.uid) : null, [user, firestore]);
+    const progressRef  = useMemoFirebase(() => user && firestore ? doc(firestore, 'creator_progress', user.uid) : null, [user, firestore]);
 
-    const { data: profile } = useDoc<any>(influencerRef);
-    const { data: wallet } = useDoc<any>(walletRef);
-    const { data: promos, isLoading: arePromosLoading } = useCollection<PromoCode>(promosQuery);
+    const leaderboardQ = useMemoFirebase(() =>
+        firestore ? query(collection(firestore, 'creator_leaderboard'), orderBy('totalEarnings', 'desc'), limit(5)) : null,
+        [firestore]);
+    const milestonesQ  = useMemoFirebase(() =>
+        firestore ? query(collection(firestore, 'creator_milestones'), orderBy('order', 'asc')) : null,
+        [firestore]);
+    const payoutsQ     = useMemoFirebase(() =>
+        user && firestore ? query(collection(firestore, `creator_payouts/${user.uid}/history`), orderBy('createdAt', 'desc'), limit(1)) : null,
+        [user, firestore]);
 
-    const filteredPromos = useMemo(() => promos?.filter(p => p.id !== '_init') || [], [promos]);
-    const metrics = useMemo(() => {
-        if (!filteredPromos.length) return { totalRedemptions: 0, activeCampaigns: 0 };
-        return {
-            totalRedemptions: filteredPromos.reduce((s, p) => s + (p.usedCount || 0), 0),
-            activeCampaigns: filteredPromos.filter(p => p.isActive).length,
-        };
-    }, [filteredPromos]);
+    /* ── Data hooks ── */
+    const { data: stats }      = useDoc<CreatorStats>(statsRef);
+    const { data: wallet }     = useDoc<any>(walletRef);
+    const { data: profile }    = useDoc<any>(profileRef);
+    const { data: progress }   = useDoc<CreatorProgress>(progressRef);
+    const { data: leaderboard }  = useCollection<LeaderEntry>(leaderboardQ);
+    const { data: milestonesFS } = useCollection<MilestoneDef>(milestonesQ);
+    const { data: payouts }      = useCollection<Payout>(payoutsQ);
 
-    const stats = [
-        { label: 'Available Balance', value: `XAF ${(wallet?.balance || 0).toLocaleString()}`, sub: 'Withdrawable yield', icon: Wallet, color: 'from-fuchsia-500 to-pink-600', href: '/creators/earnings' },
-        { label: 'Redemptions',       value: metrics.totalRedemptions.toString(), sub: 'All campaigns',  icon: Users, color: 'from-blue-500 to-cyan-500',   href: '/creators/campaigns' },
-        { label: 'Active Campaigns',  value: metrics.activeCampaigns.toString(), sub: 'Live promo nodes', icon: Tag,   color: 'from-amber-500 to-orange-500', href: '/creators/campaigns' },
-        { label: 'Impact Score',      value: profile?.impactScore ? String(profile.impactScore) : '—', sub: 'Calculating…', icon: Star, color: 'from-violet-500 to-purple-600', href: '/creators/growth' },
-    ];
+    /* ── Derived values ── */
+    const totalEarnings   = stats?.totalEarnings ?? wallet?.balance ?? 0;
+    const weeklyGrowth    = stats?.weeklyGrowthPct ?? 0;
+    const promoCode       = profile?.promoCode ?? `EATA${(user?.uid?.slice(0,6) ?? 'LYFT47').toUpperCase()}`;
+    const totalInvites    = progress?.totalInvites ?? 0;
+    const completedIds    = progress?.completedMilestoneIds ?? [];
+    const milestones      = (milestonesFS?.length ?? 0) > 0 ? milestonesFS! : DEFAULT_MILESTONES;
+    const recentPayout    = payouts?.[0];
+    const chartData       = stats?.earningsTrend ?? DEFAULT_CHART;
 
-    const handleCreatePromo = async (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        if (!user || !firestore || isSaving) return;
-        setIsSaving(true);
-        const formData = new FormData(e.currentTarget);
-        const selectedServices = SERVICES.filter(s => formData.get(`service-${s}`) === 'on');
-        const data = {
-            code: (formData.get('code') as string).toUpperCase(),
-            name: formData.get('name') as string,
-            discountType: formData.get('discountType') as string,
-            discountValue: Number(formData.get('discountValue')),
-            maxUses: Number(formData.get('maxUses')) || null,
-            maxUsesPerUser: 1,
-            isActive: true,
-            applicableServices: selectedServices,
-            creatorId: user.uid,
-            usedCount: 0,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-        };
-        try {
-            const ref = await addDoc(collection(firestore, 'promo_codes'), data);
-            await updateDoc(ref, { id: ref.id });
-            toast({ title: 'Campaign Deployed 🚀', description: 'Your promo is now live in the ecosystem.' });
-            setIsCreateOpen(false);
-            (e.target as HTMLFormElement).reset();
-        } catch (err) {
-            toast({ title: 'Error', description: (err as Error).message, variant: 'destructive' });
-        } finally {
-            setIsSaving(false);
+    const nextMilestone   = useMemo(() =>
+        milestones.find(m => !completedIds.includes(m.id)),
+        [milestones, completedIds]);
+    const nextTarget      = nextMilestone?.invitesRequired ?? 100;
+    const progressPct     = Math.min(100, Math.round((totalInvites / nextTarget) * 100));
+
+    /* ── Theme helpers ── */
+    const bg    = isDark ? 'bg-[#070707]'         : 'bg-[#f2f2f2]';
+    const card  = isDark ? 'bg-[#0f0f0f] border-white/[0.07]' : 'bg-white border-gray-200';
+    const card2 = isDark ? 'bg-[#141414] border-white/[0.07]' : 'bg-gray-50 border-gray-200';
+    const txt   = isDark ? 'text-white'            : 'text-gray-900';
+    const sub   = isDark ? 'text-white/50'         : 'text-gray-500';
+    const sub2  = isDark ? 'text-white/25'         : 'text-gray-400';
+    const div   = isDark ? 'border-white/[0.07]'   : 'border-gray-200';
+
+    /* ── Actions ── */
+    const copyCode = async () => {
+        if (copying) return;
+        setCopying(true);
+        try { await navigator.clipboard.writeText(promoCode); } catch {}
+        toast({ title: 'Copied!', description: `${promoCode} is ready to share` });
+        setTimeout(() => setCopying(false), 2000);
+    };
+
+    const shareWhatsApp = () => {
+        const msg = `Use my EataLyft code ${promoCode} and get rewards on your first booking! 🚀`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    };
+
+    const shareNow = async () => {
+        const msg = `Use my EataLyft code ${promoCode} and get rewards on your first booking! 🚀`;
+        if (navigator.share) {
+            try { await navigator.share({ text: msg }); } catch {}
+        } else {
+            shareWhatsApp();
         }
     };
 
+    /* ═══════════════════════════════════════════ RENDER ═════════════ */
     return (
-        <div className="min-h-screen bg-[#070707] text-white pb-32 lg:pb-10">
+        <div className={cn('min-h-screen pb-28 lg:pb-10 transition-colors duration-300', bg, txt)}>
 
-            {/* ─── HEADER ─── */}
-            <header className="sticky top-0 z-30 bg-[#070707]/80 backdrop-blur-xl border-b border-white/[0.06] px-5 md:px-8 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <Avatar className="size-10 ring-2 ring-fuchsia-500/30 ring-offset-2 ring-offset-[#070707]">
+            {/* ══ HEADER ══ */}
+            <header className={cn(
+                'sticky top-0 z-30 backdrop-blur-xl border-b px-5 md:px-8 py-4',
+                'flex items-center justify-between',
+                isDark ? 'bg-[#070707]/80 border-white/[0.06]' : 'bg-white/80 border-gray-200'
+            )}>
+                <div>
+                    <p className={cn('text-[22px] font-black tracking-tight leading-none', txt)}>
+                        Creators <span className="text-[#f20d0d]">Hub</span>
+                    </p>
+                    <p className={cn('text-[11px] mt-0.5', sub)}>
+                        Welcome back, {firstName}! 🔥 Keep sharing, keep earning.
+                    </p>
+                </div>
+                <div className="flex items-center gap-2.5">
+                    <button onClick={toggleTheme}
+                        className={cn('size-9 rounded-xl flex items-center justify-center transition-colors',
+                            isDark ? 'bg-white/5 hover:bg-white/10 text-white/50' : 'bg-gray-100 hover:bg-gray-200 text-gray-500')}>
+                        {isDark ? <Sun size={16} /> : <Moon size={16} />}
+                    </button>
+                    <div className="relative">
+                        <button className={cn('size-9 rounded-xl flex items-center justify-center transition-colors',
+                            isDark ? 'bg-white/5 hover:bg-white/10 text-white/50' : 'bg-gray-100 hover:bg-gray-200 text-gray-500')}>
+                            <Bell size={16} />
+                        </button>
+                        <span className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-[#f20d0d] flex items-center justify-center text-[8px] font-black text-white">3</span>
+                    </div>
+                    <Avatar className="size-9 ring-2 ring-[#f20d0d]/30 ring-offset-1 ring-offset-transparent">
                         <AvatarImage src={user?.photoURL ?? undefined} />
-                        <AvatarFallback className="bg-fuchsia-500/20 text-fuchsia-300 text-sm font-black">
+                        <AvatarFallback className="bg-[#f20d0d]/20 text-[#f20d0d] text-xs font-black">
                             {firstName.charAt(0).toUpperCase()}
                         </AvatarFallback>
                     </Avatar>
-                    <div>
-                        <p className="text-[10px] font-black text-white/30 uppercase tracking-widest leading-none">Creator Studio</p>
-                        <p className="text-sm font-black text-white mt-0.5 leading-tight">
-                            Welcome back, {firstName} 👋
-                        </p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-fuchsia-500/10 border border-fuchsia-500/20">
-                        <span className="size-1.5 rounded-full bg-fuchsia-400 animate-pulse" />
-                        <span className="text-[10px] font-black text-fuchsia-300 uppercase tracking-widest">Live</span>
-                    </div>
-                    <Button onClick={() => setIsCreateOpen(true)} size="sm"
-                        className="hidden sm:flex h-9 px-4 rounded-xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:opacity-90 font-black text-[10px] uppercase tracking-widest gap-1.5 shadow-lg shadow-fuchsia-500/20 border-0">
-                        <Plus size={14} /> New Campaign
-                    </Button>
                 </div>
             </header>
 
-            <div className="max-w-6xl mx-auto px-5 md:px-8 py-8 space-y-8">
+            <div className="max-w-2xl lg:max-w-6xl mx-auto px-4 sm:px-5 lg:px-8 py-6 space-y-5">
 
-                {/* ─── STAT CARDS ─── */}
-                <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-                    {stats.map(({ label, value, sub, icon: Icon, color, href }) => (
-                        <Link key={label} href={href}
-                            className="group relative overflow-hidden rounded-2xl bg-[#111] border border-white/[0.07] p-5 hover:border-white/15 transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98] block">
-                            <div className={`absolute inset-0 bg-gradient-to-br ${color} opacity-0 group-hover:opacity-5 transition-opacity duration-300`} />
-                            <div className={`size-9 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center mb-4 shadow-lg`}>
-                                <Icon size={16} className="text-white" />
+                {/* ══ ROW 1: Earnings hero + Promo code ══ */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                    {/* Total Earnings card */}
+                    <div className={cn('rounded-2xl border p-5 relative overflow-hidden', card)}>
+                        <div className="absolute inset-0 bg-gradient-to-br from-[#f20d0d]/5 to-transparent pointer-events-none" />
+                        <div className="flex items-center justify-between mb-3">
+                            <p className={cn('text-[11px] font-bold uppercase tracking-widest', sub)}>Total Earnings</p>
+                            <button className={cn('size-6 flex items-center justify-center', sub)}>
+                                <BarChart2 size={14} />
+                            </button>
+                        </div>
+                        <p className={cn('text-3xl font-black tracking-tight leading-none', txt)}>
+                            {totalEarnings.toLocaleString()} <span className="text-[#f20d0d] text-xl">FCFA</span>
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-2">
+                            {weeklyGrowth >= 0
+                                ? <TrendingUp size={13} className="text-emerald-400" />
+                                : <TrendingDown size={13} className="text-red-400" />}
+                            <span className={cn('text-[11px] font-bold', weeklyGrowth >= 0 ? 'text-emerald-400' : 'text-red-400')}>
+                                {weeklyGrowth >= 0 ? '+' : ''}{weeklyGrowth}% this week
+                            </span>
+                        </div>
+                        {/* Mini sparkline */}
+                        <div className="mt-3 h-12">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={chartData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                                    <defs>
+                                        <linearGradient id="miniGrad" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%"  stopColor="#f20d0d" stopOpacity={0.3} />
+                                            <stop offset="95%" stopColor="#f20d0d" stopOpacity={0} />
+                                        </linearGradient>
+                                    </defs>
+                                    <Area type="monotone" dataKey="amount" stroke="#f20d0d" strokeWidth={2} fill="url(#miniGrad)" dot={false} />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+
+                    {/* Promo code card */}
+                    <div className={cn('rounded-2xl border p-5 flex flex-col gap-4', card)}>
+                        <p className={cn('text-[11px] font-bold uppercase tracking-widest', sub)}>Your Promo Code</p>
+                        <div className={cn('flex items-center justify-between rounded-xl border px-4 py-3', div, isDark ? 'bg-[#1a1a1a]' : 'bg-gray-50')}>
+                            <span className={cn('font-black text-xl tracking-[0.2em]', txt)}>{promoCode}</span>
+                            <button onClick={copyCode}
+                                className={cn('size-8 rounded-lg flex items-center justify-center transition-colors',
+                                    copying ? 'text-emerald-400' : isDark ? 'text-white/40 hover:text-white' : 'text-gray-400 hover:text-gray-900')}>
+                                {copying ? <CheckCircle2 size={16} /> : <Copy size={16} />}
+                            </button>
+                        </div>
+                        <button onClick={shareWhatsApp}
+                            className="w-full h-11 rounded-xl bg-[#f20d0d] hover:bg-[#d40b0b] active:scale-95 transition-all text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#f20d0d]/20">
+                            <Share2 size={15} /> Share &amp; Earn
+                        </button>
+                    </div>
+                </div>
+
+                {/* ══ ROW 2: Share message card ══ */}
+                <div className={cn('rounded-2xl border p-5', card)}>
+                    <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-2">
+                                <p className={cn('text-[11px] font-bold uppercase tracking-widest', sub)}>Share this message</p>
+                                <span className="size-5 rounded-full bg-[#25D366] flex items-center justify-center text-white text-[9px] font-black">W</span>
                             </div>
-                            <p className="text-2xl font-black text-white leading-none mb-1">{value}</p>
-                            <p className="text-[11px] font-bold text-white/50">{label}</p>
-                            <p className="text-[10px] text-white/25 mt-0.5">{sub}</p>
-                            <ArrowUpRight size={12} className="absolute top-4 right-4 text-white/20 group-hover:text-white/50 transition-colors" />
-                        </Link>
+                            <p className={cn('text-sm leading-relaxed', sub)}>
+                                Use my EataLyft code{' '}
+                                <span className="text-[#f20d0d] font-black">{promoCode}</span>{' '}
+                                and get rewards on your first booking! 🚀
+                            </p>
+                        </div>
+                        <button onClick={copyCode}
+                            className={cn('size-9 shrink-0 rounded-xl flex items-center justify-center transition-colors',
+                                isDark ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-400')}>
+                            <Copy size={14} />
+                        </button>
+                    </div>
+                    <button onClick={shareNow}
+                        className="mt-4 w-full h-11 rounded-xl bg-[#f20d0d] hover:bg-[#d40b0b] active:scale-95 transition-all text-white font-black text-sm shadow-lg shadow-[#f20d0d]/20">
+                        Share Now
+                    </button>
+                </div>
+
+                {/* ══ ROW 3: Stats (4 cols) ══ */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[
+                        { label: 'Clicks',     value: (stats?.clicks     ?? 0).toLocaleString(), growth: stats?.clicksGrowth     ?? 0, icon: MousePointerClick },
+                        { label: 'Signups',    value: (stats?.signups    ?? 0).toLocaleString(), growth: stats?.signupsGrowth    ?? 0, icon: UserPlus },
+                        { label: 'Invites',    value: (stats?.invites    ?? 0).toLocaleString(), growth: stats?.invitesGrowth    ?? 0, icon: Send },
+                        { label: 'Conversion', value: `${(stats?.conversions ?? 0).toFixed(1)}%`, growth: stats?.conversionGrowth ?? 0, icon: TrendingUp },
+                    ].map(({ label, value, growth, icon: Icon }) => (
+                        <div key={label} className={cn('rounded-2xl border p-4', card)}>
+                            <div className="flex items-center gap-2 mb-2">
+                                <Icon size={14} className={sub} />
+                                <p className={cn('text-[10px] font-bold uppercase tracking-widest', sub)}>{label}</p>
+                            </div>
+                            <p className={cn('text-xl font-black', txt)}>{value}</p>
+                            <div className="flex items-center gap-1 mt-1">
+                                {growth >= 0
+                                    ? <TrendingUp size={10} className="text-emerald-400" />
+                                    : <TrendingDown size={10} className="text-red-400" />}
+                                <span className={cn('text-[10px] font-bold', growth >= 0 ? 'text-emerald-400' : 'text-red-400')}>
+                                    {growth >= 0 ? '+' : ''}{growth}%
+                                </span>
+                            </div>
+                        </div>
                     ))}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* ══ ROW 4: Chart + Leaderboard ══ */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
-                    {/* ─── CAMPAIGNS PANEL ─── */}
-                    <div className="lg:col-span-2 space-y-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-[10px] font-black text-white/30 uppercase tracking-[0.3em]">Active Campaigns</p>
-                                <h2 className="text-lg font-black text-white mt-0.5">Promo Nodes</h2>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Link href="/creators/campaigns"
-                                    className="flex items-center gap-1 text-[10px] font-black text-fuchsia-400 uppercase tracking-widest hover:text-fuchsia-300 transition-colors">
-                                    See All <ChevronRight size={10} />
-                                </Link>
-                                <button onClick={() => setIsCreateOpen(true)}
-                                    className="sm:hidden size-8 rounded-xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center hover:bg-fuchsia-500/20 transition-colors touch-manipulation">
-                                    <Plus size={14} className="text-fuchsia-400" />
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-white/[0.07] bg-[#0e0e0e] overflow-hidden divide-y divide-white/[0.05]">
-                            {arePromosLoading ? (
-                                <div className="p-8 flex justify-center">
-                                    <Loader2 className="animate-spin size-5 text-fuchsia-500" />
-                                </div>
-                            ) : filteredPromos.length === 0 ? (
-                                <div className="p-10 flex flex-col items-center gap-4 text-center">
-                                    <div className="size-14 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center">
-                                        <Tag size={22} className="text-fuchsia-400" />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-black text-white/50">No campaigns yet</p>
-                                        <p className="text-[11px] text-white/25 mt-1">Deploy your first promo node</p>
-                                    </div>
-                                    <button onClick={() => setIsCreateOpen(true)}
-                                        className="px-5 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-black uppercase tracking-widest transition-all active:scale-95 touch-manipulation">
-                                        Create Campaign
+                    {/* Earnings Overview chart */}
+                    <div className={cn('rounded-2xl border p-5', card)}>
+                        <div className="flex items-center justify-between mb-4">
+                            <p className={cn('text-sm font-black', txt)}>Earnings Overview</p>
+                            <div className={cn('flex items-center rounded-xl overflow-hidden border text-[10px] font-black', div)}>
+                                {(['week', 'month'] as const).map(r => (
+                                    <button key={r} onClick={() => setChartRange(r)}
+                                        className={cn('px-3 py-1.5 transition-colors uppercase tracking-widest',
+                                            chartRange === r
+                                                ? 'bg-[#f20d0d] text-white'
+                                                : isDark ? 'text-white/40 hover:text-white' : 'text-gray-400 hover:text-gray-700')}>
+                                        {r === 'week' ? 'This Week' : 'Month'}
                                     </button>
-                                </div>
-                            ) : (
-                                filteredPromos.slice(0, 5).map(promo => (
-                                    <div key={promo.id} className="flex items-center gap-4 px-4 py-3.5 hover:bg-white/[0.02] transition-colors group">
-                                        <div className="size-9 rounded-xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center shrink-0">
-                                            <Tag size={14} className="text-fuchsia-400" />
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2">
-                                                <p className="text-[12px] font-black text-white truncate">{promo.name}</p>
-                                                <Badge className={cn('text-[8px] font-black uppercase tracking-widest border-0 h-4 px-1.5',
-                                                    promo.isActive ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/10 text-white/30')}>
-                                                    {promo.isActive ? 'ACTIVE' : 'PAUSED'}
-                                                </Badge>
-                                            </div>
-                                            <p className="text-[10px] text-white/30 font-mono mt-0.5">#{promo.code}</p>
-                                        </div>
-                                        <div className="text-right shrink-0">
-                                            <p className="text-[13px] font-black text-white">
-                                                {promo.discountType === 'percentage' ? `${promo.discountValue}%` : `XAF ${promo.discountValue}`}
-                                            </p>
-                                            <p className="text-[10px] text-white/25">{promo.usedCount || 0} uses</p>
-                                        </div>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-
-                        {/* Creator profile CTA */}
-                        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-fuchsia-900/30 to-pink-900/20 border border-fuchsia-500/20 p-5">
-                            <div className="absolute -top-8 -right-8 size-32 rounded-full bg-fuchsia-500/10 blur-2xl pointer-events-none" />
-                            <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                                <div>
-                                    <p className="text-[10px] font-black text-fuchsia-400 uppercase tracking-widest mb-1">Profile Incomplete</p>
-                                    <p className="text-sm font-black text-white">Complete your creator profile</p>
-                                    <p className="text-[11px] text-white/40 mt-0.5">Brands can only contact verified profiles.</p>
-                                </div>
-                                <Link href="/creators/profile"
-                                    className="shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all active:scale-95 touch-manipulation shadow-lg shadow-fuchsia-500/20">
-                                    Set Up <ArrowUpRight size={12} />
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* ─── RIGHT COLUMN ─── */}
-                    <div className="space-y-4">
-                        {/* Quick Links */}
-                        <div>
-                            <p className="text-[10px] font-black text-white/30 uppercase tracking-[0.3em] mb-3">Quick Access</p>
-                            <div className="space-y-2">
-                                {QUICK_LINKS.map(({ label, href, icon: Icon, desc }) => (
-                                    <Link key={label} href={href}
-                                        className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#111] border border-white/[0.07] hover:border-fuchsia-500/25 hover:bg-fuchsia-500/5 transition-all duration-200 group">
-                                        <div className="size-8 rounded-lg bg-fuchsia-500/10 flex items-center justify-center shrink-0">
-                                            <Icon size={14} className="text-fuchsia-400" />
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <p className="text-[12px] font-black text-white">{label}</p>
-                                            <p className="text-[10px] text-white/30">{desc}</p>
-                                        </div>
-                                        <ArrowUpRight size={12} className="text-white/20 group-hover:text-fuchsia-400 transition-colors" />
-                                    </Link>
                                 ))}
                             </div>
                         </div>
+                        <ResponsiveContainer width="100%" height={180}>
+                            <AreaChart data={chartData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="earningsGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%"  stopColor="#f20d0d" stopOpacity={0.35} />
+                                        <stop offset="95%" stopColor="#f20d0d" stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <XAxis dataKey="day" tick={{ fontSize: 10, fill: isDark ? 'rgba(255,255,255,0.3)' : '#9ca3af' }} axisLine={false} tickLine={false} />
+                                <YAxis tick={{ fontSize: 10, fill: isDark ? 'rgba(255,255,255,0.3)' : '#9ca3af' }} axisLine={false} tickLine={false}
+                                    tickFormatter={v => v >= 1000 ? `${v/1000}K` : String(v)} />
+                                <ReTooltip content={<ChartTooltip isDark={isDark} />} cursor={{ stroke: isDark ? 'rgba(255,255,255,0.1)' : '#e5e7eb', strokeWidth: 1 }} />
+                                <Area type="monotone" dataKey="amount" stroke="#f20d0d" strokeWidth={2.5} fill="url(#earningsGrad)" dot={false} activeDot={{ r: 4, fill: '#f20d0d', stroke: 'none' }} />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
 
-                        {/* Ecosystem security */}
-                        <div className="rounded-2xl bg-[#0e0e0e] border border-white/[0.07] p-5 text-center space-y-3">
-                            <div className="size-10 rounded-xl bg-[#1a1a1a] border border-white/10 flex items-center justify-center mx-auto">
-                                <ShieldCheck size={18} className="text-fuchsia-400" />
-                            </div>
-                            <p className="text-[11px] font-black text-white uppercase tracking-widest">Protocol Guard</p>
-                            <p className="text-[10px] text-white/30 leading-relaxed">Promo codes are end-to-end encrypted. Yields settled instantly via EataPay.</p>
-                        </div>
-
-                        {/* Content empty state */}
-                        <div className="rounded-2xl bg-[#0e0e0e] border border-white/[0.07] p-5 flex flex-col items-center text-center gap-3">
-                            <div className="size-10 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center">
-                                <TrendingUp size={16} className="text-pink-400" />
-                            </div>
-                            <div>
-                                <p className="text-[12px] font-black text-white">No Content Yet</p>
-                                <p className="text-[10px] text-white/30 mt-0.5">Create content linked to EataLyft services to unlock brand deal eligibility.</p>
-                            </div>
-                            <Link href="/creators/content"
-                                className="text-[10px] font-black text-fuchsia-400 hover:text-fuchsia-300 transition-colors flex items-center gap-1 uppercase tracking-widest">
-                                Add Content <ChevronRight size={10} />
+                    {/* Leaderboard */}
+                    <div className={cn('rounded-2xl border p-5', card)}>
+                        <div className="flex items-center justify-between mb-4">
+                            <p className={cn('text-sm font-black', txt)}>Leaderboard</p>
+                            <Link href="/creators/referrals" className="text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity flex items-center gap-1">
+                                See all <ChevronRight size={11} />
                             </Link>
+                        </div>
+                        <div className="space-y-3">
+                            {(leaderboard && leaderboard.length > 0 ? leaderboard : [
+                                { id: '1', displayName: 'King David',   totalEarnings: 785000 },
+                                { id: '2', displayName: 'Queen Esther', totalEarnings: 612000 },
+                                { id: '3', displayName: 'Young Boss',   totalEarnings: 487500 },
+                                { id: '4', displayName: 'Afro Queen',   totalEarnings: 412000 },
+                            ] as LeaderEntry[]).map((entry, idx) => (
+                                <div key={entry.id} className={cn(
+                                    'flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors',
+                                    idx === 2 ? 'bg-[#f20d0d]/10 border border-[#f20d0d]/20' : isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-gray-50'
+                                )}>
+                                    <RankBadge rank={idx + 1} />
+                                    <Avatar className={cn('size-8 shrink-0', idx === 0 ? 'ring-2 ring-yellow-400/50' : idx === 1 ? 'ring-2 ring-slate-300/50' : idx === 2 ? 'ring-2 ring-[#f20d0d]/50' : '')}>
+                                        <AvatarImage src={entry.photoURL} />
+                                        <AvatarFallback className="bg-[#f20d0d]/20 text-[#f20d0d] text-[10px] font-black">
+                                            {entry.displayName.charAt(0)}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div className="flex-1 min-w-0">
+                                        <p className={cn('text-[12px] font-black truncate', txt)}>{entry.displayName}</p>
+                                        {entry.handle && <p className={cn('text-[10px]', sub2)}>@{entry.handle}</p>}
+                                    </div>
+                                    <p className={cn('text-[12px] font-black shrink-0', idx === 2 ? 'text-[#f20d0d]' : txt)}>
+                                        {entry.totalEarnings.toLocaleString()} <span className={cn('text-[9px]', sub)}>FCFA</span>
+                                    </p>
+                                </div>
+                            ))}
                         </div>
                     </div>
                 </div>
-            </div>
 
-            {/* ═══ DEPLOY CAMPAIGN MODAL ═══ */}
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-                <DialogContent className="p-0 gap-0 bg-transparent border-none shadow-none max-w-md w-full mx-auto [&>button]:hidden">
-                    <motion.div
-                        initial={{ opacity: 0, y: 30, scale: 0.97 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        className="relative bg-[#141414] border border-white/10 rounded-[2rem] overflow-hidden shadow-2xl"
-                    >
-                        <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-fuchsia-500/60 to-transparent" />
-                        <div className="flex items-center justify-between p-6 border-b border-white/[0.06]">
-                            <div className="flex items-center gap-3">
-                                <div className="size-9 rounded-xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center">
-                                    <Sparkles size={16} className="text-fuchsia-400 animate-pulse" />
-                                </div>
-                                <div>
-                                    <h2 className="text-base font-black text-white uppercase tracking-tight">New Campaign</h2>
-                                    <p className="text-[9px] text-white/30 font-bold uppercase tracking-widest">Deploy promo node</p>
-                                </div>
-                            </div>
-                            <button onClick={() => setIsCreateOpen(false)}
-                                className="size-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors touch-manipulation">
-                                <X size={14} className="text-white/50" />
-                            </button>
+                {/* ══ ROW 5: Milestones + Next Reward ══ */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                    {/* Milestone track */}
+                    <div className={cn('rounded-2xl border p-5', card)}>
+                        <p className={cn('text-sm font-black mb-5', txt)}>Reward Milestones</p>
+                        <div className="relative flex items-start justify-between">
+                            {/* Connecting line */}
+                            <div className={cn('absolute top-5 left-0 right-0 h-0.5', isDark ? 'bg-white/10' : 'bg-gray-200')} />
+                            <div className="absolute top-5 left-0 h-0.5 bg-[#f20d0d] transition-all duration-700"
+                                style={{ width: `${Math.min(100, (completedIds.length / milestones.length) * 100)}%` }} />
+
+                            {milestones.map((m) => {
+                                const done     = completedIds.includes(m.id);
+                                const isNext   = m.id === nextMilestone?.id;
+                                const locked   = !done && !isNext;
+                                return (
+                                    <div key={m.id} className="relative flex flex-col items-center gap-2 z-10" style={{ flex: '1 1 0' }}>
+                                        <div className={cn(
+                                            'size-10 rounded-full flex items-center justify-center border-2 transition-all',
+                                            done   ? 'bg-[#f20d0d] border-[#f20d0d] text-white'
+                                                   : isNext ? 'bg-[#f20d0d]/10 border-[#f20d0d] text-[#f20d0d]'
+                                                   : isDark ? 'bg-[#1a1a1a] border-white/10 text-white/20'
+                                                   : 'bg-gray-100 border-gray-200 text-gray-300'
+                                        )}>
+                                            {done   ? <CheckCircle2 size={16} />
+                                                    : isNext ? <Gift size={16} />
+                                                    : <Lock size={14} />}
+                                        </div>
+                                        <div className="text-center">
+                                            <p className={cn('text-[9px] font-black', done ? 'text-[#f20d0d]' : isNext ? txt : sub2)}>{m.label}</p>
+                                            <p className={cn('text-[8px] mt-0.5 font-bold',
+                                                done ? 'text-emerald-400' : isNext ? 'text-[#f20d0d]' : sub2)}>
+                                                {done ? 'Completed' : isNext ? 'In Progress' : 'Locked'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
+                    </div>
 
-                        <form onSubmit={handleCreatePromo} className="p-6 space-y-5 max-h-[70vh] overflow-y-auto no-scrollbar">
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest">Voucher Code</Label>
-                                <Input name="code" required placeholder="e.g. ZAYNE50"
-                                    className="h-12 rounded-2xl bg-[#1c1c1c] border-white/10 font-black text-xl uppercase tracking-widest focus:border-fuchsia-500/50 text-white placeholder:text-white/20" />
+                    {/* Next Reward card */}
+                    <div className={cn('rounded-2xl border p-5 flex flex-col gap-4', card)}>
+                        <p className={cn('text-sm font-black', txt)}>Next Reward</p>
+                        <div className="flex items-center gap-4">
+                            <div className="size-14 rounded-2xl bg-[#f20d0d]/10 border border-[#f20d0d]/20 flex items-center justify-center shrink-0">
+                                <Gift size={24} className="text-[#f20d0d]" />
                             </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest">Campaign Name</Label>
-                                <Input name="name" required placeholder="Summer Mobility Special"
-                                    className="h-12 rounded-2xl bg-[#1c1c1c] border-white/10 font-bold focus:border-fuchsia-500/50 text-white placeholder:text-white/20" />
+                            <div>
+                                <p className={cn('text-2xl font-black', txt)}>
+                                    {nextMilestone?.rewardLabel ?? '250,000 FCFA'}
+                                </p>
+                                <p className={cn('text-[11px] mt-0.5', sub)}>
+                                    Reach {nextMilestone?.invitesRequired ?? 100} invites to unlock
+                                </p>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest">Discount Type</Label>
-                                    <Select name="discountType" defaultValue="percentage">
-                                        <SelectTrigger className="h-12 rounded-2xl bg-[#1c1c1c] border-white/10 font-bold text-xs text-white">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent className="rounded-2xl bg-[#1a1a1a] border-white/10">
-                                            <SelectItem value="percentage" className="font-bold text-white">Percentage (%)</SelectItem>
-                                            <SelectItem value="fixed" className="font-bold text-white">Fixed (XAF)</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                        </div>
+                        {/* Progress bar */}
+                        <div>
+                            <div className="flex items-center justify-between mb-1.5">
+                                <span className={cn('text-[10px] font-bold', sub)}>{totalInvites} / {nextTarget} invites</span>
+                                <span className="text-[10px] font-black text-[#f20d0d]">{progressPct}%</span>
+                            </div>
+                            <div className={cn('h-2.5 rounded-full overflow-hidden', isDark ? 'bg-white/10' : 'bg-gray-200')}>
+                                <div className="h-full bg-[#f20d0d] rounded-full transition-all duration-700"
+                                    style={{ width: `${progressPct}%` }} />
+                            </div>
+                        </div>
+                        <Link href="/creators/rewards"
+                            className="text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity flex items-center gap-1">
+                            View all rewards <ChevronRight size={11} />
+                        </Link>
+                    </div>
+                </div>
+
+                {/* ══ ROW 6: Referral Bonuses + Recent Payout ══ */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                    {/* Referral Bonuses */}
+                    <div className={cn('rounded-2xl border p-5', card)}>
+                        <p className={cn('text-sm font-black mb-4', txt)}>Referral Bonuses</p>
+                        <div className="grid grid-cols-3 gap-3">
+                            {[
+                                { label: 'Per Signup',     value: '500',  suffix: 'FCFA' },
+                                { label: 'Per Booking',    value: '1,000', suffix: 'FCFA' },
+                                { label: 'Cashout Bonus',  value: '5',    suffix: '%' },
+                            ].map(({ label, value, suffix }) => (
+                                <div key={label} className={cn('rounded-xl p-3 text-center border', card2, div)}>
+                                    <p className={cn('text-[9px] font-bold uppercase tracking-widest mb-1', sub)}>{label}</p>
+                                    <p className={cn('text-lg font-black leading-none', txt)}>
+                                        {value} <span className="text-[#f20d0d] text-[11px]">{suffix}</span>
+                                    </p>
                                 </div>
-                                <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest">Value</Label>
-                                    <Input name="discountValue" type="number" defaultValue={10} required
-                                        className="h-12 rounded-2xl bg-[#1c1c1c] border-white/10 font-black text-xl focus:border-fuchsia-500/50 text-white" />
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Recent Payout */}
+                    <div className={cn('rounded-2xl border p-5 flex flex-col gap-4', card)}>
+                        <p className={cn('text-sm font-black', txt)}>Recent Payout</p>
+                        {recentPayout ? (
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className={cn('text-2xl font-black', txt)}>
+                                        {recentPayout.amount.toLocaleString()} <span className="text-[#f20d0d] text-sm">FCFA</span>
+                                    </p>
+                                    <p className={cn('text-[11px] mt-1', sub)}>
+                                        {recentPayout.createdAt?.seconds
+                                            ? format(new Date(recentPayout.createdAt.seconds * 1000), 'd MMM, yyyy')
+                                            : '—'}
+                                    </p>
                                 </div>
+                                <span className={cn('px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest',
+                                    recentPayout.status === 'paid'
+                                        ? 'bg-emerald-500/15 text-emerald-400'
+                                        : 'bg-amber-500/15 text-amber-400')}>
+                                    {recentPayout.status}
+                                </span>
                             </div>
-                            <div className="space-y-2">
-                                <Label className="text-[10px] font-black text-fuchsia-400 uppercase tracking-widest">Applies To</Label>
-                                <div className="grid grid-cols-2 gap-2">
-                                    {SERVICES.map(s => (
-                                        <label key={s} className="flex items-center gap-2.5 p-3 rounded-xl bg-[#1c1c1c] border border-white/10 cursor-pointer hover:border-fuchsia-500/30 transition-all group">
-                                            <Checkbox name={`service-${s}`} defaultChecked className="border-white/30" />
-                                            <span className="text-[11px] font-black text-white/60 group-hover:text-white uppercase tracking-widest">{s}</span>
-                                        </label>
-                                    ))}
+                        ) : (
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className={cn('text-2xl font-black', txt)}>
+                                        150,000 <span className="text-[#f20d0d] text-sm">FCFA</span>
+                                    </p>
+                                    <p className={cn('text-[11px] mt-1', sub)}>12 May, 2025</p>
                                 </div>
+                                <span className="px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-emerald-500/15 text-emerald-400">
+                                    Paid
+                                </span>
                             </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest">Max Uses (optional)</Label>
-                                <Input name="maxUses" type="number" placeholder="Unlimited"
-                                    className="h-12 rounded-2xl bg-[#1c1c1c] border-white/10 font-bold focus:border-fuchsia-500/50 text-white placeholder:text-white/20" />
+                        )}
+                        <Link href="/creators/earnings"
+                            className="text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity flex items-center gap-1">
+                            View payout history <ChevronRight size={11} />
+                        </Link>
+                    </div>
+                </div>
+
+                {/* ══ ROW 7: Top Creator + Total Creators ══ */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                    {/* Top Creator social proof */}
+                    <div className={cn('rounded-2xl border p-5', card)}>
+                        <div className="flex items-start gap-4">
+                            <div className="relative shrink-0">
+                                <div className="size-14 rounded-2xl bg-[#f20d0d]/20 flex items-center justify-center">
+                                    <Trophy size={24} className="text-[#f20d0d]" />
+                                </div>
+                                <span className="absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full bg-[#f20d0d] text-[8px] font-black text-white whitespace-nowrap">
+                                    Top 1 This Week
+                                </span>
                             </div>
-                            <button type="submit" disabled={isSaving}
-                                className="w-full h-14 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:opacity-90 disabled:opacity-40 text-white font-black text-sm uppercase tracking-widest transition-all active:scale-[0.98] touch-manipulation shadow-xl shadow-fuchsia-500/20 flex items-center justify-center gap-2">
-                                {isSaving ? <><Loader2 size={16} className="animate-spin" /> Deploying…</> : <><Zap size={16} /> Deploy Campaign</>}
-                            </button>
-                        </form>
-                    </motion.div>
-                </DialogContent>
-            </Dialog>
+                            <div className="flex-1 min-w-0">
+                                <p className={cn('text-sm font-black', txt)}>Top Creator</p>
+                                <p className="text-[#f20d0d] text-[11px] font-bold mt-0.5">@kvng_steve</p>
+                                <p className={cn('text-[10px]', sub)}>2.8K followers</p>
+                            </div>
+                        </div>
+                        <div className={cn('mt-4 rounded-xl p-3 border', card2, div)}>
+                            <p className={cn('text-[12px] leading-relaxed italic', sub)}>
+                                &ldquo;EataLyft changed my hustle! I earn daily just by sharing.&rdquo;
+                            </p>
+                            <div className="flex items-center gap-1 mt-2">
+                                {[1,2,3,4,5].map(s => <Star key={s} size={11} className="fill-amber-400 text-amber-400" />)}
+                                <Heart size={11} className="fill-[#f20d0d] text-[#f20d0d] ml-2" />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Total Creators */}
+                    <div className={cn('rounded-2xl border p-5', card)}>
+                        <p className={cn('text-sm font-black mb-3', txt)}>Total Creators</p>
+                        <p className={cn('text-4xl font-black', txt)}>
+                            12,540<span className="text-[#f20d0d]">+</span>
+                        </p>
+                        <p className={cn('text-[11px] mt-1', sub)}>Active creators earning with EataLyft</p>
+                        <div className="flex items-center mt-4 -space-x-2">
+                            {[0,1,2,3,4].map(i => (
+                                <div key={i} className="size-8 rounded-full bg-gradient-to-br from-[#f20d0d]/40 to-[#f20d0d]/20 border-2 border-[#0f0f0f] flex items-center justify-center">
+                                    <Users size={12} className="text-[#f20d0d]" />
+                                </div>
+                            ))}
+                            <div className={cn('size-8 rounded-full border-2 flex items-center justify-center text-[8px] font-black text-[#f20d0d]',
+                                isDark ? 'bg-[#1a1a1a] border-[#0f0f0f]' : 'bg-gray-100 border-white')}>
+                                +12K
+                            </div>
+                        </div>
+                        <Link href="/creators/referrals"
+                            className="mt-4 flex items-center gap-1 text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity">
+                            Join the network <ChevronRight size={11} />
+                        </Link>
+                    </div>
+                </div>
+
+            </div>
         </div>
     );
 }

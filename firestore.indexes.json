@@ -935,5 +935,32 @@
         }
       ]
     }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "creator_leaderboard",
+      "fieldPath": "totalEarnings",
+      "ttl": false,
+      "indexes": [
+        { "order": "ASCENDING",  "queryScope": "COLLECTION" },
+        { "order": "DESCENDING", "queryScope": "COLLECTION" }
+      ]
+    },
+    {
+      "collectionGroup": "creator_leaderboard",
+      "fieldPath": "weeklyEarnings",
+      "ttl": false,
+      "indexes": [
+        { "order": "DESCENDING", "queryScope": "COLLECTION" }
+      ]
+    },
+    {
+      "collectionGroup": "creator_milestones",
+      "fieldPath": "order",
+      "ttl": false,
+      "indexes": [
+        { "order": "ASCENDING",  "queryScope": "COLLECTION" }
+      ]
+    }
   ]
 }

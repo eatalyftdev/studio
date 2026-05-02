@@ -7,6 +7,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import PortalSidebar from '@/components/creators/portal-sidebar';
 import PortalMobileNav from '@/components/creators/portal-mobile-nav';
+import { CreatorThemeProvider } from '@/components/creators/theme-context';
 
 const AUTH_PAGES = ['/creators', '/creators/login'];
 
@@ -55,7 +56,7 @@ export default function CreatorsLayout({ children }: { children: ReactNode }) {
     }, [user, isUserLoading, firestore, router, isAuthPage]);
 
     if (isAuthPage) {
-        return <>{children}</>;
+        return <CreatorThemeProvider>{children}</CreatorThemeProvider>;
     }
 
     if (isUserLoading || isCheckingRole) {
@@ -66,17 +67,17 @@ export default function CreatorsLayout({ children }: { children: ReactNode }) {
         );
     }
 
-    if (!isAuthorized) {
-        return null;
-    }
+    if (!isAuthorized) return null;
 
     return (
-        <div className="flex h-screen w-full bg-[#070707] text-white overflow-hidden">
-            <PortalSidebar userRole={userRole} />
-            <main className="flex-1 overflow-y-auto overflow-x-hidden relative">
-                {children}
-            </main>
-            <PortalMobileNav />
-        </div>
+        <CreatorThemeProvider>
+            <div className="flex h-screen w-full bg-[#070707] text-white overflow-hidden">
+                <PortalSidebar userRole={userRole} />
+                <main className="flex-1 overflow-y-auto overflow-x-hidden relative">
+                    {children}
+                </main>
+                <PortalMobileNav />
+            </div>
+        </CreatorThemeProvider>
     );
 }

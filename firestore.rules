@@ -743,6 +743,80 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    /* =====================================================
+       🎨 CREATORS HUB — Stats, Leaderboard, Milestones,
+          Progress, Payouts, Requests, Reward Catalog
+    ===================================================== */
+
+    function isCreator() {
+      return isSignedIn() && (
+        getUserData().get('role', '') == 'creator' ||
+        getUserData().get('role', '') == 'influencer'
+      );
+    }
+
+    // Per-user stats (written by backend/cloud functions; read by owner)
+    match /creator_stats/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Public leaderboard — any signed-in creator can read; admin writes
+    match /creator_leaderboard/{uid} {
+      allow read:  if isCreator() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Global milestone definitions — any creator can read; admin manages
+    match /creator_milestones/{milestoneId} {
+      allow read:  if isCreator() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Per-user milestone progress — owner reads/writes; admin writes
+    match /creator_progress/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid) || isAdmin();
+    }
+
+    // Per-user payout history — owner reads; admin writes
+    match /creator_payouts/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+      match /history/{payoutId} {
+        allow read:  if isOwner(uid) || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Per-user payout & reward requests — owner creates/reads; admin updates status
+    match /creator_requests/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+      match /list/{requestId} {
+        allow read:   if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid) && isCreator();
+        allow update: if isAdmin();
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Reward catalog — any creator reads; admin manages
+    match /creator_reward_catalog/{rewardId} {
+      allow read:  if isCreator() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Per-user referral list — owner reads; backend/admin writes
+    match /creator_referrals/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+      match /list/{referralId} {
+        allow read:  if isOwner(uid) || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
     match /{path=**} {
       allow read, write: if isAdmin();
     }
