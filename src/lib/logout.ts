@@ -25,6 +25,10 @@ const SESSION_KEYS = [
   'eatalyft_admin_perms',
   'eatalyft_admin_role',
   'eatalyft_admin_role_id',
+  // Must be cleared here because performLogout() calls window.location.replace()
+  // before onIdTokenChanged(null) fires — if left set, PwaRedirect fires on the
+  // next page load and triggers a stale Firestore read even when no user exists.
+  'eatalyft_logged_in',
 ];
 
 /**

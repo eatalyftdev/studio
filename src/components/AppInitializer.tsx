@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -69,8 +69,23 @@ function RoleGuard() {
 }
 
 /**
- * @fileOverview Role-Based Redirection Node.
- * Detects standalone mode (PWA) and automatically routes users to Thier operational hub.
+ * PwaRedirect — routes a logged-in user from the root "/" to their dashboard.
+ *
+ * Fires when:
+ *   - App is in PWA standalone mode, OR
+ *   - The user was previously logged in (eatalyft_logged_in flag in localStorage)
+ *
+ * IMPORTANT DESIGN RULES:
+ *   1. Only redirects from "/" — never from "/login" or any other path.
+ *      The login page owns its own "already signed in" redirect via isRedirectingRef.
+ *      Having both fire simultaneously causes a double-redirect race that appears
+ *      as a page reload loop.
+ *   2. Uses a didRedirect ref to fire exactly once per (uid, pathname) pair.
+ *      Without this, the effect re-fires on every hourly token refresh, producing
+ *      repeated Firestore reads and spurious router.replace() calls.
+ *   3. The eatalyft_logged_in flag is cleared in logout.ts SESSION_KEYS so it
+ *      is always wiped during logout, even when window.location.replace() fires
+ *      before onIdTokenChanged(null) can update React state.
  */
 function PwaRedirect() {
   const { user, isUserLoading } = useUser();
@@ -78,61 +93,68 @@ function PwaRedirect() {
   const router = useRouter();
   const pathname = usePathname();
   const firestore = useFirestore();
+  const didRedirect = useRef(false);
+
+  // Reset the one-shot guard whenever the authenticated user or current path changes
+  // so a new login or navigation always gets a fresh redirect evaluation.
+  useEffect(() => {
+    didRedirect.current = false;
+  }, [user?.uid, pathname]);
 
   useEffect(() => {
+    // Only redirect from the root path.
+    // /login — handled by the login page's own isRedirectingRef guard.
+    // /app-entry — handled by the app-entry page's own didRedirect guard.
+    if (pathname !== '/') return;
+
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
     const isLoggedInCache = localStorage.getItem('eatalyft_logged_in') === 'true';
-    
+
+    // Only run for PWA launches or sessions where the user was previously logged in.
+    if (!isStandalone && !isLoggedInCache) return;
+
     const handleRedirect = async () => {
-        if (!isUserLoading && user && (pathname === '/' || pathname === '/login')) {
-            if (!firestore) return;
+      if (isUserLoading || !user || !firestore) return;
+      if (didRedirect.current) return;
+      didRedirect.current = true;
 
-            if (isAdmin) {
-                router.replace('/admin/dashboard');
-                return;
-            }
-            
-            try {
-                // Primary Authorization Audit: High-Fidelity Role Resolution
-                const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
-                if (userDocSnap.exists()) {
-                    const userData = userDocSnap.data();
-                    const role = userData.role || 'user';
+      if (isAdmin) {
+        router.replace('/admin/dashboard');
+        return;
+      }
 
-                    switch (role) {
-                        case 'admin': router.replace('/admin/dashboard'); break;
-                        case 'dispatch': router.replace('/dispatch/dashboard'); break;
-                        case 'agent': router.replace('/agent/dashboard'); break;
-                        case 'driver': router.replace('/driver/dashboard'); break;
-                        case 'vendor': router.replace('/vendor/dashboard'); break;
-                        case 'handyman': router.replace('/handyman/dashboard'); break;
-                        case 'nanny': router.replace('/nanny/dashboard'); break;
-                        case 'hotel_manager': router.replace('/hotel/dashboard'); break;
-                        case 'agency_manager':
-                        case 'sub_agent': router.replace('/agency/dashboard'); break;
-                        case 'influencer': router.replace('/influencer/dashboard'); break;
-                        default: router.replace('/dashboard');
-                    }
-                } else {
-                    router.replace('/dashboard');
-                }
-            } catch (error) {
-                console.error("[PWA Sync] Audit failure:", error);
-                router.replace('/dashboard');
-            }
+      try {
+        const snap = await getDoc(doc(firestore, 'users', user.uid));
+        const role = snap.exists() ? (snap.data()?.role as string | undefined) ?? 'user' : 'user';
+
+        switch (role) {
+          case 'admin':          router.replace('/admin/dashboard');    break;
+          case 'dispatch':       router.replace('/dispatch/dashboard'); break;
+          case 'agent':          router.replace('/agent/dashboard');    break;
+          case 'driver':         router.replace('/driver/dashboard');   break;
+          case 'vendor':         router.replace('/vendor/dashboard');   break;
+          case 'handyman':       router.replace('/handyman/dashboard'); break;
+          case 'nanny':          router.replace('/nanny/dashboard');    break;
+          case 'hotel_manager':  router.replace('/hotel/dashboard');    break;
+          case 'agency_manager':
+          case 'sub_agent':      router.replace('/agency/dashboard');   break;
+          case 'influencer':     router.replace('/influencer/dashboard'); break;
+          default:               router.replace('/dashboard');
         }
+      } catch {
+        router.replace('/dashboard');
+      }
     };
 
-    if (isStandalone || isLoggedInCache) {
-        handleRedirect();
-    }
+    handleRedirect();
   }, [user, isUserLoading, router, pathname, firestore, isAdmin]);
 
+  // Keep the logged_in flag in sync with the Firebase auth state.
   useEffect(() => {
     if (user) {
-        localStorage.setItem('eatalyft_logged_in', 'true');
+      localStorage.setItem('eatalyft_logged_in', 'true');
     } else if (!isUserLoading) {
-        localStorage.removeItem('eatalyft_logged_in');
+      localStorage.removeItem('eatalyft_logged_in');
     }
   }, [user, isUserLoading]);
 

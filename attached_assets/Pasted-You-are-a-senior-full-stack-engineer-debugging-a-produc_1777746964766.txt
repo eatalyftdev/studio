@@ -1,0 +1,216 @@
+You are a senior full-stack engineer debugging a production PWA (like EATALYFT) with multi-role authentication.
+
+Users report:
+- Login succeeds but page keeps reloading
+- Users cannot access dashboards
+- App redirects repeatedly between /login and /app-entry
+- Sometimes stuck after install (PWA mode)
+
+Your task is to SCAN, IDENTIFY ROOT CAUSES, and APPLY FIXES across:
+- Auth logic (JWT handling)
+- Routing (app-entry + guards)
+- Middleware
+- Service Worker (caching)
+- Manifest/start_url behavior
+
+---
+
+## 🎯 OBJECTIVE
+
+Eliminate ALL redirect loops and ensure:
+
+- Login → dashboard works reliably
+- No infinite reloads
+- Token validation is correct and stable
+- PWA mode behaves the same as browser mode
+- Service worker does not cache broken states
+
+---
+
+## 🔍 STEP 1 — DETECT REDIRECT LOOPS
+
+Search for patterns:
+
+- Repeated window.location.href calls
+- useEffect hooks that redirect on every render
+- Guards that redirect without exit conditions
+- Conflicts between:
+  - /app-entry
+  - /login
+  - /dashboard
+
+Log and trace:
+
+- Current route
+- Token state
+- Redirect decisions
+
+---
+
+## 🔐 STEP 2 — FIX TOKEN VALIDATION
+
+Ensure:
+
+1. Token is read once per session
+2. Expiry check is correct:
+
+ts id="b0q2cm" function isTokenExpired(token) {   try {     const decoded = jwtDecode(token);     return decoded.exp * 1000 < Date.now();   } catch {     return true;   } } 
+
+3. DO NOT:
+- Re-parse token multiple times per render
+- Redirect before token check completes
+
+---
+
+## 🚪 STEP 3 — FIX APP ENTRY LOGIC
+
+Problem to detect:
+- App-entry redirects repeatedly
+
+Fix:
+
+- Ensure redirect runs ONLY ONCE
+- Add guard flag:
+
+ts id="0q5r8n" let hasRedirected = false;  if (!hasRedirected) {   hasRedirected = true;   handleRedirect(); } 
+
+OR use React:
+
+ts id="s1m8zf" useEffect(() => {   handleAppEntry(); }, []); 
+
+---
+
+## 🛡️ STEP 4 — FIX ROUTE GUARDS
+
+Common bug:
+- Guard redirects even when already on login
+
+Fix:
+
+ts id="w3l6ks" if (!token && currentPath !== "/login") {   redirect("/login"); } 
+
+AND:
+
+ts id="h9c2dp" if (token && currentPath === "/login") {   redirect("/app-entry"); } 
+
+---
+
+## 🔄 STEP 5 — PREVENT REDIRECT CHAINS
+
+Add central router logic:
+
+- NEVER chain redirects:
+  /login → /app-entry → /login → ...
+
+Fix with:
+
+ts id="n7v2bx" if (currentPath === targetPath) return; 
+
+---
+
+## 📦 STEP 6 — SERVICE WORKER BUG FIX
+
+Check for:
+
+- Cached /login or /app-entry
+- Old JS bundles causing stale auth logic
+
+Fix:
+
+1. Clear old caches:
+
+js id="k8r5qd" caches.keys().then(names => {   names.forEach(name => caches.delete(name)); }); 
+
+2. Update service worker:
+- Use skipWaiting()
+- Use clients.claim()
+
+3. DO NOT cache:
+- /login
+- /app-entry
+- Auth APIs
+
+---
+
+## 📱 STEP 7 — MANIFEST / PWA ISSUE
+
+Ensure:
+
+- start_url = /app-entry
+- No role-specific URLs
+
+Check:
+- App not stuck due to cached start_url
+
+---
+
+## 🔁 STEP 8 — REMOVE HARD RELOADS
+
+Search and REMOVE:
+
+js id="q2y7mt" window.location.reload() 
+
+Replace with:
+- Router navigation (React Router / Next router)
+
+---
+
+## 🧠 STEP 9 — ADD DEBUG LOGGING
+
+Temporarily log:
+
+ts id="x4p9zr" console.log({   path: window.location.pathname,   token: !!token,   expired: isTokenExpired(token) }); 
+
+Use this to confirm:
+- Why redirects are happening
+
+---
+
+## 🧪 STEP 10 — TEST SCENARIOS
+
+Ensure all pass:
+
+1. Fresh user → login → dashboard
+2. Expired token → login
+3. Valid token → direct dashboard
+4. PWA launch → correct routing
+5. Offline → no crash
+6. Refresh → no redirect loop
+
+---
+
+## ⚠️ STRICT RULES
+
+- NEVER redirect blindly
+- ALWAYS check current route before redirect
+- NEVER cache auth-sensitive routes
+- NEVER rely on stale service worker
+- ALWAYS validate token before routing
+
+---
+
+## ✅ FINAL OUTPUT REQUIREMENTS
+
+Return:
+
+1. All detected redirect loop causes
+2. Fixed app-entry logic
+3. Fixed auth guard/middleware
+4. Service worker fixes
+5. Clean routing logic
+6. Debug logs added (and removable)
+7. Verified working flow
+
+---
+
+## 💡 GOAL
+
+Deliver a stable authentication system where:
+
+- Login works instantly
+- No reload loops exist
+- Routing is deterministic
+- PWA behaves consistently
+- Users always reach their correct dashboard
+
+Fix it at the root, not with hacks
