@@ -477,16 +477,41 @@ io.on('connection', socket => {
     if (chatId) socket.leave(`chat:${chatId}`);
   });
 
-  socket.on('chat:message', ({ chatId, senderId, senderName, text, recipientId }) => {
-    if (!chatId || !senderId || !text) return;
-    const payload = { chatId, senderId, senderName, text, timestamp: Date.now() };
+  socket.on('chat:message', ({ chatId, senderId, senderName, type, text, voice_url, location, recipientId, messageId }) => {
+    if (!chatId || !senderId) return;
+
+    const msgType = type || 'text';
+    const hasContent = text || voice_url || location;
+    if (!hasContent) return;
+
+    // Sanitize text content
+    const safeText = typeof text === 'string' ? text.slice(0, 4096) : undefined;
+
+    const payload = {
+      chatId,
+      senderId,
+      senderName,
+      type:      msgType,
+      text:      safeText,
+      voice_url: msgType === 'voice'    ? voice_url : undefined,
+      location:  msgType === 'location' ? location  : undefined,
+      timestamp: Date.now(),
+      messageId: messageId || null,
+    };
+
     // Relay to everyone else in the chat room
     socket.to(`chat:${chatId}`).emit('chat:message', payload);
-    // Push a notification to the recipient's personal room (handles non-chat-room clients)
+
+    // Push a notification to the recipient's personal room
     if (recipientId) {
+      const notifBody =
+        msgType === 'voice'    ? '🎵 Sent a voice message' :
+        msgType === 'location' ? '📍 Shared their location' :
+        safeText ? (safeText.length > 80 ? safeText.slice(0, 80) + '…' : safeText) : 'New message';
+
       io.to(`user:${recipientId}`).emit('notification', {
         title:     senderName || 'New Message',
-        body:      text.length > 80 ? text.slice(0, 80) + '…' : text,
+        body:      notifBody,
         url:       `/chat/${chatId}`,
         timestamp: Date.now(),
       });
