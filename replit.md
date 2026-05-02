@@ -1,4 +1,4 @@
-# EataLyft Technologies – Next.js Super App
+# EataLyft Technologies – Next.js Super App 
 
 ## Overview
 EataLyft Technologies is a multi-service platform, encompassing food delivery, ride-hailing, hotel bookings, parcel delivery, and bus travel. Built with Next.js 15, Firebase, and Google Genkit AI, the project aims to provide a comprehensive super app experience. The platform includes sophisticated features like a multi-level bus commission and agency management system, native mobile hotel booking experiences, unified service history, real-time location tracking, and an advanced messaging system. Business vision includes expanding service offerings and refining user and partner experiences across all verticals.
