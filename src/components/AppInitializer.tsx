@@ -195,7 +195,27 @@ export default function AppInitializer({ children }: { children: React.ReactNode
       }
   }, [launch, isLaunchLoading, isAdmin, isAccountant, pathname, router]);
 
-  const isPublicUnblockedPath = pathname === '/' || pathname === '/launch' || pathname === '/status' || pathname.startsWith('/status/') || pathname === '/blog' || pathname.startsWith('/blog/');
+  const isPublicUnblockedPath =
+    pathname === '/' ||
+    pathname === '/launch' ||
+    pathname === '/status' ||
+    pathname.startsWith('/status/') ||
+    pathname === '/blog' ||
+    pathname.startsWith('/blog/') ||
+    // Auth pages must never be blocked by the maintenance/launch loader —
+    // slow or failing Firestore reads for unauthenticated users would
+    // leave the login form invisible indefinitely.
+    pathname === '/login' ||
+    pathname === '/signup' ||
+    pathname === '/forgot-password' ||
+    pathname === '/verify-email' ||
+    pathname === '/session-expired' ||
+    pathname.startsWith('/login/') ||
+    pathname.startsWith('/signup/') ||
+    pathname === '/driver/login' ||
+    pathname === '/agent/login' ||
+    pathname === '/vendor/login' ||
+    pathname === '/admin/login';
   if ((isMainLoading || isLaunchLoading || !themeLoaded) && !isPublicUnblockedPath) {
     return <LoadingSpinner />;
   }

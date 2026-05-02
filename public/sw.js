@@ -1,13 +1,21 @@
 /**
- * @fileOverview Universal EataSync Service Worker v5.
- * Network-first for navigation, cache-first for static assets.
+ * @fileOverview Universal EataSync Service Worker v6.
+ * Network-first for navigation and API, cache-first for static assets.
  * Supports push notifications (with vibration + action buttons),
  * background sync, and update flow.
+ *
+ * v6 changes:
+ *  - Removed auto-skipWaiting from install (prevents mid-form page takeovers).
+ *    New SW waits until all tabs are closed before activating.
+ *    skipWaiting is still available on demand via postMessage('SKIP_WAITING').
+ *  - Removed the dangerous offline fallback that served cached '/' for
+ *    failed navigation requests (was redirecting users away from /login).
+ *  - Next.js _next/static/ chunks are NOT cached (content-hashed in prod,
+ *    changes break things in dev). All other static assets remain cached.
  */
 
-const CACHE_NAME = 'eatalyft-hub-v5';
+const CACHE_NAME = 'eatalyft-hub-v6';
 const ASSETS_TO_CACHE = [
-  '/',
   '/favicon.png',
   '/car-icon.svg',
   '/bike-icon.svg',
@@ -17,7 +25,9 @@ const ASSETS_TO_CACHE = [
   '/icons/icon-512x512.png',
 ];
 
-// Install: pre-cache critical assets
+// Install: pre-cache critical static assets only.
+// NO skipWaiting here — the new SW waits until old SW is no longer needed.
+// This prevents the new SW from claiming mid-form sessions and causing reloads.
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -26,10 +36,10 @@ self.addEventListener('install', (event) => {
       // Non-fatal: some assets may not exist yet
     })
   );
-  self.skipWaiting();
+  // No self.skipWaiting() — wait for all tabs to close before activating.
 });
 
-// Activate: purge old caches and claim all clients
+// Activate: purge all old caches and claim clients.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) =>
@@ -42,7 +52,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Message: handle skipWaiting, cache clear, and background location sync
+// Message: handle skipWaiting (triggered by the app after user confirms update),
+// cache clear, and background location sync.
 self.addEventListener('message', async (event) => {
   if (event.data === 'SKIP_WAITING') {
     self.skipWaiting();
@@ -56,26 +67,50 @@ self.addEventListener('message', async (event) => {
   }
 });
 
-// Fetch: network-first for navigation, cache-first for static assets
+// Fetch: routing strategy per request type.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
+  // Only handle GET — let POST/DELETE/etc pass through untouched.
   if (event.request.method !== 'GET') return;
+
+  // Only handle same-origin requests (+ googleapis for reCAPTCHA scripts).
   if (url.origin !== self.location.origin && !url.hostname.includes('googleapis')) return;
 
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(fetch(event.request).catch(() => new Response('', { status: 503 })));
-    return;
-  }
-
-  if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
+  // Next.js internal chunks: always network-first, never cache.
+  // In dev mode these URLs reuse the same path for updated code;
+  // caching them would serve stale JS after every code change.
+  if (url.pathname.startsWith('/_next/')) {
     event.respondWith(
-      fetch(event.request)
-        .catch(() => caches.match('/').then(r => r || new Response('Offline', { status: 503 })))
+      fetch(event.request).catch(() => new Response('', { status: 503 }))
     );
     return;
   }
 
+  // API routes: always network-first, never cache.
+  if (url.pathname.startsWith('/api/')) {
+    event.respondWith(
+      fetch(event.request).catch(() => new Response('', { status: 503 }))
+    );
+    return;
+  }
+
+  // Navigation (HTML pages): always network-first.
+  // On failure we return a minimal offline response — NOT the cached '/'
+  // (which would redirect users away from /login, /signup, etc.).
+  if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
+    event.respondWith(
+      fetch(event.request).catch(() =>
+        new Response(
+          '<html><body style="font-family:sans-serif;text-align:center;padding:4rem"><h2>You are offline</h2><p>Please check your connection and try again.</p></body></html>',
+          { status: 503, headers: { 'Content-Type': 'text/html' } }
+        )
+      )
+    );
+    return;
+  }
+
+  // Static assets (images, fonts, audio, manifests): cache-first.
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
@@ -151,7 +186,6 @@ async function flushPendingBookings() {
             tx.onerror    = resolve;
           });
         } else if (res.status !== 401 && res.status !== 403) {
-          // Non-auth failure: increment retries
           const retries = (action.retries || 0) + 1;
           await new Promise((resolve) => {
             const tx = db.transaction('actions', 'readwrite');
@@ -164,17 +198,13 @@ async function flushPendingBookings() {
             tx.onerror    = resolve;
           });
         }
-        // 401/403 → leave as queued; client will retry with auth token
       } catch {
         // Network error — leave as queued for client retry
       }
     }
 
-    // Signal open clients to refresh their queue state
     const clients = await self.clients.matchAll({ type: 'window' });
     clients.forEach(c => c.postMessage({ type: 'SYNC_QUEUE_COMPLETE' }));
-
-    // Also ask clients with auth to do an authenticated retry pass
     clients.forEach(c => c.postMessage({ type: 'SYNC_QUEUE' }));
   } catch {
     // Non-fatal: SW IndexedDB access failed
@@ -228,7 +258,6 @@ self.addEventListener('push', (event) => {
       const notifData = data.data || {};
       const notifType = notifData.type || '';
 
-      // Build contextual action buttons per notification type
       let actions = [];
       if (notifType.includes('ride_request') || notifType.includes('delivery_request') || notifType.includes('job')) {
         actions = [
@@ -252,7 +281,6 @@ self.addEventListener('push', (event) => {
         actions,
       };
     } catch {
-      // Parse failed — use text() fallback with defaults already set
       try { options.body = event.data.text(); } catch { /* silent */ }
     }
 
@@ -271,7 +299,6 @@ self.addEventListener('notificationclick', (event) => {
 
   let url = notifData.url || '/dashboard';
 
-  // Action-specific deep links
   if (action === 'accept' && notifData.rideId) url = `/driver/dashboard`;
   if (action === 'accept' && notifData.jobId) url = `/handyman/dashboard`;
   if (action === 'reply' && notifData.chatId) url = `/chat/${notifData.chatId}`;

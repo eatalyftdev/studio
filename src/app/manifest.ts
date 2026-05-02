@@ -1,77 +1,37 @@
 import { MetadataRoute } from 'next';
-import { getDb } from '@/ai/firebase';
 
 /**
- * @fileOverview Universal EataLyft PWA Manifest.
+ * @fileOverview Universal EataLyft PWA Manifest — static only.
  *
- * Icons strategy:
- *  - Always uses the static local icons (/icons/icon-192x192.png and
- *    /icons/icon-512x512.png) whose pixel dimensions exactly match the
- *    declared sizes — this satisfies PWA validators and Lighthouse.
- *  - If Firestore has a branded logoUrl it is added as an EXTRA icon entry
- *    (purpose: "any") so the brand logo still shows on devices that support
- *    multiple icon candidates.
- *
- * Dynamic fields (name, short_name, description, theme_color) are still
- * pulled from Firestore so admins can rebrand without a redeploy.
+ * No Admin SDK / Firestore calls here. The manifest must be instant and
+ * never depend on external services that may not be configured.
  */
-export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  let seoData: any = {};
-
-  try {
-    const db = getDb();
-    if (db) {
-      const snap = await db.doc('system/settings/seo/config').get();
-      if (snap.exists) {
-        seoData = snap.data();
-      }
-    }
-  } catch {
-    console.warn('[Manifest Engine] Registry latent, using fallback nodes.');
-  }
-
-  // ── Static icons — fixed dimensions, PWA-compliant ──────────────────────
-  const staticIcons: MetadataRoute.Manifest['icons'] = [
-    {
-      src: '/icons/icon-192x192.png',
-      sizes: '192x192',
-      type: 'image/png',
-      purpose: 'maskable',
-    },
-    {
-      src: '/icons/icon-512x512.png',
-      sizes: '512x512',
-      type: 'image/png',
-      purpose: 'any',
-    },
-  ];
-
-  // ── Optional branded logo from Firestore (must be PNG) ──────────────────
-  const brandLogo: MetadataRoute.Manifest['icons'] =
-    seoData.logoUrl && seoData.logoUrl.startsWith('https://')
-      ? [
-          {
-            src: seoData.logoUrl,
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any',
-          },
-        ]
-      : [];
-
+export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: seoData.title?.split('|')[0].trim() || 'EataLyft',
+    name: 'EataLyft',
     short_name: 'EataLyft',
     description:
-      seoData.description ||
       'One App, Infinite Moves. Ride-hailing, food delivery, and smart logistics across Cameroon.',
     start_url: '/',
     display: 'standalone',
     background_color: '#221010',
-    theme_color: seoData.themeColor || '#f20d0d',
+    theme_color: '#f20d0d',
     orientation: 'portrait',
     scope: '/',
-    icons: [...staticIcons, ...brandLogo],
+    icons: [
+      {
+        src: '/icons/icon-192x192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
+      {
+        src: '/icons/icon-512x512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any',
+      },
+    ],
     shortcuts: [
       {
         name: 'Book a Ride',
