@@ -354,7 +354,7 @@ function NannyPageContent() {
             </main>
 
             <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
-                <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                <DialogContent className={cn("max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                             <Baby className="text-primary size-6 animate-pulse" /> LyftCare Protocol
@@ -404,7 +404,7 @@ export default function NannyPage() {
 
   if (!isKeyValid) {
       return (
-          <div className={cn("flex min-h-screen flex-col items-center justify-center p-8 text-center gap-6", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
+          <div className="flex min-h-screen flex-col items-center justify-center p-8 text-center gap-6 bg-[#070707]">
               <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                   <Baby size={40} />
               </div>

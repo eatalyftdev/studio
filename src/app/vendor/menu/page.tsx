@@ -64,6 +64,8 @@ function MenuItemForm({
     const { uploadFile, isUploading } = useS3Upload();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [syncedImageUrl, setSyncedImageUrl] = useState<string | null>(editingItem?.imageUrl || null);
+    const [isDark, setIsDark] = useState(true);
+    useEffect(() => { const t = localStorage.getItem('theme') || 'dark'; setIsDark(t === 'dark'); }, []);
     
     const form = useForm<MenuItemFormValue>({
         resolver: zodResolver(menuItemSchema),
@@ -139,7 +141,7 @@ function MenuItemForm({
     return (
        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
             <div className="flex flex-col items-center py-6 bg-secondary/30 rounded-[2rem] border border-border/50 shadow-inner relative group">
-                <div className="size-32 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background">
+                <div className={cn("size-32 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl", isDark ? "bg-[#1a1a1a]" : "bg-slate-100")}>
                     {syncedImageUrl ? (
                         <Image src={syncedImageUrl} alt="Preview" fill className="object-cover" sizes="128px" />
                     ) : (
@@ -325,7 +327,7 @@ export default function VendorMenuPage() {
                     </div>
                 )}
             </div>
-             <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl bg-background">
+             <DialogContent className={cn("max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                 <DialogHeader className="mb-4">
                     <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
                         <Sparkles className="text-primary size-6 animate-pulse" /> Asset {editingItem ? 'Intelligence' : 'Registration'}

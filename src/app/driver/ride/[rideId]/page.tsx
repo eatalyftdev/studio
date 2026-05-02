@@ -362,7 +362,7 @@ function DriverRideTerminalContent() {
             </header>
 
             {/* Step progress bar */}
-            <div className="flex items-center px-6 py-3 bg-background border-b border-border/30 gap-0 shrink-0">
+            <div className={cn("flex items-center px-6 py-3 border-b border-border/30 gap-0 shrink-0", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                 {STEPS.map((step, i) => (
                     <React.Fragment key={step.key}>
                         <div className={cn(
@@ -478,7 +478,7 @@ function DriverRideTerminalContent() {
                         </div>
                     </div>
 
-                    <div className="p-6 bg-background border-t border-border/50 space-y-3 shrink-0 pb-10 sticky bottom-0 z-40">
+                    <div className={cn("p-6 border-t border-border/50 space-y-3 shrink-0 pb-10 sticky bottom-0 z-40", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                         <div className="grid grid-cols-2 gap-3">
                             <Button variant="outline" className="h-12 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-0.5 transition-all active:scale-95" onClick={openChat} disabled={isChatCreating || !resolvedChatId}>
                                 <MessageSquare size={16} className="text-primary" />
@@ -645,7 +645,7 @@ export default function DriverRidePage() {
     }
 
     if (loadError) return (
-        <div className={cn("flex h-screen items-center justify-center text-muted-foreground text-sm font-black uppercase tracking-widest", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
+        <div className="flex h-screen items-center justify-center text-muted-foreground text-sm font-black uppercase tracking-widest bg-[#070707]">
             Maps Unavailable
         </div>
     );

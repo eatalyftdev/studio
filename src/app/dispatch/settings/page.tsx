@@ -39,6 +39,7 @@ import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 
 export default function DispatchSettingsPage() {
     const { user, isUserLoading } = useUser();
@@ -131,7 +132,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         <p className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mt-2 opacity-60">Identity & Terminal Node</p>
                     </div>
                 </div>
-                <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[9px] uppercase tracking-[0.3em] bg-background border-primary/20 text-primary">
+                <Badge variant="outline" className={cn("h-10 px-5 rounded-xl font-black text-[9px] uppercase tracking-[0.3em] border-primary/20 text-primary", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                     <ShieldCheck size={14} className="mr-2" /> Authorized Session
                 </Badge>
             </header>
@@ -157,7 +158,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         </div>
 
                         <div className={cn("w-full p-8 rounded-[2.5rem] text-center space-y-4 shadow-inner border", isDark ? "bg-white/[0.03] border-white/[0.06]" : "bg-slate-50 border-slate-200")}>
-                            <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                            <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                 <ShieldCheck size={24} />
                             </div>
                             <h4 className="text-xs font-black uppercase tracking-widest">Protocol Guard</h4>

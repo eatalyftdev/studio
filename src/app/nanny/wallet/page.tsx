@@ -252,7 +252,7 @@ export default function NannyWalletPage() {
             </section>
 
             <div className="p-10 rounded-[3.5rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">
-                <div className="size-16 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                <div className={cn("size-16 rounded-3xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                     <ShieldCheck size={24} />
                 </div>
                 <div className="space-y-2">

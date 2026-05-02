@@ -306,7 +306,7 @@ export default function AgentHistoryPage() {
                         </section>
 
                         <section className="p-8 rounded-[2.5rem] bg-primary/5 border border-primary/10 text-center space-y-4 shadow-inner">
-                            <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                            <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                 <ShieldCheck size={24} />
                             </div>
                             <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Audit Protection</h4>

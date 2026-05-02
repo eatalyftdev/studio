@@ -223,7 +223,7 @@ export default function ProfessionalPortfolioPage() {
                                     <div className="flex items-center gap-4 mb-6 relative z-10">
                                         <Avatar className="size-12 border-2 border-primary/10 rounded-2xl shadow-lg">
                                             <AvatarImage src={review.userAvatar} className="object-cover" />
-                                            <AvatarFallback className="font-black bg-background text-primary uppercase text-xs">{review.userName[0]}</AvatarFallback>
+                                            <AvatarFallback className={cn("font-black text-primary uppercase text-xs", isDark ? "bg-[#1a1a1a]" : "bg-white")}>{review.userName[0]}</AvatarFallback>
                                         </Avatar>
                                         <div className="min-w-0">
                                             <p className="font-black text-sm uppercase tracking-tighter text-foreground truncate">{review.userName}</p>

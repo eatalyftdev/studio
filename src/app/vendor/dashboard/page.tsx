@@ -266,7 +266,7 @@ export default function VendorDashboardPage() {
                                     <CardTitle className="text-xl font-black uppercase tracking-tight">Growth Velocity</CardTitle>
                                     <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1 opacity-60">30-Day Revenue Node Stream</CardDescription>
                                 </div>
-                                <div className="size-12 rounded-2xl bg-background flex items-center justify-center border border-border/50 text-primary shadow-inner">
+                                <div className={cn("size-12 rounded-2xl flex items-center justify-center border border-border/50 text-primary shadow-inner", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                     <TrendingUp size={24} />
                                 </div>
                             </CardHeader>
@@ -336,7 +336,7 @@ export default function VendorDashboardPage() {
                             <CardContent className="pt-10 p-8 space-y-8 flex-1">
                                 <Link href="/vendor/menu" className="flex items-center justify-between p-6 rounded-[2rem] bg-secondary/50 border border-border/50 group cursor-pointer hover:bg-secondary transition-all shadow-inner active:scale-95">
                                     <div className="flex items-center gap-5">
-                                        <div className="size-12 rounded-2xl bg-background flex items-center justify-center border border-border/50 text-primary shadow-sm group-hover:scale-110 transition-transform">
+                                        <div className={cn("size-12 rounded-2xl flex items-center justify-center border border-border/50 text-primary shadow-sm group-hover:scale-110 transition-transform", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                             <Utensils size={24} />
                                         </div>
                                         <div className="flex flex-col">
@@ -364,7 +364,7 @@ export default function VendorDashboardPage() {
                                 </div>
 
                                 <div className="mt-10 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                                    <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                                    <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                         <ShieldCheck size={24} />
                                     </div>
                                     <div className="space-y-1">

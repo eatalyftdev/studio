@@ -399,7 +399,7 @@ export default function AgentProfilePage() {
                                 
                                 {(!agent.documents || agent.documents.length < 3) && Array.from({length: 3 - (agent.documents?.length || 0)}).map((_, i) => (
                                     <div key={`empty-${i}`} className="aspect-square rounded-[2rem] bg-secondary/20 border border-border/50 flex flex-col items-center justify-center gap-3 p-4 opacity-20 grayscale">
-                                        <div className="size-10 rounded-xl bg-background flex items-center justify-center">
+                                        <div className={cn("size-10 rounded-xl flex items-center justify-center", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                             <Shield size={20} />
                                         </div>
                                         <span className="text-[8px] font-black uppercase tracking-widest text-center leading-relaxed">Awaiting <br/> Manifest</span>
@@ -409,7 +409,7 @@ export default function AgentProfilePage() {
                         </section>
 
                         <div className="p-10 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">
-                            <div className="size-16 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                            <div className={cn("size-16 rounded-[1.5rem] mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                 <ShieldCheck size={32} />
                             </div>
                             <div className="space-y-2">

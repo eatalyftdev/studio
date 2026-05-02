@@ -55,11 +55,13 @@ type Message = {
 const ChatItem = ({ 
     chat, 
     isSelected, 
-    onClick 
+    onClick,
+    isDark
 }: { 
     chat: ChatSession; 
     isSelected: boolean; 
-    onClick: () => void 
+    onClick: () => void;
+    isDark: boolean;
 }) => {
     const participantNames = useMemo(() => {
         if (!chat.participantsData) return 'Standard Session';
@@ -101,7 +103,7 @@ const ChatItem = ({
                         </Avatar>
                     ))}
                 </div>
-                <div className="absolute -bottom-1 -right-1 size-5 bg-background rounded-full flex items-center justify-center border border-border shadow-sm">
+                <div className={cn("absolute -bottom-1 -right-1 size-5 rounded-full flex items-center justify-center border border-border shadow-sm", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                     <ServiceIcon size={10} className={context.color} />
                 </div>
             </div>
@@ -231,7 +233,7 @@ export default function DispatchMessagesHub() {
                     <div className="relative group">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <input 
-                            className="w-full bg-background border border-border/50 pl-10 rounded-xl h-11 text-[10px] font-black uppercase tracking-widest focus:outline-none focus:ring-1 focus:ring-primary/20 shadow-inner" 
+                            className={cn("w-full border border-border/50 pl-10 rounded-xl h-11 text-[10px] font-black uppercase tracking-widest focus:outline-none focus:ring-1 focus:ring-primary/20 shadow-inner", isDark ? "bg-[#0f0f0f]" : "bg-white")} 
                             placeholder="Filter sessions..." 
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
@@ -246,6 +248,7 @@ export default function DispatchMessagesHub() {
                                 chat={chat} 
                                 isSelected={selectedChatId === chat.id}
                                 onClick={() => setSelectedChatId(chat.id)}
+                                isDark={isDark}
                             />
                         ))
                     ) : (
@@ -331,7 +334,7 @@ export default function DispatchMessagesHub() {
                                         onChange={(e) => setNewMessage(e.target.value)}
                                         onKeyDown={(e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}
                                         placeholder="Interject in mission coordination..." 
-                                        className="h-14 rounded-2xl bg-background border-border/50 pl-6 pr-12 font-medium text-sm focus-visible:ring-1 focus-visible:ring-primary/20 shadow-inner"
+                                        className={cn("h-14 rounded-2xl border-border/50 pl-6 pr-12 font-medium text-sm focus-visible:ring-1 focus-visible:ring-primary/20 shadow-inner", isDark ? "bg-[#0f0f0f]" : "bg-white")}
                                     />
                                     <button className="absolute right-4 top-1/2 -translate-y-1/2 text-primary hover:scale-110 transition-transform">
                                         <Mic size={18} />

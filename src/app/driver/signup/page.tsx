@@ -34,7 +34,7 @@ export default function DriverOnboardingPage() {
     return (
          <div className={cn("relative flex h-full min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Top App Bar */}
-            <div className="flex items-center bg-background p-4 pb-2 justify-between sticky top-0 z-50">
+            <div className={cn("flex items-center p-4 pb-2 justify-between sticky top-0 z-50", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
                 <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
                     <ArrowLeft />
                 </Button>
@@ -42,7 +42,7 @@ export default function DriverOnboardingPage() {
             </div>
             
             {/* Page Indicators */}
-            <div className="flex w-full flex-row items-center justify-center gap-3 py-4 bg-background">
+            <div className={cn("flex w-full flex-row items-center justify-center gap-3 py-4", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
                 <div className="h-2 w-8 rounded-full bg-primary transition-all duration-300"></div>
                 <div className="h-2 w-2 rounded-full bg-muted"></div>
                 <div className="h-2 w-2 rounded-full bg-muted"></div>

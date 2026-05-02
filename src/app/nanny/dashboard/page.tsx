@@ -425,7 +425,7 @@ export default function NannyDashboard() {
                                 </div>
 
                                 <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                                    <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm">
+                                    <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                         <ShieldCheck size={24} />
                                     </div>
                                     <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Protocol Synchronized</h4>

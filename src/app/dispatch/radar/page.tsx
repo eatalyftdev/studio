@@ -162,7 +162,7 @@ export default function RadarTerminal() {
                     <div className="relative group">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input 
-                            className="h-12 pl-11 rounded-2xl bg-background border-border/50 shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20" 
+                            className={cn("h-12 pl-11 rounded-2xl border-border/50 shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20", isDark ? "bg-[#0f0f0f]" : "bg-white")} 
                             placeholder="Filter Grid Node..." 
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
@@ -276,7 +276,7 @@ export default function RadarTerminal() {
                                 position={{ lat: selectedPartner.location.latitude, lng: selectedPartner.location.longitude }}
                                 onCloseClick={() => setSelectedPartner(null)}
                             >
-                                <div className="p-3 min-w-[220px] text-foreground font-display bg-background animate-in fade-in zoom-in-95 duration-300">
+                                <div className={cn("p-3 min-w-[220px] text-foreground font-display animate-in fade-in zoom-in-95 duration-300", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                                     <div className="flex items-center gap-3 mb-3">
                                         <Avatar className="size-10 rounded-xl border border-border/50">
                                             <AvatarImage src={selectedPartner.photoUrl} className="object-cover" />
