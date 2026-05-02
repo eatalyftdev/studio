@@ -29,7 +29,11 @@ const sendChatNotificationFlow = ai.defineFlow(
     inputSchema: ChatNotificationInputSchema,
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
-  async ({ recipientId, senderName, message, chatId }) => {
+  async ({ recipientId, senderName, message: rawMessage, chatId }) => {
+    const message =
+      rawMessage === '__voice__' ? '🎵 Sent a voice message' :
+      rawMessage === '__location__' ? '📍 Shared their location' :
+      rawMessage;
     const db = getDb();
     
     // 1. Extract tokens from multiple possible operational nodes

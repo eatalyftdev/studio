@@ -15,7 +15,7 @@ import { verifyToken } from '@/lib/api-auth';
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
-const VALID_FOLDERS = ['users', 'drivers', 'agents', 'vendors', 'handyman', 'nannies', 'hotels', 'blog', 'system', 'temp', 'partners', 'travel', 'menu', 'agencies'];
+const VALID_FOLDERS = ['users', 'drivers', 'agents', 'vendors', 'handyman', 'nannies', 'hotels', 'blog', 'system', 'temp', 'partners', 'travel', 'menu', 'agencies', 'chat'];
 
 export async function POST(request: NextRequest) {
   const authResult = await verifyToken(request);
