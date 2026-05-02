@@ -12,7 +12,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, Search, Loader2, ShieldCheck, User as UserIcon, X,
@@ -54,6 +54,7 @@ const fmt = (n: number) => new Intl.NumberFormat('en-US').format(Math.round(n));
 
 export default function SendMoneyPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -84,7 +85,7 @@ export default function SendMoneyPage() {
   const amountValid = amount >= MIN_AMOUNT && amount <= MAX_AMOUNT && !insufficient;
 
   useEffect(() => {
-    if (!isUserLoading && !user) router.replace('/login');
+    if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
   }, [isUserLoading, user, router]);
 
   if (isUserLoading || !user) return <LoadingSpinner />;

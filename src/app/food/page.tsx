@@ -9,7 +9,7 @@
  */
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useUser, useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, limit, doc } from 'firebase/firestore';
 import Image from 'next/image';
@@ -79,6 +79,7 @@ const CATEGORIES = [
 function FoodHubContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const firestore = useFirestore();
   const { location } = useGeolocation();
@@ -89,7 +90,7 @@ function FoodHubContent() {
   const [activeCategory, setActiveCategory] = useState('All');
 
   useEffect(() => {
-    if (!isUserLoading && !user) router.push('/login');
+    if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
   }, [isUserLoading, user, router]);
 
   // Reverse-geocode delivery address.

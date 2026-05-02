@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function PassengerScanHubPage() {
     const router = useRouter();
+    const pathname = usePathname();
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -46,7 +47,7 @@ export default function PassengerScanHubPage() {
     const videoRef = useRef<HTMLVideoElement>(null);
 
     useEffect(() => {
-        if (!isUserLoading && !user) router.push('/login');
+        if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
     }, [user, isUserLoading, router]);
 
     const handleOpenScanner = async () => {

@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { isLockedOut } from '@/lib/auth-rate-limiter';
+import { getRedirectAfterLogin, clearRedirectAfterLogin } from '@/lib/auth-redirect';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -58,6 +59,19 @@ export default function LoginPage() {
   });
 
   const redirectByRole = async (user: User) => {
+    // 1. Honor ?next= deep-link preserved by middleware or scattered auth guards
+    const nextPath = getRedirectAfterLogin();
+    if (nextPath) {
+      clearRedirectAfterLogin();
+      if (nextPath.startsWith('https://')) {
+        window.location.href = nextPath;
+      } else {
+        router.replace(nextPath);
+      }
+      return;
+    }
+
+    // 2. Fall back to role-based dashboard routing
     if (!firestore) {
       router.replace('/dashboard');
       return;

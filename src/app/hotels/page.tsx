@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { collection, query, where, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -94,6 +94,7 @@ const amenityIcons: Record<string, any> = {
 
 function HotelDiscoveryContent() {
     const router = useRouter();
+    const pathname = usePathname();
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { location } = useGeolocation();
@@ -136,7 +137,7 @@ function HotelDiscoveryContent() {
     const { data: hotels, isLoading } = useCollection<Hotel>(hotelsQuery);
 
     useEffect(() => {
-        if (!isUserLoading && !user) router.push('/login');
+        if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
     }, [user, isUserLoading, router]);
 
     useEffect(() => {

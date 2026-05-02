@@ -10,7 +10,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -75,6 +75,7 @@ export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const firestore = useFirestore();
   const { language } = useTranslation();
   const [hideBalance, setHideBalance] = useState(false);
@@ -82,7 +83,7 @@ export default function ProfilePage() {
   const [period, setPeriod] = useState<'This Month' | 'Last Month' | 'All Time'>('This Month');
 
   useEffect(() => {
-    if (!isUserLoading && !user) router.push('/login');
+    if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
     setTheme((localStorage.getItem('theme') as any) || 'light');
   }, [isUserLoading, user, router]);
 

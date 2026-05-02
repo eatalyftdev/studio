@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
@@ -43,6 +43,7 @@ const darkMapStyle = [
 function RideOnboardingContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
   const firestore = useFirestore();
   const { location } = useGeolocation();
   const { toast } = useToast();
@@ -57,7 +58,7 @@ function RideOnboardingContent() {
 
   useEffect(() => {
     setIsDark((localStorage.getItem('theme') || 'light') === 'dark');
-    if (!isUserLoading && !user) router.push('/login');
+    if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
   }, [isUserLoading, user, router]);
 
   useEffect(() => {

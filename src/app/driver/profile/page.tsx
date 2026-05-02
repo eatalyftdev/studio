@@ -170,7 +170,7 @@ export default function DriverProfilePage() {
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
-            router.push('/login');
+            router.replace('/driver/login');
         }
     };
 

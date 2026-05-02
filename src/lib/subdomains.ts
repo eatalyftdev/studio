@@ -22,6 +22,8 @@ export interface SubdomainConfig {
   roles: readonly string[];
   /** Human-readable label for logging/UX */
   label: string;
+  /** Login page path on the apex domain for unauthenticated access to this panel */
+  loginPath: string;
 }
 
 /**
@@ -35,13 +37,18 @@ export interface SubdomainConfig {
  * route is built later, no middleware change is needed.
  */
 export const SUBDOMAIN_MAP: Record<string, SubdomainConfig> = {
-  agency:   { path: '/agency',   roles: ['agency', 'agency_manager', 'sub_agent'], label: 'Agency'   },
-  vendor:   { path: '/vendor',   roles: ['vendor'],                                label: 'Vendor'   },
-  admin:    { path: '/admin',    roles: ['admin', 'superAdmin', 'super_admin'],    label: 'Admin'    },
-  creators: { path: '/creators', roles: ['creator', 'influencer'],                label: 'Creators' },
-  ledger:   { path: '/ledger',   roles: ['accountant'],                            label: 'Ledger'   },
-  dispatch: { path: '/dispatch', roles: ['dispatch', 'dispatcher'],                label: 'Dispatch' },
+  agency:   { path: '/agency',   roles: ['agency', 'agency_manager', 'sub_agent'], label: 'Agency',   loginPath: '/signup/agency/login' },
+  vendor:   { path: '/vendor',   roles: ['vendor'],                                label: 'Vendor',   loginPath: '/vendor/login'        },
+  admin:    { path: '/admin',    roles: ['admin', 'superAdmin', 'super_admin'],    label: 'Admin',    loginPath: '/admin/login'         },
+  creators: { path: '/creators', roles: ['creator', 'influencer'],                label: 'Creators', loginPath: '/creators/login'      },
+  ledger:   { path: '/ledger',   roles: ['accountant'],                            label: 'Ledger',   loginPath: '/login'               },
+  dispatch: { path: '/dispatch', roles: ['dispatch', 'dispatcher'],                label: 'Dispatch', loginPath: '/login/dispatch'      },
 };
+
+/** Returns the correct login page path for a given subdomain panel. */
+export function getLoginPathForSubdomain(subdomain: string): string {
+  return SUBDOMAIN_MAP[subdomain]?.loginPath ?? '/login';
+}
 
 /** Returns true if the role grants access to the given subdomain panel. */
 export function isRoleAllowed(subdomain: string, role: string | null | undefined): boolean {

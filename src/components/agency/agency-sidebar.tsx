@@ -49,7 +49,7 @@ export default function AgencySidebar() {
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
-            router.push('/login');
+            router.replace('/signup/agency/login');
         }
     };
 

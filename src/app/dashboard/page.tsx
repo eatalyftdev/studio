@@ -7,7 +7,7 @@
  */
 
 import { useUser, useAuth } from '@/firebase';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useMemoFirebase } from '@/firebase/provider';
 import { doc, getDoc } from 'firebase/firestore';
@@ -42,6 +42,7 @@ export default function DashboardPage() {
   const { user, isUserLoading, userError } = useUser();
   const auth = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const firestore = useFirestore();
   const { toast } = useToast();
   useFCM();
@@ -62,7 +63,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (isUserLoading) return;
-    if (userError || !user) { router.replace('/login'); return; }
+    if (userError || !user) { router.replace('/login?next=' + encodeURIComponent(pathname)); return; }
     if (user.uid === SUPER_ADMIN_UID) { router.replace('/admin/dashboard'); return; }
 
     (async () => {

@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import {
   Car,
   Utensils,
@@ -46,12 +46,13 @@ const services = [
 export default function ServicesPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
-      router.push('/login');
+      router.replace('/login?next=' + encodeURIComponent(pathname));
     }
     const stored = localStorage.getItem('user_last_read_notif') || '0';
     setLastReadTimestamp(parseInt(stored));

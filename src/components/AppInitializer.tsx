@@ -6,6 +6,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
+import { getDashboardForRole, getLoginPathForRoute } from '@/lib/role-routes';
 import MaintenancePage from '@/app/maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useNotifications } from '@/hooks/use-notifications';
@@ -51,13 +52,13 @@ function RoleGuard() {
         const snap = await getDoc(doc(firestore, 'users', user.uid));
         if (!snap.exists()) {
           if (auth) await auth.signOut();
-          router.replace('/');
+          router.replace(getLoginPathForRoute(pathname));
           return;
         }
         const role = snap.data().role || 'user';
         if (!requiredRoles.includes(role)) {
           if (auth) await auth.signOut();
-          router.replace('/');
+          router.replace(`${getLoginPathForRoute(pathname)}?next=${encodeURIComponent(pathname)}`);
         }
       } catch { /* silently skip on network errors */ }
     };
@@ -126,21 +127,7 @@ function PwaRedirect() {
       try {
         const snap = await getDoc(doc(firestore, 'users', user.uid));
         const role = snap.exists() ? (snap.data()?.role as string | undefined) ?? 'user' : 'user';
-
-        switch (role) {
-          case 'admin':          router.replace('/admin/dashboard');    break;
-          case 'dispatch':       router.replace('/dispatch/dashboard'); break;
-          case 'agent':          router.replace('/agent/dashboard');    break;
-          case 'driver':         router.replace('/driver/dashboard');   break;
-          case 'vendor':         router.replace('/vendor/dashboard');   break;
-          case 'handyman':       router.replace('/handyman/dashboard'); break;
-          case 'nanny':          router.replace('/nanny/dashboard');    break;
-          case 'hotel_manager':  router.replace('/hotel/dashboard');    break;
-          case 'agency_manager':
-          case 'sub_agent':      router.replace('/agency/dashboard');   break;
-          case 'influencer':     router.replace('/influencer/dashboard'); break;
-          default:               router.replace('/dashboard');
-        }
+        router.replace(getDashboardForRole(role));
       } catch {
         router.replace('/dashboard');
       }

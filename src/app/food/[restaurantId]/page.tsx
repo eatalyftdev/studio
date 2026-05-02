@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, collection, query, where } from 'firebase/firestore';
 import Image from 'next/image';
@@ -62,6 +62,7 @@ type Restaurant = {
 export default function RestaurantMenuPage() {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
+    const pathname = usePathname();
     const params = useParams();
     const restaurantId = params.restaurantId as string;
     const firestore = useFirestore();
@@ -74,7 +75,7 @@ export default function RestaurantMenuPage() {
         const theme = localStorage.getItem('theme') || 'light';
         setIsDark(theme === 'dark');
         
-        if (!isUserLoading && !user) router.push('/login');
+        if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
     }, [isUserLoading, user, router]);
 
     const vendorRef = useMemoFirebase(() => {

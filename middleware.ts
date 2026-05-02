@@ -31,6 +31,7 @@ import {
   isProtectedPath,
   buildSubdomainUrl,
   isRoleAllowed,
+  getLoginPathForSubdomain,
   APEX_ONLY_PATHS,
   SUBDOMAIN_MAP,
 } from './src/lib/subdomains';
@@ -180,13 +181,14 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       const claims = await verifySession(cookie);
 
       if (!claims) {
-        // Not authenticated → bounce to apex /login with return-to URL
-        const loginUrl = new URL(`https://${APEX_DOMAIN}/login`);
+        // Not authenticated → bounce to the role-specific login page with return-to URL
+        const loginPath = getLoginPathForSubdomain(subdomain);
+        const loginUrl = new URL(`https://${APEX_DOMAIN}${loginPath}`);
         loginUrl.searchParams.set('next', `https://${subdomain}.${APEX_DOMAIN}${pathname}${search}`);
         // In dev, no real subdomain → use relative redirect
         if (process.env.NODE_ENV !== 'production') {
           const dev = request.nextUrl.clone();
-          dev.pathname = '/login';
+          dev.pathname = loginPath;
           dev.search = `?next=${encodeURIComponent(pathname + search)}`;
           return NextResponse.redirect(dev, 307);
         }
