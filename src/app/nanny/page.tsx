@@ -41,7 +41,9 @@ import {
     Wrench,
     Paintbrush,
     Heart,
-    Smartphone
+    Smartphone,
+    Phone,
+    MessageSquare
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -300,18 +302,41 @@ function NannyPageContent() {
                                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center justify-between pt-2 border-t border-border/10 relative z-10">
+                                            <div className="flex items-center justify-between pt-2 border-t border-border/10 relative z-10 gap-2">
                                                 <button
                                                     onClick={(e) => { e.stopPropagation(); router.push(`/nanny/${provider.id}/portfolio`); }}
-                                                    className="text-[9px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5 transition-all"
+                                                    className="text-[9px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5 transition-all shrink-0"
                                                 >
                                                     View Profile <ArrowRight size={10} />
                                                 </button>
-                                                {selectedProviderId === provider.id && (
-                                                    <div className="flex items-center gap-2 text-[9px] font-black text-green-500 uppercase tracking-widest">
-                                                        <Check size={12} /> Selected
-                                                    </div>
-                                                )}
+                                                <div className="flex items-center gap-2">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        className="size-9 rounded-xl border-border/50 hover:bg-primary/5 hover:border-primary/30 active:scale-90 transition-all shrink-0"
+                                                        onClick={(e) => { e.stopPropagation(); router.push(`/nanny/${provider.id}/portfolio`); }}
+                                                        title="Message Caregiver"
+                                                    >
+                                                        <MessageSquare size={14} className="text-primary" />
+                                                    </Button>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        className="size-9 rounded-xl border-border/50 hover:bg-primary/5 hover:border-primary/30 active:scale-90 transition-all shrink-0"
+                                                        asChild
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        title="Call Caregiver"
+                                                    >
+                                                        <a href={`tel:${provider.phoneNumber || ''}`}>
+                                                            <Phone size={14} className="text-primary" />
+                                                        </a>
+                                                    </Button>
+                                                    {selectedProviderId === provider.id && (
+                                                        <div className="flex items-center gap-1.5 text-[9px] font-black text-green-500 uppercase tracking-widest">
+                                                            <Check size={12} /> Selected
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     ))

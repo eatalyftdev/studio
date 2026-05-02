@@ -29,7 +29,9 @@ import {
     AlertCircle,
     Activity,
     Zap,
-    Briefcase
+    Briefcase,
+    Phone,
+    Loader2
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -58,6 +60,7 @@ type Customer = {
     firstName: string;
     lastName: string;
     photoURL?: string;
+    phoneNumber?: string;
 };
 
 export default function NannyActiveMissionPage() {
@@ -288,24 +291,47 @@ export default function NannyActiveMissionPage() {
 
             {/* Platform Control Dock */}
             <footer className="fixed bottom-0 left-0 right-0 p-6 pt-10 bg-gradient-to-t from-background via-background to-transparent z-[60]">
-                <div className="max-w-md mx-auto flex gap-4">
-                    <Button 
-                        disabled={isWorking || isUpdating || mission.status === 'completed'}
-                        onClick={() => updateMissionStatus('in_progress')}
-                        variant="outline" 
-                        className="flex-1 h-16 rounded-[1.5rem] border-border bg-background hover:bg-secondary font-black tracking-widest uppercase text-xs transition-all active:scale-95 shadow-sm"
-                    >
-                        Arrived
-                    </Button>
-                    <Button 
-                        disabled={!isWorking || isUpdating}
-                        onClick={() => updateMissionStatus('completed')}
-                        className="flex-[2] h-16 bg-primary hover:bg-red-600 text-white font-black rounded-[1.5rem] shadow-2xl shadow-primary/30 flex items-center justify-center gap-3 active:scale-[0.98] transition-all group overflow-hidden relative"
-                    >
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                        <span className="relative z-10 uppercase tracking-[0.2em]">{isUpdating ? 'SYNCING...' : 'Complete Service'}</span>
-                        <CheckCircle2 size={20} className="relative z-10 transition-transform group-hover:scale-110" />
-                    </Button>
+                <div className="max-w-md mx-auto space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                        <Button
+                            variant="outline"
+                            className="h-12 rounded-2xl border-border bg-background hover:bg-secondary font-black tracking-widest uppercase text-[10px] flex flex-col gap-0.5 transition-all active:scale-95"
+                            onClick={openChat}
+                            disabled={isChatCreating || !resolvedChatId}
+                        >
+                            {isChatCreating ? <Loader2 size={16} className="text-primary animate-spin" /> : <MessageSquare size={16} className="text-primary" />}
+                            <span>{isChatCreating ? '...' : 'Chat'}</span>
+                        </Button>
+                        <Button
+                            variant="outline"
+                            className="h-12 rounded-2xl border-border bg-background hover:bg-secondary font-black tracking-widest uppercase text-[10px] flex flex-col gap-0.5 transition-all"
+                            asChild
+                        >
+                            <a href={`tel:${customer?.phoneNumber || ''}`}>
+                                <Phone size={16} className="text-primary" />
+                                <span>Call</span>
+                            </a>
+                        </Button>
+                    </div>
+                    <div className="flex gap-4">
+                        <Button 
+                            disabled={isWorking || isUpdating || mission.status === 'completed'}
+                            onClick={() => updateMissionStatus('in_progress')}
+                            variant="outline" 
+                            className="flex-1 h-16 rounded-[1.5rem] border-border bg-background hover:bg-secondary font-black tracking-widest uppercase text-xs transition-all active:scale-95 shadow-sm"
+                        >
+                            Arrived
+                        </Button>
+                        <Button 
+                            disabled={!isWorking || isUpdating}
+                            onClick={() => updateMissionStatus('completed')}
+                            className="flex-[2] h-16 bg-primary hover:bg-red-600 text-white font-black rounded-[1.5rem] shadow-2xl shadow-primary/30 flex items-center justify-center gap-3 active:scale-[0.98] transition-all group overflow-hidden relative"
+                        >
+                            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                            <span className="relative z-10 uppercase tracking-[0.2em]">{isUpdating ? 'SYNCING...' : 'Complete Service'}</span>
+                            <CheckCircle2 size={20} className="relative z-10 transition-transform group-hover:scale-110" />
+                        </Button>
+                    </div>
                 </div>
                 
                 {/* iOS Home Protocol */}

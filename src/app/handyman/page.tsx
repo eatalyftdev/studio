@@ -39,7 +39,9 @@ import {
     Shield,
     ShieldAlert,
     Info,
-    CheckCircle2
+    CheckCircle2,
+    Phone,
+    MessageSquare
 } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -303,12 +305,35 @@ function HandymanPageContent() {
                                                 <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                             </div>
                                         </div>
-                                        <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
-                                            <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all px-4" asChild>
-                                                <Link href={`/handyman/${pro.id}/portfolio`}><Eye className="size-3.5 mr-2" /> View Portfolio</Link>
+                                        <div className="flex items-center justify-between pt-4 border-t border-border/10 relative z-10 gap-2">
+                                            <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all px-3 shrink-0" asChild>
+                                                <Link href={`/handyman/${pro.id}/portfolio`}><Eye className="size-3.5 mr-1.5" /> Portfolio</Link>
                                             </Button>
-                                            <div className={cn('size-10 rounded-xl border-2 flex items-center justify-center transition-all', selectedHandymanId === pro.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
-                                                <Check size={20} strokeWidth={3} />
+                                            <div className="flex items-center gap-2">
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="size-10 rounded-xl border-border/50 hover:bg-primary/5 hover:border-primary/30 active:scale-90 transition-all shrink-0"
+                                                    onClick={(e) => { e.stopPropagation(); router.push(`/handyman/${pro.id}/portfolio`); }}
+                                                    title="Message Professional"
+                                                >
+                                                    <MessageSquare size={15} className="text-primary" />
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="size-10 rounded-xl border-border/50 hover:bg-primary/5 hover:border-primary/30 active:scale-90 transition-all shrink-0"
+                                                    asChild
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    title="Call Professional"
+                                                >
+                                                    <a href={`tel:${pro.phoneNumber || ''}`}>
+                                                        <Phone size={15} className="text-primary" />
+                                                    </a>
+                                                </Button>
+                                                <div className={cn('size-10 rounded-xl border-2 flex items-center justify-center transition-all shrink-0', selectedHandymanId === pro.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
+                                                    <Check size={18} strokeWidth={3} />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
