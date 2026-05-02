@@ -207,7 +207,7 @@ export default function HandymanWalletPage() {
     if (!user) return null;
 
     return (
-        <div className="flex min-h-screen flex-col bg-background text-foreground font-display selection:bg-primary selection:text-white transition-colors duration-700 pb-40">
+        <div className={cn("flex min-h-screen flex-col text-foreground font-display selection:bg-primary selection:text-white transition-colors duration-700 pb-40", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Professional Header Node */}
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">

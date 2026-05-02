@@ -5,7 +5,7 @@
  * Optimized communication terminal for caregivers.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
@@ -116,6 +116,12 @@ export default function NannyInboxPage() {
     const firestore = useFirestore();
     const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const chatsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -147,7 +153,7 @@ export default function NannyInboxPage() {
     if (!user) return null;
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display text-foreground selection:bg-primary selection:text-white animate-in fade-in duration-1000">
+        <div className={cn("flex min-h-screen flex-col font-display text-foreground selection:bg-primary selection:text-white animate-in fade-in duration-1000", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50">
                 <div className="px-6 py-4 space-y-6 pt-12">
                     <div className="flex items-center gap-4">

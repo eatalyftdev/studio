@@ -23,6 +23,12 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/signup';
 
     useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        if (theme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+    }, []);
+
+    useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {

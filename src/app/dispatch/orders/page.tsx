@@ -7,7 +7,7 @@
  * Features state-aware ranking: Unassigned -> Active -> Finalized.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -99,6 +99,12 @@ export default function DispatchOrdersPage() {
     const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('all');
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     // 1. Mission Manifest Streams
     const ridesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), orderBy('createdAt', 'desc'), limit(100)) : null, [firestore]);
@@ -183,7 +189,7 @@ export default function DispatchOrdersPage() {
     if (isLoading) return <LoadingSpinner />;
 
     return (
-        <div className="flex flex-col h-full bg-background animate-in fade-in duration-700 overflow-hidden text-foreground">
+        <div className={cn("flex flex-col h-full animate-in fade-in duration-700 overflow-hidden text-foreground", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="sticky top-0 z-40 bg-card border-b border-border/50 px-8 h-24 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-4">
                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-lg border border-primary/5">

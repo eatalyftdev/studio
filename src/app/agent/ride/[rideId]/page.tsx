@@ -9,6 +9,7 @@ import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
@@ -51,10 +52,16 @@ export default function DriverRidePage() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
+    const [isDark, setIsDark] = useState(true);
     const [ride, setRide] = useState<Ride | null>(null);
     const [rideUser, setRideUser] = useState<RideUser | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isCompleting, setIsCompleting] = useState(false);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait'); // Assuming a placeholder for user
@@ -139,7 +146,7 @@ export default function DriverRidePage() {
 
 
     return (
-        <div className="bg-background-dark font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root">
+        <div className={cn("font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
              {/* Top Navigation Overlay */}
             <div className="absolute top-0 left-0 right-0 z-20 pt-2 px-4">
                 <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">

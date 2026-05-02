@@ -335,7 +335,7 @@ export default function AgentDashboardPage() {
 
   if (agent?.currentJobId && activeJobStatus && activeJobStatus !== 'delivered' && activeJobStatus !== 'cancelled') {
       return (
-          <div className="flex h-screen flex-col items-center justify-center p-8 pb-32 bg-background text-center gap-10 animate-in fade-in duration-1000">
+          <div className={cn("flex h-screen flex-col items-center justify-center p-8 pb-32 text-center gap-10 animate-in fade-in duration-1000", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
               <div className="relative">
                   <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-3xl animate-pulse"></div>
                   <div className="relative size-24 rounded-[2.2rem] bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/20 shadow-2xl">
@@ -354,7 +354,7 @@ export default function AgentDashboardPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-display transition-colors duration-700">
+    <div className={cn("flex min-h-screen w-full flex-col text-foreground font-display transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
         <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-5">
                 <Link href="/agent/profile" className="relative group active:scale-95 transition-transform">

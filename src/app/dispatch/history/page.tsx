@@ -82,6 +82,12 @@ export default function DispatchHistoryPage() {
     const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState('all');
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     // 1. Mission Streams Initialization
     const ridesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), orderBy('createdAt', 'desc'), limit(50)) : null, [firestore]);
@@ -137,7 +143,7 @@ export default function DispatchHistoryPage() {
     if (isLoading) return <LoadingSpinner />;
 
     return (
-        <div className="flex flex-col h-full bg-background animate-in fade-in duration-700 overflow-hidden">
+        <div className={cn("flex flex-col h-full animate-in fade-in duration-700 overflow-hidden", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="sticky top-0 z-40 bg-card border-b border-border/50 px-8 h-24 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-4">
                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-lg border border-primary/5">

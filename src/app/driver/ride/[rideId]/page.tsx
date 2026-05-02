@@ -313,7 +313,7 @@ function DriverRideTerminalContent() {
 
     if (loadError || !ride) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+            <div className={cn("flex h-screen flex-col items-center justify-center p-8 text-center gap-6", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
                 <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                     <ShieldAlert size={40} />
                 </div>
@@ -338,7 +338,7 @@ function DriverRideTerminalContent() {
     const stepIndex = getStepIndex(ride.status);
 
     return (
-        <div className="flex h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
+        <div className={cn("flex h-screen flex-col text-foreground font-display transition-colors duration-700 overflow-hidden", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm shrink-0">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
@@ -410,7 +410,7 @@ function DriverRideTerminalContent() {
                     )}
                 </section>
 
-                <section className="flex-1 lg:w-[420px] lg:flex-none bg-background border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30 overflow-hidden">
+                <section className={cn("flex-1 lg:w-[420px] lg:flex-none border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30 overflow-hidden", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                     <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
                         <div className="p-6 space-y-6">
                             <div className="text-center space-y-1">
@@ -645,7 +645,7 @@ export default function DriverRidePage() {
     }
 
     if (loadError) return (
-        <div className="flex h-screen items-center justify-center bg-background text-muted-foreground text-sm font-black uppercase tracking-widest">
+        <div className={cn("flex h-screen items-center justify-center text-muted-foreground text-sm font-black uppercase tracking-widest", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             Maps Unavailable
         </div>
     );

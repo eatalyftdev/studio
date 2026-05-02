@@ -1,13 +1,14 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import { ArrowLeft, ArrowRight, Car, Briefcase, GraduationCap, Gem, User } from 'lucide-react';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 const rideClasses = [
   { id: 'lyftgo', name: 'LyftGo', icon: Car, imageId: 'vehicle-lyftgo', seats: '1-4' },
@@ -19,13 +20,19 @@ const rideClasses = [
 export default function DriverOnboardingPage() {
     const router = useRouter();
     const heroImage = PlaceHolderImages.find(img => img.id === 'driver-onboarding-hero');
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const handleNext = () => {
         router.push(`/signup/driver/register`);
     }
 
     return (
-         <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl bg-background">
+         <div className={cn("relative flex h-full min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Top App Bar */}
             <div className="flex items-center bg-background p-4 pb-2 justify-between sticky top-0 z-50">
                 <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>

@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useEffect } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DollarSign, Banknote, ArrowRight, ArrowLeft } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import {
   Table,
   TableHeader,
@@ -38,6 +39,12 @@ export default function PayoutsPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     useEffect(() => {
         if (!isUserLoading && !user) {
@@ -84,7 +91,7 @@ export default function PayoutsPage() {
     const filteredPayouts = payouts?.filter(p => p.id !== '_init') || [];
 
     return (
-        <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background min-h-screen">
+        <div className={cn("flex-1 space-y-6 p-4 pt-6 md:p-8 min-h-screen", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <div className="flex items-center justify-between mb-6">
                 <h2 className="text-3xl font-bold tracking-tight">Payouts & Earnings</h2>
                 <Button variant="outline" onClick={() => router.back()}>

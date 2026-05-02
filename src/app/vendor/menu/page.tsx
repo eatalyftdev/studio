@@ -213,6 +213,12 @@ export default function VendorMenuPage() {
     const { toast } = useToast();
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const menuQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -243,7 +249,7 @@ export default function VendorMenuPage() {
 
     return (
         <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-            <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background animate-in fade-in duration-700 min-h-screen">
+            <div className={cn("flex-1 space-y-6 p-4 pt-6 md:p-8 animate-in fade-in duration-700 min-h-screen", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">Menu Architecture</h2>

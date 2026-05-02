@@ -39,11 +39,16 @@ export default function DriverRideCompletePage() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
+    const [isDark, setIsDark] = useState(true);
     const [ride, setRide] = useState<Ride | null>(null);
     const [rideUser, setRideUser] = useState<RideUser | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-
     const [rating, setRating] = useState(4);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
     
     const mapImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait');
@@ -103,7 +108,7 @@ export default function DriverRideCompletePage() {
     const totalEarnings = (ride.fare || 0) + (ride.tip || 0);
 
     return (
-        <div className="bg-background font-display min-h-screen relative flex flex-col overflow-x-hidden text-foreground selection:bg-primary selection:text-white">
+        <div className={cn("font-display min-h-screen relative flex flex-col overflow-x-hidden text-foreground selection:bg-primary selection:text-white", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-border">
                 <div className="flex items-center justify-between px-4 py-3">
                     <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.push('/driver/dashboard')}>

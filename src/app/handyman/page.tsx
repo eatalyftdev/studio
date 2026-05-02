@@ -96,6 +96,12 @@ function HandymanPageContent() {
   const [selectedTime, setSelectedTime] = useState('10:00 - 12:00');
   const [selectedHandymanId, setSelectedHandymanId] = useState<string | null>(searchParams.get('proId'));
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [isDark, setIsDark] = useState(true);
+
+  useEffect(() => {
+    const theme = localStorage.getItem('theme') || 'dark';
+    setIsDark(theme === 'dark');
+  }, []);
 
   const dates = useMemo(generateDates, []);
 
@@ -150,7 +156,7 @@ function HandymanPageContent() {
   const estimate = selectedHandyman ? (selectedHandyman.ratePerHour * 2) : 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32 transition-colors">
+    <div className={cn("flex min-h-screen flex-col font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32 transition-colors", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
       <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
@@ -392,7 +398,7 @@ export default function HandymanPage() {
 
   if (!isKeyValid) {
       return (
-          <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+          <div className={cn("flex min-h-screen flex-col items-center justify-center p-8 text-center gap-6", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
               <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                   <Wrench size={40} />
               </div>

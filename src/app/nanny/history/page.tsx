@@ -179,7 +179,7 @@ export default function NannyHistoryPage() {
     if (!user) return null;
 
     return (
-        <div className="flex min-h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 pb-40">
+        <div className={cn("flex min-h-screen flex-col text-foreground font-display transition-colors duration-700 pb-40", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>

@@ -5,7 +5,7 @@
  * High-fidelity performance node visualizing mission success and revenue growth.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
@@ -59,6 +59,12 @@ export default function NannyInsightsPage() {
     const firestore = useFirestore();
     const router = useRouter();
     const pathname = usePathname();
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const jobsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -116,7 +122,7 @@ export default function NannyInsightsPage() {
     if (isLoading) return <LoadingSpinner />;
 
     return (
-        <div className="flex min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white">
+        <div className={cn("flex min-h-screen text-foreground font-display selection:bg-primary selection:text-white", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <main className="flex-1 max-w-5xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-10 pb-40">
                 
                 <header className="flex items-center gap-4">

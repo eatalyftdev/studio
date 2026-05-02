@@ -136,6 +136,12 @@ export default function DispatchMessagesHub() {
     const [newMessage, setNewMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const chatsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -212,7 +218,7 @@ export default function DispatchMessagesHub() {
     if (areChatsLoading) return <div className="p-20 flex justify-center items-center h-full"><LoadingSpinner /></div>;
 
     return (
-        <div className="flex h-screen w-full overflow-hidden bg-background animate-in fade-in duration-700">
+        <div className={cn("flex h-screen w-full overflow-hidden animate-in fade-in duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Sidebar List */}
             <div className="w-full md:w-80 lg:w-[400px] flex flex-col border-r border-border/50 shrink-0 bg-card">
                 <div className="p-8 border-b border-border/50 bg-secondary/10">
@@ -252,7 +258,7 @@ export default function DispatchMessagesHub() {
             </div>
 
             {/* Chat Content */}
-            <div className="flex-1 flex flex-col bg-background min-w-0">
+            <div className={cn("flex-1 flex flex-col min-w-0", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
                 {selectedChatId && selectedChat ? (
                     <>
                         <div className="h-24 flex items-center justify-between px-8 border-b border-border/50 shadow-sm z-10 bg-background/80 backdrop-blur-md">

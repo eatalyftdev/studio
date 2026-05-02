@@ -205,7 +205,7 @@ function DriverGridMapContent() {
     if (isUserLoading || isDriverLoading || isWalletLoading) return <LoadingSpinner />;
 
     return (
-        <div className="relative h-screen w-full flex flex-col justify-between overflow-hidden bg-background font-display">
+        <div className={cn("relative h-screen w-full flex flex-col justify-between overflow-hidden font-display", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* GOOGLE MAP LAYER */}
             <div className="absolute inset-0 z-0">
                 <GoogleMap
@@ -392,7 +392,7 @@ export default function DriverMapPage() {
 
     if (!isKeyValid) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+            <div className={cn("flex h-screen flex-col items-center justify-center p-8 text-center gap-6", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
                 <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                     <ShieldAlert size={40} />
                 </div>

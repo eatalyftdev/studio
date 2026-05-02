@@ -1,5 +1,6 @@
 import { buildMetadata, BREADCRUMB_SCHEMA } from '@/lib/seo-config';
 import type { ReactNode } from 'react';
+import ThemeInitializer from '@/components/theme-initializer';
 
 export const metadata = buildMetadata('nanny');
 
@@ -10,6 +11,7 @@ export default function NannyLayout({ children }: { children: ReactNode }) {
   ]);
   return (
     <>
+      <ThemeInitializer />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}

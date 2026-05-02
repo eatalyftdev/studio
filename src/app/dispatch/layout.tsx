@@ -1,6 +1,7 @@
 'use client';
 
 import React, { ReactNode, useEffect, useState } from 'react';
+import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useUser, useFirestore } from '@/firebase';
 import { useRouter, notFound } from 'next/navigation';
@@ -22,6 +23,18 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
     const isMobile = useIsMobile();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        if (theme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+    }, []);
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -71,7 +84,7 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
 
     return (
         <SidebarProvider>
-            <div className="flex h-screen w-full bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
+            <div className={cn("flex h-screen w-full text-foreground font-display transition-colors duration-700 overflow-hidden", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
                 {!isMobile && <DispatchSidebar />}
                 <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
                     <main className="flex-1 overflow-hidden relative">

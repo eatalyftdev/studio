@@ -144,7 +144,7 @@ export default function RadarTerminal() {
     if (loadError) return <div className="p-20 text-center uppercase font-black text-primary">Map Protocol Failure</div>;
 
     return (
-        <div className="flex h-screen overflow-hidden bg-background">
+        <div className={cn("flex h-screen overflow-hidden", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Workforce Registry Sidebar */}
             <aside className="w-full md:w-[400px] border-r border-border/50 bg-card flex flex-col shrink-0 z-20 shadow-2xl">
                 <div className="p-8 border-b border-border/50 bg-secondary/10 space-y-6">

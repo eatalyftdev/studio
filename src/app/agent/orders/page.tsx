@@ -148,7 +148,7 @@ export default function AgentOrdersPage() {
   if (isLoading) return <LoadingSpinner />;
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-display antialiased pb-32 transition-colors duration-700">
+    <div className={cn("flex min-h-screen w-full flex-col text-foreground font-display antialiased pb-32 transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 md:px-10 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>

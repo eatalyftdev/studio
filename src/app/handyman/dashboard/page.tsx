@@ -160,6 +160,12 @@ export default function HandymanDashboard() {
     const pathname = usePathname();
     const { toast } = useToast();
     const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
+    const [isDark, setIsDark] = useState(false);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const proRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -213,7 +219,7 @@ export default function HandymanDashboard() {
     const otherJobs = filteredJobs.slice(1);
 
     return (
-        <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
+        <div className={cn("flex min-h-screen font-display text-foreground selection:bg-primary selection:text-white", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/dashboard')}>

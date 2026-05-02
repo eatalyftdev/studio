@@ -68,10 +68,16 @@ export default function NannyActiveMissionPage() {
     const { toast } = useToast();
     const missionId = params.missionId as string;
 
+    const [isDark, setIsDark] = useState(true);
     const [mission, setMission] = useState<Mission | null>(null);
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const { chatId: resolvedChatId, isCreating: isChatCreating, openChat } = useMissionChat({
         missionType: 'nanny',
@@ -143,7 +149,7 @@ export default function NannyActiveMissionPage() {
     const isWorking = mission.status === 'in_progress';
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 overflow-hidden">
+        <div className={cn("flex min-h-screen flex-col font-display text-foreground max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 overflow-hidden", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             
             {/* Status Bar Space & Global Header */}
             <div className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50">

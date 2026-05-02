@@ -76,7 +76,7 @@ export default function AgentPayoutsPage() {
     const filteredPayouts = payouts?.filter(p => p.id !== '_init') || [];
 
     return (
-        <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background-dark min-h-screen text-white">
+        <div className={cn("flex-1 space-y-6 p-4 pt-6 md:p-8 min-h-screen", isDark ? "bg-[#070707] text-white" : "bg-[#f2f2f2] text-foreground")}>
             <div className="flex items-center justify-between">
                 <h2 className="text-3xl font-bold tracking-tight">Payouts & Earnings</h2>
                 <Button variant="outline" onClick={() => router.back()}>

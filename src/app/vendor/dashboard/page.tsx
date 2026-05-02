@@ -90,6 +90,12 @@ export default function VendorDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     useEffect(() => {
         if (!isUserLoading && !user) {
@@ -181,7 +187,7 @@ export default function VendorDashboardPage() {
     if (isUserLoading || areOrdersLoading || areReviewsLoading || !user) return <LoadingSpinner />;
 
     return (
-        <div className="w-full flex flex-col bg-background font-display animate-in fade-in duration-1000 pb-32 lg:pb-10">
+        <div className={cn("w-full flex flex-col font-display animate-in fade-in duration-1000 pb-32 lg:pb-10", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Top Navigation Protocol */}
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-4 w-full sm:w-auto">
