@@ -194,7 +194,8 @@ export default function WalletPage() {
         : null, [firestore, user]);
 
     const { data: walletData, isLoading: isWalletLoading } = useDoc<any>(walletRef);
-    const { data: transactions = [], isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+    const { data: transactionsRaw, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+    const transactions = transactionsRaw ?? [];
 
     const balance = walletData?.balance ?? 0;
     const stars = walletData?.stars ?? walletData?.points ?? 0;
