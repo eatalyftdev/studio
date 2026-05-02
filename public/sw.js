@@ -90,12 +90,96 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Background Sync — flush pending location updates when back online
+// Background Sync — bookings queue + location updates
 self.addEventListener('sync', (event) => {
   if (event.tag === 'location-sync') {
     event.waitUntil(flushPendingLocations());
   }
+  if (event.tag === 'sync-bookings') {
+    event.waitUntil(flushPendingBookings());
+  }
 });
+
+/**
+ * Flush the IndexedDB offline-booking queue from the Service Worker context.
+ * Processes queued/failed actions sequentially. Auth tokens are not available
+ * in the SW, so requests without auth will 401 gracefully; the client-side
+ * syncQueue (triggered via postMessage) handles authenticated retries.
+ * The SW pass is a best-effort attempt for non-auth-gated idempotent routes.
+ */
+async function flushPendingBookings() {
+  try {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('eatalyft-offline-queue', 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror  = () => reject(req.error);
+      req.onupgradeneeded = (e) => {
+        const d = e.target.result;
+        if (!d.objectStoreNames.contains('actions')) {
+          d.createObjectStore('actions', { keyPath: 'id' });
+        }
+      };
+    });
+
+    const items = await new Promise((resolve) => {
+      const tx  = db.transaction('actions', 'readonly');
+      const req = tx.objectStore('actions').getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror   = () => resolve([]);
+    });
+
+    const pending = items
+      .filter(a => a.status === 'queued' || a.status === 'failed')
+      .sort((a, b) => a.createdAt - b.createdAt);
+
+    for (const action of pending) {
+      try {
+        const res = await fetch(action.endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type':       'application/json',
+            'X-Client-Reference': action.clientRef || '',
+          },
+          body: JSON.stringify(action.payload),
+        });
+
+        if (res.ok) {
+          await new Promise((resolve) => {
+            const tx = db.transaction('actions', 'readwrite');
+            tx.objectStore('actions').delete(action.id);
+            tx.oncomplete = resolve;
+            tx.onerror    = resolve;
+          });
+        } else if (res.status !== 401 && res.status !== 403) {
+          // Non-auth failure: increment retries
+          const retries = (action.retries || 0) + 1;
+          await new Promise((resolve) => {
+            const tx = db.transaction('actions', 'readwrite');
+            tx.objectStore('actions').put({
+              ...action,
+              status:  retries >= 3 ? 'failed' : 'queued',
+              retries,
+            });
+            tx.oncomplete = resolve;
+            tx.onerror    = resolve;
+          });
+        }
+        // 401/403 → leave as queued; client will retry with auth token
+      } catch {
+        // Network error — leave as queued for client retry
+      }
+    }
+
+    // Signal open clients to refresh their queue state
+    const clients = await self.clients.matchAll({ type: 'window' });
+    clients.forEach(c => c.postMessage({ type: 'SYNC_QUEUE_COMPLETE' }));
+
+    // Also ask clients with auth to do an authenticated retry pass
+    clients.forEach(c => c.postMessage({ type: 'SYNC_QUEUE' }));
+  } catch {
+    // Non-fatal: SW IndexedDB access failed
+  }
+}
 
 async function flushPendingLocations() {
   try {

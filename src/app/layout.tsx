@@ -10,6 +10,7 @@ import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
 import StructuredData from '@/components/StructuredData';
 import OfflineDetector from '@/components/OfflineDetector';
+import OfflineQueueBanner from '@/components/OfflineQueueBanner';
 import LogoutSyncListener from '@/components/LogoutSyncListener';
 import { getDb } from '@/ai/firebase';
 import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
@@ -175,6 +176,7 @@ export default function RootLayout({
         <LogoutSyncListener />
         <Toaster />
         <OfflineDetector />
+        <OfflineQueueBanner />
       </body>
     </html>
   );
