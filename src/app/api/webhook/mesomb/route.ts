@@ -159,7 +159,7 @@ async function processWebhook(rawBody: string) {
       const prSnap = await tx.get(prRef);
       prData = prSnap.exists ? (prSnap.data() ?? null) : null;
 
-      if (prData?.missionMetadata) {
+      if (prData && prData.missionMetadata) {
         const { type: mType, id: mId } = prData.missionMetadata;
         const collMap: Record<string, string> = {
           Ride: 'rides', Parcel: 'parcels', Food: 'food_orders',

@@ -5,7 +5,10 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import CreatorsSidebar from '@/components/creators/creators-sidebar';
+import PortalSidebar from '@/components/creators/portal-sidebar';
+import PortalMobileNav from '@/components/creators/portal-mobile-nav';
+
+const AUTH_PAGES = ['/creators', '/creators/login'];
 
 export default function CreatorsLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
@@ -14,15 +17,16 @@ export default function CreatorsLayout({ children }: { children: ReactNode }) {
     const firestore = useFirestore();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
+    const [userRole, setUserRole] = useState<string>('creator');
 
-    const isAuthPage = pathname === '/creators' || pathname === '/creators/login';
+    const isAuthPage = AUTH_PAGES.includes(pathname);
 
     useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {
-            if (!isAuthPage) router.replace('/creators/login');
             setIsCheckingRole(false);
+            if (!isAuthPage) router.replace('/creators/login');
             return;
         }
 
@@ -33,6 +37,7 @@ export default function CreatorsLayout({ children }: { children: ReactNode }) {
                 if (snap.exists()) {
                     const role = snap.data().role;
                     if (role === 'creator' || role === 'influencer') {
+                        setUserRole(role);
                         setIsAuthorized(true);
                         setIsCheckingRole(false);
                         return;
@@ -49,24 +54,29 @@ export default function CreatorsLayout({ children }: { children: ReactNode }) {
         checkRole();
     }, [user, isUserLoading, firestore, router, isAuthPage]);
 
+    if (isAuthPage) {
+        return <>{children}</>;
+    }
+
     if (isUserLoading || isCheckingRole) {
         return (
-            <div className="flex h-screen w-full items-center justify-center bg-[#0f0a1e]">
+            <div className="flex h-screen w-full items-center justify-center bg-[#070707]">
                 <LoadingSpinner />
             </div>
         );
     }
 
-    if (isAuthPage || !isAuthorized) {
-        return <>{children}</>;
+    if (!isAuthorized) {
+        return null;
     }
 
     return (
-        <div className="flex h-screen w-full bg-[#0f0a1e] text-white overflow-hidden">
-            <CreatorsSidebar />
-            <main className="flex-1 overflow-y-auto">
+        <div className="flex h-screen w-full bg-[#070707] text-white overflow-hidden">
+            <PortalSidebar userRole={userRole} />
+            <main className="flex-1 overflow-y-auto overflow-x-hidden relative">
                 {children}
             </main>
+            <PortalMobileNav />
         </div>
     );
 }
