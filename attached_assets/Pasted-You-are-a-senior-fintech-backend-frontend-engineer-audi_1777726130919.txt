@@ -1,0 +1,183 @@
+You are a senior fintech backend + frontend engineer auditing a payment system that uses MeSomb webhooks.
+
+Your task is to scan the entire codebase and IDENTIFY + FIX all incorrect transaction handling logic, especially anything causing errors like "string mismatch" or misleading client-side failures.
+
+## 🎯 OBJECTIVE
+Refactor the system into a reliable, event-driven architecture where:
+- The webhook is the ONLY source of truth for transaction status
+- The frontend reflects transaction states correctly (pending, success, failed)
+- No string comparison or message-based validation is used for determining success/failure
+
+---
+
+## 🔍 STEP 1 — DETECT PROBLEMS
+
+Search the codebase for:
+
+1. Any logic like:
+   - if (response.message === "...")
+   - if (response.message !== expected)
+   - if (!response.success)
+   - Throwing errors based on string comparisons
+
+2. Any place where:
+   - Payment success is assumed immediately after API call
+   - No waiting for webhook confirmation
+   - UI is updated before webhook arrives
+
+3. Any missing transaction persistence:
+   - No database record created before payment starts
+   - No update triggered by webhook
+
+---
+
+## 🛠️ STEP 2 — FIX BACKEND (MANDATORY)
+
+Implement a webhook-driven transaction system.
+
+### Create a normalized transaction model:
+
+ts type TransactionStatus = "pending" | "success" | "failed";  interface WalletTransaction {   reference: string;   status: TransactionStatus;   amount: number;   fees: number;   netAmount: number;   operator: string;   phone: string;   message?: string;   createdAt: string; } 
+
+---
+
+### Fix webhook handler:
+
+- Replace ALL logic with:
+
+ts let status: TransactionStatus = "pending";  if (payload.status === "SUCCESSFUL") {   status = "success"; } else if (payload.status === "FAILED") {   status = "failed"; } 
+
+- Update transaction in DB using reference
+- NEVER rely on message for status logic
+- ALWAYS return 200 OK
+
+---
+
+### Ensure:
+- Transaction is CREATED as pending BEFORE payment request is sent
+- Webhook UPDATES the transaction to success or failed
+
+---
+
+## 🎨 STEP 3 — FIX FRONTEND (CRITICAL)
+
+Refactor UI into 3 explicit states:
+
+### 1. Pending
+- Show loader
+- Message: "Waiting for confirmation on your phone"
+
+### 2. Success
+- Show confirmation UI
+- Display amount, fees, operator, reference
+
+### 3. Failed
+- Show friendly error UI (NOT raw backend error)
+- Example reasons:
+  - User cancelled
+  - Insufficient balance
+  - Network issue
+
+---
+
+### REMOVE:
+- Any "string mismatch" error display
+- Any raw backend error shown directly to user
+
+---
+
+## 🔄 STEP 4 — ADD STATE SYNC
+
+Implement ONE of:
+
+### Option A (Required minimum):
+Polling every 2–5 seconds:
+
+js const interval = setInterval(async () => {   const trx = await fetch(`/api/transactions/${reference}`);   if (trx.status !== "pending") {     clearInterval(interval);     updateUI(trx.status);   } }, 3000); 
+
+### Option B (Advanced):
+WebSocket or real-time event system
+
+---
+
+## ⚠️ STRICT RULES
+
+- NEVER trust initial payment API response
+- NEVER determine success from message
+- ONLY webhook determines final status
+- ALWAYS persist transaction state
+- ALWAYS map external status → internal enum
+
+---
+
+## ✅ FINAL OUTPUT REQUIREMENTS
+
+Return:
+
+1. All problematic code snippets found
+2. Refactored backend webhook handler
+3. Refactored transaction creation logic
+4. Refactored frontend state handling
+5. Clean UI states for pending/success/failed
+6. Explanation of each fix applied
+
+---
+
+## 💡 GOAL
+
+Transform this system into a fintech-grade, fault-tolerant payment flow with:
+- Accurate state management
+- Clear user feedback
+- Zero misleading errors
+- Full transparency
+
+Do not skip any step. Apply changes across backend, frontend, and API integration layers and add the theme for the wallet page to switch between dark and light theme 
+
+This is an example of a failed Transaction in mesomb and webhook sent 
+
+Payload sent to webhook
+{
+  "pk": "dc364e5c-fb80-4037-a477-502d45ea03da",
+  "ts": "2026-05-02T03:16:22Z",
+  "fees": 154.5,
+  "name": null,
+  "type": "PAYMENT",
+  "amount": 4995.5,
+  "status": "FAILED",
+  "b_party": "237654068551",
+  "country": "CM",
+  "message": "By EataLyft",
+  "service": "MTN",
+  "currency": "XAF",
+  "customer": {
+    "id": 23007,
+    "town": null,
+    "email": "eatapay@eatalyft.com",
+    "phone": null,
+    "region": null,
+    "address": null,
+    "country": null,
+    "last_name": null,
+    "first_name": null
+  },
+  "location": {
+    "town": "Bamenda",
+    "region": "NW",
+    "country": "CM"
+  },
+  "products": [
+    {
+      "id": "prd_01KQKAZVKGJRCJJ9W6T9DD3QP1",
+      "name": "Wallet Payment",
+      "amount": 5150,
+      "category": null,
+      "quantity": 1
+    }
+  ],
+  "direction": 1,
+  "reference": "EATALYFT-WALLET-1777691782257",
+  "trxamount": 5150,
+  "fin_trx_id": null
+}
+
+And this is that of a successful one and now we have our microservice running this payment n linked to the system I want us to update the notification to catch the transaction and give a successful transaction to the user in the ui and failed transaction in the ui as we just created  for transparency not the user receiving string don’t match errors but client side errors 
