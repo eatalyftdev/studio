@@ -1,50 +1,63 @@
 'use client';
 
-import { FileText, Video, Image, Link2, Sparkles } from 'lucide-react';
+import { FileText, Video, Image, Link2, Sparkles, Sun, Moon } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useCreatorTheme } from '@/components/creators/theme-context';
+import { cn } from '@/lib/utils';
 
-const COMING_SOON_FEATURES = [
-    { icon: Video,  title: 'Video Content',   desc: 'Link and track YouTube, TikTok, and Instagram videos.' },
-    { icon: Image,  title: 'Photo Posts',     desc: 'Manage branded content and sponsored image posts.' },
-    { icon: Link2,  title: 'Affiliate Links', desc: 'Track all your referral and affiliate link performance.' },
-    { icon: FileText, title: 'Blog Articles', desc: 'Connect written content for brands and review campaigns.' },
+const FEATURES = [
+    { icon: Video,    title: 'Video Content',   desc: 'Link and track YouTube, TikTok, and Instagram videos.' },
+    { icon: Image,    title: 'Photo Posts',     desc: 'Manage branded content and sponsored image posts.' },
+    { icon: Link2,    title: 'Affiliate Links', desc: 'Track all your referral and affiliate link performance.' },
+    { icon: FileText, title: 'Blog Articles',   desc: 'Connect written content for brands and review campaigns.' },
 ];
 
 export default function ContentPage() {
+    const { isDark, toggleTheme } = useCreatorTheme();
+    const bg   = isDark ? 'bg-[#070707]' : 'bg-[#f2f2f2]';
+    const card = isDark ? 'bg-[#0f0f0f] border-white/[0.07]' : 'bg-white border-gray-200';
+    const txt  = isDark ? 'text-white'   : 'text-gray-900';
+    const sub  = isDark ? 'text-white/40': 'text-gray-400';
     return (
-        <div className="min-h-screen bg-[#070707] text-white pb-32 lg:pb-10">
-            <header className="sticky top-0 z-30 bg-[#070707]/80 backdrop-blur-xl border-b border-white/[0.06] px-5 md:px-8 py-4">
-                <p className="text-[10px] font-black text-fuchsia-400 uppercase tracking-[0.3em]">Creator Studio</p>
-                <h1 className="text-xl font-black text-white mt-0.5">My Content</h1>
+        <div className={cn('min-h-screen pb-28 lg:pb-10 transition-colors duration-300', bg, txt)}>
+            <header className={cn('sticky top-0 z-30 backdrop-blur-xl border-b px-5 md:px-8 py-4 flex items-center justify-between',
+                isDark ? 'bg-[#070707]/80 border-white/[0.06]' : 'bg-white/80 border-gray-200')}>
+                <div>
+                    <p className="text-[10px] font-black text-[#f20d0d] uppercase tracking-[0.3em]">Creators Hub</p>
+                    <h1 className={cn('text-xl font-black mt-0.5', txt)}>My Content</h1>
+                </div>
+                <button onClick={toggleTheme}
+                    className={cn('size-9 rounded-xl flex items-center justify-center transition-colors',
+                        isDark ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-400')}>
+                    {isDark ? <Sun size={15} /> : <Moon size={15} />}
+                </button>
             </header>
-            <div className="max-w-4xl mx-auto px-5 md:px-8 py-12 flex flex-col items-center text-center gap-8">
-                <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
-                    className="relative">
-                    <div className="size-24 rounded-3xl bg-gradient-to-br from-fuchsia-500/20 to-pink-600/20 border border-fuchsia-500/30 flex items-center justify-center mx-auto">
-                        <FileText size={38} className="text-fuchsia-400" />
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col items-center text-center gap-8">
+                <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="relative">
+                    <div className="size-24 rounded-3xl bg-[#f20d0d]/10 border border-[#f20d0d]/20 flex items-center justify-center mx-auto">
+                        <FileText size={38} className="text-[#f20d0d]" />
                     </div>
-                    <div className="absolute inset-0 rounded-3xl bg-fuchsia-500/10 blur-2xl pointer-events-none" />
+                    <div className="absolute inset-0 rounded-3xl bg-[#f20d0d]/10 blur-2xl pointer-events-none" />
                 </motion.div>
-                <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-                    className="space-y-2">
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-fuchsia-500/10 border border-fuchsia-500/20 mb-2">
-                        <Sparkles size={12} className="text-fuchsia-400 animate-pulse" />
-                        <span className="text-[10px] font-black text-fuchsia-300 uppercase tracking-widest">Launching Soon</span>
+                <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="space-y-2">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#f20d0d]/10 border border-[#f20d0d]/20 mb-2">
+                        <Sparkles size={12} className="text-[#f20d0d] animate-pulse" />
+                        <span className="text-[10px] font-black text-[#f20d0d] uppercase tracking-widest">Launching Soon</span>
                     </div>
-                    <h2 className="text-3xl font-black tracking-tight text-white">Content Hub</h2>
-                    <p className="text-white/40 max-w-md mx-auto leading-relaxed">
+                    <h2 className={cn('text-3xl font-black tracking-tight', txt)}>Content Hub</h2>
+                    <p className={cn('max-w-md mx-auto leading-relaxed', sub)}>
                         Manage all your content in one place. Link social posts, videos, and blogs to unlock brand deal eligibility.
                     </p>
                 </motion.div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-2xl">
-                    {COMING_SOON_FEATURES.map(({ icon: Icon, title, desc }, i) => (
+                    {FEATURES.map(({ icon: Icon, title, desc }, i) => (
                         <motion.div key={title} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.07 }}
-                            className="rounded-2xl bg-[#111] border border-white/[0.07] p-5 text-left">
-                            <div className="size-9 rounded-xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center mb-3">
-                                <Icon size={15} className="text-fuchsia-400" />
+                            className={cn('rounded-2xl border p-5 text-left', card)}>
+                            <div className="size-9 rounded-xl bg-[#f20d0d]/10 border border-[#f20d0d]/20 flex items-center justify-center mb-3">
+                                <Icon size={15} className="text-[#f20d0d]" />
                             </div>
-                            <p className="text-[13px] font-black text-white mb-1">{title}</p>
-                            <p className="text-[11px] text-white/35 leading-relaxed">{desc}</p>
+                            <p className={cn('text-[13px] font-black mb-1', txt)}>{title}</p>
+                            <p className={cn('text-[11px] leading-relaxed', sub)}>{desc}</p>
                         </motion.div>
                     ))}
                 </div>
