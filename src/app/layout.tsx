@@ -155,7 +155,7 @@ export default function RootLayout({
         <meta name="msapplication-TileImage" content="/icons/icon-192x192.png" />
         <StructuredData />
       </head>
-      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" style={{ overflowX: 'clip' }} suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" suppressHydrationWarning>
         <LayoutMonitorProvider>
           <FirebaseClientProvider>
             <LanguageProvider>
