@@ -284,8 +284,6 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Pro Onboarding"
       subtitle="Join Cameroon's elite technical service network."
       heroTitle="FIXHUB PRO"

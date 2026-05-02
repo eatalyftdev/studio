@@ -324,8 +324,6 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Care Onboarding"
       subtitle="Join Cameroon's elite professional caregiver network."
       heroTitle="LYFTCARE HUB"

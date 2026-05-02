@@ -398,8 +398,6 @@ export default function VendorSignupPage() {
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Partner Registration"
       subtitle="Connect your kitchen to the Eatz culinary network."
       heroTitle="EATZ PARTNER"

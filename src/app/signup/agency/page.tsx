@@ -378,8 +378,6 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Agency Node Entry"
       subtitle="Register your transport network with the E-Travey national cluster."
       heroTitle="E-TRAVEY HUB"
