@@ -67,7 +67,7 @@ export function deriveLoginPath(pathname?: string): string {
   if (p.startsWith('/hotel')) return '/login/hotel';
   if (p.startsWith('/handyman')) return '/login/handyman';
   if (p.startsWith('/nanny')) return '/login/nanny';
-  if (p.startsWith('/influencer')) return '/login';
+  if (p.startsWith('/creators')) return '/creators/login';
   return '/login';
 }
 

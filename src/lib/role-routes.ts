@@ -74,10 +74,7 @@ export function getLoginPathForRoute(pathname: string): string {
   if (pathname.startsWith('/nanny'))      return '/login/nanny';
   if (pathname.startsWith('/station'))    return '/login';
   if (pathname.startsWith('/ledger'))     return '/login';
-  if (
-    pathname.startsWith('/creators') ||
-    pathname.startsWith('/influencer')
-  ) return '/creators/login';
+  if (pathname.startsWith('/creators')) return '/creators/login';
   return '/login';
 }
 

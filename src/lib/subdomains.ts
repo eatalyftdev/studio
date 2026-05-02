@@ -231,7 +231,6 @@ export const PROTECTED_PREFIXES = [
   '/hotel',
   '/handyman',
   '/nanny',
-  '/influencer',
   '/creators',
   '/dashboard',
   '/profile',

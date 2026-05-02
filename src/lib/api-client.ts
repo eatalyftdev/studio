@@ -28,7 +28,7 @@ function handlePermanent401(currentPath?: string): void {
   else if (pathname.startsWith('/hotel'))    login = '/login/hotel';
   else if (pathname.startsWith('/handyman')) login = '/login/handyman';
   else if (pathname.startsWith('/nanny'))    login = '/login/nanny';
-  else if (pathname.startsWith('/creators') || pathname.startsWith('/influencer'))
+  else if (pathname.startsWith('/creators'))
     login = '/creators/login';
 
   const next = encodeURIComponent(pathname);
