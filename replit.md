@@ -57,6 +57,34 @@ I want iterative development. Ask before making major changes.
 
 - **Creators Hub Dashboard Rebuild (May 2026)**: Full redesign of `/creators/dashboard` matching the production screenshot. Design system switched from fuchsia/pink → **EataLyft red (#f20d0d)** across the entire portal. Key features: (1) **Theme toggle** — dark (`#070707` bg) / light (`#f2f2f2` bg) with preference persisted in localStorage; controlled via `CreatorThemeProvider` context (`src/components/creators/theme-context.tsx`) wrapping the entire creators layout; toggle available in header (mobile) and sidebar (desktop). (2) **Hero Earnings card** — total FCFA balance + weekly growth % + mini recharts sparkline. (3) **Promo code card** — copy-to-clipboard + WhatsApp share. (4) **Share message card** — pre-filled referral message with native share API + WhatsApp fallback. (5) **4-stat row** — Clicks, Signups, Invites, Conversion with growth indicators (reads `creator_stats/{uid}`). (6) **Earnings Overview** — recharts AreaChart with red gradient fill, week/month toggle. (7) **Leaderboard** — top 5 from `creator_leaderboard` with gold/silver/bronze crown badges; highlights rank #3 in red. (8) **Reward Milestones** — horizontal progress track (10/50/100/500 invites) with ✓/🎁/🔒 icons; reads global `creator_milestones` + per-user `creator_progress/{uid}`; built-in defaults so page renders with no Firestore data. (9) **Next Reward card** — target amount, invite progress bar. (10) **Referral Bonuses** — Per Signup 500 FCFA, Per Booking 1,000 FCFA, Cashout Bonus 5%. (11) **Recent Payout** — latest doc from `creator_payouts/{uid}/history` with paid/pending badge. (12) **Top Creator** — testimonial social proof card. (13) **Total Creators** — community count with avatar stack. Mobile nav updated to: Dashboard | Referrals | + (center) | Earnings | Profile. Sidebar updated: added Referrals + Rewards links, theme toggle + collapse buttons. New page: `/creators/referrals` (copy link, multi-channel share, tabs for My Referrals / Leaderboard). New Firestore collections: `creator_stats`, `creator_leaderboard`, `creator_milestones`, `creator_progress`, `creator_payouts/{uid}/history`, `creator_requests/{uid}/list`, `creator_reward_catalog`, `creator_referrals/{uid}/list`. Security rules + indexes added to `firestore.rules` and `firestore.indexes.json`.
 
+## Replit Migration Notes (May 2026)
+
+### Migration Summary
+- All npm dependencies installed cleanly via `npm install` after clearing a corrupted `node_modules/`
+- Two workflows configured and running:
+  - **Start application**: `node server/dev-server.js` on port 5000
+  - **WebSocket Engine**: `node server/websocket.js` on port 3001
+- `SESSION_JWT_SECRET` auto-generated (48-byte hex) and stored as a Replit secret
+- `FIREBASE_SERVICE_ACCOUNT_KEY` must be added to Secrets for server-side Firebase Admin operations (session cookies, role verification). Without it, the app works in read-only/public mode.
+
+### Middleware Login Fix (May 2026)
+Critical bug fixed: when `SESSION_JWT_SECRET` is configured, the middleware was enforcing RBAC on ALL subdomain paths including login pages, causing infinite redirect loops.
+
+**Root cause**: `isSessionConfigured()` returned `true` → every unauthenticated visitor to `admin.eatalyft.cm/admin/login` was redirected back to `/admin/login` forever.
+
+**Fix applied**:
+- `src/lib/subdomains.ts`: Added `authPaths` field to each `SubdomainConfig` listing all login/signup paths per panel. Added `isAuthPageForSubdomain(subdomain, pathname)` helper and `sanitizeNextParam()` open-redirect-safe validator.
+- `middleware.ts`: Auth check now skips when `isAuthPageForSubdomain(subdomain, pathname)` is `true`. `buildLoginRedirect()` helper adds `?next=<currentPath>` to login redirects. Security headers applied to all redirects.
+- Login pages updated to use `useSearchParams()` + `getSafeRedirect()` inline helper:
+  - `src/app/admin/login/page.tsx`
+  - `src/app/vendor/login/page.tsx`
+  - `src/app/signup/agency/login/page.tsx`
+  - `src/app/login/dispatch/page.tsx`
+  - `src/app/ledger/account/login/page.tsx`
+
+**Affected panels**: admin, vendor, agency, dispatch, ledger, creators.
+**Security**: `?next=` only accepts relative paths starting with `/` (not `//`) or same-domain absolute URLs — prevents open-redirect attacks.
+
 ## External Dependencies
 - **Firebase**: Firestore, Firebase Auth, Firebase Admin SDK
 - **Google Genkit AI**: Gemini
