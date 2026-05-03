@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,7 +31,7 @@ function getSafeRedirect(next: string | null | undefined, fallback: string): str
   return fallback;
 }
 
-export default function AdminLoginPage() {
+function AdminLoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const auth = useAuth();
@@ -69,7 +69,6 @@ export default function AdminLoginPage() {
 
   const nextPath = getSafeRedirect(searchParams.get('next'), '/admin/dashboard');
 
-  // Already logged in → go straight to destination
   useEffect(() => {
     if (!isAdminLoading && isAdmin) {
       router.replace(nextPath);
@@ -81,7 +80,6 @@ export default function AdminLoginPage() {
     emailRef.current = email;
     setEmailForLock(email);
 
-    // Check lockout using the current email directly (avoid stale state)
     const { isLockedOut, formatRemainingTime } = await import('@/lib/auth-rate-limiter');
     const lockStatus = isLockedOut(email);
     if (lockStatus.locked) {
@@ -93,7 +91,6 @@ export default function AdminLoginPage() {
       return;
     }
 
-    // reCAPTCHA v3 — non-blocking (allows through on any error)
     const captchaOk = await verifyRecaptcha('admin_login');
     if (!captchaOk) {
       toast({
@@ -114,7 +111,6 @@ export default function AdminLoginPage() {
     try {
       await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
-      // Write cache immediately so the dashboard guard sees admin on first render
       writeSessionCache(true);
       router.replace(nextPath);
     } catch (error) {
@@ -240,5 +236,13 @@ export default function AdminLoginPage() {
       loginUrl="/admin/login"
       signupUrl=""
     />
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <AdminLoginInner />
+    </Suspense>
   );
 }

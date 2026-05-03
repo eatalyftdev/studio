@@ -275,7 +275,7 @@ function TicketContent({ ticket }: { ticket: BusTicket }) {
   );
 }
 
-export default function BusSuccessPage() {
+function BusSuccessInner() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -336,5 +336,13 @@ export default function BusSuccessPage() {
         {ticket && !loading && <TicketContent ticket={ticket} />}
       </div>
     </div>
+  );
+}
+
+export default function BusSuccessPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><div className="animate-pulse space-y-4 w-full max-w-2xl mx-auto px-4"><div className="h-32 bg-muted rounded-2xl" /><div className="h-48 bg-muted rounded-2xl" /></div></div>}>
+      <BusSuccessInner />
+    </Suspense>
   );
 }

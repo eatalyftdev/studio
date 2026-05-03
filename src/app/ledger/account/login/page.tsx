@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,7 +31,7 @@ function getSafeRedirect(next: string | null | undefined, fallback: string): str
   return fallback;
 }
 
-export default function AccountantLoginPage() {
+function AccountantLoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const auth = useAuth();
@@ -51,20 +51,20 @@ export default function AccountantLoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
+  const nextPath = getSafeRedirect(searchParams.get('next'), '/ledger/dashboard');
+
   useEffect(() => {
     if (!isUserLoading && currentUser && firestore) {
       getDoc(doc(firestore, 'users', currentUser.uid)).then(snap => {
         if (snap.exists()) {
           const role = snap.data().role;
           if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
-            router.replace('/ledger/dashboard');
+            router.replace(nextPath);
           }
         }
       });
     }
-  }, [currentUser, isUserLoading, firestore, router]);
-
-  const nextPath = getSafeRedirect(searchParams.get('next'), '/ledger/dashboard');
+  }, [currentUser, isUserLoading, firestore, router, nextPath]);
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
@@ -189,5 +189,13 @@ export default function AccountantLoginPage() {
       heroSubtitle="Precision Financial Oversight"
       loginUrl="/ledger/account/login"
     />
+  );
+}
+
+export default function AccountantLoginPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <AccountantLoginInner />
+    </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,6 +18,7 @@ import { Mail, Lock, ArrowRight, Building, ShieldAlert, Clock } from 'lucide-rea
 import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { isLockedOut } from '@/lib/auth-rate-limiter';
 import { cn } from '@/lib/utils';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -31,7 +32,7 @@ function getSafeRedirect(next: string | null | undefined, fallback: string): str
   return fallback;
 }
 
-export default function AgencyLoginPage() {
+function AgencyLoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const auth = useAuth();
@@ -59,7 +60,6 @@ export default function AgencyLoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
-    // Check users collection first — source of truth for role
     const userRef = doc(firestore, 'users', user.uid);
     const userSnap = await getDoc(userRef);
     if (userSnap.exists()) {
@@ -74,7 +74,6 @@ export default function AgencyLoginPage() {
       }
     }
 
-    // Fallback: check agencies collection for owner doc (uid == agencyId)
     const agencyRef = doc(firestore, 'agencies', user.uid);
     const agencySnap = await getDoc(agencyRef);
     if (agencySnap.exists()) {
@@ -130,50 +129,50 @@ export default function AgencyLoginPage() {
           </div>
         </div>
       )}
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Agency Email</FormLabel>
-              <FormControl>
-                <div className="relative group">
-                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="fleet@agency.cm" {...field} />
-                    <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <FormItem>
-              <div className="flex justify-between items-center ml-1">
-                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</FormLabel>
-                <Link href="/forgot-password" title="Recover Password" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
+      <FormField
+        control={form.control}
+        name="email"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Agency Email</FormLabel>
+            <FormControl>
+              <div className="relative group">
+                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="fleet@agency.cm" {...field} />
+                <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
               </div>
-              <FormControl>
-                 <div className="relative group">
-                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
-                        <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
-                    </button>
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'AUTHORIZING...' : 'UNLOCK PANEL'}</span>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
-        </Button>
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="password"
+        render={({ field }) => (
+          <FormItem>
+            <div className="flex justify-between items-center ml-1">
+              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</FormLabel>
+              <Link href="/forgot-password" title="Recover Password" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
+            </div>
+            <FormControl>
+              <div className="relative group">
+                <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                  <ArrowRight className={cn('size-5 transition-transform', showPassword && 'rotate-180')} />
+                </button>
+              </div>
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+        <span>{loading ? 'AUTHORIZING...' : 'UNLOCK PANEL'}</span>
+        <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5" />
+      </Button>
     </form>
-  )
+  );
 
   return (
     <AuthForm
@@ -188,5 +187,13 @@ export default function AgencyLoginPage() {
       loginUrl="/signup/agency/login"
       signupUrl="/signup/agency"
     />
+  );
+}
+
+export default function AgencyLoginPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <AgencyLoginInner />
+    </Suspense>
   );
 }
