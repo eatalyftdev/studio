@@ -77,6 +77,8 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = "studio-5970129460-290fb.appspot.com"
 WEBSOCKET_URL = "http://localhost:3001"
 AWS_REGION = "us-east-1"
 REDIS_KEY_PREFIX = "eatalyft:dev:"
+SESSION_JWT_SECRET = "ac1c411bcdd9ea3d38c4cd2364448d3e3df1f0ed9e253f62692f3b4607b83d0baa6d9278b821c5be4537e6ee77ed7d5f"
+NEXT_PUBLIC_WS_URL = ""
 
 [[ports]]
 localPort = 1000

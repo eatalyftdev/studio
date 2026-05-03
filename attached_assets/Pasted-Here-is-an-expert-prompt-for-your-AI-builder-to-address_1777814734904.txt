@@ -1,0 +1,67 @@
+Here is an expert prompt for your AI builder to address the middleware login issue:
+
+---
+
+**AI Builder Expert Prompt: Middleware Login Redirection & Role Assignment Fix**
+
+**Problem Statement:**
+A recently implemented middleware is blocking legitimate user logins to the administrative panel, specifically when users attempt to access the login page with a `?next=` redirection parameter, such as `https://admin.eatalyft.cm/admin/login?next=%2Fadmin%2Fdashboard`. This middleware appears to be misinterpreting these internal redirects as unauthorized access attempts.
+
+**Critical Impact:**
+Users across all roles are unable to log in, regardless of whether they access the login page via direct navigation or through an internal/external link containing the `?next=` parameter. This effectively halts access to the administrative panel.
+
+**Desired Outcome:**
+1.  **Universal Login Access:** All users, irrespective of their assigned role, must be able to successfully log in to the administrative panel.
+2.  **Seamless Redirection:** The `?next=` URL parameter should function as intended, redirecting users to their requested internal destination (`/admin/dashboard`, or other specified paths) immediately after successful authentication.
+3.  **Correct Role Assignment:** Post-login, each user's role must be accurately identified and applied, granting them access only to the resources and functionalities corresponding to their permissions.
+4.  **Internal & External Link Compatibility:** The login mechanism must correctly handle requests originating from both internal application links and external references that include the `?next=` parameter.
+
+**AI Builder Task Breakdown & Areas of Focus:**
+
+The AI builder should perform a comprehensive analysis and targeted modifications, focusing on the following:
+
+1.  **Middleware Identification & Analysis:**
+    *   **Locate:** Pinpoint the exact middleware component responsible for authentication, authorization, and URL redirection/rewriting.
+    *   **Logic Review:** Analyze the flow and conditions within this middleware that trigger blocking or redirection decisions. Pay close attention to how `GET` parameters, especially `next`, are parsed and validated.
+    *   **Security Context:** Understand the intended security purpose of the middleware (e.g., preventing open redirects, enforcing session validity) to ensure the fix doesn't introduce new vulnerabilities.
+
+2.  **URL Parameter Handling & Validation:**
+    *   **`?next=` Parameter:** Scrutinize the code that processes the `next` query parameter. It's highly probable that the validation logic for this parameter is overly restrictive or incorrect.
+    *   **Whitelisting/Safeguarding:** Implement or refine a mechanism to safely validate `next` URLs. This might involve:
+        *   **Absolute vs. Relative Paths:** Distinguish between absolute URLs (potential open redirect risk) and relative paths (generally safe for internal redirects).
+        *   **Domain Matching:** If absolute URLs are allowed for `next`, ensure they strictly match the application's domain (e.g., `admin.eatalyft.cm`).
+        *   **Path Validation:** Ensure the `next` path is an expected internal route and not an arbitrary external URL.
+    *   **URL Encoding/Decoding:** Verify that URL encoding and decoding of the `next` parameter are handled correctly to prevent misinterpretation of characters.
+
+3.  **Authentication & Authorization Flow Integration:**
+    *   **Pre-Authentication Blocking:** Ensure the middleware does not prematurely block requests *before* the user has had a chance to authenticate. The primary goal of the middleware *before* login should be to route to the login page, not to block.
+    *   **Post-Authentication Redirection:** Confirm that after successful authentication, the middleware correctly uses the validated `next` parameter to redirect the user to their intended post-login destination.
+    *   **Role-Based Access Control (RBAC):** Verify that the middleware integrates seamlessly with the existing RBAC system. The middleware should allow authenticated users to proceed, and subsequent authorization layers (after login) should handle role-based access to specific resources. The middleware itself should not be making role-based blocking decisions at the login/redirection stage.
+
+4.  **Testing & Validation:**
+    *   **Test Cases:** Generate a comprehensive suite of test cases including:
+        *   Direct access to `/admin/login`.
+        *   Access to `/admin/login?next=/admin/dashboard`.
+        *   Access to a protected route that redirects to `/admin/login?next=...`.
+        *   Login attempts with different user roles.
+        *   Login attempts from both internal and simulated external links with `?next=`.
+        *   Edge cases: malformed `next` parameters, `next` parameters pointing to external domains (which should ideally be stripped or lead to a default safe redirect).
+    *   **Security Review:** Post-fix, conduct a brief security review to ensure the redirection fix has not introduced any open redirect vulnerabilities or bypassed other critical security controls.
+
+**Deliverables:**
+*   Modified middleware code addressing the described issues.
+*   Confirmation of successful login and redirection for all roles and link types.
+*   Documentation or comments explaining the changes and the rationale behind the improved `next` parameter validation.
+*   Summary of test results confirming the fix and lack of new vulnerabilities.
+
+---ruvector__hooks_trajectory_begin(task_name='Fix middleware login issue for admin panel')
+ruvector__hooks_route(query='Analyze middleware and authentication flow architecture for an admin panel to identify login blocking issues.')
+ruflo__agent_spawn(agent_name='AI Builder Expert', role='AI Builder', goal='Resolve login blocking issues caused by a middleware.', task_description="You are an AI Builder expert tasked with resolving a critical login issue. A newly deployed middleware on `admin.eatalyft.cm` is blocking all users from logging into the admin panel (e.g., `https://admin.eatalyft.cm/admin/login?next=%2Fadmin%2Fdashboard`).\n\n**Problem Analysis:**\nThe middleware appears to be interfering with the authentication flow, preventing successful logins regardless of user role or the origin of the login link (internal or external). It might not be correctly processing the `next` parameter for post-login redirection or failing to correctly validate authenticated user sessions and their associated roles.\n\n**Objective:**\nModify or reconfigure the middleware to achieve the following:\n1.  **Unrestricted Login Access:** Allow users of *all roles* to successfully complete the login process through the `admin/login` endpoint.\n2.  **Link Agnostic:** Ensure logins work correctly whether the user accesses the login page via an internal or external link.\n3.  **Role Preservation:** After successful authentication, ensure the user's role is correctly recognized and applied for subsequent access control.\n4.  **Redirection Handling:** Properly process the `?next=` query parameter, redirecting authenticated users to their intended destination (e.g., `/admin/dashboard`).\n\n**Deliverable:**\nProvide specific code snippets (e.g., Python, Node.js, PHP, Ruby, depending on the assumed backend, if not specified assume generic web framework patterns) or configuration changes (e.g., Nginx, Apache, application-level config) to fix the middleware logic. Explain the proposed changes and why they resolve the issue.", tools=['code_generation', 'configuration_management', 'troubleshooting'])
+
+Initiating a workflow to address the login blocking issue caused by your middleware. An
+
+ruvector__hooks_trajectory_begin(task_name='Fix middleware login issue for admin panel')
+ruvector__hooks_route(query='Analyze middleware and authentication flow architecture for an admin panel to identify login blocking issues.')
+ruflo__agent_spawn(agent_name='AI Builder Expert', role='AI Builder', goal='Resolve login blocking issues caused by a middleware.', task_description="You are an AI Builder expert tasked with resolving a critical login issue. A newly deployed middleware on `admin.eatalyft.cm` is blocking all users from logging into the admin panel (e.g., `https://admin.eatalyft.cm/admin/login?next=%2Fadmin%2Fdashboard`).\n\n**Problem Analysis:**\nThe middleware appears to be interfering with the authentication flow, preventing successful logins regardless of user role or the origin of the login link (internal or external). It might not be correctly processing the `next` parameter for post-login redirection or failing to correctly validate authenticated user sessions and their associated roles.\n\n**Objective:**\nModify or reconfigure the middleware to achieve the following:\n1.  **Unrestricted Login Access:** Allow users of *all roles* to successfully complete the login process through the `admin/login` endpoint.\n2.  **Link Agnostic:** Ensure logins work correctly whether the user accesses the login page via an internal or external link.\n3.  **Role Preservation:** After successful authentication, ensure the user's role is correctly recognized and applied for subsequent access control.\n4.  **Redirection Handling:** Properly process the `?next=` query parameter, redirecting authenticated users to their intended destination (e.g., `/admin/dashboard`).\n\n**Deliverable:**\nProvide specific code snippets (e.g., Python, Node.js, PHP, Ruby, depending on the assumed backend, if not specified assume generic web framework patterns) or configuration changes (e.g., Nginx, Apache, application-level config) to fix the middleware logic. Explain the proposed changes and why they resolve the issue.", tools=['code_generation', 'configuration_management', 'troubleshooting'])
+
+Initiating a workflow to address the login blocking issue caused by your middleware. An AI Builder agent has been spawned and is preparing to analyze and provide solutions for the authentication flow and redirection logic. And do for all other login pages and panel login 
