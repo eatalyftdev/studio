@@ -11,7 +11,8 @@ const nextConfig = {
     '@opentelemetry/sdk-node',
     '@hachther/mesomb',
     'firebase-admin',
-    'json2csv'
+    'json2csv',
+    'rate-limiter-flexible'
   ],
   transpilePackages: ['recharts'],
   async headers() {
