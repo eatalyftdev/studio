@@ -5,20 +5,24 @@
  *   1. Subdomain detection + URL rewrite to internal panel routes
  *      (admin.eatalyft.cm/dashboard → /admin/dashboard)
  *   2. Role-based access control via signed session cookie (HS256 JWT)
- *      verified at the edge with `jose`. Unauth → apex /login. Wrong role →
- *      apex /unauthorized.
- *   3. Legacy apex → subdomain 301 redirects
+ *      verified at the edge with `jose`. Unauth → role-specific login page.
+ *      Wrong role → /unauthorized.
+ *   3. Auth-page bypass: login/signup pages are NEVER blocked, preventing
+ *      infinite redirect loops.
+ *   4. Safe ?next= validation: only relative paths or same-domain URLs are
+ *      honoured as post-login redirect targets (open-redirect prevention).
+ *   5. Legacy apex → subdomain 301 redirects
  *      (eatalyft.cm/admin/dashboard → admin.eatalyft.cm/dashboard)
- *   4. CORS preflight handling on /api/*
- *   5. Strict security headers on every response
- *   6. Cache-Control: no-store on authenticated pages (prevents bfcache leaks)
- *   7. HTTP → HTTPS upgrade in production
+ *   6. CORS preflight handling on /api/*
+ *   7. Strict security headers on every response
+ *   8. Cache-Control: no-store on authenticated pages (prevents bfcache leaks)
+ *   9. HTTP → HTTPS upgrade in production
  *
  * Graceful degradation: when SESSION_JWT_SECRET is not configured, role
  * enforcement is skipped (warn-and-allow) so the app keeps working until the
  * secret is added. Rewrites and redirects continue to function.
  *
- * Runs on Vercel's edge runtime — no Node.js APIs.
+ * Runs on Next.js edge runtime — no Node.js APIs.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,6 +36,8 @@ import {
   buildSubdomainUrl,
   isRoleAllowed,
   getLoginPathForSubdomain,
+  isAuthPageForSubdomain,
+  sanitizeNextParam,
   APEX_ONLY_PATHS,
   SUBDOMAIN_MAP,
 } from './src/lib/subdomains';
@@ -43,7 +49,6 @@ const ALLOWED_ORIGINS = new Set([
   `https://${APEX_DOMAIN}`,
   `https://www.${APEX_DOMAIN}`,
   `https://dev.${APEX_DOMAIN}`,
-  // Subdomain panels (auto-generated)
   ...Object.keys(SUBDOMAIN_MAP).map(s => `https://${s}.${APEX_DOMAIN}`),
   'http://localhost:3000',
   'http://localhost:5000',
@@ -121,6 +126,44 @@ function applyNoStore(response: NextResponse): void {
   }
 }
 
+/**
+ * Build the login redirect URL for an unauthenticated user.
+ *
+ * In development (no real subdomains): redirects to the login path on the
+ * current origin, with `?next=<currentPath>` appended.
+ *
+ * In production: redirects to the apex login URL with a full `?next=<url>`.
+ */
+function buildLoginRedirect(
+  request: NextRequest,
+  subdomain: string,
+  pathname: string,
+  search: string
+): NextResponse {
+  const loginPath = getLoginPathForSubdomain(subdomain);
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (!isProd) {
+    // Dev: stay on same origin, use relative ?next=
+    const dev = request.nextUrl.clone();
+    dev.pathname = loginPath;
+    // Only add ?next= when it leads to a meaningful destination
+    const nextTarget = pathname + search;
+    if (nextTarget && nextTarget !== '/') {
+      dev.search = `?next=${encodeURIComponent(nextTarget)}`;
+    } else {
+      dev.search = '';
+    }
+    return NextResponse.redirect(dev, 307);
+  }
+
+  // Production: full apex URL with ?next= pointing to the subdomain destination
+  const loginUrl = new URL(`https://${APEX_DOMAIN}${loginPath}`);
+  const nextTarget = `https://${subdomain}.${APEX_DOMAIN}${pathname}${search}`;
+  loginUrl.searchParams.set('next', nextTarget);
+  return NextResponse.redirect(loginUrl, 307);
+}
+
 /* ── Middleware ────────────────────────────────────────────────────────── */
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
@@ -160,9 +203,10 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const subdomain =
     realSubdomain ?? (process.env.NODE_ENV !== 'production' ? getDevSubdomain(host, simulated) : null);
 
-  /* ── 4. Subdomain handling: auth-page bounce + RBAC + rewrite ──────── */
+  /* ── 4. Subdomain handling ──────────────────────────────────────────── */
   if (subdomain) {
     // Auth pages live ONLY on apex — bounce subdomain visitors to apex login etc.
+    // Exception: panel-specific auth pages (e.g. /admin/login) are allowed through.
     const isApexOnlyPath = APEX_ONLY_PATHS.some(
       p => pathname === p || pathname.startsWith(p + '/')
     );
@@ -171,9 +215,14 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       return NextResponse.redirect(apexUrl, 307);
     }
 
-    // Skip auth checks for API routes and static assets — they pass through
-    // and are individually protected by their own auth middleware.
-    const skipAuth = pathname.startsWith('/api/') || pathname.startsWith('/_next/');
+    // Skip auth checks for:
+    //   - API routes and static assets (they protect themselves)
+    //   - Auth pages for this subdomain (login, signup, etc.) — prevents
+    //     infinite redirect loops when the user is not yet authenticated
+    const skipAuth =
+      pathname.startsWith('/api/') ||
+      pathname.startsWith('/_next/') ||
+      isAuthPageForSubdomain(subdomain, pathname);
 
     /* ── 4a. Role-based access control (graceful degradation) ──────── */
     if (!skipAuth && isSessionConfigured()) {
@@ -181,29 +230,30 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       const claims = await verifySession(cookie);
 
       if (!claims) {
-        // Not authenticated → bounce to the role-specific login page with return-to URL
-        const loginPath = getLoginPathForSubdomain(subdomain);
-        const loginUrl = new URL(`https://${APEX_DOMAIN}${loginPath}`);
-        loginUrl.searchParams.set('next', `https://${subdomain}.${APEX_DOMAIN}${pathname}${search}`);
-        // In dev, no real subdomain → use relative redirect
-        if (process.env.NODE_ENV !== 'production') {
-          const dev = request.nextUrl.clone();
-          dev.pathname = loginPath;
-          dev.search = `?next=${encodeURIComponent(pathname + search)}`;
-          return NextResponse.redirect(dev, 307);
-        }
-        return NextResponse.redirect(loginUrl, 307);
+        // Not authenticated → bounce to the role-specific login page.
+        // Carry the originally-requested path as ?next= so the login page
+        // can redirect the user there after successful authentication.
+        const redirect = buildLoginRedirect(request, subdomain, pathname, search);
+        applySecurityHeaders(redirect);
+        return redirect;
       }
 
       if (!isRoleAllowed(subdomain, claims.role)) {
-        // Authenticated but wrong role → /unauthorized on apex
+        // Authenticated but wrong role → /unauthorized
         if (process.env.NODE_ENV !== 'production') {
           const dev = request.nextUrl.clone();
           dev.pathname = '/unauthorized';
           dev.search = '';
-          return NextResponse.redirect(dev, 307);
+          const redirect = NextResponse.redirect(dev, 307);
+          applySecurityHeaders(redirect);
+          return redirect;
         }
-        return NextResponse.redirect(new URL(`https://${APEX_DOMAIN}/unauthorized`), 307);
+        const redirect = NextResponse.redirect(
+          new URL(`https://${APEX_DOMAIN}/unauthorized`),
+          307
+        );
+        applySecurityHeaders(redirect);
+        return redirect;
       }
     }
 
@@ -215,7 +265,6 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       const response = NextResponse.rewrite(url);
       applySecurityHeaders(response);
       applyCors(response, origin);
-      // Always no-store on subdomain panels (all are authenticated)
       applyNoStore(response);
       response.headers.set('x-eatalyft-subdomain', subdomain);
       return response;
@@ -253,10 +302,6 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
   matcher: [
-    /*
-     * Apply to all routes except Next.js internals and common static assets.
-     * We exclude image extensions and font/media files via the negative lookahead.
-     */
     '/((?!_next/static|_next/image|favicon\\.ico|robots\\.txt|sitemap\\.xml|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|css|js|woff2?|ttf|eot|mp3|mp4|wav)).*)',
   ],
 };

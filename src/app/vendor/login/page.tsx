@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -26,8 +26,14 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
+function getSafeRedirect(next: string | null | undefined, fallback: string): string {
+  if (next && next.startsWith('/') && !next.startsWith('//')) return next;
+  return fallback;
+}
+
 export default function VendorLoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -48,16 +54,18 @@ export default function VendorLoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
+  const nextPath = getSafeRedirect(searchParams.get('next'), '/vendor/dashboard');
+
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
     const vendorDocRef = doc(firestore, 'vendors', user.uid);
     const vendorDocSnap = await getDoc(vendorDocRef);
     if (vendorDocSnap.exists()) {
-      router.replace('/vendor/dashboard');
+      router.replace(nextPath);
       return;
     }
-    
+
     router.replace('/dashboard');
     toast({
         variant: 'destructive',

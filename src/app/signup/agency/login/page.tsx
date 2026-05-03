@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -26,8 +26,14 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
+function getSafeRedirect(next: string | null | undefined, fallback: string): string {
+  if (next && next.startsWith('/') && !next.startsWith('//')) return next;
+  return fallback;
+}
+
 export default function AgencyLoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -48,6 +54,8 @@ export default function AgencyLoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
+  const nextPath = getSafeRedirect(searchParams.get('next'), '/agency/dashboard');
+
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
@@ -57,12 +65,11 @@ export default function AgencyLoginPage() {
     if (userSnap.exists()) {
       const role = userSnap.data().role as string;
       if (role === 'sub_agent') {
-        // Station managers have a dedicated portal
         router.replace('/station/dashboard');
         return;
       }
       if (role === 'agency_manager') {
-        router.replace('/agency/dashboard');
+        router.replace(nextPath);
         return;
       }
     }
@@ -71,7 +78,7 @@ export default function AgencyLoginPage() {
     const agencyRef = doc(firestore, 'agencies', user.uid);
     const agencySnap = await getDoc(agencyRef);
     if (agencySnap.exists()) {
-      router.replace('/agency/dashboard');
+      router.replace(nextPath);
       return;
     }
 

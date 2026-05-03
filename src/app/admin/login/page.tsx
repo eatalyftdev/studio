@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -26,8 +26,14 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
+function getSafeRedirect(next: string | null | undefined, fallback: string): string {
+  if (next && next.startsWith('/') && !next.startsWith('//')) return next;
+  return fallback;
+}
+
 export default function AdminLoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const auth = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -61,12 +67,14 @@ export default function AdminLoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
-  // Already logged in → go straight to dashboard
+  const nextPath = getSafeRedirect(searchParams.get('next'), '/admin/dashboard');
+
+  // Already logged in → go straight to destination
   useEffect(() => {
     if (!isAdminLoading && isAdmin) {
-      router.replace('/admin/dashboard');
+      router.replace(nextPath);
     }
-  }, [isAdmin, isAdminLoading, router]);
+  }, [isAdmin, isAdminLoading, router, nextPath]);
 
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
@@ -108,7 +116,7 @@ export default function AdminLoginPage() {
       recordSuccess(email);
       // Write cache immediately so the dashboard guard sees admin on first render
       writeSessionCache(true);
-      router.replace('/admin/dashboard');
+      router.replace(nextPath);
     } catch (error) {
       const result = handleLoginFailure(email);
       if (result.locked) return;

@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -27,8 +27,14 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
+function getSafeRedirect(next: string | null | undefined, fallback: string): string {
+  if (next && next.startsWith('/') && !next.startsWith('//')) return next;
+  return fallback;
+}
+
 export default function DispatchLoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -49,16 +55,18 @@ export default function DispatchLoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
+  const nextPath = getSafeRedirect(searchParams.get('next'), '/dispatch/dashboard');
+
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
-    
+
     const userRef = doc(firestore, 'users', user.uid);
     const userSnap = await getDoc(userRef);
     if (userSnap.exists() && userSnap.data().role === 'dispatch') {
-      router.replace('/dispatch/dashboard');
+      router.replace(nextPath);
       return;
     }
-    
+
     toast({ variant: 'destructive', title: 'Access Denied', description: 'Not a registered dispatcher.' });
     if (auth) await auth.signOut();
   };

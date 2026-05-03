@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -26,8 +26,14 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
+function getSafeRedirect(next: string | null | undefined, fallback: string): string {
+  if (next && next.startsWith('/') && !next.startsWith('//')) return next;
+  return fallback;
+}
+
 export default function AccountantLoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -58,6 +64,8 @@ export default function AccountantLoginPage() {
     }
   }, [currentUser, isUserLoading, firestore, router]);
 
+  const nextPath = getSafeRedirect(searchParams.get('next'), '/ledger/dashboard');
+
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
     const userSnap = await getDoc(doc(firestore, 'users', user.uid));
@@ -65,7 +73,7 @@ export default function AccountantLoginPage() {
       const role = userSnap.data().role;
       if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
         recordSuccess(user.email || 'ledger-login');
-        router.replace('/ledger/dashboard');
+        router.replace(nextPath);
         return;
       }
     }
