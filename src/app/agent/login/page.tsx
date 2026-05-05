@@ -92,6 +92,7 @@ export default function AgentLoginPage() {
       return;
     }
     try {
+      localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
       loginV2(email, data.password, 'delivery_agent').catch(() => {});
@@ -160,6 +161,10 @@ export default function AgentLoginPage() {
             </FormItem>
           )}
         />
+        <label className="flex items-center gap-2.5 cursor-pointer group">
+          <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} className="size-4 rounded accent-primary cursor-pointer" />
+          <span className="text-xs font-bold text-muted-foreground group-hover:text-foreground transition-colors">Remember me for 30 days</span>
+        </label>
         <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
              <span>{loading ? 'INITIATING...' : 'SECURE LOGIN'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>

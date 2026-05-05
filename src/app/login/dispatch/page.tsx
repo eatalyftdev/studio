@@ -85,6 +85,7 @@ function DispatchLoginInner() {
       return;
     }
     try {
+      localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
       await handleLoginSuccess(userCredential.user);
@@ -154,6 +155,10 @@ function DispatchLoginInner() {
           Dispatcher accounts are created exclusively by administrators. Contact your admin to receive access credentials.
         </p>
       </div>
+      <label className="flex items-center gap-2.5 cursor-pointer group">
+        <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} className="size-4 rounded accent-primary cursor-pointer" />
+        <span className="text-[10px] font-bold text-muted-foreground group-hover:text-foreground transition-colors uppercase tracking-widest">Remember me for 30 days</span>
+      </label>
       <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 rounded-2xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-3 group relative overflow-hidden" disabled={loading}>
         <span>{loading ? 'AUTHORIZING...' : 'OPEN DISPATCH HUB'}</span>
         <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5" />

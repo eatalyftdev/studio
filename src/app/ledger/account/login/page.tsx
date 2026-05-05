@@ -91,6 +91,7 @@ function AccountantLoginInner() {
     }
 
     try {
+      localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
       const cred = await signInWithEmailAndPassword(auth, data.email, data.password);
       await handleLoginSuccess(cred.user);
     } catch (error) {
@@ -162,6 +163,10 @@ function AccountantLoginInner() {
           Financial handshake initialized. Authorized personnel only. All audit activity is recorded in the global system ledger.
         </p>
       </div>
+      <label className="flex items-center gap-2.5 cursor-pointer group">
+        <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} className="size-4 rounded accent-primary cursor-pointer" />
+        <span className="text-[10px] font-bold text-muted-foreground group-hover:text-foreground transition-colors uppercase tracking-widest">Remember me for 30 days</span>
+      </label>
       <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-3 group" disabled={loading || isLocked}>
         <Calculator className="size-5" />
         <span className="uppercase tracking-[0.2em]">{loading ? 'SYNCING LEDGER...' : isLocked ? `LOCKED · ${countdown}` : 'OPEN LEDGER HUB'}</span>
