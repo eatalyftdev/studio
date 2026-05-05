@@ -9,8 +9,8 @@
  *      Wrong role → /unauthorized.
  *   3. Auth-page bypass: login/signup pages are NEVER blocked, preventing
  *      infinite redirect loops.
- *   4. Safe ?next= validation: only relative paths or same-domain URLs are
- *      honoured as post-login redirect targets (open-redirect prevention).
+ *   4. Role-based login redirect: unauthenticated requests are bounced to the
+ *      role-specific login page which lands directly on the role dashboard.
  *   5. Legacy apex → subdomain 301 redirects
  *      (eatalyft.cm/admin/dashboard → admin.eatalyft.cm/dashboard)
  *   6. CORS preflight handling on /api/*
@@ -130,9 +130,9 @@ function applyNoStore(response: NextResponse): void {
  * Build the login redirect URL for an unauthenticated user.
  *
  * In development (no real subdomains): redirects to the login path on the
- * current origin, with `?next=<currentPath>` appended.
+ * current origin, redirecting cleanly to the role login page.
  *
- * In production: redirects to the apex login URL with a full `?next=<url>`.
+ * In production: redirects to the apex login URL.
  */
 function buildLoginRedirect(
   request: NextRequest,
@@ -221,8 +221,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
       if (!claims) {
         // Not authenticated → bounce to the role-specific login page.
-        // Carry the originally-requested path as ?next= so the login page
-        // can redirect the user there after successful authentication.
+        // Each login page lands directly on its role dashboard after success.
         const redirect = buildLoginRedirect(request, subdomain, pathname, search);
         applySecurityHeaders(redirect);
         return redirect;

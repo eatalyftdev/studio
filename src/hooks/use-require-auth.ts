@@ -9,7 +9,7 @@
  *   - Returns { user, isLoading } immediately (non-blocking)
  *   - Waits for Firebase auth state to settle (isUserLoading → false)
  *   - If unauthenticated: redirects to the correct login page for the current
- *     path, preserving the deep-link as `?next=`
+ *     path; each login page routes directly to its role dashboard on success
  *   - Prevents redirect loops (never redirects from auth pages themselves)
  *   - Uses `router.replace()` so back-button skips the guard page
  */
