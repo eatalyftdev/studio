@@ -106,7 +106,7 @@ function AdminLoginInner() {
       recordSuccess(email);
       loginV2(email, data.password, 'admin').catch(() => {});
       writeSessionCache(true);
-      router.replace(nextPath);
+      router.replace('/admin/dashboard');
     } catch (error) {
       const result = handleLoginFailure(email);
       if (result.locked) return;

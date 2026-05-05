@@ -45,20 +45,18 @@ function AccountantLoginInner() {
     defaultValues: { email: '', password: '' },
   });
 
-  const nextPath = getSafeRedirect(searchParams.get('next'), '/ledger/dashboard');
-
   useEffect(() => {
     if (!isUserLoading && currentUser && firestore) {
       getDoc(doc(firestore, 'users', currentUser.uid)).then(snap => {
         if (snap.exists()) {
           const role = snap.data().role;
           if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
-            router.replace(nextPath);
+            router.replace('/ledger/dashboard');
           }
         }
       });
     }
-  }, [currentUser, isUserLoading, firestore, router, nextPath]);
+  }, [currentUser, isUserLoading, firestore, router]);
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
@@ -67,7 +65,7 @@ function AccountantLoginInner() {
       const role = userSnap.data().role;
       if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
         recordSuccess(user.email || 'ledger-login');
-        router.replace(nextPath);
+        router.replace('/ledger/dashboard');
         return;
       }
     }

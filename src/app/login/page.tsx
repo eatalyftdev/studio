@@ -19,7 +19,6 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { isLockedOut } from '@/lib/auth-rate-limiter';
-import { getRedirectAfterLogin, clearRedirectAfterLogin } from '@/lib/auth-redirect';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
