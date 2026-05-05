@@ -38,7 +38,7 @@ function AdminLoginInner() {
   const emailRef = useRef('');
   const [emailForLock, setEmailForLock] = useState('');
 
-  const { isUserLoading } = useUser();
+  const { user, isUserLoading } = useUser();
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
 
   const {
