@@ -40,6 +40,57 @@ The core application uses Next.js 15 App Router and Firebase for real-time data,
 - **Creators Hub Dashboard Rebuild**: Redesigned `/creators/dashboard` with a premium red UI, theme toggle, earnings display, promo code sharing, performance stats, and reward milestones.
 - **Jarvis AI Bridge**: Integration with an external Python service (Jarvis) for WhatsApp conversations and action triggering, including secure endpoints and rate limiting.
 
+## Scalable Auth Architecture (v2) — `src/lib/auth/`
+
+A new authentication system implemented alongside the existing Firebase Auth flow.
+All endpoints live at `/api/v2/auth/*`.
+
+### Firestore Collections (strictly separated)
+| Collection | Purpose |
+|---|---|
+| `riders` | End-user / customer profiles |
+| `drivers` | Ride-hailing partner profiles |
+| `delivery_agents` | Parcel / food delivery agent profiles |
+| `handymen` | Home-services partner profiles |
+| `admins` | Admin & moderator accounts |
+| `wallets` | Central wallet — one doc per uid, linked by uid+role |
+| `auth_sessions` | Refresh token storage + session lifecycle |
+| `user_index` | Fast email/phone → uid+role lookup for login |
+
+### Auth Endpoints
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/v2/auth/signup` | Create account in role collection + wallet + index |
+| POST | `/api/v2/auth/login` | bcrypt verify → access + refresh tokens |
+| POST | `/api/v2/auth/refresh` | Rotate refresh token → new access token |
+| POST | `/api/v2/auth/logout` | Revoke session (single or all devices) |
+| GET  | `/api/v2/auth/me` | Return safe profile + wallet balance |
+
+### Token System
+- **Access Token** — HS256 JWT, role-based TTL (riders/admins: 7d, others: 5d)
+- **Refresh Token** — HS256 JWT, 30-day rotation (single-use, stored in `auth_sessions`)
+- **Payload**: `{ uid, role, sessionId, issuedAt, type }`
+- Signed with `AUTH_TOKEN_SECRET` or falls back to `SESSION_JWT_SECRET`
+
+### Route Guards (`src/lib/auth/guards.ts`)
+- `verifyAuth(handler)` — validates Bearer token + session + suspension check
+- `verifyRole(['rider', 'admin'])(handler)` — adds role-based access control
+
+### Key Library Files
+- `src/lib/auth/types.ts` — TypeScript interfaces for all user models + token payloads
+- `src/lib/auth/collections.ts` — Collection name registry + role→collection mapping
+- `src/lib/auth/jwt-tokens.ts` — Access + refresh token mint/verify (jose, edge-safe)
+- `src/lib/auth/session-store.ts` — Firestore session CRUD + token rotation + revocation
+- `src/lib/auth/user-index.ts` — Email/phone lookup helpers for user_index collection
+- `src/lib/auth/wallet-service.ts` — Auto-create zero-balance wallet on signup
+
+### Security Rules
+- Passwords hashed with bcrypt (cost factor 12) — never stored in plaintext
+- `passwordHash` is always stripped before returning profile data
+- UID is never exposed in URL params
+- Session token rotation: each refresh token is single-use
+- Replay detection: stored token mismatch triggers session revocation
+
 ## External Dependencies
 - **Firebase**: Firestore, Firebase Auth, Firebase Admin SDK
 - **Google Genkit AI**: Gemini
