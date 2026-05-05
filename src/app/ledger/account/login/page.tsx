@@ -26,14 +26,8 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
-function getSafeRedirect(next: string | null | undefined, fallback: string): string {
-  if (next && next.startsWith('/') && !next.startsWith('//')) return next;
-  return fallback;
-}
-
 function AccountantLoginInner() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();

@@ -49,15 +49,13 @@ function DispatchLoginInner() {
     defaultValues: { email: '', password: '' },
   });
 
-  const nextPath = getSafeRedirect(searchParams.get('next'), '/dispatch/dashboard');
-
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
     const userRef = doc(firestore, 'users', user.uid);
     const userSnap = await getDoc(userRef);
     if (userSnap.exists() && userSnap.data().role === 'dispatch') {
-      router.replace(nextPath);
+      router.replace('/dispatch/dashboard');
       return;
     }
 

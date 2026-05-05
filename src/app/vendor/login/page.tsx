@@ -50,15 +50,13 @@ function VendorLoginInner() {
     defaultValues: { email: '', password: '' },
   });
 
-  const nextPath = getSafeRedirect(searchParams.get('next'), '/vendor/dashboard');
-
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
     const vendorDocRef = doc(firestore, 'vendors', user.uid);
     const vendorDocSnap = await getDoc(vendorDocRef);
     if (vendorDocSnap.exists()) {
-      router.replace(nextPath);
+      router.replace('/vendor/dashboard');
       return;
     }
 

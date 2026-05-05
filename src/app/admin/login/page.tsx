@@ -62,13 +62,11 @@ function AdminLoginInner() {
     defaultValues: { email: '', password: '' },
   });
 
-  const nextPath = getSafeRedirect(searchParams.get('next'), '/admin/dashboard');
-
   useEffect(() => {
     if (!isAdminLoading && isAdmin) {
-      router.replace(nextPath);
+      router.replace('/admin/dashboard');
     }
-  }, [isAdmin, isAdminLoading, router, nextPath]);
+  }, [isAdmin, isAdminLoading, router]);
 
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();

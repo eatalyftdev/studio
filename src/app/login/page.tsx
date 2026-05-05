@@ -60,19 +60,7 @@ export default function LoginPage() {
   });
 
   const redirectByRole = async (user: User) => {
-    // 1. Honor ?next= deep-link preserved by middleware or scattered auth guards
-    const nextPath = getRedirectAfterLogin();
-    if (nextPath) {
-      clearRedirectAfterLogin();
-      if (nextPath.startsWith('https://')) {
-        window.location.href = nextPath;
-      } else {
-        router.replace(nextPath);
-      }
-      return;
-    }
-
-    // 2. Fall back to role-based dashboard routing
+    // Route directly to role-based dashboard
     if (!firestore) {
       router.replace('/dashboard');
       return;

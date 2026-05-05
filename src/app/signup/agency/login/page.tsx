@@ -49,8 +49,6 @@ function AgencyLoginInner() {
     defaultValues: { email: '', password: '' },
   });
 
-  const nextPath = getSafeRedirect(searchParams.get('next'), '/agency/dashboard');
-
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
@@ -63,7 +61,7 @@ function AgencyLoginInner() {
         return;
       }
       if (role === 'agency_manager') {
-        router.replace(nextPath);
+        router.replace('/agency/dashboard');
         return;
       }
     }
@@ -71,7 +69,7 @@ function AgencyLoginInner() {
     const agencyRef = doc(firestore, 'agencies', user.uid);
     const agencySnap = await getDoc(agencyRef);
     if (agencySnap.exists()) {
-      router.replace(nextPath);
+      router.replace('/agency/dashboard');
       return;
     }
 
