@@ -23,8 +23,11 @@ import type { JWTPayload } from 'jose';
 /** Cookie name for the session JWT. Same name across all subdomains. */
 export const SESSION_COOKIE = '__eatalyft_session';
 
-/** Session lifetime: 5 days (matches Firebase session cookie default). */
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 5;
+/** Session lifetime without "Remember me": 1 day. */
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24;
+
+/** Session lifetime with "Remember me" checked: 30 days. */
+export const SESSION_EXTENDED_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 /** JWT issuer claim. */
 const ISSUER = 'eatalyft.cm';
@@ -68,8 +71,12 @@ export async function signSession(claims: {
   uid: string;
   role: string;
   email?: string | null;
+  rememberMe?: boolean;
 }): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
+  const maxAge = claims.rememberMe
+    ? SESSION_EXTENDED_MAX_AGE_SECONDS
+    : SESSION_MAX_AGE_SECONDS;
   return new SignJWT({
     uid: claims.uid,
     role: claims.role,
@@ -79,7 +86,7 @@ export async function signSession(claims: {
     .setIssuer(ISSUER)
     .setAudience(AUDIENCE)
     .setIssuedAt(now)
-    .setExpirationTime(now + SESSION_MAX_AGE_SECONDS)
+    .setExpirationTime(now + maxAge)
     .setSubject(claims.uid)
     .sign(getKey());
 }
@@ -112,7 +119,7 @@ export async function verifySession(token: string | undefined | null): Promise<S
  * Domain attribute is only set in production (browser ignores Domain on
  * localhost / IP addresses, and not setting it keeps dev cookies host-only).
  */
-export function buildCookieAttributes(opts: { clearing?: boolean } = {}): {
+export function buildCookieAttributes(opts: { clearing?: boolean; rememberMe?: boolean } = {}): {
   name: string;
   value: string;
   options: {
@@ -134,7 +141,11 @@ export function buildCookieAttributes(opts: { clearing?: boolean } = {}): {
       secure: isProd,
       sameSite: 'lax',
       path: '/',
-      maxAge: opts.clearing ? 0 : SESSION_MAX_AGE_SECONDS,
+      maxAge: opts.clearing
+        ? 0
+        : opts.rememberMe
+          ? SESSION_EXTENDED_MAX_AGE_SECONDS
+          : SESSION_MAX_AGE_SECONDS,
       ...(isProd ? { domain: '.' + apex } : {}),
     },
   };

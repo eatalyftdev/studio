@@ -50,7 +50,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  let body: { idToken?: string };
+  let body: { idToken?: string; rememberMe?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -58,6 +58,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const idToken = body.idToken;
+  const rememberMe = body.rememberMe === true;
   if (!idToken || typeof idToken !== 'string') {
     return NextResponse.json({ error: 'missing_id_token' }, { status: 400 });
   }

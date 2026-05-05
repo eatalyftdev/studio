@@ -12,14 +12,18 @@
 
 const SESSION_ENDPOINT = '/api/auth/session';
 
-/** POST the ID token to mint a session cookie. Silent on failure (best-effort). */
+/** POST the ID token to mint a session cookie. Silent on failure (best-effort).
+ *  Reads the `eatalyft_remember_me` localStorage flag set by the login form. */
 export async function setSessionFromIdToken(idToken: string): Promise<boolean> {
+  const rememberMe =
+    typeof window !== 'undefined' &&
+    localStorage.getItem('eatalyft_remember_me') === '1';
   try {
     const res = await fetch(SESSION_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ idToken }),
+      body: JSON.stringify({ idToken, rememberMe }),
       cache: 'no-store',
     });
     return res.ok;
