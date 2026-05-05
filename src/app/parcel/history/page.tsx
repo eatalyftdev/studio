@@ -105,7 +105,7 @@ export default function ParcelHistoryPage() {
 
   useEffect(() => {
     if (!isUserLoading && !user) {
-      router.replace('/login?next=' + encodeURIComponent(pathname));
+      router.replace('/login');
     }
   }, [isUserLoading, user, router]);
   

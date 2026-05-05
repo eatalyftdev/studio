@@ -85,7 +85,7 @@ export default function SendMoneyPage() {
   const amountValid = amount >= MIN_AMOUNT && amount <= MAX_AMOUNT && !insufficient;
 
   useEffect(() => {
-    if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
+    if (!isUserLoading && !user) router.replace('/login');
   }, [isUserLoading, user, router]);
 
   if (isUserLoading || !user) return <LoadingSpinner />;

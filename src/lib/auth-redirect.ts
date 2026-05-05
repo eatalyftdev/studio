@@ -59,20 +59,13 @@ export function isSafeNextPath(next: string | null | undefined): boolean {
 }
 
 /**
- * Builds the login URL for a protected page, preserving `pathname` as `?next=`.
+ * Builds the login URL for a protected page.
  *
  * @param loginPath  The login page path (e.g. '/login', '/admin/login').
- * @param nextPath   The intended destination. Defaults to `window.location.pathname + search`.
+ * @param nextPath   Ignored — kept for signature compatibility.
  */
 export function buildLoginRedirect(loginPath = '/login', nextPath?: string): string {
-  const target =
-    nextPath ??
-    (typeof window !== 'undefined'
-      ? window.location.pathname + window.location.search
-      : '/');
-
-  if (!isSafeNextPath(target)) return loginPath;
-  return `${loginPath}?next=${encodeURIComponent(target)}`;
+  return loginPath;
 }
 
 /**

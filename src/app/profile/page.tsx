@@ -83,7 +83,7 @@ export default function ProfilePage() {
   const [period, setPeriod] = useState<'This Month' | 'Last Month' | 'All Time'>('This Month');
 
   useEffect(() => {
-    if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
+    if (!isUserLoading && !user) router.replace('/login');
     setTheme((localStorage.getItem('theme') as any) || 'light');
   }, [isUserLoading, user, router]);
 

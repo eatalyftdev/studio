@@ -136,17 +136,15 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
   /* 5. No valid session on a protected path */
   const cookieExists = !!cookieValue;
-  const next = encodeURIComponent(pathname + search);
 
   if (cookieExists) {
     /*
-     * Cookie present but invalid/expired → show session-expired UX.
-     * The page auto-redirects to the correct login after 2 s.
+     * Cookie present but invalid/expired → redirect directly to login.
      */
     const loginPath = getLoginPathForRoute(pathname);
     const url = request.nextUrl.clone();
-    url.pathname = '/session-expired';
-    url.search = `?next=${next}&login=${encodeURIComponent(loginPath)}`;
+    url.pathname = loginPath;
+    url.search = '';
     const res = NextResponse.redirect(url);
     /* Clear the stale cookie so the redirect loop can't repeat */
     res.cookies.set(SESSION_COOKIE, '', { maxAge: 0, path: '/' });
@@ -157,7 +155,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const loginPath = getLoginPathForRoute(pathname);
   const url = request.nextUrl.clone();
   url.pathname = loginPath;
-  url.search = `?next=${next}`;
+  url.search = '';
   return NextResponse.redirect(url);
 }
 

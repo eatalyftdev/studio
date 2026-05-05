@@ -75,7 +75,7 @@ export default function RestaurantMenuPage() {
         const theme = localStorage.getItem('theme') || 'light';
         setIsDark(theme === 'dark');
         
-        if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
+        if (!isUserLoading && !user) router.replace('/login');
     }, [isUserLoading, user, router]);
 
     const vendorRef = useMemoFirebase(() => {

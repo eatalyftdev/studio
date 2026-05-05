@@ -58,7 +58,7 @@ function RoleGuard() {
         const role = snap.data().role || 'user';
         if (!requiredRoles.includes(role)) {
           if (auth) await auth.signOut();
-          router.replace(`${getLoginPathForRoute(pathname)}?next=${encodeURIComponent(pathname)}`);
+          router.replace(getLoginPathForRoute(pathname));
         }
       } catch { /* silently skip on network errors */ }
     };

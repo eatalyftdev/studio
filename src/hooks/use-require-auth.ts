@@ -35,7 +35,7 @@ export function useRequireAuth(): RequireAuthResult {
     if (user) return;           // Authenticated — nothing to do
 
     const loginPath = getLoginPathForRoute(pathname);
-    router.replace(buildLoginRedirect(loginPath, pathname));
+    router.replace(loginPath);
   }, [user, isUserLoading, router, pathname]);
 
   return { user, isLoading: isUserLoading };

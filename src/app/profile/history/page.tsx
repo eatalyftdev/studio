@@ -106,7 +106,7 @@ export default function UnifiedHistoryPage() {
 
   useEffect(() => {
     if (!isUserLoading && !user) {
-      router.replace('/login?next=' + encodeURIComponent(pathname));
+      router.replace('/login');
     }
   }, [isUserLoading, user, router]);
   

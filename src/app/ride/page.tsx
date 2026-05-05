@@ -58,7 +58,7 @@ function RideOnboardingContent() {
 
   useEffect(() => {
     setIsDark((localStorage.getItem('theme') || 'light') === 'dark');
-    if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
+    if (!isUserLoading && !user) router.replace('/login');
   }, [isUserLoading, user, router]);
 
   useEffect(() => {

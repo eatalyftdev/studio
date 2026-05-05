@@ -137,7 +137,7 @@ function HotelDiscoveryContent() {
     const { data: hotels, isLoading } = useCollection<Hotel>(hotelsQuery);
 
     useEffect(() => {
-        if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
+        if (!isUserLoading && !user) router.replace('/login');
     }, [user, isUserLoading, router]);
 
     useEffect(() => {

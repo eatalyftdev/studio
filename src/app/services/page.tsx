@@ -52,7 +52,7 @@ export default function ServicesPage() {
 
   useEffect(() => {
     if (!isUserLoading && !user) {
-      router.replace('/login?next=' + encodeURIComponent(pathname));
+      router.replace('/login');
     }
     const stored = localStorage.getItem('user_last_read_notif') || '0';
     setLastReadTimestamp(parseInt(stored));

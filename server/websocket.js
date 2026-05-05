@@ -39,7 +39,7 @@
 const { createServer } = require('http');
 const { Server }       = require('socket.io');
 
-const PORT                    = parseInt(process.env.PORT || process.env.WS_PORT || '3001', 10);
+const PORT                    = parseInt(process.env.WS_PORT || '3001', 10);
 const DEFAULT_DRIVER_RADIUS   = 20;   // km
 const DEFAULT_DISPATCH_RADIUS = 30;   // km
 const LOCATION_THROTTLE_MS    = 1000; // max 1 location update/user/sec

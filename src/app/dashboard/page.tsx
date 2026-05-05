@@ -66,7 +66,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (isUserLoading) return;
-    if (userError || !user) { router.replace('/login?next=' + encodeURIComponent(pathname)); return; }
+    if (userError || !user) { router.replace('/login'); return; }
     if (user.uid === SUPER_ADMIN_UID) { router.replace('/admin/dashboard'); return; }
 
     (async () => {

@@ -90,7 +90,7 @@ function FoodHubContent() {
   const [activeCategory, setActiveCategory] = useState('All');
 
   useEffect(() => {
-    if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
+    if (!isUserLoading && !user) router.replace('/login');
   }, [isUserLoading, user, router]);
 
   // Reverse-geocode delivery address.

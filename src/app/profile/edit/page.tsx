@@ -57,7 +57,7 @@ export default function EditProfilePage() {
 
   useEffect(() => {
     if (!isUserLoading && !user) {
-      router.replace('/login?next=' + encodeURIComponent(pathname));
+      router.replace('/login');
     }
   }, [isUserLoading, user, router]);
 

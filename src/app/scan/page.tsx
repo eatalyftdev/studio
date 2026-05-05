@@ -47,7 +47,7 @@ export default function PassengerScanHubPage() {
     const videoRef = useRef<HTMLVideoElement>(null);
 
     useEffect(() => {
-        if (!isUserLoading && !user) router.replace('/login?next=' + encodeURIComponent(pathname));
+        if (!isUserLoading && !user) router.replace('/login');
     }, [user, isUserLoading, router]);
 
     const handleOpenScanner = async () => {

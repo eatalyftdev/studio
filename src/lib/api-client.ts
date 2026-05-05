@@ -31,10 +31,7 @@ function handlePermanent401(currentPath?: string): void {
   else if (pathname.startsWith('/creators'))
     login = '/creators/login';
 
-  const next = encodeURIComponent(pathname);
-  window.location.replace(
-    `/session-expired?next=${next}&login=${encodeURIComponent(login)}`
-  );
+  window.location.replace(login);
 }
 
 export async function apiClient(url: string, options: any = {}) {

@@ -144,23 +144,13 @@ function buildLoginRedirect(
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
-    // Dev: stay on same origin, use relative ?next=
     const dev = request.nextUrl.clone();
     dev.pathname = loginPath;
-    // Only add ?next= when it leads to a meaningful destination
-    const nextTarget = pathname + search;
-    if (nextTarget && nextTarget !== '/') {
-      dev.search = `?next=${encodeURIComponent(nextTarget)}`;
-    } else {
-      dev.search = '';
-    }
+    dev.search = '';
     return NextResponse.redirect(dev, 307);
   }
 
-  // Production: full apex URL with ?next= pointing to the subdomain destination
   const loginUrl = new URL(`https://${APEX_DOMAIN}${loginPath}`);
-  const nextTarget = `https://${subdomain}.${APEX_DOMAIN}${pathname}${search}`;
-  loginUrl.searchParams.set('next', nextTarget);
   return NextResponse.redirect(loginUrl, 307);
 }
 
