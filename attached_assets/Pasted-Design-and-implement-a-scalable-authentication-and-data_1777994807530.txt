@@ -1,0 +1,260 @@
+Design and implement a scalable authentication and database architecture for a multi-service super app (EataLyft-like system).
+
+### 🎯 OBJECTIVES
+1. Separate user types into distinct collections (NO single "users" table for all roles).
+2. Maintain a centralized wallet system linked by UID.
+3. Ensure secure JWT authentication with refresh tokens.
+4. Implement role-based session duration and access control.
+5. Prevent exposure of core user data in frontend routes or URLs.
+6. Ensure all login sessions are verified BEFORE dashboard access.
+
+---
+
+# 🗄️ DATABASE DESIGN (MongoDB / Firestore style)
+
+## 🔹 Collections (STRICTLY SEPARATED)
+
+### 1. riders
+- uid (string, unique)
+- fullName
+- email
+- phone
+- passwordHash
+- profileImage
+- createdAt
+- lastLoginAt
+- status (active, suspended)
+
+---
+
+### 2. drivers
+- uid (string, unique)
+- fullName
+- email
+- phone
+- passwordHash
+- vehicleDetails
+- licenseNumber
+- onlineStatus
+- createdAt
+- lastLoginAt
+- status
+
+---
+
+### 3. delivery_agents
+- uid (string, unique)
+- fullName
+- email
+- phone
+- passwordHash
+- vehicleType (bike, car)
+- availabilityStatus
+- createdAt
+- lastLoginAt
+- status
+
+---
+
+### 4. handymen
+- uid (string, unique)
+- fullName
+- email
+- phone
+- passwordHash
+- skills (array)
+- availabilityStatus
+- createdAt
+- lastLoginAt
+- status
+
+---
+
+### 5. admins
+- uid (string, unique)
+- fullName
+- email
+- passwordHash
+- roleLevel
+- createdAt
+- lastLoginAt
+
+---
+
+## 💰 CENTRAL WALLET COLLECTION (SINGLE DIRECTION)
+
+### wallets
+- walletId
+- uid (REFERENCE to ANY user type)
+- role (rider | driver | delivery_agent | handyman | admin)
+- balance
+- currency (XAF)
+- transactions (array or subcollection)
+- lastUpdated
+
+⚠️ RULE:
+- ALL wallets are stored in ONE collection
+- Linked ONLY by uid + role
+- NO duplication across collections
+
+---
+
+## 🔐 AUTH COLLECTION (SESSION MANAGEMENT)
+
+### sessions
+- sessionId
+- uid
+- role
+- accessToken
+- refreshToken
+- expiresAt
+- createdAt
+- deviceInfo
+- ipAddress
+
+---
+
+# 🔐 AUTHENTICATION SYSTEM (JWT BASED)
+
+## 🔹 LOGIN FLOW
+
+1. User logs in with email + password
+2. System detects collection based on role input OR lookup index
+3. Validate password (bcrypt compare)
+4. Generate tokens:
+
+### Access Token:
+- expiresIn:
+  - riders → 7 days
+  - admins → 7 days
+  - drivers → 5 days
+  - delivery_agents → 5 days
+  - handymen → 5 days
+
+### Refresh Token:
+- expiresIn: 30 days
+- stored in sessions collection
+
+---
+
+## 🔹 TOKEN PAYLOAD
+
+{
+  uid: "...",
+  role: "...",
+  sessionId: "...",
+  issuedAt: "...",
+}
+
+---
+
+## 🔄 REFRESH TOKEN LOGIC
+
+- On every login → issue NEW refresh token
+- Store in DB (invalidate old session optionally)
+- Endpoint: /auth/refresh
+- Validate refresh token → issue new access token
+- Rotate refresh token for security
+
+---
+
+## 🔐 MIDDLEWARE (CRITICAL)
+
+### verifyAuth
+- Extract JWT from headers
+- Validate signature + expiry
+- Fetch session from DB
+- Reject if:
+  - token invalid
+  - session expired
+  - user suspended
+
+---
+
+### verifyRole(role[])
+- Ensure user role matches allowed roles
+- Block unauthorized access
+
+---
+
+# 🚫 SECURITY RULES
+
+- NEVER expose UID in URL params
+- NEVER expose role-sensitive data in frontend routes
+- ALWAYS fetch user data from backend using token
+- ALL dashboards must be protected routes
+
+---
+
+# 🔁 ROUTING STRUCTURE
+
+/admin/*
+/driver/*
+/delivery/*
+/handyman/*
+/user/*
+
+Each route:
+- Requires verified token
+- Requires correct role
+
+---
+
+# 🧠 SIGN-UP FLOW
+
+1. User selects role
+2. Store ONLY in respective collection
+3. Generate UID
+4. Create wallet entry:
+   - uid
+   - role
+   - balance = 0
+
+---
+
+# 🧩 ADDITIONAL SYSTEMS
+
+## 🔹 Role Indexing (OPTIONAL OPTIMIZATION)
+Create a lightweight lookup collection:
+
+### user_index
+- uid
+- role
+- email
+
+Used to quickly locate which collection to query during login
+
+---
+
+## 🔹 SESSION EXPIRY POLICY
+
+- Riders/Admins → 7 days persistent login
+- Others → 5 days
+- After expiry → force refresh or re-login
+
+---
+
+# 🚀 EXPECTED OUTPUT
+
+The AI should generate:
+
+1. Backend models (MongoDB / Firestore schemas)
+2. Auth controllers (login, signup, refresh, logout)
+3. JWT utilities
+4. Middleware for route protection
+5. Wallet service logic
+6. Session management system
+7. Role-based routing guards
+
+---
+
+# ⚡ FINAL RULE
+
+DO NOT:
+- Merge all users into one collection
+- Store wallet per collection
+- Allow access without token verification
+
+ENSURE:
+- Clean separation of concerns
+- Scalable structure for future services (maids, logistics, airline, etc.)
