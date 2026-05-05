@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense, useState, useEffect, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -27,14 +27,8 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
-function getSafeRedirect(next: string | null | undefined, fallback: string): string {
-  if (next && next.startsWith('/') && !next.startsWith('//')) return next;
-  return fallback;
-}
-
 function AdminLoginInner() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const auth = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
