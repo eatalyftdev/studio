@@ -5,7 +5,7 @@
  * Mobile-first layout with fluid phone grid that scales from 320px → desktop.
  */
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,9 @@ export default function HeroSection() {
   const { user, isUserLoading } = useUser();
   const [trackingId, setTrackingId] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
 
   const heroRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/hero', 'config') : null, [firestore]);
   const showcaseRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/app_showcase', 'config') : null, [firestore]);
@@ -98,7 +101,7 @@ export default function HeroSection() {
 
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 w-full sm:w-auto">
-              {!isUserLoading && user ? (
+              {mounted && !isUserLoading && user ? (
                 <Button asChild size="lg" className="w-full sm:w-auto h-14 sm:h-16 px-8 sm:px-10 rounded-2xl font-black uppercase tracking-widest shadow-2xl shadow-primary/30 active:scale-95 transition-all">
                   <Link href="/dashboard">Open Mission Control <ArrowRight size={18} className="ml-2" /></Link>
                 </Button>

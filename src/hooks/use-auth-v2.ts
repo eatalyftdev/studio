@@ -4,14 +4,13 @@
  * @fileOverview EataLyft — useAuthV2 Hook
  *
  * Provides v2 JWT auth state to any client component.
- * - Reads tokens from localStorage on mount
+ * - Reads tokens from localStorage only inside useEffect (never during render)
  * - Auto-refreshes tokens when near expiry (checks every 30 s)
  * - Fetches /api/v2/auth/me for the enriched role-scoped user profile
  * - Provides v2Logout that revokes the server session and clears storage
  *
- * This hook is additive: it works alongside the existing Firebase useUser()
- * hook. If no v2 session is found, isV2Auth is false and the dashboard
- * continues to function via Firebase auth as normal.
+ * SSR-safe: all localStorage access is deferred to useEffect so the server
+ * and the initial client render always agree (v2User = null, v2Loading = true).
  */
 
 import { useEffect, useState, useCallback, useRef } from 'react';
@@ -47,9 +46,9 @@ export interface UseAuthV2Result {
 }
 
 export function useAuthV2(): UseAuthV2Result {
-  const [v2User, setV2User]         = useState<V2UserProfile | null>(null);
-  const [v2Loading, setV2Loading]   = useState(true);
-  const isMounted                   = useRef(true);
+  const [v2User, setV2User]       = useState<V2UserProfile | null>(null);
+  const [v2Loading, setV2Loading] = useState(true);
+  const isMounted                 = useRef(true);
 
   const fetchProfile = useCallback(async () => {
     const token = await getValidV2AccessToken();
@@ -83,8 +82,12 @@ export function useAuthV2(): UseAuthV2Result {
 
   useEffect(() => {
     isMounted.current = true;
+
     const tokens = getStoredV2Tokens();
-    if (!tokens) { setV2Loading(false); return; }
+    if (!tokens) {
+      setV2Loading(false);
+      return;
+    }
 
     fetchProfile();
 
@@ -105,13 +108,10 @@ export function useAuthV2(): UseAuthV2Result {
     if (isMounted.current) setV2User(null);
   }, []);
 
-  const storedRole = typeof window !== 'undefined' ? getStoredV2Tokens()?.role ?? null : null;
-  const storedUid  = typeof window !== 'undefined' ? getStoredV2Tokens()?.uid  ?? null : null;
-
   return {
     v2User,
-    v2Role:    v2User?.role     ?? storedRole,
-    v2Uid:     v2User?.uid      ?? storedUid,
+    v2Role:    v2User?.role    ?? null,
+    v2Uid:     v2User?.uid     ?? null,
     isV2Auth:  v2User !== null,
     v2Loading,
     v2Balance: v2User?.wallet?.balance ?? 0,

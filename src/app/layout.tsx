@@ -123,7 +123,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className={`${notoSans.variable} ${plusJakarta.variable}`}>
       <head suppressHydrationWarning>
         {/* Capture beforeinstallprompt before ANY React code mounts */}
-        <script dangerouslySetInnerHTML={{ __html: `
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `
           window.__pwa_install_prompt = null;
           window.__pwa_install_listeners = [];
           window.addEventListener('beforeinstallprompt', function(e) {
