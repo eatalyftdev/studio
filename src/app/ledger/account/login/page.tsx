@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -48,19 +49,25 @@ function AccountantLoginInner() {
 
   useEffect(() => {
     if (!isUserLoading && currentUser && firestore) {
-      getDoc(doc(firestore, 'users', currentUser.uid)).then(snap => {
-        if (snap.exists()) {
-          const role = snap.data().role;
-          if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
-            router.replace('/ledger/dashboard');
+      (async () => {
+        try {
+          const token = await currentUser.getIdToken();
+          await setSessionFromIdToken(token);
+          const snap = await getDoc(doc(firestore, 'users', currentUser.uid));
+          if (snap.exists()) {
+            const role = snap.data().role;
+            if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
+              router.replace('/ledger/dashboard');
+            }
           }
-        }
-      });
+        } catch {}
+      })();
     }
   }, [currentUser, isUserLoading, firestore, router]);
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
     const userSnap = await getDoc(doc(firestore, 'users', user.uid));
     if (userSnap.exists()) {
       const role = userSnap.data().role;

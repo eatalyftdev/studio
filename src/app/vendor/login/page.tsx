@@ -9,6 +9,7 @@ import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { loginV2 } from '@/lib/auth-v2-client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -53,6 +54,7 @@ function VendorLoginInner() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
 
     const vendorDocRef = doc(firestore, 'vendors', user.uid);
     const vendorDocSnap = await getDoc(vendorDocRef);

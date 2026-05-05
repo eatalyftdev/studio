@@ -9,6 +9,7 @@ import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { loginV2 } from '@/lib/auth-v2-client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { isLockedOut } from '@/lib/auth-rate-limiter';
 import { ShieldAlert, Clock } from 'lucide-react';
@@ -53,7 +54,8 @@ export default function AgentLoginPage() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
-    
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
+
     const agentDocRef = doc(firestore, 'agents', user.uid);
     const agentDocSnap = await getDoc(agentDocRef);
     if (agentDocSnap.exists()) {

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -52,6 +53,7 @@ function AgencyLoginInner() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
 
     const userRef = doc(firestore, 'users', user.uid);
     const userSnap = await getDoc(userRef);

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useAuth, useUser } from '@/firebase';
 import { loginV2 } from '@/lib/auth-v2-client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -64,10 +65,13 @@ function AdminLoginInner() {
   });
 
   useEffect(() => {
-    if (!isAdminLoading && isAdmin) {
-      router.replace('/admin/dashboard');
+    if (!isAdminLoading && isAdmin && user) {
+      user.getIdToken()
+        .then(token => setSessionFromIdToken(token))
+        .catch(() => {})
+        .finally(() => router.replace('/admin/dashboard'));
     }
-  }, [isAdmin, isAdminLoading, router]);
+  }, [isAdmin, isAdminLoading, user, router]);
 
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
@@ -104,7 +108,9 @@ function AdminLoginInner() {
 
     try {
       localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
-      await signInWithEmailAndPassword(auth, email, data.password);
+      const credential = await signInWithEmailAndPassword(auth, email, data.password);
+      const idToken = await credential.user.getIdToken();
+      await setSessionFromIdToken(idToken);
       recordSuccess(email);
       loginV2(email, data.password, 'admin').catch(() => {});
       writeSessionCache(true);

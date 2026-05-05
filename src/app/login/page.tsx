@@ -9,6 +9,7 @@ import { signInWithEmailAndPassword, User, GoogleAuthProvider, signInWithPopup }
 import { doc, getDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { loginV2 } from '@/lib/auth-v2-client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
@@ -60,6 +61,9 @@ export default function LoginPage() {
   });
 
   const redirectByRole = async (user: User) => {
+    // Mint session cookie before navigating to prevent middleware race
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
+
     // Route directly to role-based dashboard
     if (!firestore) {
       router.replace('/dashboard');

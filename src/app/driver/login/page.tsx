@@ -9,6 +9,7 @@ import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { loginV2 } from '@/lib/auth-v2-client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -54,19 +55,22 @@ export default function DriverLoginPage() {
   });
 
   useEffect(() => {
-    if (!isUserLoading && currentUser) {
-        // Double check role for immediate redirect
-        if (firestore) {
-            getDoc(doc(firestore, 'drivers', currentUser.uid)).then(snap => {
-                if (snap.exists()) router.replace('/driver/dashboard');
-            });
-        }
+    if (!isUserLoading && currentUser && firestore) {
+      (async () => {
+        try {
+          const token = await currentUser.getIdToken();
+          await setSessionFromIdToken(token);
+          const snap = await getDoc(doc(firestore, 'drivers', currentUser.uid));
+          if (snap.exists()) router.replace('/driver/dashboard');
+        } catch {}
+      })();
     }
   }, [currentUser, isUserLoading, firestore, router]);
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
-    
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
+
     const driverDocRef = doc(firestore, 'drivers', user.uid);
     const driverDocSnap = await getDoc(driverDocRef);
     if (driverDocSnap.exists()) {
