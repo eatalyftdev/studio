@@ -127,7 +127,7 @@ type Handler<TParams = any> = (
  * });
  */
 export function verifyAuth<TParams = any>(handler: Handler<TParams>) {
-  return async (request: NextRequest, context?: { params: TParams }): Promise<NextResponse> => {
+  return async (request: NextRequest, context: { params: TParams }): Promise<NextResponse> => {
     const preflight = handleCors(request);
     if (preflight) return preflight;
 
@@ -155,7 +155,7 @@ export function verifyAuth<TParams = any>(handler: Handler<TParams>) {
  */
 export function verifyRole<TParams = any>(allowedRoles: UserRole[]) {
   return (handler: Handler<TParams>) =>
-    async (request: NextRequest, context?: { params: TParams }): Promise<NextResponse> => {
+    async (request: NextRequest, context: { params: TParams }): Promise<NextResponse> => {
       const preflight = handleCors(request);
       if (preflight) return preflight;
 
