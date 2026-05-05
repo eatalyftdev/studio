@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -111,6 +112,7 @@ export default function DriverLoginPage() {
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
+      loginV2(email, data.password, 'driver').catch(() => {});
       await handleLoginSuccess(userCredential.user);
     } catch (error) {
       const result = handleLoginFailure(email);

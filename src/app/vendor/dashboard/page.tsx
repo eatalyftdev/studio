@@ -37,6 +37,8 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { collection, query, orderBy, limit, where, doc, Timestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -90,6 +92,7 @@ export default function VendorDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const authV2 = useAuthV2();
     const [isDark, setIsDark] = useState(true);
 
     useEffect(() => {
@@ -208,6 +211,7 @@ export default function VendorDashboardPage() {
                 </div>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                    <V2AuthBadge authV2={authV2} className="hidden md:flex" />
                     <div className="relative group flex-1 sm:w-64 max-w-xs">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input className="h-11 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20" placeholder="Search Missions..." />

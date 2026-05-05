@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useAuth, useUser } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -111,6 +112,7 @@ function AdminLoginInner() {
     try {
       await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
+      loginV2(email, data.password, 'admin').catch(() => {});
       writeSessionCache(true);
       router.replace(nextPath);
     } catch (error) {

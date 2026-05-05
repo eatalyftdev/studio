@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -134,6 +135,7 @@ export default function HandymanSignupPage() {
       
       if (result.success) {
           await signInWithEmailAndPassword(auth, data.email, data.password);
+          loginV2(data.email, data.password, 'handyman').catch(() => {});
           toast({ title: 'Application Registered', description: "Professional node initialized. Welcome to FixHub." });
           router.push('/handyman/dashboard');
       } else {

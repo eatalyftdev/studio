@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -88,6 +89,7 @@ export default function DeliveryLoginPage() {
 
     try {
       const cred = await signInWithEmailAndPassword(auth, data.email, data.password);
+      loginV2(data.email, data.password, 'delivery_agent').catch(() => {});
       await handleLoginSuccess(cred.user);
     } catch (error) {
       const result = handleLoginFailure(data.email);

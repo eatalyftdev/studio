@@ -4,9 +4,12 @@ import React from 'react';
 import DesktopAdminDashboard from '@/components/admin/desktop-dashboard';
 import { useAdmin } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 
 export default function AdminDashboardPage() {
   const { isAdmin, isLoading } = useAdmin();
+  const authV2 = useAuthV2();
 
   if (isLoading) {
     return <LoadingSpinner />;
@@ -26,5 +29,14 @@ export default function AdminDashboardPage() {
     );
   }
 
-  return <DesktopAdminDashboard />;
+  return (
+    <div className="relative">
+      {authV2.isV2Auth && (
+        <div className="absolute top-4 right-4 z-50">
+          <V2AuthBadge authV2={authV2} />
+        </div>
+      )}
+      <DesktopAdminDashboard />
+    </div>
+  );
 }

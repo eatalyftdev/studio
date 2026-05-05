@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { doc, getDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
@@ -196,6 +197,7 @@ export default function LoginPage() {
     try {
       const cred = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
+      loginV2(email, data.password, 'rider').catch(() => {});
       isRedirectingRef.current = true;
       await redirectByRole(cred.user);
     } catch (error) {

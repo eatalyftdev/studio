@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { isLockedOut } from '@/lib/auth-rate-limiter';
 import { ShieldAlert, Clock } from 'lucide-react';
@@ -92,6 +93,7 @@ export default function AgentLoginPage() {
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
+      loginV2(email, data.password, 'delivery_agent').catch(() => {});
       await handleLoginSuccess(userCredential.user);
     } catch (error) {
       const result = handleLoginFailure(email);

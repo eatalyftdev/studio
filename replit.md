@@ -91,6 +91,38 @@ All endpoints live at `/api/v2/auth/*`.
 - Session token rotation: each refresh token is single-use
 - Replay detection: stored token mismatch triggers session revocation
 
+### Client-Side v2 Auth Integration (Dashboard Layer)
+
+All role dashboards and login pages now integrate the v2 auth system alongside Firebase Auth.
+
+**Shared Utilities**
+- `src/lib/auth-v2-client.ts` — Token storage (localStorage `eal_*` keys), auto-refresh, `loginV2()`, `logoutV2()`, `getValidV2AccessToken()`
+- `src/hooks/use-auth-v2.ts` — React hook: reads tokens, fetches `/api/v2/auth/me`, auto-refreshes every 30s, returns `{ v2User, v2Role, isV2Auth, v2Balance, v2Logout, v2Loading }`
+- `src/components/auth/v2-auth-badge.tsx` — Green pill badge shown in each dashboard header when a valid v2 session is active; displays role, balance, one-click session logout
+
+**Login Pages — v2 call added (fire-and-forget after Firebase login)**
+| Page | Role Hint Sent |
+|---|---|
+| `/login` | `rider` |
+| `/driver/login` | `driver` |
+| `/agent/login` | `delivery_agent` |
+| `/signup/delivery/login` | `delivery_agent` |
+| `/admin/login` | `admin` |
+| `/vendor/login` | (no hint — vendor not yet a v2 role) |
+| `/signup/handyman` (post-signup auto-login) | `handyman` |
+
+**Dashboards — v2 auth integrated**
+| Dashboard | Hook | Badge Location |
+|---|---|---|
+| `/dashboard` (rider) | `useAuthV2` | Below OffersBanner, centered |
+| `/driver/dashboard` | `useAuthV2` | Header right-rail (md+) |
+| `/agent/dashboard` | `useAuthV2` | Header right-rail (md+) |
+| `/handyman/dashboard` | `useAuthV2` | Header right-rail (md+) |
+| `/admin/dashboard` | `useAuthV2` | Absolute top-right (md+) |
+| `/vendor/dashboard` | `useAuthV2` | Header right-rail (md+) |
+
+The integration is fully backward-compatible: if no v2 session exists, `isV2Auth` is false and the badge is hidden. Firebase Auth continues to function as the primary auth guard for all dashboards.
+
 ## External Dependencies
 - **Firebase**: Firestore, Firebase Auth, Firebase Admin SDK
 - **Google Genkit AI**: Gemini

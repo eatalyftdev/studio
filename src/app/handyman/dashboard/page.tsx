@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { collection, query, where, orderBy, limit, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { getDatabase, ref } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
@@ -159,6 +161,7 @@ export default function HandymanDashboard() {
     const router = useRouter();
     const pathname = usePathname();
     const { toast } = useToast();
+    const authV2 = useAuthV2();
     const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
     const [isDark, setIsDark] = useState(false);
 
@@ -267,6 +270,7 @@ export default function HandymanDashboard() {
                     </div>
 
                     <div className="flex items-center gap-4">
+                        <V2AuthBadge authV2={authV2} className="hidden md:flex" />
                         <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-2xl border border-border/50 shadow-inner">
                             <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{pro.isOnline ? 'Active Now' : 'Offline'}</span>
                             <Switch checked={pro.isOnline} onCheckedChange={handleStatusChange} />

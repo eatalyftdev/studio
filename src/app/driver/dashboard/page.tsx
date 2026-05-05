@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { collection, query, where, orderBy, limit, doc, onSnapshot, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection, useFirestore } from '@/firebase';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -67,6 +69,7 @@ export default function DriverDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
+  const authV2 = useAuthV2();
   const { acceptRide, isActionLoading } = useDriverActions();
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
@@ -257,6 +260,7 @@ export default function DriverDashboardPage() {
                 </div>
             </div>
             <div className="flex items-center gap-3">
+                <V2AuthBadge authV2={authV2} className="hidden md:flex" />
                 <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-2xl border border-border/50 shadow-inner">
                     <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{driver?.isOnline ? 'Online' : 'Offline'}</span>
                     <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />

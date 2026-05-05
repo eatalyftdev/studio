@@ -7,6 +7,8 @@
  */
 
 import { useUser, useAuth } from '@/firebase';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { useRouter, usePathname } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useMemoFirebase } from '@/firebase/provider';
@@ -45,6 +47,7 @@ export default function DashboardPage() {
   const pathname = usePathname();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const authV2 = useAuthV2();
   useFCM();
   const [isCheckingRole, setIsCheckingRole] = useState(true);
 
@@ -126,6 +129,8 @@ export default function DashboardPage() {
         <RecommendedForYou />
         <SupermarketsNearby />
         <OffersBanner />
+
+        <V2AuthBadge authV2={authV2} className="mx-auto" />
 
         <p className="text-center text-[8px] font-black uppercase tracking-[0.4em] text-muted-foreground/40 pt-4">
           EATALYFT HORIZON · Cameroon Mobility Grid

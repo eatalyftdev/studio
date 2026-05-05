@@ -10,6 +10,8 @@ import { apiClient } from '@/lib/api-client';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDocs, getDoc, onSnapshot } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove } from 'firebase/database';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
@@ -97,6 +99,7 @@ export default function AgentDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
+  const authV2 = useAuthV2();
   const { location: agentLocation } = useGeolocation();
 
   const [allRequests, setAllRequests] = useState<DeliveryRequest[]>([]);
@@ -371,6 +374,7 @@ export default function AgentDashboardPage() {
             </div>
 
             <div className="flex items-center gap-3">
+                <V2AuthBadge authV2={authV2} className="hidden md:flex" />
                 <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary transition-all" onClick={toggleTheme}>
                     {isDark ? <Sun size={20} /> : <Moon size={20} />}
                 </Button>
