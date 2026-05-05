@@ -33,6 +33,7 @@ function AdminLoginInner() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const emailRef = useRef('');
   const [emailForLock, setEmailForLock] = useState('');
 
