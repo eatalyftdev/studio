@@ -95,9 +95,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     uid: decoded.uid,
     role,
     email: decoded.email ?? null,
+    rememberMe,
   });
 
-  const cookie = buildCookieAttributes();
+  const cookie = buildCookieAttributes({ rememberMe });
   const response = NextResponse.json({ ok: true, role });
   response.cookies.set({ ...cookie.options, name: cookie.name, value: jwt });
   return response;
