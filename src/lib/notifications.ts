@@ -159,10 +159,12 @@ async function dispatchWhatsApp(
 
   /* Persist outgoing message to CRM so admins can see it (fire-and-forget) */
   if (user.phone) {
-    import('@/lib/whatsapp-crm').then(({ saveOutgoingMessage }) => {
-      const { buildTemplateMessage } = require('@/lib/meta-whatsapp');
-      const text = buildTemplateMessage(template, params);
-      saveOutgoingMessage({
+    Promise.all([
+      import('@/lib/whatsapp-crm'),
+      import('@/lib/meta-whatsapp'),
+    ]).then(([crm, wa]) => {
+      const text = wa.buildTemplateMessage(template, params);
+      crm.saveOutgoingMessage({
         wa_id:   user.phone!,
         wam_id:  result.messageId ?? null,
         type:    'text',

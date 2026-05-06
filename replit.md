@@ -28,7 +28,7 @@ The core application uses Next.js 15 App Router and Firebase for real-time data,
 - **Ticket Registry & Management**: CRUD operations for bus tickets with seat conflict validation and audit logs.
 - **Travel Agency Manager Portal**: Dedicated portals for agency roles with dashboards and analytics.
 - **Admin Control Center**: Admin pages for managing environment variables, integrations, and system health.
-- **WAHA WhatsApp Gateway**: Self-hosted WhatsApp notification microservice integration.
+- **Meta WhatsApp Cloud API**: All outbound WhatsApp messaging via Meta Graph API (`src/lib/meta-whatsapp.ts`). WAHA self-hosted gateway retired. Covers: OTP, orders, rides, bus tickets (with QR code text), food/parcel bookings, wallet credits/debits/top-ups, vendor new-order alerts, driver job alerts, promo campaigns.
 - **Intelligent Layout Monitoring System**: Core module for adaptive UI components.
 - **Live In-App Tracking**: Shared component for real-time ride and parcel tracking using Google Maps and WebSocket-driven GPS updates.
 - **Live Parcel Routing**: Debounced Google Directions API integration for real-time parcel routing, ETA, and fare calculation.
@@ -130,8 +130,8 @@ The integration is fully backward-compatible: if no v2 session exists, `isV2Auth
 - **AWS S3**: File storage
 - **Mailgun**: Transactional email services
 - **MeSomb**: Payment gateway
-- **WAHA (WhatsApp HTTP API)**: Self-hosted WhatsApp gateway (primary)
-- **Twilio**: SMS and WhatsApp notifications (fallback)
+- **Meta WhatsApp Cloud API**: Primary and sole WhatsApp notification channel
+- **Twilio**: Retired from WhatsApp; available for SMS if needed
 - **Google Maps API**: Mapping and location services
 - **Socket.IO**: Real-time communication
 - **Zustand**: State management
