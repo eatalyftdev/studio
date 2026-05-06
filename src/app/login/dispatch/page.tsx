@@ -9,6 +9,7 @@ import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { setSessionFromIdToken } from '@/lib/session-client';
+import { useRedirectIfAuth } from '@/hooks/use-redirect-if-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -37,6 +38,7 @@ function DispatchLoginInner() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [emailForLock, setEmailForLock] = useState('');
+  const { isChecking } = useRedirectIfAuth();
   const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: emailForLock,
     onLockout: async () => {

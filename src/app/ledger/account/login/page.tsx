@@ -1,14 +1,15 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { setSessionFromIdToken } from '@/lib/session-client';
+import { useRedirectIfAuth } from '@/hooks/use-redirect-if-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -35,7 +36,7 @@ function AccountantLoginInner() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const { user: currentUser, isUserLoading } = useUser();
+  const { isChecking } = useRedirectIfAuth();
 
   const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: 'ledger-login',
@@ -46,24 +47,6 @@ function AccountantLoginInner() {
     resolver: zodResolver(formSchema),
     defaultValues: { email: '', password: '' },
   });
-
-  useEffect(() => {
-    if (!isUserLoading && currentUser && firestore) {
-      (async () => {
-        try {
-          const token = await currentUser.getIdToken();
-          await setSessionFromIdToken(token);
-          const snap = await getDoc(doc(firestore, 'users', currentUser.uid));
-          if (snap.exists()) {
-            const role = snap.data().role;
-            if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
-              router.replace('/ledger/dashboard');
-            }
-          }
-        } catch {}
-      })();
-    }
-  }, [currentUser, isUserLoading, firestore, router]);
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
@@ -112,7 +95,7 @@ function AccountantLoginInner() {
     }
   };
 
-  if (isUserLoading) return <LoadingSpinner />;
+  if (isChecking) return <LoadingSpinner />;
 
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">

@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { signInWithEmailAndPassword, User, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { doc, getDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { loginV2 } from '@/lib/auth-v2-client';
 import { setSessionFromIdToken } from '@/lib/session-client';
 import { useToast } from '@/hooks/use-toast';
@@ -20,6 +20,8 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { isLockedOut } from '@/lib/auth-rate-limiter';
+import { useRedirectIfAuth } from '@/hooks/use-redirect-if-auth';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -38,9 +40,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [emailForLock, setEmailForLock] = useState('');
-  const isRedirectingRef = useRef(false);
 
-  const { user: currentUser, isUserLoading } = useUser();
+  const { isChecking } = useRedirectIfAuth();
 
   const { verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: emailForLock,
@@ -146,7 +147,6 @@ export default function LoginPage() {
         await batch.commit();
       }
 
-      isRedirectingRef.current = true;
       await redirectByRole(user);
     } catch (error) {
       toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
@@ -155,13 +155,7 @@ export default function LoginPage() {
     }
   };
 
-  useEffect(() => {
-    if (!isUserLoading && currentUser && !isRedirectingRef.current) {
-      isRedirectingRef.current = true;
-      redirectByRole(currentUser);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser, isUserLoading]);
+  if (isChecking) return <LoadingSpinner />;
 
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
@@ -191,7 +185,6 @@ export default function LoginPage() {
       const cred = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
       loginV2(email, data.password, 'rider').catch(() => {});
-      isRedirectingRef.current = true;
       await redirectByRole(cred.user);
     } catch (error) {
       const result = handleLoginFailure(email);

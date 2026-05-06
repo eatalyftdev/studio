@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
+import { useRedirectIfAuth } from '@/hooks/use-redirect-if-auth';
 import { loginV2 } from '@/lib/auth-v2-client';
 import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,7 @@ function VendorLoginInner() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [emailForLock, setEmailForLock] = useState('');
+  const { isChecking } = useRedirectIfAuth();
   const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: emailForLock,
     onLockout: async () => {
@@ -109,6 +111,8 @@ function VendorLoginInner() {
       setLoading(false);
     }
   };
+
+  if (isChecking) return <LoadingSpinner />;
 
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">

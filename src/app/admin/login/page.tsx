@@ -1,25 +1,26 @@
 'use client';
 
-import React, { Suspense, useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth } from '@/firebase';
 import { loginV2 } from '@/lib/auth-v2-client';
 import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { useAdmin, writeSessionCache } from '@/hooks/use-admin';
+import { writeSessionCache } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
 import { AuthForm } from '@/components/auth-form';
 import { Mail, Lock, ArrowRight, ShieldAlert, Clock } from 'lucide-react';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { useRedirectIfAuth } from '@/hooks/use-redirect-if-auth';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -38,8 +39,7 @@ function AdminLoginInner() {
   const emailRef = useRef('');
   const [emailForLock, setEmailForLock] = useState('');
 
-  const { user, isUserLoading } = useUser();
-  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+  const { isChecking } = useRedirectIfAuth();
 
   const {
     isLocked,
@@ -63,15 +63,6 @@ function AdminLoginInner() {
     resolver: zodResolver(formSchema),
     defaultValues: { email: '', password: '' },
   });
-
-  useEffect(() => {
-    if (!isAdminLoading && isAdmin && user) {
-      user.getIdToken()
-        .then(token => setSessionFromIdToken(token))
-        .catch(() => {})
-        .finally(() => router.replace('/admin/dashboard'));
-    }
-  }, [isAdmin, isAdminLoading, user, router]);
 
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
@@ -131,9 +122,7 @@ function AdminLoginInner() {
     }
   };
 
-  if (isUserLoading || isAdminLoading) {
-    return <LoadingSpinner />;
-  }
+  if (isChecking) return <LoadingSpinner />;
 
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
