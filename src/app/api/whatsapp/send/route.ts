@@ -1,18 +1,18 @@
 /**
  * @fileOverview POST /api/whatsapp/send
  *
- * Sends a WhatsApp message and persists the outgoing message to the CRM.
- * Primary:  WAHA self-hosted gateway (port 3005)
- * Fallback: Twilio WhatsApp
+ * Sends a WhatsApp message via Meta Cloud API (sole transport layer — WAHA retired).
+ * Optionally renders a named template before sending.
+ * Persists outgoing message to the CRM for admin visibility.
  *
- * Body: { to: string, body: string, template?: string, params?: Record<string,string> }
+ * Body: { to: string, body: string, template?: string, params?: Record<string,string|number> }
  *
  * @security Firebase Bearer token required
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/api-auth';
-import { wahaClient } from '@/lib/waha';
+import { sendText, buildTemplateMessage, type WaTemplate } from '@/lib/meta-whatsapp';
 import { saveOutgoingMessage } from '@/lib/whatsapp-crm';
 import { z } from 'zod';
 
@@ -21,9 +21,9 @@ export const dynamic = 'force-dynamic';
 
 const BodySchema = z.object({
   to:       z.string().min(6),
-  body:     z.string().min(1).max(4096),
+  body:     z.string().max(4096).optional().default(''),
   template: z.string().optional(),
-  params:   z.record(z.string()).optional(),
+  params:   z.record(z.union([z.string(), z.number()])).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -45,62 +45,43 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { to, body } = parsed.data;
+  const { to, body: rawBody, template, params = {} } = parsed.data;
 
-  /* ── 1. Try WAHA gateway ─────────────────────────────────────────────── */
-  try {
-    const wahaResult = await wahaClient(to, body);
-    if (wahaResult.success) {
-      /* Persist outgoing to CRM (fire-and-forget) */
-      saveOutgoingMessage({
-        wa_id: to,
-        wam_id: wahaResult.messageId ?? null,
-        type: 'text',
-        text: body,
-        status: 'sent',
-      }).catch(() => {});
-
-      return NextResponse.json({
-        success: true,
-        provider: 'waha',
-        messageId: wahaResult.messageId,
-      });
+  /* Build the message text — template takes precedence over raw body */
+  let messageText = rawBody;
+  if (template) {
+    try {
+      messageText = buildTemplateMessage(template as WaTemplate, params as Record<string, string | number>);
+    } catch {
+      messageText = rawBody;
     }
-  } catch { /* fall through to Twilio */ }
+  }
 
-  /* ── 2. Fallback: Twilio ─────────────────────────────────────────────── */
-  try {
-    const { sendWhatsApp } = await import('@/api/whatsapp/twilio');
-    const result = await sendWhatsApp(to, body);
-    if (result.success) {
-      saveOutgoingMessage({
-        wa_id: to,
-        wam_id: result.sid ?? null,
-        type: 'text',
-        text: body,
-        status: 'sent',
-      }).catch(() => {});
+  if (!messageText.trim()) {
+    return NextResponse.json({ success: false, message: 'Message vide.' }, { status: 400 });
+  }
 
-      return NextResponse.json({ success: true, provider: 'twilio', sid: result.sid });
-    }
-    /* Number has no WhatsApp — persist as failed so agents can see it */
-    saveOutgoingMessage({
-      wa_id: to,
-      wam_id: null,
-      type: 'text',
-      text: body,
-      status: 'failed',
-    }).catch(() => {});
+  const result = await sendText(to, messageText);
 
-    return NextResponse.json({
-      success: false,
-      message: 'Envoi ignoré (numéro non WhatsApp).',
-      skipped: true,
-    });
-  } catch {
+  /* Persist to CRM (fire-and-forget) */
+  saveOutgoingMessage({
+    wa_id:  to,
+    wam_id: result.messageId ?? null,
+    type:   'text',
+    text:   messageText,
+    status: result.success ? 'sent' : 'failed',
+  }).catch(() => {});
+
+  if (!result.success) {
     return NextResponse.json(
-      { success: false, message: "Échec d'envoi. Veuillez réessayer." },
-      { status: 500 },
+      { success: false, message: result.error ?? "Échec d'envoi via Meta API." },
+      { status: 502 },
     );
   }
+
+  return NextResponse.json({
+    success:   true,
+    provider:  'meta',
+    messageId: result.messageId,
+  });
 }

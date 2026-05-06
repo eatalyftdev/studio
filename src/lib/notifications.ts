@@ -2,15 +2,20 @@
  * @fileOverview EataLyft Horizon — Unified Notification Dispatcher
  *
  * notifyUser() is the single entry point for all user-facing notifications.
- * It fans out to WhatsApp (WAHA), FCM push, and email simultaneously,
- * logs each attempt to Firestore `notification_logs`, and never throws —
- * channel failures are isolated from each other.
+ * WhatsApp channel is now exclusively served by Meta Cloud API (no WAHA).
+ * Each outgoing WhatsApp message is persisted to the CRM for admin visibility.
+ *
+ * Channels fan out independently — one failure never blocks another.
  *
  * @example
- *   await notifyUser(user, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_CONFIRMED, { orderId, total, eta });
+ *   await notifyUser(user, ['whatsapp','fcm','email'], NotificationEvent.ORDER_CONFIRMED, { orderId, total, eta });
  */
 
-import { sendNotificationWhatsApp, WahaTemplate, type WahaUser } from '@/lib/waha';
+import {
+  sendLocalisedNotification,
+  type WaTemplate,
+  type NotificationUser,
+} from '@/lib/meta-whatsapp';
 import { logger } from '@/lib/server-logger';
 
 /* ── Event Enum ─────────────────────────────────────────────────────────────── */
@@ -24,19 +29,23 @@ export enum NotificationEvent {
   RIDE_CANCELLED       = 'RIDE_CANCELLED',
   BUS_TICKET_BOOKED    = 'BUS_TICKET_BOOKED',
   BUS_TICKET_CANCELLED = 'BUS_TICKET_CANCELLED',
+  BUS_QR_CODE          = 'BUS_QR_CODE',
+  PARCEL_BOOKED        = 'PARCEL_BOOKED',
   DRIVER_JOB_ALERT     = 'DRIVER_JOB_ALERT',
   TRIP_STATUS_UPDATE   = 'TRIP_STATUS_UPDATE',
   WALLET_CREDITED      = 'WALLET_CREDITED',
   WALLET_DEBITED       = 'WALLET_DEBITED',
+  WALLET_TOPUP         = 'WALLET_TOPUP',
   OTP_CODE             = 'OTP_CODE',
   PROMO_CODE           = 'PROMO_CODE',
+  VENDOR_NEW_ORDER     = 'VENDOR_NEW_ORDER',
 }
 
 export type NotificationChannel = 'whatsapp' | 'fcm' | 'email';
 
-/* ── Event → Template mapping ───────────────────────────────────────────────── */
+/* ── Event → WhatsApp template mapping ─────────────────────────────────────── */
 
-const EVENT_TO_TEMPLATE: Partial<Record<NotificationEvent, WahaTemplate>> = {
+const EVENT_TO_TEMPLATE: Partial<Record<NotificationEvent, WaTemplate>> = {
   [NotificationEvent.ORDER_CONFIRMED]:      'orderConfirmed',
   [NotificationEvent.ORDER_DELIVERED]:      'orderDelivered',
   [NotificationEvent.ORDER_CANCELLED]:      'orderCancelled',
@@ -45,45 +54,60 @@ const EVENT_TO_TEMPLATE: Partial<Record<NotificationEvent, WahaTemplate>> = {
   [NotificationEvent.RIDE_CANCELLED]:       'rideCancelled',
   [NotificationEvent.BUS_TICKET_BOOKED]:    'busTicketBooked',
   [NotificationEvent.BUS_TICKET_CANCELLED]: 'busTicketCancelled',
+  [NotificationEvent.BUS_QR_CODE]:          'busQrCode',
+  [NotificationEvent.PARCEL_BOOKED]:        'parcelBooked',
   [NotificationEvent.DRIVER_JOB_ALERT]:     'driverJobAlert',
   [NotificationEvent.TRIP_STATUS_UPDATE]:   'tripStatusUpdate',
   [NotificationEvent.WALLET_CREDITED]:      'walletCredited',
   [NotificationEvent.WALLET_DEBITED]:       'walletDebited',
+  [NotificationEvent.WALLET_TOPUP]:         'walletTopup',
   [NotificationEvent.OTP_CODE]:             'otpCode',
+  [NotificationEvent.PROMO_CODE]:           'promoCode',
+  [NotificationEvent.VENDOR_NEW_ORDER]:     'vendorNewOrder',
 };
 
-/* ── FCM title/body per event ───────────────────────────────────────────────── */
+/* ── FCM push content per event ─────────────────────────────────────────────── */
 
 type FcmContent = { title: string; body: string };
 
-function buildFcmContent(event: NotificationEvent, params: Record<string, string | number>): FcmContent {
+function buildFcmContent(event: NotificationEvent, p: Record<string, string | number>): FcmContent {
   switch (event) {
     case NotificationEvent.ORDER_CONFIRMED:
-      return { title: '✅ Commande Confirmée', body: `Commande #${params.orderId || ''} — ${params.total || 0} FCFA` };
+      return { title: '✅ Commande Confirmée', body: `Commande #${p.orderId || ''} — ${p.total || 0} FCFA` };
     case NotificationEvent.ORDER_DELIVERED:
-      return { title: '🎉 Livraison Effectuée', body: `Commande #${params.orderId || ''} livrée avec succès!` };
+      return { title: '🎉 Livraison Effectuée', body: `Commande #${p.orderId || ''} livrée avec succès!` };
     case NotificationEvent.ORDER_CANCELLED:
-      return { title: '❌ Commande Annulée', body: `Commande #${params.orderId || ''} annulée.` };
+      return { title: '❌ Commande Annulée', body: `Commande #${p.orderId || ''} annulée.` };
     case NotificationEvent.RIDE_ACCEPTED:
-      return { title: '🚕 Pilote Assigné', body: `${params.driverName || 'Votre pilote'} arrive (${params.eta || ''})` };
+      return { title: '🚕 Pilote Assigné', body: `${p.driverName || 'Votre pilote'} arrive (${p.eta || ''})` };
     case NotificationEvent.RIDE_COMPLETED:
-      return { title: '✅ Course Terminée', body: `Montant: ${params.amount || 0} FCFA` };
+      return { title: '✅ Course Terminée', body: `Montant: ${p.amount || 0} FCFA` };
     case NotificationEvent.RIDE_CANCELLED:
-      return { title: '❌ Course Annulée', body: `Raison: ${params.reason || 'Non spécifiée'}` };
+      return { title: '❌ Course Annulée', body: `Raison: ${p.reason || 'Non spécifiée'}` };
     case NotificationEvent.BUS_TICKET_BOOKED:
-      return { title: '🚌 Billet Confirmé', body: `${params.route || ''} · Siège ${params.seat || ''}` };
+      return { title: '🚌 Billet Confirmé', body: `${p.route || ''} · Siège ${p.seat || ''}` };
     case NotificationEvent.BUS_TICKET_CANCELLED:
-      return { title: '❌ Billet Annulé', body: `Réf: ${params.ref || ''}` };
+      return { title: '❌ Billet Annulé', body: `Réf: ${p.ref || ''}` };
+    case NotificationEvent.BUS_QR_CODE:
+      return { title: '🎫 Votre Billet Bus', body: `Code: ${p.ref || ''} · ${p.route || ''}` };
+    case NotificationEvent.PARCEL_BOOKED:
+      return { title: '📦 Livraison Confirmée', body: `Colis #${p.parcelId || ''} · ${p.fare || 0} FCFA` };
     case NotificationEvent.DRIVER_JOB_ALERT:
-      return { title: '📦 Nouvelle Mission', body: `${params.pickupAddress || ''} — ${params.reward || 0} FCFA` };
+      return { title: '📦 Nouvelle Mission', body: `${p.pickupAddress || ''} — ${p.reward || 0} FCFA` };
     case NotificationEvent.TRIP_STATUS_UPDATE:
-      return { title: '🚌 Statut du Voyage', body: `${params.status || ''}: ${params.detail || ''}` };
+      return { title: '🚌 Statut du Voyage', body: `${p.status || ''}: ${p.detail || ''}` };
     case NotificationEvent.WALLET_CREDITED:
-      return { title: '💰 EataPay Crédité', body: `+${params.amount || 0} FCFA · Solde: ${params.newBalance || 0} FCFA` };
+      return { title: '💰 EataPay Crédité', body: `+${p.amount || 0} FCFA · Solde: ${p.newBalance || 0} FCFA` };
     case NotificationEvent.WALLET_DEBITED:
-      return { title: '💸 Débit EataPay', body: `-${params.amount || 0} FCFA · Solde: ${params.newBalance || 0} FCFA` };
+      return { title: '💸 Débit EataPay', body: `-${p.amount || 0} FCFA · Solde: ${p.newBalance || 0} FCFA` };
+    case NotificationEvent.WALLET_TOPUP:
+      return { title: '✅ Recharge Confirmée', body: `+${p.amount || 0} FCFA via ${p.provider || 'MoMo'} · Solde: ${p.newBalance || 0} FCFA` };
     case NotificationEvent.OTP_CODE:
-      return { title: '🔐 Code de Vérification', body: `Votre OTP: ${params.code || ''}` };
+      return { title: '🔐 Code de Vérification', body: `Votre OTP: ${p.code || ''}` };
+    case NotificationEvent.PROMO_CODE:
+      return { title: '🎁 Offre Spéciale!', body: p.message ? String(p.message) : `Code: ${p.code || ''} — ${p.discount || ''}% de réduction` };
+    case NotificationEvent.VENDOR_NEW_ORDER:
+      return { title: '🔔 Nouvelle Commande!', body: `Commande #${p.orderId || ''} — ${p.total || 0} FCFA` };
     default:
       return { title: 'EataLyft', body: 'Nouvelle notification' };
   }
@@ -121,33 +145,48 @@ async function writeLog(entry: LogEntry): Promise<string | null> {
 /* ── Channel Dispatchers ────────────────────────────────────────────────────── */
 
 async function dispatchWhatsApp(
-  user: WahaUser,
+  user: NotificationUser,
   event: NotificationEvent,
   params: Record<string, string | number>
 ): Promise<void> {
   const template = EVENT_TO_TEMPLATE[event];
   if (!template) {
-    await writeLog({ userId: user.id, event, channel: 'whatsapp', status: 'failed', provider: 'waha', error: 'No template for event', params, createdAt: null as any });
+    await writeLog({ userId: user.id, event, channel: 'whatsapp', status: 'failed', provider: 'meta', error: 'No template for event', params, createdAt: null as any });
     return;
   }
 
-  const result = await sendNotificationWhatsApp(user, template, params);
+  const result = await sendLocalisedNotification(user, template, params);
+
+  /* Persist outgoing message to CRM so admins can see it (fire-and-forget) */
+  if (user.phone) {
+    import('@/lib/whatsapp-crm').then(({ saveOutgoingMessage }) => {
+      const { buildTemplateMessage } = require('@/lib/meta-whatsapp');
+      const text = buildTemplateMessage(template, params);
+      saveOutgoingMessage({
+        wa_id:   user.phone!,
+        wam_id:  result.messageId ?? null,
+        type:    'text',
+        text,
+        status:  result.success ? 'sent' : 'failed',
+      }).catch(() => {});
+    }).catch(() => {});
+  }
 
   await writeLog({
-    userId: user.id,
+    userId:    user.id,
     event,
-    channel: 'whatsapp',
-    status: result.success ? 'sent' : 'failed',
-    provider: 'waha',
+    channel:   'whatsapp',
+    status:    result.success ? 'sent' : 'failed',
+    provider:  'meta',
     messageId: result.messageId,
-    error: result.error,
+    error:     result.error,
     params,
     createdAt: null as any,
   });
 }
 
 async function dispatchFcm(
-  user: WahaUser & { fcmTokens?: string[] },
+  user: NotificationUser & { fcmTokens?: string[] },
   event: NotificationEvent,
   params: Record<string, string | number>
 ): Promise<void> {
@@ -170,12 +209,12 @@ async function dispatchFcm(
     });
 
     await writeLog({
-      userId: user.id,
+      userId:    user.id,
       event,
-      channel: 'fcm',
-      status: result.success ? 'sent' : 'failed',
-      provider: 'fcm',
-      error: result.success ? undefined : (result.error ?? 'FCM_FAILED'),
+      channel:   'fcm',
+      status:    result.success ? 'sent' : 'failed',
+      provider:  'fcm',
+      error:     result.success ? undefined : (result.error ?? 'FCM_FAILED'),
       params,
       createdAt: null as any,
     });
@@ -186,7 +225,7 @@ async function dispatchFcm(
 }
 
 async function dispatchEmail(
-  user: WahaUser & { email?: string },
+  user: NotificationUser & { email?: string },
   event: NotificationEvent,
   params: Record<string, string | number>
 ): Promise<void> {
@@ -200,7 +239,7 @@ async function dispatchEmail(
   try {
     const { sendEmail } = await import('@/lib/mail/mailgun');
     await sendEmail({
-      to: user.email,
+      to:      user.email,
       subject: title,
       html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
         <h2 style="color:#e11d48">${title}</h2>
@@ -209,9 +248,8 @@ async function dispatchEmail(
         <p style="color:#9ca3af;font-size:12px">EataLyft Technologies Ltd · Cameroun</p>
       </div>`,
       templateName: event.toLowerCase(),
-      metadata: { userId: user.id, event },
+      metadata:     { userId: user.id, event },
     });
-
     await writeLog({ userId: user.id, event, channel: 'email', status: 'sent', provider: 'mailgun', params, createdAt: null as any });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -221,19 +259,21 @@ async function dispatchEmail(
 
 /* ── Main Dispatcher ────────────────────────────────────────────────────────── */
 
-export type FullUser = WahaUser & { email?: string; fcmTokens?: string[] };
+export type FullUser = NotificationUser & { email?: string; fcmTokens?: string[] };
+
+/** Backward-compat alias */
+export type WahaUser = FullUser;
 
 /**
- * Dispatches a notification to a user over one or more channels.
- * Each channel fires independently — one failure does NOT block others.
+ * Dispatches a notification over one or more channels.
+ * Each channel fires independently — one failure never blocks others.
  *
- * @param user     - User object: must have { id }; phone/email/fcmTokens are optional
- * @param channels - Array of channels to use
- * @param event    - Typed notification event
- * @param params   - Template/push parameters
+ * @param user     — must have { id }; phone/email/fcmTokens are optional
+ * @param channels — channels to use in parallel
+ * @param event    — typed notification event
+ * @param params   — template / push parameters
  * @returns Promise that resolves when all channels have settled
  * @throws Never — all errors are logged internally
- * @security userId comes from verified Firebase token — never from request body
  */
 export async function notifyUser(
   user: FullUser,
@@ -247,20 +287,26 @@ export async function notifyUser(
     switch (ch) {
       case 'whatsapp':
         if (user.phone) {
-          dispatchers.push(dispatchWhatsApp(user, event, params).catch((e: Error) => {
-            logger.warn('[Notifications] WhatsApp dispatch error', { extra: { error: e.message, userId: user.id, event } });
-          }));
+          dispatchers.push(
+            dispatchWhatsApp(user, event, params).catch((e: Error) => {
+              logger.warn('[Notifications] WhatsApp dispatch error', { extra: { error: e.message, userId: user.id, event } });
+            })
+          );
         }
         break;
       case 'fcm':
-        dispatchers.push(dispatchFcm(user, event, params).catch((e: Error) => {
-          logger.warn('[Notifications] FCM dispatch error', { extra: { error: e.message, userId: user.id, event } });
-        }));
+        dispatchers.push(
+          dispatchFcm(user, event, params).catch((e: Error) => {
+            logger.warn('[Notifications] FCM dispatch error', { extra: { error: e.message, userId: user.id, event } });
+          })
+        );
         break;
       case 'email':
-        dispatchers.push(dispatchEmail(user, event, params).catch((e: Error) => {
-          logger.warn('[Notifications] Email dispatch error', { extra: { error: e.message, userId: user.id, event } });
-        }));
+        dispatchers.push(
+          dispatchEmail(user, event, params).catch((e: Error) => {
+            logger.warn('[Notifications] Email dispatch error', { extra: { error: e.message, userId: user.id, event } });
+          })
+        );
         break;
     }
   }
@@ -271,10 +317,8 @@ export async function notifyUser(
 /* ── User Fetcher Helper ─────────────────────────────────────────────────────── */
 
 /**
- * Fetches a minimal user object from Firestore needed by notifyUser().
- *
- * @param userId - Firebase UID
- * @returns FullUser or null if not found
+ * Fetches a minimal FullUser from Firestore for use with notifyUser().
+ * Checks `users`, `drivers`, `vendors`, and `delivery_agents` collections.
  */
 export async function fetchUserForNotification(userId: string): Promise<FullUser | null> {
   try {
@@ -282,23 +326,114 @@ export async function fetchUserForNotification(userId: string): Promise<FullUser
     const db = getDb();
     if (!db) return null;
 
-    const snap = await db.collection('users').doc(userId).get();
-    if (!snap.exists) return null;
+    const collections = ['users', 'drivers', 'vendors', 'delivery_agents'];
+    for (const col of collections) {
+      const snap = await db.collection(col).doc(userId).get();
+      if (!snap.exists) continue;
 
-    const data = snap.data()!;
-    const fcmTokens: string[] = [];
-    if (data.fcmToken) fcmTokens.push(data.fcmToken);
-    if (Array.isArray(data.fcmTokens)) {
-      data.fcmTokens.forEach((t: string) => { if (t) fcmTokens.push(t); });
+      const d = snap.data()!;
+      const fcmTokens: string[] = [];
+      if (d.fcmToken)                           fcmTokens.push(d.fcmToken);
+      if (Array.isArray(d.fcmTokens))           d.fcmTokens.forEach((t: string) => { if (t) fcmTokens.push(t); });
+
+      return {
+        id:        userId,
+        phone:     d.phone || d.phoneNumber || undefined,
+        email:     d.email || undefined,
+        fcmTokens: [...new Set(fcmTokens)],
+      };
     }
-
-    return {
-      id: userId,
-      phone: data.phone || data.phoneNumber || undefined,
-      email: data.email || undefined,
-      fcmTokens: [...new Set(fcmTokens)],
-    };
+    return null;
   } catch {
     return null;
   }
+}
+
+/* ── Convenience helpers ─────────────────────────────────────────────────────── */
+
+/**
+ * Send an OTP code to a phone number (no Firestore user required).
+ * Creates a minimal user object on the fly.
+ */
+export async function sendOtpNotification(
+  userId: string,
+  phone: string,
+  code: string,
+  minutes = 10,
+): Promise<void> {
+  const user: FullUser = { id: userId, phone };
+  await notifyUser(user, ['whatsapp'], NotificationEvent.OTP_CODE, { code, minutes });
+}
+
+/**
+ * Notify a vendor of a new incoming order (uses the vendor's registered phone).
+ */
+export async function notifyVendorNewOrder(
+  vendorId: string,
+  orderId: string,
+  total: number,
+  items: string,
+  deliveryAddress: string,
+  prepTime = '20 min',
+): Promise<void> {
+  try {
+    const vendor = await fetchUserForNotification(vendorId);
+    if (!vendor?.phone) return;
+    await notifyUser(vendor, ['whatsapp', 'fcm'], NotificationEvent.VENDOR_NEW_ORDER, {
+      orderId, total, items, deliveryAddress, prepTime,
+    });
+  } catch { /* non-fatal */ }
+}
+
+/**
+ * Send a bus QR code / ticket details to a passenger via WhatsApp.
+ */
+export async function sendBusQrNotification(
+  userId: string,
+  phone: string,
+  opts: {
+    ref: string;
+    route: string;
+    departure: string;
+    seat: string;
+    passengerName: string;
+    ticketUrl?: string;
+  },
+): Promise<void> {
+  const user: FullUser = { id: userId, phone };
+  await notifyUser(user, ['whatsapp'], NotificationEvent.BUS_QR_CODE, {
+    ref:           opts.ref,
+    route:         opts.route,
+    departure:     opts.departure,
+    seat:          opts.seat,
+    passengerName: opts.passengerName,
+    ticketUrl:     opts.ticketUrl ?? '',
+  });
+}
+
+/**
+ * Broadcast a promo code / campaign message to a list of phone numbers.
+ * Each message is sent independently; failures are silently swallowed.
+ */
+export async function broadcastPromo(
+  recipients: Array<{ id: string; phone: string }>,
+  promoParams: {
+    code?: string;
+    message?: string;
+    discount?: string | number;
+    expiry?: string;
+    minOrder?: string | number;
+  },
+): Promise<void> {
+  await Promise.allSettled(
+    recipients.map(r =>
+      notifyUser({ id: r.id, phone: r.phone }, ['whatsapp'], NotificationEvent.PROMO_CODE, {
+        code:     promoParams.code     ?? '',
+        message:  promoParams.message  ?? '',
+        discount: promoParams.discount ?? '',
+        expiry:   promoParams.expiry   ?? '',
+        minOrder: promoParams.minOrder ?? '',
+      })
+    )
+  );
 }
