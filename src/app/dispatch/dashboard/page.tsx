@@ -8,6 +8,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useRequireRole } from '@/hooks/use-require-role';
 import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import {
     Activity, Car, Package, Utensils, Search, Bell, ChevronRight,
@@ -180,6 +181,7 @@ const MissionRow = ({ mission, onDispatch }: { mission: Mission; onDispatch: (m:
 
 export default function DispatchDashboard() {
     const { user, isUserLoading } = useUser();
+    const { isChecking } = useRequireRole(['dispatch', 'dispatcher']);
     const firestore = useFirestore();
     const { toast } = useToast();
     const presence = useRtdbPresence();
@@ -300,7 +302,7 @@ export default function DispatchDashboard() {
         }
     };
 
-    if (isUserLoading) return <LoadingSpinner />;
+    if (isChecking) return <LoadingSpinner />;
 
     return (
         <div className={cn("flex flex-col h-screen overflow-hidden text-foreground font-display", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>

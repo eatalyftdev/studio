@@ -37,6 +37,7 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
+import { useRequireRole } from '@/hooks/use-require-role';
 import { useAuthV2 } from '@/hooks/use-auth-v2';
 import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { collection, query, orderBy, limit, where, doc, Timestamp } from 'firebase/firestore';
@@ -89,22 +90,17 @@ const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: s
 );
 
 export default function VendorDashboardPage() {
-    const { user, isUserLoading } = useUser();
+    const { user } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
     const authV2 = useAuthV2();
     const [isDark, setIsDark] = useState(true);
+    const { isChecking } = useRequireRole(['vendor']);
 
     useEffect(() => {
         const theme = localStorage.getItem('theme') || 'dark';
         setIsDark(theme === 'dark');
     }, []);
-
-    useEffect(() => {
-        if (!isUserLoading && !user) {
-            router.push('/vendor/login');
-        }
-    }, [user, isUserLoading, router]);
 
     // 1. Fetch Master Intelligence
     const vendorRef = useMemoFirebase(() => {
@@ -187,7 +183,7 @@ export default function VendorDashboardPage() {
         ? reviewsList.reduce((sum, r) => sum + r.rating, 0) / totalReviews 
         : 4.8;
     
-    if (isUserLoading || areOrdersLoading || areReviewsLoading || !user) return <LoadingSpinner />;
+    if (isChecking || areOrdersLoading || areReviewsLoading || !user) return <LoadingSpinner />;
 
     return (
         <div className={cn("w-full flex flex-col font-display animate-in fade-in duration-1000 pb-32 lg:pb-10", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>

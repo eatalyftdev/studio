@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useRequireRole } from '@/hooks/use-require-role';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
@@ -73,6 +74,7 @@ const StatCard = ({
 );
 
 export default function AccountingDashboard() {
+  const { isChecking } = useRequireRole(['accountant', 'admin', 'super_admin', 'superAdmin']);
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isExporting, setIsExporting] = useState(false);
@@ -148,7 +150,7 @@ export default function AccountingDashboard() {
     }
   };
 
-  if (isLoading) return <LoadingSpinner />;
+  if (isChecking || isLoading) return <LoadingSpinner />;
 
   return (
     <div className="flex-1 space-y-10 p-8 md:p-12 animate-in fade-in duration-1000 overflow-y-auto no-scrollbar">
