@@ -40,7 +40,7 @@ const COLLECTION_MAP: Record<string, string> = {
 };
 const ALL_COLLECTIONS = Object.values(COLLECTION_MAP);
 
-export async function resolvePhones(
+async function resolvePhones(
   audience: string,
   csvNumbers: string[],
   db: FirebaseFirestore.Firestore,
@@ -71,7 +71,7 @@ export async function resolvePhones(
 
 /* ── Core send loop (reused by scheduler job) ────────────────────────────── */
 
-export async function dispatchBroadcast(
+async function dispatchBroadcast(
   campaignRef: FirebaseFirestore.DocumentReference,
   phones: string[],
   message: string,
