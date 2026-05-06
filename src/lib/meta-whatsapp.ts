@@ -8,7 +8,7 @@
  *   WHATSAPP_TOKEN    — long-lived system-user access token
  *   PHONE_NUMBER_ID   — Meta phone-number ID from the developer console
  *
- * Template messages (buildTemplateMessage) are localised Cameroonian French.
+ * All notification messages are in English.
  */
 
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v19.0';
@@ -72,176 +72,176 @@ export function buildTemplateMessage(template: WaTemplate, p: TP): string {
     /* ── Orders ───────────────────────────────────────────────────────────── */
     case 'orderConfirmed':
       return (
-        `✅ *Commande Confirmée!*\n\n` +
-        `Votre commande *#${p.orderId || ''}* a été confirmée.\n` +
-        `💰 Montant: *${p.total || 0} FCFA*\n` +
-        `⏱ Délai estimé: ${p.eta || '30–45 min'}\n\n` +
-        `Merci de choisir EataLyft! 🍔`
+        `✅ *Order Confirmed!*\n\n` +
+        `Your order *#${p.orderId || ''}* has been confirmed.\n` +
+        `💰 Amount: *${p.total || 0} FCFA*\n` +
+        `⏱ Estimated time: ${p.eta || '30–45 min'}\n\n` +
+        `Thank you for choosing EataLyft! 🍔`
       );
     case 'orderDelivered':
       return (
-        `🎉 *Commande Livrée!*\n\n` +
-        `Votre commande *#${p.orderId || ''}* a été livrée avec succès.\n` +
-        `Bonne dégustation! 🍽️\n\n` +
-        `Merci pour votre confiance — EataLyft`
+        `🎉 *Order Delivered!*\n\n` +
+        `Your order *#${p.orderId || ''}* has been delivered successfully.\n` +
+        `Enjoy your meal! 🍽️\n\n` +
+        `Thank you for trusting EataLyft.`
       );
     case 'orderCancelled':
       return (
-        `❌ *Commande Annulée*\n\n` +
-        `Votre commande *#${p.orderId || ''}* a été annulée.\n` +
-        `Raison: ${p.reason || 'Non spécifiée'}\n\n` +
-        `Contactez-nous si vous avez des questions.`
+        `❌ *Order Cancelled*\n\n` +
+        `Your order *#${p.orderId || ''}* has been cancelled.\n` +
+        `Reason: ${p.reason || 'Not specified'}\n\n` +
+        `Contact us if you have any questions.`
       );
 
     /* ── Rides ────────────────────────────────────────────────────────────── */
     case 'rideAccepted':
       return (
-        `🚕 *Pilote Assigné!*\n\n` +
-        `Votre course a été acceptée par *${p.driverName || 'votre pilote'}*.\n` +
-        `🚗 Véhicule: ${p.plate || 'N/A'}\n` +
-        `⏱ ETA: ${p.eta || 'quelques minutes'}\n\n` +
-        `Suivez votre course en temps réel sur EataLyft.`
+        `🚕 *Driver Assigned!*\n\n` +
+        `Your ride has been accepted by *${p.driverName || 'your driver'}*.\n` +
+        `🚗 Vehicle: ${p.plate || 'N/A'}\n` +
+        `⏱ ETA: ${p.eta || 'a few minutes'}\n\n` +
+        `Track your ride in real time on EataLyft.`
       );
     case 'rideCompleted':
       return (
-        `✅ *Course Terminée!*\n\n` +
-        `Votre course (Réf: ${p.tripId || ''}) est terminée.\n` +
-        `💰 Montant: *${p.amount || 0} FCFA*\n\n` +
-        `Merci d'avoir voyagé avec EataLyft! 🙏`
+        `✅ *Ride Completed!*\n\n` +
+        `Your ride (Ref: ${p.tripId || ''}) is complete.\n` +
+        `💰 Amount: *${p.amount || 0} FCFA*\n\n` +
+        `Thanks for riding with EataLyft! 🙏`
       );
     case 'rideCancelled':
       return (
-        `❌ *Course Annulée*\n\n` +
-        `Votre course (Réf: ${p.tripId || ''}) a été annulée.\n` +
-        `Raison: ${p.reason || 'Non spécifiée'}\n\n` +
-        `Réservez une nouvelle course à tout moment.`
+        `❌ *Ride Cancelled*\n\n` +
+        `Your ride (Ref: ${p.tripId || ''}) has been cancelled.\n` +
+        `Reason: ${p.reason || 'Not specified'}\n\n` +
+        `You can book a new ride at any time.`
       );
 
     /* ── Bus ──────────────────────────────────────────────────────────────── */
     case 'busTicketBooked':
       return (
-        `🚌 *Billet Réservé!*\n\n` +
-        `Votre réservation est confirmée.\n` +
-        `📍 Trajet: *${p.route || ''}*\n` +
-        `📅 Départ: ${p.departure || ''}\n` +
-        `💺 Siège(s): ${p.seat || ''}\n` +
-        `🎫 Réf: *${p.ref || ''}*\n\n` +
-        `Présentez ce numéro de référence à l'embarquement.\n` +
-        `Bon voyage avec EataLyft Bus! 🌟`
+        `🚌 *Ticket Booked!*\n\n` +
+        `Your booking is confirmed.\n` +
+        `📍 Route: *${p.route || ''}*\n` +
+        `📅 Departure: ${p.departure || ''}\n` +
+        `💺 Seat(s): ${p.seat || ''}\n` +
+        `🎫 Ref: *${p.ref || ''}*\n\n` +
+        `Present this reference number at boarding.\n` +
+        `Have a great journey with EataLyft Bus! 🌟`
       );
     case 'busTicketCancelled':
       return (
-        `❌ *Billet Annulé*\n\n` +
-        `Votre billet (Réf: ${p.ref || ''}) a été annulé.\n` +
-        `Raison: ${p.reason || 'Non spécifiée'}\n\n` +
-        `Contactez le support pour un remboursement.`
+        `❌ *Ticket Cancelled*\n\n` +
+        `Your ticket (Ref: ${p.ref || ''}) has been cancelled.\n` +
+        `Reason: ${p.reason || 'Not specified'}\n\n` +
+        `Contact support for a refund.`
       );
     case 'busQrCode':
       return (
-        `🎫 *Votre Billet EataLyft Bus*\n\n` +
+        `🎫 *Your EataLyft Bus Ticket*\n\n` +
         `*${p.route || ''}*\n` +
-        `📅 Départ: ${p.departure || ''}\n` +
-        `💺 Siège(s): ${p.seat || ''}\n` +
-        `👤 Passager: ${p.passengerName || ''}\n` +
+        `📅 Departure: ${p.departure || ''}\n` +
+        `💺 Seat(s): ${p.seat || ''}\n` +
+        `👤 Passenger: ${p.passengerName || ''}\n` +
         `🔖 Code: *${p.ref || ''}*\n\n` +
-        `${p.ticketUrl ? `🔗 Voir billet: ${p.ticketUrl}\n\n` : ''}` +
-        `Présentez ce message ou votre code *${p.ref || ''}* à l'agent de bord.\n` +
-        `Bon voyage! 🚌`
+        `${p.ticketUrl ? `🔗 View ticket: ${p.ticketUrl}\n\n` : ''}` +
+        `Show this message or your code *${p.ref || ''}* to the boarding agent.\n` +
+        `Safe travels! 🚌`
       );
 
     /* ── Parcel ───────────────────────────────────────────────────────────── */
     case 'parcelBooked':
       return (
-        `📦 *Livraison Confirmée!*\n\n` +
-        `Votre livraison *#${p.parcelId || ''}* est enregistrée.\n` +
-        `📍 Enlèvement: ${p.pickup || ''}\n` +
-        `📍 Destination: ${p.dropoff || ''}\n` +
-        `💰 Tarif: *${p.fare || 0} FCFA*\n` +
-        `⏱ ETA: ${p.eta || 'sous peu'}\n\n` +
-        `Suivez votre colis sur EataLyft.`
+        `📦 *Delivery Confirmed!*\n\n` +
+        `Your delivery *#${p.parcelId || ''}* has been registered.\n` +
+        `📍 Pickup: ${p.pickup || ''}\n` +
+        `📍 Drop-off: ${p.dropoff || ''}\n` +
+        `💰 Fare: *${p.fare || 0} FCFA*\n` +
+        `⏱ ETA: ${p.eta || 'shortly'}\n\n` +
+        `Track your parcel on EataLyft.`
       );
 
     /* ── OTP ──────────────────────────────────────────────────────────────── */
     case 'otpCode':
       return (
-        `🔐 *Code de Vérification EataLyft*\n\n` +
-        `Votre code OTP: *${p.code || ''}*\n\n` +
-        `⏱ Valide pendant *${p.minutes || '10'} minutes*.\n` +
-        `Ne partagez jamais ce code avec personne.\n\n` +
-        `Si vous n'avez pas demandé ce code, ignorez ce message.`
+        `🔐 *EataLyft Verification Code*\n\n` +
+        `Your OTP code: *${p.code || ''}*\n\n` +
+        `⏱ Valid for *${p.minutes || '10'} minutes*.\n` +
+        `Never share this code with anyone.\n\n` +
+        `If you did not request this code, please ignore this message.`
       );
 
     /* ── Driver job ────────────────────────────────────────────────────────── */
     case 'driverJobAlert':
       return (
-        `📦 *Nouvelle Mission!*\n\n` +
-        `Une nouvelle livraison est disponible près de vous.\n` +
-        `📍 Enlèvement: ${p.pickupAddress || ''}\n` +
+        `📦 *New Job Available!*\n\n` +
+        `A new delivery is available near you.\n` +
+        `📍 Pickup: ${p.pickupAddress || ''}\n` +
         `📏 Distance: ${p.distance || ''}km\n` +
-        `💰 Récompense: *${p.reward || 0} FCFA*\n\n` +
-        `Acceptez vite avant qu'un autre agent la prenne! ⚡`
+        `💰 Reward: *${p.reward || 0} FCFA*\n\n` +
+        `Accept quickly before another agent takes it! ⚡`
       );
 
     /* ── Trip status ───────────────────────────────────────────────────────── */
     case 'tripStatusUpdate':
       return (
-        `🚌 *Mise à jour de votre Voyage*\n\n` +
-        `Statut: *${p.status || ''}*\n` +
-        `${p.detail ? `Détail: ${p.detail}\n` : ''}` +
-        `\nMerci de voyager avec EataLyft Bus.`
+        `🚌 *Trip Update*\n\n` +
+        `Status: *${p.status || ''}*\n` +
+        `${p.detail ? `Detail: ${p.detail}\n` : ''}` +
+        `\nThank you for travelling with EataLyft Bus.`
       );
 
     /* ── Wallet ────────────────────────────────────────────────────────────── */
     case 'walletCredited':
       return (
-        `💰 *EataPay Crédité!*\n\n` +
-        `Votre portefeuille a été crédité de *${p.amount || 0} FCFA*.\n` +
-        `💳 Nouveau solde: *${p.newBalance || 0} FCFA*\n` +
-        `🔖 Réf: ${p.ref || ''}\n\n` +
-        `Merci d'utiliser EataPay!`
+        `💰 *EataPay Credited!*\n\n` +
+        `Your wallet has been credited with *${p.amount || 0} FCFA*.\n` +
+        `💳 New balance: *${p.newBalance || 0} FCFA*\n` +
+        `🔖 Ref: ${p.ref || ''}\n\n` +
+        `Thank you for using EataPay!`
       );
     case 'walletDebited':
       return (
-        `💸 *Débit EataPay*\n\n` +
-        `Un débit de *${p.amount || 0} FCFA* a été effectué.\n` +
-        `💳 Nouveau solde: *${p.newBalance || 0} FCFA*\n` +
-        `🔖 Réf: ${p.ref || ''}\n\n` +
-        `Si vous n'êtes pas à l'origine de cette opération, contactez le support immédiatement.`
+        `💸 *EataPay Debit*\n\n` +
+        `A debit of *${p.amount || 0} FCFA* has been processed.\n` +
+        `💳 New balance: *${p.newBalance || 0} FCFA*\n` +
+        `🔖 Ref: ${p.ref || ''}\n\n` +
+        `If you did not initiate this transaction, contact support immediately.`
       );
     case 'walletTopup':
       return (
-        `✅ *Recharge EataPay Confirmée!*\n\n` +
-        `Votre recharge de *${p.amount || 0} FCFA* a été créditée avec succès.\n` +
-        `💳 Nouveau solde: *${p.newBalance || 0} FCFA*\n` +
-        `🔖 Réf: ${p.ref || ''}\n` +
+        `✅ *EataPay Top-up Confirmed!*\n\n` +
+        `Your top-up of *${p.amount || 0} FCFA* has been credited successfully.\n` +
+        `💳 New balance: *${p.newBalance || 0} FCFA*\n` +
+        `🔖 Ref: ${p.ref || ''}\n` +
         `📱 Via: ${p.provider || 'Mobile Money'}\n\n` +
-        `Vous pouvez maintenant utiliser EataPay pour payer vos commandes.`
+        `You can now use EataPay to pay for your orders.`
       );
 
     /* ── Vendor new order ──────────────────────────────────────────────────── */
     case 'vendorNewOrder':
       return (
-        `🔔 *Nouvelle Commande!*\n\n` +
-        `Vous avez reçu une nouvelle commande *#${p.orderId || ''}*.\n` +
-        `🍽️ ${p.items ? `Articles: ${p.items}` : ''}\n` +
-        `💰 Montant total: *${p.total || 0} FCFA*\n` +
-        `📍 Livraison: ${p.deliveryAddress || ''}\n` +
-        `⏱ Préparez en: ${p.prepTime || '20 min'}\n\n` +
-        `Connectez-vous à EataLyft pour accepter ou refuser la commande.`
+        `🔔 *New Order!*\n\n` +
+        `You have received a new order *#${p.orderId || ''}*.\n` +
+        `🍽️ ${p.items ? `Items: ${p.items}` : ''}\n` +
+        `💰 Total amount: *${p.total || 0} FCFA*\n` +
+        `📍 Delivery: ${p.deliveryAddress || ''}\n` +
+        `⏱ Prepare in: ${p.prepTime || '20 min'}\n\n` +
+        `Log in to EataLyft to accept or reject the order.`
       );
 
     /* ── Promo / Campaign ──────────────────────────────────────────────────── */
     case 'promoCode':
       return (
-        `🎁 *Offre Spéciale EataLyft!*\n\n` +
-        `${p.message || `Utilisez le code promo *${p.code || ''}* pour bénéficier de ${p.discount || ''}% de réduction.`}\n` +
-        `${p.expiry ? `⏳ Expire le: ${p.expiry}\n` : ''}` +
-        `${p.minOrder ? `🛒 Commande min.: ${p.minOrder} FCFA\n` : ''}` +
-        `\nCommandez maintenant sur EataLyft! 🚀`
+        `🎁 *Special Offer from EataLyft!*\n\n` +
+        `${p.message || `Use promo code *${p.code || ''}* to get ${p.discount || ''}% off.`}\n` +
+        `${p.expiry ? `⏳ Expires: ${p.expiry}\n` : ''}` +
+        `${p.minOrder ? `🛒 Min. order: ${p.minOrder} FCFA\n` : ''}` +
+        `\nOrder now on EataLyft! 🚀`
       );
 
     default:
-      return `Notification EataLyft`;
+      return `EataLyft Notification`;
   }
 }
 
@@ -332,7 +332,7 @@ export async function sendAudio(
 export async function sendMetaTemplate(
   phone: string,
   templateName: string,
-  languageCode = 'fr',
+  languageCode = 'en',
   components: unknown[] = [],
 ): Promise<MetaSendResult> {
   try {
@@ -349,7 +349,7 @@ export async function sendMetaTemplate(
 }
 
 /**
- * Build a localised Cameroon French message from a named template and send it.
+ * Build a localised English message from a named template and send it.
  * The phone number is taken from user.phone.
  */
 export async function sendLocalisedNotification(

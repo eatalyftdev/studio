@@ -175,6 +175,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/chat-monitor', label: 'Chat Monitor', icon: MessageSquare, permission: 'chat_monitor' },
           { href: '/admin/management/jarvis', label: 'Jarvis Command Center', icon: Bot, permission: 'settings' },
           { href: '/admin/whatsapp', label: 'WhatsApp Gateway', icon: QrCode, permission: 'settings' },
+          { href: '/admin/whatsapp/broadcast', label: 'WA Broadcast Campaigns', icon: Megaphone, permission: 'settings' },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText, permission: 'transactions' },
         ],
       },

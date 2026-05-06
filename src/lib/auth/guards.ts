@@ -13,6 +13,9 @@
  *  - Check the session is not revoked in Firestore
  *  - Check the user is not suspended in their role collection
  *  - Apply CORS preflight handling
+ *
+ * Next.js 15 note: params are Promises. Guards await context.params before
+ * forwarding to handlers so existing handlers receive plain objects.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -110,7 +113,7 @@ async function extractAndVerify(request: NextRequest): Promise<
   };
 }
 
-// ─── verifyAuth HOF ───────────────────────────────────────────────────────────
+// ─── Handler type ─────────────────────────────────────────────────────────────
 
 type Handler<TParams = any> = (
   request: NextRequest,
@@ -118,16 +121,23 @@ type Handler<TParams = any> = (
   params?: TParams
 ) => Promise<NextResponse>;
 
+// ─── verifyAuth HOF ───────────────────────────────────────────────────────────
+
 /**
  * Wrap a route handler with token verification.
+ * Second argument uses `{ params: Promise<TParams> }` to satisfy Next.js 15's
+ * RouteContext requirement. The guard awaits params before forwarding.
  *
  * @example
  * export const GET = verifyAuth(async (req, auth) => {
  *   return NextResponse.json({ uid: auth.uid });
  * });
  */
-export function verifyAuth<TParams = any>(handler: Handler<TParams>) {
-  return async (request: NextRequest, context: { params: TParams }): Promise<NextResponse> => {
+export function verifyAuth<TParams = Record<string, string | string[]>>(handler: Handler<TParams>) {
+  return async (
+    request: NextRequest,
+    context: { params: Promise<TParams> },
+  ): Promise<NextResponse> => {
     const preflight = handleCors(request);
     if (preflight) return preflight;
 
@@ -138,7 +148,12 @@ export function verifyAuth<TParams = any>(handler: Handler<TParams>) {
     const result = await extractAndVerify(request);
     if ('error' in result) return result.error;
 
-    return handler(request, result.ctx, context?.params);
+    // Await params for Next.js 15 compatibility
+    const params = context?.params instanceof Promise
+      ? await context.params.catch(() => undefined)
+      : context?.params;
+
+    return handler(request, result.ctx, params as TParams | undefined);
   };
 }
 
@@ -153,9 +168,12 @@ export function verifyAuth<TParams = any>(handler: Handler<TParams>) {
  * export const POST = verifyRole(['admin'])(async (req, auth) => { ... });
  * export const GET  = verifyRole(['rider', 'driver'])(async (req, auth) => { ... });
  */
-export function verifyRole<TParams = any>(allowedRoles: UserRole[]) {
+export function verifyRole<TParams = Record<string, string | string[]>>(allowedRoles: UserRole[]) {
   return (handler: Handler<TParams>) =>
-    async (request: NextRequest, context: { params: TParams }): Promise<NextResponse> => {
+    async (
+      request: NextRequest,
+      context: { params: Promise<TParams> },
+    ): Promise<NextResponse> => {
       const preflight = handleCors(request);
       if (preflight) return preflight;
 
@@ -177,6 +195,11 @@ export function verifyRole<TParams = any>(allowedRoles: UserRole[]) {
         );
       }
 
-      return handler(request, ctx, context?.params);
+      // Await params for Next.js 15 compatibility
+      const params = context?.params instanceof Promise
+        ? await context.params.catch(() => undefined)
+        : context?.params;
+
+      return handler(request, ctx, params as TParams | undefined);
     };
 }

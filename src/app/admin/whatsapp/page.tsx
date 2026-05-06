@@ -40,6 +40,7 @@ import {
   Inbox,
   AlertTriangle,
   Zap,
+  Megaphone,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -262,12 +263,20 @@ export default function WhatsAppAdminPage() {
           <h1 className="text-2xl font-bold">WhatsApp — Meta Cloud API</h1>
           <p className="text-muted-foreground text-sm">Notifications · Manual Send · Logs</p>
         </div>
-        <Link href="/admin/whatsapp/crm">
-          <Button variant="outline" className="gap-2 border-green-200 text-green-700 hover:bg-green-50">
-            <Inbox className="w-4 h-4" />
-            Open CRM Inbox
-          </Button>
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/admin/whatsapp/broadcast">
+            <Button variant="outline" className="gap-2 border-green-200 text-green-700 hover:bg-green-50">
+              <Megaphone className="w-4 h-4" />
+              Broadcast
+            </Button>
+          </Link>
+          <Link href="/admin/whatsapp/crm">
+            <Button variant="outline" className="gap-2 border-green-200 text-green-700 hover:bg-green-50">
+              <Inbox className="w-4 h-4" />
+              CRM Inbox
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* ══ SECTION A — Meta API Status ══════════════════════════════════════ */}
