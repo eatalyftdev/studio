@@ -25,6 +25,7 @@ import {
     ChevronDown,
     ChevronRight,
     Calendar,
+    MessageSquare,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -79,6 +80,16 @@ const PREDEFINED_JOBS = [
         icon: Bell,
         color: 'text-purple-500',
         bg: 'bg-purple-500/10',
+    },
+    {
+        id: 'wa-broadcast-scheduler',
+        name: 'WA Broadcast Scheduler',
+        description: 'Fire any WhatsApp broadcast campaigns whose scheduled time has passed. Resolves recipients, sends in controlled batches, and updates campaign records.',
+        module: 'Messaging',
+        schedule: 'Every 1 min',
+        icon: MessageSquare,
+        color: 'text-green-600',
+        bg: 'bg-green-500/10',
     },
 ];
 

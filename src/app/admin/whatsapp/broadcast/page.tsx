@@ -8,7 +8,7 @@
  *   B — New campaign wizard:
  *         1. Audience selector (role group or manual CSV)
  *         2. Message builder (free text or named template with live preview)
- *         3. Send with real-time progress counter
+ *         3. Delivery — Send Now or Schedule for Later + real-time progress
  */
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -22,44 +22,43 @@ import { buildTemplateMessage } from '@/lib/meta-whatsapp';
 import type { WaTemplate } from '@/lib/meta-whatsapp';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import {
   MessageSquare, Send, Users, Loader2, CheckCircle2, XCircle,
-  Plus, ArrowLeft, Eye, Radio, Megaphone, RefreshCw, FileText,
-  Smartphone, Zap, ChevronRight,
+  Plus, ArrowLeft, Eye, Radio, Megaphone, FileText,
+  Smartphone, Zap, ChevronRight, Clock, CalendarCheck,
 } from 'lucide-react';
 
 /* ── Constants ─────────────────────────────────────────────────────────────── */
 
 const AUDIENCE_OPTIONS = [
-  { value: 'riders',          label: 'Riders',           desc: 'All active customer accounts', icon: Users },
-  { value: 'drivers',         label: 'Drivers',          desc: 'All active Lyft pilots',       icon: Smartphone },
-  { value: 'delivery_agents', label: 'Delivery Agents',  desc: 'All active fleet agents',      icon: Send },
+  { value: 'riders',          label: 'Riders',           desc: 'All active customer accounts',   icon: Users },
+  { value: 'drivers',         label: 'Drivers',          desc: 'All active Lyft pilots',         icon: Smartphone },
+  { value: 'delivery_agents', label: 'Delivery Agents',  desc: 'All active fleet agents',        icon: Send },
   { value: 'vendors',         label: 'Vendors',          desc: 'All active restaurant partners', icon: Zap },
-  { value: 'handymen',        label: 'Handymen',         desc: 'All active technicians',       icon: Zap },
-  { value: 'all',             label: 'Everyone',         desc: 'All roles combined',           icon: Radio },
-  { value: 'csv',             label: 'Custom List',      desc: 'Paste specific phone numbers', icon: FileText },
+  { value: 'handymen',        label: 'Handymen',         desc: 'All active technicians',         icon: Zap },
+  { value: 'all',             label: 'Everyone',         desc: 'All roles combined',             icon: Radio },
+  { value: 'csv',             label: 'Custom List',      desc: 'Paste specific phone numbers',   icon: FileText },
 ];
 
 const TEMPLATES: { value: WaTemplate; label: string; fields: string[] }[] = [
-  { value: 'promoCode',       label: 'Promo / Campaign', fields: ['code', 'message', 'discount', 'expiry', 'minOrder'] },
-  { value: 'orderConfirmed',  label: 'Order Confirmed',  fields: ['orderId', 'total', 'eta'] },
-  { value: 'rideAccepted',    label: 'Ride Accepted',    fields: ['driverName', 'plate', 'eta'] },
-  { value: 'busTicketBooked', label: 'Bus Ticket Booked',fields: ['route', 'departure', 'seat', 'ref'] },
-  { value: 'walletCredited',  label: 'Wallet Credited',  fields: ['amount', 'newBalance', 'ref'] },
-  { value: 'walletTopup',     label: 'Wallet Top-up',    fields: ['amount', 'newBalance', 'ref', 'provider'] },
-  { value: 'otpCode',         label: 'OTP Code',         fields: ['code', 'minutes'] },
-  { value: 'tripStatusUpdate',label: 'Trip Update',      fields: ['status', 'detail'] },
-  { value: 'driverJobAlert',  label: 'Driver Job Alert', fields: ['pickupAddress', 'distance', 'reward'] },
+  { value: 'promoCode',        label: 'Promo / Campaign',  fields: ['code', 'message', 'discount', 'expiry', 'minOrder'] },
+  { value: 'orderConfirmed',   label: 'Order Confirmed',   fields: ['orderId', 'total', 'eta'] },
+  { value: 'rideAccepted',     label: 'Ride Accepted',     fields: ['driverName', 'plate', 'eta'] },
+  { value: 'busTicketBooked',  label: 'Bus Ticket Booked', fields: ['route', 'departure', 'seat', 'ref'] },
+  { value: 'walletCredited',   label: 'Wallet Credited',   fields: ['amount', 'newBalance', 'ref'] },
+  { value: 'walletTopup',      label: 'Wallet Top-up',     fields: ['amount', 'newBalance', 'ref', 'provider'] },
+  { value: 'otpCode',          label: 'OTP Code',          fields: ['code', 'minutes'] },
+  { value: 'tripStatusUpdate', label: 'Trip Update',       fields: ['status', 'detail'] },
+  { value: 'driverJobAlert',   label: 'Driver Job Alert',  fields: ['pickupAddress', 'distance', 'reward'] },
 ];
 
 /* ── Types ─────────────────────────────────────────────────────────────────── */
@@ -73,29 +72,37 @@ interface WaCampaign {
   total: number;
   sent: number;
   failed: number;
-  status: 'sending' | 'sent' | 'failed';
+  status: 'sending' | 'sent' | 'failed' | 'scheduled';
   createdAt: any;
   sentAt?: any;
+  scheduledAt?: any;
 }
 
 interface SendProgress {
-  phase: 'resolving' | 'sending' | 'done' | 'error';
+  phase: 'resolving' | 'sending' | 'done' | 'scheduled' | 'error';
   sent: number;
   failed: number;
   total: number;
   campaignId?: string;
+  scheduledAt?: string;
   error?: string;
 }
 
 /* ── Sub-components ─────────────────────────────────────────────────────────── */
 
 function StatusPill({ status }: { status: WaCampaign['status'] }) {
-  const map = {
-    sending: 'bg-blue-100 text-blue-700 border-blue-200',
-    sent:    'bg-emerald-100 text-emerald-700 border-emerald-200',
-    failed:  'bg-red-100 text-red-700 border-red-200',
+  const map: Record<string, string> = {
+    sending:   'bg-blue-100 text-blue-700 border-blue-200',
+    sent:      'bg-emerald-100 text-emerald-700 border-emerald-200',
+    failed:    'bg-red-100 text-red-700 border-red-200',
+    scheduled: 'bg-amber-100 text-amber-700 border-amber-200',
   };
-  const icons = { sending: Loader2, sent: CheckCircle2, failed: XCircle };
+  const icons: Record<string, React.ElementType> = {
+    sending:   Loader2,
+    sent:      CheckCircle2,
+    failed:    XCircle,
+    scheduled: Clock,
+  };
   const Icon = icons[status] ?? CheckCircle2;
   return (
     <Badge className={cn('border text-[10px] font-black uppercase tracking-widest gap-1 h-5', map[status] ?? map.sent)}>
@@ -134,6 +141,10 @@ export default function WhatsAppBroadcastPage() {
   const [progress, setProgress]         = useState<SendProgress | null>(null);
   const [sending, setSending]           = useState(false);
 
+  /* scheduling state */
+  const [scheduleMode, setScheduleMode] = useState<'now' | 'later'>('now');
+  const [scheduledAt, setScheduledAt]   = useState('');
+
   /* live template preview */
   useEffect(() => {
     if (mode === 'template') {
@@ -147,13 +158,17 @@ export default function WhatsAppBroadcastPage() {
     setStep(1); setAudience('riders'); setCsvText('');
     setMode('free'); setCampaignName(''); setFreeMessage('');
     setTemplate('promoCode'); setTplParams({}); setProgress(null);
+    setScheduleMode('now'); setScheduledAt('');
   };
 
-  const handleOpen = () => { resetWizard(); setIsOpen(true); };
+  const handleOpen  = () => { resetWizard(); setIsOpen(true); };
   const handleClose = () => { if (!sending) { setIsOpen(false); resetWizard(); } };
 
   const handleParamChange = (key: string, val: string) =>
     setTplParams(prev => ({ ...prev, [key]: val }));
+
+  /* min datetime value — 5 minutes from now */
+  const minScheduledAt = new Date(Date.now() + 5 * 60 * 1000).toISOString().slice(0, 16);
 
   const handleSend = useCallback(async () => {
     if (!user) return;
@@ -163,6 +178,14 @@ export default function WhatsAppBroadcastPage() {
 
     if (!message) { toast({ title: 'Message cannot be empty', variant: 'destructive' }); return; }
     if (!campaignName.trim()) { toast({ title: 'Please enter a campaign name', variant: 'destructive' }); return; }
+
+    if (scheduleMode === 'later') {
+      if (!scheduledAt) { toast({ title: 'Please pick a date & time to schedule', variant: 'destructive' }); return; }
+      const d = new Date(scheduledAt);
+      if (isNaN(d.getTime()) || d <= new Date()) {
+        toast({ title: 'Scheduled time must be in the future', variant: 'destructive' }); return;
+      }
+    }
 
     setSending(true);
     setProgress({ phase: 'resolving', sent: 0, failed: 0, total: 0 });
@@ -175,24 +198,41 @@ export default function WhatsAppBroadcastPage() {
 
       setProgress(p => p ? { ...p, phase: 'sending' } : p);
 
-      const res = await apiClient('/api/admin/whatsapp/broadcast', {
-        method: 'POST',
+      const body: Record<string, any> = {
+        audience,
+        csvNumbers,
+        template:       mode === 'template' ? template : undefined,
+        templateParams: mode === 'template' ? tplParams : undefined,
+        customMessage:  mode === 'free' ? message : undefined,
+        campaignName:   campaignName.trim(),
+      };
+
+      if (scheduleMode === 'later' && scheduledAt) {
+        body.scheduledAt = new Date(scheduledAt).toISOString();
+      }
+
+      const res  = await apiClient('/api/admin/whatsapp/broadcast', {
+        method:  'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          audience,
-          csvNumbers,
-          template:       mode === 'template' ? template : undefined,
-          templateParams: mode === 'template' ? tplParams : undefined,
-          customMessage:  mode === 'free' ? message : undefined,
-          campaignName:   campaignName.trim(),
-        }),
+        body:    JSON.stringify(body),
       });
 
       const data = await res.json();
 
       if (res.ok && data.success) {
-        setProgress({ phase: 'done', sent: data.sent, failed: data.failed, total: data.total, campaignId: data.campaignId });
-        toast({ title: `Broadcast Complete ✅`, description: `${data.sent} sent · ${data.failed} failed out of ${data.total} recipients` });
+        if (data.scheduled) {
+          setProgress({
+            phase: 'scheduled', sent: 0, failed: 0, total: 0,
+            campaignId: data.campaignId, scheduledAt: data.scheduledAt,
+          });
+          toast({
+            title:       'Campaign Scheduled ✅',
+            description: `Will be sent on ${format(new Date(data.scheduledAt), 'MMM d, yyyy · HH:mm')}`,
+          });
+        } else {
+          setProgress({ phase: 'done', sent: data.sent, failed: data.failed, total: data.total, campaignId: data.campaignId });
+          toast({ title: 'Broadcast Complete ✅', description: `${data.sent} sent · ${data.failed} failed out of ${data.total} recipients` });
+        }
       } else {
         setProgress({ phase: 'error', sent: 0, failed: 0, total: 0, error: data.error || 'Unknown error' });
         toast({ title: 'Broadcast failed', description: data.error || 'Unknown error', variant: 'destructive' });
@@ -203,7 +243,7 @@ export default function WhatsAppBroadcastPage() {
     } finally {
       setSending(false);
     }
-  }, [user, mode, template, tplParams, freeMessage, campaignName, audience, csvText, toast]);
+  }, [user, mode, template, tplParams, freeMessage, campaignName, audience, csvText, scheduleMode, scheduledAt, toast]);
 
   /* ── Auth guard ──────────────────────────────────────────────────────────── */
   if (adminLoading) {
@@ -222,11 +262,15 @@ export default function WhatsAppBroadcastPage() {
   }
 
   /* ── Stats ───────────────────────────────────────────────────────────────── */
-  const allCampaigns = (campaigns || []).filter(c => c.id !== '_init');
-  const totalSent    = allCampaigns.reduce((s, c) => s + (c.sent || 0), 0);
-  const totalFailed  = allCampaigns.reduce((s, c) => s + (c.failed || 0), 0);
+  const allCampaigns  = (campaigns || []).filter(c => c.id !== '_init');
+  const totalSent     = allCampaigns.reduce((s, c) => s + (c.sent    || 0), 0);
+  const totalFailed   = allCampaigns.reduce((s, c) => s + (c.failed  || 0), 0);
+  const totalScheduled = allCampaigns.filter(c => c.status === 'scheduled').length;
 
   const selectedTpl = TEMPLATES.find(t => t.value === template);
+
+  const isSendDisabled = sending ||
+    (scheduleMode === 'later' && (!scheduledAt || new Date(scheduledAt) <= new Date()));
 
   return (
     <div className="space-y-6 p-4 md:p-6 max-w-7xl mx-auto">
@@ -251,11 +295,12 @@ export default function WhatsAppBroadcastPage() {
       </div>
 
       {/* ── Stats ──────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {[
-          { label: 'Campaigns',    value: allCampaigns.length,                                    color: 'text-green-600' },
-          { label: 'Total Sent',   value: totalSent.toLocaleString(),                             color: 'text-emerald-600' },
-          { label: 'Failed',       value: totalFailed.toLocaleString(),                           color: 'text-red-500' },
+          { label: 'Campaigns',    value: allCampaigns.length,                                                                         color: 'text-green-600' },
+          { label: 'Total Sent',   value: totalSent.toLocaleString(),                                                                  color: 'text-emerald-600' },
+          { label: 'Failed',       value: totalFailed.toLocaleString(),                                                                color: 'text-red-500' },
+          { label: 'Scheduled',    value: totalScheduled,                                                                              color: 'text-amber-500' },
           { label: 'Success Rate', value: totalSent + totalFailed > 0 ? `${Math.round(totalSent / (totalSent + totalFailed) * 100)}%` : '—', color: 'text-blue-600' },
         ].map(({ label, value, color }) => (
           <Card key={label} className="rounded-2xl border-border/50">
@@ -291,8 +336,14 @@ export default function WhatsAppBroadcastPage() {
             <div className="space-y-3">
               {allCampaigns.map(c => (
                 <div key={c.id} className="flex items-center gap-4 p-4 rounded-xl border border-border/50 bg-secondary/20 hover:bg-secondary/40 transition-colors">
-                  <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center shrink-0">
-                    <MessageSquare className="w-5 h-5 text-green-600" />
+                  <div className={cn(
+                    'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
+                    c.status === 'scheduled' ? 'bg-amber-500/10' : 'bg-green-500/10'
+                  )}>
+                    {c.status === 'scheduled'
+                      ? <Clock className="w-5 h-5 text-amber-600" />
+                      : <MessageSquare className="w-5 h-5 text-green-600" />
+                    }
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-0.5">
@@ -303,16 +354,26 @@ export default function WhatsAppBroadcastPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground truncate max-w-md">{c.message}</p>
-                    {c.createdAt && (
+                    {c.status === 'scheduled' && c.scheduledAt ? (
+                      <p className="text-[10px] text-amber-600 font-black uppercase tracking-widest mt-0.5">
+                        Scheduled: {format(c.scheduledAt?.toDate?.() || new Date(c.scheduledAt), 'MMM d, yyyy · HH:mm')}
+                      </p>
+                    ) : c.createdAt ? (
                       <p className="text-[10px] text-muted-foreground/60 mt-0.5 font-black uppercase tracking-widest">
                         {format(c.createdAt?.toDate?.() || new Date(), 'MMM d, yyyy · HH:mm')}
                       </p>
-                    )}
+                    ) : null}
                   </div>
                   <div className="text-right shrink-0 space-y-0.5">
-                    <p className="text-sm font-black text-emerald-600">{(c.sent || 0).toLocaleString()} sent</p>
-                    {(c.failed || 0) > 0 && (
-                      <p className="text-xs font-bold text-red-500">{c.failed} failed</p>
+                    {c.status === 'scheduled' ? (
+                      <p className="text-sm font-black text-amber-600">Pending</p>
+                    ) : (
+                      <>
+                        <p className="text-sm font-black text-emerald-600">{(c.sent   || 0).toLocaleString()} sent</p>
+                        {(c.failed || 0) > 0 && (
+                          <p className="text-xs font-bold text-red-500">{c.failed} failed</p>
+                        )}
+                      </>
                     )}
                     <p className="text-[10px] text-muted-foreground/60 font-medium">{(c.total || 0).toLocaleString()} total</p>
                   </div>
@@ -336,14 +397,14 @@ export default function WhatsAppBroadcastPage() {
 
           {/* Step indicator */}
           <div className="flex items-center gap-2 mb-2">
-            {[1, 2, 3].map(s => (
+            {([1, 2, 3] as const).map(s => (
               <React.Fragment key={s}>
                 <div className={cn(
                   'flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-3 h-7 rounded-full transition-all',
                   step === s ? 'bg-green-600 text-white' : step > s ? 'bg-green-100 text-green-700' : 'bg-secondary text-muted-foreground'
                 )}>
                   {step > s ? <CheckCircle2 size={10} /> : null}
-                  {s === 1 ? 'Audience' : s === 2 ? 'Message' : 'Review & Send'}
+                  {s === 1 ? 'Audience' : s === 2 ? 'Message' : 'Delivery'}
                 </div>
                 {s < 3 && <ChevronRight size={12} className="text-muted-foreground shrink-0" />}
               </React.Fragment>
@@ -509,13 +570,13 @@ export default function WhatsAppBroadcastPage() {
                   disabled={mode === 'free' ? !freeMessage.trim() : false}
                   className="gap-2 bg-green-600 hover:bg-green-700 text-white"
                 >
-                  Review & Send <ChevronRight size={14} />
+                  Delivery Options <ChevronRight size={14} />
                 </Button>
               </div>
             </div>
           )}
 
-          {/* ── Step 3: Review & Send ───────────────────────────────────── */}
+          {/* ── Step 3: Delivery ────────────────────────────────────────── */}
           {step === 3 && (
             <div className="space-y-4">
               {/* Summary */}
@@ -523,7 +584,7 @@ export default function WhatsAppBroadcastPage() {
                 {[
                   { label: 'Campaign', value: campaignName },
                   { label: 'Audience', value: AUDIENCE_OPTIONS.find(a => a.value === audience)?.label ?? audience },
-                  { label: 'Mode', value: mode === 'template' ? `Template: ${TEMPLATES.find(t => t.value === template)?.label}` : 'Free text' },
+                  { label: 'Mode',     value: mode === 'template' ? `Template: ${TEMPLATES.find(t => t.value === template)?.label}` : 'Free text' },
                 ].map(({ label, value }) => (
                   <div key={label} className="flex items-center justify-between px-4 py-3">
                     <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{label}</span>
@@ -538,7 +599,60 @@ export default function WhatsAppBroadcastPage() {
                 <pre className="text-xs text-foreground whitespace-pre-wrap font-sans leading-relaxed max-h-40 overflow-y-auto">{preview}</pre>
               </div>
 
-              {/* Progress */}
+              {/* ── Schedule toggle ─────────────────────────────────────── */}
+              {!progress && (
+                <div className="space-y-3">
+                  <div>
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-2 block">
+                      When to Send
+                    </Label>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setScheduleMode('now')}
+                        className={cn(
+                          'flex-1 py-3 rounded-xl text-xs font-black uppercase border transition-all flex items-center justify-center gap-2',
+                          scheduleMode === 'now'
+                            ? 'bg-green-600 text-white border-green-600'
+                            : 'border-border bg-secondary/30 text-muted-foreground hover:border-green-400'
+                        )}
+                      >
+                        <Send size={13} /> Send Now
+                      </button>
+                      <button
+                        onClick={() => setScheduleMode('later')}
+                        className={cn(
+                          'flex-1 py-3 rounded-xl text-xs font-black uppercase border transition-all flex items-center justify-center gap-2',
+                          scheduleMode === 'later'
+                            ? 'bg-amber-500 text-white border-amber-500'
+                            : 'border-border bg-secondary/30 text-muted-foreground hover:border-amber-400'
+                        )}
+                      >
+                        <Clock size={13} /> Schedule Later
+                      </button>
+                    </div>
+                  </div>
+
+                  {scheduleMode === 'later' && (
+                    <div>
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-2 block">
+                        Date &amp; Time
+                      </Label>
+                      <Input
+                        type="datetime-local"
+                        value={scheduledAt}
+                        onChange={e => setScheduledAt(e.target.value)}
+                        min={minScheduledAt}
+                        className="h-12 rounded-xl"
+                      />
+                      <p className="text-[10px] text-muted-foreground mt-1">
+                        The broadcast will be dispatched automatically by the scheduler job.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Progress / result */}
               {progress && (
                 <div className="rounded-xl border border-border/50 p-4 space-y-3">
                   {progress.phase === 'resolving' && (
@@ -570,6 +684,22 @@ export default function WhatsAppBroadcastPage() {
                       )}
                     </div>
                   )}
+                  {progress.phase === 'scheduled' && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-sm text-amber-700 font-bold">
+                        <CalendarCheck className="w-5 h-5" /> Campaign Scheduled!
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Will be sent on{' '}
+                        <span className="font-bold text-foreground">
+                          {progress.scheduledAt
+                            ? format(new Date(progress.scheduledAt), 'EEEE, MMMM d · HH:mm')
+                            : scheduledAt}
+                        </span>
+                        . The WA Broadcast Scheduler job will pick it up automatically.
+                      </p>
+                    </div>
+                  )}
                   {progress.phase === 'error' && (
                     <div className="flex items-start gap-2 text-sm text-red-600">
                       <XCircle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -583,19 +713,31 @@ export default function WhatsAppBroadcastPage() {
                 <Button variant="outline" onClick={() => setStep(2)} disabled={sending} className="rounded-xl">
                   Back
                 </Button>
-                {progress?.phase === 'done' ? (
-                  <Button onClick={handleClose} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
+                {(progress?.phase === 'done' || progress?.phase === 'scheduled') ? (
+                  <Button
+                    onClick={handleClose}
+                    className={cn('gap-2 text-white rounded-xl', progress.phase === 'scheduled' ? 'bg-amber-500 hover:bg-amber-600' : 'bg-emerald-600 hover:bg-emerald-700')}
+                  >
                     <CheckCircle2 size={14} /> Done
                   </Button>
                 ) : (
                   <Button
                     onClick={handleSend}
-                    disabled={sending}
-                    className="gap-2 bg-green-600 hover:bg-green-700 text-white rounded-xl flex-1"
+                    disabled={isSendDisabled}
+                    className={cn(
+                      'gap-2 text-white rounded-xl flex-1',
+                      scheduleMode === 'later'
+                        ? 'bg-amber-500 hover:bg-amber-600'
+                        : 'bg-green-600 hover:bg-green-700'
+                    )}
                   >
-                    {sending
-                      ? <><Loader2 size={14} className="animate-spin" /> Sending…</>
-                      : <><Send size={14} /> Send Broadcast</>}
+                    {sending ? (
+                      <><Loader2 size={14} className="animate-spin" /> {scheduleMode === 'later' ? 'Scheduling…' : 'Sending…'}</>
+                    ) : scheduleMode === 'later' ? (
+                      <><Clock size={14} /> Schedule Campaign</>
+                    ) : (
+                      <><Send size={14} /> Send Broadcast</>
+                    )}
                   </Button>
                 )}
               </div>

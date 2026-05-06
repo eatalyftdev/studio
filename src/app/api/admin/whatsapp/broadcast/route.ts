@@ -1,34 +1,35 @@
 /**
  * @fileOverview POST /api/admin/whatsapp/broadcast
  *
- * Sends a WhatsApp broadcast to a resolved set of phone numbers.
- * Recipients can come from:
- *   - A Firestore collection (riders, drivers, delivery_agents, vendors, handymen, all)
- *   - A manual CSV list of numbers passed in the request body
+ * Sends (or schedules) a WhatsApp broadcast to a resolved set of phone numbers.
  *
  * Body:
  *   {
- *     audience: 'riders' | 'drivers' | 'delivery_agents' | 'vendors' | 'handymen' | 'all' | 'csv',
- *     csvNumbers?: string[],        // used when audience === 'csv'
- *     template?: WaTemplate,        // named template key
- *     templateParams?: Record<string,string>,
- *     customMessage?: string,       // free text (used if template not set)
- *     campaignName: string,
+ *     audience:        'riders' | 'drivers' | 'delivery_agents' | 'vendors' | 'handymen' | 'all' | 'csv'
+ *     csvNumbers?:     string[]                       // when audience === 'csv'
+ *     template?:       WaTemplate                     // named template key
+ *     templateParams?: Record<string,string>
+ *     customMessage?:  string                         // free text
+ *     campaignName:    string
+ *     scheduledAt?:    string                         // ISO datetime — defer send to this time
  *   }
  *
- * Response:
- *   { success, sent, failed, total, campaignId }
+ * Response (immediate):  { success, sent, failed, total, campaignId }
+ * Response (scheduled):  { success, scheduled: true, campaignId, scheduledAt }
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminFirestore } from '@/lib/firebase-admin';
+import { Timestamp }                  from 'firebase-admin/firestore';
+import { getAdminFirestore }          from '@/lib/firebase-admin';
 import { sendText, buildTemplateMessage } from '@/lib/meta-whatsapp';
-import type { WaTemplate } from '@/lib/meta-whatsapp';
-import { corsHeaders, handleCors } from '@/lib/api-auth';
+import type { WaTemplate }            from '@/lib/meta-whatsapp';
+import { corsHeaders, handleCors }    from '@/lib/api-auth';
 
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+export const runtime    = 'nodejs';
+export const dynamic    = 'force-dynamic';
 export const maxDuration = 300; // allow up to 5 min for large sends
+
+/* ── Phone resolution ────────────────────────────────────────────────────── */
 
 const COLLECTION_MAP: Record<string, string> = {
   riders:          'riders',
@@ -37,24 +38,24 @@ const COLLECTION_MAP: Record<string, string> = {
   vendors:         'vendors',
   handymen:        'handymen',
 };
-
 const ALL_COLLECTIONS = Object.values(COLLECTION_MAP);
 
-async function resolvePhones(
+export async function resolvePhones(
   audience: string,
   csvNumbers: string[],
-  firestore: FirebaseFirestore.Firestore,
+  db: FirebaseFirestore.Firestore,
 ): Promise<string[]> {
   if (audience === 'csv') {
     return csvNumbers.filter(n => /^237[2-9]\d{8}$/.test(n.trim())).map(n => n.trim());
   }
+  const collections = audience === 'all'
+    ? ALL_COLLECTIONS
+    : [COLLECTION_MAP[audience]].filter(Boolean);
 
-  const collections = audience === 'all' ? ALL_COLLECTIONS : [COLLECTION_MAP[audience]].filter(Boolean);
   const phones: Set<string> = new Set();
-
   for (const col of collections) {
     try {
-      const snap = await firestore.collection(col)
+      const snap = await db.collection(col)
         .where('status', '==', 'active')
         .select('phone')
         .limit(10_000)
@@ -63,19 +64,50 @@ async function resolvePhones(
         const phone = doc.data()?.phone as string | undefined;
         if (phone && /^237[2-9]\d{8}$/.test(phone)) phones.add(phone);
       });
-    } catch {
-      // skip unavailable collections
+    } catch { /* skip unavailable collections */ }
+  }
+  return Array.from(phones);
+}
+
+/* ── Core send loop (reused by scheduler job) ────────────────────────────── */
+
+export async function dispatchBroadcast(
+  campaignRef: FirebaseFirestore.DocumentReference,
+  phones: string[],
+  message: string,
+): Promise<{ sent: number; failed: number }> {
+  let sent = 0, failed = 0;
+  const BATCH    = 10;
+  const DELAY_MS = 200; // ~50 msg/s — respects Meta rate limits
+
+  for (let i = 0; i < phones.length; i += BATCH) {
+    const chunk = phones.slice(i, i + BATCH);
+    await Promise.all(chunk.map(async phone => {
+      const result = await sendText(phone, message);
+      if (result.success) sent++;
+      else failed++;
+    }));
+    if (i + BATCH < phones.length) {
+      await new Promise(r => setTimeout(r, DELAY_MS));
     }
   }
 
-  return Array.from(phones);
+  await campaignRef.update({
+    sent, failed,
+    status:    'sent',
+    sentAt:    Timestamp.now(),
+    updatedAt: Timestamp.now(),
+  });
+
+  return { sent, failed };
 }
+
+/* ── Route handler ───────────────────────────────────────────────────────── */
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const preflight = handleCors(request);
   if (preflight) return preflight;
 
-  // Admin Firebase token check
   const authHeader = request.headers.get('Authorization') ?? '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
   if (!token) {
@@ -83,12 +115,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   let body: {
-    audience: string;
-    csvNumbers?: string[];
-    template?: WaTemplate;
+    audience:        string;
+    csvNumbers?:     string[];
+    template?:       WaTemplate;
     templateParams?: Record<string, string>;
-    customMessage?: string;
-    campaignName?: string;
+    customMessage?:  string;
+    campaignName?:   string;
+    scheduledAt?:    string;
   };
 
   try {
@@ -97,7 +130,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const { audience, csvNumbers = [], template, templateParams = {}, customMessage, campaignName = 'WA Broadcast' } = body;
+  const {
+    audience,
+    csvNumbers     = [],
+    template,
+    templateParams = {},
+    customMessage,
+    campaignName   = 'WA Broadcast',
+    scheduledAt,
+  } = body;
 
   if (!audience) {
     return NextResponse.json({ error: 'audience is required' }, { status: 400 });
@@ -113,7 +154,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Firestore unavailable' }, { status: 503 });
   }
 
-  // Verify admin token via Firebase Admin
   try {
     const { getAdminAuth } = await import('@/lib/firebase-admin');
     await getAdminAuth().verifyIdToken(token);
@@ -121,65 +161,76 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'UNAUTHORIZED — invalid Firebase token' }, { status: 401 });
   }
 
-  const phones = await resolvePhones(audience, csvNumbers, firestore);
-  if (phones.length === 0) {
-    return NextResponse.json({ error: 'No valid phone numbers found for this audience' }, { status: 422 });
-  }
-
   const message = template
     ? buildTemplateMessage(template, templateParams)
     : (customMessage || '');
 
-  // Save campaign record before sending
-  const campaignRef = firestore.collection('wa_campaigns').doc();
-  await campaignRef.set({
-    campaignId:   campaignRef.id,
-    campaignName,
-    audience,
-    template:     template || null,
-    message:      message.slice(0, 1000),
-    total:        phones.length,
-    sent:         0,
-    failed:       0,
-    status:       'sending',
-    createdAt:    new Date(),
-    updatedAt:    new Date(),
-  });
+  const origin = request.headers.get('origin');
 
-  // Send in controlled batches of 10 (respect Meta rate limits)
-  let sent = 0;
-  let failed = 0;
-
-  const BATCH = 10;
-  const DELAY_MS = 200; // 200 ms between batches ≈ 50 msg/s
-
-  for (let i = 0; i < phones.length; i += BATCH) {
-    const chunk = phones.slice(i, i + BATCH);
-    await Promise.all(
-      chunk.map(async phone => {
-        const result = await sendText(phone, message);
-        if (result.success) sent++;
-        else failed++;
-      })
-    );
-    if (i + BATCH < phones.length) {
-      await new Promise(r => setTimeout(r, DELAY_MS));
+  /* ── SCHEDULED SEND ────────────────────────────────────────────────────── */
+  if (scheduledAt) {
+    const schedDate = new Date(scheduledAt);
+    if (isNaN(schedDate.getTime()) || schedDate <= new Date()) {
+      return NextResponse.json({ error: 'scheduledAt must be a valid future datetime' }, { status: 400 });
     }
+
+    const campaignRef = firestore.collection('wa_campaigns').doc();
+    await campaignRef.set({
+      campaignId:     campaignRef.id,
+      campaignName,
+      audience,
+      csvNumbers,
+      template:       template || null,
+      templateParams: templateParams || {},
+      customMessage:  customMessage || null,
+      message:        message.slice(0, 1000),
+      total:          0,
+      sent:           0,
+      failed:         0,
+      status:         'scheduled',
+      scheduledAt:    Timestamp.fromDate(schedDate),
+      createdAt:      Timestamp.now(),
+      updatedAt:      Timestamp.now(),
+    });
+
+    return NextResponse.json(
+      { success: true, scheduled: true, campaignId: campaignRef.id, scheduledAt },
+      { headers: corsHeaders(origin) },
+    );
   }
 
-  // Update campaign record
-  await campaignRef.update({
-    sent,
-    failed,
-    status:    'sent',
-    updatedAt: new Date(),
-    sentAt:    new Date(),
+  /* ── IMMEDIATE SEND ────────────────────────────────────────────────────── */
+  const phones = await resolvePhones(audience, csvNumbers, firestore);
+  if (phones.length === 0) {
+    return NextResponse.json(
+      { error: 'No valid phone numbers found for this audience' },
+      { status: 422 },
+    );
+  }
+
+  const campaignRef = firestore.collection('wa_campaigns').doc();
+  await campaignRef.set({
+    campaignId:     campaignRef.id,
+    campaignName,
+    audience,
+    csvNumbers,
+    template:       template || null,
+    templateParams: templateParams || {},
+    customMessage:  customMessage || null,
+    message:        message.slice(0, 1000),
+    total:          phones.length,
+    sent:           0,
+    failed:         0,
+    status:         'sending',
+    createdAt:      Timestamp.now(),
+    updatedAt:      Timestamp.now(),
   });
 
-  const origin = request.headers.get('origin');
+  const { sent, failed } = await dispatchBroadcast(campaignRef, phones, message);
+
   return NextResponse.json(
     { success: true, sent, failed, total: phones.length, campaignId: campaignRef.id },
-    { headers: corsHeaders(origin) }
+    { headers: corsHeaders(origin) },
   );
 }
 
