@@ -69,18 +69,17 @@ function AddDispatcherDialog({ onClose }: { onClose: () => void }) {
   const onSubmit = async (values: FormValues) => {
     setSubmitting(true);
     try {
-      // Create Firebase Auth user via admin, then EL profile
-      const { adminCreateUserAction } = await import('@/app/admin/admin-actions');
-      const res = await adminCreateUserAction({
+      const { createDispatchAction } = await import('@/app/admin/admin-actions');
+      const res = await createDispatchAction({
         email: values.email,
         password: values.password,
-        displayName: values.full_name,
-        role: 'dispatch',
+        name: values.full_name,
       });
-      if (!res?.success || !res?.uid) throw new Error(res?.error || 'Auth creation failed');
+      if (!res?.success || !res?.data?.uid) throw new Error((res as any)?.error || 'Auth creation failed');
+      const uid = res.data.uid;
 
       const elRes = await createELDispatcherAction({
-        auth_uid:       res.uid,
+        auth_uid:       uid,
         full_name:      values.full_name,
         phone:          values.phone,
         email:          values.email,
