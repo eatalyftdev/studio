@@ -36,7 +36,6 @@ function AdminLoginInner() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const emailRef = useRef('');
   const [emailForLock, setEmailForLock] = useState('');
 
   const { isChecking } = useRedirectIfAuth();
@@ -66,7 +65,6 @@ function AdminLoginInner() {
 
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
-    emailRef.current = email;
     setEmailForLock(email);
 
     const { isLockedOut, formatRemainingTime } = await import('@/lib/auth-rate-limiter');
