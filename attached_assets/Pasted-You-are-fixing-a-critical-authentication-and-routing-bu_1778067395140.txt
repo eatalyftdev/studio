@@ -1,0 +1,322 @@
+You are fixing a critical authentication and routing bug in the EataLyft 
+platform at https://eatalyft.cm
+
+=============================================================
+THE PROBLEM
+=============================================================
+
+1. Login redirects to:
+   https://eatalyft.cm/login?next=%2Fdashboard
+   instead of the actual dashboard URL.
+
+2. The ?next= query parameter is appearing in URLs and breaking 
+   login — the system must NEVER append ?next= or any query 
+   params to the login URL.
+
+3. After logout, navigating back shows the login page with 
+   ?next=%2Fdashboard in the URL instead of clean /login.
+
+4. Auth guards and middleware are broken — all role panels are 
+   not routing to their correct dashboard URLs.
+
+5. Login form submissions are not working correctly.
+
+=============================================================
+THE FIX — EXACT RULES TO IMPLEMENT
+=============================================================
+
+RULE 1 — ELIMINATE ?next= COMPLETELY
+--------------------------------------
+Search the entire codebase for every instance of:
+  - "next"
+  - "?next="
+  - "redirect"
+  - "redirectTo" in URL params
+  - history.push with ?next
+  - router.push with query params
+  - navigate('/login?next=...')
+  - any URLSearchParams containing 'next'
+  - any window.location containing 'next'
+
+DELETE all of it. Replace with the role-based redirect map below.
+NEVER pass destination as a URL query parameter.
+
+RULE 2 — ROLE DASHBOARD MAP (use this everywhere)
+---------------------------------------------------
+Define this map in ONE place and import it everywhere needed:
+
+const ROLE_DASHBOARDS = {
+  admin:    '/admin/dashboard',
+  agent:    '/agent/dashboard',
+  driver:   '/driver/dashboard',
+  customer: '/dashboard',
+}
+
+The default fallback if role is unknown: '/dashboard'
+
+RULE 3 — LOGIN FLOW (exact implementation)
+-------------------------------------------
+When the user submits the login form:
+
+  1. POST to /api/auth/login with { email, password }
+  2. Receive response: { success, token, user: { role }, redirectTo }
+  3. Store token in localStorage under key 'el_token'
+  4. Store user object in auth context state
+  5. Navigate using:
+       navigate(ROLE_DASHBOARDS[user.role] || '/dashboard', { replace: true })
+  6. NEVER use navigate('/login?next=...')
+  7. NEVER read window.location.search for a next param
+  8. NEVER use router.push with any query string
+
+Result:
+  admin logs in   → browser goes to https://eatalyft.cm/admin/dashboard
+  agent logs in   → browser goes to https://eatalyft.cm/agent/dashboard
+  driver logs in  → browser goes to https://eatalyft.cm/driver/dashboard
+  customer logs in→ browser goes to https://eatalyft.cm/dashboard
+
+RULE 4 — LOGOUT FLOW (exact implementation)
+--------------------------------------------
+  1. POST to /api/auth/logout
+  2. Delete 'el_token' from localStorage
+  3. Clear user from auth context (set to null)
+  4. Call: window.location.replace('https://eatalyft.cm/login')
+     — use replace() not assign() or href so no back-button loop
+  5. NEVER redirect to /login?next=... on logout
+  6. NEVER use navigate('/login') for logout — use window.location.replace
+
+RULE 5 — AUTH CONTEXT (no redirect during loading)
+----------------------------------------------------
+The AuthContext must work exactly like this:
+
+  const [user, setUser]       = useState(null)
+  const [token, setToken]     = useState(localStorage.getItem('el_token'))
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const restore = async () => {
+      const storedToken = localStorage.getItem('el_token')
+      if (!storedToken) {
+        setLoading(false)
+        return
+      }
+      try {
+        const res = await fetch('/api/auth/me', {
+          headers: { Authorization: 'Bearer ' + storedToken },
+          credentials: 'include'
+        })
+        if (res.status === 401) {
+          localStorage.removeItem('el_token')
+          setUser(null)
+        } else {
+          const data = await res.json()
+          if (data.success) setUser(data.user)
+          else localStorage.removeItem('el_token')
+        }
+      } catch {
+        localStorage.removeItem('el_token')
+      } finally {
+        setLoading(false)
+      }
+    }
+    restore()
+  }, [])
+
+  CRITICAL: While loading === true, ALL route guards must render 
+  a loading spinner. They must NOT redirect or render anything else.
+  This prevents the flash-redirect that causes ?next= to appear.
+
+RULE 6 — RedirectIfAuth GUARD (wraps /login and /register)
+------------------------------------------------------------
+If user is authenticated → redirect to their dashboard.
+If loading → show spinner, do nothing else.
+If not authenticated → show the login page.
+
+  const RedirectIfAuth = () => {
+    const { user, loading } = useAuth()
+    if (loading) return <FullPageSpinner />
+    if (user) {
+      const dest = ROLE_DASHBOARDS[user.role] || '/dashboard'
+      return <Navigate to={dest} replace />
+    }
+    return <Outlet />
+  }
+
+RULE 7 — RequireAuth GUARD (wraps protected routes)
+-----------------------------------------------------
+If loading → show spinner, do nothing else.
+If not authenticated → go to /login with NO query params.
+If authenticated but wrong role → go to their own dashboard.
+If authenticated and correct role → render the page.
+
+  const RequireAuth = ({ allowedRoles }) => {
+    const { user, loading } = useAuth()
+    const location = useLocation()
+
+    if (loading) return <FullPageSpinner />
+
+    if (!user) {
+      // CRITICAL: go to /login ONLY — never /login?next=anything
+      return <Navigate to="/login" replace />
+    }
+
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+      const dest = ROLE_DASHBOARDS[user.role] || '/dashboard'
+      return <Navigate to={dest} replace />
+    }
+
+    return <Outlet />
+  }
+
+  NOTE: The location object from useLocation() must NOT be passed 
+  as state or query params. Discard it. Do not save it. 
+  Do not use location.pathname to build a redirect URL.
+
+RULE 8 — ROUTER STRUCTURE
+---------------------------
+Use this exact React Router v6 structure:
+
+  <Routes>
+
+    {/* Public: if already logged in, skip to dashboard */}
+    <Route element={<RedirectIfAuth />}>
+      <Route path="/login"    element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+    </Route>
+
+    {/* Admin only */}
+    <Route element={<RequireAuth allowedRoles={['admin']} />}>
+      <Route path="/admin/dashboard" element={<AdminDashboard />} />
+      <Route path="/admin/users"     element={<UsersPage />} />
+      <Route path="/admin/whatsapp"  element={<WhatsAppDashboard />} />
+      <Route path="/admin/rides"     element={<RidesPage />} />
+      <Route path="/admin/delivery"  element={<DeliveryPage />} />
+      <Route path="/admin/settings"  element={<SettingsPage />} />
+    </Route>
+
+    {/* Agent */}
+    <Route element={<RequireAuth allowedRoles={['admin','agent']} />}>
+      <Route path="/agent/dashboard" element={<AgentDashboard />} />
+      <Route path="/agent/whatsapp"  element={<WhatsAppDashboard />} />
+    </Route>
+
+    {/* Driver */}
+    <Route element={<RequireAuth allowedRoles={['admin','driver']} />}>
+      <Route path="/driver/dashboard" element={<DriverDashboard />} />
+    </Route>
+
+    {/* Customer */}
+    <Route element={<RequireAuth allowedRoles={['admin','agent','driver','customer']} />}>
+      <Route path="/dashboard" element={<CustomerDashboard />} />
+    </Route>
+
+    {/* Fallback */}
+    <Route path="/" element={<Navigate to="/login" replace />} />
+    <Route path="*" element={<Navigate to="/login" replace />} />
+
+  </Routes>
+
+RULE 9 — BACKEND AUTH ROUTES
+------------------------------
+POST /api/auth/login must return:
+  {
+    success: true,
+    token: "<jwt>",
+    user: { id, name, email, role },
+    redirectTo: ROLE_DASHBOARDS[user.role]
+  }
+  HTTP 200, Content-Type: application/json
+  NEVER redirect, NEVER return HTML, NEVER append query params
+
+POST /api/auth/logout must return:
+  {
+    success: true,
+    redirectTo: "/login"
+  }
+  HTTP 200, clear the httpOnly cookie named 'token'
+  NEVER redirect server-side
+
+GET /api/auth/me must return:
+  {
+    success: true,
+    user: { id, name, email, role }
+  }
+  HTTP 200 if token valid
+  HTTP 401 JSON { success: false, code: 'TOKEN_EXPIRED' } if expired
+  HTTP 401 JSON { success: false, code: 'INVALID_TOKEN' } if invalid
+  NEVER redirect
+
+RULE 10 — BACKEND MIDDLEWARE
+------------------------------
+auth.middleware.js authenticate():
+  - Extract token from: Authorization: Bearer <token> header first,
+    then from httpOnly cookie named 'token' as fallback
+  - On success: set req.user = jwt decoded payload, call next()
+  - On any failure: return JSON 401, NEVER redirect, NEVER call next()
+
+RULE 11 — CLEAN URLS IN PRODUCTION
+-------------------------------------
+If using nginx or any reverse proxy, ensure:
+  - All routes return the React index.html for non-API paths
+  - No server-side redirect appends ?next= to any URL
+  - The nginx config must NOT have any auth_request or 
+    redirect rules that add query params
+
+If using Vercel/Netlify, ensure vercel.json or _redirects:
+  /* → /index.html  (for React Router to handle)
+
+=============================================================
+WHAT TO DO NOW — STEP BY STEP
+=============================================================
+
+Step 1: Search entire codebase for 'next' — delete every instance 
+        that relates to redirect/navigation query params
+
+Step 2: Create or update src/constants/routes.js:
+  export const ROLE_DASHBOARDS = {
+    admin:    '/admin/dashboard',
+    agent:    '/agent/dashboard',
+    driver:   '/driver/dashboard',
+    customer: '/dashboard',
+  }
+
+Step 3: Update AuthContext with the exact loading-first pattern above
+
+Step 4: Update RedirectIfAuth with the exact code above
+
+Step 5: Update RequireAuth with the exact code above — remove any 
+        location state passing
+
+Step 6: Update App.jsx router structure exactly as shown in Rule 8
+
+Step 7: Update LoginPage — on successful login call:
+        navigate(ROLE_DASHBOARDS[data.user.role] || '/dashboard', 
+                 { replace: true })
+
+Step 8: Update logout — always use:
+        window.location.replace('https://eatalyft.cm/login')
+
+Step 9: Update backend auth routes to match Rule 9 exactly
+
+Step 10: Test every role:
+  - Login as admin   → lands on /admin/dashboard  (no ?next=)
+  - Login as agent   → lands on /agent/dashboard  (no ?next=)
+  - Login as driver  → lands on /driver/dashboard (no ?next=)
+  - Login as customer→ lands on /dashboard        (no ?next=)
+  - Logout from any  → lands on /login            (no ?next=)
+  - Hit back button  → stays on /login, does not re-login
+  - Paste protected URL while logged out → goes to /login (no ?next=)
+  - Paste admin URL while logged in as customer → goes to /dashboard
+
+=============================================================
+DO NOT:
+  - Use location.state.from for any redirect
+  - Pass any query params to /login
+  - Use history.push or router.push with ?next=
+  - Read URLSearchParams anywhere in auth flow
+  - Use navigate('/login', { state: { from: location } })
+  - Let any middleware append query params to redirects
+=============================================================
+
+Implement all changes now across all files.
+Show every modified file in full.
+Do not use placeholder comments.
