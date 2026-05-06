@@ -176,12 +176,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     sentAt:    new Date(),
   });
 
+  const origin = request.headers.get('origin');
   return NextResponse.json(
     { success: true, sent, failed, total: phones.length, campaignId: campaignRef.id },
-    { headers: corsHeaders() }
+    { headers: corsHeaders(origin) }
   );
 }
 
 export function OPTIONS(request: NextRequest) {
-  return new NextResponse(null, { status: 204, headers: corsHeaders() });
+  const origin = request.headers.get('origin');
+  return new NextResponse(null, { status: 204, headers: corsHeaders(origin) });
 }
