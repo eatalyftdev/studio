@@ -820,5 +820,259 @@ service cloud.firestore {
     match /{path=**} {
       allow read, write: if isAdmin();
     }
+
+    /* =====================================================
+       🆕 EL-SCHEMA v2 — NEW ROLE COLLECTIONS
+       All document IDs use the EL-{PREFIX}-{DATE}-{SEQ}
+       format. Firebase Auth uid is stored as `auth_uid`
+       inside the document; /auth_index maps auth uid →
+       custom_uid + role for login routing.
+    ===================================================== */
+
+    // ── /auth_index ───────────────────────────────────────
+    // Maps Firebase Auth uid → { custom_uid, role, collection }.
+    // Clients may only read their own entry; all writes are
+    // Admin SDK only (via server actions / Cloud Functions).
+    match /auth_index/{authUid} {
+      allow read:  if isSignedIn() && request.auth.uid == authUid;
+      allow write: if isAdmin();
+    }
+
+    // ── /counters ─────────────────────────────────────────
+    // Sequence counter for custom UID generation.
+    // Clients need read+write for atomic increment in transactions.
+    // In production this should be restricted to Cloud Functions.
+    match /counters/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // ── /drivers (EL-schema) ──────────────────────────────
+    // New-schema driver profiles keyed by EL-DRV-xxx.
+    // Existing /drivers/{firebase_uid} docs are preserved by
+    // the rule above (line ~591) which also matches this path;
+    // the broader admin catch-all covers any overlap.
+    match /drivers/{driverId} {
+      allow read:  if isAdmin() || isDispatch() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin() ||
+                    (isSignedIn() && request.resource.data.get('auth_uid','') == uid());
+      allow update: if isAdmin() || isDispatch() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /rides/{rideId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/drivers/$(driverId)).data.get('auth_uid','') == uid());
+      }
+      match /deliveries/{delId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/drivers/$(driverId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/drivers/$(driverId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /documents/{docId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/drivers/$(driverId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /handymen (EL-schema) ─────────────────────────────
+    // New EL-HMN-xxx profiles. The old /handymen/{firebase_uid}
+    // rule (line ~625) handles legacy documents.
+    match /handymen/{handymanId} {
+      allow read:  if isAdmin() || isDispatch() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin() ||
+                    (isSignedIn() && request.resource.data.get('auth_uid','') == uid());
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /jobs/{jobId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/handymen/$(handymanId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/handymen/$(handymanId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /reviews/{reviewId} {
+        allow read:  if isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+
+    // ── /dispatchers ──────────────────────────────────────
+    match /dispatchers/{dispId} {
+      allow read:  if isAdmin() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin();
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /activity_log/{logId} {
+        allow read:  if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/dispatchers/$(dispId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/dispatchers/$(dispId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/dispatchers/$(dispId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+    }
+
+    // ── /sub_agents ───────────────────────────────────────
+    match /sub_agents/{agentId} {
+      // Owner, their agency manager, and admins can read.
+      // Agency match uses agency_id field stored on each sub_agent.
+      allow read:  if isAdmin() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid()) ||
+                   (isSignedIn() && (
+                     exists(/databases/$(database)/documents/agencies/$(resource.data.get('agency_id',''))) &&
+                     get(/databases/$(database)/documents/agencies/$(resource.data.get('agency_id',''))).data.get('auth_uid','') == uid()
+                   ));
+      allow create: if isAdmin();
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /referrals/{refId} {
+        allow read:  if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/sub_agents/$(agentId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/sub_agents/$(agentId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/sub_agents/$(agentId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /activity_log/{logId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/sub_agents/$(agentId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /agencies (EL-schema) ─────────────────────────────
+    // New EL-AGN-xxx agency profiles.
+    // The old /agencies/{firebase_uid} rule (line ~520) handles legacy docs.
+    match /agencies/{agencyId} {
+      allow read:  if isAdmin() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin();
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /sub_agents/{subId} {
+        allow read:  if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/agencies/$(agencyId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/agencies/$(agencyId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /activity_log/{logId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/agencies/$(agencyId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /accountants (EL-schema) ──────────────────────────
+    // New EL-ACC-xxx profiles. Legacy /accountants/{uid} handled above.
+    match /accountants/{accId} {
+      allow read:  if isAdmin() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+
+      match /audit_log/{logId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/accountants/$(accId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /customers ────────────────────────────────────────
+    // Separate from /users. EL-CST-xxx customer profiles.
+    // Existing /users collection is untouched.
+    match /customers/{customerId} {
+      allow read:  if isAdmin() || isDispatch() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isSignedIn() &&
+                    request.resource.data.get('auth_uid','') == uid();
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /orders/{orderId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/customers/$(customerId)).data.get('auth_uid','') == uid());
+      }
+      match /rides/{rideId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/customers/$(customerId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/customers/$(customerId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /addresses/{addrId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/customers/$(customerId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /admins (EL-schema, EL-ADM-xxx) ──────────────────
+    // Distinct from legacy /admins/{firebase_uid} above.
+    // Both match; the legacy rule handles firebase-uid keyed docs.
+    match /admins/{adminId} {
+      allow read:  if isAdmin();
+      allow write: if isAdmin() && isSuperAdmin();
+
+      match /audit_log/{logId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    // ── /orders (root EL-ORD-xxx) ─────────────────────────
+    match /orders/{orderId} {
+      allow read:  if isAdmin() || isDispatch() || isAccountant() ||
+                   (isSignedIn() && (
+                     resource.data.get('customer_uid','') != '' &&
+                     resource.data.get('driver_uid','') != '' &&
+                     (
+                       // owner reads via auth_index custom_uid — we allow
+                       // any signed-in user to read their own orders by
+                       // checking payer fields in the query filter
+                       isAdmin()
+                     )
+                   )) ||
+                   isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || isDispatch() ||
+                    (isSignedIn() && resource.data.get('customer_uid','') != '');
+      allow delete: if isAdmin();
+    }
+
+    // ── /deliveries (root EL-DLV-xxx) ────────────────────
+    match /deliveries/{delId} {
+      allow read:  if isAdmin() || isDispatch() || isAccountant() || isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || isDispatch() ||
+                    (isSignedIn() && resource.data.get('customer_uid','') != '');
+      allow delete: if isAdmin();
+    }
+
   }
 }

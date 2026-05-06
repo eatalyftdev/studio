@@ -76,6 +76,8 @@ import {
     HeartPulse,
     Siren,
     Bot,
+    Hash,
+    UserCheck,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -184,6 +186,15 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/admins', label: 'Admins Management', icon: Shield },
           { href: '/admin/management/roles', label: 'Role Management', icon: Lock },
+        ],
+      },
+      {
+        label: 'EL-Schema v2',
+        items: [
+          { href: '/admin/management/customers',    label: 'Customers Registry',    icon: UserCheck,   permission: 'users' },
+          { href: '/admin/management/dispatchers',  label: 'Dispatchers',           icon: Radio,       permission: 'dispatch' },
+          { href: '/admin/management/el-registry',  label: 'EL-Registry & Counters',icon: Hash,        permission: 'settings' },
+          { href: '/admin/management/orders',       label: 'EL Orders',             icon: ShoppingCart, permission: 'food_orders' },
         ],
       },
       {
