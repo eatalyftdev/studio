@@ -31,6 +31,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { logJarvisEvent } from '@/lib/jarvis-logger';
 import { verifyMetaSubscription, verifyMetaSignature } from '@/lib/meta-webhook';
 import { logger } from '@/lib/server-logger';
+import { saveIncomingMessage, type MessageType } from '@/lib/whatsapp-crm';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -85,16 +86,38 @@ async function processWebhook(payload: any): Promise<void> {
   const messages = collectMessages(payload);
   if (messages.length === 0) return;
 
+  /* ── Always persist to Firestore CRM ──────────────────────────────────── */
+  await Promise.all(messages.map(m => {
+    const type: MessageType =
+      m.type === 'text'        ? 'text'
+      : m.type === 'audio'     ? 'audio'
+      : m.type === 'image'     ? 'image'
+      : m.type === 'interactive' ? 'interactive'
+      : 'unknown';
+
+    return saveIncomingMessage({
+      wa_id:        m.from,
+      wam_id:       m.message_id,
+      type,
+      text:         m.text ?? null,
+      media_id:     m.audio?.media_id ?? null,
+      timestamp:    m.timestamp ?? null,
+      contact_name: m.contact_name ?? null,
+    }).catch(err => {
+      logger.warn('[meta-webhook] CRM persist failed', {
+        extra: { error: err instanceof Error ? err.message : String(err), from: m.from },
+      });
+    });
+  }));
+
+  /* ── Forward to Jarvis Bridge (optional) ──────────────────────────────── */
   const bridgeUrl = process.env.JARVIS_BRIDGE_URL;
-  if (!bridgeUrl) {
-    logger.warn('[meta-webhook] JARVIS_BRIDGE_URL not configured — dropping message', {
+  const key = process.env.JARVIS_SERVICE_KEY || process.env.EATALYFT_API_KEY;
+
+  if (!bridgeUrl || !key) {
+    logger.warn('[meta-webhook] JARVIS bridge not configured — CRM-only mode', {
       extra: { count: messages.length },
     });
-    return;
-  }
-  const key = process.env.JARVIS_SERVICE_KEY || process.env.EATALYFT_API_KEY;
-  if (!key) {
-    logger.warn('[meta-webhook] JARVIS_SERVICE_KEY not configured — dropping message');
     return;
   }
 

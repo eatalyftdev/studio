@@ -30,6 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import Link from 'next/link';
 import {
   RefreshCw,
   Wifi,
@@ -44,6 +45,7 @@ import {
   MessageSquare,
   Activity,
   ChevronRight,
+  Inbox,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -358,14 +360,20 @@ export default function WhatsAppAdminPage() {
     <div className="space-y-6 p-6 max-w-7xl mx-auto">
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
         <div className="p-2 rounded-xl bg-green-500/10 border border-green-200">
           <MessageSquare className="w-6 h-6 text-green-600" />
         </div>
-        <div>
+        <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-bold">WhatsApp Management</h1>
           <p className="text-muted-foreground text-sm">WAHA Gateway · Notifications · Session</p>
         </div>
+        <Link href="/admin/whatsapp/crm">
+          <Button variant="outline" className="gap-2 border-green-200 text-green-700 hover:bg-green-50">
+            <Inbox className="w-4 h-4" />
+            Open CRM Inbox
+          </Button>
+        </Link>
       </div>
 
       {/* ══ SECTION A — Session Status ══════════════════════════════════════ */}

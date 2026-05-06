@@ -1,7 +1,7 @@
 /**
  * @fileOverview POST /api/whatsapp/send
  *
- * Sends a WhatsApp message.
+ * Sends a WhatsApp message and persists the outgoing message to the CRM.
  * Primary:  WAHA self-hosted gateway (port 3005)
  * Fallback: Twilio WhatsApp
  *
@@ -13,12 +13,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/api-auth';
 import { wahaClient } from '@/lib/waha';
+import { saveOutgoingMessage } from '@/lib/whatsapp-crm';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const PhoneSchema = z.string().regex(/^237[2-9]\d{8}$/, 'Format: 237XXXXXXXXX');
 
 const BodySchema = z.object({
   to:       z.string().min(6),
@@ -40,7 +39,10 @@ export async function POST(request: NextRequest) {
 
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, message: parsed.error.issues[0]?.message ?? 'Paramètres invalides.' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, message: parsed.error.issues[0]?.message ?? 'Paramètres invalides.' },
+      { status: 400 },
+    );
   }
 
   const { to, body } = parsed.data;
@@ -49,7 +51,20 @@ export async function POST(request: NextRequest) {
   try {
     const wahaResult = await wahaClient(to, body);
     if (wahaResult.success) {
-      return NextResponse.json({ success: true, provider: 'waha', messageId: wahaResult.messageId });
+      /* Persist outgoing to CRM (fire-and-forget) */
+      saveOutgoingMessage({
+        wa_id: to,
+        wam_id: wahaResult.messageId ?? null,
+        type: 'text',
+        text: body,
+        status: 'sent',
+      }).catch(() => {});
+
+      return NextResponse.json({
+        success: true,
+        provider: 'waha',
+        messageId: wahaResult.messageId,
+      });
     }
   } catch { /* fall through to Twilio */ }
 
@@ -58,10 +73,34 @@ export async function POST(request: NextRequest) {
     const { sendWhatsApp } = await import('@/api/whatsapp/twilio');
     const result = await sendWhatsApp(to, body);
     if (result.success) {
+      saveOutgoingMessage({
+        wa_id: to,
+        wam_id: result.sid ?? null,
+        type: 'text',
+        text: body,
+        status: 'sent',
+      }).catch(() => {});
+
       return NextResponse.json({ success: true, provider: 'twilio', sid: result.sid });
     }
-    return NextResponse.json({ success: false, message: 'Envoi ignoré (numéro non WhatsApp).', skipped: true });
+    /* Number has no WhatsApp — persist as failed so agents can see it */
+    saveOutgoingMessage({
+      wa_id: to,
+      wam_id: null,
+      type: 'text',
+      text: body,
+      status: 'failed',
+    }).catch(() => {});
+
+    return NextResponse.json({
+      success: false,
+      message: 'Envoi ignoré (numéro non WhatsApp).',
+      skipped: true,
+    });
   } catch {
-    return NextResponse.json({ success: false, message: 'Échec d\'envoi. Veuillez réessayer.' }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: "Échec d'envoi. Veuillez réessayer." },
+      { status: 500 },
+    );
   }
 }

@@ -1,0 +1,412 @@
+You are building a production-grade WhatsApp CRM and messaging dashboard 
+called EataLyft — a ride-hailing and food delivery platform based in 
+Cameroon. Build the complete full-stack system described below using 
+Node.js + Express backend, React frontend, MongoDB (Mongoose), 
+Socket.IO for real-time, and the Meta WhatsApp Business API.
+
+=============================================================
+PART 1 — BACKEND (Node.js / Express)
+=============================================================
+
+STACK:
+- Node.js + Express
+- MongoDB + Mongoose
+- Socket.IO
+- JWT authentication (jsonwebtoken + bcryptjs)
+- dotenv, helmet, cors, cookie-parser, axios
+
+--- FOLDER STRUCTURE ---
+
+eatalyft/
+├── server.js
+├── .env.example
+├── package.json
+├── middleware/
+│   └── auth.middleware.js
+├── models/
+│   └── User.js
+├── routes/
+│   └── auth.routes.js
+├── whatsapp/
+│   ├── webhook.controller.js
+│   ├── webhook.routes.js
+│   ├── message.model.js
+│   ├── message.service.js
+│   ├── whatsapp.api.js
+│   └── dashboard.routes.js
+
+--- SERVER.JS ---
+
+- Load dotenv
+- Setup Express with helmet, cors, cookie-parser
+- Mount raw body parser ONLY for /webhooks/whatsapp 
+  (required for Meta signature verification), then parse to JSON
+- Create HTTP server, attach Socket.IO
+- Store io instance as global._io so services can emit without 
+  circular imports
+- Connect to MongoDB, exit process on failure
+- Mount routes:
+    /api/auth              → auth.routes.js
+    /webhooks/whatsapp     → webhook.routes.js (no auth)
+    /api/whatsapp          → dashboard.routes.js (authenticate + isAgent)
+- GET /health → returns { status: 'ok', timestamp }
+- Global 404 and error handlers (return JSON, never HTML)
+- Print webhook URL on startup using API_BASE_URL env var
+
+--- AUTH MIDDLEWARE ---
+
+File: middleware/auth.middleware.js
+
+- authenticate(req, res, next):
+    Extract token from Authorization: Bearer header OR httpOnly cookie
+    Verify with JWT_SECRET
+    On TokenExpiredError → 401 JSON { code: 'TOKEN_EXPIRED' }
+    On invalid → 401 JSON { code: 'INVALID_TOKEN' }
+    On success → set req.user = decoded payload, call next()
+    NEVER redirect — always return JSON
+
+- requireRole(...roles) factory:
+    Returns middleware that checks req.user.role is in roles array
+    On fail → 403 JSON with message showing required vs actual role
+
+- Export shortcuts: isAdmin, isAgent, isDriver, isUser
+
+--- USER MODEL ---
+
+File: models/User.js
+
+Fields: name, email, phone, password (hashed), role 
+(enum: admin | agent | driver | customer), status 
+(enum: active | suspended), timestamps
+
+--- AUTH ROUTES ---
+
+File: routes/auth.routes.js
+
+ROLE_DASHBOARD map:
+  admin    → /admin/dashboard
+  agent    → /agent/dashboard
+  driver   → /driver/dashboard
+  customer → /dashboard
+
+POST /api/auth/login:
+  - Validate email + password present
+  - Find user by email (case-insensitive)
+  - bcrypt.compare password
+  - Check user.status !== 'suspended'
+  - Sign JWT { id, email, role } with JWT_SECRET, expires JWT_EXPIRES_IN
+  - Set httpOnly cookie named 'token'
+  - Return JSON: { success, token, user: {id,name,email,role}, 
+    redirectTo: ROLE_DASHBOARD[user.role] }
+  - NEVER server-side redirect
+
+POST /api/auth/logout:
+  - clearCookie('token')
+  - Return JSON: { success: true, redirectTo: '/login' }
+
+GET /api/auth/me (requires authenticate middleware):
+  - Return current user from DB (minus password)
+  - Include redirectTo: ROLE_DASHBOARD[user.role]
+
+--- WHATSAPP MESSAGE MODEL ---
+
+File: whatsapp/message.model.js
+
+WaMessage schema:
+  wa_id (String, indexed), wam_id (String, unique+sparse), 
+  user_id (ObjectId ref User, nullable), direction (incoming|outgoing),
+  type (text|image|audio|video|document|template|interactive|unknown),
+  text (String nullable), media_id (String nullable), 
+  media_url (String nullable), 
+  status (pending|sent|delivered|read|failed), 
+  error (Mixed nullable), timestamp (Date)
+
+WaConversation schema:
+  wa_id (String, unique), display_name (String nullable),
+  user_id (ObjectId ref User, nullable),
+  last_message (String), last_message_at (Date),
+  unread_count (Number default 0),
+  assigned_agent (ObjectId ref User, nullable),
+  tags ([String]), status (open|pending|resolved default open)
+
+--- MESSAGE SERVICE ---
+
+File: whatsapp/message.service.js
+
+saveIncoming({ wa_id, wam_id, type, text, media_id, timestamp, contact }):
+  1. Save WaMessage with direction: 'incoming'
+  2. Upsert WaConversation (update last_message, increment unread_count, 
+     set display_name from contact.profile.name)
+  3. Emit 'wa:message:new' via global._io if available
+  4. Return saved message
+
+updateStatus({ wam_id, status, timestamp, error }):
+  1. findOneAndUpdate WaMessage by wam_id
+  2. Emit 'wa:message:status' via global._io
+  3. Return updated doc
+
+saveOutgoing({ wa_id, wam_id, type, text, status }):
+  1. Save WaMessage with direction: 'outgoing'
+  2. Update WaConversation last_message
+
+getThread(wa_id, page, limit):
+  Find WaMessage by wa_id, sort timestamp desc, paginate
+
+getAllConversations(page, limit):
+  Find all WaConversation, sort last_message_at desc, paginate,
+  populate user_id and assigned_agent
+
+--- WHATSAPP API CALLER ---
+
+File: whatsapp/whatsapp.api.js
+
+Base URL: https://graph.facebook.com/v19.0
+Auth: Bearer WHATSAPP_ACCESS_TOKEN env var
+Phone Number ID: WHATSAPP_PHONE_NUMBER_ID env var
+
+sendText(to, text):
+  POST /{PHONE_ID}/messages
+  { messaging_product:'whatsapp', to, type:'text', text:{body:text} }
+  Return response data including messages[0].id
+
+sendTemplate(to, templateName, languageCode, components):
+  POST /{PHONE_ID}/messages with template payload
+
+markAsRead(wam_id):
+  POST /{PHONE_ID}/messages with status:'read' payload
+
+downloadMedia(mediaId):
+  GET /{mediaId} to get URL
+  GET URL with auth headers as arraybuffer
+  Return { buffer, mimeType, sha256 }
+
+--- WEBHOOK CONTROLLER ---
+
+File: whatsapp/webhook.controller.js
+
+verifyWebhook(req, res):
+  Compare hub.verify_token query param to WHATSAPP_WEBHOOK_VERIFY_TOKEN env
+  On match → res.send(hub.challenge)
+  On mismatch → res.sendStatus(403)
+
+handleWebhook(req, res):
+  FIRST LINE: res.sendStatus(200) — always respond immediately
+  Check body.object === 'whatsapp_business_account'
+  Loop entry.changes:
+    If change.value.messages → call messageService.saveIncoming for each
+    If change.value.statuses → call messageService.updateStatus for each
+  Wrap everything in try/catch, log errors but never throw
+
+--- WEBHOOK ROUTES ---
+
+File: whatsapp/webhook.routes.js
+  GET  /  → verifyWebhook
+  POST /  → handleWebhook
+
+--- DASHBOARD ROUTES ---
+
+File: whatsapp/dashboard.routes.js
+(all routes require authenticate + isAgent — applied in server.js)
+
+GET  /api/whatsapp/conversations
+  → getAllConversations(page, limit from query)
+
+GET  /api/whatsapp/conversations/:wa_id/messages
+  → getThread(wa_id, page, limit)
+
+POST /api/whatsapp/send
+  Body: { wa_id, text }
+  1. Call whatsapp.api.sendText
+  2. Call messageService.saveOutgoing
+  3. Return { success, wam_id }
+
+--- ENV VARIABLES (.env.example) ---
+
+NODE_ENV=production
+PORT=5000
+API_BASE_URL=https://api.eatalyft.com
+FRONTEND_URL=https://eatalyft.com
+MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/eatalyft
+JWT_SECRET=<64-byte random hex>
+JWT_EXPIRES_IN=7d
+WHATSAPP_ACCESS_TOKEN=EAAxxxxxxx
+WHATSAPP_PHONE_NUMBER_ID=<numeric ID from Meta dashboard>
+WHATSAPP_BUSINESS_ACCOUNT_ID=<numeric ID from Meta dashboard>
+WHATSAPP_WEBHOOK_VERIFY_TOKEN=<your own random secret string>
+WHATSAPP_APP_SECRET=<from Meta app settings>
+
+=============================================================
+PART 2 — FRONTEND (React)
+=============================================================
+
+STACK:
+- React 18 + React Router v6
+- Axios or fetch
+- Socket.IO client
+- Tailwind CSS
+- Context API for auth state
+
+--- AUTH CONTEXT ---
+
+File: src/context/AuthContext.jsx
+
+State: { user, token, loading }
+
+On mount:
+  1. Read token from localStorage
+  2. Call GET /api/auth/me with token in Authorization header
+  3. If 401 → clear token, set user null
+  4. If success → set user from response
+
+login(email, password):
+  1. POST /api/auth/login
+  2. On success: store token in localStorage, set user in context
+  3. Return { redirectTo } — do NOT navigate here
+
+logout():
+  1. POST /api/auth/logout
+  2. Clear localStorage token
+  3. Clear user from context
+  4. Call window.location.replace('/login')
+
+--- ROUTER SETUP ---
+
+File: src/App.jsx
+
+Use this EXACT guard structure to prevent redirect loops:
+
+<Routes>
+  {/* Public routes — redirect away if already logged in */}
+  <Route element={<RedirectIfAuth />}>
+    <Route path="/login"    element={<LoginPage />} />
+    <Route path="/register" element={<RegisterPage />} />
+  </Route>
+
+  {/* Admin only */}
+  <Route element={<RequireAuth allowedRoles={['admin']} />}>
+    <Route path="/admin/dashboard"  element={<AdminDashboard />} />
+    <Route path="/admin/whatsapp"   element={<WhatsAppDashboard />} />
+    <Route path="/admin/users"      element={<UsersPage />} />
+  </Route>
+
+  {/* Admin + Agent */}
+  <Route element={<RequireAuth allowedRoles={['admin','agent']} />}>
+    <Route path="/agent/dashboard"  element={<AgentDashboard />} />
+    <Route path="/agent/whatsapp"   element={<WhatsAppDashboard />} />
+  </Route>
+
+  {/* Driver */}
+  <Route element={<RequireAuth allowedRoles={['admin','driver']} />}>
+    <Route path="/driver/dashboard" element={<DriverDashboard />} />
+  </Route>
+
+  {/* Customer */}
+  <Route element={<RequireAuth allowedRoles={['admin','agent','driver','customer']} />}>
+    <Route path="/dashboard" element={<CustomerDashboard />} />
+  </Route>
+
+  {/* Catch-all */}
+  <Route path="*" element={<Navigate to="/login" replace />} />
+</Routes>
+
+--- ROUTE GUARDS ---
+
+RedirectIfAuth component:
+  const { user, loading } = useAuth()
+  if (loading) return <Spinner />
+  if (user) return <Navigate to={ROLE_DASHBOARDS[user.role]} replace />
+  return <Outlet />
+
+RequireAuth component:
+  const { user, loading } = useAuth()
+  const location = useLocation()
+  if (loading) return <Spinner />
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />
+  if (!allowedRoles.includes(user.role))
+    return <Navigate to={ROLE_DASHBOARDS[user.role]} replace />
+  return <Outlet />
+
+ROLE_DASHBOARDS map:
+  admin: '/admin/dashboard'
+  agent: '/agent/dashboard'
+  driver: '/driver/dashboard'
+  customer: '/dashboard'
+
+--- LOGIN PAGE ---
+
+File: src/pages/LoginPage.jsx
+
+- Email + password form
+- On submit: call auth.login(email, password)
+- On success: navigate(redirectTo, { replace: true })
+- On error: show error message below form
+- No redirect loop: the form is inside RedirectIfAuth, 
+  so authenticated users never see it
+- Show loading spinner on submit button while awaiting response
+
+--- WHATSAPP DASHBOARD PAGE ---
+
+File: src/pages/WhatsAppDashboard.jsx
+
+Layout: Two-column (conversation list left, chat thread right)
+
+LEFT PANEL — Conversation List:
+  - Fetch GET /api/whatsapp/conversations on mount
+  - Display: contact name or phone, last message preview, 
+    last message time, unread badge count, status tag
+  - Click → load that conversation's thread in right panel
+  - Real-time: on socket event 'wa:message:new' update the list
+
+RIGHT PANEL — Chat Thread:
+  - Fetch GET /api/whatsapp/conversations/:wa_id/messages on select
+  - Display messages in chat bubble style:
+      Incoming → left-aligned, grey bubble
+      Outgoing → right-aligned, green bubble
+  - Show message timestamp and status icon 
+    (✓ sent, ✓✓ delivered, blue ✓✓ read)
+  - Bottom: text input + Send button
+  - On send: POST /api/whatsapp/send { wa_id, text }
+  - Real-time: on socket event 'wa:message:new' append to thread
+  - Auto-scroll to bottom on new message
+
+SOCKET CONNECTION:
+  Connect to API_BASE_URL with { withCredentials: true }
+  Auth token in socket handshake
+  Listen: 'wa:message:new', 'wa:message:status'
+  Disconnect on component unmount
+
+=============================================================
+PART 3 — CRITICAL RULES (do not skip any of these)
+=============================================================
+
+1. Backend NEVER redirects — all responses are JSON
+2. Frontend NEVER has two components both trying to redirect 
+   for the same condition
+3. Logout must use window.location.replace('/login') 
+   not navigate() — clears history stack
+4. /login and /register must be wrapped in RedirectIfAuth — 
+   authenticated users skip them automatically
+5. Protected routes must use RequireAuth — unauthenticated 
+   users go to /login with { state: { from: location } }
+6. After login, navigate with { replace: true } so back 
+   button doesn't return to login page
+7. AuthContext must handle loading state — guards must show 
+   spinner while loading=true, NEVER redirect during loading
+8. Webhook route must respond res.sendStatus(200) as the 
+   FIRST thing in handleWebhook — before any async processing
+9. Socket.IO must be attached to the HTTP server, not Express app
+10. All errors must be caught and returned as JSON — 
+    no unhandled promise rejections, no Express default HTML errors
+11. Mongoose connection failure must call process.exit(1)
+12. JWT secret must come from env — never hardcoded
+13. Passwords must be bcrypt hashed — never stored plain
+14. CORS must allow credentials and specify exact origin from env
+15. Raw body parsing for /webhooks/whatsapp must happen BEFORE 
+    express.json() is applied globally
+
+=============================================================
+BUILD THIS COMPLETE SYSTEM NOW.
+Generate all files listed. Do not skip any file.
+Do not use placeholder comments like "// add logic here".
+Every function must be fully implemented.
+=============================================================

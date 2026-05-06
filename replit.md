@@ -39,6 +39,7 @@ The core application uses Next.js 15 App Router and Firebase for real-time data,
 - **Multi-Panel Architecture**: Full multi-tenant setup where each subdomain maps to a Next.js route panel (e.g., `agency.eatalyft.cm` to `/agency`).
 - **Creators Hub Dashboard Rebuild**: Redesigned `/creators/dashboard` with a premium red UI, theme toggle, earnings display, promo code sharing, performance stats, and reward milestones.
 - **Jarvis AI Bridge**: Integration with an external Python service (Jarvis) for WhatsApp conversations and action triggering, including secure endpoints and rate limiting.
+- **WhatsApp CRM Dashboard**: Production-grade two-column CRM inbox at `/admin/whatsapp/crm`. Conversations and messages persisted to Firestore (`wa_conversations/{wa_id}/messages/{id}` subcollection). Real-time updates via Socket.IO `wa:message:new` / `wa:message:status`. Inbound messages auto-saved from the Meta webhook (Jarvis bridge remains optional). Outgoing messages sent via WAHA→Twilio fallback chain and persisted with delivery status. API: `GET /api/whatsapp/conversations`, `GET|POST /api/whatsapp/conversations/:wa_id/messages`, `POST /api/whatsapp/conversations/:wa_id/read`, `PATCH /api/whatsapp/conversations/:wa_id/status`.
 
 ## Scalable Auth Architecture (v2) — `src/lib/auth/`
 
