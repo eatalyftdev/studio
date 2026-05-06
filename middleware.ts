@@ -37,7 +37,6 @@ import {
   isRoleAllowed,
   getLoginPathForSubdomain,
   isAuthPageForSubdomain,
-  sanitizeNextParam,
   APEX_ONLY_PATHS,
   SUBDOMAIN_MAP,
 } from './src/lib/subdomains';
