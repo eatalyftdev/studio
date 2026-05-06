@@ -1,0 +1,1237 @@
+You are building and updating the Firestore database architecture and 
+authentication system for EataLyft. This is a complete overhaul of 
+how user roles, collections, and transactions are stored in Firestore.
+
+=============================================================
+CORE PRINCIPLES — READ BEFORE ANYTHING ELSE
+=============================================================
+
+PRINCIPLE 1 — NO MIXED USER COLLECTIONS
+  Every role has its OWN root-level Firestore collection.
+  NOTHING goes into a generic /users collection.
+  The /users collection must NOT exist or must NOT be used
+  for role-based data.
+
+PRINCIPLE 2 — CUSTOM UIDs, NOT FIRESTORE AUTO-IDS
+  Every document in every collection uses a CUSTOM human-readable
+  UID as the document ID. Firestore auto-generated IDs are 
+  FORBIDDEN for all user and transaction documents.
+  
+  Custom UID format per role:
+    Drivers:       EL-DRV-{YYYYMMDD}-{4-digit-seq}   e.g. EL-DRV-20260506-0001
+    Handymen:      EL-HMN-{YYYYMMDD}-{4-digit-seq}   e.g. EL-HMN-20260506-0001
+    Dispatchers:   EL-DSP-{YYYYMMDD}-{4-digit-seq}   e.g. EL-DSP-20260506-0001
+    Sub-Agents:    EL-SAG-{YYYYMMDD}-{4-digit-seq}   e.g. EL-SAG-20260506-0001
+    Accountants:   EL-ACC-{YYYYMMDD}-{4-digit-seq}   e.g. EL-ACC-20260506-0001
+    Agencies:      EL-AGN-{YYYYMMDD}-{4-digit-seq}   e.g. EL-AGN-20260506-0001
+    Customers:     EL-CST-{YYYYMMDD}-{4-digit-seq}   e.g. EL-CST-20260506-0001
+    Admins:        EL-ADM-{YYYYMMDD}-{4-digit-seq}   e.g. EL-ADM-20260506-0001
+    Transactions:  EL-TXN-{YYYYMMDD}-{4-digit-seq}   e.g. EL-TXN-20260506-0001
+    Orders:        EL-ORD-{YYYYMMDD}-{4-digit-seq}   e.g. EL-ORD-20260506-0001
+    Rides:         EL-RDE-{YYYYMMDD}-{4-digit-seq}   e.g. EL-RDE-20260506-0001
+    Deliveries:    EL-DLV-{YYYYMMDD}-{4-digit-seq}   e.g. EL-DLV-20260506-0001
+
+PRINCIPLE 3 — SEQUENCE COUNTER
+  A single Firestore document at /counters/sequences tracks the 
+  next sequence number per prefix. Use Firestore transactions 
+  (atomic increment) to assign the next number without collision.
+  
+  /counters/sequences:
+    DRV: 1          ← next driver sequence number
+    HMN: 1
+    DSP: 1
+    SAG: 1
+    ACC: 1
+    AGN: 1
+    CST: 1
+    ADM: 1
+    TXN: 1
+    ORD: 1
+    RDE: 1
+    DLV: 1
+
+PRINCIPLE 4 — FIREBASE AUTH UID IS STORED INSIDE THE DOCUMENT
+  Firebase Auth still creates a user with its own uid.
+  That Firebase Auth uid is stored inside the document as 
+  the field `auth_uid`. The DOCUMENT ID is our custom EL-xxx ID.
+  
+  This means:
+  - Document ID = our custom EL-DRV-20260506-0001
+  - Document field auth_uid = Firebase Auth uid (string)
+  - All dashboard queries use our custom ID
+  - Auth listeners use auth_uid to look up the custom document
+
+PRINCIPLE 5 — FIRESTORE SECURITY RULES ENFORCE ROLE ISOLATION
+  Each collection can only be read/written by the correct role.
+  Admins can read all collections.
+  Each role can only read/write their own document and 
+  their own sub-collections.
+
+=============================================================
+PART 1 — FIRESTORE COLLECTION STRUCTURE
+=============================================================
+
+Build the following ROOT-LEVEL collections. Each is completely 
+separate. None of these merge into /users.
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /drivers
+─────────────────────────────────────────────────────────────
+Document ID: EL-DRV-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:       string   (same as document ID, stored for queries)
+  auth_uid:         string   (Firebase Auth uid)
+  full_name:        string
+  phone:            string   (E.164 format: +237xxxxxxxxx)
+  email:            string
+  profile_photo:    string   (Storage URL)
+  national_id:      string
+  license_number:   string
+  vehicle_type:     string   (bike | car | truck | keke)
+  vehicle_plate:    string
+  vehicle_photo:    string   (Storage URL)
+  status:           string   (active | inactive | suspended | pending_verification)
+  online:           boolean
+  current_location: GeoPoint (lat/lng)
+  rating:           number   (default 5.0)
+  total_rides:      number   (default 0)
+  total_deliveries: number   (default 0)
+  total_earnings:   number   (XAF, default 0)
+  wallet_balance:   number   (XAF, default 0)
+  assigned_zone:    string   (e.g. "Bamenda Centre")
+  created_at:       Timestamp
+  updated_at:       Timestamp
+
+Sub-collections:
+  /drivers/{id}/rides         — all rides assigned to this driver
+  /drivers/{id}/deliveries    — all deliveries assigned to this driver
+  /drivers/{id}/transactions  — earnings, withdrawals, bonuses
+  /drivers/{id}/documents     — uploaded verification documents
+
+Indexes required:
+  status ASC, created_at DESC
+  online ASC, vehicle_type ASC
+  assigned_zone ASC, status ASC
+  auth_uid ASC (for login lookup)
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /handyman
+─────────────────────────────────────────────────────────────
+Document ID: EL-HMN-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:       string
+  auth_uid:         string
+  full_name:        string
+  phone:            string
+  email:            string
+  profile_photo:    string
+  national_id:      string
+  skills:           array    (e.g. ["plumbing","electrical","painting"])
+  experience_years: number
+  service_area:     string
+  availability:     string   (available | busy | offline)
+  rating:           number
+  total_jobs:       number
+  total_earnings:   number
+  wallet_balance:   number
+  status:           string   (active | inactive | suspended | pending_verification)
+  created_at:       Timestamp
+  updated_at:       Timestamp
+
+Sub-collections:
+  /handyman/{id}/jobs         — all jobs assigned
+  /handyman/{id}/transactions — earnings history
+  /handyman/{id}/reviews      — customer reviews
+
+Indexes required:
+  status ASC, skills ARRAY_CONTAINS (for skill-based search)
+  availability ASC, service_area ASC
+  rating DESC, status ASC
+  auth_uid ASC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /dispatchers
+─────────────────────────────────────────────────────────────
+Document ID: EL-DSP-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:         string
+  auth_uid:           string
+  full_name:          string
+  phone:              string
+  email:              string
+  profile_photo:      string
+  assigned_zone:      string
+  shift:              string   (morning | afternoon | night)
+  status:             string   (active | inactive | suspended)
+  drivers_managed:    array    (array of EL-DRV-xxx custom_uids)
+  active_orders:      number   (count of currently managed orders)
+  total_dispatched:   number
+  created_at:         Timestamp
+  updated_at:         Timestamp
+
+Sub-collections:
+  /dispatchers/{id}/activity_log  — log of all dispatch actions
+  /dispatchers/{id}/transactions  — salary/commission records
+
+Indexes required:
+  status ASC, assigned_zone ASC
+  shift ASC, status ASC
+  auth_uid ASC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /sub_agents
+─────────────────────────────────────────────────────────────
+Document ID: EL-SAG-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:       string
+  auth_uid:         string
+  full_name:        string
+  phone:            string
+  email:            string
+  profile_photo:    string
+  agency_id:        string   ← CRITICAL: stores the EL-AGN-xxx ID
+                              of the parent Agency this agent 
+                              belongs to. This is how sub-agents
+                              are matched to their Agency Manager.
+  agency_name:      string   (denormalised for display)
+  zone:             string
+  status:           string   (active | inactive | suspended)
+  commission_rate:  number   (percentage, e.g. 10)
+  total_referrals:  number
+  total_commission: number   (XAF)
+  wallet_balance:   number
+  created_at:       Timestamp
+  updated_at:       Timestamp
+
+Sub-collections:
+  /sub_agents/{id}/referrals      — customers/orders referred by this agent
+  /sub_agents/{id}/transactions   — commission payments
+  /sub_agents/{id}/activity_log
+
+Indexes required:
+  agency_id ASC, status ASC          ← allows Agency to query their sub-agents
+  agency_id ASC, created_at DESC
+  auth_uid ASC
+  status ASC, zone ASC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /agencies
+─────────────────────────────────────────────────────────────
+Document ID: EL-AGN-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:          string
+  auth_uid:            string   (Agency Manager's Firebase auth uid)
+  agency_name:         string
+  manager_name:        string
+  phone:               string
+  email:               string
+  address:             string
+  zone:                string
+  logo:                string   (Storage URL)
+  status:              string   (active | suspended | pending)
+  sub_agent_count:     number   (live count of sub-agents under this agency)
+  total_orders:        number
+  total_commission:    number
+  commission_rate:     number   (% rate given to this agency)
+  created_at:          Timestamp
+  updated_at:          Timestamp
+
+Sub-collections:
+  /agencies/{id}/sub_agents     — references to EL-SAG-xxx IDs managed by this agency
+  /agencies/{id}/transactions   — commission and revenue records
+  /agencies/{id}/activity_log
+
+Agency-to-Sub-Agent matching rule:
+  When a sub_agent is created and agency_id is set to an EL-AGN-xxx:
+    1. Write the sub_agent's custom_uid into 
+       /agencies/{agency_id}/sub_agents/{sub_agent_custom_uid}
+    2. Increment /agencies/{agency_id}.sub_agent_count by 1
+  
+  When the Agency Manager logs in and views their dashboard, 
+  query /sub_agents where agency_id == this_agency_custom_uid
+  to fetch all their sub-agents.
+
+Indexes required:
+  status ASC, zone ASC
+  auth_uid ASC
+  sub_agent_count DESC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /accountants
+─────────────────────────────────────────────────────────────
+Document ID: EL-ACC-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:            string
+  auth_uid:              string
+  full_name:             string
+  phone:                 string
+  email:                 string
+  profile_photo:         string
+  access_level:          string   (read_only | read_write | full)
+  assigned_scope:        array    (which collections they can view:
+                                   e.g. ["transactions","drivers",
+                                   "orders"])
+  status:                string   (active | inactive | suspended)
+  created_at:            Timestamp
+  updated_at:            Timestamp
+
+Sub-collections:
+  /accountants/{id}/audit_log  — log of every report accessed/exported
+
+Indexes required:
+  status ASC
+  auth_uid ASC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /customers
+─────────────────────────────────────────────────────────────
+Document ID: EL-CST-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:       string
+  auth_uid:         string
+  full_name:        string
+  phone:            string
+  email:            string
+  profile_photo:    string
+  default_address:  string
+  wallet_balance:   number
+  loyalty_points:   number
+  referred_by:      string   (EL-SAG-xxx of referring sub-agent, if any)
+  total_orders:     number
+  total_rides:      number
+  status:           string   (active | suspended)
+  created_at:       Timestamp
+  updated_at:       Timestamp
+
+Sub-collections:
+  /customers/{id}/orders        — order history
+  /customers/{id}/rides         — ride history
+  /customers/{id}/transactions  — payments, refunds, wallet top-ups
+  /customers/{id}/addresses     — saved delivery addresses
+
+Indexes required:
+  status ASC, created_at DESC
+  referred_by ASC (to track sub-agent referrals)
+  auth_uid ASC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /admins
+─────────────────────────────────────────────────────────────
+Document ID: EL-ADM-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:       string
+  auth_uid:         string
+  full_name:        string
+  phone:            string
+  email:            string
+  role_level:       string   (super_admin | admin | moderator)
+  permissions:      array    (granular permissions list)
+  status:           string   (active | suspended)
+  last_login:       Timestamp
+  created_at:       Timestamp
+  updated_at:       Timestamp
+
+Sub-collections:
+  /admins/{id}/audit_log  — every admin action logged
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /transactions  (ROOT — global)
+─────────────────────────────────────────────────────────────
+Document ID: EL-TXN-{YYYYMMDD}-{seq}
+
+ALL financial movements across the platform are stored here.
+Sub-collections inside roles also reference back to this ID.
+
+Fields:
+  custom_uid:         string   (EL-TXN-xxx — this IS the document ID)
+  type:               string   (payment | refund | commission | 
+                                 withdrawal | wallet_topup | 
+                                 driver_earning | agent_commission)
+  amount:             number   (XAF)
+  currency:           string   (default "XAF")
+  status:             string   (pending | completed | failed | reversed)
+  
+  payer_uid:          string   (EL-xxx-xxx of who paid)
+  payer_role:         string   (customer | driver | agency | sub_agent)
+  payee_uid:          string   (EL-xxx-xxx of who received)
+  payee_role:         string
+  
+  reference_type:     string   (order | ride | delivery | job | 
+                                 commission | manual)
+  reference_id:       string   (EL-ORD-xxx or EL-RDE-xxx or EL-DLV-xxx
+                                 — the custom UID of what this 
+                                 transaction is for, NEVER auto-id)
+  
+  payment_method:     string   (mtn_momo | orange_money | 
+                                 cash | wallet | card)
+  payment_reference:  string   (operator transaction code)
+  
+  description:        string   (human-readable e.g. 
+                                 "Delivery fee for EL-DLV-20260506-0003")
+  metadata:           map      (any extra fields)
+  created_at:         Timestamp
+  updated_at:         Timestamp
+
+Indexes required:
+  payer_uid ASC, created_at DESC
+  payee_uid ASC, created_at DESC
+  reference_id ASC
+  type ASC, status ASC, created_at DESC
+  status ASC, created_at DESC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /orders  (ROOT — food/logistics orders)
+─────────────────────────────────────────────────────────────
+Document ID: EL-ORD-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:         string
+  type:               string   (food | logistics | package)
+  status:             string   (pending | confirmed | assigned | 
+                                 picked_up | in_transit | delivered | 
+                                 cancelled | failed)
+  customer_uid:       string   (EL-CST-xxx)
+  driver_uid:         string   (EL-DRV-xxx, null until assigned)
+  dispatcher_uid:     string   (EL-DSP-xxx, null until assigned)
+  sub_agent_uid:      string   (EL-SAG-xxx if referred by agent)
+  
+  pickup_address:     string
+  pickup_location:    GeoPoint
+  delivery_address:   string
+  delivery_location:  GeoPoint
+  
+  items:              array    (order items with name, qty, price)
+  subtotal:           number
+  delivery_fee:       number
+  total_amount:       number
+  currency:           string   (default "XAF")
+  
+  payment_status:     string   (unpaid | paid | refunded)
+  transaction_uid:    string   (EL-TXN-xxx — links to /transactions)
+  
+  estimated_duration: number   (minutes)
+  actual_duration:    number
+  distance_km:        number
+  
+  notes:              string
+  created_at:         Timestamp
+  updated_at:         Timestamp
+  delivered_at:       Timestamp
+
+Indexes required:
+  customer_uid ASC, created_at DESC
+  driver_uid ASC, status ASC
+  dispatcher_uid ASC, status ASC
+  status ASC, created_at DESC
+  sub_agent_uid ASC, created_at DESC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /rides
+─────────────────────────────────────────────────────────────
+Document ID: EL-RDE-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:          string
+  status:              string   (requested | accepted | en_route | 
+                                  arrived | in_progress | completed | 
+                                  cancelled)
+  customer_uid:        string   (EL-CST-xxx)
+  driver_uid:          string   (EL-DRV-xxx)
+  vehicle_type:        string
+  
+  pickup_address:      string
+  pickup_location:     GeoPoint
+  dropoff_address:     string
+  dropoff_location:    GeoPoint
+  
+  fare_estimate:       number
+  fare_final:          number
+  currency:            string   (XAF)
+  distance_km:         number
+  duration_minutes:    number
+  
+  payment_method:      string
+  payment_status:      string
+  transaction_uid:     string   (EL-TXN-xxx)
+  
+  rating_by_customer:  number
+  rating_by_driver:    number
+  
+  created_at:          Timestamp
+  accepted_at:         Timestamp
+  completed_at:        Timestamp
+
+Indexes required:
+  customer_uid ASC, created_at DESC
+  driver_uid ASC, status ASC
+  status ASC, created_at DESC
+
+─────────────────────────────────────────────────────────────
+COLLECTION: /deliveries
+─────────────────────────────────────────────────────────────
+Document ID: EL-DLV-{YYYYMMDD}-{seq}
+
+Fields:
+  custom_uid:          string
+  type:                string   (food | parcel | cargo | inter_city)
+  status:              string   (pending | assigned | picked_up | 
+                                  in_transit | delivered | failed)
+  customer_uid:        string   (EL-CST-xxx)
+  driver_uid:          string   (EL-DRV-xxx)
+  dispatcher_uid:      string   (EL-DSP-xxx)
+  
+  sender_name:         string
+  sender_phone:        string
+  recipient_name:      string
+  recipient_phone:     string
+  
+  pickup_address:      string
+  pickup_location:     GeoPoint
+  delivery_address:    string
+  delivery_location:   GeoPoint
+  
+  cargo_description:   string
+  cargo_weight_kg:     number
+  cargo_photos:        array    (Storage URLs)
+  
+  fee:                 number   (XAF)
+  payment_method:      string
+  payment_status:      string
+  transaction_uid:     string   (EL-TXN-xxx)
+  
+  proof_of_delivery:   string   (photo URL)
+  notes:               string
+  
+  created_at:          Timestamp
+  picked_up_at:        Timestamp
+  delivered_at:        Timestamp
+
+Indexes required:
+  customer_uid ASC, created_at DESC
+  driver_uid ASC, status ASC
+  dispatcher_uid ASC, status ASC
+  status ASC, created_at DESC
+  type ASC, status ASC
+
+=============================================================
+PART 2 — CUSTOM UID GENERATOR SERVICE
+=============================================================
+
+Create this as a shared utility used everywhere in the app.
+File: src/services/uidGenerator.js (or .ts)
+
+import { db } from './firebase';
+import { runTransaction, doc, getDoc } from 'firebase/firestore';
+
+const PREFIX_MAP = {
+  driver:      'DRV',
+  handyman:    'HMN',
+  dispatcher:  'DSP',
+  sub_agent:   'SAG',
+  accountant:  'ACC',
+  agency:      'AGN',
+  customer:    'CST',
+  admin:       'ADM',
+  transaction: 'TXN',
+  order:       'ORD',
+  ride:        'RDE',
+  delivery:    'DLV',
+};
+
+export const generateUID = async (roleOrType) => {
+  const prefix = PREFIX_MAP[roleOrType];
+  if (!prefix) throw new Error(`Unknown type: ${roleOrType}`);
+
+  const today = new Date();
+  const datePart = today.getFullYear().toString() +
+    String(today.getMonth() + 1).padStart(2, '0') +
+    String(today.getDate()).padStart(2, '0');
+
+  const counterRef = doc(db, 'counters', 'sequences');
+
+  let seq;
+  await runTransaction(db, async (transaction) => {
+    const counterDoc = await transaction.get(counterRef);
+    const current = counterDoc.exists() 
+      ? (counterDoc.data()[prefix] || 0) 
+      : 0;
+    seq = current + 1;
+    transaction.set(counterRef, { [prefix]: seq }, { merge: true });
+  });
+
+  const seqPart = String(seq).padStart(4, '0');
+  return `EL-${prefix}-${datePart}-${seqPart}`;
+  // e.g. EL-DRV-20260506-0001
+};
+
+=============================================================
+PART 3 — AUTH FLOW WITH CUSTOM UID
+=============================================================
+
+When a new user registers or is created by admin:
+
+STEP 1 — Create Firebase Auth user
+  const authUser = await createUserWithEmailAndPassword(auth, email, password)
+  const auth_uid = authUser.user.uid
+
+STEP 2 — Generate custom UID
+  const custom_uid = await generateUID('driver')  // or relevant role
+
+STEP 3 — Write to the correct root collection
+  await setDoc(doc(db, 'drivers', custom_uid), {
+    custom_uid,
+    auth_uid,
+    full_name,
+    phone,
+    email,
+    status: 'pending_verification',
+    created_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+    // ... all other fields with defaults
+  })
+
+STEP 4 — Store role mapping for login lookup
+  Write a small lookup document so the login function can find 
+  the correct collection and custom_uid from auth_uid:
+  
+  await setDoc(doc(db, 'auth_index', auth_uid), {
+    auth_uid,
+    custom_uid,
+    role: 'driver',           // tells us which collection to query
+    collection: 'drivers',    // exact collection name
+    status: 'active'
+  })
+
+  The /auth_index collection is ONLY used at login to route 
+  the user to the correct collection. It is NOT a user data store.
+
+=============================================================
+PART 4 — LOGIN FLOW (Auth Index Lookup)
+=============================================================
+
+When a user logs in with Firebase Auth:
+
+import { signInWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth'
+import { doc, getDoc } from 'firebase/firestore'
+
+const loginUser = async (email, password) => {
+  // Step 1: Sign in with Firebase
+  const credential = await signInWithEmailAndPassword(auth, email, password)
+  const auth_uid = credential.user.uid
+
+  // Step 2: Look up role and custom_uid from auth_index
+  const indexRef = doc(db, 'auth_index', auth_uid)
+  const indexSnap = await getDoc(indexRef)
+  
+  if (!indexSnap.exists()) {
+    throw new Error('Account not found in system. Contact support.')
+  }
+  
+  const { role, collection, custom_uid } = indexSnap.data()
+
+  // Step 3: Fetch full profile from correct root collection
+  const profileRef = doc(db, collection, custom_uid)
+  const profileSnap = await getDoc(profileRef)
+  
+  if (!profileSnap.exists()) {
+    throw new Error('Profile data missing. Contact admin.')
+  }
+  
+  const profile = profileSnap.data()
+  
+  if (profile.status === 'suspended') {
+    await auth.signOut()
+    throw new Error('Your account has been suspended.')
+  }
+  
+  // Step 4: Store in auth context
+  return {
+    auth_uid,
+    custom_uid,
+    role,
+    collection,
+    profile,
+    // role determines which dashboard to redirect to
+  }
+}
+
+// DASHBOARD REDIRECT MAP
+const ROLE_DASHBOARDS = {
+  admin:       '/admin/dashboard',
+  driver:      '/driver/dashboard',
+  handyman:    '/handyman/dashboard',
+  dispatcher:  '/dispatcher/dashboard',
+  sub_agent:   '/agent/dashboard',
+  agency:      '/agency/dashboard',
+  accountant:  '/accountant/dashboard',
+  customer:    '/dashboard',
+}
+
+// After login: navigate(ROLE_DASHBOARDS[role], { replace: true })
+
+=============================================================
+PART 5 — FIRESTORE SECURITY RULES
+=============================================================
+
+Create/replace firestore.rules with the following:
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ──────────────────────────────────
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getIndex() {
+      return get(/databases/$(database)/documents/auth_index/$(request.auth.uid)).data;
+    }
+
+    function userRole() {
+      return getIndex().role;
+    }
+
+    function userCustomUID() {
+      return getIndex().custom_uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && userRole() == 'admin';
+    }
+
+    function isRole(role) {
+      return isSignedIn() && userRole() == role;
+    }
+
+    function isOwner(custom_uid) {
+      return isSignedIn() && userCustomUID() == custom_uid;
+    }
+
+    // ── /auth_index ───────────────────────────────────────
+    match /auth_index/{auth_uid} {
+      allow read: if isSignedIn() && request.auth.uid == auth_uid;
+      allow write: if isAdmin();
+    }
+
+    // ── /counters ─────────────────────────────────────────
+    match /counters/{doc} {
+      allow read, write: if isSignedIn();
+      // Note: in production restrict write to Cloud Functions only
+    }
+
+    // ── /drivers ──────────────────────────────────────────
+    match /drivers/{driverId} {
+      allow read: if isAdmin() 
+                  || isRole('dispatcher') 
+                  || isOwner(driverId);
+      allow write: if isAdmin() 
+                   || isOwner(driverId);
+      
+      match /rides/{rideId} {
+        allow read, write: if isAdmin() || isOwner(driverId);
+      }
+      match /deliveries/{delId} {
+        allow read, write: if isAdmin() || isOwner(driverId);
+      }
+      match /transactions/{txnId} {
+        allow read: if isAdmin() 
+                    || isRole('accountant') 
+                    || isOwner(driverId);
+        allow write: if isAdmin();
+      }
+      match /documents/{docId} {
+        allow read, write: if isAdmin() || isOwner(driverId);
+      }
+    }
+
+    // ── /handyman ─────────────────────────────────────────
+    match /handyman/{handymanId} {
+      allow read: if isAdmin() || isOwner(handymanId);
+      allow write: if isAdmin() || isOwner(handymanId);
+      
+      match /jobs/{jobId} {
+        allow read, write: if isAdmin() || isOwner(handymanId);
+      }
+      match /transactions/{txnId} {
+        allow read: if isAdmin() 
+                    || isRole('accountant') 
+                    || isOwner(handymanId);
+        allow write: if isAdmin();
+      }
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin() || isRole('customer');
+      }
+    }
+
+    // ── /dispatchers ──────────────────────────────────────
+    match /dispatchers/{dispId} {
+      allow read: if isAdmin() || isOwner(dispId);
+      allow write: if isAdmin() || isOwner(dispId);
+      
+      match /activity_log/{logId} {
+        allow read: if isAdmin() || isOwner(dispId);
+        allow write: if isAdmin() || isOwner(dispId);
+      }
+      match /transactions/{txnId} {
+        allow read: if isAdmin() 
+                    || isRole('accountant') 
+                    || isOwner(dispId);
+        allow write: if isAdmin();
+      }
+    }
+
+    // ── /sub_agents ───────────────────────────────────────
+    match /sub_agents/{agentId} {
+      // Sub-agent can read their own profile
+      // Agency manager can read their own sub-agents
+      // (agency_id match checked in query, rule allows read if signed in)
+      allow read: if isAdmin() 
+                  || isOwner(agentId)
+                  || isRole('agency');
+      allow write: if isAdmin();
+      allow update: if isOwner(agentId);
+      
+      match /referrals/{refId} {
+        allow read: if isAdmin() || isOwner(agentId) || isRole('agency');
+        allow write: if isAdmin() || isOwner(agentId);
+      }
+      match /transactions/{txnId} {
+        allow read: if isAdmin() 
+                    || isRole('accountant') 
+                    || isOwner(agentId)
+                    || isRole('agency');
+        allow write: if isAdmin();
+      }
+    }
+
+    // ── /agencies ─────────────────────────────────────────
+    match /agencies/{agencyId} {
+      allow read: if isAdmin() || isOwner(agencyId);
+      allow write: if isAdmin();
+      allow update: if isOwner(agencyId);
+      
+      match /sub_agents/{subId} {
+        allow read: if isAdmin() || isOwner(agencyId);
+        allow write: if isAdmin();
+      }
+      match /transactions/{txnId} {
+        allow read: if isAdmin() 
+                    || isRole('accountant') 
+                    || isOwner(agencyId);
+        allow write: if isAdmin();
+      }
+    }
+
+    // ── /accountants ──────────────────────────────────────
+    match /accountants/{accId} {
+      allow read: if isAdmin() || isOwner(accId);
+      allow write: if isAdmin();
+      
+      match /audit_log/{logId} {
+        allow read, write: if isAdmin() || isOwner(accId);
+      }
+    }
+
+    // ── /customers ────────────────────────────────────────
+    match /customers/{customerId} {
+      allow read: if isAdmin() 
+                  || isOwner(customerId)
+                  || isRole('dispatcher')
+                  || isRole('driver');
+      allow write: if isAdmin() || isOwner(customerId);
+      
+      match /orders/{orderId} {
+        allow read: if isAdmin() || isOwner(customerId);
+        allow write: if isAdmin() || isOwner(customerId);
+      }
+      match /rides/{rideId} {
+        allow read: if isAdmin() || isOwner(customerId);
+        allow write: if isAdmin() || isOwner(customerId);
+      }
+      match /transactions/{txnId} {
+        allow read: if isAdmin() 
+                    || isRole('accountant') 
+                    || isOwner(customerId);
+        allow write: if isAdmin();
+      }
+      match /addresses/{addrId} {
+        allow read, write: if isAdmin() || isOwner(customerId);
+      }
+    }
+
+    // ── /admins ───────────────────────────────────────────
+    match /admins/{adminId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && userRole() == 'super_admin';
+      
+      match /audit_log/{logId} {
+        allow read: if isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // ── /transactions (root) ──────────────────────────────
+    match /transactions/{txnId} {
+      allow read: if isAdmin() 
+                  || isRole('accountant')
+                  || (isSignedIn() && 
+                      (resource.data.payer_uid == userCustomUID() 
+                       || resource.data.payee_uid == userCustomUID()));
+      allow write: if isAdmin();
+      // All transaction writes go through Cloud Functions only
+    }
+
+    // ── /orders ───────────────────────────────────────────
+    match /orders/{orderId} {
+      allow read: if isAdmin()
+                  || isRole('dispatcher')
+                  || isRole('accountant')
+                  || (isSignedIn() && 
+                      (resource.data.customer_uid == userCustomUID()
+                       || resource.data.driver_uid == userCustomUID()
+                       || resource.data.dispatcher_uid == userCustomUID()));
+      allow create: if isRole('customer') || isAdmin();
+      allow update: if isAdmin() 
+                    || isRole('dispatcher')
+                    || (isRole('driver') && 
+                        resource.data.driver_uid == userCustomUID());
+    }
+
+    // ── /rides ────────────────────────────────────────────
+    match /rides/{rideId} {
+      allow read: if isAdmin()
+                  || isRole('accountant')
+                  || (isSignedIn() &&
+                      (resource.data.customer_uid == userCustomUID()
+                       || resource.data.driver_uid == userCustomUID()));
+      allow create: if isRole('customer') || isAdmin();
+      allow update: if isAdmin()
+                    || (isRole('driver') && 
+                        resource.data.driver_uid == userCustomUID());
+    }
+
+    // ── /deliveries ───────────────────────────────────────
+    match /deliveries/{delId} {
+      allow read: if isAdmin()
+                  || isRole('dispatcher')
+                  || isRole('accountant')
+                  || (isSignedIn() &&
+                      (resource.data.customer_uid == userCustomUID()
+                       || resource.data.driver_uid == userCustomUID()
+                       || resource.data.dispatcher_uid == userCustomUID()));
+      allow create: if isRole('customer') || isAdmin();
+      allow update: if isAdmin()
+                    || isRole('dispatcher')
+                    || (isRole('driver') && 
+                        resource.data.driver_uid == userCustomUID());
+    }
+
+    // ── Deny everything else ──────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+=============================================================
+PART 6 — FIRESTORE INDEXES (firestore.indexes.json)
+=============================================================
+
+Create/replace firestore.indexes.json with:
+
+{
+  "indexes": [
+    { "collectionGroup": "drivers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "drivers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "online", "order": "ASCENDING"},
+        {"fieldPath": "vehicle_type", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "drivers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "assigned_zone", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "drivers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "auth_uid", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "handyman",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "availability", "order": "ASCENDING"},
+        {"fieldPath": "service_area", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "handyman",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "rating", "order": "DESCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "dispatchers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "assigned_zone", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "sub_agents",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "agency_id", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "sub_agents",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "agency_id", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "accountants",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "customers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "referred_by", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "payer_uid", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "payee_uid", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "type", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "reference_id", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "customer_uid", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "driver_uid", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "dispatcher_uid", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "rides",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "customer_uid", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "rides",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "driver_uid", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "deliveries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "customer_uid", "order": "ASCENDING"},
+        {"fieldPath": "created_at", "order": "DESCENDING"}
+      ]
+    },
+    { "collectionGroup": "deliveries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "driver_uid", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "deliveries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "dispatcher_uid", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    { "collectionGroup": "deliveries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "type", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
+
+=============================================================
+PART 7 — HISTORY PAGES PER ROLE
+=============================================================
+
+Build a history page component for each role that 
+queries ONLY their data using custom_uid references.
+
+DRIVER history page:
+  Query 1: /rides where driver_uid == current_user.custom_uid
+           orderBy created_at DESC, limit 20
+  Query 2: /deliveries where driver_uid == current_user.custom_uid
+           orderBy created_at DESC, limit 20
+  Query 3: /drivers/{custom_uid}/transactions
+           orderBy created_at DESC, limit 20
+  Display: custom_uid (EL-RDE-xxx) shown as booking reference
+           NOT the Firestore document path
+
+DISPATCHER history page:
+  Query: /orders where dispatcher_uid == current_user.custom_uid
+         orderBy created_at DESC
+  Query: /deliveries where dispatcher_uid == current_user.custom_uid
+  Show: EL-ORD-xxx and EL-DLV-xxx as order references
+
+AGENCY MANAGER dashboard:
+  Query: /sub_agents where agency_id == current_user.custom_uid
+         orderBy created_at DESC
+  Show: all sub-agents under this agency with their EL-SAG-xxx IDs
+  Commission summary: sum of /agencies/{id}/transactions
+
+SUB-AGENT history page:
+  Query: /sub_agents/{custom_uid}/referrals orderBy created_at DESC
+  Query: /sub_agents/{custom_uid}/transactions orderBy created_at DESC
+  Show: EL-ORD-xxx or EL-CST-xxx of each referral
+
+ACCOUNTANT dashboard:
+  Read-only access to:
+  - /transactions orderBy created_at DESC
+  - /orders orderBy created_at DESC
+  - /rides orderBy created_at DESC
+  - /deliveries orderBy created_at DESC
+  Show all custom UIDs as reference numbers in tables
+  Export to CSV using custom_uid as the row identifier
+
+HANDYMAN history page:
+  Query: /handyman/{custom_uid}/jobs orderBy created_at DESC
+  Query: /handyman/{custom_uid}/transactions orderBy created_at DESC
+
+CUSTOMER history page:
+  Query: /customers/{custom_uid}/orders orderBy created_at DESC
+  Query: /customers/{custom_uid}/rides orderBy created_at DESC
+  Show: EL-ORD-xxx and EL-RDE-xxx as booking/order references
+  Show: Payment reference EL-TXN-xxx for each transaction
+
+ADMIN dashboard:
+  Can query all collections with all indexes
+  Every table shows the custom_uid as the reference column
+  Search by EL-xxx-xxx across any collection
+
+=============================================================
+PART 8 — RULES FOR TRANSACTION CREATION
+=============================================================
+
+RULE: Every transaction document MUST be created with:
+  1. A custom EL-TXN-xxx UID as the document ID
+  2. A reference_id pointing to EL-ORD-xxx, EL-RDE-xxx, 
+     or EL-DLV-xxx (NEVER a Firestore auto-generated ID)
+  3. payer_uid and payee_uid as EL-xxx custom UIDs
+  4. Created via Cloud Function (not client-side) to 
+     ensure atomicity and prevent duplication
+
+RULE: Every order/ride/delivery creation MUST:
+  1. Generate its own custom EL-ORD-xxx / EL-RDE-xxx / EL-DLV-xxx
+  2. Store all related UIDs (customer_uid, driver_uid, etc.) 
+     as EL-xxx custom UIDs, not Firebase Auth uids
+  3. On completion, create a /transactions document with 
+     transaction_uid linking back to the order
+
+RULE: History pages MUST display EL-xxx custom UIDs 
+  as the reference number visible to users and admins.
+  NEVER show Firestore document paths or Firebase Auth UIDs 
+  to end users.
+
+=============================================================
+CRITICAL DO-NOT-DO LIST
+=============================================================
+
+  DO NOT create a /users collection for any role data
+  DO NOT use Firestore auto-generated IDs for user or 
+    transaction documents
+  DO NOT store a driver's data in /customers or vice versa
+  DO NOT query by Firebase Auth uid for anything except 
+    the /auth_index lookup
+  DO NOT allow clients to write to /transactions directly
+  DO NOT allow sub_agents to read data from other agencies
+  DO NOT allow drivers to read other drivers' data
+  DO NOT skip the /auth_index write when creating any user
+  DO NOT let any transaction be created without a reference_id
+  DO NOT display raw Firestore paths in any UI component
+
+=============================================================
+Implement all of the above now.
+Generate all files: uidGenerator, auth service, 
+firestore.rules, firestore.indexes.json, and 
+dashboard/history page queries for each role.
+Every file must be complete. No placeholders.
+=============================================================
