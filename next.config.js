@@ -119,6 +119,73 @@ const nextConfig = {
       },
     ];
   },
+  /**
+   * Subdomain rewrites — map each role subdomain to the correct path-based panel.
+   * These only apply in production (eatalyft.cm subdomains).
+   * In development / Replit the middleware + usePanelLink handle routing directly.
+   */
+  async rewrites() {
+    return {
+      beforeFiles: [
+        // admin.eatalyft.cm → /admin/*
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'admin.eatalyft.cm' }],
+          destination: '/admin/:path*',
+        },
+        // vendor.eatalyft.cm → /vendor/*
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'vendor.eatalyft.cm' }],
+          destination: '/vendor/:path*',
+        },
+        // restaurant.eatalyft.cm → /vendor/* (restaurant is an alias for the vendor panel)
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'restaurant.eatalyft.cm' }],
+          destination: '/vendor/:path*',
+        },
+        // driver.eatalyft.cm → /driver/*
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'driver.eatalyft.cm' }],
+          destination: '/driver/:path*',
+        },
+        // customer.eatalyft.cm → /dashboard/* (customer dashboard)
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'customer.eatalyft.cm' }],
+          destination: '/dashboard/:path*',
+        },
+        // dispatch.eatalyft.cm → /dispatch/*
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'dispatch.eatalyft.cm' }],
+          destination: '/dispatch/:path*',
+        },
+        // agency.eatalyft.cm → /agency/*
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'agency.eatalyft.cm' }],
+          destination: '/agency/:path*',
+        },
+        // creators.eatalyft.cm → /creators/*
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'creators.eatalyft.cm' }],
+          destination: '/creators/:path*',
+        },
+        // ledger.eatalyft.cm → /ledger/*
+        {
+          source: '/:path*',
+          has: [{ type: 'host', value: 'ledger.eatalyft.cm' }],
+          destination: '/ledger/:path*',
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async redirects() {
     return [
       // Force HTTPS in production (when behind a TLS-terminating proxy like Vercel/Cloudflare)

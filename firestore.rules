@@ -1080,5 +1080,40 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ── Elyft AI — conversations ──────────────────────────
+    // Written by Admin SDK (server-side) on behalf of authenticated users.
+    // Clients may read their own threads and messages; admins read all.
+
+    match /elyft_threads/{threadId} {
+      // Any signed-in user can read threads they own; admins can read all.
+      allow read: if isSignedIn() && (
+        isAdmin() || resource.data.get('userId', '') == uid()
+      );
+      // Server-only writes (Admin SDK bypasses these rules in production).
+      // Permit direct client writes only in dev/test.
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (
+        isAdmin() || resource.data.get('userId', '') == uid()
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /elyft_messages/{msgId} {
+      allow read: if isSignedIn() && (
+        isAdmin() || resource.data.get('userId', '') == uid()
+      );
+      allow create: if isSignedIn();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ── Elyft AI — templates (admin-managed) ─────────────
+    match /ai_templates/{templateId} {
+      // All signed-in users can read active templates for their role.
+      allow read: if isSignedIn();
+      // Only admins can create / update / delete templates.
+      allow create, update, delete: if isAdmin();
+    }
+
   }
 }

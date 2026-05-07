@@ -53,6 +53,14 @@ export const SUBDOMAIN_MAP: Record<string, SubdomainConfig> = {
     loginPath: '/vendor/login',
     authPaths: ['/vendor/login', '/vendor/signup'],
   },
+  /** restaurant subdomain aliases the vendor panel */
+  restaurant: {
+    path: '/vendor',
+    roles: ['vendor'],
+    label: 'Restaurant',
+    loginPath: '/vendor/login',
+    authPaths: ['/vendor/login', '/vendor/signup'],
+  },
   admin: {
     path: '/admin',
     roles: ['admin', 'superAdmin', 'super_admin'],
@@ -80,6 +88,22 @@ export const SUBDOMAIN_MAP: Record<string, SubdomainConfig> = {
     label: 'Dispatch',
     loginPath: '/login/dispatch',
     authPaths: ['/login/dispatch'],
+  },
+  /** driver subdomain for the driver panel */
+  driver: {
+    path: '/driver',
+    roles: ['driver', 'agent'],
+    label: 'Driver',
+    loginPath: '/driver/login',
+    authPaths: ['/driver/login', '/driver/signup'],
+  },
+  /** customer subdomain aliases the main user dashboard */
+  customer: {
+    path: '/dashboard',
+    roles: ['user', 'customer'],
+    label: 'Customer',
+    loginPath: '/login',
+    authPaths: ['/login', '/signup'],
   },
 };
 
