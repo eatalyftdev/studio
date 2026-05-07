@@ -55,11 +55,13 @@ type Message = {
 const ChatItem = ({ 
     chat, 
     isSelected, 
-    onClick 
+    onClick,
+    isDark
 }: { 
     chat: ChatSession; 
     isSelected: boolean; 
-    onClick: () => void 
+    onClick: () => void;
+    isDark: boolean;
 }) => {
     const participantNames = useMemo(() => {
         if (!chat.participantsData) return 'Standard Session';
@@ -101,7 +103,7 @@ const ChatItem = ({
                         </Avatar>
                     ))}
                 </div>
-                <div className="absolute -bottom-1 -right-1 size-5 bg-background rounded-full flex items-center justify-center border border-border shadow-sm">
+                <div className={cn("absolute -bottom-1 -right-1 size-5 rounded-full flex items-center justify-center border border-border shadow-sm", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                     <ServiceIcon size={10} className={context.color} />
                 </div>
             </div>
@@ -136,6 +138,12 @@ export default function DispatchMessagesHub() {
     const [newMessage, setNewMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const chatsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -212,7 +220,7 @@ export default function DispatchMessagesHub() {
     if (areChatsLoading) return <div className="p-20 flex justify-center items-center h-full"><LoadingSpinner /></div>;
 
     return (
-        <div className="flex h-screen w-full overflow-hidden bg-background animate-in fade-in duration-700">
+        <div className={cn("flex h-screen w-full overflow-hidden animate-in fade-in duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Sidebar List */}
             <div className="w-full md:w-80 lg:w-[400px] flex flex-col border-r border-border/50 shrink-0 bg-card">
                 <div className="p-8 border-b border-border/50 bg-secondary/10">
@@ -225,7 +233,7 @@ export default function DispatchMessagesHub() {
                     <div className="relative group">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <input 
-                            className="w-full bg-background border border-border/50 pl-10 rounded-xl h-11 text-[10px] font-black uppercase tracking-widest focus:outline-none focus:ring-1 focus:ring-primary/20 shadow-inner" 
+                            className={cn("w-full border border-border/50 pl-10 rounded-xl h-11 text-[10px] font-black uppercase tracking-widest focus:outline-none focus:ring-1 focus:ring-primary/20 shadow-inner", isDark ? "bg-[#0f0f0f]" : "bg-white")} 
                             placeholder="Filter sessions..." 
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
@@ -240,6 +248,7 @@ export default function DispatchMessagesHub() {
                                 chat={chat} 
                                 isSelected={selectedChatId === chat.id}
                                 onClick={() => setSelectedChatId(chat.id)}
+                                isDark={isDark}
                             />
                         ))
                     ) : (
@@ -252,7 +261,7 @@ export default function DispatchMessagesHub() {
             </div>
 
             {/* Chat Content */}
-            <div className="flex-1 flex flex-col bg-background min-w-0">
+            <div className={cn("flex-1 flex flex-col min-w-0", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
                 {selectedChatId && selectedChat ? (
                     <>
                         <div className="h-24 flex items-center justify-between px-8 border-b border-border/50 shadow-sm z-10 bg-background/80 backdrop-blur-md">
@@ -325,7 +334,7 @@ export default function DispatchMessagesHub() {
                                         onChange={(e) => setNewMessage(e.target.value)}
                                         onKeyDown={(e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}
                                         placeholder="Interject in mission coordination..." 
-                                        className="h-14 rounded-2xl bg-background border-border/50 pl-6 pr-12 font-medium text-sm focus-visible:ring-1 focus-visible:ring-primary/20 shadow-inner"
+                                        className={cn("h-14 rounded-2xl border-border/50 pl-6 pr-12 font-medium text-sm focus-visible:ring-1 focus-visible:ring-primary/20 shadow-inner", isDark ? "bg-[#0f0f0f]" : "bg-white")}
                                     />
                                     <button className="absolute right-4 top-1/2 -translate-y-1/2 text-primary hover:scale-110 transition-transform">
                                         <Mic size={18} />

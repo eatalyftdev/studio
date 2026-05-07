@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -15,13 +15,14 @@ import { useTranslation } from '@/lib/i18n';
 export default function SettingsPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
   const { language, setLanguage } = useTranslation();
   const [isDarkTheme, setIsDarkTheme] = useState(true);
   const [is2faEnabled, setIs2faEnabled] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
-      router.push('/login');
+      router.replace('/login');
     }
   }, [isUserLoading, user, router]);
 

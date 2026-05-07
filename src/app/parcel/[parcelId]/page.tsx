@@ -45,8 +45,10 @@ import { updateMissionStatusAction } from '@/app/admin/admin-actions';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { useLoadScript } from '@react-google-maps/api';
 import { format } from 'date-fns';
+import { LiveRouteMap } from '@/components/live-route-map';
+import { useLivePartnerLocation } from '@/hooks/use-live-partner-location';
 
 type Parcel = {
     id: string;
@@ -62,6 +64,10 @@ type Parcel = {
     price: number;
     itemName?: string;
     createdAt: any;
+    // Live route metadata persisted at booking time.
+    routeDistanceMeters?: number;
+    routeDurationSeconds?: number;
+    routePolyline?: string;
 };
 
 type Agent = {
@@ -75,7 +81,6 @@ type Agent = {
     currentLocation?: { latitude: number; longitude: number };
 };
 
-const mapContainerStyle = { width: '100%', height: '100%' };
 const darkMapStyle = [
     { elementType: 'geometry', stylers: [{ color: '#120505' }] },
     { elementType: 'labels.text.stroke', stylers: [{ color: '#120505' }] },
@@ -85,94 +90,8 @@ const darkMapStyle = [
     { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a0303' }] },
 ];
 
-const libraries: ('places')[] = ['places'];
-
-function TrackingMap({ parcel, agent, isDark, onRouteInfo }: { 
-    parcel: Parcel, 
-    agent: Agent | null, 
-    isDark: boolean,
-    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
-}) {
-    const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
-    const mapRef = useRef<google.maps.Map | null>(null);
-
-    const mapOptions = useMemo(() => ({
-        disableDefaultUI: true,
-        zoomControl: false,
-        styles: darkMapStyle,
-    }), []);
-
-    useEffect(() => {
-        if (!window.google || !parcel.pickupCoords || !parcel.dropoffCoords) return;
-        const svc = new google.maps.DirectionsService();
-        svc.route({
-            origin: { lat: parcel.pickupCoords.lat, lng: parcel.pickupCoords.lng },
-            destination: { lat: parcel.dropoffCoords.lat, lng: parcel.dropoffCoords.lng },
-            travelMode: google.maps.TravelMode.DRIVING,
-        }, (res, stat) => {
-            if (stat === 'OK' && res) {
-                setDirections(res);
-                const leg = res.routes[0].legs[0];
-                onRouteInfo({
-                    distance: leg.distance?.text || '',
-                    duration: leg.duration?.text || '',
-                    durationValue: leg.duration?.value || 0
-                });
-                if (mapRef.current) {
-                    const bounds = new google.maps.LatLngBounds();
-                    bounds.extend({ lat: parcel.pickupCoords!.lat, lng: parcel.pickupCoords!.lng });
-                    bounds.extend({ lat: parcel.dropoffCoords!.lat, lng: parcel.dropoffCoords!.lng });
-                    if (agent?.currentLocation) {
-                        bounds.extend({ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude });
-                    }
-                    mapRef.current.fitBounds(bounds, 100);
-                }
-            }
-        });
-    }, [parcel.pickupCoords, parcel.dropoffCoords, agent?.currentLocation, onRouteInfo]);
-
-    return (
-        <GoogleMap 
-            onLoad={(m) => { mapRef.current = m; }}
-            mapContainerStyle={mapContainerStyle} 
-            center={parcel.pickupCoords ? { lat: parcel.pickupCoords.lat, lng: parcel.pickupCoords.lng } : { lat: 4.04, lng: 9.7 }} 
-            zoom={14} 
-            options={mapOptions}
-        >
-            {directions && (
-                <DirectionsRenderer 
-                    directions={directions} 
-                    options={{ 
-                        suppressMarkers: true, 
-                        polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 5, strokeOpacity: 0.8 } 
-                    }} 
-                />
-            )}
-            {agent?.currentLocation && (
-                <MarkerF 
-                    position={{ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude }} 
-                    icon={{ 
-                        url: '/car-icon.svg', 
-                        scaledSize: new window.google.maps.Size(40, 40), 
-                        anchor: new window.google.maps.Point(20, 20) 
-                    }} 
-                />
-            )}
-            {parcel.pickupCoords && !agent?.currentLocation && (
-                <MarkerF 
-                    position={{ lat: parcel.pickupCoords.lat, lng: parcel.pickupCoords.lng }} 
-                    icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} 
-                />
-            )}
-            {parcel.dropoffCoords && (
-                <MarkerF 
-                    position={{ lat: parcel.dropoffCoords.lat, lng: parcel.dropoffCoords.lng }} 
-                    icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 40) }} 
-                />
-            )}
-        </GoogleMap>
-    );
-}
+// `geometry` is required so <LiveRouteMap /> can decode the stored polyline.
+const libraries: ('places' | 'geometry')[] = ['places', 'geometry'];
 
 export default function ParcelStatusPage() {
     const { user, isUserLoading } = useUser();
@@ -198,6 +117,21 @@ export default function ParcelStatusPage() {
     const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
         setRouteInfo(info);
     }, []);
+
+    // ── Live agent GPS via the WebSocket Engine. Falls back to Firestore's
+    //    `agents/{id}.currentLocation` when the socket is in fallback mode.
+    const livePartner = useLivePartnerLocation(agent?.id ?? parcel?.agentId ?? null);
+    const partnerPosition = useMemo(() => {
+        if (livePartner.position) return livePartner.position;
+        if (agent?.currentLocation) {
+            return {
+                lat: agent.currentLocation.latitude,
+                lng: agent.currentLocation.longitude,
+                timestamp: Date.now(),
+            };
+        }
+        return null;
+    }, [livePartner.position, agent?.currentLocation]);
 
     const arrivalTime = useMemo(() => {
         if (!routeInfo.durationValue) return format(new Date(), 'p');
@@ -332,10 +266,26 @@ Please synchronize a logistics pilot to this manifest immediately.`;
                 </Button>
             </header>
 
-            {/* Immersive Map Engine */}
+            {/* Immersive Map Engine — live polyline + socket-driven agent marker */}
             <div className="flex-1 relative z-0">
-                <TrackingMap parcel={parcel} agent={agent} isDark={isDark} onRouteInfo={handleRouteInfo} />
+                <LiveRouteMap
+                    pickup={parcel.pickupCoords ?? null}
+                    dropoff={parcel.dropoffCoords ?? null}
+                    routePolyline={parcel.routePolyline}
+                    routeDistanceMeters={parcel.routeDistanceMeters}
+                    routeDurationSeconds={parcel.routeDurationSeconds}
+                    partnerPosition={partnerPosition}
+                    partnerTrail={livePartner.trail}
+                    darkStyle={darkMapStyle as google.maps.MapTypeStyle[]}
+                    onRouteInfo={handleRouteInfo}
+                />
                 <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-transparent to-background/40 pointer-events-none"></div>
+                {livePartner.isLive && (
+                    <div className="absolute top-20 right-4 z-30 pointer-events-none flex items-center gap-1.5 bg-emerald-500/95 text-white px-2.5 py-1 rounded-full shadow-lg shadow-emerald-500/30 text-[10px] font-black uppercase tracking-widest">
+                        <span className="size-1.5 rounded-full bg-white animate-pulse" />
+                        Live
+                    </div>
+                )}
             </div>
 
             {/* Tactical Search Modal Overlay */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Star } from 'lucide-react';
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
@@ -30,6 +30,12 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
 export default function VendorReviewsPage() {
     const { user } = useUser();
     const firestore = useFirestore();
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const reviewsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -72,7 +78,7 @@ export default function VendorReviewsPage() {
     }
 
     return (
-        <div className="flex-1 space-y-6 p-4 pt-6 md:p-8">
+        <div className={cn("flex-1 space-y-6 p-4 pt-6 md:p-8 min-h-screen", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <h2 className="text-3xl font-bold tracking-tight">Customer Reviews</h2>
             <Card>
                 <CardHeader>

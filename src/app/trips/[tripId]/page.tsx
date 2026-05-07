@@ -44,7 +44,15 @@ type BookedTicket = {
   ticketId: string;
   ticketCode: string;
   seat: string;
+  agencyId?: string;
+  stationId?: string;
+  basePrice?: number;
+  bookingFee?: number;
+  totalCharge?: number;
 };
+
+type PlatformFee = { type: 'fixed' | 'percentage'; value: number };
+const FALLBACK_FEE: PlatformFee = { type: 'fixed', value: 500 };
 
 const CLASS_LABEL: Record<string, string> = {
   vip: 'VIP', '75': 'Executive 75', '65': 'Executive 65',
@@ -91,6 +99,30 @@ export default function TripBookingPage() {
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [booking, setBooking] = useState(false);
   const [tickets, setTickets] = useState<BookedTicket[]>([]);
+  const [platformFee, setPlatformFee] = useState<PlatformFee>(FALLBACK_FEE);
+
+  // ── Live platform fee subscription ────────────────────────────────────
+  // Mirrors mobile/customer/app/bus/checkout.tsx — admin updates to
+  // system/settings/bus/config flow through immediately.
+  useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(
+      doc(db, 'system', 'settings', 'bus', 'config'),
+      (snap) => {
+        const d = snap.data() as { platformFee?: { type?: string; value?: number } } | undefined;
+        if (d?.platformFee?.type && d.platformFee.value != null) {
+          setPlatformFee({
+            type: d.platformFee.type === 'percentage' ? 'percentage' : 'fixed',
+            value: Number(d.platformFee.value) || 0,
+          });
+        } else {
+          setPlatformFee(FALLBACK_FEE);
+        }
+      },
+      () => setPlatformFee(FALLBACK_FEE)
+    );
+    return () => unsub();
+  }, [db]);
 
   // ── Live trip subscription ────────────────────────────────────────────
   useEffect(() => {
@@ -132,7 +164,18 @@ export default function TripBookingPage() {
     );
   }, []);
 
-  const totalFare = (trip?.price ?? 0) * selectedSeats.length;
+  // Per-seat platform booking fee — sourced live from system/settings/bus/config
+  // (admin → Settings → Bus → Platform Fee). The same config is read server-side
+  // by /api/bus/book-trip so the displayed total matches the amount actually
+  // deducted for both wallet and Mobile Money payments.
+  const farePerSeat = trip?.price ?? 0;
+  const feePerSeat =
+    platformFee.type === 'percentage'
+      ? Math.round((farePerSeat * platformFee.value) / 100)
+      : Math.max(0, Math.round(platformFee.value));
+  const seatSubtotal = farePerSeat * selectedSeats.length;
+  const bookingFee = feePerSeat * selectedSeats.length;
+  const totalFare = seatSubtotal + bookingFee;
 
   const handleBook = async () => {
     if (!user) { router.push('/signup'); return; }
@@ -148,10 +191,28 @@ export default function TripBookingPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Booking failed');
 
-      const confirmedTickets: BookedTicket[] = (data.ticketIds as string[]).map((id, i) => ({
+      // Fetch the per-seat snapshot from the `bus` collection (where
+      // /api/bus/book-trip writes basePrice / bookingFee / agencyId / stationId).
+      const ticketIds = (data.ticketIds ?? []) as string[];
+      const ticketCodes = (data.ticketCodes ?? []) as string[];
+      const snapshots = await Promise.all(
+        ticketIds.map(async (id) => {
+          try {
+            const s = await getDoc(doc(db!, 'bus', id));
+            return s.exists() ? s.data() : null;
+          } catch { return null; }
+        })
+      );
+
+      const confirmedTickets: BookedTicket[] = ticketIds.map((id, i) => ({
         ticketId: id,
-        ticketCode: data.ticketCodes[i],
-        seat: selectedSeats[i],
+        ticketCode: ticketCodes[i] ?? '',
+        seat: (snapshots[i]?.seatNumber as string) ?? selectedSeats[i],
+        agencyId: (snapshots[i]?.agencyId as string) ?? trip?.agencyId,
+        stationId: (snapshots[i]?.stationId as string) ?? '',
+        basePrice: snapshots[i]?.basePrice as number | undefined,
+        bookingFee: snapshots[i]?.bookingFee as number | undefined,
+        totalCharge: snapshots[i]?.totalCharge as number | undefined,
       }));
       setTickets(confirmedTickets);
       setStep('ticket');
@@ -288,6 +349,22 @@ export default function TripBookingPage() {
                   </div>
                 </div>
 
+                {/* Per-seat fare breakdown — snapshot from booking time */}
+                <div className="mt-5 pt-5 border-t border-dashed border-border space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-muted-foreground">Fare</span>
+                    <span className="font-black">{formatXAF(t.basePrice ?? trip.price ?? 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-muted-foreground">Platform fee</span>
+                    <span className="font-black">{formatXAF(t.bookingFee ?? 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm pt-1.5 border-t border-border/40">
+                    <span className="font-black uppercase">Total paid</span>
+                    <span className="font-black text-primary">{formatXAF(t.totalCharge ?? ((t.basePrice ?? trip.price ?? 0) + (t.bookingFee ?? 0)))}</span>
+                  </div>
+                </div>
+
                 {/* Ticket code + QR */}
                 <div className="flex items-center justify-between mt-5 pt-5 border-t border-dashed border-border">
                   <div>
@@ -298,12 +375,25 @@ export default function TripBookingPage() {
                   <div className="flex flex-col items-center gap-1">
                     <div className="p-2 bg-white rounded-xl border border-border">
                       <QRCode
-                        value={`https://eatalyft.cm/verify/ticket/${t.ticketId}`}
-                        size={90}
+                        value={JSON.stringify({
+                          v: 2,
+                          type: 'eatalyft-bus-ticket',
+                          bookingId: t.ticketId,
+                          ticketCode: t.ticketCode || '',
+                          agencyId: t.agencyId || trip.agencyId || '',
+                          stationId: t.stationId || '',
+                          tripId: trip.id,
+                          seat: t.seat || '',
+                          pax: passengerName || '',
+                          from: trip.origin || '',
+                          to: trip.destination || '',
+                          dep: departureDate.toISOString(),
+                        })}
+                        size={96}
                         level="M"
                       />
                     </div>
-                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest">Scan to verify</p>
+                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest">Scan at boarding</p>
                   </div>
                 </div>
 
@@ -621,10 +711,28 @@ export default function TripBookingPage() {
                   <span className="text-muted-foreground font-bold">{selectedSeats.length} × Seat</span>
                   <span className="font-black">{formatXAF(trip.price)} each</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground font-bold">Subtotal</span>
+                  <span className="font-black">{formatXAF(seatSubtotal)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground font-bold">
+                    Booking Fee ({selectedSeats.length} × {platformFee.type === 'percentage'
+                      ? `${platformFee.value}%`
+                      : formatXAF(platformFee.value)})
+                  </span>
+                  <span className="font-black">{formatXAF(bookingFee)}</span>
+                </div>
                 <div className="flex justify-between pt-2 border-t border-border">
                   <span className="font-black uppercase">Total Due</span>
                   <span className="font-black text-primary text-xl tracking-tighter">{formatXAF(totalFare)}</span>
                 </div>
+                <p className="text-[10px] font-bold text-muted-foreground pt-1 leading-relaxed">
+                  Includes a non-refundable platform fee of {platformFee.type === 'percentage'
+                    ? `${platformFee.value}%`
+                    : formatXAF(platformFee.value)} per seat.
+                  {paymentMethod === 'momopay' && ' Mobile Money may add a small operator surcharge.'}
+                </p>
               </div>
             </div>
 

@@ -76,6 +76,13 @@ export default function NannyPortfolioPage() {
   const { toast } = useToast();
   const proId = params.proId as string;
 
+  const [isDark, setIsDark] = useState(true);
+
+  useEffect(() => {
+    const theme = localStorage.getItem('theme') || 'dark';
+    setIsDark(theme === 'dark');
+  }, []);
+
   const proRef = useMemoFirebase(() => {
     if (!firestore || !proId) return null;
     return doc(firestore, 'nannies', proId);
@@ -150,7 +157,7 @@ export default function NannyPortfolioPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-40">
+    <div className={cn("min-h-screen pb-40", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
       {/* Hero */}
       <div className="relative h-64 bg-gradient-to-br from-primary/20 via-primary/5 to-background overflow-hidden">
         {pro.portfolioImages?.[0] ? (

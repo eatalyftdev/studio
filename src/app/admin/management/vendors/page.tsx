@@ -36,11 +36,12 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { cn } from '@/lib/utils';
 import { createVendorAction } from './vendor-actions';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
-import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
 
-const libraries: ("places")[] = ["places"];
+const libraries: never[] = [];
 
 const mapContainerStyle = {
   width: '100%',
@@ -96,7 +97,6 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
     const { uploadFile, isUploading } = useS3Upload();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
-    const [autocomplete, setAutocomplete] = React.useState<google.maps.places.Autocomplete | null>(null);
     const [syncedPhotoUrl, setSyncedPhotoUrl] = React.useState<string | null>(null);
     
     const form = useForm<VendorFormValue>({
@@ -127,18 +127,6 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         }
     };
 
-    const onPlaceChanged = () => {
-        if (autocomplete !== null) {
-            const place = autocomplete.getPlace();
-            if (place.formatted_address) {
-                form.setValue('address', place.formatted_address);
-            }
-            if (place.geometry?.location) {
-                form.setValue('latitude', place.geometry.location.lat());
-                form.setValue('longitude', place.geometry.location.lng());
-            }
-        }
-    };
 
     const onMapClick = React.useCallback((e: google.maps.MapMouseEvent) => {
         if (e.latLng) {
@@ -243,18 +231,20 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         <div className="space-y-2">
                             <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Search Address</Label>
                             <div className="relative group">
-                                <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
-                                <Autocomplete 
-                                    onLoad={setAutocomplete} 
-                                    onPlaceChanged={onPlaceChanged}
-                                    fields={['formatted_address', 'geometry']}
-                                >
-                                    <Input 
-                                        className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm shadow-sm" 
-                                        placeholder="Search for your kitchen address..." 
-                                        {...form.register('address')}
-                                    />
-                                </Autocomplete>
+                                <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary z-10" />
+                                <InAppPlaceAutocomplete
+                                    showIcon={false}
+                                    inputClassName="pl-12"
+                                    placeholder="Search for your kitchen address..."
+                                    defaultValue={form.watch('address') || ''}
+                                    onPlaceSelect={(place) => {
+                                        if (place?.formatted_address) form.setValue('address', place.formatted_address);
+                                        if (place?.geometry?.location) {
+                                            form.setValue('latitude', place.geometry.location.lat());
+                                            form.setValue('longitude', place.geometry.location.lng());
+                                        }
+                                    }}
+                                />
                             </div>
                         </div>
 

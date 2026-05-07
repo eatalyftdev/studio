@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { collection, query, where, orderBy, limit, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { getDatabase, ref } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
@@ -159,7 +161,14 @@ export default function HandymanDashboard() {
     const router = useRouter();
     const pathname = usePathname();
     const { toast } = useToast();
+    const authV2 = useAuthV2();
     const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
+    const [isDark, setIsDark] = useState(false);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const proRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -213,7 +222,7 @@ export default function HandymanDashboard() {
     const otherJobs = filteredJobs.slice(1);
 
     return (
-        <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
+        <div className={cn("flex min-h-screen font-display text-foreground selection:bg-primary selection:text-white", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/dashboard')}>
@@ -261,6 +270,7 @@ export default function HandymanDashboard() {
                     </div>
 
                     <div className="flex items-center gap-4">
+                        <V2AuthBadge authV2={authV2} className="hidden md:flex" />
                         <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-2xl border border-border/50 shadow-inner">
                             <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{pro.isOnline ? 'Active Now' : 'Offline'}</span>
                             <Switch checked={pro.isOnline} onCheckedChange={handleStatusChange} />
@@ -375,7 +385,7 @@ export default function HandymanDashboard() {
                                     </div>
 
                                     <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
-                                        <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm">
+                                        <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                             <ShieldCheck size={24} />
                                         </div>
                                         <h4 className="text-sm font-black uppercase tracking-widest">Technical Shield Active</h4>

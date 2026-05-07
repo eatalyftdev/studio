@@ -170,7 +170,7 @@ export default function DriverProfilePage() {
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
-            router.push('/login');
+            router.replace('/driver/login');
         }
     };
 
@@ -178,8 +178,14 @@ export default function DriverProfilePage() {
     if (!driver) return <div className="p-20 text-center font-black uppercase opacity-20">Pilot Node Inactive</div>;
 
     return (
-        <div className="w-full max-w-7xl mx-auto flex flex-col min-h-screen bg-background text-foreground font-display animate-in fade-in duration-1000">
-            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
+        <div className={cn(
+            "w-full max-w-7xl mx-auto flex flex-col min-h-screen font-display animate-in fade-in duration-1000 selection:bg-[#f20d0d] selection:text-white",
+            isDark ? "bg-[#070707] text-white" : "bg-[#f2f2f2] text-slate-900"
+        )}>
+            <header className={cn(
+                "sticky top-0 z-50 backdrop-blur-xl border-b px-6 py-4 flex items-center justify-between",
+                isDark ? "bg-[#070707]/90 border-white/[0.07]" : "bg-[#f2f2f2]/90 border-slate-200"
+            )}>
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all md:hidden" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
@@ -204,7 +210,7 @@ export default function DriverProfilePage() {
                     
                     {/* Left Pane: Identity Context */}
                     <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
-                        <Card className="border-none shadow-2xl bg-card overflow-hidden rounded-[3rem] relative group">
+                        <Card className={cn("border-none shadow-2xl overflow-hidden rounded-[3rem] relative group", isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200")}>
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                             <CardContent className="p-10 flex flex-col items-center text-center">
                                 <div className="relative group/avatar">
@@ -325,7 +331,7 @@ export default function DriverProfilePage() {
 
                         <section className="space-y-6">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary ml-1">Asset Intelligence</h3>
-                            <div className="p-8 rounded-[3rem] bg-card border border-border/50 shadow-sm relative overflow-hidden group">
+                            <div className={cn("p-8 rounded-[3rem] shadow-sm relative overflow-hidden group", isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200")}>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-10 relative z-10">
                                     <div className="space-y-6">
                                         <div className="flex items-center gap-4">
@@ -369,7 +375,7 @@ export default function DriverProfilePage() {
                         <PWAInstallCard />
 
                         <div className="p-10 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">
-                            <div className="size-16 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                            <div className={cn("size-16 rounded-[1.5rem] mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                 <ShieldCheck size={32} />
                             </div>
                             <div className="space-y-2">

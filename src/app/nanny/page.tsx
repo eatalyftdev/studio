@@ -41,7 +41,9 @@ import {
     Wrench,
     Paintbrush,
     Heart,
-    Smartphone
+    Smartphone,
+    Phone,
+    MessageSquare
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -87,6 +89,12 @@ function NannyPageContent() {
     const [duration, setDuration] = useState(4);
     const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
     const [isInfoOpen, setIsInfoOpen] = useState(false);
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
     
     const dates = useMemo(generateDates, []);
     const [selectedDate, setSelectedDate] = useState(dates[0].fullDate);
@@ -138,7 +146,7 @@ function NannyPageContent() {
     const estimate = duration * (selectedProvider?.rates?.standard || selectedProvider?.ratePerHour || 0);
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 transition-colors selection:bg-primary selection:text-white pb-32">
+        <div className={cn("flex min-h-screen flex-col font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 transition-colors selection:bg-primary selection:text-white pb-32", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-95 transition-all" onClick={() => router.back()}>
@@ -294,18 +302,41 @@ function NannyPageContent() {
                                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center justify-between pt-2 border-t border-border/10 relative z-10">
+                                            <div className="flex items-center justify-between pt-2 border-t border-border/10 relative z-10 gap-2">
                                                 <button
                                                     onClick={(e) => { e.stopPropagation(); router.push(`/nanny/${provider.id}/portfolio`); }}
-                                                    className="text-[9px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5 transition-all"
+                                                    className="text-[9px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5 transition-all shrink-0"
                                                 >
                                                     View Profile <ArrowRight size={10} />
                                                 </button>
-                                                {selectedProviderId === provider.id && (
-                                                    <div className="flex items-center gap-2 text-[9px] font-black text-green-500 uppercase tracking-widest">
-                                                        <Check size={12} /> Selected
-                                                    </div>
-                                                )}
+                                                <div className="flex items-center gap-2">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        className="size-9 rounded-xl border-border/50 hover:bg-primary/5 hover:border-primary/30 active:scale-90 transition-all shrink-0"
+                                                        onClick={(e) => { e.stopPropagation(); router.push(`/nanny/${provider.id}/portfolio`); }}
+                                                        title="Message Caregiver"
+                                                    >
+                                                        <MessageSquare size={14} className="text-primary" />
+                                                    </Button>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        className="size-9 rounded-xl border-border/50 hover:bg-primary/5 hover:border-primary/30 active:scale-90 transition-all shrink-0"
+                                                        asChild
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        title="Call Caregiver"
+                                                    >
+                                                        <a href={`tel:${provider.phoneNumber || ''}`}>
+                                                            <Phone size={14} className="text-primary" />
+                                                        </a>
+                                                    </Button>
+                                                    {selectedProviderId === provider.id && (
+                                                        <div className="flex items-center gap-1.5 text-[9px] font-black text-green-500 uppercase tracking-widest">
+                                                            <Check size={12} /> Selected
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     ))
@@ -348,7 +379,7 @@ function NannyPageContent() {
             </main>
 
             <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
-                <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                <DialogContent className={cn("max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                             <Baby className="text-primary size-6 animate-pulse" /> LyftCare Protocol
@@ -398,7 +429,7 @@ export default function NannyPage() {
 
   if (!isKeyValid) {
       return (
-          <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+          <div className="flex min-h-screen flex-col items-center justify-center p-8 text-center gap-6 bg-[#070707]">
               <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                   <Baby size={40} />
               </div>

@@ -7,7 +7,7 @@
  */
 
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
@@ -100,12 +100,13 @@ const safeGetDate = (date: any): Date | null => {
 export default function UnifiedHistoryPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
   const firestore = useFirestore();
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     if (!isUserLoading && !user) {
-      router.push('/login');
+      router.replace('/login');
     }
   }, [isUserLoading, user, router]);
   

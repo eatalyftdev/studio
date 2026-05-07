@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
+import { setSessionFromIdToken } from '@/lib/session-client';
+import { useRedirectIfAuth } from '@/hooks/use-redirect-if-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -16,7 +18,9 @@ import Link from 'next/link';
 import { AuthForm } from '@/components/auth-form';
 import { Mail, Lock, ArrowRight, Building, ShieldAlert, Clock } from 'lucide-react';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
+import { isLockedOut } from '@/lib/auth-rate-limiter';
 import { cn } from '@/lib/utils';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -25,14 +29,16 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
-export default function AgencyLoginPage() {
+function AgencyLoginInner() {
   const router = useRouter();
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [emailForLock, setEmailForLock] = useState('');
+  const { isChecking } = useRedirectIfAuth();
   const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: emailForLock,
     onLockout: async () => {
@@ -49,14 +55,13 @@ export default function AgencyLoginPage() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
 
-    // Check users collection first — source of truth for role
     const userRef = doc(firestore, 'users', user.uid);
     const userSnap = await getDoc(userRef);
     if (userSnap.exists()) {
       const role = userSnap.data().role as string;
       if (role === 'sub_agent') {
-        // Station managers have a dedicated portal
         router.replace('/station/dashboard');
         return;
       }
@@ -66,7 +71,6 @@ export default function AgencyLoginPage() {
       }
     }
 
-    // Fallback: check agencies collection for owner doc (uid == agencyId)
     const agencyRef = doc(firestore, 'agencies', user.uid);
     const agencySnap = await getDoc(agencyRef);
     if (agencySnap.exists()) {
@@ -81,8 +85,10 @@ export default function AgencyLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
     setEmailForLock(email);
-    if (isLocked) {
-      toast({ variant: 'destructive', title: 'Account Locked', description: `Try again in ${countdown}.` });
+    const lockStatus = isLockedOut(email);
+    if (lockStatus.locked) {
+      const mins = Math.ceil(lockStatus.remainingMs / 60000);
+      toast({ variant: 'destructive', title: 'Account Locked', description: `Too many failed attempts. Try again in ${mins} minute${mins !== 1 ? 's' : ''}.` });
       return;
     }
     const captchaOk = await verifyRecaptcha('agency_login');
@@ -97,6 +103,7 @@ export default function AgencyLoginPage() {
       return;
     }
     try {
+      localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
       await handleLoginSuccess(userCredential.user);
@@ -109,6 +116,8 @@ export default function AgencyLoginPage() {
     }
   };
 
+  if (isChecking) return <LoadingSpinner />;
+
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
       {isLocked && (
@@ -120,50 +129,54 @@ export default function AgencyLoginPage() {
           </div>
         </div>
       )}
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Agency Email</FormLabel>
-              <FormControl>
-                <div className="relative group">
-                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="fleet@agency.cm" {...field} />
-                    <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <FormItem>
-              <div className="flex justify-between items-center ml-1">
-                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</FormLabel>
-                <Link href="/forgot-password" title="Recover Password" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
+      <FormField
+        control={form.control}
+        name="email"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Agency Email</FormLabel>
+            <FormControl>
+              <div className="relative group">
+                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="fleet@agency.cm" {...field} />
+                <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
               </div>
-              <FormControl>
-                 <div className="relative group">
-                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
-                        <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
-                    </button>
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'AUTHORIZING...' : 'UNLOCK PANEL'}</span>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
-        </Button>
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="password"
+        render={({ field }) => (
+          <FormItem>
+            <div className="flex justify-between items-center ml-1">
+              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</FormLabel>
+              <Link href="/forgot-password" title="Recover Password" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
+            </div>
+            <FormControl>
+              <div className="relative group">
+                <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                  <ArrowRight className={cn('size-5 transition-transform', showPassword && 'rotate-180')} />
+                </button>
+              </div>
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <label className="flex items-center gap-2.5 cursor-pointer group">
+        <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} className="size-4 rounded accent-primary cursor-pointer" />
+        <span className="text-xs font-bold text-muted-foreground group-hover:text-foreground transition-colors">Remember me for 30 days</span>
+      </label>
+      <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+        <span>{loading ? 'AUTHORIZING...' : 'UNLOCK PANEL'}</span>
+        <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5" />
+      </Button>
     </form>
-  )
+  );
 
   return (
     <AuthForm
@@ -171,8 +184,6 @@ export default function AgencyLoginPage() {
       activeTab="login"
       formFields={loginFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Agency Panel"
       subtitle="Manage your transport fleet and ticketing."
       heroTitle="E-TRAVEY AGENCY"
@@ -180,5 +191,13 @@ export default function AgencyLoginPage() {
       loginUrl="/signup/agency/login"
       signupUrl="/signup/agency"
     />
+  );
+}
+
+export default function AgencyLoginPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <AgencyLoginInner />
+    </Suspense>
   );
 }

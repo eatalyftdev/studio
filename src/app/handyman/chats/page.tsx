@@ -7,7 +7,7 @@
  * Fetches all chats matching the handyman's UID via direct participant mapping.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
@@ -145,6 +145,12 @@ export default function HandymanInboxPage() {
     const firestore = useFirestore();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('All');
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const chatsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -181,7 +187,7 @@ export default function HandymanInboxPage() {
     if (!user) return null;
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display text-foreground selection:bg-primary selection:text-white animate-in fade-in duration-1000">
+        <div className={cn("flex min-h-screen flex-col font-display text-foreground selection:bg-primary selection:text-white animate-in fade-in duration-1000", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             
             {/* Header Hub */}
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50">

@@ -231,6 +231,12 @@ export default function VendorOrdersPage() {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     useEffect(() => {
         if (!isUserLoading && !user) {
@@ -360,7 +366,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
     if (isUserLoading || isLoading || !user) return <LoadingSpinner />;
 
     return (
-        <div className="flex-1 flex flex-col bg-background animate-in fade-in duration-700 min-h-screen">
+        <div className={cn("flex-1 flex flex-col animate-in fade-in duration-700 min-h-screen", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-6 md:py-8 space-y-6">
                 <div className="max-w-7xl mx-auto w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                     <div className="flex items-center gap-4">

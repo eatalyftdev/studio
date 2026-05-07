@@ -30,7 +30,8 @@ import {
     XCircle,
     PlayCircle,
     Navigation,
-    Loader2
+    Loader2,
+    FileText
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -261,6 +262,15 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                                                 <LayoutGrid size={18} />
                                                             </div>
                                                             Manifest Manager
+                                                        </Link>
+                                                    </DropdownMenuItem>
+
+                                                    <DropdownMenuItem asChild>
+                                                        <Link href={`/agency/trips/${trip.id}/manifest`} className="rounded-2xl py-4 gap-4 font-black text-xs uppercase cursor-pointer hover:bg-primary/5 transition-all">
+                                                            <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                                                                <FileText size={18} />
+                                                            </div>
+                                                            Passenger Manifest
                                                         </Link>
                                                     </DropdownMenuItem>
 

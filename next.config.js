@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
-  allowedDevOrigins: ['*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev', '*.spock.replit.dev', '*.repl.co', '*.replit.app'],
+  allowedDevOrigins: ['*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev', '*.spock.replit.dev', '*.janeway.replit.dev', '*.picard.replit.dev', '*.repl.co', '*.replit.app'],
   serverExternalPackages: [
     'genkit',
     '@genkit-ai/core',
@@ -11,7 +11,8 @@ const nextConfig = {
     '@opentelemetry/sdk-node',
     '@hachther/mesomb',
     'firebase-admin',
-    'json2csv'
+    'json2csv',
+    'rate-limiter-flexible'
   ],
   transpilePackages: ['recharts'],
   async headers() {

@@ -5,7 +5,7 @@
  * Synchronized mission manifest with optimized scroll architecture for users.
  */
 
-import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -28,7 +28,9 @@ import {
     Minus,
     LocateFixed
 } from 'lucide-react';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { useLoadScript } from '@react-google-maps/api';
+import { LiveRouteMap } from '@/components/live-route-map';
+import { useLivePartnerLocation } from '@/hooks/use-live-partner-location';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -53,6 +55,10 @@ type Parcel = {
   pickupCoords?: { lat: number, lng: number };
   dropoffCoords?: { lat: number, lng: number };
   chatId?: string;
+  // Live route metadata persisted at booking time.
+  routeDistanceMeters?: number;
+  routeDurationSeconds?: number;
+  routePolyline?: string;
 };
 
 type Agent = {
@@ -66,66 +72,14 @@ type Agent = {
     phoneNumber?: string;
 };
 
-const libraries: ('places')[] = ['places'];
-const darkMapStyle = [
+// `geometry` is required so <LiveRouteMap /> can decode the stored polyline.
+const libraries: ('places' | 'geometry')[] = ['places', 'geometry'];
+const darkMapStyle: google.maps.MapTypeStyle[] = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
-
-function TrackingMap({ parcel, agent, isDark, onRouteInfo }: { 
-    parcel: Parcel, 
-    agent: Agent | null, 
-    isDark: boolean,
-    onRouteInfo: (info: { distance: string, duration: string }) => void 
-}) {
-    const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
-    const mapRef = useRef<google.maps.Map | null>(null);
-
-    useEffect(() => {
-        if (!window.google || !parcel.pickupCoords || !parcel.dropoffCoords) return;
-        const svc = new google.maps.DirectionsService();
-        svc.route({
-            origin: parcel.pickupCoords,
-            destination: parcel.dropoffCoords,
-            travelMode: google.maps.TravelMode.DRIVING,
-        }, (res, stat) => {
-            if (stat === 'OK' && res) {
-                setDirections(res);
-                const leg = res.routes[0].legs[0];
-                onRouteInfo({
-                    distance: leg.distance?.text || '',
-                    duration: leg.duration?.text || ''
-                });
-                if (mapRef.current) {
-                    const bounds = new google.maps.LatLngBounds();
-                    bounds.extend(parcel.pickupCoords!);
-                    bounds.extend(parcel.dropoffCoords!);
-                    if (agent?.currentLocation) {
-                        bounds.extend({ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude });
-                    }
-                    mapRef.current.fitBounds(bounds, 100);
-                }
-            }
-        });
-    }, [parcel.pickupCoords, parcel.dropoffCoords, agent?.currentLocation, onRouteInfo]);
-
-    return (
-        <GoogleMap 
-            onLoad={(m) => { mapRef.current = m; }}
-            mapContainerStyle={{ width: '100%', height: '100%' }} 
-            center={parcel.pickupCoords || { lat: 4.04, lng: 9.7 }} 
-            zoom={13} 
-            options={{ disableDefaultUI: true, styles: isDark ? darkMapStyle : [] }}
-        >
-            {directions && <DirectionsRenderer directions={directions} options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 6 } }} />}
-            {agent?.currentLocation && <MarkerF position={{ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude }} icon={{ url: '/car-icon.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 20) }} />}
-            {parcel.pickupCoords && <MarkerF position={parcel.pickupCoords} icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
-            {parcel.dropoffCoords && <MarkerF position={parcel.dropoffCoords} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 40) }} />}
-        </GoogleMap>
-    );
-}
 
 function ParcelTrackingContent() {
     const router = useRouter();
@@ -147,8 +101,22 @@ function ParcelTrackingContent() {
     });
 
     const handleRouteInfo = useCallback((info: { distance: string, duration: string }) => {
-        setRouteInfo(info);
+        setRouteInfo({ distance: info.distance, duration: info.duration });
     }, []);
+
+    // ── Live agent GPS via the WebSocket Engine. Falls back to Firestore.
+    const livePartner = useLivePartnerLocation(agent?.id ?? parcel?.agentId ?? null);
+    const partnerPosition = useMemo(() => {
+        if (livePartner.position) return livePartner.position;
+        if (agent?.currentLocation) {
+            return {
+                lat: agent.currentLocation.latitude,
+                lng: agent.currentLocation.longitude,
+                timestamp: Date.now(),
+            };
+        }
+        return null;
+    }, [livePartner.position, agent?.currentLocation]);
 
     useEffect(() => {
         const theme = localStorage.getItem('theme') || 'light';
@@ -193,8 +161,24 @@ function ParcelTrackingContent() {
     return (
         <div className="relative h-svh w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 flex flex-col">
             <div className="absolute inset-0 z-0">
-                <TrackingMap parcel={parcel} agent={agent} isDark={isDark} onRouteInfo={handleRouteInfo} />
+                <LiveRouteMap
+                    pickup={parcel.pickupCoords ?? null}
+                    dropoff={parcel.dropoffCoords ?? null}
+                    routePolyline={parcel.routePolyline}
+                    routeDistanceMeters={parcel.routeDistanceMeters}
+                    routeDurationSeconds={parcel.routeDurationSeconds}
+                    partnerPosition={partnerPosition}
+                    partnerTrail={livePartner.trail}
+                    darkStyle={isDark ? darkMapStyle : undefined}
+                    onRouteInfo={(info) => handleRouteInfo({ distance: info.distance, duration: info.duration })}
+                />
                 <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background pointer-events-none"></div>
+                {livePartner.isLive && (
+                    <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex items-center gap-1.5 bg-emerald-500/95 text-white px-2.5 py-1 rounded-full shadow-lg shadow-emerald-500/30 text-[10px] font-black uppercase tracking-widest">
+                        <span className="size-1.5 rounded-full bg-white animate-pulse" />
+                        Live
+                    </div>
+                )}
             </div>
 
             <header className="fixed top-0 left-0 right-0 z-50 pt-12 px-6 flex items-center justify-between pointer-events-none">

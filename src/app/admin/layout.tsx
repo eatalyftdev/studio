@@ -75,6 +75,9 @@ import {
     Timer,
     HeartPulse,
     Siren,
+    Bot,
+    Hash,
+    UserCheck,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -172,6 +175,9 @@ const AdminSidebar = () => {
           { href: '/admin/management/campaigns', label: 'Campaign Engine', icon: Send, permission: 'campaigns' },
           { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare, permission: 'messages' },
           { href: '/admin/management/chat-monitor', label: 'Chat Monitor', icon: MessageSquare, permission: 'chat_monitor' },
+          { href: '/admin/management/jarvis', label: 'Jarvis Command Center', icon: Bot, permission: 'settings' },
+          { href: '/admin/whatsapp', label: 'WhatsApp Gateway', icon: QrCode, permission: 'settings' },
+          { href: '/admin/whatsapp/broadcast', label: 'WA Broadcast Campaigns', icon: Megaphone, permission: 'settings' },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText, permission: 'transactions' },
         ],
       },
@@ -180,6 +186,15 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/admins', label: 'Admins Management', icon: Shield },
           { href: '/admin/management/roles', label: 'Role Management', icon: Lock },
+        ],
+      },
+      {
+        label: 'EL-Schema v2',
+        items: [
+          { href: '/admin/management/customers',    label: 'Customers Registry',    icon: UserCheck,   permission: 'users' },
+          { href: '/admin/management/dispatchers',  label: 'Dispatchers',           icon: Radio,       permission: 'dispatch' },
+          { href: '/admin/management/el-registry',  label: 'EL-Registry & Counters',icon: Hash,        permission: 'settings' },
+          { href: '/admin/management/orders',       label: 'EL Orders',             icon: ShoppingCart, permission: 'food_orders' },
         ],
       },
       {
@@ -192,6 +207,8 @@ const AdminSidebar = () => {
           { href: '/admin/settings/email', label: 'Email Control', icon: Mail, permission: 'settings' },
           { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation, permission: 'settings' },
           { href: '/admin/settings/parcels', label: 'Logistics Fare', icon: Weight, permission: 'settings' },
+          { href: '/admin/settings/bus', label: 'Bus Pricing', icon: Bus, permission: 'settings' },
+          { href: '/admin/analytics/bus', label: 'Bus Analytics', icon: Bus, permission: 'settings' },
           { href: '/admin/settings/payments', label: 'Payment Gateway', icon: Zap, permission: 'settings' },
           { href: '/admin/settings/proximity', label: 'Proximity Engine', icon: Radio, permission: 'settings' },
           { href: '/admin/dispatch/dashboard', label: 'Dispatch Center', icon: MapPin, permission: 'dispatch' },

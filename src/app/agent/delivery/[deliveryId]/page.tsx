@@ -289,7 +289,7 @@ function DeliveryTerminalContent() {
     const settlementUrl = typeof window !== 'undefined' ? `${window.location.origin}/settle/${delivery.orderType}/${delivery.id}` : '';
 
     return (
-        <div className="flex h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
+        <div className={cn("flex h-screen flex-col text-foreground font-display transition-colors duration-700 overflow-hidden", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm shrink-0">
                 <div className="flex items-center gap-4">
@@ -331,7 +331,7 @@ function DeliveryTerminalContent() {
                     </div>
                 </section>
 
-                <section className="flex-1 lg:w-[420px] lg:flex-none bg-background border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30 overflow-hidden">
+                <section className={cn("flex-1 lg:w-[420px] lg:flex-none border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30 overflow-hidden", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                     <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
                         <div className="p-8 space-y-10">
                             <div className="text-center space-y-2">
@@ -389,7 +389,7 @@ function DeliveryTerminalContent() {
                             </div>
 
                             <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                                <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                                <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                     <ShieldCheck size={24} />
                                 </div>
                                 <div className="space-y-1">

@@ -179,3 +179,64 @@ export interface BusTrip {
 export interface CartItem extends OrderItem {
   vendorId: string;
 }
+
+export type HotelCategory = 'hotel' | 'guesthouse' | 'motel' | 'resort' | 'lodge' | 'apartment';
+
+export interface Hotel {
+  id: string;
+  ownerId?: string;
+  name: string;
+  address: string;
+  city?: string;
+  category: HotelCategory | string;
+  rating?: number;
+  isVerified?: boolean;
+  status?: 'active' | 'pending' | 'suspended';
+  location?: { latitude: number; longitude: number };
+  photoUrl?: string;
+  photos?: string[];
+  pricePerNight?: number;
+  currency?: string;
+  amenities?: string[];
+  description?: string;
+  phone?: string;
+  email?: string;
+  cancellationPolicy?: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface Room {
+  id: string;
+  hotelId: string;
+  name: string;
+  type?: string;
+  pricePerNight: number;
+  capacity?: number;
+  bedType?: string;
+  amenities?: string[];
+  photos?: string[];
+  isAvailable?: boolean;
+  totalUnits?: number;
+}
+
+export interface HotelBooking {
+  id: string;
+  userId: string;
+  hotelId: string;
+  hotelName?: string;
+  roomId?: string;
+  roomName?: string;
+  checkIn: any;
+  checkOut: any;
+  guests: number;
+  nights: number;
+  totalAmount: number;
+  paymentMethod?: string;
+  paymentStatus?: 'pending' | 'paid' | 'failed';
+  status: 'pending' | 'confirmed' | 'checked_in' | 'completed' | 'cancelled';
+  notes?: string;
+  createdAt: any;
+}

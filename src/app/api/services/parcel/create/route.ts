@@ -7,6 +7,7 @@ import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 import { generatePublicId } from '@/lib/public-id';
 import { triggerParcelCreated } from '@/lib/mail/triggers';
+import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
 const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
@@ -61,7 +62,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { pickupLocation, dropoffLocation, price, pickupCoords, dropoffCoords, itemName, packageWeight } = payload;
+    const {
+      pickupLocation, dropoffLocation, price, pickupCoords, dropoffCoords,
+      itemName, packageWeight, packageSize, deliverySpeed,
+      promoId, promoCode, discount,
+      routeDistanceMeters, routeDurationSeconds, routePolyline,
+      distanceFareXAF, baseFareXAF,
+    } = payload;
 
     if (!pickupCoords || !dropoffCoords) {
       return NextResponse.json({ error: 'INVALID_MANIFEST', message: 'Geospatial telemetry nodes required.' }, { status: 400 });
@@ -86,11 +93,24 @@ export async function POST(request: NextRequest) {
       dropoffCoords,
       itemName: itemName || 'Standard Package',
       packageWeight: packageWeight || 1,
+      packageSize: packageSize || 'medium',
+      deliverySpeed: deliverySpeed || 'eco',
       price: price || 0,
       status: 'requested',
       paymentStatus: 'pending',
       createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp()
+      updatedAt: FieldValue.serverTimestamp(),
+      // ── Live route metadata captured from Google Directions API
+      //    on the parcel page; powers the live tracking card.
+      ...(typeof routeDistanceMeters  === 'number' && { routeDistanceMeters }),
+      ...(typeof routeDurationSeconds === 'number' && { routeDurationSeconds }),
+      ...(typeof routePolyline        === 'string' && routePolyline && { routePolyline }),
+      ...(typeof distanceFareXAF      === 'number' && { distanceFareXAF }),
+      ...(typeof baseFareXAF          === 'number' && { baseFareXAF }),
+      // Promo metadata (already client-validated)
+      ...(promoId   && { promoId   }),
+      ...(promoCode && { promoCode }),
+      ...(typeof discount === 'number' && { discount }),
     };
 
     await parcelRef.set(parcelData);
@@ -181,6 +201,22 @@ export async function POST(request: NextRequest) {
         trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/track/${trackingId}`,
       }).catch(err => logger.warn('[Parcel/Create] Email trigger failed', { extra: { error: err.message } }));
     }
+
+    /* Notify assigned agent via WhatsApp + FCM (non-blocking) */
+    try {
+      const updatedParcel = await db.collection('parcels').doc(parcelRef.id).get();
+      const agentId: string | undefined = updatedParcel.data()?.agentId;
+      if (agentId) {
+        const distKm = pickupCoords?.lat && pickupCoords?.lng ? 0 : 0;
+        fetchUserForNotification(agentId).then(u => {
+          if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.DRIVER_JOB_ALERT, {
+            pickupAddress: pickupLocation || '',
+            distance: distKm,
+            reward: Number(price || 0),
+          }).catch(() => {});
+        }).catch(() => {});
+      }
+    } catch { /* non-fatal */ }
 
     return NextResponse.json({ success: true, id: parcelRef.id, trackingId, status: 'requested' });
 

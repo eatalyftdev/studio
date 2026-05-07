@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
+import { setSessionFromIdToken } from '@/lib/session-client';
+import { useRedirectIfAuth } from '@/hooks/use-redirect-if-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -26,14 +28,15 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
-export default function AccountantLoginPage() {
+function AccountantLoginInner() {
   const router = useRouter();
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const { user: currentUser, isUserLoading } = useUser();
+  const [rememberMe, setRememberMe] = useState(false);
+  const { isChecking } = useRedirectIfAuth();
 
   const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: 'ledger-login',
@@ -45,21 +48,9 @@ export default function AccountantLoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
-  useEffect(() => {
-    if (!isUserLoading && currentUser && firestore) {
-      getDoc(doc(firestore, 'users', currentUser.uid)).then(snap => {
-        if (snap.exists()) {
-          const role = snap.data().role;
-          if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
-            router.replace('/ledger/dashboard');
-          }
-        }
-      });
-    }
-  }, [currentUser, isUserLoading, firestore, router]);
-
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
     const userSnap = await getDoc(doc(firestore, 'users', user.uid));
     if (userSnap.exists()) {
       const role = userSnap.data().role;
@@ -90,6 +81,7 @@ export default function AccountantLoginPage() {
     }
 
     try {
+      localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
       const cred = await signInWithEmailAndPassword(auth, data.email, data.password);
       await handleLoginSuccess(cred.user);
     } catch (error) {
@@ -103,7 +95,7 @@ export default function AccountantLoginPage() {
     }
   };
 
-  if (isUserLoading) return <LoadingSpinner />;
+  if (isChecking) return <LoadingSpinner />;
 
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -161,6 +153,10 @@ export default function AccountantLoginPage() {
           Financial handshake initialized. Authorized personnel only. All audit activity is recorded in the global system ledger.
         </p>
       </div>
+      <label className="flex items-center gap-2.5 cursor-pointer group">
+        <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} className="size-4 rounded accent-primary cursor-pointer" />
+        <span className="text-[10px] font-bold text-muted-foreground group-hover:text-foreground transition-colors uppercase tracking-widest">Remember me for 30 days</span>
+      </label>
       <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-3 group" disabled={loading || isLocked}>
         <Calculator className="size-5" />
         <span className="uppercase tracking-[0.2em]">{loading ? 'SYNCING LEDGER...' : isLocked ? `LOCKED · ${countdown}` : 'OPEN LEDGER HUB'}</span>
@@ -181,5 +177,13 @@ export default function AccountantLoginPage() {
       heroSubtitle="Precision Financial Oversight"
       loginUrl="/ledger/account/login"
     />
+  );
+}
+
+export default function AccountantLoginPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <AccountantLoginInner />
+    </Suspense>
   );
 }

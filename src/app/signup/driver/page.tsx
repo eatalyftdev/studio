@@ -345,8 +345,6 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Pilot Deployment"
       subtitle="Join the next generation of precision mobility."
       heroTitle="LYFT PILOT"

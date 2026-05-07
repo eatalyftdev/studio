@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -18,6 +20,7 @@ import { Mail, Lock, ArrowRight, ShieldCheck, Activity, ShieldAlert, Clock } fro
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
+import { isLockedOut } from '@/lib/auth-rate-limiter';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid pilot email.' }),
@@ -33,6 +36,7 @@ export default function DriverLoginPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [emailForLock, setEmailForLock] = useState('');
   const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: emailForLock,
@@ -51,19 +55,22 @@ export default function DriverLoginPage() {
   });
 
   useEffect(() => {
-    if (!isUserLoading && currentUser) {
-        // Double check role for immediate redirect
-        if (firestore) {
-            getDoc(doc(firestore, 'drivers', currentUser.uid)).then(snap => {
-                if (snap.exists()) router.replace('/driver/dashboard');
-            });
-        }
+    if (!isUserLoading && currentUser && firestore) {
+      (async () => {
+        try {
+          const token = await currentUser.getIdToken();
+          await setSessionFromIdToken(token);
+          const snap = await getDoc(doc(firestore, 'drivers', currentUser.uid));
+          if (snap.exists()) router.replace('/driver/dashboard');
+        } catch {}
+      })();
     }
   }, [currentUser, isUserLoading, firestore, router]);
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
-    
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
+
     const driverDocRef = doc(firestore, 'drivers', user.uid);
     const driverDocSnap = await getDoc(driverDocRef);
     if (driverDocSnap.exists()) {
@@ -90,8 +97,10 @@ export default function DriverLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
     setEmailForLock(email);
-    if (isLocked) {
-      toast({ variant: 'destructive', title: 'Account Locked', description: `Try again in ${countdown}.` });
+    const lockStatus = isLockedOut(email);
+    if (lockStatus.locked) {
+      const mins = Math.ceil(lockStatus.remainingMs / 60000);
+      toast({ variant: 'destructive', title: 'Account Locked', description: `Too many failed attempts. Try again in ${mins} minute${mins !== 1 ? 's' : ''}.` });
       return;
     }
     const captchaOk = await verifyRecaptcha('driver_login');
@@ -106,8 +115,10 @@ export default function DriverLoginPage() {
       return;
     }
     try {
+      localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
+      loginV2(email, data.password, 'driver').catch(() => {});
       await handleLoginSuccess(userCredential.user);
     } catch (error) {
       const result = handleLoginFailure(email);
@@ -185,6 +196,11 @@ export default function DriverLoginPage() {
             </p>
         </div>
 
+        <label className="flex items-center gap-2.5 cursor-pointer group">
+          <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} className="size-4 rounded accent-primary cursor-pointer" />
+          <span className="text-[10px] font-bold text-muted-foreground group-hover:text-foreground transition-colors uppercase tracking-widest">Remember me for 30 days</span>
+        </label>
+
         <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 rounded-2xl shadow-2xl shadow-primary/30 active:scale-[0.98] transition-all flex items-center justify-center gap-3 group relative overflow-hidden" disabled={loading}>
              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
              <Activity className={cn("size-5 relative z-10", loading && "animate-pulse")} />
@@ -200,8 +216,6 @@ export default function DriverLoginPage() {
       activeTab="login"
       formFields={loginFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Pilot Access"
       subtitle="Synchronize with the national mobility grid."
       heroTitle="PILOT COMMAND"

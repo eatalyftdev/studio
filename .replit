@@ -73,6 +73,17 @@ WS_INTERNAL_URL = "http://localhost:3001"
 NEXT_PUBLIC_RIDE_API = "https://rides-production.up.railway.app"
 NEXT_PUBLIC_FOOD_API = "https://eatalyft-food-service-production.up.railway.app"
 NEXT_PUBLIC_PARCEL_API = "https://parcel-service-production-af09.up.railway.app"
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = "studio-5970129460-290fb.appspot.com"
+WEBSOCKET_URL = "http://localhost:3001"
+AWS_REGION = "us-east-1"
+REDIS_KEY_PREFIX = "eatalyft:dev:"
+SESSION_JWT_SECRET = "ac1c411bcdd9ea3d38c4cd2364448d3e3df1f0ed9e253f62692f3b4607b83d0baa6d9278b821c5be4537e6ee77ed7d5f"
+NEXT_PUBLIC_WS_URL = "https://916afb70-e086-4c3b-a3df-f1c945f56c36-00-2vgz395vnnuyh.picard.replit.dev"
+FB_PROJECT_ID = "studio-5970129460-290fb"
+WS_PORT = "3001"
+PORT = "5000"
+NODE_ENV = "development"
+MESOMB_PAYMENT_MICROSERVICE_URL = "http://localhost:5001"
 
 [[ports]]
 localPort = 1000
@@ -91,7 +102,6 @@ localPort = 8081
 
 [[ports]]
 localPort = 9005
-externalPort = 3000
 
 [[ports]]
 localPort = 19000

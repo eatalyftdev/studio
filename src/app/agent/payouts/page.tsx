@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -17,6 +17,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
+import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Order } from '@/lib/types';
 
@@ -33,6 +34,12 @@ export default function AgentPayoutsPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -76,7 +83,7 @@ export default function AgentPayoutsPage() {
     const filteredPayouts = payouts?.filter(p => p.id !== '_init') || [];
 
     return (
-        <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background-dark min-h-screen text-white">
+        <div className={cn("flex-1 space-y-6 p-4 pt-6 md:p-8 min-h-screen", isDark ? "bg-[#070707] text-white" : "bg-[#f2f2f2] text-foreground")}>
             <div className="flex items-center justify-between">
                 <h2 className="text-3xl font-bold tracking-tight">Payouts & Earnings</h2>
                 <Button variant="outline" onClick={() => router.back()}>

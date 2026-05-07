@@ -10,6 +10,8 @@ import { apiClient } from '@/lib/api-client';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDocs, getDoc, onSnapshot } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove } from 'firebase/database';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
@@ -97,6 +99,7 @@ export default function AgentDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
+  const authV2 = useAuthV2();
   const { location: agentLocation } = useGeolocation();
 
   const [allRequests, setAllRequests] = useState<DeliveryRequest[]>([]);
@@ -335,7 +338,7 @@ export default function AgentDashboardPage() {
 
   if (agent?.currentJobId && activeJobStatus && activeJobStatus !== 'delivered' && activeJobStatus !== 'cancelled') {
       return (
-          <div className="flex h-screen flex-col items-center justify-center p-8 pb-32 bg-background text-center gap-10 animate-in fade-in duration-1000">
+          <div className={cn("flex h-screen flex-col items-center justify-center p-8 pb-32 text-center gap-10 animate-in fade-in duration-1000", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
               <div className="relative">
                   <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-3xl animate-pulse"></div>
                   <div className="relative size-24 rounded-[2.2rem] bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/20 shadow-2xl">
@@ -354,7 +357,7 @@ export default function AgentDashboardPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-display transition-colors duration-700">
+    <div className={cn("flex min-h-screen w-full flex-col text-foreground font-display transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
         <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-5">
                 <Link href="/agent/profile" className="relative group active:scale-95 transition-transform">
@@ -371,6 +374,7 @@ export default function AgentDashboardPage() {
             </div>
 
             <div className="flex items-center gap-3">
+                <V2AuthBadge authV2={authV2} className="hidden md:flex" />
                 <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary transition-all" onClick={toggleTheme}>
                     {isDark ? <Sun size={20} /> : <Moon size={20} />}
                 </Button>
@@ -429,7 +433,7 @@ export default function AgentDashboardPage() {
                     </section>
 
                     <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                        <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                        <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                             <ShieldCheck size={24} />
                         </div>
                         <h4 className="text-sm font-black uppercase tracking-widest">Protocol Guard Active</h4>

@@ -162,7 +162,6 @@ export default function robots(): MetadataRoute.Robots {
           '/history/',
           '/cart',
           '/realty',
-          '/accountants',
         ],
       },
 

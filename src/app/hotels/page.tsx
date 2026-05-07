@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { collection, query, where, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -32,7 +32,8 @@ import {
     Waves,
     Car,
     Clock,
-    CheckCircle2
+    CheckCircle2,
+    Heart
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -52,6 +53,7 @@ type Hotel = {
   id: string;
   name: string;
   address: string;
+  city?: string;
   category: string;
   rating: number;
   isVerified: boolean;
@@ -62,6 +64,28 @@ type Hotel = {
   amenities?: string[];
 };
 
+const HOTEL_CATEGORIES = [
+  { id: 'all',        label: 'All',         icon: '🏠' },
+  { id: 'hotel',      label: 'Hotels',      icon: '🏨' },
+  { id: 'guesthouse', label: 'Guesthouses', icon: '🏡' },
+  { id: 'motel',      label: 'Motels',      icon: '🛏️' },
+  { id: 'resort',     label: 'Resorts',     icon: '🌴' },
+  { id: 'lodge',      label: 'Lodges',      icon: '⛰️' },
+  { id: 'apartment',  label: 'Apartments',  icon: '🏢' },
+] as const;
+
+const TOP_TOWNS = [
+  { id: 'douala',    name: 'Douala' },
+  { id: 'yaounde',   name: 'Yaoundé' },
+  { id: 'limbe',     name: 'Limbe' },
+  { id: 'kribi',     name: 'Kribi' },
+  { id: 'buea',      name: 'Buea' },
+  { id: 'bamenda',   name: 'Bamenda' },
+  { id: 'bafoussam', name: 'Bafoussam' },
+] as const;
+
+const FAVORITES_STORAGE_KEY = 'eatalyft_hotel_favorites';
+
 const amenityIcons: Record<string, any> = {
     wifi: Wifi,
     pool: Waves,
@@ -70,12 +94,36 @@ const amenityIcons: Record<string, any> = {
 
 function HotelDiscoveryContent() {
     const router = useRouter();
+    const pathname = usePathname();
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { location } = useGeolocation();
     const [address, setAddress] = useState('Locating Node...');
     const [searchQuery, setSearchQuery] = useState('');
     const [isInfoOpen, setIsInfoOpen] = useState(false);
+    const [activeCategory, setActiveCategory] = useState<typeof HOTEL_CATEGORIES[number]['id']>('all');
+    const [activeTown, setActiveTown] = useState<string | null>(null);
+    const [favorites, setFavorites] = useState<Set<string>>(new Set());
+
+    // Hydrate favorites from localStorage
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+            if (raw) setFavorites(new Set(JSON.parse(raw)));
+        } catch {}
+    }, []);
+
+    const toggleFavorite = (hotelId: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setFavorites(prev => {
+            const next = new Set(prev);
+            if (next.has(hotelId)) next.delete(hotelId);
+            else next.add(hotelId);
+            try { window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify([...next])); } catch {}
+            return next;
+        });
+    };
 
     const hotelsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -89,7 +137,7 @@ function HotelDiscoveryContent() {
     const { data: hotels, isLoading } = useCollection<Hotel>(hotelsQuery);
 
     useEffect(() => {
-        if (!isUserLoading && !user) router.push('/login');
+        if (!isUserLoading && !user) router.replace('/login');
     }, [user, isUserLoading, router]);
 
     useEffect(() => {
@@ -104,24 +152,38 @@ function HotelDiscoveryContent() {
     }, [location]);
 
     const displayHotels = useMemo(() => {
-        if (!hotels) return [];
-        let filtered = hotels.filter(h => h.id !== '_init');
+        if (!hotels) return [] as Array<Hotel & { _distanceKm?: number }>;
+        let filtered: Array<Hotel & { _distanceKm?: number }> = hotels.filter(h => h.id !== '_init');
 
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase();
             filtered = filtered.filter(h => h.name.toLowerCase().includes(q) || h.address.toLowerCase().includes(q));
         }
 
+        if (activeCategory !== 'all') {
+            filtered = filtered.filter(h => (h.category || '').toLowerCase() === activeCategory);
+        }
+
+        if (activeTown) {
+            const town = activeTown.toLowerCase();
+            filtered = filtered.filter(h =>
+                (h.city || '').toLowerCase().includes(town) ||
+                (h.address || '').toLowerCase().includes(town)
+            );
+        }
+
         if (location) {
-            filtered = filtered.filter(h => {
-                if (!h.location?.latitude) return true;
-                const dist = haversineDistance(location, h.location);
-                return dist <= 200;
-            });
+            filtered = filtered
+                .map(h => {
+                    if (!h.location?.latitude) return h;
+                    const dist = haversineDistance(location, h.location);
+                    return { ...h, _distanceKm: dist };
+                })
+                .filter(h => h._distanceKm === undefined || h._distanceKm <= 200);
         }
 
         return filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-    }, [hotels, searchQuery, location]);
+    }, [hotels, searchQuery, activeCategory, activeTown, location]);
 
     if (isUserLoading || isLoading) return <LoadingSpinner />;
 
@@ -178,12 +240,74 @@ function HotelDiscoveryContent() {
                 </div>
             </header>
 
-            <main className="max-w-7xl mx-auto w-full p-6 md:p-10 space-y-16 overflow-y-auto no-scrollbar pb-32">
+            <main className="max-w-7xl mx-auto w-full p-6 md:p-10 space-y-12 overflow-y-auto no-scrollbar pb-32">
+                {/* Category pills */}
+                <section className="space-y-3">
+                    <div className="flex items-center justify-between px-1">
+                        <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Categories</h4>
+                        {activeCategory !== 'all' && (
+                            <button onClick={() => setActiveCategory('all')} className="text-[10px] font-black uppercase tracking-widest text-primary">Clear</button>
+                        )}
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+                        {HOTEL_CATEGORIES.map(cat => {
+                            const active = activeCategory === cat.id;
+                            return (
+                                <button
+                                    key={cat.id}
+                                    onClick={() => setActiveCategory(cat.id)}
+                                    className={cn(
+                                        "shrink-0 h-12 px-5 rounded-2xl border font-black uppercase text-[10px] tracking-widest transition-all flex items-center gap-2 active:scale-95",
+                                        active
+                                            ? "bg-primary text-primary-foreground border-primary shadow-md"
+                                            : "bg-secondary/50 text-foreground border-border/50 hover:border-primary/40"
+                                    )}
+                                >
+                                    <span className="text-base leading-none">{cat.icon}</span>
+                                    {cat.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </section>
+
+                {/* Top towns */}
+                <section className="space-y-3">
+                    <div className="flex items-center justify-between px-1">
+                        <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Top Towns</h4>
+                        {activeTown && (
+                            <button onClick={() => setActiveTown(null)} className="text-[10px] font-black uppercase tracking-widest text-primary">Clear</button>
+                        )}
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+                        {TOP_TOWNS.map(town => {
+                            const active = activeTown === town.name;
+                            return (
+                                <button
+                                    key={town.id}
+                                    onClick={() => setActiveTown(active ? null : town.name)}
+                                    className={cn(
+                                        "shrink-0 h-12 px-5 rounded-2xl border font-black uppercase text-[10px] tracking-widest transition-all flex items-center gap-2 active:scale-95",
+                                        active
+                                            ? "bg-foreground text-background border-foreground shadow-md"
+                                            : "bg-secondary/30 text-foreground border-border/50 hover:border-primary/40"
+                                    )}
+                                >
+                                    <MapPin size={12} />
+                                    {town.name}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </section>
+
                 <section className="space-y-10">
                     <div className="flex items-center justify-between px-1">
                         <div className="flex flex-col gap-1">
                             <h3 className="text-3xl font-black uppercase tracking-tighter leading-none">Elite Stays</h3>
-                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified property nodes within 200km</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] opacity-60">
+                                {displayHotels.length} verified property {displayHotels.length === 1 ? 'node' : 'nodes'} within 200km
+                            </p>
                         </div>
                         <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[9px] uppercase border-primary/20 text-primary bg-primary/5 tracking-widest animate-pulse">
                             <Activity size={14} className="mr-2" /> Grid Active
@@ -193,8 +317,15 @@ function HotelDiscoveryContent() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
                         {displayHotels.length > 0 ? displayHotels.map(hotel => {
                             const photoUrl = hotel.photoUrl || "https://picsum.photos/seed/" + hotel.id + "/600/800";
+                            const isFav = favorites.has(hotel.id);
+                            const distanceLabel =
+                                typeof hotel._distanceKm === 'number'
+                                    ? hotel._distanceKm < 1
+                                        ? `${Math.round(hotel._distanceKm * 1000)} m`
+                                        : `${hotel._distanceKm.toFixed(1)} km`
+                                    : null;
                             return (
-                                <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]" onClick={() => router.push(`/travel/hotel/${hotel.id}`)}>
+                                <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99] cursor-pointer" onClick={() => router.push(`/travel/hotel/${hotel.id}`)}>
                                     <div className="relative aspect-[4/5] w-full overflow-hidden">
                                         <Image 
                                             src={photoUrl} 
@@ -207,6 +338,25 @@ function HotelDiscoveryContent() {
                                             <Star className="text-yellow-400 fill-current h-4 w-4" />
                                             <span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span>
                                         </div>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => toggleFavorite(hotel.id, e)}
+                                            aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                                            className={cn(
+                                                "absolute top-6 right-6 size-11 rounded-2xl backdrop-blur-md border shadow-2xl flex items-center justify-center transition-all active:scale-90",
+                                                isFav
+                                                    ? "bg-red-500/90 border-red-300/50 text-white"
+                                                    : "bg-black/50 border-white/10 text-white hover:bg-black/70"
+                                            )}
+                                        >
+                                            <Heart className={cn("h-5 w-5", isFav && "fill-current")} />
+                                        </button>
+                                        {distanceLabel && (
+                                            <div className="absolute top-20 right-6 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-1.5">
+                                                <MapPin className="h-3 w-3 text-primary" />
+                                                <span className="text-[10px] font-black text-white uppercase tracking-tighter">{distanceLabel}</span>
+                                            </div>
+                                        )}
                                         <div className="absolute bottom-8 left-8 right-8">
                                             <Badge className="bg-primary text-white border-none font-black text-[8px] uppercase tracking-widest px-3 h-6 mb-4">{hotel.category}</Badge>
                                             <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate drop-shadow-xl">{hotel.name}</h4>

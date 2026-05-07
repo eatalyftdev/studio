@@ -39,6 +39,7 @@ import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 
 export default function DispatchSettingsPage() {
     const { user, isUserLoading } = useUser();
@@ -114,8 +115,14 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
     if (isUserLoading || isProfileLoading) return <LoadingSpinner />;
 
     return (
-        <div className="flex-1 flex flex-col bg-background animate-in fade-in duration-1000 overflow-y-auto no-scrollbar">
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-8 h-24 flex items-center justify-between shrink-0">
+        <div className={cn(
+            "flex-1 flex flex-col animate-in fade-in duration-1000 overflow-y-auto no-scrollbar selection:bg-[#f20d0d] selection:text-white",
+            isDark ? "bg-[#070707] text-white" : "bg-[#f2f2f2] text-slate-900"
+        )}>
+            <header className={cn(
+                "sticky top-0 z-50 backdrop-blur-xl border-b px-8 h-24 flex items-center justify-between shrink-0",
+                isDark ? "bg-[#070707]/80 border-white/[0.07]" : "bg-[#f2f2f2]/80 border-slate-200"
+            )}>
                 <div className="flex items-center gap-4">
                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-xl border border-primary/5">
                         <Settings size={24} />
@@ -125,7 +132,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         <p className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mt-2 opacity-60">Identity & Terminal Node</p>
                     </div>
                 </div>
-                <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[9px] uppercase tracking-[0.3em] bg-background border-primary/20 text-primary">
+                <Badge variant="outline" className={cn("h-10 px-5 rounded-xl font-black text-[9px] uppercase tracking-[0.3em] border-primary/20 text-primary", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                     <ShieldCheck size={14} className="mr-2" /> Authorized Session
                 </Badge>
             </header>
@@ -150,8 +157,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                             <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-black uppercase tracking-[0.2em] px-3 h-6">Verified Personnel</Badge>
                         </div>
 
-                        <div className="w-full p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                            <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                        <div className={cn("w-full p-8 rounded-[2.5rem] text-center space-y-4 shadow-inner border", isDark ? "bg-white/[0.03] border-white/[0.06]" : "bg-slate-50 border-slate-200")}>
+                            <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                 <ShieldCheck size={24} />
                             </div>
                             <h4 className="text-xs font-black uppercase tracking-widest">Protocol Guard</h4>
@@ -162,7 +169,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                     </aside>
 
                     <div className="flex-1 space-y-10 w-full">
-                        <Card className="border-none shadow-sm bg-card rounded-[3rem] overflow-hidden">
+                        <Card className={cn("border-none shadow-sm rounded-[3rem] overflow-hidden", isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200")}>
                             <CardHeader className="bg-secondary/30 border-b border-border/10 p-8">
                                 <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-3">
                                     <User className="text-primary size-5" /> Legal Identity
@@ -205,33 +212,33 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         <section className="space-y-6">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary ml-1">Terminal Preferences</h3>
                             <div className="grid gap-4">
-                                <div className="p-6 rounded-[2rem] bg-card border border-border/50 flex items-center justify-between group hover:border-primary/20 transition-all shadow-sm">
+                                <div className={cn("p-6 rounded-[2rem] flex items-center justify-between group hover:border-[#f20d0d]/20 transition-all shadow-sm border", isDark ? "bg-[#0f0f0f] border-white/[0.07]" : "bg-white border-slate-200")}>
                                     <div className="flex items-center gap-5">
-                                        <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-inner">
+                                        <div className={cn("size-12 rounded-2xl flex items-center justify-center text-[#f20d0d] group-hover:bg-[#f20d0d] group-hover:text-white transition-all shadow-inner", isDark ? "bg-white/[0.06]" : "bg-slate-100")}>
                                             {isDark ? <Moon size={22}/> : <Sun size={22}/>}
                                         </div>
                                         <div>
                                             <p className="font-black text-sm uppercase tracking-tighter">Interface Protocol</p>
-                                            <p className="text-[9px] font-bold text-muted-foreground uppercase opacity-60">Toggle Light / Dark Deck</p>
+                                            <p className={cn("text-[9px] font-bold uppercase opacity-60", isDark ? "text-white/40" : "text-slate-400")}>Toggle Light / Dark Deck</p>
                                         </div>
                                     </div>
                                     <Switch checked={isDark} onCheckedChange={toggleTheme} />
                                 </div>
 
-                                <div className="p-6 rounded-[2rem] bg-card border border-border/50 flex items-center justify-between group hover:border-primary/20 transition-all shadow-sm">
+                                <div className={cn("p-6 rounded-[2rem] flex items-center justify-between group hover:border-[#f20d0d]/20 transition-all shadow-sm border", isDark ? "bg-[#0f0f0f] border-white/[0.07]" : "bg-white border-slate-200")}>
                                     <div className="flex items-center gap-5">
-                                        <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-inner">
+                                        <div className={cn("size-12 rounded-2xl flex items-center justify-center text-[#f20d0d] group-hover:bg-[#f20d0d] group-hover:text-white transition-all shadow-inner", isDark ? "bg-white/[0.06]" : "bg-slate-100")}>
                                             <Bell size={22}/>
                                         </div>
                                         <div>
                                             <p className="font-black text-sm uppercase tracking-tighter">Auditory Alerts</p>
-                                            <p className="text-[9px] font-bold text-muted-foreground uppercase opacity-60">Incoming mission notifications</p>
+                                            <p className={cn("text-[9px] font-bold uppercase opacity-60", isDark ? "text-white/40" : "text-slate-400")}>Incoming mission notifications</p>
                                         </div>
                                     </div>
                                     <Switch defaultChecked />
                                 </div>
 
-                                <div className="p-6 rounded-[2rem] bg-card border border-border/50 flex items-center justify-between group hover:border-primary/20 transition-all shadow-sm opacity-60">
+                                <div className={cn("p-6 rounded-[2rem] flex items-center justify-between group hover:border-[#f20d0d]/20 transition-all shadow-sm border opacity-60", isDark ? "bg-[#0f0f0f] border-white/[0.07]" : "bg-white border-slate-200")}>
                                     <div className="flex items-center gap-5">
                                         <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-inner">
                                             <Shield size={22}/>

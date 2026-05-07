@@ -5,7 +5,7 @@
  * Displays verification status and restricts access until administrative audit is complete.
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { performLogout } from '@/lib/logout';
 import { useAuth } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
+import { cn } from '@/lib/utils';
 
 export default function AgentPendingPage() {
     const { user, isUserLoading } = useUser();
@@ -31,10 +32,16 @@ export default function AgentPendingPage() {
 
     const handleLogout = () => { if (auth) performLogout(auth, '/agent/login'); };
 
+    const [isDark, setIsDark] = useState(true);
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
+
     if (isUserLoading || isAgentLoading) return <LoadingSpinner />;
 
     return (
-        <div className="flex h-screen flex-col bg-background text-foreground font-display items-center justify-center p-6 text-center animate-in fade-in duration-1000">
+        <div className={cn("flex h-screen flex-col text-foreground font-display items-center justify-center p-6 text-center animate-in fade-in duration-1000", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <div className="max-w-sm w-full space-y-10">
                 <div className="relative">
                     <div className="absolute inset-0 bg-primary/20 rounded-[3rem] blur-3xl animate-pulse"></div>
@@ -55,7 +62,7 @@ export default function AgentPendingPage() {
                 </div>
 
                 <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                    <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                    <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                         <ShieldCheck size={24} />
                     </div>
                     <div className="space-y-1">

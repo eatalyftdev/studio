@@ -14,6 +14,7 @@
 
 import { Auth, signOut } from 'firebase/auth';
 import { destroySocket } from '@/lib/socket';
+import { clearSessionCookie } from '@/lib/session-client';
 
 /** BroadcastChannel name used for cross-tab session sync. */
 export const SESSION_CHANNEL = 'eatalyft-session';
@@ -24,6 +25,10 @@ const SESSION_KEYS = [
   'eatalyft_admin_perms',
   'eatalyft_admin_role',
   'eatalyft_admin_role_id',
+  // Must be cleared here because performLogout() calls window.location.replace()
+  // before onIdTokenChanged(null) fires — if left set, PwaRedirect fires on the
+  // next page load and triggers a stale Firestore read even when no user exists.
+  'eatalyft_logged_in',
 ];
 
 /**
@@ -66,7 +71,7 @@ export function deriveLoginPath(pathname?: string): string {
   if (p.startsWith('/hotel')) return '/login/hotel';
   if (p.startsWith('/handyman')) return '/login/handyman';
   if (p.startsWith('/nanny')) return '/login/nanny';
-  if (p.startsWith('/influencer')) return '/login';
+  if (p.startsWith('/creators')) return '/creators/login';
   return '/login';
 }
 
@@ -85,10 +90,18 @@ export async function performLogout(auth: Auth, loginPath?: string): Promise<voi
   // 2. Tell every other open tab to also log out
   broadcastLogout(destination);
 
-  // 3. Sign out from Firebase (async — token revoked server-side)
+  // 3. Clear the cross-subdomain session cookie (best-effort, runs in parallel)
+  //    onIdTokenChanged would also clear it, but doing it explicitly avoids
+  //    a race between the redirect and the listener firing.
+  const clearCookiePromise = clearSessionCookie().catch(() => false);
+
+  // 4. Sign out from Firebase (async — token revoked server-side)
   try {
     await signOut(auth);
   } catch {}
+
+  // Wait for cookie clear to complete (best-effort, max ~1s in practice)
+  await clearCookiePromise;
 
   // 4. Replace the current history entry so pressing Back leads nowhere authenticated,
   //    then navigate to the login page without adding a new history entry.

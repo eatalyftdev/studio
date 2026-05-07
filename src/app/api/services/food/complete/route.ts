@@ -5,6 +5,7 @@ import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
 import { verifyToken } from '@/lib/api-auth';
 import { loadCommissionRates } from '@/lib/commission-loader';
 import { calculateCommission } from '@/lib/commission-engine';
+import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -97,11 +98,19 @@ export async function POST(request: NextRequest) {
       }
 
       tx.update(orderRef, { status: 'delivered', paymentStatus: 'paid', completedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-      return { success: true };
+      return { success: true, _userId: oData.userId };
     });
 
     if ((result as { error?: string }).error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
-    return NextResponse.json(result);
+
+    const deliveredUserId = (result as { _userId?: string })._userId;
+    if (deliveredUserId) {
+      fetchUserForNotification(deliveredUserId).then(u => {
+        if (u) notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_DELIVERED, { orderId }).catch(() => {});
+      }).catch(() => {});
+    }
+
+    return NextResponse.json({ success: (result as any).success });
 
   } catch {
     return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });

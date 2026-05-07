@@ -77,9 +77,15 @@ export default function HandymanActiveMissionPage() {
     const { toast } = useToast();
     const jobId = params.jobId as string;
 
+    const [isDark, setIsDark] = useState(true);
     const [job, setJob] = useState<HandymanJob | null>(null);
     const [client, setClient] = useState<Client | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
     const [isUpdating, setIsUpdating] = useState(false);
 
     const { chatId: resolvedChatId, isCreating: isChatCreating, openChat } = useMissionChat({
@@ -149,7 +155,7 @@ export default function HandymanActiveMissionPage() {
     const canAdvance = !!statusCfg.next;
 
     return (
-        <div className="min-h-screen bg-background font-display text-foreground flex flex-col animate-in fade-in duration-700">
+        <div className={cn("min-h-screen font-display text-foreground flex flex-col animate-in fade-in duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
 
             {/* Header */}
             <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 pt-12 pb-4 flex items-center justify-between shadow-sm">

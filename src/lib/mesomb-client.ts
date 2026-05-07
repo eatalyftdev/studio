@@ -7,6 +7,10 @@
  *
  * DO NOT call the MeSomb SDK directly from the EataLyft main app.
  * All payment operations must go through this client.
+ *
+ * IMPORTANT: The microservice result tells us the payment was DISPATCHED,
+ * not confirmed. Final status ALWAYS comes from the MeSomb webhook.
+ * Do NOT credit wallets or update mission status based on this response.
  */
 
 const MICROSERVICE_URL =
@@ -49,20 +53,37 @@ export interface RefundPaymentInput {
   amount?: number;
 }
 
+/** Normalized internal transaction status — never use raw MeSomb strings */
+export type TransactionStatus = 'pending' | 'processing' | 'success' | 'failed';
+
 export interface MicroservicePaymentResult {
   success: boolean;
   transactionId?: string;
   reference?: string;
   status?: string;
+  /** Structured error code — NEVER show this string to users */
   error?: string;
+  /** Raw message from gateway — NEVER show this string to users */
   message?: string;
   simulated?: boolean;
   [key: string]: any;
 }
 
 /**
+ * Maps a raw MeSomb/microservice status string to our internal enum.
+ * This is the ONLY place where external status strings are converted.
+ */
+export function normalizeTransactionStatus(rawStatus: string | undefined): TransactionStatus {
+  const s = (rawStatus || '').toUpperCase().trim();
+  if (['SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'].includes(s)) return 'success';
+  if (['FAILED', 'FAIL', 'ERROR', 'CANCELLED', 'EXPIRED'].includes(s)) return 'failed';
+  if (['PROCESSING', 'PENDING'].includes(s)) return 'processing';
+  return 'pending';
+}
+
+/**
  * Generates a simulated successful payment response.
- * Used when PAYMENT_SIMULATION=true.
+ * ONLY used when PAYMENT_SIMULATION=true in environment.
  */
 function simulatePaymentSuccess(input?: object): MicroservicePaymentResult {
   const ref = `SIM-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
@@ -87,7 +108,6 @@ async function callMicroservice(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    // 1. Trace outgoing request flow (Step 1)
     console.log(`[EataPay] Sending to MeSomb:`, {
       url: `${MICROSERVICE_URL}${path}`,
       method,
@@ -96,10 +116,10 @@ async function callMicroservice(
 
     const res = await fetch(`${MICROSERVICE_URL}${path}`, {
       method,
-      headers: { 
+      headers: {
         'Content-Type': 'application/json',
-        'x-service-key': MESOMB_SERVICE_KEY, // Step 3: Service-to-service auth
-        'User-Agent': 'EATALYFT-SERVER',     // Step 1: Signal to Cloudflare/WAF
+        'x-service-key': MESOMB_SERVICE_KEY,
+        'User-Agent': 'EATALYFT-SERVER',
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
@@ -109,29 +129,27 @@ async function callMicroservice(
 
     const text = await res.text();
 
-    // Step 4: Handle HTML response safely (Cloudflare Block Detection)
-    if (text.startsWith("<!DOCTYPE html>") || text.includes("<html") || text.includes("Just a moment...")) {
-      console.error("[EataPay] Cloudflare block detected (403 HTML/Challenge)");
-      return { 
-        success: false, 
-        error: "COMMUNICATION_BLOCKED", 
-        message: "Request blocked by Cloudflare (WAF/Bot challenge)." 
+    if (text.startsWith('<!DOCTYPE html>') || text.includes('<html') || text.includes('Just a moment...')) {
+      console.error('[EataPay] Cloudflare block detected (403 HTML/Challenge)');
+      return {
+        success: false,
+        error: 'GATEWAY_BLOCKED',
+        // Internal code only — never show this to users
       };
     }
 
     let data: any;
-    // Step 5: Fix non-JSON response issues
     const contentType = res.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
       try {
         data = JSON.parse(text);
       } catch (jsonErr) {
-        console.error("[MeSomb Client] JSON Parse Error:", jsonErr);
-        data = { success: false, error: "Malformed JSON response from service." };
+        console.error('[MeSomb Client] JSON Parse Error:', jsonErr);
+        return { success: false, error: 'MALFORMED_RESPONSE' };
       }
     } else {
-      console.warn(`[MeSomb Client] Received non-JSON response (${res.status}):`, text.substring(0, 100));
-      data = { success: false, error: `Service returned non-JSON format: HTTP ${res.status}` };
+      console.warn(`[MeSomb Client] Non-JSON response (${res.status}):`, text.substring(0, 100));
+      return { success: false, error: `HTTP_${res.status}` };
     }
 
     if (!res.ok && data.success === undefined) {
@@ -141,26 +159,26 @@ async function callMicroservice(
     return data as MicroservicePaymentResult;
   } catch (err: any) {
     clearTimeout(timer);
-    const message =
-      err?.name === 'AbortError'
-        ? 'Payment microservice timed out (>120s)'
-        : err?.message || 'Microservice unreachable';
-    console.error(`[MeSomb Client] ${path} failed: ${message}`);
 
-    // Auto-fallback to simulation if microservice is completely unreachable
-    if (body && (path.includes('collect') || path.includes('deposit'))) {
-      console.warn('[MeSomb Client] Microservice unreachable — activating simulation fallback');
-      return simulatePaymentSuccess(body);
-    }
+    const isAbort = err?.name === 'AbortError';
+    const errorCode = isAbort ? 'TIMEOUT' : 'NETWORK_ERROR';
+    console.error(`[MeSomb Client] ${path} failed:`, isAbort ? 'Timed out' : err?.message);
 
-    return { success: false, error: message };
+    // SECURITY: Do NOT fall back to simulation silently on production failures.
+    // If the microservice is unreachable, the payment did NOT go through.
+    // The transaction stays PENDING until the webhook confirms or the user retries.
+    return { success: false, error: errorCode };
   }
 }
 
 /**
  * Collect (charge) a mobile money payment.
  * MeSomb pushes a USSD prompt to the user's handset.
- * Use mode = "synchronous" to wait for confirmation before returning.
+ * Use mode = "synchronous" to wait for USSD confirmation before returning.
+ *
+ * IMPORTANT: Even a successful sync response is NOT the final status.
+ * The MeSomb webhook is the authoritative source of truth.
+ * Never credit wallets based on this response alone.
  */
 export async function collectPayment(
   input: CollectPaymentInput

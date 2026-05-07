@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { collection, query, where, orderBy, limit, doc, onSnapshot, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection, useFirestore } from '@/firebase';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -67,6 +69,7 @@ export default function DriverDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
+  const authV2 = useAuthV2();
   const { acceptRide, isActionLoading } = useDriverActions();
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
@@ -74,6 +77,12 @@ export default function DriverDashboardPage() {
   const [activeRequestNode, setActiveRequestNode] = useState<RideRequestNode | null>(null);
   const [rideManifest, setRideManifest] = useState<RideManifest | null>(null);
   const presenceStopperRef = useRef<(() => void) | null>(null);
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+      const theme = localStorage.getItem('theme') || 'dark';
+      setIsDark(theme === 'dark');
+  }, []);
 
   useEffect(() => {
     const stored = localStorage.getItem('user_last_read_notif') || '0';
@@ -211,7 +220,7 @@ export default function DriverDashboardPage() {
   
   if (driver?.currentJobId && activeMissionStatus && activeMissionStatus !== 'cancelled' && activeMissionStatus !== 'completed') {
       return (
-          <div className="flex h-screen flex-col items-center justify-center p-8 pb-32 bg-background text-center gap-8 animate-in fade-in duration-700">
+          <div className={cn("flex h-screen flex-col items-center justify-center p-8 pb-32 text-center gap-8 animate-in fade-in duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
               <div className="relative">
                   <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-3xl animate-pulse"></div>
                   <div className="relative size-24 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/20 shadow-2xl">
@@ -230,7 +239,7 @@ export default function DriverDashboardPage() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col min-h-screen bg-background text-foreground font-display animate-in fade-in duration-700">
+    <div className={cn("w-full max-w-7xl mx-auto flex flex-col min-h-screen text-foreground font-display animate-in fade-in duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
         <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4">
                 <div className="relative group active:scale-95 transition-transform md:hidden">
@@ -251,6 +260,7 @@ export default function DriverDashboardPage() {
                 </div>
             </div>
             <div className="flex items-center gap-3">
+                <V2AuthBadge authV2={authV2} className="hidden md:flex" />
                 <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-2xl border border-border/50 shadow-inner">
                     <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{driver?.isOnline ? 'Online' : 'Offline'}</span>
                     <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />

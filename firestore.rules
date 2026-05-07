@@ -3,13 +3,21 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Jarvis WhatsApp pipeline — server-only.
+    // Jarvis + backend services write via Admin SDK (which bypasses these rules).
+    // Clients must NOT read or write these docs directly in production.
     match /whatsapp_bookings/{phone} {
-      allow read: if isAdmin();
-      allow write: if isSignedIn() || request.auth == null;
-
+      allow read, write: if false;
       match /{subcollection}/{docId} {
-        allow read: if isAdmin();
-        allow write: if isSignedIn() || request.auth == null;
+        allow read, write: if false;
+      }
+    }
+
+    // Jarvis user profiles + per-user chat logs — server-only (Admin SDK).
+    match /jarvis_users/{phone} {
+      allow read, write: if false;
+      match /chat_logs/{logId} {
+        allow read, write: if false;
       }
     }
 
@@ -139,11 +147,12 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    match /vendors/{id}   { allow read: if true; }
-    match /menu/{id}      { allow read: if true; }
-    match /handymen/{id}  { allow read: if true; }
-    match /nannies/{id}   { allow read: if true; }
-    match /trips/{id}     { allow read: if true; }
+    match /vendors/{id}      { allow read: if true; }
+    match /supermarkets/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /menu/{id}         { allow read: if true; }
+    match /handymen/{id}     { allow read: if true; }
+    match /nannies/{id}      { allow read: if true; }
+    match /trips/{id}        { allow read: if true; }
 
     match /broadcast_notifications/{id} {
       allow read: if isSignedIn();
@@ -229,6 +238,16 @@ service cloud.firestore {
         allow read: if isOwner(userId) || isAdmin() || isAccountant() || isInfluencer();
       }
 
+      // Owner-managed subcollections (profile redesign):
+      // saved addresses + saved payment methods can be created/edited/deleted
+      // by the account owner; admin retains full oversight.
+      match /addresses/{addressId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+      match /payment_methods/{methodId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+
       match /{allSubcollections=**} {
         allow read: if isOwner(userId) || isAdmin() || isAccountant() || isDispatch();
         allow write: if isAdmin();
@@ -236,15 +255,28 @@ service cloud.firestore {
     }
 
     match /hotel_bookings/{bookingId} {
-      allow create: if isSignedIn();
-      allow read: if isSignedIn() && (
+      // A guest can only create a booking for themselves with a valid status.
+      allow create: if isSignedIn()
+        && request.resource.data.userId == uid()
+        && request.resource.data.hotelId is string
+        && request.resource.data.totalAmount is number
+        && request.resource.data.status in ['pending', 'confirmed'];
+
+      // Owner of the booking, the hotel that received it, and ops staff can read.
+      allow get: if isSignedIn() && (
         resource.data.userId == uid() ||
-        isAdmin() ||
-        isDispatch() ||
-        isAccountant()
+        resource.data.hotelId == uid() ||
+        isAdmin() || isDispatch() || isAccountant()
       );
-      allow update: if isAdmin() || isDispatch() ||
-                    (isSignedIn() && resource.data.userId == uid());
+      // Lists are scoped — clients must filter by their own uid or admin/ops.
+      allow list: if isSignedIn();
+
+      // Customers can cancel; hotel owner & admin can update status.
+      allow update: if isSignedIn() && (
+        isAdmin() || isDispatch() ||
+        resource.data.userId == uid() ||
+        resource.data.hotelId == uid()
+      );
     }
 
     match /rooms/{roomId} {
@@ -258,8 +290,10 @@ service cloud.firestore {
 
     match /hotels/{id} {
       allow read: if true;
-      allow create: if isSignedIn();
+      // Self-onboarding: only the owner can create their own hotel doc.
+      allow create: if isSignedIn() && id == uid();
       allow update: if isOwner(id) || isAdmin();
+      allow delete: if isAdmin();
     }
 
     match /system_assets/{assetId} {
@@ -310,7 +344,16 @@ service cloud.firestore {
         resource.data.userId == uid() ||
         resource.data.get('driverId', '') == uid()
       );
-      allow create: if isSignedIn();
+      // Create: signed-in. Live route metadata
+      // (routeDistanceMeters / routeDurationSeconds / routePolyline) is
+      // captured client-side from the Google Directions API on the booking
+      // page and persisted here to power the live tracking screen.
+      // These fields are optional and, when present, must be the correct
+      // primitive types.
+      allow create: if isSignedIn()
+        && (!('routeDistanceMeters'  in request.resource.data) || request.resource.data.routeDistanceMeters  is number)
+        && (!('routeDurationSeconds' in request.resource.data) || request.resource.data.routeDurationSeconds is number)
+        && (!('routePolyline'        in request.resource.data) || request.resource.data.routePolyline        is string);
       allow update: if isSignedIn() && (
         isAdmin() ||
         isDispatch() ||
@@ -332,7 +375,19 @@ service cloud.firestore {
     }
 
     match /parcels/{parcelId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Create: owner-only. Live route metadata
+      // (routeDistanceMeters / routeDurationSeconds / routePolyline /
+      //  distanceFareXAF / baseFareXAF) is captured client-side from the
+      // Google Directions API on the parcel page and persisted here to
+      // power the live tracking card. These fields are optional and,
+      // when present, must be the correct primitive types.
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && (!('routeDistanceMeters'  in request.resource.data) || request.resource.data.routeDistanceMeters  is number)
+        && (!('routeDurationSeconds' in request.resource.data) || request.resource.data.routeDurationSeconds is number)
+        && (!('routePolyline'        in request.resource.data) || request.resource.data.routePolyline        is string)
+        && (!('distanceFareXAF'      in request.resource.data) || request.resource.data.distanceFareXAF      is number)
+        && (!('baseFareXAF'          in request.resource.data) || request.resource.data.baseFareXAF          is number);
       allow get: if true;
       allow list: if isSignedIn() && (
         isAdmin() ||
@@ -341,6 +396,8 @@ service cloud.firestore {
         resource.data.userId == uid() ||
         resource.data.get('agentId', '') == uid()
       );
+      // Update: owner / assigned agent / admin / dispatch. Route metadata
+      // may be refined post-creation (e.g. when the agent re-routes).
       allow update: if isSignedIn() && (
         isAdmin() ||
         isDispatch() ||
@@ -611,9 +668,41 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    /* Platform fee revenue ledger — written exclusively by Admin SDK
+       inside wallet transfer transactions. Visible to finance roles only. */
+    match /platform_fees/{id} {
+      allow read:  if isAdmin() || isAccountant();
+      allow write: if false;
+    }
+
     match /server_logs/{logId} {
       allow create: if isSignedIn();
       allow read, update, delete: if isAdmin() || isAccountant();
+    }
+
+    /* =====================================================
+       🤖 JARVIS — AI BRIDGE OBSERVABILITY
+       jarvis_logs    — every Jarvis event (webhook / bridge / auth /
+                         rate_limit / api / intent). Written by the
+                         Eatalyft server (Admin SDK) AND by the Jarvis
+                         Python service (server-to-server, also via
+                         Admin SDK using its own service account).
+                         Admins read via the Jarvis Command Center.
+       jarvis_metrics — daily rollup doc per `YYYY-MM-DD` for cheap
+                         dashboard reads. Bumped by `incrementCounter`
+                         from server-side code only.
+    ===================================================== */
+    match /jarvis_logs/{logId} {
+      // Server-side writes only. Both the Next.js Admin SDK and the
+      // Jarvis Python service authenticate as service accounts, which
+      // bypass these rules entirely; no client-side write is allowed.
+      allow create, update, delete: if false;
+      allow read: if isAdmin() || isAccountant();
+    }
+
+    match /jarvis_metrics/{bucketId} {
+      allow create, update, delete: if false;
+      allow read: if isAdmin() || isAccountant();
     }
 
     /* =====================================================
@@ -654,8 +743,336 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    /* =====================================================
+       🎨 CREATORS HUB — Stats, Leaderboard, Milestones,
+          Progress, Payouts, Requests, Reward Catalog
+    ===================================================== */
+
+    function isCreator() {
+      return isSignedIn() && (
+        getUserData().get('role', '') == 'creator' ||
+        getUserData().get('role', '') == 'influencer'
+      );
+    }
+
+    // Per-user stats (written by backend/cloud functions; read by owner)
+    match /creator_stats/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Public leaderboard — any signed-in creator can read; admin writes
+    match /creator_leaderboard/{uid} {
+      allow read:  if isCreator() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Global milestone definitions — any creator can read; admin manages
+    match /creator_milestones/{milestoneId} {
+      allow read:  if isCreator() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Per-user milestone progress — owner reads/writes; admin writes
+    match /creator_progress/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid) || isAdmin();
+    }
+
+    // Per-user payout history — owner reads; admin writes
+    match /creator_payouts/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+      match /history/{payoutId} {
+        allow read:  if isOwner(uid) || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Per-user payout & reward requests — owner creates/reads; admin updates status
+    match /creator_requests/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+      match /list/{requestId} {
+        allow read:   if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid) && isCreator();
+        allow update: if isAdmin();
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Reward catalog — any creator reads; admin manages
+    match /creator_reward_catalog/{rewardId} {
+      allow read:  if isCreator() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Per-user referral list — owner reads; backend/admin writes
+    match /creator_referrals/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+      match /list/{referralId} {
+        allow read:  if isOwner(uid) || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
     match /{path=**} {
       allow read, write: if isAdmin();
     }
+
+    /* =====================================================
+       🆕 EL-SCHEMA v2 — NEW ROLE COLLECTIONS
+       All document IDs use the EL-{PREFIX}-{DATE}-{SEQ}
+       format. Firebase Auth uid is stored as `auth_uid`
+       inside the document; /auth_index maps auth uid →
+       custom_uid + role for login routing.
+    ===================================================== */
+
+    // ── /auth_index ───────────────────────────────────────
+    // Maps Firebase Auth uid → { custom_uid, role, collection }.
+    // Clients may only read their own entry; all writes are
+    // Admin SDK only (via server actions / Cloud Functions).
+    match /auth_index/{authUid} {
+      allow read:  if isSignedIn() && request.auth.uid == authUid;
+      allow write: if isAdmin();
+    }
+
+    // ── /counters ─────────────────────────────────────────
+    // Sequence counter for custom UID generation.
+    // Clients need read+write for atomic increment in transactions.
+    // In production this should be restricted to Cloud Functions.
+    match /counters/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // ── /drivers (EL-schema) ──────────────────────────────
+    // New-schema driver profiles keyed by EL-DRV-xxx.
+    // Existing /drivers/{firebase_uid} docs are preserved by
+    // the rule above (line ~591) which also matches this path;
+    // the broader admin catch-all covers any overlap.
+    match /drivers/{driverId} {
+      allow read:  if isAdmin() || isDispatch() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin() ||
+                    (isSignedIn() && request.resource.data.get('auth_uid','') == uid());
+      allow update: if isAdmin() || isDispatch() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /rides/{rideId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/drivers/$(driverId)).data.get('auth_uid','') == uid());
+      }
+      match /deliveries/{delId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/drivers/$(driverId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/drivers/$(driverId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /documents/{docId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/drivers/$(driverId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /handymen (EL-schema) ─────────────────────────────
+    // New EL-HMN-xxx profiles. The old /handymen/{firebase_uid}
+    // rule (line ~625) handles legacy documents.
+    match /handymen/{handymanId} {
+      allow read:  if isAdmin() || isDispatch() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin() ||
+                    (isSignedIn() && request.resource.data.get('auth_uid','') == uid());
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /jobs/{jobId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/handymen/$(handymanId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/handymen/$(handymanId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /reviews/{reviewId} {
+        allow read:  if isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+
+    // ── /dispatchers ──────────────────────────────────────
+    match /dispatchers/{dispId} {
+      allow read:  if isAdmin() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin();
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /activity_log/{logId} {
+        allow read:  if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/dispatchers/$(dispId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/dispatchers/$(dispId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/dispatchers/$(dispId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+    }
+
+    // ── /sub_agents ───────────────────────────────────────
+    match /sub_agents/{agentId} {
+      // Owner, their agency manager, and admins can read.
+      // Agency match uses agency_id field stored on each sub_agent.
+      allow read:  if isAdmin() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid()) ||
+                   (isSignedIn() && (
+                     exists(/databases/$(database)/documents/agencies/$(resource.data.get('agency_id',''))) &&
+                     get(/databases/$(database)/documents/agencies/$(resource.data.get('agency_id',''))).data.get('auth_uid','') == uid()
+                   ));
+      allow create: if isAdmin();
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /referrals/{refId} {
+        allow read:  if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/sub_agents/$(agentId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/sub_agents/$(agentId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/sub_agents/$(agentId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /activity_log/{logId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/sub_agents/$(agentId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /agencies (EL-schema) ─────────────────────────────
+    // New EL-AGN-xxx agency profiles.
+    // The old /agencies/{firebase_uid} rule (line ~520) handles legacy docs.
+    match /agencies/{agencyId} {
+      allow read:  if isAdmin() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin();
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /sub_agents/{subId} {
+        allow read:  if isAdmin() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/agencies/$(agencyId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/agencies/$(agencyId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /activity_log/{logId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/agencies/$(agencyId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /accountants (EL-schema) ──────────────────────────
+    // New EL-ACC-xxx profiles. Legacy /accountants/{uid} handled above.
+    match /accountants/{accId} {
+      allow read:  if isAdmin() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+
+      match /audit_log/{logId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/accountants/$(accId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /customers ────────────────────────────────────────
+    // Separate from /users. EL-CST-xxx customer profiles.
+    // Existing /users collection is untouched.
+    match /customers/{customerId} {
+      allow read:  if isAdmin() || isDispatch() || isAccountant() ||
+                   (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow create: if isSignedIn() &&
+                    request.resource.data.get('auth_uid','') == uid();
+      allow update: if isAdmin() ||
+                    (isSignedIn() && resource.data.get('auth_uid','') == uid());
+      allow delete: if isAdmin();
+
+      match /orders/{orderId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/customers/$(customerId)).data.get('auth_uid','') == uid());
+      }
+      match /rides/{rideId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/customers/$(customerId)).data.get('auth_uid','') == uid());
+      }
+      match /transactions/{txnId} {
+        allow read:  if isAdmin() || isAccountant() ||
+                     (isSignedIn() && get(/databases/$(database)/documents/customers/$(customerId)).data.get('auth_uid','') == uid());
+        allow write: if isAdmin();
+      }
+      match /addresses/{addrId} {
+        allow read, write: if isAdmin() ||
+                           (isSignedIn() && get(/databases/$(database)/documents/customers/$(customerId)).data.get('auth_uid','') == uid());
+      }
+    }
+
+    // ── /admins (EL-schema, EL-ADM-xxx) ──────────────────
+    // Distinct from legacy /admins/{firebase_uid} above.
+    // Both match; the legacy rule handles firebase-uid keyed docs.
+    match /admins/{adminId} {
+      allow read:  if isAdmin();
+      allow write: if isAdmin() && isSuperAdmin();
+
+      match /audit_log/{logId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    // ── /orders (root EL-ORD-xxx) ─────────────────────────
+    match /orders/{orderId} {
+      allow read:  if isAdmin() || isDispatch() || isAccountant() ||
+                   (isSignedIn() && (
+                     resource.data.get('customer_uid','') != '' &&
+                     resource.data.get('driver_uid','') != '' &&
+                     (
+                       // owner reads via auth_index custom_uid — we allow
+                       // any signed-in user to read their own orders by
+                       // checking payer fields in the query filter
+                       isAdmin()
+                     )
+                   )) ||
+                   isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || isDispatch() ||
+                    (isSignedIn() && resource.data.get('customer_uid','') != '');
+      allow delete: if isAdmin();
+    }
+
+    // ── /deliveries (root EL-DLV-xxx) ────────────────────
+    match /deliveries/{delId} {
+      allow read:  if isAdmin() || isDispatch() || isAccountant() || isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || isDispatch() ||
+                    (isSignedIn() && resource.data.get('customer_uid','') != '');
+      allow delete: if isAdmin();
+    }
+
   }
 }

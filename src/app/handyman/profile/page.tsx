@@ -245,10 +245,13 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
 
     return (
         <div className={cn(
-            "min-h-screen font-display selection:bg-primary selection:text-white pb-40 transition-all duration-700",
-            isDark ? "bg-[#120808] text-slate-100" : "bg-slate-50 text-slate-900"
+            "min-h-screen font-display selection:bg-[#f20d0d] selection:text-white pb-40 transition-all duration-700",
+            isDark ? "bg-[#070707] text-white" : "bg-[#f2f2f2] text-slate-900"
         )}>
-            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
+            <header className={cn(
+                "sticky top-0 z-50 backdrop-blur-xl border-b px-6 py-4 flex items-center justify-between",
+                isDark ? "bg-[#070707]/90 border-white/[0.07]" : "bg-[#f2f2f2]/90 border-slate-200"
+            )}>
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
@@ -272,7 +275,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                     
                     <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
-                        <Card className="border-none shadow-2xl bg-card overflow-hidden rounded-[3rem] relative group">
+                        <Card className={cn("border-none shadow-2xl overflow-hidden rounded-[3rem] relative group", isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200")}>
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                             <CardContent className="p-10 flex flex-col items-center text-center">
                                 <div className="relative group/avatar cursor-pointer">
@@ -337,7 +340,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                     <div className="lg:col-span-8 space-y-12">
                         <section className="space-y-6">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Professional Narrative</h3>
-                            <div className={cn("p-10 rounded-[3rem] shadow-inner relative overflow-hidden group hover:border-primary/30 transition-all duration-700", isDark ? "bg-white/5 border border-white/10" : "bg-white border border-slate-200")}>
+                            <div className={cn("p-10 rounded-[3rem] shadow-inner relative overflow-hidden group hover:border-[#f20d0d]/30 transition-all duration-700", isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200")}>
                                 <Quote className="absolute left-6 top-6 size-10 text-primary opacity-5" />
                                 <p className="leading-relaxed text-lg font-medium italic pl-6 relative z-10">
                                     "{pro.bio || 'Certified specialist dedicated to providing integrated technical solutions designed for the modern nomadic lifestyle.'}"
@@ -383,8 +386,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                             <div className="flex gap-6 overflow-x-auto no-scrollbar pb-6 snap-x">
                                 {displayReviews.length > 0 ? displayReviews.map(review => (
                                     <div key={review.id} className={cn(
-                                        "min-w-[300px] bg-card p-8 rounded-[3rem] border border-border/50 shadow-xl snap-center relative overflow-hidden group hover:border-primary/30 transition-all",
-                                        isDark ? "bg-white/5 border-white/5" : "bg-white border-slate-200"
+                                        "min-w-[300px] p-8 rounded-[3rem] shadow-xl snap-center relative overflow-hidden group hover:border-[#f20d0d]/30 transition-all",
+                                        isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200"
                                     )}>
                                         <Quote className="absolute right-8 top-8 size-8 text-primary opacity-5 group-hover:opacity-10 transition-opacity" />
                                         <div className="flex items-center gap-4 mb-8 relative z-10">
@@ -417,7 +420,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
 
             {isEditing && (
                 <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-500">
-                    <div className={cn("w-full max-w-lg rounded-[3rem] p-10 space-y-10 shadow-2xl animate-in slide-in-from-bottom-10 transition-all duration-700", isDark ? "bg-[#1a0c0c] text-white border border-white/10" : "bg-white text-slate-900 border border-slate-200")}>
+                    <div className={cn("w-full max-w-lg rounded-[3rem] p-10 space-y-10 shadow-2xl animate-in slide-in-from-bottom-10 transition-all duration-700", isDark ? "bg-[#0f0f0f] text-white border border-white/[0.07]" : "bg-white text-slate-900 border border-slate-200")}>
                         <div className="flex justify-between items-center">
                             <div className="flex items-center gap-4">
                                 <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Settings size={20} /></div>

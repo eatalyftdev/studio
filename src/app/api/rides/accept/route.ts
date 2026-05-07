@@ -5,6 +5,7 @@ import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 import { verifyToken } from '@/lib/api-auth';
 import { triggerRideBooked } from '@/lib/mail/triggers';
+import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -94,6 +95,7 @@ export async function POST(request: NextRequest) {
       return {
         success: true,
         chatId: chatRef.id,
+        _userId: ride.userId,
         _email: {
           to: userData.email,
           userName: `${userData.firstName || 'Rider'} ${userData.lastName || ''}`.trim(),
@@ -126,6 +128,20 @@ export async function POST(request: NextRequest) {
         paymentMethod: result._email.paymentMethod,
         trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/ride/${rideId}`,
       }).catch(err => logger.warn('[Rides/Accept] Email trigger failed', { extra: { error: err.message } }));
+    }
+
+    /* Notify passenger via WhatsApp + FCM (non-blocking) */
+    if (result._email) {
+      const notifyUserId = (result as any)._userId;
+      if (notifyUserId) {
+        fetchUserForNotification(notifyUserId).then(u => {
+          if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.RIDE_ACCEPTED, {
+            driverName: result._email!.driverName,
+            plate:      result._email!.vehicleDetails,
+            eta:        result._email!.eta ?? '10–15 min',
+          }).catch(() => {});
+        }).catch(() => {});
+      }
     }
 
     return NextResponse.json({ success: result.success, chatId: result.chatId });

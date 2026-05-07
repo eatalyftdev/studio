@@ -144,7 +144,7 @@ export default function RadarTerminal() {
     if (loadError) return <div className="p-20 text-center uppercase font-black text-primary">Map Protocol Failure</div>;
 
     return (
-        <div className="flex h-screen overflow-hidden bg-background">
+        <div className={cn("flex h-screen overflow-hidden", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Workforce Registry Sidebar */}
             <aside className="w-full md:w-[400px] border-r border-border/50 bg-card flex flex-col shrink-0 z-20 shadow-2xl">
                 <div className="p-8 border-b border-border/50 bg-secondary/10 space-y-6">
@@ -162,7 +162,7 @@ export default function RadarTerminal() {
                     <div className="relative group">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input 
-                            className="h-12 pl-11 rounded-2xl bg-background border-border/50 shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20" 
+                            className={cn("h-12 pl-11 rounded-2xl border-border/50 shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20", isDark ? "bg-[#0f0f0f]" : "bg-white")} 
                             placeholder="Filter Grid Node..." 
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
@@ -276,7 +276,7 @@ export default function RadarTerminal() {
                                 position={{ lat: selectedPartner.location.latitude, lng: selectedPartner.location.longitude }}
                                 onCloseClick={() => setSelectedPartner(null)}
                             >
-                                <div className="p-3 min-w-[220px] text-foreground font-display bg-background animate-in fade-in zoom-in-95 duration-300">
+                                <div className={cn("p-3 min-w-[220px] text-foreground font-display animate-in fade-in zoom-in-95 duration-300", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                                     <div className="flex items-center gap-3 mb-3">
                                         <Avatar className="size-10 rounded-xl border border-border/50">
                                             <AvatarImage src={selectedPartner.photoUrl} className="object-cover" />

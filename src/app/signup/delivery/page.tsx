@@ -332,8 +332,6 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Fleet Deployment"
       subtitle="Start earning with the E-send logistics grid."
       heroTitle="FLEET AGENT"

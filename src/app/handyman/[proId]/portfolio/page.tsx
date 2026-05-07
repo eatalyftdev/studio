@@ -71,6 +71,13 @@ export default function ProfessionalPortfolioPage() {
     const { toast } = useToast();
     const proId = params.proId as string;
 
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
+
     const proRef = useMemoFirebase(() => {
         if (!firestore || !proId) return null;
         return doc(firestore, 'handymen', proId);
@@ -136,7 +143,7 @@ export default function ProfessionalPortfolioPage() {
     const displayReviews = reviews?.filter(r => r.id !== '_init') || [];
 
     return (
-        <div className="min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white pb-40">
+        <div className={cn("min-h-screen text-foreground font-display selection:bg-primary selection:text-white pb-40", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             <header className="fixed top-0 left-0 right-0 z-50 p-6 pt-12 flex items-center justify-between pointer-events-none">
                 <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/20 backdrop-blur-md border border-white/10 text-white pointer-events-auto shadow-xl active:scale-90 transition-all" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
@@ -146,7 +153,7 @@ export default function ProfessionalPortfolioPage() {
                 </Button>
             </header>
 
-            <main className="w-full max-w-md mx-auto bg-background min-h-screen shadow-2xl relative">
+            <main className={cn("w-full max-w-md mx-auto min-h-screen shadow-2xl relative", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                 <section className="relative h-[450px] w-full overflow-hidden">
                     <Image 
                         src={pro.profileImageUrl || 'https://picsum.photos/seed/handyman/800/1200'} 
@@ -216,7 +223,7 @@ export default function ProfessionalPortfolioPage() {
                                     <div className="flex items-center gap-4 mb-6 relative z-10">
                                         <Avatar className="size-12 border-2 border-primary/10 rounded-2xl shadow-lg">
                                             <AvatarImage src={review.userAvatar} className="object-cover" />
-                                            <AvatarFallback className="font-black bg-background text-primary uppercase text-xs">{review.userName[0]}</AvatarFallback>
+                                            <AvatarFallback className={cn("font-black text-primary uppercase text-xs", isDark ? "bg-[#1a1a1a]" : "bg-white")}>{review.userName[0]}</AvatarFallback>
                                         </Avatar>
                                         <div className="min-w-0">
                                             <p className="font-black text-sm uppercase tracking-tighter text-foreground truncate">{review.userName}</p>

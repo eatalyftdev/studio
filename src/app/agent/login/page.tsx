@@ -8,7 +8,10 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
+import { isLockedOut } from '@/lib/auth-rate-limiter';
 import { ShieldAlert, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +36,7 @@ export default function AgentLoginPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [emailForLock, setEmailForLock] = useState('');
   const { isLocked, countdown, verifyRecaptcha, handleLoginSuccess: recordSuccess, handleLoginFailure } = useAuthSecurity({
     identifier: emailForLock,
@@ -50,7 +54,8 @@ export default function AgentLoginPage() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
-    
+    try { await setSessionFromIdToken(await user.getIdToken()); } catch {}
+
     const agentDocRef = doc(firestore, 'agents', user.uid);
     const agentDocSnap = await getDoc(agentDocRef);
     if (agentDocSnap.exists()) {
@@ -71,8 +76,10 @@ export default function AgentLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
     setEmailForLock(email);
-    if (isLocked) {
-      toast({ variant: 'destructive', title: 'Account Locked', description: `Try again in ${countdown}.` });
+    const lockStatus = isLockedOut(email);
+    if (lockStatus.locked) {
+      const mins = Math.ceil(lockStatus.remainingMs / 60000);
+      toast({ variant: 'destructive', title: 'Account Locked', description: `Too many failed attempts. Try again in ${mins} minute${mins !== 1 ? 's' : ''}.` });
       return;
     }
     const captchaOk = await verifyRecaptcha('agent_login');
@@ -87,8 +94,10 @@ export default function AgentLoginPage() {
       return;
     }
     try {
+      localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
       const userCredential = await signInWithEmailAndPassword(auth, email, data.password);
       recordSuccess(email);
+      loginV2(email, data.password, 'delivery_agent').catch(() => {});
       await handleLoginSuccess(userCredential.user);
     } catch (error) {
       const result = handleLoginFailure(email);
@@ -154,6 +163,10 @@ export default function AgentLoginPage() {
             </FormItem>
           )}
         />
+        <label className="flex items-center gap-2.5 cursor-pointer group">
+          <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} className="size-4 rounded accent-primary cursor-pointer" />
+          <span className="text-xs font-bold text-muted-foreground group-hover:text-foreground transition-colors">Remember me for 30 days</span>
+        </label>
         <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
              <span>{loading ? 'INITIATING...' : 'SECURE LOGIN'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
@@ -167,8 +180,6 @@ export default function AgentLoginPage() {
       activeTab="login"
       formFields={loginFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Agent Access"
       subtitle="Welcome back to the smart fleet network."
       heroTitle="E-SEND LOGISTICS"

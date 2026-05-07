@@ -205,7 +205,7 @@ function DriverGridMapContent() {
     if (isUserLoading || isDriverLoading || isWalletLoading) return <LoadingSpinner />;
 
     return (
-        <div className="relative h-screen w-full flex flex-col justify-between overflow-hidden bg-background font-display">
+        <div className={cn("relative h-screen w-full flex flex-col justify-between overflow-hidden font-display", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* GOOGLE MAP LAYER */}
             <div className="absolute inset-0 z-0">
                 <GoogleMap
@@ -305,7 +305,7 @@ function DriverGridMapContent() {
             
             {/* MISSION DISPATCH BOTTOM SHEET */}
             {activeRequestNode && rideManifest ? (
-                <div className="relative z-40 bg-background dark:bg-background-dark rounded-t-[3rem] shadow-[0_-15px_50px_rgba(0,0,0,0.2)] dark:shadow-[0_-15px_50px_rgba(0,0,0,0.8)] border-t border-border/50 dark:border-white/10 w-full animate-in slide-in-from-bottom-full duration-700 pb-32 md:pb-6">
+                <div className={cn("relative z-40 rounded-t-[3rem] border-t border-border/50 w-full animate-in slide-in-from-bottom-full duration-700 pb-32 md:pb-6", isDark ? "bg-[#0f0f0f] shadow-[0_-15px_50px_rgba(0,0,0,0.8)] border-white/10" : "bg-white shadow-[0_-15px_50px_rgba(0,0,0,0.2)]")}>
                     <div className="w-full flex justify-center pt-4 pb-2">
                         <div className="h-1.5 w-16 rounded-full bg-border dark:bg-white/10 animate-pulse"></div>
                     </div>
@@ -392,7 +392,7 @@ export default function DriverMapPage() {
 
     if (!isKeyValid) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+            <div className="flex h-screen flex-col items-center justify-center p-8 text-center gap-6 bg-[#070707]">
                 <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                     <ShieldAlert size={40} />
                 </div>

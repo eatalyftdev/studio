@@ -95,6 +95,12 @@ export default function DriverWalletPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
+  const [isDark, setIsDark] = React.useState(false);
+
+  React.useEffect(() => {
+      const theme = localStorage.getItem('theme') || 'dark';
+      setIsDark(theme === 'dark');
+  }, []);
 
   const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
   const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(15)) : null, [firestore, user]);
@@ -134,7 +140,7 @@ export default function DriverWalletPage() {
   if (!user) return null;
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col min-h-screen bg-background text-foreground font-display animate-in fade-in duration-1000">
+    <div className={cn("w-full max-w-7xl mx-auto flex flex-col min-h-screen text-foreground font-display animate-in fade-in duration-1000", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
         <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4">
                 <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50 active:scale-90 transition-all md:hidden" onClick={() => router.back()}>
@@ -248,7 +254,7 @@ export default function DriverWalletPage() {
             </section>
 
             <div className="p-10 rounded-[3.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">
-                <div className="size-16 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
+                <div className={cn("size-16 rounded-3xl mx-auto flex items-center justify-center border border-border shadow-inner", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                     <ShieldCheck size={24} className="text-primary" />
                 </div>
                 <div className="space-y-2">

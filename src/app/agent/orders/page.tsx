@@ -26,7 +26,7 @@ type AssignedOrder = {
   orderDate?: { toDate: () => Date };
 };
 
-const OrderCard = ({ order }: { order: AssignedOrder }) => {
+const OrderCard = ({ order, isDark }: { order: AssignedOrder; isDark: boolean }) => {
   const router = useRouter();
   const deliveryId = order.orderType === 'parcel' ? order.id : order.id;
   const location = order.pickupLocation || order.deliveryAddress || 'Verified Corridor';
@@ -62,7 +62,7 @@ const OrderCard = ({ order }: { order: AssignedOrder }) => {
 
       <div className="flex items-center justify-between text-xs bg-secondary/30 p-5 rounded-2xl border border-border/50 group-hover:bg-secondary/50 transition-all relative z-10 shadow-inner">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="size-10 rounded-xl bg-background flex items-center justify-center text-primary shadow-sm shrink-0 border border-border/50">
+          <div className={cn("size-10 rounded-xl flex items-center justify-center text-primary shadow-sm shrink-0 border border-border/50", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
             <MapPin size={18} />
           </div>
           <p className="text-xs font-black uppercase tracking-widest truncate text-foreground/80">{location}</p>
@@ -148,7 +148,7 @@ export default function AgentOrdersPage() {
   if (isLoading) return <LoadingSpinner />;
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-display antialiased pb-32 transition-colors duration-700">
+    <div className={cn("flex min-h-screen w-full flex-col text-foreground font-display antialiased pb-32 transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 md:px-10 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
@@ -174,7 +174,7 @@ export default function AgentOrdersPage() {
         {allAssignedOrders.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {allAssignedOrders.map((order) => (
-              <OrderCard key={`${order.orderType}-${order.id}`} order={order} />
+              <OrderCard key={`${order.orderType}-${order.id}`} order={order} isDark={isDark} />
             ))}
           </div>
         ) : (

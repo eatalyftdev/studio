@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
-import { Home, Wallet, History, Settings, User as UserIcon, ClipboardList, Activity, Zap, ShieldCheck } from 'lucide-react';
+import { Home, Wallet, History, Settings, User as UserIcon, ClipboardList, Activity, Zap, ShieldCheck, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { ReactNode, useState, useEffect, useRef } from 'react';
@@ -17,6 +17,7 @@ const navItems = [
   { href: '/agent/dashboard', label: 'Radar', icon: Activity },
   { href: '/agent/orders', label: 'Tasks', icon: ClipboardList },
   { label: 'Mission', icon: Zap, isCentral: true },
+  { href: '/agent/chats', label: 'Comms', icon: MessageSquare },
   { href: '/agent/history', label: 'Ledger', icon: History },
   { href: '/agent/profile', label: 'Identity', icon: UserIcon },
 ];
@@ -35,7 +36,13 @@ export default function AgentLayout({
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAgent, setIsAgent] = useState(false);
     const [isApproved, setIsApproved] = useState(false);
+    const [isDark, setIsDark] = useState(true);
     const presenceStopperRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const isAuthPage = pathname === '/agent/login' || pathname === '/signup/delivery';
     const isPendingPage = pathname === '/agent/pending';
@@ -47,6 +54,12 @@ export default function AgentLayout({
     }, [user, firestore]);
 
     const { data: agent } = useDoc<any>(agentRef);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        if (theme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+    }, []);
     
     useEffect(() => {
         if (isUserLoading) return;
@@ -147,7 +160,7 @@ export default function AgentLayout({
         <link rel="manifest" href="/agent-manifest.json" />
         <meta name="theme-color" content="#1a0c0c" />
       </Head>
-      <div className="min-h-dvh bg-background text-foreground font-display flex transition-colors duration-700">
+      <div className={cn("min-h-dvh text-foreground font-display flex transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
 
         {/* Desktop sidebar — hidden on mobile */}
         {showNav && (

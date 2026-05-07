@@ -1,19 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
   ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../../../shared/firebase';
 import { useAuthStore } from '../../../shared/store';
 import { api } from '../../../shared/api';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency } from '../../../shared/utils';
 
+type PlatformFee = { type: 'fixed' | 'percentage'; value: number };
+
 const PAYMENT_METHODS = [
-  { id: 'wallet', icon: '💳', label: 'EataPay Wallet' },
-  { id: 'mtn', icon: '📱', label: 'MTN Mobile Money' },
-  { id: 'orange', icon: '🟠', label: 'Orange Money' },
+  { id: 'wallet', icon: '💳', label: 'EataPay Wallet', api: 'wallet' as const },
+  { id: 'mtn', icon: '📱', label: 'MTN Mobile Money', api: 'momopay' as const },
+  { id: 'orange', icon: '🟠', label: 'Orange Money', api: 'momopay' as const },
 ];
+
+// Fallback only used until the live admin config arrives.
+const FALLBACK_FEE: PlatformFee = { type: 'fixed', value: 500 };
 
 export default function BusCheckout() {
   const { tripId, seats, fare } = useLocalSearchParams<{ tripId: string; seats: string; fare: string }>();
@@ -26,24 +33,61 @@ export default function BusCheckout() {
   const [payment, setPayment] = useState('wallet');
   const [submitting, setSubmitting] = useState(false);
 
-  const totalFare = parseInt(fare || '0', 10);
-  const bookingFee = 500 * seatList.length;
-  const grand = totalFare + bookingFee;
+  // Live-subscribe to the central pricing config so changes made in
+  // admin/settings/bus immediately reflect on the customer's checkout total.
+  const [platformFee, setPlatformFee] = useState<PlatformFee>(FALLBACK_FEE);
+  const [feeLoaded, setFeeLoaded] = useState(false);
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'system', 'settings', 'bus', 'config'),
+      snap => {
+        const d = snap.data() as any;
+        if (d?.platformFee?.type && d.platformFee.value != null) {
+          setPlatformFee({
+            type: d.platformFee.type === 'percentage' ? 'percentage' : 'fixed',
+            value: Number(d.platformFee.value) || 0,
+          });
+        }
+        setFeeLoaded(true);
+      },
+      err => {
+        console.warn('[Bus/Checkout] platform fee subscribe failed', err);
+        setFeeLoaded(true);
+      },
+    );
+    return () => unsub();
+  }, []);
+
+  const fareTotal = parseInt(fare || '0', 10);
+  const farePerSeat = seatList.length > 0 ? Math.round(fareTotal / seatList.length) : 0;
+
+  const bookingFeePerSeat = useMemo(() => {
+    if (platformFee.type === 'percentage') {
+      return Math.round((farePerSeat * platformFee.value) / 100);
+    }
+    return Math.round(platformFee.value);
+  }, [platformFee, farePerSeat]);
+
+  const bookingFee = bookingFeePerSeat * seatList.length;
+  const grand = fareTotal + bookingFee;
 
   const submit = async () => {
     if (!name.trim() || !phone.trim()) {
       Alert.alert('Missing info', 'Please fill in passenger name and phone.');
       return;
     }
+    const method = PAYMENT_METHODS.find(m => m.id === payment);
+    if (!method) return;
+
     setSubmitting(true);
     try {
-      const res = await api.post<{ bookingId: string; status: string }>('/api/bus/book-trip', {
+      const res = await api.post<{ bookingId: string; ticketIds?: string[] }>('/api/bus/book-trip', {
         tripId,
-        seats: seatList,
+        seatNumbers: seatList,
         passengerName: name,
         passengerPhone: phone,
-        paymentMethod: payment,
-        totalAmount: grand,
+        paymentMethod: method.api,
       });
       router.replace(`/bus/ticket/${res.bookingId}` as any);
     } catch (e: any) {
@@ -84,9 +128,26 @@ export default function BusCheckout() {
         ))}
 
         <View style={styles.summary}>
-          <View style={styles.row}><Text style={styles.sumLabel}>Fare</Text><Text style={styles.sumValue}>{formatCurrency(totalFare)}</Text></View>
-          <View style={styles.row}><Text style={styles.sumLabel}>Booking fee</Text><Text style={styles.sumValue}>{formatCurrency(bookingFee)}</Text></View>
-          <View style={[styles.row, { marginTop: 8 }]}><Text style={styles.totalLabel}>Total</Text><Text style={styles.totalValue}>{formatCurrency(grand)}</Text></View>
+          <View style={styles.row}>
+            <Text style={styles.sumLabel}>Fare ({seatList.length} × {formatCurrency(farePerSeat)})</Text>
+            <Text style={styles.sumValue}>{formatCurrency(fareTotal)}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.sumLabel}>
+              Platform fee
+              {platformFee.type === 'percentage'
+                ? ` (${platformFee.value}% × ${seatList.length})`
+                : ` (${formatCurrency(platformFee.value)} × ${seatList.length})`}
+            </Text>
+            <Text style={styles.sumValue}>{formatCurrency(bookingFee)}</Text>
+          </View>
+          <Text style={styles.feeNote}>
+            {feeLoaded ? 'Set by EataLyft admin · updates apply to new tickets only.' : 'Loading current platform fee…'}
+          </Text>
+          <View style={[styles.row, { marginTop: 8 }]}>
+            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalValue}>{formatCurrency(grand)}</Text>
+          </View>
         </View>
       </ScrollView>
 
@@ -125,8 +186,9 @@ const styles = StyleSheet.create({
   radioActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   summary: { backgroundColor: Colors.surface, borderRadius: BorderRadius.lg, padding: Spacing.md, marginTop: Spacing.md, borderWidth: 1, borderColor: Colors.border },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 3 },
-  sumLabel: { ...Fonts.regular, fontSize: 13, color: Colors.textSecondary },
+  sumLabel: { ...Fonts.regular, fontSize: 13, color: Colors.textSecondary, flex: 1, marginRight: 8 },
   sumValue: { ...Fonts.semibold, fontSize: 14, color: Colors.white },
+  feeNote: { ...Fonts.regular, fontSize: 11, color: Colors.textMuted, fontStyle: 'italic', marginTop: 2 },
   totalLabel: { ...Fonts.bold, fontSize: 16, color: Colors.white },
   totalValue: { ...Fonts.extrabold, fontSize: 22, color: Colors.primary },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: Spacing.md, paddingBottom: 28, backgroundColor: Colors.background, borderTopWidth: 1, borderTopColor: Colors.border },

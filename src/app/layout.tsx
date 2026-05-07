@@ -10,6 +10,7 @@ import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
 import StructuredData from '@/components/StructuredData';
 import OfflineDetector from '@/components/OfflineDetector';
+import OfflineQueueBanner from '@/components/OfflineQueueBanner';
 import LogoutSyncListener from '@/components/LogoutSyncListener';
 import { getDb } from '@/ai/firebase';
 import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
@@ -32,9 +33,11 @@ export const viewport: Viewport = {
   themeColor: '#221010',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 5,
-  userScalable: true,
+  maximumScale: 1,
+  minimumScale: 1,
+  userScalable: false,
   viewportFit: 'cover',
+  interactiveWidget: 'resizes-visual',
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -120,7 +123,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className={`${notoSans.variable} ${plusJakarta.variable}`}>
       <head suppressHydrationWarning>
         {/* Capture beforeinstallprompt before ANY React code mounts */}
-        <script dangerouslySetInnerHTML={{ __html: `
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `
           window.__pwa_install_prompt = null;
           window.__pwa_install_listeners = [];
           window.addEventListener('beforeinstallprompt', function(e) {
@@ -153,7 +156,7 @@ export default function RootLayout({
         <meta name="msapplication-TileImage" content="/icons/icon-192x192.png" />
         <StructuredData />
       </head>
-      <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-dvh w-full" suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" suppressHydrationWarning>
         <LayoutMonitorProvider>
           <FirebaseClientProvider>
             <LanguageProvider>
@@ -173,6 +176,7 @@ export default function RootLayout({
         <LogoutSyncListener />
         <Toaster />
         <OfflineDetector />
+        <OfflineQueueBanner />
       </body>
     </html>
   );

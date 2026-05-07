@@ -7,6 +7,7 @@ import { logger } from '@/lib/server-logger';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { templates } from '@/lib/mail/templates';
+import { notifyUser, NotificationEvent } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -192,6 +193,22 @@ export async function POST(request: NextRequest) {
                     }).catch((e: Error) => logger.warn('update-status: cancellation email failed', { extra: { err: e.message, email } }));
                 });
             }
+
+            /* WhatsApp notifications to all passengers (non-blocking) */
+            userIds.forEach(uid => {
+              (async () => {
+                try {
+                  const { fetchUserForNotification } = await import('@/lib/notifications');
+                  const u = await fetchUserForNotification(uid);
+                  if (u) {
+                    await notifyUser(u, ['whatsapp'], NotificationEvent.TRIP_STATUS_UPDATE, {
+                      status: STATUS_LABELS[tripStatus].title,
+                      detail: STATUS_LABELS[tripStatus].body(stationName),
+                    });
+                  }
+                } catch { /* non-fatal */ }
+              })();
+            });
         }
 
         logger.info('update-status: success', { userId: callerUid, extra: { tripId, status: tripStatus } });

@@ -39,7 +39,9 @@ import {
     Shield,
     ShieldAlert,
     Info,
-    CheckCircle2
+    CheckCircle2,
+    Phone,
+    MessageSquare
 } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -96,6 +98,12 @@ function HandymanPageContent() {
   const [selectedTime, setSelectedTime] = useState('10:00 - 12:00');
   const [selectedHandymanId, setSelectedHandymanId] = useState<string | null>(searchParams.get('proId'));
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [isDark, setIsDark] = useState(true);
+
+  useEffect(() => {
+    const theme = localStorage.getItem('theme') || 'dark';
+    setIsDark(theme === 'dark');
+  }, []);
 
   const dates = useMemo(generateDates, []);
 
@@ -150,7 +158,7 @@ function HandymanPageContent() {
   const estimate = selectedHandyman ? (selectedHandyman.ratePerHour * 2) : 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32 transition-colors">
+    <div className={cn("flex min-h-screen flex-col font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32 transition-colors", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
       <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
@@ -297,12 +305,35 @@ function HandymanPageContent() {
                                                 <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                             </div>
                                         </div>
-                                        <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
-                                            <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all px-4" asChild>
-                                                <Link href={`/handyman/${pro.id}/portfolio`}><Eye className="size-3.5 mr-2" /> View Portfolio</Link>
+                                        <div className="flex items-center justify-between pt-4 border-t border-border/10 relative z-10 gap-2">
+                                            <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all px-3 shrink-0" asChild>
+                                                <Link href={`/handyman/${pro.id}/portfolio`}><Eye className="size-3.5 mr-1.5" /> Portfolio</Link>
                                             </Button>
-                                            <div className={cn('size-10 rounded-xl border-2 flex items-center justify-center transition-all', selectedHandymanId === pro.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
-                                                <Check size={20} strokeWidth={3} />
+                                            <div className="flex items-center gap-2">
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="size-10 rounded-xl border-border/50 hover:bg-primary/5 hover:border-primary/30 active:scale-90 transition-all shrink-0"
+                                                    onClick={(e) => { e.stopPropagation(); router.push(`/handyman/${pro.id}/portfolio`); }}
+                                                    title="Message Professional"
+                                                >
+                                                    <MessageSquare size={15} className="text-primary" />
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="size-10 rounded-xl border-border/50 hover:bg-primary/5 hover:border-primary/30 active:scale-90 transition-all shrink-0"
+                                                    asChild
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    title="Call Professional"
+                                                >
+                                                    <a href={`tel:${pro.phoneNumber || ''}`}>
+                                                        <Phone size={15} className="text-primary" />
+                                                    </a>
+                                                </Button>
+                                                <div className={cn('size-10 rounded-xl border-2 flex items-center justify-center transition-all shrink-0', selectedHandymanId === pro.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
+                                                    <Check size={18} strokeWidth={3} />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -342,7 +373,7 @@ function HandymanPageContent() {
       </main>
 
       <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
-        <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+        <DialogContent className={cn("max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
             <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
                 <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                     <Wrench className="text-primary size-6 animate-pulse" /> FixHub Protocol
@@ -392,7 +423,7 @@ export default function HandymanPage() {
 
   if (!isKeyValid) {
       return (
-          <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+          <div className="flex min-h-screen flex-col items-center justify-center p-8 text-center gap-6 bg-[#070707]">
               <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                   <Wrench size={40} />
               </div>

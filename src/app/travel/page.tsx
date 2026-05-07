@@ -65,7 +65,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { GoogleMap, useLoadScript, MarkerF, InfoWindowF, Autocomplete } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
 import { Badge } from '@/components/ui/badge';
 import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import { haversineDistance } from '@/lib/utils';
@@ -75,7 +75,7 @@ import { DateRange } from "react-day-picker";
 import { format, addDays } from "date-fns";
 import { useToast } from '@/hooks/use-toast';
 
-const TRAVEL_LIBRARIES: ('places')[] = ['places'];
+const TRAVEL_LIBRARIES: never[] = [];
 
 type Flight = {
     id: string;

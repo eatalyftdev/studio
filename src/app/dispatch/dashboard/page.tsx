@@ -8,6 +8,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useRequireRole } from '@/hooks/use-require-role';
 import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import {
     Activity, Car, Package, Utensils, Search, Bell, ChevronRight,
@@ -180,6 +181,7 @@ const MissionRow = ({ mission, onDispatch }: { mission: Mission; onDispatch: (m:
 
 export default function DispatchDashboard() {
     const { user, isUserLoading } = useUser();
+    const { isChecking } = useRequireRole(['dispatch', 'dispatcher']);
     const firestore = useFirestore();
     const { toast } = useToast();
     const presence = useRtdbPresence();
@@ -192,6 +194,12 @@ export default function DispatchDashboard() {
     const [selectedPartner, setSelectedPartner] = useState<Partner | null>(null);
     const [zoom, setZoom] = useState(13);
     const mapRef = useRef<google.maps.Map | null>(null);
+    const [isDark, setIsDark] = useState(true);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
     const prevMissionCountRef = useRef(0);
 
     const { isLoaded: mapLoaded } = useLoadScript({
@@ -294,10 +302,10 @@ export default function DispatchDashboard() {
         }
     };
 
-    if (isUserLoading) return <LoadingSpinner />;
+    if (isChecking) return <LoadingSpinner />;
 
     return (
-        <div className="flex flex-col h-screen overflow-hidden bg-background text-foreground font-display">
+        <div className={cn("flex flex-col h-screen overflow-hidden text-foreground font-display", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Header */}
             <header className="h-20 bg-white border-b border-border/50 px-6 flex items-center justify-between shrink-0 z-50 shadow-sm">
                 <div className="flex items-center gap-4">

@@ -179,6 +179,12 @@ export default function NannyDashboard() {
     const pathname = usePathname();
     const { toast } = useToast();
     const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
+    const [isDark, setIsDark] = useState(false);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const proRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -249,7 +255,7 @@ export default function NannyDashboard() {
     const upcomingJobs = filteredJobs.filter(j => j.status === 'requested' || j.status === 'accepted');
 
     return (
-        <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
+        <div className={cn("flex min-h-screen font-display text-foreground selection:bg-primary selection:text-white", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/dashboard')}>
@@ -419,7 +425,7 @@ export default function NannyDashboard() {
                                 </div>
 
                                 <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                                    <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm">
+                                    <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                         <ShieldCheck size={24} />
                                     </div>
                                     <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Protocol Synchronized</h4>

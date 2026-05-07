@@ -19,6 +19,7 @@ export default function PWAInstallBanner() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const snoozeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const userInitiatedUpdate = useRef(false);
 
   const scheduleReshowAfterSnooze = useCallback(() => {
     if (snoozeTimerRef.current) clearTimeout(snoozeTimerRef.current);
@@ -104,10 +105,11 @@ export default function PWAInstallBanner() {
       });
     });
 
-    let refreshing = false;
+    // Only reload on controllerchange when the USER explicitly clicked "Update".
+    // Without this guard, the old SW's auto-skipWaiting would fire controllerchange
+    // mid-form and reload the page, breaking login.
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!refreshing) {
-        refreshing = true;
+      if (userInitiatedUpdate.current) {
         window.location.reload();
       }
     });
@@ -141,6 +143,7 @@ export default function PWAInstallBanner() {
 
   const handleUpdate = useCallback(() => {
     if (waitingWorker) {
+      userInitiatedUpdate.current = true;
       waitingWorker.postMessage('SKIP_WAITING');
     }
     setUpdateAvailable(false);

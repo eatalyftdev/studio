@@ -13,7 +13,8 @@ import {
     ShieldCheck,
     Activity,
     Map as MapIcon,
-    History
+    History,
+    MessageSquare
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
@@ -30,6 +31,7 @@ import { startRtdbPresence } from '@/lib/presence-rtdb';
 const navItems = [
   { href: '/driver/dashboard', label: 'Radar', icon: Activity },
   { href: '/driver/map', label: 'Grid Map', icon: MapIcon },
+  { href: '/driver/chats', label: 'Comms', icon: MessageSquare },
   { href: '/driver/history', label: 'History', icon: History },
   { href: '/driver/profile', label: 'Identity', icon: Settings },
 ];
@@ -44,7 +46,13 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isDriver, setIsDriver] = useState(false);
     const [isApproved, setIsApproved] = useState(false);
+    const [isDark, setIsDark] = useState(true);
     const presenceStopperRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     const isAuthPage = pathname === '/driver/login' || pathname === '/signup/driver';
     const isPendingPage = pathname === '/driver/pending';
@@ -56,6 +64,12 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
     }, [user, firestore]);
 
     const { data: driver } = useDoc<any>(driverRef);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'dark';
+        if (theme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+    }, []);
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -157,7 +171,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         <link rel="manifest" href="/driver-manifest.json" />
         <meta name="theme-color" content="#1a0c0c" />
       </Head>
-      <div className="min-h-dvh bg-background text-foreground font-display flex transition-colors duration-700">
+      <div className={cn("min-h-dvh text-foreground font-display flex transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
         
         {showNav && (
             <aside className="hidden md:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">

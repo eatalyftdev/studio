@@ -39,7 +39,7 @@
 const { createServer } = require('http');
 const { Server }       = require('socket.io');
 
-const PORT                    = parseInt(process.env.PORT || process.env.WS_PORT || '3001', 10);
+const PORT                    = parseInt(process.env.WS_PORT || '3001', 10);
 const DEFAULT_DRIVER_RADIUS   = 20;   // km
 const DEFAULT_DISPATCH_RADIUS = 30;   // km
 const LOCATION_THROTTLE_MS    = 1000; // max 1 location update/user/sec
@@ -477,16 +477,41 @@ io.on('connection', socket => {
     if (chatId) socket.leave(`chat:${chatId}`);
   });
 
-  socket.on('chat:message', ({ chatId, senderId, senderName, text, recipientId }) => {
-    if (!chatId || !senderId || !text) return;
-    const payload = { chatId, senderId, senderName, text, timestamp: Date.now() };
+  socket.on('chat:message', ({ chatId, senderId, senderName, type, text, voice_url, location, recipientId, messageId }) => {
+    if (!chatId || !senderId) return;
+
+    const msgType = type || 'text';
+    const hasContent = text || voice_url || location;
+    if (!hasContent) return;
+
+    // Sanitize text content
+    const safeText = typeof text === 'string' ? text.slice(0, 4096) : undefined;
+
+    const payload = {
+      chatId,
+      senderId,
+      senderName,
+      type:      msgType,
+      text:      safeText,
+      voice_url: msgType === 'voice'    ? voice_url : undefined,
+      location:  msgType === 'location' ? location  : undefined,
+      timestamp: Date.now(),
+      messageId: messageId || null,
+    };
+
     // Relay to everyone else in the chat room
     socket.to(`chat:${chatId}`).emit('chat:message', payload);
-    // Push a notification to the recipient's personal room (handles non-chat-room clients)
+
+    // Push a notification to the recipient's personal room
     if (recipientId) {
+      const notifBody =
+        msgType === 'voice'    ? '🎵 Sent a voice message' :
+        msgType === 'location' ? '📍 Shared their location' :
+        safeText ? (safeText.length > 80 ? safeText.slice(0, 80) + '…' : safeText) : 'New message';
+
       io.to(`user:${recipientId}`).emit('notification', {
         title:     senderName || 'New Message',
-        body:      text.length > 80 ? text.slice(0, 80) + '…' : text,
+        body:      notifBody,
         url:       `/chat/${chatId}`,
         timestamp: Date.now(),
       });
@@ -556,6 +581,86 @@ async function runAutoComplete() {
 
 setInterval(runAutoComplete, 30 * 60 * 1000);
 setTimeout(runAutoComplete, 10_000); // run 10 s after start
+
+// ── WAHA Session Keepalive — checks every 5 min, auto-restarts if not WORKING ─
+const WAHA_GATEWAY_URL    = process.env.WAHA_GATEWAY_URL    || '';
+const WAHA_GATEWAY_SECRET = process.env.WAHA_GATEWAY_SECRET || '';
+const WAHA_SESSION        = process.env.WAHA_SESSION        || 'default';
+const WAHA_ENGINE         = process.env.WAHA_ENGINE         || 'NOWEB';
+const WAHA_WEBHOOK_URL    = process.env.WAHA_WEBHOOK_URL    || '';
+
+const { createHmac } = require('crypto');
+
+function wahaSign(body) {
+  return createHmac('sha256', WAHA_GATEWAY_SECRET).update(body).digest('hex');
+}
+
+async function wahaKeepalive() {
+  if (!WAHA_GATEWAY_URL) return; // no gateway configured — skip silently
+
+  try {
+    // 1. Check current status
+    const statusBody = JSON.stringify({});
+    const statusRes  = await fetch(`${WAHA_GATEWAY_URL}/status`, {
+      headers: { 'x-waha-signature': wahaSign(statusBody), 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+
+    let currentStatus = 'UNKNOWN';
+    if (statusRes.ok) {
+      const s = await statusRes.json();
+      currentStatus = s.status || s.sessionStatus || 'UNKNOWN';
+    }
+
+    // Broadcast live status to all admin clients
+    io.to('admin').emit('waha:status', { status: currentStatus, session: WAHA_SESSION });
+
+    if (currentStatus === 'WORKING') return; // healthy — nothing to do
+
+    console.log(`[WAHA] Session not WORKING (${currentStatus}) — attempting auto-restart…`);
+
+    // 2. Auto-restart with session persistence config
+    const restartCfg = JSON.stringify({
+      config: {
+        sessionPersistence: true,
+        debug: false,
+        engine: { implementation: WAHA_ENGINE },
+        noweb: { store: { enabled: true, fullSync: false } },
+        webhooks: WAHA_WEBHOOK_URL
+          ? [{ url: WAHA_WEBHOOK_URL, events: ['message', 'session.status'] }]
+          : [],
+      },
+    });
+
+    // Try v2/v3 API endpoint first, fall back to legacy
+    let restartRes = await fetch(`${WAHA_GATEWAY_URL}/api/sessions/${WAHA_SESSION}/restart`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', 'x-waha-signature': wahaSign(restartCfg) },
+      body:    restartCfg,
+      signal:  AbortSignal.timeout(10000),
+    }).catch(() => null);
+
+    if (!restartRes || !restartRes.ok) {
+      restartRes = await fetch(`${WAHA_GATEWAY_URL}/restart-session`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json', 'x-waha-signature': wahaSign(restartCfg) },
+        body:    restartCfg,
+        signal:  AbortSignal.timeout(10000),
+      }).catch(() => null);
+    }
+
+    const ok = restartRes && restartRes.ok;
+    console.log(`[WAHA] Auto-restart ${ok ? 'succeeded' : 'failed'}`);
+    io.to('admin').emit('waha:status', { status: ok ? 'RESTARTING' : 'STOPPED', session: WAHA_SESSION });
+  } catch (err) {
+    console.warn('[WAHA] Keepalive error:', err.message);
+  }
+}
+
+// Run keepalive every 5 minutes; first check 30s after boot
+const WAHA_KEEPALIVE_INTERVAL = 5 * 60 * 1000;
+setInterval(wahaKeepalive, WAHA_KEEPALIVE_INTERVAL);
+setTimeout(wahaKeepalive, 30_000);
 
 // ── Start ────────────────────────────────────────────────────────────────────
 httpServer.listen(PORT, '0.0.0.0', () => {

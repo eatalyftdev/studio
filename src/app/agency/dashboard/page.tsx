@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection, useAuth } from '@/firebase';
+import { useRequireRole } from '@/hooks/use-require-role';
 import { doc, collection, query, where, orderBy, limit, getDoc, deleteDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ const StatCard = ({ title, value, trend, icon: Icon, color, subValue }: {
 
 export default function AgencyDashboard() {
     const { user, isUserLoading } = useUser();
+    const { isChecking } = useRequireRole(['agency', 'agency_manager', 'sub_agent']);
     const auth = useAuth();
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -167,7 +169,7 @@ export default function AgencyDashboard() {
         }
     };
 
-    if (isUserLoading || isAgencyLoading || isTripsLoading || isAllTripsLoading || isFleetHubLoading) return <LoadingSpinner />;
+    if (isChecking || isAgencyLoading || isTripsLoading || isAllTripsLoading || isFleetHubLoading) return <LoadingSpinner />;
     if (!agency) return null;
 
     const trips = liveTrips?.filter(t => t.id !== '_init') || [];

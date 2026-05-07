@@ -2,6 +2,7 @@
 'use client';
 
 import * as React from 'react';
+import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, doc, getDoc, where } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -132,6 +133,12 @@ export default function VendorOrderReportsPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const [isDark, setIsDark] = React.useState(true);
+
+  React.useEffect(() => {
+      const theme = localStorage.getItem('theme') || 'dark';
+      setIsDark(theme === 'dark');
+  }, []);
 
   const ordersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -159,7 +166,7 @@ export default function VendorOrderReportsPage() {
   const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
 
   return (
-    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8 bg-background min-h-screen">
+    <div className={cn("flex-1 space-y-4 p-4 pt-6 md:p-8 min-h-screen", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
        <div className="flex items-center justify-between mb-6">
             <h2 className="text-3xl font-bold tracking-tight">Order Reports</h2>
              <Button variant="outline" onClick={() => router.back()}>Back to Dashboard</Button>

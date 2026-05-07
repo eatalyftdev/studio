@@ -37,6 +37,9 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
+import { useRequireRole } from '@/hooks/use-require-role';
+import { useAuthV2 } from '@/hooks/use-auth-v2';
+import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { collection, query, orderBy, limit, where, doc, Timestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -87,15 +90,17 @@ const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: s
 );
 
 export default function VendorDashboardPage() {
-    const { user, isUserLoading } = useUser();
+    const { user } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const authV2 = useAuthV2();
+    const [isDark, setIsDark] = useState(true);
+    const { isChecking } = useRequireRole(['vendor']);
 
     useEffect(() => {
-        if (!isUserLoading && !user) {
-            router.push('/vendor/login');
-        }
-    }, [user, isUserLoading, router]);
+        const theme = localStorage.getItem('theme') || 'dark';
+        setIsDark(theme === 'dark');
+    }, []);
 
     // 1. Fetch Master Intelligence
     const vendorRef = useMemoFirebase(() => {
@@ -178,10 +183,10 @@ export default function VendorDashboardPage() {
         ? reviewsList.reduce((sum, r) => sum + r.rating, 0) / totalReviews 
         : 4.8;
     
-    if (isUserLoading || areOrdersLoading || areReviewsLoading || !user) return <LoadingSpinner />;
+    if (isChecking || areOrdersLoading || areReviewsLoading || !user) return <LoadingSpinner />;
 
     return (
-        <div className="w-full flex flex-col bg-background font-display animate-in fade-in duration-1000 pb-32 lg:pb-10">
+        <div className={cn("w-full flex flex-col font-display animate-in fade-in duration-1000 pb-32 lg:pb-10", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
             {/* Top Navigation Protocol */}
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-4 w-full sm:w-auto">
@@ -202,6 +207,7 @@ export default function VendorDashboardPage() {
                 </div>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                    <V2AuthBadge authV2={authV2} className="hidden md:flex" />
                     <div className="relative group flex-1 sm:w-64 max-w-xs">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input className="h-11 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20" placeholder="Search Missions..." />
@@ -260,7 +266,7 @@ export default function VendorDashboardPage() {
                                     <CardTitle className="text-xl font-black uppercase tracking-tight">Growth Velocity</CardTitle>
                                     <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1 opacity-60">30-Day Revenue Node Stream</CardDescription>
                                 </div>
-                                <div className="size-12 rounded-2xl bg-background flex items-center justify-center border border-border/50 text-primary shadow-inner">
+                                <div className={cn("size-12 rounded-2xl flex items-center justify-center border border-border/50 text-primary shadow-inner", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                     <TrendingUp size={24} />
                                 </div>
                             </CardHeader>
@@ -330,7 +336,7 @@ export default function VendorDashboardPage() {
                             <CardContent className="pt-10 p-8 space-y-8 flex-1">
                                 <Link href="/vendor/menu" className="flex items-center justify-between p-6 rounded-[2rem] bg-secondary/50 border border-border/50 group cursor-pointer hover:bg-secondary transition-all shadow-inner active:scale-95">
                                     <div className="flex items-center gap-5">
-                                        <div className="size-12 rounded-2xl bg-background flex items-center justify-center border border-border/50 text-primary shadow-sm group-hover:scale-110 transition-transform">
+                                        <div className={cn("size-12 rounded-2xl flex items-center justify-center border border-border/50 text-primary shadow-sm group-hover:scale-110 transition-transform", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                             <Utensils size={24} />
                                         </div>
                                         <div className="flex flex-col">
@@ -358,7 +364,7 @@ export default function VendorDashboardPage() {
                                 </div>
 
                                 <div className="mt-10 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                                    <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                                    <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
                                         <ShieldCheck size={24} />
                                     </div>
                                     <div className="space-y-1">

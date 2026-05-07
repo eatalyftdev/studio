@@ -16,11 +16,12 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { AuthForm } from '@/components/auth-form';
 import { User, Building, MapPin, Phone, Mail, Lock, ArrowRight, Clock, Image as ImageIcon, Map as MapIcon, LocateFixed } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Label } from '@/components/ui/label';
 
-const libraries: ("places")[] = ["places"];
+const libraries: never[] = [];
 
 const mapContainerStyle = {
   width: '100%',
@@ -70,8 +71,6 @@ export default function VendorSignupPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
-  
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
     libraries,
@@ -92,19 +91,6 @@ export default function VendorSignupPage() {
       photoUrl: '',
     },
   });
-
-  const onPlaceChanged = () => {
-    if (autocomplete !== null) {
-      const place = autocomplete.getPlace();
-      if (place.formatted_address) {
-        form.setValue('address', place.formatted_address);
-      }
-      if (place.geometry?.location) {
-        form.setValue('latitude', place.geometry.location.lat());
-        form.setValue('longitude', place.geometry.location.lng());
-      }
-    }
-  };
 
   const onMapClick = useCallback((e: google.maps.MapMouseEvent) => {
     if (e.latLng) {
@@ -264,18 +250,20 @@ export default function VendorSignupPage() {
                 <div className="space-y-2">
                     <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Search Address</Label>
                     <div className="relative group">
-                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        <Autocomplete 
-                            onLoad={setAutocomplete} 
-                            onPlaceChanged={onPlaceChanged}
-                            fields={['formatted_address', 'geometry']}
-                        >
-                            <Input 
-                                className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm shadow-sm" 
-                                placeholder="Search for your kitchen address..." 
-                                {...form.register('address')}
-                            />
-                        </Autocomplete>
+                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
+                        <InAppPlaceAutocomplete
+                            showIcon={false}
+                            inputClassName="pl-12"
+                            placeholder="Search for your kitchen address..."
+                            defaultValue={form.watch('address') || ''}
+                            onPlaceSelect={(place) => {
+                                if (place?.formatted_address) form.setValue('address', place.formatted_address);
+                                if (place?.geometry?.location) {
+                                    form.setValue('latitude', place.geometry.location.lat());
+                                    form.setValue('longitude', place.geometry.location.lng());
+                                }
+                            }}
+                        />
                     </div>
                 </div>
 
@@ -410,8 +398,6 @@ export default function VendorSignupPage() {
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Partner Registration"
       subtitle="Connect your kitchen to the Eatz culinary network."
       heroTitle="EATZ PARTNER"

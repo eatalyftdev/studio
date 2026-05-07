@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
-import { Trash, Save, Settings2, Weight, Zap, Percent, ShieldCheck } from 'lucide-react';
+import { Trash, Save, Settings2, Weight, Zap, Percent, ShieldCheck, Timer } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import React from 'react';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
@@ -22,10 +23,20 @@ const weightTierSchema = z.object({
   baseKm: z.coerce.number().min(0),
 });
 
+const deliverySpeedSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  sub: z.string().min(1),
+  multiplier: z.coerce.number().min(0.1),
+  etaDays: z.coerce.number().min(0),
+  enabled: z.boolean().default(true),
+});
+
 const parcelSettingsSchema = z.object({
   perKmCost: z.coerce.number().min(0, "Per KM cost is required."),
   agentYieldPercent: z.coerce.number().min(0).max(100).default(65),
   weightTiers: z.array(weightTierSchema),
+  deliverySpeeds: z.array(deliverySpeedSchema).default([]),
 });
 
 type ParcelSettingsFormValue = z.infer<typeof parcelSettingsSchema>;
@@ -48,13 +59,23 @@ export default function ParcelSettingsPage() {
         agentYieldPercent: currentSettings?.agentYieldPercent || 65,
         weightTiers: currentSettings?.weightTiers || [
             { minWeight: 0.5, maxWeight: 5, baseFare: 1000, baseKm: 10 },
-        ]
+        ],
+        deliverySpeeds: currentSettings?.deliverySpeeds || [
+            { id: 'eco',      label: 'Standard',   sub: '3 – 5 Days', multiplier: 1.0, etaDays: 4, enabled: true },
+            { id: 'express',  label: 'Express',    sub: '1 – 2 Days', multiplier: 1.5, etaDays: 1, enabled: true },
+            { id: 'same_day', label: 'Same Day',   sub: 'Today',      multiplier: 2.2, etaDays: 0, enabled: true },
+        ],
     },
   });
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: "weightTiers"
+  });
+
+  const speedFieldArray = useFieldArray({
+    control: form.control,
+    name: "deliverySpeeds",
   });
 
   const onSubmit = async (data: ParcelSettingsFormValue) => {
@@ -184,6 +205,50 @@ export default function ParcelSettingsPage() {
                 ))}
                 <Button type="button" variant="outline" onClick={() => append({ minWeight: 0, maxWeight: 0, baseFare: 0, baseKm: 0 })} className="w-full h-14 border-dashed border-2 hover:bg-secondary transition-all font-black text-xs uppercase tracking-widest rounded-2xl">
                     Add New Asset Bracket
+                </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                        <Timer size={20} />
+                    </div>
+                    <div>
+                        <CardTitle className="text-lg font-black uppercase tracking-tight">Delivery Speeds</CardTitle>
+                        <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Configure speed tiers shown in the customer app — including Same Day</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-6">
+                {speedFieldArray.fields.map((field, index) => (
+                    <div key={field.id} className="grid grid-cols-2 md:grid-cols-7 gap-3 items-end p-5 rounded-2xl bg-secondary/20 border border-border/50 relative group">
+                        <FormField control={form.control} name={`deliverySpeeds.${index}.id`} render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase">ID</FormLabel><FormControl><Input {...field} className="bg-background font-mono font-bold h-10 text-xs" placeholder="eco"/></FormControl><FormMessage /></FormItem>
+                        )}/>
+                        <FormField control={form.control} name={`deliverySpeeds.${index}.label`} render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase">Label</FormLabel><FormControl><Input {...field} className="bg-background font-bold h-10" placeholder="Standard"/></FormControl><FormMessage /></FormItem>
+                        )}/>
+                        <FormField control={form.control} name={`deliverySpeeds.${index}.sub`} render={({ field }) => (
+                            <FormItem className="md:col-span-2"><FormLabel className="text-[10px] font-black uppercase">Sub-label</FormLabel><FormControl><Input {...field} className="bg-background font-bold h-10" placeholder="3 – 5 Days"/></FormControl><FormMessage /></FormItem>
+                        )}/>
+                        <FormField control={form.control} name={`deliverySpeeds.${index}.multiplier`} render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase">×Mult</FormLabel><FormControl><Input type="number" step="0.1" {...field} className="bg-background font-bold h-10" placeholder="1.0"/></FormControl><FormMessage /></FormItem>
+                        )}/>
+                        <FormField control={form.control} name={`deliverySpeeds.${index}.etaDays`} render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase">ETA (d)</FormLabel><FormControl><Input type="number" step="1" {...field} className="bg-background font-bold h-10" placeholder="4"/></FormControl><FormMessage /></FormItem>
+                        )}/>
+                        <div className="flex flex-col items-start gap-2">
+                            <FormField control={form.control} name={`deliverySpeeds.${index}.enabled`} render={({ field }) => (
+                                <FormItem className="flex items-center gap-2"><FormLabel className="text-[10px] font-black uppercase mb-0">On</FormLabel><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
+                            )}/>
+                            <Button type="button" variant="ghost" size="icon" onClick={() => speedFieldArray.remove(index)} className="text-destructive hover:bg-destructive/10 size-8"><Trash className="h-4 w-4"/></Button>
+                        </div>
+                    </div>
+                ))}
+                <Button type="button" variant="outline" onClick={() => speedFieldArray.append({ id: '', label: '', sub: '', multiplier: 1, etaDays: 1, enabled: true })} className="w-full h-12 border-dashed border-2 hover:bg-secondary transition-all font-black text-xs uppercase tracking-widest rounded-2xl">
+                    Add Delivery Speed Tier
                 </Button>
             </CardContent>
           </Card>

@@ -1,23 +1,26 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth } from '@/firebase';
+import { loginV2 } from '@/lib/auth-v2-client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { useAdmin, writeSessionCache } from '@/hooks/use-admin';
+import { writeSessionCache } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
 import { AuthForm } from '@/components/auth-form';
 import { Mail, Lock, ArrowRight, ShieldAlert, Clock } from 'lucide-react';
 import { useAuthSecurity } from '@/hooks/use-auth-security';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { useRedirectIfAuth } from '@/hooks/use-redirect-if-auth';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -26,17 +29,16 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
-export default function AdminLoginPage() {
+function AdminLoginInner() {
   const router = useRouter();
   const auth = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const emailRef = useRef('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [emailForLock, setEmailForLock] = useState('');
 
-  const { isUserLoading } = useUser();
-  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+  const { isChecking } = useRedirectIfAuth();
 
   const {
     isLocked,
@@ -61,19 +63,10 @@ export default function AdminLoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
-  // Already logged in → go straight to dashboard
-  useEffect(() => {
-    if (!isAdminLoading && isAdmin) {
-      router.replace('/admin/dashboard');
-    }
-  }, [isAdmin, isAdminLoading, router]);
-
   const onSubmit = async (data: UserFormValue) => {
     const email = data.email.toLowerCase().trim();
-    emailRef.current = email;
     setEmailForLock(email);
 
-    // Check lockout using the current email directly (avoid stale state)
     const { isLockedOut, formatRemainingTime } = await import('@/lib/auth-rate-limiter');
     const lockStatus = isLockedOut(email);
     if (lockStatus.locked) {
@@ -85,7 +78,6 @@ export default function AdminLoginPage() {
       return;
     }
 
-    // reCAPTCHA v3 — non-blocking (allows through on any error)
     const captchaOk = await verifyRecaptcha('admin_login');
     if (!captchaOk) {
       toast({
@@ -104,9 +96,12 @@ export default function AdminLoginPage() {
     }
 
     try {
-      await signInWithEmailAndPassword(auth, email, data.password);
+      localStorage.setItem('eatalyft_remember_me', rememberMe ? '1' : '0');
+      const credential = await signInWithEmailAndPassword(auth, email, data.password);
+      const idToken = await credential.user.getIdToken();
+      await setSessionFromIdToken(idToken);
       recordSuccess(email);
-      // Write cache immediately so the dashboard guard sees admin on first render
+      loginV2(email, data.password, 'admin').catch(() => {});
       writeSessionCache(true);
       router.replace('/admin/dashboard');
     } catch (error) {
@@ -125,9 +120,7 @@ export default function AdminLoginPage() {
     }
   };
 
-  if (isUserLoading || isAdminLoading) {
-    return <LoadingSpinner />;
-  }
+  if (isChecking) return <LoadingSpinner />;
 
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
@@ -208,6 +201,18 @@ export default function AdminLoginPage() {
         )}
       />
 
+      <label className="flex items-center gap-2.5 cursor-pointer group">
+        <input
+          type="checkbox"
+          checked={rememberMe}
+          onChange={e => setRememberMe(e.target.checked)}
+          className="size-4 rounded accent-primary cursor-pointer"
+        />
+        <span className="text-xs font-bold text-muted-foreground group-hover:text-foreground transition-colors">
+          Remember me for 30 days
+        </span>
+      </label>
+
       <Button
         type="submit"
         className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4"
@@ -232,5 +237,13 @@ export default function AdminLoginPage() {
       loginUrl="/admin/login"
       signupUrl=""
     />
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <AdminLoginInner />
+    </Suspense>
   );
 }

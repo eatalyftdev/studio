@@ -7,7 +7,7 @@ import { EmptyState, HapticButton } from '../../../shared/components';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency, formatDate, getStatusColor } from '../../../shared/utils';
 
-type Kind = 'ride' | 'food' | 'parcel' | 'bus';
+type Kind = 'ride' | 'food' | 'parcel' | 'bus' | 'hotel';
 type Item = {
   id: string;
   kind: Kind;
@@ -25,6 +25,7 @@ const FILTERS: { id: 'all' | Kind; label: string; icon: string }[] = [
   { id: 'food', label: 'Food', icon: '🍔' },
   { id: 'parcel', label: 'Parcels', icon: '📦' },
   { id: 'bus', label: 'Bus', icon: '🚌' },
+  { id: 'hotel', label: 'Hotels', icon: '🏨' },
 ];
 
 export default function HistoryScreen() {
@@ -36,9 +37,10 @@ export default function HistoryScreen() {
   const rides = useRealtimeCollection<any>('rides', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
   const orders = useRealtimeCollection<any>('foodOrders', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
   const parcels = useRealtimeCollection<any>('parcels', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
-  const buses = useRealtimeCollection<any>('busBookings', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
+  const buses = useRealtimeCollection<any>('bus', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
+  const hotels = useRealtimeCollection<any>('hotel_bookings', [{ field: 'userId', op: '==', value: uid }], 'createdAt', 100);
 
-  const loading = rides.loading || orders.loading || parcels.loading || buses.loading;
+  const loading = rides.loading || orders.loading || parcels.loading || buses.loading || hotels.loading;
 
   const items: Item[] = useMemo(() => {
     const all: Item[] = [];
@@ -65,10 +67,19 @@ export default function HistoryScreen() {
     }));
     buses.data.forEach((b: any) => all.push({
       id: b.id, kind: 'bus',
-      title: `${b.origin || '—'} → ${b.destination || '—'}`,
-      subtitle: `Seat${(b.seats || []).length === 1 ? '' : 's'} ${(b.seats || []).join(', ')}`,
-      amount: b.totalAmount || 0, status: b.status || 'confirmed', createdAt: b.createdAt,
+      title: `${b.from || b.origin || '—'} → ${b.to || b.destination || '—'}`,
+      subtitle: `Seat ${b.seatNumber || (b.seats || []).join(', ') || '—'}`,
+      amount: b.totalCharge ?? b.totalAmount ?? b.price ?? 0,
+      status: b.status || (b.checkedIn ? 'used' : 'confirmed'),
+      createdAt: b.createdAt,
       route: `/bus/ticket/${b.id}`,
+    }));
+    hotels.data.forEach((h: any) => all.push({
+      id: h.id, kind: 'hotel',
+      title: h.hotelName || 'Hotel stay',
+      subtitle: `${h.nights || 1} night${(h.nights || 1) === 1 ? '' : 's'} · ${h.guests || 1} guest${(h.guests || 1) === 1 ? '' : 's'}${h.roomName ? ' · ' + h.roomName : ''}`,
+      amount: h.totalAmount || 0, status: h.status || 'pending', createdAt: h.createdAt,
+      route: `/hotel/${h.hotelId || ''}`,
     }));
     return all
       .filter(i => filter === 'all' || i.kind === filter)
@@ -77,9 +88,10 @@ export default function HistoryScreen() {
         const db = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
         return db - da;
       });
-  }, [rides.data, orders.data, parcels.data, buses.data, filter]);
+  }, [rides.data, orders.data, parcels.data, buses.data, hotels.data, filter]);
 
-  const iconFor = (k: Kind) => k === 'ride' ? '🚗' : k === 'food' ? '🍔' : k === 'parcel' ? '📦' : '🚌';
+  const iconFor = (k: Kind) =>
+    k === 'ride' ? '🚗' : k === 'food' ? '🍔' : k === 'parcel' ? '📦' : k === 'bus' ? '🚌' : '🏨';
 
   const totalSpent = useMemo(() => items.reduce((s, i) => s + i.amount, 0), [items]);
 

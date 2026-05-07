@@ -3,30 +3,50 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useFirestore } from '@/firebase';
-import { getBookingById } from '@/lib/services/busService';
-import { BusBooking } from '@/lib/types/bus';
-import { formatXAF, formatTripDate, formatTime, cn } from '@/lib/utils';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { formatXAF, cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   CheckCircle2, Bus, ArrowRight, ChevronLeft, Download,
-  Share2, History, MapPin, Calendar, Clock, User, Phone,
-  CreditCard, QrCode, AlertCircle,
+  Share2, History, Calendar, User, Phone, AlertCircle, Clock,
 } from 'lucide-react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { Suspense } from 'react';
+import { format } from 'date-fns';
 
 const QRCode = dynamic(() => import('qrcode.react').then((m) => ({ default: m.QRCodeSVG })), {
   ssr: false,
   loading: () => <div className="size-24 bg-muted rounded animate-pulse" />,
 });
 
-const BOOKING_STATUS_STYLES: Record<string, string> = {
-  confirmed: 'bg-green-500/10 text-green-600 border-green-500/30',
-  pending: 'bg-amber-500/10 text-amber-600 border-amber-500/30',
-  cancelled: 'bg-red-500/10 text-red-600 border-red-500/30',
-  refunded: 'bg-purple-500/10 text-purple-600 border-purple-500/30',
+type BusTicket = {
+  id: string;
+  tripId?: string;
+  agencyId?: string;
+  agencyName?: string;
+  customerName?: string;
+  customerPhone?: string;
+  from?: string;
+  to?: string;
+  seatNumber?: string;
+  price?: number;
+  basePrice?: number;
+  bookingFee?: number;
+  totalCharge?: number;
+  busNumber?: string;
+  busClass?: string;
+  stationId?: string;
+  stationName?: string;
+  stationLocation?: string;
+  status?: string;
+  paymentStatus?: string;
+  paymentMethod?: string;
+  checkedIn?: boolean;
+  ticketCode?: string;
+  departureAt?: { toDate?: () => Date; seconds?: number };
+  departureDate?: { toDate?: () => Date; seconds?: number };
 };
 
 const PAYMENT_STATUS_STYLES: Record<string, string> = {
@@ -36,13 +56,32 @@ const PAYMENT_STATUS_STYLES: Record<string, string> = {
   refunded: 'bg-purple-500/10 text-purple-600',
 };
 
-function TicketContent({ booking }: { booking: BusBooking }) {
+function toDate(val: BusTicket['departureAt']): Date | null {
+  if (!val) return null;
+  if (typeof val.toDate === 'function') return val.toDate();
+  if (typeof val.seconds === 'number') return new Date(val.seconds * 1000);
+  return null;
+}
+
+function TicketContent({ ticket }: { ticket: BusTicket }) {
   const ticketRef = useRef<HTMLDivElement>(null);
 
+  const dep = toDate(ticket.departureAt) ?? toDate(ticket.departureDate);
+
+  // v2 structured payload — understood by /api/agency/validate-ticket
   const qrPayload = JSON.stringify({
-    ticketCode: booking.ticketCode,
-    bookingId: booking.id,
-    tripId: booking.tripId,
+    v: 2,
+    type: 'eatalyft-bus-ticket',
+    bookingId: ticket.id,
+    ticketCode: ticket.ticketCode || '',
+    agencyId: ticket.agencyId || '',
+    stationId: ticket.stationId || '',
+    tripId: ticket.tripId || '',
+    seat: ticket.seatNumber || '',
+    pax: ticket.customerName || '',
+    from: ticket.from || '',
+    to: ticket.to || '',
+    dep: dep ? dep.toISOString() : '',
   });
 
   const handleDownload = async () => {
@@ -51,7 +90,7 @@ function TicketContent({ booking }: { booking: BusBooking }) {
       if (!ticketRef.current) return;
       const canvas = await html2canvas(ticketRef.current, { useCORS: true, scale: 2 });
       const link = document.createElement('a');
-      link.download = `eatalyft-ticket-${booking.ticketCode}.png`;
+      link.download = `eatalyft-ticket-${ticket.ticketCode ?? ticket.id}.png`;
       link.href = canvas.toDataURL();
       link.click();
     } catch {
@@ -60,7 +99,7 @@ function TicketContent({ booking }: { booking: BusBooking }) {
   };
 
   const handleShare = async () => {
-    const text = `EataLyft Bus Ticket\n${booking.from} → ${booking.to}\n${formatTripDate(booking.departureDate ?? '')}\nTicket: ${booking.ticketCode}`;
+    const text = `EataLyft Bus Ticket\n${ticket.from} → ${ticket.to}\n${dep ? format(dep, 'EEE, MMM d yyyy HH:mm') : ''}\nTicket: ${ticket.ticketCode}`;
     if (navigator.share) {
       await navigator.share({ title: 'EataLyft Ticket', text }).catch(() => null);
     } else {
@@ -69,34 +108,46 @@ function TicketContent({ booking }: { booking: BusBooking }) {
     }
   };
 
+  const isPaid = (ticket.paymentStatus ?? '').toLowerCase() === 'paid';
+  const checkedIn = ticket.checkedIn === true;
+
   return (
     <div className="space-y-4">
       {/* Confirmed banner */}
       <div className="flex flex-col items-center gap-2 py-4">
-        <div className="size-14 rounded-full bg-green-500/10 flex items-center justify-center">
-          <CheckCircle2 className="size-8 text-green-500" />
+        <div className={cn(
+          'size-14 rounded-full flex items-center justify-center',
+          checkedIn ? 'bg-muted' : isPaid ? 'bg-green-500/10' : 'bg-amber-500/10'
+        )}>
+          {checkedIn ? <Clock className="size-8 text-muted-foreground" /> :
+            isPaid ? <CheckCircle2 className="size-8 text-green-500" /> :
+            <Clock className="size-8 text-amber-500" />}
         </div>
-        <h1 className="text-xl font-bold">Booking Confirmed!</h1>
+        <h1 className="text-xl font-bold">
+          {checkedIn ? 'Already Boarded' : isPaid ? 'Booking Confirmed!' : 'Pending Payment'}
+        </h1>
         <p className="text-sm text-muted-foreground text-center">
-          Your ticket has been issued. Show the QR code at boarding.
+          {checkedIn ? 'This ticket has already been used.' :
+           isPaid ? 'Your ticket has been issued. Show the QR code at boarding.' :
+           'Complete payment to confirm your seat.'}
         </p>
       </div>
 
       {/* Ticket card */}
       <div ref={ticketRef} className="rounded-2xl overflow-hidden border border-border bg-card shadow-md">
-        {/* Green header */}
-        <div className="bg-gradient-to-r from-green-600 to-emerald-500 p-4 text-white">
+        {/* Header */}
+        <div className="bg-primary p-4 text-white">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <Bus className="size-5" />
-              <span className="font-bold">EataLyft</span>
+              <span className="font-bold">{ticket.agencyName || 'EataLyft Bus'}</span>
             </div>
             <Badge className="bg-white/20 text-white border-white/30 text-xs">
-              {(booking.bookingStatus ?? '').toUpperCase()}
+              {(ticket.status ?? '').toUpperCase()}
             </Badge>
           </div>
-          <p className="font-mono text-xl font-bold tracking-widest">{booking.ticketCode ?? ''}</p>
-          <p className="text-green-100 text-xs mt-0.5">{booking.busCompany ?? ''} · {booking.busType ?? ''}</p>
+          <p className="font-mono text-xl font-bold tracking-widest">{ticket.ticketCode ?? ''}</p>
+          <p className="text-white/80 text-xs mt-0.5">{ticket.busNumber ?? ''}</p>
         </div>
 
         {/* Perforation divider */}
@@ -113,8 +164,7 @@ function TicketContent({ booking }: { booking: BusBooking }) {
             {/* Route */}
             <div className="flex items-center gap-2">
               <div className="text-center">
-                <p className="font-bold text-base">{(booking.from ?? '').substring(0, 3).toUpperCase()}</p>
-                <p className="text-xs text-muted-foreground">{formatTime(booking.departureTime ?? '')}</p>
+                <p className="font-bold text-base">{(ticket.from ?? '').substring(0, 3).toUpperCase()}</p>
               </div>
               <div className="flex-1 flex items-center">
                 <div className="h-px flex-1 border-t border-dashed border-border" />
@@ -122,64 +172,78 @@ function TicketContent({ booking }: { booking: BusBooking }) {
                 <div className="h-px flex-1 border-t border-dashed border-border" />
               </div>
               <div className="text-center">
-                <p className="font-bold text-base">{(booking.to ?? '').substring(0, 3).toUpperCase()}</p>
+                <p className="font-bold text-base">{(ticket.to ?? '').substring(0, 3).toUpperCase()}</p>
               </div>
             </div>
 
             <div className="space-y-1.5 text-xs">
-              <div className="flex items-center gap-1.5 text-muted-foreground">
-                <Calendar className="size-3 flex-shrink-0" />
-                <span>{formatTripDate(booking.departureDate ?? '')}</span>
-              </div>
+              {dep && (
+                <div className="flex items-center gap-1.5 text-muted-foreground">
+                  <Calendar className="size-3 flex-shrink-0" />
+                  <span>{format(dep, 'EEE, MMM d yyyy · HH:mm')}</span>
+                </div>
+              )}
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <User className="size-3 flex-shrink-0" />
-                <span className="truncate">{booking.passengerName ?? ''}</span>
+                <span className="truncate">{ticket.customerName ?? ''}</span>
               </div>
-              <div className="flex items-center gap-1.5 text-muted-foreground">
-                <Phone className="size-3 flex-shrink-0" />
-                <span>{booking.passengerPhone ?? ''}</span>
-              </div>
+              {ticket.customerPhone && (
+                <div className="flex items-center gap-1.5 text-muted-foreground">
+                  <Phone className="size-3 flex-shrink-0" />
+                  <span>{ticket.customerPhone}</span>
+                </div>
+              )}
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <Bus className="size-3 flex-shrink-0" />
-                <span>{booking.busNumber ?? ''}</span>
+                <span>{ticket.busNumber || '—'}</span>
               </div>
             </div>
 
-            {/* Seats */}
+            {/* Seat */}
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Seats</p>
-              <div className="flex flex-wrap gap-1">
-                {(booking.seatNumbers ?? []).map((s) => (
-                  <Badge key={s} variant="secondary" className="text-xs font-mono">{s}</Badge>
-                ))}
-              </div>
+              <p className="text-xs text-muted-foreground mb-1">Seat</p>
+              <Badge variant="secondary" className="text-sm font-mono">{ticket.seatNumber ?? '—'}</Badge>
             </div>
 
-            {/* Payment */}
-            <div className="flex items-center justify-between pt-2 border-t border-border">
-              <div className="text-xs text-muted-foreground">
-                <p className="capitalize">{(booking.paymentMethod ?? '').replace('momopay', 'MoMo Pay')}</p>
-                <span className={cn('px-1.5 py-0.5 rounded text-[10px] font-semibold', PAYMENT_STATUS_STYLES[booking.paymentStatus ?? 'pending'] ?? '')}>
-                  {(booking.paymentStatus ?? '').toUpperCase()}
-                </span>
+            {/* Fare snapshot */}
+            <div className="space-y-1 pt-2 border-t border-border text-xs">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Fare</span>
+                <span className="font-semibold">{formatXAF(ticket.basePrice ?? ticket.price ?? 0)}</span>
               </div>
-              <p className="font-bold text-sm text-primary">{formatXAF(booking.totalFare ?? 0)}</p>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Platform fee</span>
+                <span className="font-semibold">{formatXAF(ticket.bookingFee ?? 0)}</span>
+              </div>
+              <div className="flex justify-between pt-1 border-t border-border/40">
+                <div className="text-muted-foreground">
+                  <p className="capitalize">{(ticket.paymentMethod ?? '').replace('momopay', 'MoMo Pay')}</p>
+                  <span className={cn('px-1.5 py-0.5 rounded text-[10px] font-semibold', PAYMENT_STATUS_STYLES[ticket.paymentStatus ?? 'pending'] ?? '')}>
+                    {(ticket.paymentStatus ?? '').toUpperCase()}
+                  </span>
+                </div>
+                <p className="font-bold text-sm text-primary">{formatXAF(ticket.totalCharge ?? ticket.price ?? 0)}</p>
+              </div>
             </div>
           </div>
 
           {/* Right: QR */}
           <div className="col-span-2 flex flex-col items-center justify-center gap-2">
             <Suspense fallback={<div className="size-24 bg-muted rounded animate-pulse" />}>
-              <QRCode value={qrPayload} size={96} />
+              <div className={cn('p-2 bg-white rounded-xl border border-border', checkedIn && 'opacity-40')}>
+                <QRCode value={qrPayload} size={104} level="M" />
+              </div>
             </Suspense>
-            <p className="text-[10px] text-muted-foreground text-center">Scan at boarding</p>
+            <p className="text-[10px] text-muted-foreground text-center">
+              {checkedIn ? 'Already used' : 'Scan at boarding'}
+            </p>
           </div>
         </div>
 
         {/* Bottom strip */}
         <div className="bg-muted/50 px-4 py-2">
           <p className="font-mono text-xs text-center text-muted-foreground tracking-wider">
-            {booking.ticketCode ?? ''}
+            {ticket.ticketCode ?? ''}
           </p>
         </div>
       </div>
@@ -211,23 +275,29 @@ function TicketContent({ booking }: { booking: BusBooking }) {
   );
 }
 
-export default function BusSuccessPage() {
+function BusSuccessInner() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
   const db = useFirestore();
 
   const bookingId = (params.bookingId as string) ?? searchParams?.get('bookingId') ?? '';
-  const [booking, setBooking] = useState<BusBooking | null>(null);
+  const [ticket, setTicket] = useState<BusTicket | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     if (!db || !bookingId) { setLoading(false); setNotFound(true); return; }
-    getBookingById(db, bookingId).then((b) => {
-      if (!b) setNotFound(true);
-      else setBooking(b);
-    }).catch(() => setNotFound(true)).finally(() => setLoading(false));
+    const unsub = onSnapshot(
+      doc(db, 'bus', bookingId),
+      (snap) => {
+        if (!snap.exists()) { setNotFound(true); setTicket(null); }
+        else { setTicket({ id: snap.id, ...(snap.data() as Omit<BusTicket, 'id'>) }); setNotFound(false); }
+        setLoading(false);
+      },
+      () => { setNotFound(true); setLoading(false); }
+    );
+    return () => unsub();
   }, [db, bookingId]);
 
   return (
@@ -253,9 +323,9 @@ export default function BusSuccessPage() {
         {notFound && !loading && (
           <div className="flex flex-col items-center gap-3 py-16 text-center">
             <AlertCircle className="size-10 text-destructive" />
-            <p className="font-semibold">Booking not found</p>
+            <p className="font-semibold">Ticket not found</p>
             <p className="text-sm text-muted-foreground">
-              We couldn&apos;t find this booking. It may have been removed or the link is invalid.
+              We couldn&apos;t find this ticket. It may have been removed or the link is invalid.
             </p>
             <Link href="/history/bus">
               <Button variant="outline">View My Bookings</Button>
@@ -263,8 +333,16 @@ export default function BusSuccessPage() {
           </div>
         )}
 
-        {booking && !loading && <TicketContent booking={booking} />}
+        {ticket && !loading && <TicketContent ticket={ticket} />}
       </div>
     </div>
+  );
+}
+
+export default function BusSuccessPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><div className="animate-pulse space-y-4 w-full max-w-2xl mx-auto px-4"><div className="h-32 bg-muted rounded-2xl" /><div className="h-48 bg-muted rounded-2xl" /></div></div>}>
+      <BusSuccessInner />
+    </Suspense>
   );
 }

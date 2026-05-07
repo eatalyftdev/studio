@@ -49,17 +49,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
-import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PWAInstallButton } from '@/components/pwa-install-button';
 import PWAInstallCard from '@/components/PWAInstallCard';
 
-const libraries: ("places")[] = ["places"];
+const libraries: never[] = [];
 const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '2rem' };
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 const mapOptions = {
@@ -96,9 +98,15 @@ const profileSchema = z.object({
     description: z.string().min(10, "Minimum description required"),
     phoneNumber: z.string().min(1, "Valid phone required"),
     address: z.string().min(5, "Address required"),
+    city: z.string().optional(),
+    category: z.string().optional(),
     amenities: z.array(z.string()),
     latitude: z.number(),
     longitude: z.number(),
+    pricePerNight: z.coerce.number().min(0).optional(),
+    checkInTime: z.string().optional(),
+    checkOutTime: z.string().optional(),
+    cancellationPolicy: z.string().optional(),
 });
 
 type ProfileValues = z.infer<typeof profileSchema>;
@@ -112,7 +120,6 @@ export default function HotelProfilePage() {
     const { uploadFile, isUploading } = useS3Upload();
     
     const [isSaving, setIsSaving] = useState(false);
-    const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
 
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -134,22 +141,17 @@ export default function HotelProfilePage() {
             description: hotel?.description || '',
             phoneNumber: hotel?.phoneNumber || '',
             address: hotel?.address || '',
+            city: hotel?.city || '',
+            category: hotel?.category || 'hotel',
             amenities: hotel?.amenities || [],
             latitude: hotel?.location?.latitude || defaultCenter.lat,
             longitude: hotel?.location?.longitude || defaultCenter.lng,
+            pricePerNight: hotel?.pricePerNight ?? undefined,
+            checkInTime: hotel?.checkInTime || '14:00',
+            checkOutTime: hotel?.checkOutTime || '11:00',
+            cancellationPolicy: hotel?.cancellationPolicy || '',
         }
     });
-
-    const onPlaceChanged = () => {
-        if (autocomplete !== null) {
-            const place = autocomplete.getPlace();
-            if (place.formatted_address) form.setValue('address', place.formatted_address);
-            if (place.geometry?.location) {
-                form.setValue('latitude', place.geometry.location.lat());
-                form.setValue('longitude', place.geometry.location.lng());
-            }
-        }
-    };
 
     const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -303,10 +305,20 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                             <FormItem>
                                                 <FormLabel className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Verified physical Node</FormLabel>
                                                 <div className="relative group">
-                                                    <LocateFixed className="absolute left-5 top-1/2 -translate-y-1/2 size-5 text-primary opacity-40 group-focus-within:opacity-100 transition-opacity" />
-                                                    <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}>
-                                                        <Input className="h-16 pl-14 pr-6 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner" placeholder="Search address node..." {...field} />
-                                                    </Autocomplete>
+                                                    <LocateFixed className="absolute left-5 top-1/2 -translate-y-1/2 size-5 text-primary opacity-40 group-focus-within:opacity-100 transition-opacity z-10" />
+                                                    <InAppPlaceAutocomplete
+                                                        showIcon={false}
+                                                        inputClassName="pl-14"
+                                                        placeholder="Search address node..."
+                                                        defaultValue={field.value || ''}
+                                                        onPlaceSelect={(place) => {
+                                                            if (place?.formatted_address) form.setValue('address', place.formatted_address);
+                                                            if (place?.geometry?.location) {
+                                                                form.setValue('latitude', place.geometry.location.lat());
+                                                                form.setValue('longitude', place.geometry.location.lng());
+                                                            }
+                                                        }}
+                                                    />
                                                 </div>
                                                 <FormMessage />
                                             </FormItem>
@@ -340,6 +352,51 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         </label>
                                     ))}
                                 </div>
+                            </section>
+
+                            <section className="space-y-6">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary ml-1">Operational Settings</h3>
+                                <Card className="border-none shadow-sm bg-card rounded-[2.5rem] overflow-hidden">
+                                    <CardContent className="p-8 space-y-8">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Property Category</Label>
+                                                <Select value={form.watch('category')} onValueChange={(v) => form.setValue('category', v)}>
+                                                    <SelectTrigger className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner">
+                                                        <SelectValue placeholder="Select category" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {HOTEL_CATEGORIES.map(c => (
+                                                            <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">City</Label>
+                                                <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" placeholder="e.g. Douala" {...form.register('city')} />
+                                            </div>
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Default Nightly Rate (XAF)</Label>
+                                                <Input type="number" min={0} className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" placeholder="25000" {...form.register('pricePerNight', { valueAsNumber: true })} />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Check-in Time</Label>
+                                                <Input type="time" className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" {...form.register('checkInTime')} />
+                                            </div>
+                                            <div className="space-y-3">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Check-out Time</Label>
+                                                <Input type="time" className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" {...form.register('checkOutTime')} />
+                                            </div>
+                                            <div className="space-y-3 md:col-span-1">
+                                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Cancellation Policy</Label>
+                                                <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" placeholder="e.g. Free cancellation up to 24h before" {...form.register('cancellationPolicy')} />
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
                             </section>
 
                             <section className="space-y-6">
