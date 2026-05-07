@@ -1115,5 +1115,34 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // ── WhatsApp Cloud API — Message log ──────────────────
+    // Written server-side via Admin SDK (webhook + send service).
+    // Admins can read all. Users can read their own messages.
+    match /whatsapp_messages/{msgId} {
+      allow read: if isAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    // ── WhatsApp Cloud API — Template registry ────────────
+    // Admins manage; all signed-in users can read active templates.
+    match /whatsapp_templates/{templateId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ── WhatsApp Cloud API — Contact & Opt-in registry ───
+    // Server-only writes (Admin SDK). Admins can read all.
+    match /whatsapp_contacts/{contactId} {
+      allow read: if isAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    // ── WhatsApp Cloud API — Dead letter queue ────────────
+    // Admin-only access for reviewing failed messages.
+    match /wa_dead_letter/{docId} {
+      allow read: if isAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
   }
 }
