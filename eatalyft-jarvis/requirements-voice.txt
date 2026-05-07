@@ -1,0 +1,3 @@
+# Optional TTS — install separately if you want voice replies
+# pip install -r requirements-voice.txt
+kokoro>=0.9.0

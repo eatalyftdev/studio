@@ -1,0 +1,51 @@
+name: EATALYFT Jarvis
+version: "2.0.0"
+description: >
+  WhatsApp AI assistant for the EATALYFT super-app.
+  Handles rides, food orders, parcels, wallet, and admin analytics.
+
+agent:
+  engine: ${JARVIS_ENGINE:-ollama}
+  model: ${JARVIS_MODEL:-qwen3:8b}
+  ollama_url: ${OLLAMA_BASE_URL:-http://localhost:11434}
+  fallback_engine: anthropic
+  fallback_model: claude-3-5-haiku-20241022
+  max_history: 10
+  response_timeout: 60
+
+memory:
+  short_term:
+    backend: redis
+    url: ${REDIS_URL:-redis://localhost:6379}
+    ttl: ${SESSION_TTL:-86400}
+    max_messages: 20
+  long_term:
+    backend: faiss
+    model: all-MiniLM-L6-v2
+    top_k: 5
+    persist_dir: ${MEMORY_DIR:-/tmp/jarvis_memory}
+
+voice:
+  stt:
+    engine: whisper
+    model: ${WHISPER_MODEL:-base}
+  tts:
+    engine: kokoro
+    voice: af_heart
+    max_chars: 600
+  enabled: ${ENABLE_VOICE_REPLY:-true}
+
+roles:
+  - id: user
+    display: Customer
+    system_prompt_key: user
+  - id: driver
+    display: Driver / Agent
+    system_prompt_key: driver
+  - id: admin
+    display: Founder / Admin
+    system_prompt_key: admin
+
+logging:
+  level: ${LOG_LEVEL:-INFO}
+  format: json
