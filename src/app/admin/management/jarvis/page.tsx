@@ -13,6 +13,7 @@
  *   - Bridge          — webhook + outbound bridge forwards
  *   - Auth & Limits   — Bearer / X-User-Id rejections + rate-limit hits
  *   - Intents         — high-level outcomes (BOOK_RIDE, SEND_PARCEL, …)
+ *   - Settings        — Jarvis runtime config synced to Firestore
  *
  * Filters (top bar):
  *   - level (info | warn | error)
@@ -25,13 +26,16 @@
  *   - Delete      → hard delete (super admin only — UI-gated)
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, where, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { Card, CardContent } from '@/components/ui/card';
+import { collection, query, orderBy, limit, where, doc, updateDoc, deleteDoc, setDoc, getDoc } from 'firebase/firestore';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   Activity,
@@ -46,7 +50,9 @@ import {
   MessageSquare,
   Phone,
   RotateCcw,
+  Save,
   Search,
+  Settings,
   Shield,
   Sparkles,
   Trash2,
@@ -108,11 +114,42 @@ const KIND_ICON: Record<Kind, React.ElementType> = {
 };
 
 const TAB_FILTERS: Record<string, Kind[] | null> = {
-  feed:    null,
-  api:     ['api'],
-  bridge:  ['webhook', 'bridge'],
-  guards:  ['auth', 'rate_limit'],
-  intents: ['intent'],
+  feed:     null,
+  api:      ['api'],
+  bridge:   ['webhook', 'bridge'],
+  guards:   ['auth', 'rate_limit'],
+  intents:  ['intent'],
+  settings: null,
+};
+
+const AI_MODELS = [
+  { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (default)' },
+  { value: 'gemini-2.0-pro',   label: 'Gemini 2.0 Pro' },
+  { value: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash' },
+  { value: 'gemini-1.5-pro',   label: 'Gemini 1.5 Pro' },
+];
+
+interface JarvisSettings {
+  model: string;
+  voiceEnabled: boolean;
+  debugMode: boolean;
+  whatsappToken: string;
+  phoneNumberId: string;
+  webhookVerifyToken: string;
+  rateLimitPerMin: number;
+  sessionTtlMin: number;
+  updatedAt?: any;
+}
+
+const DEFAULT_SETTINGS: JarvisSettings = {
+  model: 'gemini-2.0-flash',
+  voiceEnabled: false,
+  debugMode: false,
+  whatsappToken: '',
+  phoneNumberId: '',
+  webhookVerifyToken: '',
+  rateLimitPerMin: 20,
+  sessionTtlMin: 60,
 };
 
 function todayKey(): string {
@@ -127,6 +164,39 @@ export default function JarvisCommandCenterPage() {
   const [statusFilter, setStatusFilter] = useState<Status | 'all'>('all');
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [settings, setSettings] = useState<JarvisSettings>(DEFAULT_SETTINGS);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!firestore || activeTab !== 'settings') return;
+    setSettingsLoading(true);
+    getDoc(doc(firestore, 'system', 'settings', 'jarvis', 'config'))
+      .then(snap => {
+        if (snap.exists()) {
+          setSettings({ ...DEFAULT_SETTINGS, ...(snap.data() as Partial<JarvisSettings>) });
+        }
+      })
+      .catch(() => {})
+      .finally(() => setSettingsLoading(false));
+  }, [firestore, activeTab]);
+
+  const saveSettings = async () => {
+    if (!firestore) return;
+    setSettingsSaving(true);
+    try {
+      await setDoc(
+        doc(firestore, 'system', 'settings', 'jarvis', 'config'),
+        { ...settings, updatedAt: new Date() },
+        { merge: true },
+      );
+      toast({ title: 'Settings saved', description: 'Jarvis configuration updated in Firestore.' });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Save failed', description: String(e) });
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
 
   // ── Today's rollup (single doc read).
   const metricsRef = useMemoFirebase(
@@ -258,44 +328,206 @@ export default function JarvisCommandCenterPage() {
 
       {/* ── Tabs ──────────────────────────────────────────────── */}
       <Tabs value={activeTab} onValueChange={v => setActiveTab(v as keyof typeof TAB_FILTERS)}>
-        <TabsList className="grid grid-cols-5 w-full max-w-2xl">
+        <TabsList className="grid grid-cols-6 w-full max-w-3xl">
           <TabsTrigger value="feed">Live Feed</TabsTrigger>
           <TabsTrigger value="api">API Calls</TabsTrigger>
           <TabsTrigger value="bridge">Bridge</TabsTrigger>
           <TabsTrigger value="guards">Guards</TabsTrigger>
           <TabsTrigger value="intents">Intents</TabsTrigger>
+          <TabsTrigger value="settings" className="flex items-center gap-1.5">
+            <Settings className="size-3.5" /> Settings
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value={activeTab} className="mt-4">
-          {isLoading ? (
-            <Card><CardContent className="py-16 text-center text-muted-foreground">Loading…</CardContent></Card>
-          ) : logs.length === 0 ? (
-            <Card>
-              <CardContent className="py-16 text-center">
-                <Inbox className="size-10 text-muted-foreground mx-auto mb-3" />
-                <p className="text-sm text-muted-foreground">
-                  No Jarvis events match the current filters.
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Events are written by the Eatalyft server (auth, webhook, bridge, API)
-                  and by the Jarvis Python service via the same Admin SDK.
-                </p>
-              </CardContent>
-            </Card>
+        {/* ── Log tabs ───────────────────────────────────────── */}
+        {activeTab !== 'settings' && (
+          <TabsContent value={activeTab} className="mt-4">
+            {isLoading ? (
+              <Card><CardContent className="py-16 text-center text-muted-foreground">Loading…</CardContent></Card>
+            ) : logs.length === 0 ? (
+              <Card>
+                <CardContent className="py-16 text-center">
+                  <Inbox className="size-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-sm text-muted-foreground">
+                    No Jarvis events match the current filters.
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Events are written by the Eatalyft server (auth, webhook, bridge, API)
+                    and by the Jarvis Python service via the same Admin SDK.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-2">
+                {logs.map(log => (
+                  <LogRow
+                    key={log.id}
+                    log={log}
+                    expanded={expanded === log.id}
+                    onToggle={() => setExpanded(expanded === log.id ? null : log.id)}
+                    onAcknowledge={() => updateStatus(log.id, 'acknowledged')}
+                    onResolve={() => updateStatus(log.id, 'resolved')}
+                    onReopen={() => updateStatus(log.id, 'open')}
+                    onDelete={() => remove(log.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        )}
+
+        {/* ── Settings tab ───────────────────────────────────── */}
+        <TabsContent value="settings" className="mt-4">
+          {settingsLoading ? (
+            <Card><CardContent className="py-16 text-center text-muted-foreground">Loading settings…</CardContent></Card>
           ) : (
-            <div className="space-y-2">
-              {logs.map(log => (
-                <LogRow
-                  key={log.id}
-                  log={log}
-                  expanded={expanded === log.id}
-                  onToggle={() => setExpanded(expanded === log.id ? null : log.id)}
-                  onAcknowledge={() => updateStatus(log.id, 'acknowledged')}
-                  onResolve={() => updateStatus(log.id, 'resolved')}
-                  onReopen={() => updateStatus(log.id, 'open')}
-                  onDelete={() => remove(log.id)}
-                />
-              ))}
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* AI Model */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Sparkles className="size-4 text-primary" /> AI Model
+                  </CardTitle>
+                  <CardDescription className="text-xs">Gemini model used by the Jarvis bridge for intent detection and responses.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Select value={settings.model} onValueChange={v => setSettings(s => ({ ...s, model: v }))}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {AI_MODELS.map(m => (
+                        <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </CardContent>
+              </Card>
+
+              {/* Rate limiting & session */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Zap className="size-4 text-primary" /> Rate Limiting &amp; Sessions
+                  </CardTitle>
+                  <CardDescription className="text-xs">Per-user message quota and idle session expiry.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                      Messages / minute
+                    </Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={settings.rateLimitPerMin}
+                      onChange={e => setSettings(s => ({ ...s, rateLimitPerMin: Number(e.target.value) }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                      Session TTL (minutes)
+                    </Label>
+                    <Input
+                      type="number"
+                      min={5}
+                      max={1440}
+                      value={settings.sessionTtlMin}
+                      onChange={e => setSettings(s => ({ ...s, sessionTtlMin: Number(e.target.value) }))}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* WhatsApp credentials */}
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <MessageSquare className="size-4 text-primary" /> WhatsApp Cloud API
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Meta Graph API credentials for the Jarvis WhatsApp channel. Values are stored encrypted in Firestore and read by the bridge at startup.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                      WhatsApp Token
+                    </Label>
+                    <Input
+                      type="password"
+                      placeholder="EAAxxxxxx…"
+                      value={settings.whatsappToken}
+                      onChange={e => setSettings(s => ({ ...s, whatsappToken: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                      Phone Number ID
+                    </Label>
+                    <Input
+                      placeholder="12345678901234"
+                      value={settings.phoneNumberId}
+                      onChange={e => setSettings(s => ({ ...s, phoneNumberId: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                      Webhook Verify Token
+                    </Label>
+                    <Input
+                      type="password"
+                      placeholder="my-verify-token"
+                      value={settings.webhookVerifyToken}
+                      onChange={e => setSettings(s => ({ ...s, webhookVerifyToken: e.target.value }))}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Feature toggles */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Shield className="size-4 text-primary" /> Feature Toggles
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-semibold">Voice Responses</div>
+                      <div className="text-xs text-muted-foreground">Jarvis replies with audio messages (TTS).</div>
+                    </div>
+                    <Switch
+                      checked={settings.voiceEnabled}
+                      onCheckedChange={v => setSettings(s => ({ ...s, voiceEnabled: v }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-semibold">Debug Mode</div>
+                      <div className="text-xs text-muted-foreground">Verbose logging to <code className="font-mono text-[11px]">jarvis_logs</code>.</div>
+                    </div>
+                    <Switch
+                      checked={settings.debugMode}
+                      onCheckedChange={v => setSettings(s => ({ ...s, debugMode: v }))}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Save */}
+              <Card className="flex items-center justify-between p-6">
+                <div>
+                  <div className="text-sm font-bold">Save configuration</div>
+                  <div className="text-xs text-muted-foreground">Writes to <code className="font-mono text-[11px]">system/settings/jarvis/config</code> in Firestore.</div>
+                </div>
+                <Button onClick={saveSettings} disabled={settingsSaving} className="gap-2">
+                  <Save className="size-4" />
+                  {settingsSaving ? 'Saving…' : 'Save Settings'}
+                </Button>
+              </Card>
             </div>
           )}
         </TabsContent>

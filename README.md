@@ -3,6 +3,24 @@
 
 One App, Infinite Moves. Cameroon's premier integrated smart mobility ecosystem.
 
+## Staff Login URLs
+
+All operator accounts are created by the super-admin via the Admin Panel. There are no public signup pages for staff roles.
+
+| Role | Login URL | Notes |
+|---|---|---|
+| Super Admin / Admin | `/admin/login` | Admin Panel — full access |
+| Dispatcher | `/login/dispatch` | Dispatch Hub — fleet & mission oversight |
+| Accountant | `/login` → Ledger | Use the main login; redirects to `/ledger/dashboard` |
+| Vendor | `/vendor/login` | Vendor Portal — menu & order management |
+| Travel Agency | `/signup/agency/login` | Agency Panel — trips, fleet, sub-agents |
+| Creators / Influencers | `/creators/login` | Creators Hub — promo codes & earnings |
+| Driver | `/login` | Customer app / web — redirects to driver dashboard |
+| Agent | `/login` | Customer app / web — redirects to agent dashboard |
+
+> **How to create staff accounts:** Log in as Super Admin, go to **Admin → Management** and use the relevant section (Dispatchers, Accountants, Vendors, etc.). Accounts are provisioned via Firebase Admin SDK and cannot be self-registered.
+
+
 ## Payment Integration Manifest 
 
 The ecosystem uses a self-contained MeSomb protocol. To ensure financial finality and real-time synchronization, you must configure the following webhook in your MeSomb Dashboard:

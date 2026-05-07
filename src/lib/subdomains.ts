@@ -79,7 +79,7 @@ export const SUBDOMAIN_MAP: Record<string, SubdomainConfig> = {
     roles: ['dispatch', 'dispatcher'],
     label: 'Dispatch',
     loginPath: '/login/dispatch',
-    authPaths: ['/login/dispatch', '/signup/dispatch'],
+    authPaths: ['/login/dispatch'],
   },
 };
 

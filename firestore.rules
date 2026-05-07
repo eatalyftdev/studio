@@ -192,6 +192,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /dispatchers/{dispatchId} {
+      allow get: if isSignedIn() && (request.auth.uid == dispatchId || isAdmin() || isDispatch());
+      allow list: if isAdmin() || isDispatch();
+      allow write: if isAdmin();
+    }
+
     /* =====================================================
        🛡️ RBAC: CUSTOM ROLES
     ===================================================== */
