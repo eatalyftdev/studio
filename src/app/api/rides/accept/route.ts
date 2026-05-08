@@ -6,6 +6,7 @@ import { logger } from '@/lib/server-logger';
 import { verifyToken } from '@/lib/api-auth';
 import { triggerRideBooked } from '@/lib/mail/triggers';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { notifyRideConfirmed, notifyDriverDetails } from '@/lib/whatsapp/triggers/ride';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -107,6 +108,12 @@ export async function POST(request: NextRequest) {
           eta: ride.eta || ride.estimatedArrival || undefined,
           totalAmount: Number(ride.fare ?? ride.estimatedFare ?? 0),
           paymentMethod: ride.paymentMethod === 'wallet' ? 'EataPay (Wallet)' : (ride.paymentMethod || 'Mobile Money'),
+          passengerPhone: userData.phone || userData.phoneNumber || '',
+          driverPhone: driver.phone || driver.phoneNumber || '',
+          driverRating: Number(driver.rating ?? 5),
+          vehicleMake: driver.vehicleMake || driver.vehicleModel || 'Vehicle',
+          vehicleColor: driver.vehicleColor || driver.color || 'N/A',
+          licensePlate: driver.licensePlate || driver.plateNumber || '',
         },
       };
     });
@@ -141,6 +148,31 @@ export async function POST(request: NextRequest) {
             eta:        result._email!.eta ?? '10–15 min',
           }).catch(() => {});
         }).catch(() => {});
+      }
+
+      // WhatsApp ride-confirmed + driver-details (fire-and-forget)
+      if (result._email.passengerPhone) {
+        const waRide = {
+          bookingId: rideId,
+          passenger: { name: result._email.userName, phone: result._email.passengerPhone },
+          driver: {
+            name: result._email.driverName,
+            phone: result._email.driverPhone ?? '',
+            rating: result._email.driverRating ?? 5,
+            vehicle: {
+              make: result._email.vehicleMake ?? 'Vehicle',
+              color: result._email.vehicleColor ?? 'N/A',
+              plate: result._email.licensePlate ?? '',
+            },
+          },
+          pickup: result._email.pickupLocation,
+          destination: result._email.dropoffLocation,
+          currency: 'XAF',
+          estimatedFare: result._email.totalAmount,
+          eta: typeof result._email.eta === 'number' ? result._email.eta : 12,
+        };
+        notifyRideConfirmed(waRide).catch(() => {});
+        notifyDriverDetails(waRide).catch(() => {});
       }
     }
 

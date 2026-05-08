@@ -8,6 +8,7 @@ import { logger } from '@/lib/server-logger';
 import { generatePublicId } from '@/lib/public-id';
 import { triggerParcelCreated } from '@/lib/mail/triggers';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { notifyParcelConfirmed } from '@/lib/whatsapp/triggers/parcel';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
 const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
@@ -114,6 +115,23 @@ export async function POST(request: NextRequest) {
     };
 
     await parcelRef.set(parcelData);
+
+    // WhatsApp pickup confirmation (fire-and-forget)
+    notifyParcelConfirmed({
+      id: parcelRef.id,
+      trackingId,
+      sender: { name: userName || 'Customer', phone: userData.phone || userData.phoneNumber || '' },
+      recipient: {
+        name: payload.receiverName || payload.recipientName || 'Recipient',
+        phone: payload.receiverPhone || payload.recipientPhone || '',
+      },
+      pickupAddress: pickupLocation || '',
+      deliveryAddress: dropoffLocation || '',
+      parcelSize: packageSize || 'medium',
+      estimatedDelivery: '1–2 hours',
+      deliveryFee: `XAF ${Number(price || 0).toLocaleString()}`,
+      currency: 'XAF',
+    }).catch(err => logger.warn('[Parcel/Create] WhatsApp trigger failed', { extra: { error: err.message } }));
 
     // Auto-assign nearest available agent
     try {

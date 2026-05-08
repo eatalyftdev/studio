@@ -5,6 +5,7 @@ import { verifyToken, corsHeaders, handleCors } from '@/lib/api-auth';
 import { triggerBusTicketBooked } from '@/lib/mail/triggers';
 import { calculateBusBreakdown, loadBusConfigAdmin } from '@/lib/bus/pricing';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { notifyBusBookingConfirmed } from '@/lib/whatsapp/triggers/bus';
 
 function getAdminDb() {
   if (!getApps().length) {
@@ -360,6 +361,19 @@ export async function POST(request: NextRequest) {
           paymentMethod: paymentMethod === 'wallet' ? 'EataPay (Wallet)' : 'Mobile Money',
           downloadUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/profile/history?ticket=${result.bookingId}`,
         }).catch(err => console.warn('[Bus/Book] Email trigger failed:', err.message));
+
+        // WhatsApp confirmation (fire-and-forget)
+        notifyBusBookingConfirmed({
+          id: result.ticketCodes?.[0] ?? result.bookingId,
+          passenger: { name: passengerName, phone: passengerPhone },
+          busRoute: `${trip.origin || ''} → ${trip.destination || ''}`,
+          departureTime: depDate.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
+          boardingPoint: `${trip.origin || ''} · ${result.stationName || ''}`.replace(/^ · | · $/g, '') || trip.origin || '',
+          dropoffPoint: trip.destination || '',
+          seatNumbers: seatNumbers.join(', '),
+          totalFare: `XAF ${result.totalCharge.toLocaleString()}`,
+          operatorName: agency.businessName || agency.name || trip.agencyName || 'Bus Operator',
+        }).catch(err => console.warn('[Bus/Book] WhatsApp trigger failed:', err.message));
       }
     } catch (mailErr) {
       console.warn('[Bus/Book] Email lookup failed:', (mailErr as Error).message);
