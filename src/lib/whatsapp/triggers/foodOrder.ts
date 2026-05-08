@@ -37,6 +37,37 @@ export async function notifyFoodOrderConfirmed(order: FoodOrder): Promise<void> 
   }).catch(() => {});
 }
 
+export async function notifyFoodOrderDelivered(
+  order: Pick<FoodOrder, 'id' | 'customer' | 'restaurant' | 'deliveryAddress' | 'currency' | 'total'>,
+): Promise<void> {
+  await sendTemplateMessage({
+    to: order.customer.phone,
+    templateName: 'eatalyft_food_order_delivered',
+    languageCode: 'en',
+    components: [{
+      type: 'body',
+      parameters: [
+        { type: 'text', text: order.customer.name },
+        { type: 'text', text: order.id },
+        { type: 'text', text: order.restaurant.name },
+        { type: 'text', text: order.deliveryAddress },
+        { type: 'text', text: `${order.currency} ${order.total}` },
+      ],
+    }],
+    relatedService: 'food_order',
+    relatedId: order.id,
+  });
+
+  sendAdminAlert({
+    serviceType: 'Food Order',
+    eventType: 'Order Delivered',
+    referenceId: order.id,
+    userPhone: order.customer.phone,
+    amount: `${order.currency} ${order.total}`,
+    details: `${order.restaurant.name} → ${order.deliveryAddress}`,
+  }).catch(() => {});
+}
+
 export async function notifyDeliveryAgentAssigned(
   order: FoodOrder,
   agent: FoodOrderWithAgent['agent'],

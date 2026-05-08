@@ -38,3 +38,32 @@ export async function notifyParcelConfirmed(parcel: Parcel): Promise<void> {
     details: `${parcel.pickupAddress} → ${parcel.deliveryAddress}`,
   }).catch(() => {});
 }
+
+export async function notifyParcelDelivered(
+  parcel: Pick<Parcel, 'id' | 'trackingId' | 'sender' | 'recipient' | 'deliveryAddress' | 'currency'>,
+): Promise<void> {
+  await sendTemplateMessage({
+    to: parcel.sender.phone,
+    templateName: 'eatalyft_parcel_delivered',
+    languageCode: 'en',
+    components: [{
+      type: 'body',
+      parameters: [
+        { type: 'text', text: parcel.sender.name },
+        { type: 'text', text: parcel.trackingId },
+        { type: 'text', text: parcel.recipient.name },
+        { type: 'text', text: parcel.deliveryAddress },
+      ],
+    }],
+    relatedService: 'parcel',
+    relatedId: parcel.id,
+  });
+
+  sendAdminAlert({
+    serviceType: 'Parcel',
+    eventType: 'Parcel Delivered',
+    referenceId: parcel.trackingId,
+    userPhone: parcel.sender.phone,
+    details: `Delivered to ${parcel.recipient.name} at ${parcel.deliveryAddress}`,
+  }).catch(() => {});
+}

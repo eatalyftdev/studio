@@ -6,6 +6,7 @@ import { verifyToken } from '@/lib/api-auth';
 import { loadCommissionRates } from '@/lib/commission-loader';
 import { calculateCommission } from '@/lib/commission-engine';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { notifyFoodOrderDelivered } from '@/lib/whatsapp/triggers/foodOrder';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -98,15 +99,46 @@ export async function POST(request: NextRequest) {
       }
 
       tx.update(orderRef, { status: 'delivered', paymentStatus: 'paid', completedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-      return { success: true, _userId: oData.userId };
+      return {
+        success: true,
+        _userId: oData.userId,
+        _vendorId: oData.vendorId || '',
+        _deliveryAddress: oData.deliveryAddress || '',
+        _totalAmount: Number(oData.totalAmount || 0),
+      };
     });
 
     if ((result as { error?: string }).error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
 
-    const deliveredUserId = (result as { _userId?: string })._userId;
+    const r = result as any;
+    const deliveredUserId: string | undefined = r._userId;
+
     if (deliveredUserId) {
+      // FCM + legacy notification (non-blocking)
       fetchUserForNotification(deliveredUserId).then(u => {
         if (u) notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_DELIVERED, { orderId }).catch(() => {});
+      }).catch(() => {});
+
+      // WhatsApp delivered — customer + admin (fire-and-forget)
+      Promise.all([
+        db.collection('users').doc(deliveredUserId).get(),
+        r._vendorId ? db.collection('vendors').doc(r._vendorId).get() : Promise.resolve(null),
+      ]).then(([userSnap, vendorSnap]) => {
+        const u = userSnap.data() || {};
+        const v = vendorSnap?.data() || {};
+        const phone: string = u.phone || u.phoneNumber || '';
+        if (!phone) return;
+        notifyFoodOrderDelivered({
+          id: orderId,
+          customer: {
+            name: `${u.firstName || 'Customer'} ${u.lastName || ''}`.trim(),
+            phone,
+          },
+          restaurant: { name: v.businessName || v.name || 'Restaurant' },
+          deliveryAddress: r._deliveryAddress || '',
+          currency: 'XAF',
+          total: r._totalAmount || 0,
+        }).catch(() => {});
       }).catch(() => {});
     }
 
