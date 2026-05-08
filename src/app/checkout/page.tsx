@@ -250,20 +250,24 @@ function CheckoutFlow() {
               }
           } else if (serviceType === 'Handyman' && !missionId) {
               const handymanPublicId = await generatePublicIdClient(firestore, 'handyman_job');
-              const jobRef = await addDoc(collection(firestore, 'handyman_jobs'), {
-                  ...commonData,
-                  publicId: handymanPublicId,
-                  userId: user.uid,
-                  handymanId: searchParams.get('proId'),
-                  category: searchParams.get('category'),
-                  description: searchParams.get('desc'),
-                  address: searchParams.get('addr'),
-                  scheduledAt: new Date(searchParams.get('date') || Date.now()),
-                  status: 'requested',
-                  estimatedCost: netPayable,
-                  createdAt: serverTimestamp()
+              const token = await user.getIdToken();
+              const handymanRes = await apiClient('/api/services/handyman/create', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                  body: JSON.stringify({
+                      ...commonData,
+                      publicId: handymanPublicId,
+                      handymanId: searchParams.get('proId'),
+                      category: searchParams.get('category'),
+                      description: searchParams.get('desc'),
+                      address: searchParams.get('addr'),
+                      scheduledAt: new Date(searchParams.get('date') || Date.now()).toISOString(),
+                      estimatedCost: netPayable,
+                  }),
               });
-              missionId = jobRef.id;
+              const handymanResult = await handymanRes.json();
+              if (!handymanRes.ok) throw new Error(handymanResult.message || 'Handyman booking failed. Please try again.');
+              missionId = handymanResult.id;
           } else if (serviceType === 'Nanny' && !missionId) {
               const nannyPublicId = await generatePublicIdClient(firestore, 'nanny_job');
               const jobRef = await addDoc(collection(firestore, 'nanny_jobs'), {
