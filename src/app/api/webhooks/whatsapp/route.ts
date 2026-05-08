@@ -1,7 +1,7 @@
 /**
  * @fileOverview GET|POST /api/webhooks/whatsapp
  *
- * Canonical Meta WhatsApp Cloud API webhook endpoint (v23.0).
+ * Canonical Meta WhatsApp Cloud API webhook endpoint (v25.0).
  * Register this URL in Meta App Dashboard > WhatsApp > Configuration > Webhook.
  *
  * GET  — Meta verification handshake (hub.challenge echo)

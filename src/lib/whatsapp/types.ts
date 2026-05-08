@@ -2,7 +2,7 @@
  * @fileOverview EataLyft — WhatsApp Cloud API TypeScript Types
  *
  * All types used across the WhatsApp integration layer.
- * Compatible with Meta WhatsApp Business Cloud API v23.0.
+ * Compatible with Meta WhatsApp Business Cloud API v25.0.
  */
 
 // ── Message types ──────────────────────────────────────────────────────────────

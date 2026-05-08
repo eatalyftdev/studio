@@ -2,12 +2,12 @@
  * @fileOverview EataLyft — WhatsApp Send Service (Single Source of Truth)
  *
  * All outbound WhatsApp messages go through this module.
- * Uses Meta WhatsApp Business Cloud API v23.0.
+ * Uses Meta WhatsApp Business Cloud API v25.0.
  *
  * Env vars (new spec — backward-compat with existing WHATSAPP_TOKEN / PHONE_NUMBER_ID):
  *   WHATSAPP_SYSTEM_USER_TOKEN    (or WHATSAPP_TOKEN)
  *   WHATSAPP_PHONE_NUMBER_ID      (or PHONE_NUMBER_ID)
- *   WHATSAPP_API_VERSION          (default: v23.0)
+ *   WHATSAPP_API_VERSION          (default: v25.0)
  *   WHATSAPP_BASE_URL             (default: https://graph.facebook.com)
  *   WHATSAPP_ADMIN_NUMBER         — admin WhatsApp number for alerts
  *
@@ -36,7 +36,7 @@ const phoneNumberId = () =>
   process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.PHONE_NUMBER_ID || '';
 
 const apiVersion = () =>
-  process.env.WHATSAPP_API_VERSION || 'v23.0';
+  process.env.WHATSAPP_API_VERSION || 'v25.0';
 
 const baseUrl = () =>
   process.env.WHATSAPP_BASE_URL || 'https://graph.facebook.com';

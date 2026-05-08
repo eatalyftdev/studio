@@ -4,7 +4,7 @@
  * @fileOverview /admin/whatsapp — WhatsApp Cloud API Management
  *
  * Sections:
- *   A — Health status card (v23.0 env vars, token validity, webhook URL)
+ *   A — Health status card (v25.0 env vars, token validity, webhook URL)
  *   B — Manual send (Mode A: Meta template | Mode B: free text 24h window)
  *   C — WhatsApp message log (whatsapp_messages collection, filterable, CSV export)
  *   D — Quick links (CRM Inbox, Broadcast, Seed Templates)
@@ -297,7 +297,7 @@ export default function WhatsAppAdminPage() {
         </div>
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-bold">WhatsApp Cloud API</h1>
-          <p className="text-muted-foreground text-sm">Meta v23.0 · Templates · Message Log · Opt-in Compliance</p>
+          <p className="text-muted-foreground text-sm">Meta v25.0 · Templates · Message Log · Opt-in Compliance</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           <Button variant="outline" size="sm" onClick={handleSeedTemplates} className="gap-2">

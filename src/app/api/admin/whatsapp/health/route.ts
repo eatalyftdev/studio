@@ -18,7 +18,7 @@ export const GET = withAdminAuth(async (): Promise<NextResponse> => {
   const token = process.env.WHATSAPP_SYSTEM_USER_TOKEN || process.env.WHATSAPP_TOKEN || '';
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.PHONE_NUMBER_ID || '';
   const wabaId = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || '';
-  const apiVersion = process.env.WHATSAPP_API_VERSION || 'v23.0';
+  const apiVersion = process.env.WHATSAPP_API_VERSION || 'v25.0';
 
   const metaStatus = await checkMetaStatus();
 
