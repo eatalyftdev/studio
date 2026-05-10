@@ -100,10 +100,24 @@ async function logToFirestore(data: {
     const db = getAdminFirestore();
     const now = Timestamp.now();
     await db.collection('whatsapp_messages').doc(data.id).set({
-      ...data,
-      sentByAdmin: data.sentByAdmin ?? false,
-      createdAt: now,
-      updatedAt: now,
+      id:             data.id,
+      wamid:          data.wamid ?? null,
+      direction:      data.direction,
+      fromNumber:     data.fromNumber,
+      toNumber:       data.toNumber,
+      messageType:    data.messageType,
+      templateName:   data.templateName ?? null,
+      bodyText:       data.bodyText ?? null,
+      status:         data.status,
+      errorCode:      data.errorCode ?? null,
+      errorMessage:   data.errorMessage ?? null,
+      relatedService: data.relatedService ?? null,
+      relatedId:      data.relatedId ?? null,
+      userId:         data.userId ?? null,
+      sentByAdmin:    data.sentByAdmin ?? false,
+      metadata:       data.metadata ?? null,
+      createdAt:      now,
+      updatedAt:      now,
     });
   } catch (e) {
     console.error('[WA] Firestore log failed:', e);
