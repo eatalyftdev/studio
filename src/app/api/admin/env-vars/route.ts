@@ -1,32 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAuth } from '@/lib/api-auth';
-import { getFirestore } from 'firebase-admin/firestore';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { getAdminFirestore, isAdminConfigured } from '@/lib/firebase-admin';
 import { logger } from '@/lib/server-logger';
+import type { AuthContext } from '@/lib/api-auth';
 
-function getAdminFirestore() {
-  if (!getApps().length) {
-    initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY!)) });
-  }
-  return getFirestore();
-}
-
-const SENSITIVE_KEYS = new Set([
-  'SECRET', 'KEY', 'TOKEN', 'PASSWORD', 'PASS', 'PRIVATE', 'CREDENTIAL', 'CLIENT_SECRET',
-]);
+const SENSITIVE_KEYS = ['SECRET', 'KEY', 'TOKEN', 'PASSWORD', 'PASS', 'PRIVATE', 'CREDENTIAL'];
 
 function isSensitive(key: string): boolean {
   const upper = key.toUpperCase();
-  return [...SENSITIVE_KEYS].some(s => upper.includes(s));
+  return SENSITIVE_KEYS.some(s => upper.includes(s));
 }
 
 function maskValue(key: string, value: string): string {
   if (!value) return '';
-  if (isSensitive(key)) {
-    if (value.length <= 8) return '••••••••';
-    return value.slice(0, 4) + '•'.repeat(Math.min(value.length - 8, 20)) + value.slice(-4);
-  }
-  return value;
+  if (!isSensitive(key)) return value;
+  if (value.length <= 8) return '••••••••';
+  return value.slice(0, 4) + '•'.repeat(Math.min(value.length - 8, 20)) + value.slice(-4);
 }
 
 const ENV_MANIFEST: Array<{ key: string; description: string; category: string; required: boolean }> = [
@@ -43,16 +32,13 @@ const ENV_MANIFEST: Array<{ key: string; description: string; category: string; 
   { key: 'MESOMB_SECRET_KEY', description: 'MeSomb Secret Key', category: 'PAYMENTS', required: true },
   { key: 'MESOMB_SERVICE_KEY', description: 'MeSomb Service-to-Service Key', category: 'PAYMENTS', required: false },
   { key: 'PAYMENT_SIMULATION', description: 'Enable mock payment mode (true/false)', category: 'PAYMENTS', required: false },
-  { key: 'ADMIN_UID', description: 'Firebase UID of the platform admin/super-admin', category: 'SYSTEM', required: true },
+  { key: 'ADMIN_UID', description: 'Firebase UID of the platform super-admin', category: 'SYSTEM', required: true },
   { key: 'NEXT_PUBLIC_RIDE_API', description: 'Rides Microservice Base URL', category: 'SERVICES', required: false },
   { key: 'NEXT_PUBLIC_FOOD_API', description: 'Food Microservice Base URL', category: 'SERVICES', required: false },
   { key: 'NEXT_PUBLIC_PARCEL_API', description: 'Parcel/Logistics Microservice Base URL', category: 'SERVICES', required: false },
   { key: 'WEBSOCKET_URL', description: 'WebSocket/Socket.IO Server URL', category: 'SERVICES', required: false },
   { key: 'MAILGUN_API_KEY', description: 'Mailgun API Key for transactional email', category: 'THIRD_PARTY', required: false },
   { key: 'MAILGUN_DOMAIN', description: 'Mailgun Email Domain', category: 'THIRD_PARTY', required: false },
-  { key: 'TWILIO_ACCOUNT_SID', description: 'Twilio Account SID (WhatsApp)', category: 'THIRD_PARTY', required: false },
-  { key: 'TWILIO_AUTH_TOKEN', description: 'Twilio Auth Token', category: 'THIRD_PARTY', required: false },
-  { key: 'TWILIO_WHATSAPP_FROM', description: 'Twilio WhatsApp sender number', category: 'THIRD_PARTY', required: false },
   { key: 'AWS_S3_BUCKET', description: 'AWS S3 Bucket Name for file storage', category: 'THIRD_PARTY', required: false },
   { key: 'AWS_ACCESS_KEY_ID', description: 'AWS Access Key ID', category: 'THIRD_PARTY', required: false },
   { key: 'AWS_SECRET_ACCESS_KEY', description: 'AWS Secret Access Key', category: 'THIRD_PARTY', required: false },
@@ -62,43 +48,55 @@ const ENV_MANIFEST: Array<{ key: string; description: string; category: string; 
   { key: 'GOOGLE_AI_API_KEY', description: 'Google Gemini / Genkit AI API Key', category: 'THIRD_PARTY', required: false },
   { key: 'NODE_ENV', description: 'Runtime environment (development/production)', category: 'SYSTEM', required: true },
   { key: 'NEXT_PUBLIC_APP_URL', description: 'Public-facing application URL', category: 'SYSTEM', required: false },
+  { key: 'AUTH_TOKEN_SECRET', description: 'v2 Auth JWT signing secret', category: 'AUTH', required: false },
+  { key: 'SESSION_JWT_SECRET', description: 'Session JWT fallback signing secret', category: 'AUTH', required: false },
 ];
 
-export const GET = withAdminAuth(async (req: NextRequest) => {
-  const db = getAdminFirestore();
-  const configSnap = await db.collection('system').doc('settings').collection('env_config').doc('custom').get();
-  const customEntries: Record<string, any> = configSnap.exists ? (configSnap.data() || {}) : {};
-
+export const GET = withAdminAuth(async (_req: NextRequest) => {
   const entries = ENV_MANIFEST.map(entry => ({
     key: entry.key,
     description: entry.description,
     category: entry.category,
     required: entry.required,
     configured: !!process.env[entry.key],
-    masked: true,
+    masked: isSensitive(entry.key),
     value: maskValue(entry.key, process.env[entry.key] || ''),
     source: 'system',
     canEdit: false,
   }));
 
-  const customList = Object.entries(customEntries).map(([key, meta]: [string, any]) => ({
-    key,
-    description: meta.description || '',
-    category: meta.category || 'SYSTEM',
-    required: false,
-    configured: !!meta.value,
-    masked: isSensitive(key),
-    value: isSensitive(key) ? maskValue(key, meta.value || '') : (meta.value || ''),
-    source: 'firestore',
-    canEdit: true,
-    updatedAt: meta.updatedAt,
-    updatedBy: meta.updatedBy,
-  }));
+  let customList: any[] = [];
+  if (isAdminConfigured()) {
+    try {
+      const db = getAdminFirestore();
+      const configSnap = await db
+        .collection('system').doc('settings')
+        .collection('env_config').doc('custom')
+        .get();
+      const customEntries: Record<string, any> = configSnap.exists ? (configSnap.data() || {}) : {};
+
+      customList = Object.entries(customEntries).map(([key, meta]: [string, any]) => ({
+        key,
+        description: meta.description || '',
+        category: meta.category || 'SYSTEM',
+        required: false,
+        configured: !!meta.value,
+        masked: isSensitive(key),
+        value: isSensitive(key) ? maskValue(key, meta.value || '') : (meta.value || ''),
+        source: 'firestore',
+        canEdit: true,
+        updatedAt: meta.updatedAt,
+        updatedBy: meta.updatedBy,
+      }));
+    } catch {
+      // non-fatal — return empty custom list
+    }
+  }
 
   return NextResponse.json({ entries, custom: customList });
 }, 'settings');
 
-export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
+export const POST = withAdminAuth(async (req: NextRequest, auth: AuthContext) => {
   const body = await req.json();
   const { key, value, description, category, action } = body;
 
@@ -106,15 +104,21 @@ export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
     return NextResponse.json({ error: 'key is required' }, { status: 400 });
   }
 
+  if (!isAdminConfigured()) {
+    return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 503 });
+  }
+
   const db = getAdminFirestore();
-  const configRef = db.collection('system').doc('settings').collection('env_config').doc('custom');
+  const configRef = db
+    .collection('system').doc('settings')
+    .collection('env_config').doc('custom');
 
   if (action === 'delete') {
     const snap = await configRef.get();
     const existing = snap.exists ? (snap.data() || {}) : {};
     delete existing[key];
     await configRef.set(existing);
-    logger.info(`Env var deleted: ${key}`, { extra: { key, adminUid: context?.uid } });
+    await logger.info('env_var_deleted', `Env var deleted: ${key}`, { key, adminUid: auth.uid });
     return NextResponse.json({ success: true });
   }
 
@@ -125,10 +129,10 @@ export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
     description: description || '',
     category: category || 'SYSTEM',
     updatedAt: new Date().toISOString(),
-    updatedBy: context?.uid || 'unknown',
+    updatedBy: auth.uid,
   };
   await configRef.set(existing);
-  logger.info(`Env var updated: ${key}`, { extra: { key, adminUid: context?.uid } });
+  await logger.info('env_var_updated', `Env var updated: ${key}`, { key, adminUid: auth.uid });
 
   return NextResponse.json({ success: true });
 }, 'settings');

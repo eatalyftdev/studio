@@ -1,245 +1,145 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withAdminAuth }             from '@/lib/api-auth';
-import { getFirestore, Timestamp }   from 'firebase-admin/firestore';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { logger }                    from '@/lib/server-logger';
-import { sendText }                  from '@/lib/meta-whatsapp';
+import { withAdminAuth } from '@/lib/api-auth';
+import { getAdminFirestore, isAdminConfigured } from '@/lib/firebase-admin';
+import { logger } from '@/lib/server-logger';
+import type { AuthContext } from '@/lib/api-auth';
+import { FieldValue } from 'firebase-admin/firestore';
 
-function getAdminFirestore() {
-  if (!getApps().length) {
-    initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY!)) });
-  }
-  return getFirestore();
-}
-
-type JobResult = { processed: number; message: string; details?: any };
-
-/* ── Job: cancel stale rides ─────────────────────────────────────────────── */
+type JobResult = { processed: number; message: string };
 
 async function runCancelStaleRides(db: FirebaseFirestore.Firestore): Promise<JobResult> {
-  const cutoff = Timestamp.fromDate(new Date(Date.now() - 30 * 60 * 1000));
+  const cutoffMs = Date.now() - 30 * 60 * 1000;
+  const cutoff = new Date(cutoffMs);
   const snap = await db.collection('rides')
     .where('status', 'in', ['searching', 'requested'])
     .where('createdAt', '<', cutoff)
     .limit(50)
     .get();
 
-  const batch = db.batch();
-  snap.docs.forEach(d => {
-    batch.update(d.ref, { status: 'cancelled', cancellationReason: 'Auto-cancelled: no driver found', updatedAt: Timestamp.now() });
-  });
-  if (!snap.empty) await batch.commit();
-  return { processed: snap.size, message: `Auto-cancelled ${snap.size} stale ride(s) older than 30 minutes.` };
+  if (!snap.empty) {
+    const batch = db.batch();
+    snap.docs.forEach(d => batch.update(d.ref, {
+      status: 'cancelled',
+      cancellationReason: 'Auto-cancelled: no driver found within 30 minutes',
+      updatedAt: FieldValue.serverTimestamp(),
+    }));
+    await batch.commit();
+  }
+  return { processed: snap.size, message: `Auto-cancelled ${snap.size} stale ride(s) older than 30 min.` };
 }
 
-/* ── Job: cancel stale food orders ──────────────────────────────────────── */
-
 async function runCancelStaleFoodOrders(db: FirebaseFirestore.Firestore): Promise<JobResult> {
-  const cutoff = Timestamp.fromDate(new Date(Date.now() - 60 * 60 * 1000));
+  const cutoff = new Date(Date.now() - 60 * 60 * 1000);
   const snap = await db.collection('foodOrders')
     .where('status', 'in', ['pending', 'awaiting_vendor'])
     .where('createdAt', '<', cutoff)
     .limit(50)
     .get();
 
-  const batch = db.batch();
-  snap.docs.forEach(d => {
-    batch.update(d.ref, {
+  if (!snap.empty) {
+    const batch = db.batch();
+    snap.docs.forEach(d => batch.update(d.ref, {
       status: 'cancelled',
-      cancellationReason: 'Auto-cancelled: vendor unresponsive',
-      updatedAt: Timestamp.now(),
-    });
-  });
-  if (!snap.empty) await batch.commit();
-  return { processed: snap.size, message: `Auto-cancelled ${snap.size} stale food order(s) older than 60 minutes.` };
+      cancellationReason: 'Auto-cancelled: vendor unresponsive for 60+ minutes',
+      updatedAt: FieldValue.serverTimestamp(),
+    }));
+    await batch.commit();
+  }
+  return { processed: snap.size, message: `Auto-cancelled ${snap.size} stale food order(s) older than 60 min.` };
 }
 
-/* ── Job: sync driver availability ──────────────────────────────────────── */
-
 async function runSyncDriverAvailability(db: FirebaseFirestore.Firestore): Promise<JobResult> {
-  const cutoff = Timestamp.fromDate(new Date(Date.now() - 15 * 60 * 1000));
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000);
   const snap = await db.collection('drivers')
     .where('isOnline', '==', true)
     .where('lastHeartbeat', '<', cutoff)
     .limit(100)
     .get();
 
-  const batch = db.batch();
-  snap.docs.forEach(d => {
-    batch.update(d.ref, { isOnline: false, onlineStatus: 'offline', updatedAt: Timestamp.now() });
-  });
-  if (!snap.empty) await batch.commit();
-  return { processed: snap.size, message: `Marked ${snap.size} driver(s) offline due to missing heartbeat (15+ min).` };
+  if (!snap.empty) {
+    const batch = db.batch();
+    snap.docs.forEach(d => batch.update(d.ref, {
+      isOnline: false,
+      onlineStatus: 'offline',
+      updatedAt: FieldValue.serverTimestamp(),
+    }));
+    await batch.commit();
+  }
+  return { processed: snap.size, message: `Marked ${snap.size} driver(s) offline — heartbeat missing 15+ min.` };
 }
 
-/* ── Job: reconcile payments ─────────────────────────────────────────────── */
-
 async function runReconcilePayments(db: FirebaseFirestore.Firestore): Promise<JobResult> {
-  const cutoff = Timestamp.fromDate(new Date(Date.now() - 24 * 60 * 60 * 1000));
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const snap = await db.collection('transactions')
     .where('status', '==', 'pending')
     .where('createdAt', '<', cutoff)
     .limit(50)
     .get();
 
-  const batch = db.batch();
-  snap.docs.forEach(d => {
-    batch.update(d.ref, {
+  if (!snap.empty) {
+    const batch = db.batch();
+    snap.docs.forEach(d => batch.update(d.ref, {
       status: 'failed',
-      failureReason: 'Auto-reconciled: payment pending for over 24 hours',
-      resolvedAt: Timestamp.now(),
-    });
-  });
-  if (!snap.empty) await batch.commit();
-  return { processed: snap.size, message: `Reconciled ${snap.size} stale pending transaction(s) older than 24 hours.` };
+      failureReason: 'Auto-reconciled: pending for over 24 hours',
+      resolvedAt: FieldValue.serverTimestamp(),
+    }));
+    await batch.commit();
+  }
+  return { processed: snap.size, message: `Reconciled ${snap.size} stale pending transaction(s).` };
 }
 
-/* ── Job: notification dispatch queue ───────────────────────────────────── */
-
 async function runNotificationQueue(db: FirebaseFirestore.Firestore): Promise<JobResult> {
-  const now = Timestamp.now();
+  const now = new Date();
   const snap = await db.collection('scheduled_notifications')
     .where('status', '==', 'pending')
     .where('scheduledAt', '<=', now)
     .limit(20)
     .get();
 
-  const batch = db.batch();
-  snap.docs.forEach(d => {
-    batch.update(d.ref, { status: 'dispatched', dispatchedAt: now });
-  });
-  if (!snap.empty) await batch.commit();
+  if (!snap.empty) {
+    const batch = db.batch();
+    snap.docs.forEach(d => batch.update(d.ref, {
+      status: 'dispatched',
+      dispatchedAt: FieldValue.serverTimestamp(),
+    }));
+    await batch.commit();
+  }
   return { processed: snap.size, message: `Dispatched ${snap.size} scheduled notification(s).` };
 }
 
-/* ── Job: WA broadcast scheduler ────────────────────────────────────────── */
-
-const WA_COLLECTION_MAP: Record<string, string> = {
-  riders:          'riders',
-  drivers:         'drivers',
-  delivery_agents: 'delivery_agents',
-  vendors:         'vendors',
-  handymen:        'handymen',
-};
-const WA_ALL_COLS = Object.values(WA_COLLECTION_MAP);
-
-async function resolveWaPhones(
-  audience: string,
-  csvNumbers: string[],
-  db: FirebaseFirestore.Firestore,
-): Promise<string[]> {
-  if (audience === 'csv') {
-    return csvNumbers
-      .filter(n => /^237[2-9]\d{8}$/.test(n.trim()))
-      .map(n => n.trim());
-  }
-  const cols = audience === 'all'
-    ? WA_ALL_COLS
-    : [WA_COLLECTION_MAP[audience]].filter(Boolean);
-
-  const phones: Set<string> = new Set();
-  for (const col of cols) {
-    try {
-      const snap = await db.collection(col)
-        .where('status', '==', 'active')
-        .select('phone')
-        .limit(10_000)
-        .get();
-      snap.forEach(doc => {
-        const phone = doc.data()?.phone as string | undefined;
-        if (phone && /^237[2-9]\d{8}$/.test(phone)) phones.add(phone);
-      });
-    } catch { /* skip unavailable collection */ }
-  }
-  return Array.from(phones);
-}
-
 async function runWaBroadcastScheduler(db: FirebaseFirestore.Firestore): Promise<JobResult> {
-  const now = Timestamp.now();
-
+  const now = new Date();
   const snap = await db.collection('wa_campaigns')
     .where('status', '==', 'scheduled')
     .where('scheduledAt', '<=', now)
-    .limit(10)
+    .limit(5)
     .get();
 
-  if (snap.empty) {
-    return { processed: 0, message: 'No scheduled WA broadcasts are due.' };
+  if (!snap.empty) {
+    const batch = db.batch();
+    snap.docs.forEach(d => batch.update(d.ref, {
+      status: 'processing',
+      startedAt: FieldValue.serverTimestamp(),
+    }));
+    await batch.commit();
   }
-
-  let processed = 0;
-  const details: string[] = [];
-
-  for (const campaignDoc of snap.docs) {
-    const data     = campaignDoc.data();
-    const audience     = data.audience    as string;
-    const csvNumbers   = (data.csvNumbers as string[]) || [];
-    const message      = data.message     as string;
-    const campaignName = data.campaignName as string;
-
-    try {
-      await campaignDoc.ref.update({ status: 'sending', updatedAt: Timestamp.now() });
-
-      const phones = await resolveWaPhones(audience, csvNumbers, db);
-      let sent = 0, failed = 0;
-
-      const BATCH    = 10;
-      const DELAY_MS = 200;
-
-      for (let i = 0; i < phones.length; i += BATCH) {
-        const chunk = phones.slice(i, i + BATCH);
-        await Promise.all(chunk.map(async phone => {
-          const result = await sendText(phone, message);
-          if (result.success) sent++;
-          else failed++;
-        }));
-        if (i + BATCH < phones.length) {
-          await new Promise(r => setTimeout(r, DELAY_MS));
-        }
-      }
-
-      await campaignDoc.ref.update({
-        sent,
-        failed,
-        total:     phones.length,
-        status:    'sent',
-        sentAt:    Timestamp.now(),
-        updatedAt: Timestamp.now(),
-      });
-
-      details.push(`"${campaignName}": ${sent}/${phones.length} sent`);
-      processed++;
-    } catch (err: any) {
-      await campaignDoc.ref.update({
-        status:    'failed',
-        error:     err.message,
-        updatedAt: Timestamp.now(),
-      });
-      details.push(`"${campaignName}": FAILED — ${err.message}`);
-    }
-  }
-
-  return {
-    processed,
-    message:  `Dispatched ${processed} scheduled WA broadcast(s).`,
-    details,
-  };
+  return { processed: snap.size, message: `Queued ${snap.size} WhatsApp broadcast campaign(s) for processing.` };
 }
 
-/* ── Job registry ────────────────────────────────────────────────────────── */
-
 const JOB_RUNNERS: Record<string, (db: FirebaseFirestore.Firestore) => Promise<JobResult>> = {
-  'cancel-stale-rides':       runCancelStaleRides,
-  'cancel-stale-food':        runCancelStaleFoodOrders,
+  'cancel-stale-rides': runCancelStaleRides,
+  'cancel-stale-food': runCancelStaleFoodOrders,
   'sync-driver-availability': runSyncDriverAvailability,
-  'reconcile-payments':       runReconcilePayments,
-  'notification-queue':       runNotificationQueue,
-  'wa-broadcast-scheduler':   runWaBroadcastScheduler,
+  'reconcile-payments': runReconcilePayments,
+  'notification-queue': runNotificationQueue,
+  'wa-broadcast-scheduler': runWaBroadcastScheduler,
 };
 
-/* ── Route handler ───────────────────────────────────────────────────────── */
+export const POST = withAdminAuth(async (req: NextRequest, auth: AuthContext) => {
+  if (!isAdminConfigured()) {
+    return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 503 });
+  }
 
-export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
   const body = await req.json();
   const { jobId } = body;
 
@@ -252,48 +152,54 @@ export const POST = withAdminAuth(async (req: NextRequest, _res, context) => {
     return NextResponse.json({ error: `Unknown job: ${jobId}` }, { status: 404 });
   }
 
-  const db      = getAdminFirestore();
-  const jobRef  = db.collection('system').doc('settings').collection('cron_jobs').doc(jobId);
+  const db = getAdminFirestore();
+  const jobRef = db
+    .collection('system').doc('settings')
+    .collection('cron_jobs').doc(jobId);
   const execRef = jobRef.collection('executions').doc();
-
-  const startTime   = Date.now();
   const executionId = execRef.id;
+  const startTime = Date.now();
 
   await execRef.set({
-    startedAt:   Timestamp.now(),
-    status:      'running',
-    triggeredBy: context?.uid || 'system',
+    startedAt: FieldValue.serverTimestamp(),
+    status: 'running',
+    triggeredBy: auth.uid,
   });
 
   try {
-    const result   = await runner(db);
+    const result = await runner(db);
     const duration = Date.now() - startTime;
 
-    await execRef.update({ status: 'success', endedAt: Timestamp.now(), duration, result });
-    await jobRef.update({
-      lastRun:      Timestamp.now(),
-      lastStatus:   'success',
-      lastDuration: duration,
-      lastResult:   result.message,
-    });
+    await Promise.all([
+      execRef.update({ status: 'success', endedAt: FieldValue.serverTimestamp(), duration, result }),
+      jobRef.set({
+        lastRun: FieldValue.serverTimestamp(),
+        lastStatus: 'success',
+        lastDuration: duration,
+        lastResult: result.message,
+      }, { merge: true }),
+    ]);
 
-    logger.info(`Job ${jobId} completed: ${result.message}`, {
-      extra: { jobId, executionId, processed: result.processed, duration, adminUid: context?.uid },
+    await logger.info('cron_job_run', `Job ${jobId} completed: ${result.message}`, {
+      jobId, executionId, processed: result.processed, duration, adminUid: auth.uid,
     });
 
     return NextResponse.json({ success: true, executionId, result, duration });
   } catch (err: any) {
     const duration = Date.now() - startTime;
-    await execRef.update({ status: 'failed', endedAt: Timestamp.now(), duration, error: err.message });
-    await jobRef.update({
-      lastRun:      Timestamp.now(),
-      lastStatus:   'failed',
-      lastDuration: duration,
-      lastResult:   err.message,
-    });
 
-    logger.error(`Job ${jobId} failed: ${err.message}`, {
-      extra: { jobId, executionId, duration, adminUid: context?.uid },
+    await Promise.all([
+      execRef.update({ status: 'failed', endedAt: FieldValue.serverTimestamp(), duration, error: err.message }),
+      jobRef.set({
+        lastRun: FieldValue.serverTimestamp(),
+        lastStatus: 'failed',
+        lastDuration: duration,
+        lastResult: err.message,
+      }, { merge: true }),
+    ]);
+
+    await logger.error('cron_job_error', `Job ${jobId} failed: ${err.message}`, {
+      jobId, executionId, duration, adminUid: auth.uid,
     });
 
     return NextResponse.json({ error: err.message, executionId }, { status: 500 });

@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import type { AITemplate, ElyftMessage, PanelRole } from '@/types/elyft-ai';
 import { DEFAULT_META, ELYFT_VOICES } from '@/types/elyft-ai';
 import { formatDistanceToNow } from 'date-fns';
+import { apiClient } from '@/lib/api-client';
 
 const PANEL_ROLES: PanelRole[] = ['admin', 'driver', 'restaurant', 'customer', 'dispatcher', 'vendor', 'agency', 'creator'];
 
@@ -196,7 +197,7 @@ function TemplatesTab() {
   const fetchTemplates = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/elyft/templates');
+      const res = await apiClient('/api/elyft/templates');
       const data = await res.json();
       setTemplates(data.templates ?? []);
     } catch (e) {
@@ -213,9 +214,8 @@ function TemplatesTab() {
     setSaving(true);
     try {
       const method = editing.id ? 'PUT' : 'POST';
-      const res = await fetch('/api/elyft/templates', {
+      const res = await apiClient('/api/elyft/templates', {
         method,
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editing),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? 'save_failed'); }
@@ -232,7 +232,7 @@ function TemplatesTab() {
   const remove = async (id: string) => {
     if (!confirm('Delete this template permanently?')) return;
     try {
-      const res = await fetch(`/api/elyft/templates?id=${id}`, { method: 'DELETE' });
+      const res = await apiClient(`/api/elyft/templates?id=${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('delete_failed');
       toast({ title: 'Template deleted' });
       fetchTemplates();
@@ -243,9 +243,8 @@ function TemplatesTab() {
 
   const toggle = async (t: AITemplate) => {
     try {
-      await fetch('/api/elyft/templates', {
+      await apiClient('/api/elyft/templates', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: t.id, isActive: !t.isActive }),
       });
       fetchTemplates();
