@@ -63,6 +63,7 @@ import {
 import { formatDistanceToNow, format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { JarvisConnectionTest } from '@/components/admin/JarvisConnectionTest';
 
 type Kind = 'webhook' | 'bridge' | 'auth' | 'rate_limit' | 'api' | 'intent';
 type Level = 'info' | 'warn' | 'error';
@@ -532,6 +533,9 @@ export default function JarvisCommandCenterPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* ── Connection Test ───────────────────────────────────── */}
+      <JarvisConnectionTest />
 
       {/* ── Top intents (from rollup) ─────────────────────────── */}
       {metrics?.intent && Object.keys(metrics.intent).length > 0 && (

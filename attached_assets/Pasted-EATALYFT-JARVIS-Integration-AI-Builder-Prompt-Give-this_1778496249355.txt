@@ -1,0 +1,455 @@
+EATALYFT × JARVIS Integration — AI Builder Prompt
+Give this entire document to your AI builder (Cursor, v0, Copilot, etc.).
+
+Context
+You are integrating the EataLyft Next.js super-app with the JARVIS AI backend — a FastAPI service that handles WhatsApp messaging, AI completions, real-time alerts, and async job processing for the EATALYFT platform (rides, food orders, parcels, wallet).
+
+What to build
+A JarvisService class + a Connection Test UI component inside the EataLyft Next.js app that:
+
+Connects to the Jarvis API and verifies the handshake
+Sends WhatsApp alerts for every order/ride/wallet event
+Dispatches async AI jobs for responses, routing, and recommendations
+Registers a webhook endpoint in Next.js to receive Jarvis push notifications
+Displays connection status in the admin dashboard
+JARVIS API Reference
+Base URL: https://<JARVIS_HOST> (stored in NEXT_PUBLIC_JARVIS_URL env var) Auth: All POST requests (except /api/v1/ping) need:
+
+Authorization: Bearer <JARVIS_SERVICE_KEY>
+
+Store JARVIS_SERVICE_KEY in your .env.local (never expose it client-side).
+
+Endpoints
+Method	Path	Auth	Description
+GET	/api/v1/ping	None	Liveness check — returns {"jarvis":"ok","version":"3.0.0"}
+POST	/api/v1/connect	Bearer	Full handshake — returns services health + all capabilities
+GET	/api/v1/capabilities	Bearer	List every job type Jarvis can handle
+POST	/api/v1/job	Bearer	Submit async job — returns job_id immediately
+POST	/api/v1/message	Bearer	Send WhatsApp message to a phone number (E.164)
+POST	/api/v1/alert	Bearer	Push named alert to user WhatsApp
+POST	/webhooks/eatalyft	Signature	Send platform events → Jarvis (orders, rides, payments)
+Files to create
+1. /lib/jarvis.ts — JarvisService
+// lib/jarvis.ts
+const JARVIS_URL = process.env.JARVIS_URL || process.env.NEXT_PUBLIC_JARVIS_URL || '';
+const JARVIS_KEY = process.env.JARVIS_SERVICE_KEY || '';
+export interface JarvisJob {
+  job_type: string;
+  payload?: Record<string, unknown>;
+  user_phone?: string;
+  callback_url?: string;
+}
+export interface JarvisJobResult {
+  job_id: string;
+  status: 'queued' | 'completed' | 'error';
+  job_type: string;
+  queued_at: number;
+}
+export interface JarvisConnectionResult {
+  connected: boolean;
+  status: 'ok' | 'degraded' | 'error';
+  services: {
+    redis: string;
+    database: string;
+    ai: string;
+    whatsapp: string;
+  };
+  capabilities: string[];
+  version: string;
+}
+export class JarvisService {
+  private base: string;
+  private key: string;
+  constructor(base = JARVIS_URL, key = JARVIS_KEY) {
+    this.base = base.replace(/\/+$/, '');
+    this.key = key;
+  }
+  private headers(): Record<string, string> {
+    return {
+      'Authorization': `Bearer ${this.key}`,
+      'Content-Type': 'application/json',
+    };
+  }
+  /** Public — no auth. Returns true if Jarvis is reachable. */
+  async ping(): Promise<boolean> {
+    try {
+      const res = await fetch(`${this.base}/api/v1/ping`, { cache: 'no-store' });
+      const data = await res.json();
+      return data?.jarvis === 'ok';
+    } catch {
+      return false;
+    }
+  }
+  /** Full handshake — call once on app start or from the admin dashboard. */
+  async connect(): Promise<JarvisConnectionResult> {
+    const res = await fetch(`${this.base}/api/v1/connect`, {
+      method: 'POST',
+      headers: this.headers(),
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.detail?.error || `Jarvis connect failed: ${res.status}`);
+    }
+    return res.json();
+  }
+  /** Submit an async job. Returns immediately with a job_id. */
+  async submitJob(job: JarvisJob): Promise<JarvisJobResult> {
+    const res = await fetch(`${this.base}/api/v1/job`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify(job),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.detail?.error || `Job submission failed: ${res.status}`);
+    }
+    return res.json();
+  }
+  /** Send a WhatsApp message to a user (E.164 phone number). */
+  async sendMessage(to: string, message: string): Promise<JarvisJobResult> {
+    const res = await fetch(`${this.base}/api/v1/message`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ to, message }),
+    });
+    if (!res.ok) throw new Error(`Message send failed: ${res.status}`);
+    return res.json();
+  }
+  /** Push a named alert to a user's WhatsApp. */
+  async pushAlert(
+    alertType: string,
+    userPhone: string,
+    data: Record<string, unknown> = {}
+  ): Promise<JarvisJobResult> {
+    const res = await fetch(`${this.base}/api/v1/alert`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ alert_type: alertType, user_phone: userPhone, data }),
+    });
+    if (!res.ok) throw new Error(`Alert push failed: ${res.status}`);
+    return res.json();
+  }
+  /** Run an AI completion and return the text response. */
+  async complete(
+    prompt: string,
+    options: { system?: string; maxTokens?: number } = {}
+  ): Promise<string> {
+    const job = await this.submitJob({
+      job_type: 'ai.complete',
+      payload: {
+        prompt,
+        system: options.system ?? 'You are JARVIS, an AI assistant for EATALYFT.',
+        max_tokens: options.maxTokens ?? 512,
+      },
+    });
+    // ai.complete is synchronous inside the worker — output is in the job response
+    // If your Jarvis version returns the output directly, use it here:
+    return (job as JarvisJobResult & { output?: string }).output ?? '';
+  }
+}
+// Singleton for server-side use in Route Handlers / Server Actions
+export const jarvis = new JarvisService();
+
+2. /app/api/jarvis/route.ts — Server-side proxy (keeps key off the client)
+// app/api/jarvis/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+import { jarvis } from '@/lib/jarvis';
+export async function POST(req: NextRequest) {
+  try {
+    const { action, payload } = await req.json();
+    switch (action) {
+      case 'ping': {
+        const ok = await jarvis.ping();
+        return NextResponse.json({ ok });
+      }
+      case 'connect': {
+        const result = await jarvis.connect();
+        return NextResponse.json(result);
+      }
+      case 'job': {
+        const result = await jarvis.submitJob(payload);
+        return NextResponse.json(result);
+      }
+      case 'message': {
+        const { to, message } = payload;
+        const result = await jarvis.sendMessage(to, message);
+        return NextResponse.json(result);
+      }
+      case 'alert': {
+        const { alert_type, user_phone, data } = payload;
+        const result = await jarvis.pushAlert(alert_type, user_phone, data);
+        return NextResponse.json(result);
+      }
+      default:
+        return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+    }
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Jarvis error' },
+      { status: 500 }
+    );
+  }
+}
+
+3. /app/api/jarvis/webhook/route.ts — Receive Jarvis job callbacks
+// app/api/jarvis/webhook/route.ts
+// Jarvis POSTs here when a job completes (if you pass callback_url in the job)
+import { NextRequest, NextResponse } from 'next/server';
+export async function POST(req: NextRequest) {
+  const body = await req.json();
+  const { job_id, job_type, status, output, error } = body;
+  console.log('[Jarvis callback]', { job_id, job_type, status });
+  if (status === 'completed' && job_type === 'ai.complete' && output) {
+    // TODO: store AI response in your DB, update UI via Pusher/SSE, etc.
+  }
+  if (status === 'error') {
+    // TODO: log to error tracking, alert ops team, etc.
+    console.error('[Jarvis job error]', { job_id, job_type, error });
+  }
+  return NextResponse.json({ received: true });
+}
+
+4. /app/api/webhooks/eatalyft/route.ts — EataLyft → Jarvis event pipeline
+// app/api/webhooks/eatalyft/route.ts
+// When something happens in EataLyft (order placed, ride assigned, payment, etc.)
+// call Jarvis so it can fire the right WhatsApp alert to the user.
+import { NextRequest, NextResponse } from 'next/server';
+import { jarvis } from '@/lib/jarvis';
+const ALERT_MAP: Record<string, string> = {
+  'order.confirmed':  'order.confirmed',
+  'order.on_the_way': 'order.on_the_way',
+  'order.delivered':  'order.delivered',
+  'order.cancelled':  'order.cancelled',
+  'payment.failed':   'payment.failed',
+  'ride.assigned':    'alert.ride_assigned',
+  'ride.completed':   'alert.ride_completed',
+  'wallet.credited':  'alert.wallet_credited',
+  'wallet.debited':   'alert.wallet_debited',
+};
+export async function POST(req: NextRequest) {
+  const event = await req.json();
+  const { type, data } = event;
+  const userPhone: string = data?.user_phone || data?.customer_phone || '';
+  if (!userPhone) {
+    return NextResponse.json({ skipped: 'no user_phone in event' });
+  }
+  const alertType = ALERT_MAP[type];
+  if (alertType) {
+    await jarvis.pushAlert(alertType, userPhone, data).catch(console.error);
+  }
+  return NextResponse.json({ received: true, alert_type: alertType || null });
+}
+
+5. /components/admin/JarvisConnectionTest.tsx — Admin UI component
+// components/admin/JarvisConnectionTest.tsx
+'use client';
+import { useState } from 'react';
+interface Step {
+  id: string;
+  label: string;
+  status: 'pending' | 'ok' | 'error' | 'skip' | 'warn';
+  detail: string;
+}
+const STEPS: { id: string; label: string }[] = [
+  { id: 'ping',    label: '1. Ping Jarvis (GET /api/v1/ping)' },
+  { id: 'connect', label: '2. Handshake + capabilities (POST /api/v1/connect)' },
+  { id: 'ai',      label: '3. AI model chain' },
+  { id: 'db',      label: '4. Database' },
+  { id: 'wa',      label: '5. WhatsApp' },
+  { id: 'job',     label: '6. Submit test job (ai.complete)' },
+];
+const ICONS = { pending: '⏳', ok: '✅', error: '❌', skip: '⏭️', warn: '⚠️' };
+const COLORS = { ok: 'text-green-500', error: 'text-red-500', warn: 'text-yellow-500', skip: 'text-gray-400', pending: 'text-gray-400' };
+export function JarvisConnectionTest() {
+  const [steps, setSteps]     = useState<Step[]>([]);
+  const [running, setRunning] = useState(false);
+  const [summary, setSummary] = useState<string | null>(null);
+  const update = (id: string, patch: Partial<Step>) =>
+    setSteps(s => s.map(st => (st.id === id ? { ...st, ...patch } : st)));
+  async function callProxy(action: string, payload?: unknown) {
+    const res = await fetch('/api/jarvis', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, payload }),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e?.error || `HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+  async function run() {
+    setRunning(true);
+    setSummary(null);
+    setSteps(STEPS.map(s => ({ ...s, status: 'pending', detail: '' })));
+    // Step 1 — ping
+    let ok = false;
+    try {
+      const t = Date.now();
+      const r = await callProxy('ping');
+      ok = r?.ok === true;
+      update('ping', ok
+        ? { status: 'ok', detail: `${Date.now() - t}ms` }
+        : { status: 'error', detail: 'Bad response' });
+    } catch (e) {
+      update('ping', { status: 'error', detail: String(e) });
+      ['connect', 'ai', 'db', 'wa', 'job'].forEach(id => update(id, { status: 'skip', detail: 'skipped' }));
+      setRunning(false);
+      setSummary('❌ Cannot reach Jarvis — check JARVIS_URL env var');
+      return;
+    }
+    // Step 2 — connect
+    let conn: Record<string, unknown> | null = null;
+    try {
+      const t = Date.now();
+      conn = await callProxy('connect');
+      update('connect', { status: 'ok', detail: `${Date.now() - t}ms — ${conn?.status}` });
+      // Steps 3-5 from connect response
+      const svc = conn?.services as Record<string, string> ?? {};
+      update('ai', svc.ai === 'ok' ? { status: 'ok', detail: 'ok' } : svc.ai === 'degraded' ? { status: 'warn', detail: 'degraded' } : { status: 'error', detail: svc.ai || 'error' });
+      update('db', svc.database === 'not_configured' ? { status: 'skip', detail: 'not configured' } : svc.database === 'ok' ? { status: 'ok', detail: 'ok' } : { status: 'error', detail: svc.database });
+      update('wa', svc.whatsapp === 'not_configured' ? { status: 'skip', detail: 'not configured' } : svc.whatsapp === 'ok' ? { status: 'ok', detail: 'ok' } : { status: 'error', detail: svc.whatsapp });
+    } catch (e) {
+      update('connect', { status: 'error', detail: String(e) });
+      ['ai', 'db', 'wa', 'job'].forEach(id => update(id, { status: 'skip', detail: 'skipped' }));
+      setRunning(false);
+      setSummary('❌ Handshake failed — check JARVIS_SERVICE_KEY');
+      return;
+    }
+    // Step 6 — test job
+    try {
+      const t = Date.now();
+      const r = await callProxy('job', {
+        job_type: 'ai.complete',
+        payload: { prompt: 'Reply with exactly: JARVIS_OK', max_tokens: 20 },
+      });
+      update('job', { status: 'ok', detail: `${Date.now() - t}ms — job_id: ${String(r?.job_id ?? '').slice(0, 8)}…` });
+    } catch (e) {
+      update('job', { status: 'error', detail: String(e) });
+    }
+    setRunning(false);
+    setSummary('✅ Jarvis is connected and operational');
+  }
+  return (
+    <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h3 className="font-semibold text-sm">Jarvis Connection Test</h3>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Verifies all 6 integration checkpoints between EataLyft and Jarvis
+          </p>
+        </div>
+        <button
+          onClick={run}
+          disabled={running}
+          className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-600 text-white text-xs font-semibold rounded-lg disabled:opacity-50 transition"
+        >
+          {running ? 'Testing…' : '▶ Run Test'}
+        </button>
+      </div>
+      {steps.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          {steps.map(step => (
+            <div
+              key={step.id}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 text-xs"
+            >
+              <span>{ICONS[step.status]}</span>
+              <span className="flex-1 text-gray-700 dark:text-gray-300">{step.label}</span>
+              <span className={`font-mono ${COLORS[step.status]}`}>{step.detail}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {summary && (
+        <div className="mt-3 text-xs font-medium text-gray-600 dark:text-gray-400">
+          {summary}
+        </div>
+      )}
+    </div>
+  );
+}
+
+6. Emit EataLyft events to Jarvis from your existing order/ride/wallet code
+In your order service / server action:
+
+import { jarvis } from '@/lib/jarvis';
+// When an order is confirmed:
+await jarvis.pushAlert('order.confirmed', user.phone, {
+  restaurant_name: order.restaurant.name,
+  items: order.items.map(i => i.name).join(', '),
+  total_formatted: `XAF ${order.total.toLocaleString()}`,
+  estimated_delivery: '30–45 min',
+});
+// When a ride is assigned:
+await jarvis.pushAlert('alert.ride_assigned', user.phone, {
+  driver_name: driver.name,
+  vehicle: driver.vehicle,
+  eta_minutes: eta,
+});
+// When wallet is credited:
+await jarvis.pushAlert('alert.wallet_credited', user.phone, {
+  amount: `XAF ${amount.toLocaleString()}`,
+  balance: `XAF ${newBalance.toLocaleString()}`,
+  description: description,
+});
+
+Environment Variables
+Add these to your EataLyft .env.local:
+
+# Jarvis API (never expose JARVIS_SERVICE_KEY to the browser)
+JARVIS_URL=https://<your-jarvis-replit-app-or-fly-domain>
+JARVIS_SERVICE_KEY=<same key set in Jarvis Secrets tab>
+# Optional: EataLyft webhook secret (for Jarvis to sign POSTs to your app)
+EATALYFT_WEBHOOK_SECRET=<random 64-char string>
+
+Where to put the Connection Test UI
+In your admin dashboard page:
+import { JarvisConnectionTest } from '@/components/admin/JarvisConnectionTest';
+// Inside your admin layout or settings page:
+<JarvisConnectionTest />
+
+This component calls /api/jarvis (your Next.js proxy) which in turn calls Jarvis — so JARVIS_SERVICE_KEY is never exposed to the browser.
+Webhook flow (EataLyft → Jarvis)
+When Jarvis should send WhatsApp alerts for your platform events:
+
+EataLyft Next.js app
+  → (event fires, e.g. order placed)
+  → POST /api/webhooks/eatalyft  (your own internal route)
+  → jarvis.pushAlert(...)        (your JarvisService calls Jarvis API)
+  → Jarvis sends WhatsApp to user
+
+Alternatively, configure the EataLyft API server to POST directly to:
+
+POST https://<jarvis-host>/webhooks/eatalyft
+Headers:
+  X-EataLyft-Signature: sha256=<hmac-sha256 of body using EATALYFT_WEBHOOK_SECRET>
+  Content-Type: application/json
+Body: { "type": "order.confirmed", "data": { ... } }
+
+Supported Job Types (POST /api/v1/job)
+job_type	Required payload fields	Description
+whatsapp.send	to, message	Send WhatsApp to a phone
+ai.complete	prompt, system?, max_tokens?	AI text completion
+alert.order_confirmed	(data fields)	Order confirmed WhatsApp alert
+alert.order_on_the_way	restaurant_name, eta_minutes	Order on its way
+alert.order_delivered	restaurant_name	Order delivered
+alert.order_cancelled	reason?	Order cancelled
+alert.payment_failed	—	Payment failed alert
+alert.ride_assigned	driver_name, eta_minutes?	Ride assigned
+alert.ride_completed	—	Ride completed
+alert.wallet_credited	amount, balance?	Wallet top-up
+alert.wallet_debited	amount, balance?	Wallet deduction
+alert.parcel_dispatched	tracking_id?	Parcel dispatched
+alert.parcel_delivered	—	Parcel delivered
+Testing the integration
+Set JARVIS_URL and JARVIS_SERVICE_KEY in .env.local
+Run your Next.js app: pnpm dev
+Open http://localhost:3000/admin/settings (or wherever you mounted the component)
+Click ▶ Run Test — all 6 steps should go green
+To test a WhatsApp alert:
+curl -X POST http://localhost:3000/api/jarvis \
+  -H "Content-Type: application/json" \
+  -d '{"action":"alert","payload":{"alert_type":"order.confirmed","user_phone":"+2376XXXXXXXX","data":{"restaurant_name":"Mama Africa","total_formatted":"XAF 3,500"}}}'
+
