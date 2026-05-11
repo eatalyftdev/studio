@@ -198,8 +198,8 @@ export const POST = withAdminAuth(async (req: NextRequest, auth: AuthContext) =>
       }, { merge: true }),
     ]);
 
-    await logger.error('cron_job_error', `Job ${jobId} failed: ${err.message}`, {
-      jobId, executionId, duration, adminUid: auth.uid,
+    await logger.error(`cron_job_error: Job ${jobId} failed: ${err.message}`, {
+      extra: { jobId, executionId, duration, adminUid: auth.uid },
     });
 
     return NextResponse.json({ error: err.message, executionId }, { status: 500 });
