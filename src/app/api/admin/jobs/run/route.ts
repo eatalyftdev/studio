@@ -180,8 +180,8 @@ export const POST = withAdminAuth(async (req: NextRequest, auth: AuthContext) =>
       }, { merge: true }),
     ]);
 
-    await logger.info('cron_job_run', `Job ${jobId} completed: ${result.message}`, {
-      jobId, executionId, processed: result.processed, duration, adminUid: auth.uid,
+    await logger.info(`cron_job_run: Job ${jobId} completed: ${result.message}`, {
+      extra: { jobId, executionId, processed: result.processed, duration, adminUid: auth.uid },
     });
 
     return NextResponse.json({ success: true, executionId, result, duration });
