@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Wrench, ShieldCheck, Zap, ArrowRight, Hammer, Users, Star, Tool } from 'lucide-react';
+import { Wrench, ShieldCheck, Zap, ArrowRight, Hammer, Users, Star } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const FEATURES = [
