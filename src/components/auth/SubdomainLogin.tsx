@@ -40,7 +40,10 @@ export function SubdomainLogin() {
       const res = await fetch('/api/auth/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken })
+        body: JSON.stringify({ 
+          idToken,
+          intendedRole: role.key // pass the current portal's role for server-side validation
+        })
       });
 
       const data = await res.json();
@@ -120,7 +123,7 @@ export function SubdomainLogin() {
           {role.signup_enabled && (
             <p className="auth-switch">
               Don't have an account?{' '}
-              <a href={role.login_path.replace('/login', '/signup')}>
+              <a href={`/${role.key}/register`}>
                 Create one →
               </a>
             </p>
@@ -153,8 +156,9 @@ function getRoleTagline(key: string): string {
   const taglines: Record<string, string> = {
     admin:    'Full system control at your command.',
     vendor:   'Manage your menu, orders, and revenue.',
-    dispatch: 'Accept deliveries and track your earnings.',
-    agency:   'Manage your team, clients, and bookings.',
+    driver:   'Accept deliveries and track your earnings.',
+    dispatch: 'Oversee logistics and rider fleet.',
+    agent:    'Coordinate onboarding and support.',
     ledger:   'Full financial visibility and reporting.',
     user:     'Order food, services, and more.',
     creator:  'Create content and grow your audience.',
@@ -170,8 +174,8 @@ function getRoleFeatures(key: string): string[] {
   const features: Record<string, string[]> = {
     admin:    ['System Analytics', 'User Management', 'Revenue Control'],
     vendor:   ['Menu Editor', 'Order Management', 'Earnings Dashboard'],
-    dispatch: ['Real-time Tracking', 'Instant Payouts', 'Flexible Hours'],
-    agency:   ['Staff Scheduling', 'Client Portal', 'Automated Invoicing'],
+    driver:   ['Real-time Tracking', 'Instant Payouts', 'Flexible Hours'],
+    agent:    ['Client Management', 'Staff Onboarding', 'Regional Reports'],
     ledger:   ['Tax Reporting', 'Payroll Processing', 'Audit Logs'],
     user:     ['Fast Delivery', 'Trusted Partners', 'Secure Payments'],
   };
@@ -179,9 +183,6 @@ function getRoleFeatures(key: string): string[] {
 }
 
 function buildRoleUrl(role: any): string {
-  const apex = process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm';
-  if (role.subdomain) {
-    return `https://${role.subdomain}.${apex}${role.login_path}`;
-  }
-  return `https://${apex}${role.login_path}`;
+  return `/${role.key}/login`;
 }
+

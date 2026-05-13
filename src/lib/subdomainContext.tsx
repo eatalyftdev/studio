@@ -10,18 +10,17 @@ const DEFAULT_ROLE = ROLE_REGISTRY['user'];
 export function detectCurrentRole(): RoleTheme {
   if (typeof window === 'undefined') return DEFAULT_ROLE;
   
-  const hostname = window.location.hostname;
-  const apexDomain = process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm';
+  const pathname = window.location.pathname;
+  const segments = pathname.split('/').filter(Boolean);
+  const urlRole = segments[0];
   
-  // Remove apex domain and any trailing dots
-  const hostWithoutApex = hostname.replace(new RegExp(`\\.?${apexDomain}$`), '');
-  const parts = hostWithoutApex.split('.');
+  if (urlRole && ROLE_REGISTRY[urlRole]) {
+    return ROLE_REGISTRY[urlRole];
+  }
   
-  // parts[0] would be the subdomain if it exists
-  const subdomain = parts.length > 0 && parts[0] !== 'www' && parts[0] !== '' ? parts[0] : null;
-  
-  return getRoleBySubdomain(subdomain) || DEFAULT_ROLE;
+  return DEFAULT_ROLE;
 }
+
 
 export const SubdomainContext = createContext<RoleTheme>(DEFAULT_ROLE);
 

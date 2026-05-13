@@ -36,8 +36,7 @@ const MAX_ID_TOKEN_AGE_SECONDS = 5 * 60;
 
 /* ── POST: mint session cookie ───────────────────────────────────────── */
 
-import { getRoleByKey, getRoleBySubdomain } from '@/config/roles';
-import { getSubdomain } from '@/lib/subdomains';
+import { getRoleByKey } from '@/config/roles';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isAdminConfigured()) {
@@ -53,10 +52,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const host = request.headers.get('host');
-  const subdomain = getSubdomain(host);
-
-  let body: { idToken?: string; rememberMe?: boolean };
+  let body: { idToken?: string; rememberMe?: boolean; intendedRole?: string };
   try {
     body = await request.json();
   } catch {
@@ -65,6 +61,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const idToken = body.idToken;
   const rememberMe = body.rememberMe === true;
+  const intendedRole = body.intendedRole;
+
   if (!idToken || typeof idToken !== 'string') {
     return NextResponse.json({ error: 'missing_id_token' }, { status: 400 });
   }
@@ -86,7 +84,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'id_token_too_old' }, { status: 401 });
   }
 
-  // Resolve role
+  // Resolve role from custom claims or Firestore
   let role: string = (decoded.role as string) || '';
   if (!role) {
     try {
@@ -97,14 +95,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // Validate: the user's role must match the subdomain they logged in from
-  const userRoleConfig = getRoleByKey(role);
-  if (userRoleConfig && userRoleConfig.subdomain !== subdomain) {
-    // If user belongs on a different subdomain, reject login here
+  // Validate: if an intended role was provided (e.g. from /admin/login), it must match
+  if (intendedRole && role !== intendedRole) {
+    const userRoleConfig = getRoleByKey(role);
     return NextResponse.json(
       { 
         error: 'wrong_portal', 
-        detail: `This account is for ${userRoleConfig.label}s. Please log in at ${userRoleConfig.subdomain ? userRoleConfig.subdomain + '.' : ''}${process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm'}${userRoleConfig.login_path}`
+        detail: `This account is for ${userRoleConfig?.label || role}s. Please log in at /${role}/login`
       },
       { status: 403 }
     );
@@ -118,17 +115,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
 
   const cookie = buildCookieAttributes({ rememberMe });
-  const roleConfig = getRoleBySubdomain(subdomain) || getRoleByKey('user');
+  const roleConfig = getRoleByKey(role);
   
   const response = NextResponse.json({ 
     success: true, 
-    redirect: roleConfig?.dashboard_path || '/dashboard',
+    redirect: roleConfig?.dashboard_path || `/${role}/dashboard`,
     user: { role } 
   });
   
   response.cookies.set({ ...cookie.options, name: cookie.name, value: jwt });
   return response;
 }
+
 
 
 /* ── DELETE: clear session cookie ────────────────────────────────────── */

@@ -20,98 +20,57 @@ export interface RoleConfig {
 }
 
 export const ROLE_REGISTRY: Record<string, RoleConfig> = {
-    "admin": {
-        key: "admin",
-        label: "Administrator",
-        subdomain: "admin",
-        login_path: "/login",
-        dashboard_path: "/dashboard",
-        signup_enabled: false,
-        invite_only: true,
-        theme_color: "#0A0E1A",
-        theme_accent: "#00D4FF",
-        logo_icon: "⚡",
-        permissions: ["*"]
-    },
-    "vendor": {
-        key: "vendor",
-        label: "Vendor / Restaurant",
-        subdomain: "vendor",
-        login_path: "/login",
-        dashboard_path: "/dashboard",
-        signup_enabled: true,
-        invite_only: false,
-        theme_color: "#0F1923",
-        theme_accent: "#FF6B35",
-        logo_icon: "🍽️",
-        permissions: [
-            "MENU_MANAGE", "ORDERS_VIEW", "ORDERS_UPDATE",
-            "ANALYTICS_VIEW", "PROFILE_MANAGE", "WALLET_VIEW"
-        ]
-    },
-    "dispatch": {
-        key: "dispatch",
-        label: "Dispatch / Rider",
-        subdomain: "dispatch",
-        login_path: "/login",
-        dashboard_path: "/dashboard",
-        signup_enabled: true,
-        invite_only: false,
-        theme_color: "#0B1A0F",
-        theme_accent: "#00E676",
-        logo_icon: "🛵",
-        permissions: [
-            "ORDERS_ACCEPT", "ORDERS_PICKUP", "ORDERS_DELIVER",
-            "LOCATION_SHARE", "EARNINGS_VIEW", "PROFILE_MANAGE"
-        ]
-    },
-    "agency": {
-        key: "agency",
-        label: "Agency",
-        subdomain: "agency",
-        login_path: "/login",
-        dashboard_path: "/dashboard",
-        signup_enabled: true,
-        invite_only: false,
-        theme_color: "#110D1F",
-        theme_accent: "#B388FF",
-        logo_icon: "🏢",
-        permissions: [
-            "STAFF_MANAGE", "CLIENTS_MANAGE", "BOOKINGS_VIEW",
-            "BOOKINGS_MANAGE", "REPORTS_VIEW", "WALLET_VIEW"
-        ]
-    },
-    "ledger": {
-        key: "ledger",
-        label: "Accountant / Ledger",
-        subdomain: "ledger",
-        login_path: "/login",
-        dashboard_path: "/dashboard",
-        signup_enabled: false,
-        invite_only: true,
-        theme_color: "#0D1611",
-        theme_accent: "#69F0AE",
-        logo_icon: "📊",
-        permissions: [
-            "FINANCES_VIEW", "FINANCES_EXPORT", "INVOICES_VIEW",
-            "INVOICES_CREATE", "PAYROLL_VIEW", "REPORTS_FULL"
-        ]
-    },
     "user": {
         key: "user",
         label: "Customer",
         subdomain: null,
-        login_path: "/login",
-        dashboard_path: "/dashboard",
+        login_path: "/user/login",
+        dashboard_path: "/user/dashboard",
         signup_enabled: true,
         invite_only: false,
         theme_color: "#0F0F0F",
         theme_accent: "#FF3D00",
         logo_icon: "👤",
-        permissions: [
-            "ORDERS_PLACE", "ORDERS_TRACK", "ORDERS_HISTORY",
-            "PROFILE_MANAGE", "WALLET_USE", "REVIEWS_CREATE"
-        ]
+        permissions: ["ORDERS_PLACE", "ORDERS_TRACK", "ORDERS_HISTORY", "PROFILE_MANAGE", "WALLET_USE", "REVIEWS_CREATE"]
+    },
+    "vendor": {
+        key: "vendor",
+        label: "Vendor / Restaurant",
+        subdomain: null,
+        login_path: "/vendor/login",
+        dashboard_path: "/vendor/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0F1923",
+        theme_accent: "#FF6B35",
+        logo_icon: "🍽️",
+        permissions: ["MENU_MANAGE", "ORDERS_VIEW", "ORDERS_UPDATE", "ANALYTICS_VIEW", "PROFILE_MANAGE", "WALLET_VIEW"]
+    },
+    "driver": {
+        key: "driver",
+        label: "Delivery Driver",
+        subdomain: null,
+        login_path: "/driver/login",
+        dashboard_path: "/driver/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0B1A0F",
+        theme_accent: "#00E676",
+        logo_icon: "🛵",
+        permissions: ["ORDERS_ACCEPT", "ORDERS_PICKUP", "ORDERS_DELIVER", "LOCATION_SHARE", "EARNINGS_VIEW", "PROFILE_MANAGE"]
+    },
+    "agent": {
+        key: "agent",
+        label: "Field Support Agent",
+        subdomain: null,
+        login_path: "/agent/login",
+        dashboard_path: "/agent/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#110D1F",
+        theme_accent: "#B388FF",
+        logo_icon: "🛡️",
+        permissions: ["STAFF_MANAGE", "CLIENTS_MANAGE", "BOOKINGS_VIEW", "BOOKINGS_MANAGE", "REPORTS_VIEW", "WALLET_VIEW"]
     },
     "creator": {
         key: "creator",
@@ -124,10 +83,7 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         theme_color: "#12080F",
         theme_accent: "#FF4081",
         logo_icon: "🎥",
-        permissions: [
-            "CONTENT_CREATE", "CONTENT_PUBLISH", "ANALYTICS_VIEW",
-            "EARNINGS_VIEW", "PROFILE_MANAGE"
-        ]
+        permissions: ["CONTENT_CREATE", "CONTENT_PUBLISH", "ANALYTICS_VIEW", "EARNINGS_VIEW", "PROFILE_MANAGE"]
     },
     "handyman": {
         key: "handyman",
@@ -140,10 +96,46 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         theme_color: "#0F1108",
         theme_accent: "#C6FF00",
         logo_icon: "🔧",
-        permissions: [
-            "JOBS_VIEW", "JOBS_ACCEPT", "JOBS_COMPLETE",
-            "PROFILE_MANAGE", "EARNINGS_VIEW", "REVIEWS_VIEW"
-        ]
+        permissions: ["JOBS_VIEW", "JOBS_ACCEPT", "JOBS_COMPLETE", "PROFILE_MANAGE", "EARNINGS_VIEW", "REVIEWS_VIEW"]
+    },
+    "dispatch": {
+        key: "dispatch",
+        label: "Dispatch / Logistics",
+        subdomain: null,
+        login_path: "/dispatch/login",
+        dashboard_path: "/dispatch/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0B1A0F",
+        theme_accent: "#00E676",
+        logo_icon: "📡",
+        permissions: ["ORDERS_ACCEPT", "ORDERS_PICKUP", "ORDERS_DELIVER", "LOCATION_SHARE", "EARNINGS_VIEW", "PROFILE_MANAGE"]
+    },
+    "ledger": {
+        key: "ledger",
+        label: "Accountant / Ledger",
+        subdomain: null,
+        login_path: "/ledger/login",
+        dashboard_path: "/ledger/dashboard",
+        signup_enabled: false,
+        invite_only: true,
+        theme_color: "#0D1611",
+        theme_accent: "#69F0AE",
+        logo_icon: "📊",
+        permissions: ["FINANCES_VIEW", "FINANCES_EXPORT", "INVOICES_VIEW", "INVOICES_CREATE", "PAYROLL_VIEW", "REPORTS_FULL"]
+    },
+    "admin": {
+        key: "admin",
+        label: "Administrator",
+        subdomain: null,
+        login_path: "/admin/login",
+        dashboard_path: "/admin/dashboard",
+        signup_enabled: false,
+        invite_only: true,
+        theme_color: "#0A0E1A",
+        theme_accent: "#00D4FF",
+        logo_icon: "⚡",
+        permissions: ["*"]
     },
     "nanny": {
         key: "nanny",
@@ -156,10 +148,7 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         theme_color: "#0F080C",
         theme_accent: "#F48FB1",
         logo_icon: "👶",
-        permissions: [
-            "BOOKINGS_VIEW", "BOOKINGS_ACCEPT", "PROFILE_MANAGE",
-            "SCHEDULE_MANAGE", "EARNINGS_VIEW"
-        ]
+        permissions: ["BOOKINGS_VIEW", "BOOKINGS_ACCEPT", "PROFILE_MANAGE", "SCHEDULE_MANAGE", "EARNINGS_VIEW"]
     },
     "cleaner": {
         key: "cleaner",
@@ -172,10 +161,7 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         theme_color: "#080F0F",
         theme_accent: "#80DEEA",
         logo_icon: "🧹",
-        permissions: [
-            "JOBS_VIEW", "JOBS_ACCEPT", "JOBS_COMPLETE",
-            "PROFILE_MANAGE", "EARNINGS_VIEW"
-        ]
+        permissions: ["JOBS_VIEW", "JOBS_ACCEPT", "JOBS_COMPLETE", "PROFILE_MANAGE", "EARNINGS_VIEW"]
     },
     "hotel": {
         key: "hotel",
@@ -188,12 +174,10 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         theme_color: "#08100F",
         theme_accent: "#FFCA28",
         logo_icon: "🏨",
-        permissions: [
-            "ROOMS_MANAGE", "BOOKINGS_VIEW", "BOOKINGS_MANAGE",
-            "GUESTS_VIEW", "ANALYTICS_VIEW", "WALLET_VIEW"
-        ]
+        permissions: ["ROOMS_MANAGE", "BOOKINGS_VIEW", "BOOKINGS_MANAGE", "GUESTS_VIEW", "ANALYTICS_VIEW", "WALLET_VIEW"]
     },
 };
+
 
 export function getRoleBySubdomain(subdomain: string | null): RoleConfig | null {
     if (!subdomain) {
