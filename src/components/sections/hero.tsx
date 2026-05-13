@@ -107,7 +107,7 @@ export default function HeroSection() {
                 </Button>
               ) : (
                 <Button asChild size="lg" className="w-full sm:w-auto h-14 sm:h-16 px-8 sm:px-10 rounded-2xl font-black uppercase tracking-widest shadow-2xl shadow-primary/30 active:scale-95 transition-all">
-                  <Link href="/signup">Initialize Identity</Link>
+                  <Link href="/user/register">Initialize Identity</Link>
                 </Button>
               )}
               <div className="flex gap-3">

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth } from '@/firebase';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
 import { performLogout } from '@/lib/logout';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -89,7 +89,7 @@ export default function CreatorProfilePage() {
         const result = await uploadFile(file, 'system');
         if (result) {
             await updateProfile(user, { photoURL: result.publicUrl });
-            await updateDoc(profileRef, { photoUrl: result.publicUrl, updatedAt: serverTimestamp() });
+            await setDoc(profileRef, { photoUrl: result.publicUrl, updatedAt: serverTimestamp() }, { merge: true });
             toast({ title: 'Photo updated ✓' });
         }
     };
@@ -100,7 +100,39 @@ export default function CreatorProfilePage() {
         setIsSaving(true);
         try {
             await updateProfile(user, { displayName: form.name });
-            await updateDoc(profileRef, { ...form, updatedAt: serverTimestamp() });
+            
+            // Generate promo code if missing
+            let currentPromo = profile?.promoCode;
+            if (!currentPromo) {
+                currentPromo = form.handle ? `EATA${form.handle.toUpperCase()}` : `EATA${user.uid.slice(0,6).toUpperCase()}`;
+            }
+            
+            await setDoc(profileRef, { 
+                ...form, 
+                promoCode: currentPromo,
+                updatedAt: serverTimestamp() 
+            }, { merge: true });
+
+            // Create the promo code in the database if it doesn't exist
+            if (firestore) {
+                const promoDocRef = doc(firestore, 'promo_codes', currentPromo);
+                const promoSnap = await getDoc(promoDocRef);
+                if (!promoSnap.exists()) {
+                    await setDoc(promoDocRef, {
+                        code: currentPromo,
+                        creatorId: user.uid,
+                        isActive: true,
+                        discountType: 'fixed',
+                        discountValue: 500, // 500 FCFA discount for referrals
+                        usedCount: 0,
+                        maxUsesPerUser: 1,
+                        createdAt: serverTimestamp(),
+                        type: 'creator_referral',
+                        description: `Creator referral code for ${form.name || form.handle}`
+                    });
+                }
+            }
+
             toast({ title: 'Profile saved', description: 'Your creator profile has been updated.' });
             setIsEditing(false);
         } catch (err) {

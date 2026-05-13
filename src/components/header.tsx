@@ -266,10 +266,10 @@ export default function Header() {
           ) : (
             <div className="flex items-center gap-2">
               <Button variant="ghost" className="font-bold uppercase tracking-widest text-xs h-10 px-5 rounded-full" asChild>
-                <Link href="/login">{t('login')}</Link>
+                <Link href="/user/login">{t('login')}</Link>
               </Button>
               <Button className="font-bold uppercase tracking-widest text-xs h-10 px-6 rounded-full shadow-lg shadow-primary/20" asChild>
-                <Link href="/signup">{t('signup')}</Link>
+                <Link href="/user/register">{t('signup')}</Link>
               </Button>
             </div>
           )}
@@ -344,10 +344,10 @@ export default function Header() {
                         ) : (
                         <>
                             <Button variant="outline" className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/login">{t('login')}</Link>
+                                <Link href="/user/login">{t('login')}</Link>
                             </Button>
                             <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/signup">{t('signup')}</Link>
+                                <Link href="/user/register">{t('signup')}</Link>
                             </Button>
                         </>
                         )}

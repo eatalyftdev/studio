@@ -192,7 +192,7 @@ export default function BlogClientPage() {
             <Link href="/parcel" className="hover:text-foreground transition-colors">Parcel</Link>
           </div>
           <Button asChild size="sm" className="h-9 px-5 font-black uppercase tracking-widest text-[10px] rounded-xl">
-            <Link href="/login">Get Started</Link>
+            <Link href="/user/login">Get Started</Link>
           </Button>
         </div>
       </nav>

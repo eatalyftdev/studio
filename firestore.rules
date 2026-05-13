@@ -95,7 +95,8 @@ service cloud.firestore {
     }
 
     function isInfluencer() {
-      return isSignedIn() && getUserData().get('role', '') == 'influencer';
+      let role = getUserData().get('role', '');
+      return isSignedIn() && (role == 'influencer' || role == 'creator');
     }
 
     function isDriver() {
