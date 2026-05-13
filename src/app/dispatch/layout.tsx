@@ -40,7 +40,7 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
         if (isUserLoading) return;
 
         if (!user) {
-            router.replace('/admin/dispatch/login');
+            router.replace('/login/dispatch');
             setIsCheckingRole(false);
             return;
         }

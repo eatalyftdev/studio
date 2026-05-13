@@ -8,12 +8,11 @@
  * native browser address bar) so we get the same chrome on every device
  * and no page zoom when the keyboard opens.
  *
- * ── Autocomplete fix ──────────────────────────────────────────────────────
- * Pages that use `libraries: never[]` in useLoadScript (e.g. the parcel
- * page) don't pre-load the Places library. We now call
- * `google.maps.importLibrary('places')` which dynamically loads it on first
- * use — no pre-load needed. The old polling path is kept as a fallback for
- * environments that don't support importLibrary.
+ * ── Autocomplete strategy ─────────────────────────────────────────────────
+ * 1. Tries the new Places API (AutocompleteSuggestion) via importLibrary
+ * 2. Falls back to the legacy AutocompleteService (getPlacePredictions)
+ *    which works with any key that has the Places API enabled, regardless
+ *    of whether `libraries:['places']` was pre-loaded or not.
  *
  * ── Drop-up detection ─────────────────────────────────────────────────────
  * Pass `dropUp={true}` to force the list above the input always.
@@ -69,37 +68,47 @@ export interface InAppPlaceAutocompleteProps {
 const DEBOUNCE_MS       = 250;
 const DROP_UP_THRESHOLD = 280;
 
-/**
- * Resolves `google.maps.places` using the modern async importLibrary path
- * first (works even if 'places' was not specified in useLoadScript), then
- * falls back to the polling approach for older Maps JS API deployments.
- */
-async function whenPlacesReady(): Promise<any> {
-  // Fast path — already available
-  const existing = (window as any).google?.maps?.places;
-  if (existing?.AutocompleteSuggestion) return existing;
+type PlacesApiType = 'new' | 'legacy' | null;
 
-  // Dynamic library import (official; works without `libraries:['places']`)
+interface PlacesReadyResult {
+  type: PlacesApiType;
+  lib: any;
+}
+
+/**
+ * Resolves the Google Places library, preferring the new AutocompleteSuggestion
+ * API and falling back to the legacy AutocompleteService.
+ */
+async function whenPlacesReady(): Promise<PlacesReadyResult> {
+  // ── Fast path: new API already on the page ─────────────────────────────
+  const existing = (window as any).google?.maps?.places;
+  if (existing?.AutocompleteSuggestion) return { type: 'new', lib: existing };
+  if (existing?.AutocompleteService)    return { type: 'legacy', lib: existing };
+
+  // ── Dynamic importLibrary (works without pre-loading `places`) ─────────
   const g = (window as any).google?.maps;
   if (g?.importLibrary) {
     try {
       const lib = await g.importLibrary('places');
-      if ((lib as any)?.AutocompleteSuggestion) return lib;
+      if ((lib as any)?.AutocompleteSuggestion) return { type: 'new',    lib };
+      if ((lib as any)?.AutocompleteService)    return { type: 'legacy', lib };
     } catch {
       // fall through to polling
     }
   }
 
-  // Polling fallback (~10 s max)
-  return new Promise<any>((resolve, reject) => {
+  // ── Polling fallback (~10 s max) ────────────────────────────────────────
+  return new Promise<PlacesReadyResult>((resolve, reject) => {
     const interval = setInterval(() => {
       const p = (window as any).google?.maps?.places;
-      if (p?.AutocompleteSuggestion) { clearInterval(interval); resolve(p); }
+      if (p?.AutocompleteSuggestion) { clearInterval(interval); resolve({ type: 'new',    lib: p }); }
+      else if (p?.AutocompleteService) { clearInterval(interval); resolve({ type: 'legacy', lib: p }); }
     }, 250);
     setTimeout(() => {
       clearInterval(interval);
       const p = (window as any).google?.maps?.places;
-      if (p?.AutocompleteSuggestion) resolve(p);
+      if (p?.AutocompleteSuggestion)   resolve({ type: 'new',    lib: p });
+      else if (p?.AutocompleteService) resolve({ type: 'legacy', lib: p });
       else reject(new Error('[InAppPlaceAutocomplete] Google Places library never loaded'));
     }, 10_000);
   });
@@ -194,28 +203,54 @@ export function InAppPlaceAutocomplete({
       if (!q || q.trim().length < 2) { setSuggestions([]); setLoading(false); return; }
       setLoading(true);
       try {
-        const places = await whenPlacesReady();
-        if (!sessionTokenRef.current) {
-          sessionTokenRef.current = new places.AutocompleteSessionToken();
+        const { type, lib: places } = await whenPlacesReady();
+
+        if (type === 'new') {
+          // ── New Places API (AutocompleteSuggestion) ──────────────────────
+          if (!sessionTokenRef.current) {
+            sessionTokenRef.current = new places.AutocompleteSessionToken();
+          }
+          const req: any = { input: q, sessionToken: sessionTokenRef.current };
+          if (includedRegionCodes) req.includedRegionCodes = includedRegionCodes;
+          const { suggestions: raw } = await (places as any).AutocompleteSuggestion
+            .fetchAutocompleteSuggestions(req);
+          if (seq !== requestSeqRef.current) return;
+          const mapped: Suggestion[] = (raw ?? [])
+            .map((s: any) => {
+              const pp = s?.placePrediction;
+              if (!pp) return null;
+              const placeId: string | undefined = pp.placeId;
+              const primary: string = pp?.mainText?.text ?? pp?.text?.text ?? '';
+              const secondary: string = pp?.secondaryText?.text ?? '';
+              if (!placeId || !primary) return null;
+              return { placeId, primary, secondary };
+            })
+            .filter(Boolean) as Suggestion[];
+          setSuggestions(mapped);
+          setActiveIndex(0);
+        } else {
+          // ── Legacy Places API (AutocompleteService) ──────────────────────
+          const svc = new places.AutocompleteService();
+          const req: any = { input: q };
+          if (includedRegionCodes?.length) {
+            req.componentRestrictions = { country: includedRegionCodes };
+          }
+          const preds: any[] = await new Promise((resolve) => {
+            svc.getPlacePredictions(req, (results: any[], status: string) => {
+              resolve(status === 'OK' && results ? results : []);
+            });
+          });
+          if (seq !== requestSeqRef.current) return;
+          const mapped: Suggestion[] = (preds ?? [])
+            .map((p: any) => ({
+              placeId:   p.place_id,
+              primary:   p.structured_formatting?.main_text ?? p.description ?? '',
+              secondary: p.structured_formatting?.secondary_text ?? '',
+            }))
+            .filter((s) => s.placeId && s.primary);
+          setSuggestions(mapped);
+          setActiveIndex(0);
         }
-        const req: any = { input: q, sessionToken: sessionTokenRef.current };
-        if (includedRegionCodes) req.includedRegionCodes = includedRegionCodes;
-        const { suggestions: raw } = await (places as any).AutocompleteSuggestion
-          .fetchAutocompleteSuggestions(req);
-        if (seq !== requestSeqRef.current) return;
-        const mapped: Suggestion[] = (raw ?? [])
-          .map((s: any) => {
-            const pp = s?.placePrediction;
-            if (!pp) return null;
-            const placeId: string | undefined = pp.placeId;
-            const primary: string = pp?.mainText?.text ?? pp?.text?.text ?? '';
-            const secondary: string = pp?.secondaryText?.text ?? '';
-            if (!placeId || !primary) return null;
-            return { placeId, primary, secondary };
-          })
-          .filter(Boolean) as Suggestion[];
-        setSuggestions(mapped);
-        setActiveIndex(0);
       } catch (err) {
         console.warn('[InAppPlaceAutocomplete] fetch failed:', err);
         setSuggestions([]);
@@ -247,21 +282,51 @@ export function InAppPlaceAutocomplete({
     setOpen(false);
     emit(s.secondary ? `${s.primary}, ${s.secondary}` : s.primary);
     try {
-      const places = await whenPlacesReady();
-      const place = new (places as any).Place({ id: s.placeId, requestedLanguage: 'en' });
-      await place.fetchFields({
-        fields: ['displayName', 'formattedAddress', 'location', 'addressComponents'],
-      });
-      const lite: InAppPlaceLite = {
-        formatted_address: place.formattedAddress ?? `${s.primary}${s.secondary ? ', ' + s.secondary : ''}`,
-        name: place.displayName ?? s.primary,
-        geometry: place.location
-          ? { location: { lat: () => place.location.lat(), lng: () => place.location.lng() } }
-          : undefined,
-        address_components: place.addressComponents as any,
-      };
-      if (lite.formatted_address) emit(lite.formatted_address);
-      onPlaceSelect(lite);
+      const { type, lib: places } = await whenPlacesReady();
+
+      if (type === 'new') {
+        // ── New API: Place.fetchFields ─────────────────────────────────────
+        const place = new (places as any).Place({ id: s.placeId, requestedLanguage: 'en' });
+        await place.fetchFields({
+          fields: ['displayName', 'formattedAddress', 'location', 'addressComponents'],
+        });
+        const lite: InAppPlaceLite = {
+          formatted_address: place.formattedAddress ?? `${s.primary}${s.secondary ? ', ' + s.secondary : ''}`,
+          name: place.displayName ?? s.primary,
+          geometry: place.location
+            ? { location: { lat: () => place.location.lat(), lng: () => place.location.lng() } }
+            : undefined,
+          address_components: place.addressComponents as any,
+        };
+        if (lite.formatted_address) emit(lite.formatted_address);
+        onPlaceSelect(lite);
+      } else {
+        // ── Legacy API: PlacesService.getDetails ──────────────────────────
+        const el  = document.createElement('div');
+        const svc = new places.PlacesService(el);
+        svc.getDetails(
+          { placeId: s.placeId, fields: ['name', 'formatted_address', 'geometry', 'address_components'] },
+          (result: any, status: string) => {
+            if (status === 'OK' && result) {
+              const lite: InAppPlaceLite = {
+                formatted_address: result.formatted_address ?? `${s.primary}${s.secondary ? ', ' + s.secondary : ''}`,
+                name: result.name ?? s.primary,
+                geometry: result.geometry
+                  ? { location: { lat: () => result.geometry.location.lat(), lng: () => result.geometry.location.lng() } }
+                  : undefined,
+                address_components: result.address_components,
+              };
+              if (lite.formatted_address) emit(lite.formatted_address);
+              onPlaceSelect(lite);
+            } else {
+              onPlaceSelect({
+                formatted_address: s.secondary ? `${s.primary}, ${s.secondary}` : s.primary,
+                name: s.primary,
+              });
+            }
+          },
+        );
+      }
     } catch (err) {
       console.warn('[InAppPlaceAutocomplete] details failed:', err);
       onPlaceSelect({
@@ -378,7 +443,6 @@ export function InAppPlaceAutocomplete({
           role="listbox"
           className={cn(
             'absolute left-0 right-0 z-[200]',
-            /* Premium card styling — matches app theme */
             'bg-card border border-border/60',
             'rounded-2xl overflow-hidden overflow-y-auto',
             'shadow-xl shadow-black/15',

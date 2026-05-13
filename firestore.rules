@@ -192,6 +192,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /dispatchers/{dispatchId} {
+      allow get: if isSignedIn() && (request.auth.uid == dispatchId || isAdmin() || isDispatch());
+      allow list: if isAdmin() || isDispatch();
+      allow write: if isAdmin();
+    }
+
     /* =====================================================
        🛡️ RBAC: CUSTOM ROLES
     ===================================================== */
@@ -1072,6 +1078,70 @@ service cloud.firestore {
       allow update: if isAdmin() || isDispatch() ||
                     (isSignedIn() && resource.data.get('customer_uid','') != '');
       allow delete: if isAdmin();
+    }
+
+    // ── Elyft AI — conversations ──────────────────────────
+    // Written by Admin SDK (server-side) on behalf of authenticated users.
+    // Clients may read their own threads and messages; admins read all.
+
+    match /elyft_threads/{threadId} {
+      // Any signed-in user can read threads they own; admins can read all.
+      allow read: if isSignedIn() && (
+        isAdmin() || resource.data.get('userId', '') == uid()
+      );
+      // Server-only writes (Admin SDK bypasses these rules in production).
+      // Permit direct client writes only in dev/test.
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (
+        isAdmin() || resource.data.get('userId', '') == uid()
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /elyft_messages/{msgId} {
+      allow read: if isSignedIn() && (
+        isAdmin() || resource.data.get('userId', '') == uid()
+      );
+      allow create: if isSignedIn();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ── Elyft AI — templates (admin-managed) ─────────────
+    match /ai_templates/{templateId} {
+      // All signed-in users can read active templates for their role.
+      allow read: if isSignedIn();
+      // Only admins can create / update / delete templates.
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ── WhatsApp Cloud API — Message log ──────────────────
+    // Written server-side via Admin SDK (webhook + send service).
+    // Admins can read all. Users can read their own messages.
+    match /whatsapp_messages/{msgId} {
+      allow read: if isAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    // ── WhatsApp Cloud API — Template registry ────────────
+    // Admins manage; all signed-in users can read active templates.
+    match /whatsapp_templates/{templateId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ── WhatsApp Cloud API — Contact & Opt-in registry ───
+    // Server-only writes (Admin SDK). Admins can read all.
+    match /whatsapp_contacts/{contactId} {
+      allow read: if isAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    // ── WhatsApp Cloud API — Dead letter queue ────────────
+    // Admin-only access for reviewing failed messages.
+    match /wa_dead_letter/{docId} {
+      allow read: if isAdmin();
+      allow write: if false; // Admin SDK only
     }
 
   }

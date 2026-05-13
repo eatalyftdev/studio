@@ -387,7 +387,8 @@ export function withAdminAuth(
       }
     }
 
-    return handler(request, authCtx, context.params);
+    const resolvedParams = await Promise.resolve(context.params);
+    return handler(request, authCtx, { params: resolvedParams });
   };
 }
 

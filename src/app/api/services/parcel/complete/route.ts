@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 import { verifyToken } from '@/lib/api-auth';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { notifyParcelDelivered } from '@/lib/whatsapp/triggers/parcel';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
 
   try {
     let parcelUserId: string | undefined;
+    let parcelSnapshot: { trackingId: string; dropoffLocation: string; receiverName: string; receiverPhone: string; price: number } | undefined;
 
     await db.runTransaction(async (tx) => {
       const parcelRef = db.collection('parcels').doc(parcelId);
@@ -52,6 +54,13 @@ export async function POST(request: NextRequest) {
       if (!pSnap.exists) throw new Error("Parcel manifest not found.");
       const data = pSnap.data()!;
       parcelUserId = data.userId;
+      parcelSnapshot = {
+        trackingId: data.trackingId || parcelId,
+        dropoffLocation: data.dropoffLocation || data.deliveryAddress || '',
+        receiverName: data.receiverName || data.recipientName || 'Recipient',
+        receiverPhone: data.receiverPhone || data.recipientPhone || '',
+        price: Number(data.price || 0),
+      };
 
       tx.update(parcelRef, {
         status: 'delivered',
@@ -67,12 +76,34 @@ export async function POST(request: NextRequest) {
 
     /* Notify customer — parcel delivered (non-blocking) */
     if (parcelUserId) {
+      // FCM + legacy notification
       fetchUserForNotification(parcelUserId).then(u => {
         if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.TRIP_STATUS_UPDATE, {
           status: 'Livré',
           detail: 'Votre colis a été livré avec succès.',
         }).catch(() => {});
       }).catch(() => {});
+
+      // WhatsApp delivered — sender + admin (fire-and-forget)
+      if (parcelSnapshot) {
+        const snap = parcelSnapshot;
+        db.collection('users').doc(parcelUserId).get().then(userSnap => {
+          const u = userSnap.data() || {};
+          const phone: string = u.phone || u.phoneNumber || '';
+          if (!phone) return;
+          notifyParcelDelivered({
+            id: parcelId,
+            trackingId: snap.trackingId,
+            sender: {
+              name: `${u.firstName || 'Customer'} ${u.lastName || ''}`.trim(),
+              phone,
+            },
+            recipient: { name: snap.receiverName, phone: snap.receiverPhone },
+            deliveryAddress: snap.dropoffLocation,
+            currency: 'XAF',
+          }).catch(() => {});
+        }).catch(() => {});
+      }
     }
 
     return NextResponse.json({ success: true, status: "completed" });

@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
+import type { Libraries } from '@react-google-maps/api';
 import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { useToast } from '@/hooks/use-toast';
 import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
@@ -56,7 +57,7 @@ const whyFeatures = [
   { icon: Clock,       label: '24/7',         sub: 'Support'   },
 ];
 
-const libraries: never[] = [];
+const libraries: Libraries = ['places'];
 
 type RecentParcel = {
   id: string;

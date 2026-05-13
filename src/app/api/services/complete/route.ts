@@ -3,6 +3,8 @@ import { getDb } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
+import { notifyFoodOrderDelivered } from '@/lib/whatsapp/triggers/foodOrder';
+import { notifyParcelDelivered } from '@/lib/whatsapp/triggers/parcel';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -292,11 +294,56 @@ export async function POST(request: NextRequest) {
         secondaryPartnerYield,
         platformCut,
         paymentMethod,
+        _userId: sData.userId || '',
+        _type: type,
+        _vendorId: sData.vendorId || '',
+        _trackingId: sData.trackingId || serviceId,
+        _deliveryAddress: sData.deliveryAddress || sData.dropoffLocation || '',
+        _recipientName: sData.receiverName || sData.recipientName || 'Recipient',
+        _recipientPhone: sData.receiverPhone || sData.recipientPhone || '',
       };
     });
 
     const finalResult = result as { success: boolean; error?: string; message?: string };
     if (finalResult.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
+
+    // WhatsApp delivery notifications — food and parcel only (fire-and-forget)
+    const r = result as any;
+    if (r._userId && (r._type === 'food' || r._type === 'parcel')) {
+      db.collection('users').doc(r._userId).get().then(async userSnap => {
+        const u = userSnap.data() || {};
+        const phone: string = u.phone || u.phoneNumber || '';
+        if (!phone) return;
+        const customerName = `${u.firstName || 'Customer'} ${u.lastName || ''}`.trim();
+
+        if (r._type === 'food') {
+          const vendorSnap = r._vendorId
+            ? await db.collection('vendors').doc(r._vendorId).get().catch(() => null)
+            : null;
+          const v = vendorSnap?.data() || {};
+          notifyFoodOrderDelivered({
+            id: serviceId,
+            customer: { name: customerName, phone },
+            restaurant: { name: v.businessName || v.name || 'Restaurant' },
+            deliveryAddress: r._deliveryAddress || '',
+            currency: 'XAF',
+            total: r.totalFare || 0,
+          }).catch(() => {});
+        }
+
+        if (r._type === 'parcel') {
+          notifyParcelDelivered({
+            id: serviceId,
+            trackingId: r._trackingId || serviceId,
+            sender: { name: customerName, phone },
+            recipient: { name: r._recipientName || 'Recipient', phone: r._recipientPhone || '' },
+            deliveryAddress: r._deliveryAddress || '',
+            currency: 'XAF',
+          }).catch(() => {});
+        }
+      }).catch(() => {});
+    }
+
     return NextResponse.json(result);
 
   } catch {
