@@ -5,7 +5,7 @@ import { Package, ShieldCheck, Zap, ArrowRight, Truck, Globe, BarChart3, Lock } 
 import { motion } from 'framer-motion';
 
 const FEATURES = [
-    { icon: Truck, title: 'Logistics Hub', desc: 'Connect your vehicle to the national e-send grid and handle high-priority parcels and inter-city logistics.' },
+    { icon: Truck, title: 'Delivery Hub', desc: 'Connect your vehicle to the national e-send grid to handle food orders and high-priority parcels.' },
     { icon: BarChart3, title: 'Yield Tracking', desc: 'Real-time revenue monitoring. See your earnings manifest as they happen with precision analytics.' },
     { icon: Zap, title: 'Mission Priority', desc: 'Receive AI-optimized route missions. Maximize your payload and minimize your downtime.' },
     { icon: Lock, title: 'Secure Custody', desc: 'End-to-end encrypted parcel tracking ensures every delivery is verified and insured by the platform.' },
@@ -50,7 +50,7 @@ export default function AgentLandingPage() {
 
                     <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black tracking-[0.5em] uppercase">
                         <span className="size-1.5 rounded-full bg-blue-400 animate-pulse" />
-                        Logistics Infrastructure Node
+                        Food & Parcel Delivery Node
                     </div>
 
                     <h1 className="text-6xl md:text-9xl font-black tracking-tighter leading-[0.8] text-white uppercase italic">
@@ -61,7 +61,7 @@ export default function AgentLandingPage() {
                     </h1>
 
                     <p className="text-lg md:text-xl text-white/40 max-w-2xl mx-auto leading-relaxed font-medium tracking-wide">
-                        The ultimate platform for Cameroonian logistics professionals. Coordinate, transport, and scale your delivery business with the EataLyft grid.
+                        The ultimate platform for Cameroonian delivery agents. Fulfill restaurant food orders and transport parcels with the EataLyft grid.
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 justify-center">

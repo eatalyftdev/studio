@@ -48,7 +48,7 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
     },
     "driver": {
         key: "driver",
-        label: "Delivery Driver",
+        label: "Ride-Hailing Driver",
         subdomain: null,
         login_path: "/driver/login",
         dashboard_path: "/driver/dashboard",
@@ -57,11 +57,11 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         theme_color: "#0B1A0F",
         theme_accent: "#00E676",
         logo_icon: "🛵",
-        permissions: ["ORDERS_ACCEPT", "ORDERS_PICKUP", "ORDERS_DELIVER", "LOCATION_SHARE", "EARNINGS_VIEW", "PROFILE_MANAGE"]
+        permissions: ["RIDES_ACCEPT", "RIDES_PICKUP", "RIDES_DROP", "LOCATION_SHARE", "EARNINGS_VIEW", "PROFILE_MANAGE"]
     },
     "agent": {
         key: "agent",
-        label: "Field Support Agent",
+        label: "Delivery Agent",
         subdomain: null,
         login_path: "/agent/login",
         dashboard_path: "/agent/dashboard",
@@ -69,8 +69,8 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         invite_only: false,
         theme_color: "#110D1F",
         theme_accent: "#B388FF",
-        logo_icon: "🛡️",
-        permissions: ["STAFF_MANAGE", "CLIENTS_MANAGE", "BOOKINGS_VIEW", "BOOKINGS_MANAGE", "REPORTS_VIEW", "WALLET_VIEW"]
+        logo_icon: "📦",
+        permissions: ["ORDERS_ACCEPT", "ORDERS_PICKUP", "ORDERS_DELIVER", "LOCATION_SHARE", "EARNINGS_VIEW", "PROFILE_MANAGE"]
     },
     "creator": {
         key: "creator",

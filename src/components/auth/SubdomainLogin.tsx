@@ -142,9 +142,9 @@ function getRoleTagline(key: string): string {
   const taglines: Record<string, string> = {
     admin:    'Full system control at your command.',
     vendor:   'Manage your menu, orders, and revenue.',
-    driver:   'Accept deliveries and track your earnings.',
+    driver:   'Accept ride requests and transport passengers.',
     dispatch: 'Oversee logistics and rider fleet.',
-    agent:    'Coordinate onboarding and support.',
+    agent:    'Deliver food orders and handle high-priority parcels.',
     ledger:   'Full financial visibility and reporting.',
     user:     'Order food, services, and more.',
     creator:  'Create content and grow your audience.',
@@ -160,8 +160,8 @@ function getRoleFeatures(key: string): string[] {
   const features: Record<string, string[]> = {
     admin:    ['System Analytics', 'User Management', 'Revenue Control'],
     vendor:   ['Menu Editor', 'Order Management', 'Earnings Dashboard'],
-    driver:   ['Real-time Tracking', 'Instant Payouts', 'Flexible Hours'],
-    agent:    ['Client Management', 'Staff Onboarding', 'Regional Reports'],
+    driver:   ['Passenger Navigation', 'Instant Payouts', 'Flexible Hours'],
+    agent:    ['Food & Parcel Delivery', 'Route Optimization', 'Earnings Tracker'],
     ledger:   ['Tax Reporting', 'Payroll Processing', 'Audit Logs'],
     user:     ['Fast Delivery', 'Trusted Partners', 'Secure Payments'],
   };

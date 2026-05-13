@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 const FEATURES = [
     { icon: DollarSign,  title: 'Maximum Yields',      desc: 'Keep 100% of your tips and enjoy competitive base rates with dynamic multiplier bonuses during peak hours.' },
     { icon: Clock,       title: 'Absolute Autonomy',   desc: 'Drive when you want, where you want. No mandatory shifts — you control your deployment schedule.' },
-    { icon: Navigation,  title: 'Precision Routing',   desc: 'Integrated AI-powered logistics grid ensures the shortest paths and maximum mission density per hour.' },
+    { icon: Navigation,  title: 'Precision Routing',   desc: 'Integrated AI-powered ride grid ensures the shortest paths and maximum passenger volume per hour.' },
     { icon: ShieldCheck, title: 'Safe Guard Protocol', desc: 'Every trip is end-to-end encrypted and tracked via satellite for maximum safety of both driver and node.' },
     { icon: Star,        title: 'Elite Status',        desc: 'Earn EataPoints for every successful mission and unlock tier bonuses, fuel discounts, and repair vouchers.' },
     { icon: Zap,         title: 'Instant Payouts',     desc: 'Your earnings are settled instantly to your EataPay wallet upon mission completion. Cash out anytime.' },
@@ -56,7 +56,7 @@ export default function DriverLandingPage() {
                 >
                     <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-black tracking-[0.4em] uppercase">
                         <span className="size-2 rounded-full bg-primary animate-pulse" />
-                        Logistics Fleet Registry
+                        Ride-Hailing Fleet Registry
                     </div>
 
                     <h1 className="text-6xl md:text-8xl font-black tracking-tighter leading-[0.85] text-white uppercase italic">
@@ -67,7 +67,7 @@ export default function DriverLandingPage() {
                     </h1>
 
                     <p className="text-lg md:text-xl text-white/40 max-w-2xl mx-auto leading-relaxed font-medium">
-                        Join Cameroon's most advanced logistics network. Drive with EataLyft and turn every kilometer into high-yield revenue.
+                        Join Cameroon's most advanced mobility network. Drive with EataLyft and turn every passenger trip into high-yield revenue.
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
