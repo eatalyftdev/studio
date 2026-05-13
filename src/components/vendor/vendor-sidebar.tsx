@@ -4,6 +4,7 @@ import React from 'react';
 import { Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser, useAuth } from '@/firebase';
+import { performLogout } from '@/lib/logout';
 import Link from 'next/link';
 import { LayoutDashboard, Receipt, Utensils, Star, Wallet, DollarSign, Power, User as UserIcon, Settings, Activity, ShieldCheck } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';

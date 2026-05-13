@@ -30,7 +30,9 @@ export type PageSeoKey =
   // ── Influencer ────────────────────────────────────────
   | 'signup_influencer'
   // ── Dispatcher ────────────────────────────────────────
-  | 'signup_dispatch';
+  | 'signup_dispatch'
+  // ── Creator ───────────────────────────────────────────
+  | 'creator_signup';
 
 export interface PageSeoConfig {
   title: string;
@@ -344,6 +346,17 @@ export const PAGE_SEO: Record<PageSeoKey, PageSeoConfig> = {
     description: 'Apply to join the EataLyft operations and dispatch team. Help coordinate rides, deliveries, and logistics across Cameroon.',
     keywords: ['EataLyft dispatcher', 'dispatch team Cameroon', 'operations role EataLyft', 'dispatcher signup Cameroon', 'EataLyft operations Cameroon', 'coordinateur livraison Cameroun'],
     canonical: `${BASE_URL}/signup/dispatch`,
+  },
+
+  // ══════════════════════════════════════════════════════════
+  // CREATOR  (/creator/register)
+  // ══════════════════════════════════════════════════════════
+  creator_signup: {
+    title: 'Join EataLyft as a Creator | Content Creator Program – Cameroon',
+    description: 'Register as an EataLyft content creator. Share your passion, promote services, and earn commissions through the EataLyft Creator Program in Cameroon.',
+    keywords: ['EataLyft creator', 'content creator program Cameroon', 'creator signup EataLyft', 'créateur contenu Cameroun', 'EataLyft creator program', 'earn as creator Cameroon', 'brand deals Cameroon', 'influencer creator EataLyft'],
+    canonical: `${BASE_URL}/creator/register`,
+    noindex: true,
   },
 };
 

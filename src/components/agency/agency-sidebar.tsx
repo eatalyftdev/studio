@@ -22,6 +22,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useAuth, useUser } from '@/firebase';
 import { performLogout } from '@/lib/logout';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 
 const navItems = [

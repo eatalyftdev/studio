@@ -16,6 +16,7 @@ const ENTITY_COLLECTIONS: Record<PublicIdEntity, string> = {
   influencer: 'influencers',
   admin: 'admins',
   station: 'stations',
+  creator: 'creators',
   ride: 'rides',
   parcel: 'parcels',
   food_order: 'food_orders',

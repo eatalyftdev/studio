@@ -33,6 +33,7 @@ export const PUBLIC_ID_PREFIXES = {
   influencer: 'EINF',
   admin:      'EADM',
   station:    'ESTN',
+  creator:    'ECRT',
 
   // Wallet / system
   wallet:     'EWAL',

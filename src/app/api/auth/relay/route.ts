@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt';
-import { APEX_DOMAIN, SUBDOMAIN_MAP, buildSubdomainUrl } from '@/lib/subdomains';
+import { APEX_DOMAIN } from '@/lib/subdomains';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
