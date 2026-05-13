@@ -12,11 +12,11 @@ import { Home, Car, Utensils, Wallet, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
-  { href: '/dashboard',      label: 'Home',   icon: Home,     match: ['/dashboard'] },
-  { href: '/ride',           label: 'Rides',  icon: Car,      match: ['/ride', '/rides'] },
-  { href: '/food',           label: 'Eatz',   icon: Utensils, match: ['/food'] },
-  { href: '/profile/wallet', label: 'Wallet', icon: Wallet,   match: ['/profile/wallet', '/wallet'] },
-  { href: '/profile',        label: 'Profile', icon: User,    match: ['/profile'] },
+  { href: '/user/dashboard', label: 'Home', icon: Home, match: ['/user/dashboard'] },
+  { href: '/ride', label: 'Rides', icon: Car, match: ['/ride', '/rides'] },
+  { href: '/food', label: 'Eatz', icon: Utensils, match: ['/food'] },
+  { href: '/profile/wallet', label: 'Wallet', icon: Wallet, match: ['/profile/wallet', '/wallet'] },
+  { href: '/profile', label: 'Profile', icon: User, match: ['/profile'] },
 ];
 
 export default function BottomNav() {
