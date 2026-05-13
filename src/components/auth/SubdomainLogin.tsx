@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRole } from '@/lib/subdomainContext';
 import { ROLE_REGISTRY } from '@/config/roles';
 import { useAuth, useUser } from '@/firebase';
+import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import '@/styles/auth.css';
 
@@ -32,7 +33,7 @@ export function SubdomainLogin() {
     
     try {
       // 1. Firebase Sign In
-      const userCredential = await auth.signInWithEmailAndPassword(identifier, password);
+      const userCredential = await signInWithEmailAndPassword(auth, identifier, password);
       const idToken = await userCredential.user.getIdToken();
 
       // 2. Mint session cookie via our role-aware API
@@ -48,7 +49,7 @@ export function SubdomainLogin() {
         // If wrong portal, we show the message from the API
         setError(data.detail || data.error || 'Login failed');
         // Sign out from Firebase if portal mismatch to keep state consistent
-        await auth.signOut();
+        await signOut(auth);
         return;
       }
 
