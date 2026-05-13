@@ -1,0 +1,212 @@
+/**
+ * @fileOverview EataLyft — Master Role Configuration
+ * 
+ * Defines every role in the system, its subdomain, paths, and branding.
+ * Source of truth for middleware and frontend.
+ */
+
+export interface RoleConfig {
+    key: string;                    // internal role key
+    label: string;                  // display name
+    subdomain: string | null;       // null = main domain
+    login_path: string;             // full login URL path
+    dashboard_path: string;         // post-login redirect
+    signup_enabled: boolean;        // can new users self-register?
+    invite_only: boolean;           // must be invited by admin?
+    theme_color: string;            // brand color for this role's UI
+    theme_accent: string;           // secondary accent color
+    logo_icon: string;              // emoji or icon name
+    permissions: string[];          // default permissions for this role
+}
+
+export const ROLE_REGISTRY: Record<string, RoleConfig> = {
+    "admin": {
+        key: "admin",
+        label: "Administrator",
+        subdomain: "admin",
+        login_path: "/login",
+        dashboard_path: "/dashboard",
+        signup_enabled: false,
+        invite_only: true,
+        theme_color: "#0A0E1A",
+        theme_accent: "#00D4FF",
+        logo_icon: "⚡",
+        permissions: ["*"]
+    },
+    "vendor": {
+        key: "vendor",
+        label: "Vendor / Restaurant",
+        subdomain: "vendor",
+        login_path: "/login",
+        dashboard_path: "/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0F1923",
+        theme_accent: "#FF6B35",
+        logo_icon: "🍽️",
+        permissions: [
+            "MENU_MANAGE", "ORDERS_VIEW", "ORDERS_UPDATE",
+            "ANALYTICS_VIEW", "PROFILE_MANAGE", "WALLET_VIEW"
+        ]
+    },
+    "dispatch": {
+        key: "dispatch",
+        label: "Dispatch / Rider",
+        subdomain: "dispatch",
+        login_path: "/login",
+        dashboard_path: "/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0B1A0F",
+        theme_accent: "#00E676",
+        logo_icon: "🛵",
+        permissions: [
+            "ORDERS_ACCEPT", "ORDERS_PICKUP", "ORDERS_DELIVER",
+            "LOCATION_SHARE", "EARNINGS_VIEW", "PROFILE_MANAGE"
+        ]
+    },
+    "agency": {
+        key: "agency",
+        label: "Agency",
+        subdomain: "agency",
+        login_path: "/login",
+        dashboard_path: "/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#110D1F",
+        theme_accent: "#B388FF",
+        logo_icon: "🏢",
+        permissions: [
+            "STAFF_MANAGE", "CLIENTS_MANAGE", "BOOKINGS_VIEW",
+            "BOOKINGS_MANAGE", "REPORTS_VIEW", "WALLET_VIEW"
+        ]
+    },
+    "ledger": {
+        key: "ledger",
+        label: "Accountant / Ledger",
+        subdomain: "ledger",
+        login_path: "/login",
+        dashboard_path: "/dashboard",
+        signup_enabled: false,
+        invite_only: true,
+        theme_color: "#0D1611",
+        theme_accent: "#69F0AE",
+        logo_icon: "📊",
+        permissions: [
+            "FINANCES_VIEW", "FINANCES_EXPORT", "INVOICES_VIEW",
+            "INVOICES_CREATE", "PAYROLL_VIEW", "REPORTS_FULL"
+        ]
+    },
+    "user": {
+        key: "user",
+        label: "Customer",
+        subdomain: null,
+        login_path: "/login",
+        dashboard_path: "/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0F0F0F",
+        theme_accent: "#FF3D00",
+        logo_icon: "👤",
+        permissions: [
+            "ORDERS_PLACE", "ORDERS_TRACK", "ORDERS_HISTORY",
+            "PROFILE_MANAGE", "WALLET_USE", "REVIEWS_CREATE"
+        ]
+    },
+    "creator": {
+        key: "creator",
+        label: "Content Creator",
+        subdomain: null,
+        login_path: "/creator/login",
+        dashboard_path: "/creator/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#12080F",
+        theme_accent: "#FF4081",
+        logo_icon: "🎥",
+        permissions: [
+            "CONTENT_CREATE", "CONTENT_PUBLISH", "ANALYTICS_VIEW",
+            "EARNINGS_VIEW", "PROFILE_MANAGE"
+        ]
+    },
+    "handyman": {
+        key: "handyman",
+        label: "Handyman",
+        subdomain: null,
+        login_path: "/handyman/login",
+        dashboard_path: "/handyman/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0F1108",
+        theme_accent: "#C6FF00",
+        logo_icon: "🔧",
+        permissions: [
+            "JOBS_VIEW", "JOBS_ACCEPT", "JOBS_COMPLETE",
+            "PROFILE_MANAGE", "EARNINGS_VIEW", "REVIEWS_VIEW"
+        ]
+    },
+    "nanny": {
+        key: "nanny",
+        label: "Nanny / Childcare",
+        subdomain: null,
+        login_path: "/nanny/login",
+        dashboard_path: "/nanny/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0F080C",
+        theme_accent: "#F48FB1",
+        logo_icon: "👶",
+        permissions: [
+            "BOOKINGS_VIEW", "BOOKINGS_ACCEPT", "PROFILE_MANAGE",
+            "SCHEDULE_MANAGE", "EARNINGS_VIEW"
+        ]
+    },
+    "cleaner": {
+        key: "cleaner",
+        label: "Cleaner",
+        subdomain: null,
+        login_path: "/cleaner/login",
+        dashboard_path: "/cleaner/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#080F0F",
+        theme_accent: "#80DEEA",
+        logo_icon: "🧹",
+        permissions: [
+            "JOBS_VIEW", "JOBS_ACCEPT", "JOBS_COMPLETE",
+            "PROFILE_MANAGE", "EARNINGS_VIEW"
+        ]
+    },
+    "hotel": {
+        key: "hotel",
+        label: "Hotel / Accommodation",
+        subdomain: null,
+        login_path: "/hotel/login",
+        dashboard_path: "/hotel/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#08100F",
+        theme_accent: "#FFCA28",
+        logo_icon: "🏨",
+        permissions: [
+            "ROOMS_MANAGE", "BOOKINGS_VIEW", "BOOKINGS_MANAGE",
+            "GUESTS_VIEW", "ANALYTICS_VIEW", "WALLET_VIEW"
+        ]
+    },
+};
+
+export function getRoleBySubdomain(subdomain: string | null): RoleConfig | null {
+    if (!subdomain) {
+        return ROLE_REGISTRY["user"];
+    }
+    for (const role of Object.values(ROLE_REGISTRY)) {
+        if (role.subdomain === subdomain) {
+            return role;
+        }
+    }
+    return null;
+}
+
+export function getRoleByKey(key: string): RoleConfig | null {
+    return ROLE_REGISTRY[key] || null;
+}

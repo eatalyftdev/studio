@@ -10,6 +10,8 @@
  * Edge-runtime safe: no Node.js APIs.
  */
 
+import { ROLE_REGISTRY } from '../config/roles';
+
 /** Apex domain. Override via NEXT_PUBLIC_APEX_DOMAIN if needed. */
 export const APEX_DOMAIN =
   process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm';
@@ -33,79 +35,20 @@ export interface SubdomainConfig {
 }
 
 /**
- * Subdomain → panel mapping.
- *
- * `roles` lists every Firestore `users/{uid}.role` value allowed on this panel.
- * `authPaths` lists every path prefix that must bypass RBAC (login, signup, etc.)
+ * Subdomain → panel mapping derived from ROLE_REGISTRY.
  */
-export const SUBDOMAIN_MAP: Record<string, SubdomainConfig> = {
-  agency: {
-    path: '/agency',
-    roles: ['agency', 'agency_manager', 'sub_agent'],
-    label: 'Agency',
-    loginPath: '/signup/agency/login',
-    authPaths: ['/signup/agency'],
-  },
-  vendor: {
-    path: '/vendor',
-    roles: ['vendor'],
-    label: 'Vendor',
-    loginPath: '/vendor/login',
-    authPaths: ['/vendor/login', '/vendor/signup'],
-  },
-  /** restaurant subdomain aliases the vendor panel */
-  restaurant: {
-    path: '/vendor',
-    roles: ['vendor'],
-    label: 'Restaurant',
-    loginPath: '/vendor/login',
-    authPaths: ['/vendor/login', '/vendor/signup'],
-  },
-  admin: {
-    path: '/admin',
-    roles: ['admin', 'superAdmin', 'super_admin'],
-    label: 'Admin',
-    loginPath: '/admin/login',
-    authPaths: ['/admin/login', '/admin/dispatch/login', '/admin/dispatch/signup'],
-  },
-  creators: {
-    path: '/creators',
-    roles: ['creator', 'influencer'],
-    label: 'Creators',
-    loginPath: '/creators/login',
-    authPaths: ['/creators/login'],
-  },
-  ledger: {
-    path: '/ledger',
-    roles: ['accountant'],
-    label: 'Ledger',
-    loginPath: '/login',
-    authPaths: ['/login', '/ledger/account/login'],
-  },
-  dispatch: {
-    path: '/dispatch',
-    roles: ['dispatch', 'dispatcher'],
-    label: 'Dispatch',
-    loginPath: '/login/dispatch',
-    authPaths: ['/login/dispatch'],
-  },
-  /** driver subdomain for the driver panel */
-  driver: {
-    path: '/driver',
-    roles: ['driver', 'agent'],
-    label: 'Driver',
-    loginPath: '/driver/login',
-    authPaths: ['/driver/login', '/driver/signup'],
-  },
-  /** customer subdomain aliases the main user dashboard */
-  customer: {
-    path: '/dashboard',
-    roles: ['user', 'customer'],
-    label: 'Customer',
-    loginPath: '/login',
-    authPaths: ['/login', '/signup'],
-  },
-};
+export const SUBDOMAIN_MAP: Record<string, SubdomainConfig> = Object.values(ROLE_REGISTRY)
+  .filter(r => r.subdomain !== null)
+  .reduce((acc, r) => {
+    acc[r.subdomain!] = {
+      path: `/${r.subdomain}`,
+      roles: [r.key],
+      label: r.label,
+      loginPath: r.login_path,
+      authPaths: [r.login_path], // We can expand this if needed
+    };
+    return acc;
+  }, {} as Record<string, SubdomainConfig>);
 
 /** Returns the correct login page path for a given subdomain panel. */
 export function getLoginPathForSubdomain(subdomain: string): string {
@@ -352,21 +295,16 @@ export function buildSubdomainUrl(subdomain: string, pathname: string, search = 
 
 /** Path prefixes that serve authenticated pages (cache-control no-store). */
 export const PROTECTED_PREFIXES = [
-  '/admin',
-  '/driver',
-  '/agent',
-  '/vendor',
-  '/dispatch',
-  '/agency',
-  '/station',
-  '/hotel',
-  '/handyman',
-  '/nanny',
-  '/creators',
+  ...Object.values(ROLE_REGISTRY).map(r => r.dashboard_path),
   '/dashboard',
   '/profile',
-  '/ledger',
-];
+  '/wallet',
+  '/notifications',
+  '/history',
+  '/chat',
+  '/settings',
+].filter((v, i, a) => a.indexOf(v) === i); // unique
+
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(

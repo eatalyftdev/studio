@@ -114,6 +114,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+import { SubdomainProvider } from '@/lib/subdomainContext';
+import { ModalRenderer } from '@/components/ModalRenderer';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -157,27 +160,31 @@ export default function RootLayout({
         <StructuredData />
       </head>
       <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" suppressHydrationWarning>
-        <LayoutMonitorProvider>
-          <FirebaseClientProvider>
-            <LanguageProvider>
-              <CartProvider>
-                <SocketProvider>
-                  <AppInitializer>
-                    <main className="flex-1 flex flex-col min-h-dvh w-full">
-                      {children}
-                    </main>
-                    <CookieConsent />
-                  </AppInitializer>
-                </SocketProvider>
-              </CartProvider>
-            </LanguageProvider>
-          </FirebaseClientProvider>
-        </LayoutMonitorProvider>
-        <LogoutSyncListener />
-        <Toaster />
-        <OfflineDetector />
-        <OfflineQueueBanner />
+        <SubdomainProvider>
+          <LayoutMonitorProvider>
+            <FirebaseClientProvider>
+              <LanguageProvider>
+                <CartProvider>
+                  <SocketProvider>
+                    <AppInitializer>
+                      <main className="flex-1 flex flex-col min-h-dvh w-full">
+                        {children}
+                      </main>
+                      <CookieConsent />
+                    </AppInitializer>
+                  </SocketProvider>
+                </CartProvider>
+              </LanguageProvider>
+            </FirebaseClientProvider>
+          </LayoutMonitorProvider>
+          <LogoutSyncListener />
+          <Toaster />
+          <OfflineDetector />
+          <OfflineQueueBanner />
+          <ModalRenderer />
+        </SubdomainProvider>
       </body>
     </html>
   );
 }
+

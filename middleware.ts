@@ -160,7 +160,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const origin = request.headers.get('origin');
   const host = request.headers.get('host');
 
-  /* ── 1. CORS preflight (must come first) ───────────────────────────── */
+  /* ── 1. CORS preflight ────────────────────────────────────────────── */
   if (request.method === 'OPTIONS' && pathname.startsWith('/api/')) {
     const allowed = isAllowedOrigin(origin);
     return new NextResponse(null, {
@@ -186,66 +186,87 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(httpsUrl, 301);
   }
 
-  /* ── 3. Detect active subdomain (real or simulated for dev) ────────── */
+  /* ── 3. Detect active subdomain ────────────────────────────────────── */
   const realSubdomain = getSubdomain(host);
   const simulated = request.nextUrl.searchParams.get('_subdomain');
   const subdomain =
     realSubdomain ?? (process.env.NODE_ENV !== 'production' ? getDevSubdomain(host, simulated) : null);
 
-  /* ── 4. Subdomain handling ──────────────────────────────────────────── */
-  if (subdomain) {
-    // Auth pages live ONLY on apex — bounce subdomain visitors to apex login etc.
-    // Exception: panel-specific auth pages (e.g. /admin/login) are allowed through.
-    const isApexOnlyPath = APEX_ONLY_PATHS.some(
-      p => pathname === p || pathname.startsWith(p + '/')
-    );
-    if (isApexOnlyPath && process.env.NODE_ENV === 'production') {
-      const apexUrl = new URL(`https://${APEX_DOMAIN}${pathname}${search}`);
-      return NextResponse.redirect(apexUrl, 307);
-    }
+  /* ── 4. Skip for public/auth paths ──────────────────────────────────── */
+  // Static assets and specific public paths bypass middleware
+  if (
+    pathname.startsWith('/_next/') ||
+    pathname.startsWith('/static/') ||
+    pathname.startsWith('/api/auth') ||
+    pathname === '/favicon.ico' ||
+    pathname === '/robots.txt'
+  ) {
+    return NextResponse.next();
+  }
 
-    // Skip auth checks for:
-    //   - API routes and static assets (they protect themselves)
-    //   - Auth pages for this subdomain (login, signup, etc.) — prevents
-    //     infinite redirect loops when the user is not yet authenticated
-    const skipAuth =
-      pathname.startsWith('/api/') ||
-      pathname.startsWith('/_next/') ||
-      isAuthPageForSubdomain(subdomain, pathname);
+  // Check if it's an auth page for the current subdomain (login, signup)
+  if (subdomain && isAuthPageForSubdomain(subdomain, pathname)) {
+    const response = rewriteForSubdomain(subdomain, pathname) 
+      ? NextResponse.rewrite(new URL(rewriteForSubdomain(subdomain, pathname)!, request.url))
+      : NextResponse.next();
+    applySecurityHeaders(response);
+    return response;
+  }
 
-    /* ── 4a. Role-based access control (graceful degradation) ──────── */
-    if (!skipAuth && isSessionConfigured()) {
-      const cookie = request.cookies.get(SESSION_COOKIE)?.value;
-      const claims = await verifySession(cookie);
+  /* ── 5. Auth & Role Access Check ────────────────────────────────────── */
+  if (isSessionConfigured()) {
+    const cookie = request.cookies.get(SESSION_COOKIE)?.value;
+    const claims = await verifySession(cookie);
 
-      if (!claims) {
-        // Not authenticated → bounce to the role-specific login page.
-        // Each login page lands directly on its role dashboard after success.
-        const redirect = buildLoginRedirect(request, subdomain, pathname, search);
-        applySecurityHeaders(redirect);
-        return redirect;
-      }
-
-      if (!isRoleAllowed(subdomain, claims.role)) {
-        // Authenticated but wrong role → /unauthorized
-        if (process.env.NODE_ENV !== 'production') {
-          const dev = request.nextUrl.clone();
-          dev.pathname = '/unauthorized';
-          dev.search = '';
-          const redirect = NextResponse.redirect(dev, 307);
-          applySecurityHeaders(redirect);
-          return redirect;
+    // ── 5a. Not Authenticated ────────────────────────────────────────
+    if (!claims) {
+      // If path is protected, redirect to login
+      if (isProtectedPath(pathname) || subdomain) {
+        const loginPath = subdomain ? getLoginPathForSubdomain(subdomain) : '/login';
+        const redirectUrl = new URL(loginPath, request.url);
+        if (pathname !== '/' && pathname !== loginPath) {
+          redirectUrl.searchParams.set('next', pathname + search);
         }
-        const redirect = NextResponse.redirect(
-          new URL(`https://${APEX_DOMAIN}/unauthorized`),
-          307
-        );
+        const redirect = NextResponse.redirect(redirectUrl);
         applySecurityHeaders(redirect);
         return redirect;
       }
+      return NextResponse.next();
     }
 
-    /* ── 4b. Internal route rewrite ────────────────────────────────── */
+    // ── 5b. Authenticated: Role Check ───────────────────────────────
+    const userRole = claims.role;
+
+    if (subdomain) {
+      if (!isRoleAllowed(subdomain, userRole)) {
+        // Wrong subdomain for role -> redirect to correct one
+        const correctRoleConfig = Object.values(SUBDOMAIN_MAP).find(cfg => cfg.roles.includes(userRole));
+        if (correctRoleConfig) {
+          // Find the subdomain key
+          const correctSub = Object.keys(SUBDOMAIN_MAP).find(k => SUBDOMAIN_MAP[k] === correctRoleConfig);
+          if (correctSub) {
+            const targetUrl = buildSubdomainUrl(correctSub, '/dashboard');
+            return NextResponse.redirect(new URL(targetUrl));
+          }
+        }
+        // Fallback to apex unauthorized
+        return NextResponse.redirect(new URL(`https://${APEX_DOMAIN}/unauthorized`));
+      }
+    } else {
+      // On Apex domain, check if user should be on a subdomain
+      const roleConfig = Object.values(SUBDOMAIN_MAP).find(cfg => cfg.roles.includes(userRole));
+      if (roleConfig && isProtectedPath(pathname)) {
+         const correctSub = Object.keys(SUBDOMAIN_MAP).find(k => SUBDOMAIN_MAP[k] === roleConfig);
+         if (correctSub) {
+           const targetUrl = buildSubdomainUrl(correctSub, pathname === '/' ? '/dashboard' : pathname);
+           return NextResponse.redirect(new URL(targetUrl));
+         }
+      }
+    }
+  }
+
+  /* ── 6. Final Routing (Rewrite or Pass-through) ───────────────────── */
+  if (subdomain) {
     const rewritten = rewriteForSubdomain(subdomain, pathname);
     if (rewritten) {
       const url = request.nextUrl.clone();
@@ -259,34 +280,13 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  /* ── 5. Legacy apex → subdomain 301 redirect ───────────────────────── */
-  if (!realSubdomain && process.env.NODE_ENV === 'production') {
-    const onApex = host === APEX_DOMAIN || host === `www.${APEX_DOMAIN}`;
-    if (onApex) {
-      const legacy = legacyApexRedirect(pathname);
-      if (legacy) {
-        return NextResponse.redirect(
-          buildSubdomainUrl(legacy.subdomain, legacy.cleanPath, search),
-          301
-        );
-      }
-    }
-  }
-
-  /* ── 6. Standard pass-through with headers ─────────────────────────── */
   const response = NextResponse.next();
   applySecurityHeaders(response);
-
-  if (pathname.startsWith('/api/')) {
-    applyCors(response, origin);
-  }
-
-  if (isProtectedPath(pathname)) {
-    applyNoStore(response);
-  }
-
+  if (pathname.startsWith('/api/')) applyCors(response, origin);
+  if (isProtectedPath(pathname)) applyNoStore(response);
   return response;
 }
+
 
 export const config = {
   matcher: [

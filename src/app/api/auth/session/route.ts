@@ -36,6 +36,9 @@ const MAX_ID_TOKEN_AGE_SECONDS = 5 * 60;
 
 /* ── POST: mint session cookie ───────────────────────────────────────── */
 
+import { getRoleByKey, getRoleBySubdomain } from '@/config/roles';
+import { getSubdomain } from '@/lib/subdomains';
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isAdminConfigured()) {
     return NextResponse.json(
@@ -49,6 +52,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { status: 503 }
     );
   }
+
+  const host = request.headers.get('host');
+  const subdomain = getSubdomain(host);
 
   let body: { idToken?: string; rememberMe?: boolean };
   try {
@@ -73,14 +79,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Reject stale ID tokens (defense in depth)
+  // Reject stale ID tokens
   const issuedAt = (decoded.auth_time ?? 0) as number;
   const nowSec = Math.floor(Date.now() / 1000);
   if (nowSec - issuedAt > MAX_ID_TOKEN_AGE_SECONDS) {
     return NextResponse.json({ error: 'id_token_too_old' }, { status: 401 });
   }
 
-  // Resolve role: custom claim first (if any), else Firestore users/{uid}.role
+  // Resolve role
   let role: string = (decoded.role as string) || '';
   if (!role) {
     try {
@@ -91,6 +97,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   }
 
+  // Validate: the user's role must match the subdomain they logged in from
+  const userRoleConfig = getRoleByKey(role);
+  if (userRoleConfig && userRoleConfig.subdomain !== subdomain) {
+    // If user belongs on a different subdomain, reject login here
+    return NextResponse.json(
+      { 
+        error: 'wrong_portal', 
+        detail: `This account is for ${userRoleConfig.label}s. Please log in at ${userRoleConfig.subdomain ? userRoleConfig.subdomain + '.' : ''}${process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm'}${userRoleConfig.login_path}`
+      },
+      { status: 403 }
+    );
+  }
+
   const jwt = await signSession({
     uid: decoded.uid,
     role,
@@ -99,10 +118,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
 
   const cookie = buildCookieAttributes({ rememberMe });
-  const response = NextResponse.json({ ok: true, role });
+  const roleConfig = getRoleBySubdomain(subdomain) || getRoleByKey('user');
+  
+  const response = NextResponse.json({ 
+    success: true, 
+    redirect: roleConfig?.dashboard_path || '/dashboard',
+    user: { role } 
+  });
+  
   response.cookies.set({ ...cookie.options, name: cookie.name, value: jwt });
   return response;
 }
+
 
 /* ── DELETE: clear session cookie ────────────────────────────────────── */
 
