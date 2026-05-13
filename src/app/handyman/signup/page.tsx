@@ -289,8 +289,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       title="Pro Onboarding"
       subtitle="Join Cameroon's elite technical service network."
       heroTitle="FIXHUB PRO"
-      heroSubtitle="Technical Precision Center"`n      loginUrl="/handyman/login" signupUrl="/handyman/signup"
-
+      heroSubtitle="Technical Precision Center"
+      loginUrl="/handyman/login" signupUrl="/handyman/signup"
     />
   );
 }

@@ -327,8 +327,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       title="Care Onboarding"
       subtitle="Join Cameroon's elite professional caregiver network."
       heroTitle="LYFTCARE HUB"
-      heroSubtitle="Elite Home Assistance"`n      loginUrl="/nanny/login" signupUrl="/nanny/signup"
-
+      heroSubtitle="Elite Home Assistance"
+      loginUrl="/nanny/login" signupUrl="/nanny/signup"
     />
   );
 }

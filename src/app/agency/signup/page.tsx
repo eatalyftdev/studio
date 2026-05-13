@@ -381,8 +381,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       title="Agency Node Entry"
       subtitle="Register your transport network with the E-Travey national cluster."
       heroTitle="E-TRAVEY HUB"
-      heroSubtitle="Integrated Fleet Intelligence"`n      loginUrl="/agency/login" signupUrl="/agency/signup"
-
+      heroSubtitle="Integrated Fleet Intelligence"
+      loginUrl="/agency/login" signupUrl="/agency/signup"
     />
   );
 }
