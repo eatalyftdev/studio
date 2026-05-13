@@ -69,7 +69,18 @@
   --ring: 0 89% 49%;
   --radius: 0.75rem;
   --surface-highlight: 0 40% 15%;
+
+  /* Sidebar Tokens */
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 240 5.3% 26.1%;
+  --sidebar-primary: 210 100% 45%;
+  --sidebar-primary-foreground: 0 0% 98%;
+  --sidebar-accent: 240 4.8% 95.9%;
+  --sidebar-accent-foreground: 240 5.9% 10%;
+  --sidebar-border: 240 5.9% 90%;
+  --sidebar-ring: 210 100% 45%;
 }
+
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -100,27 +111,37 @@ img, video { max-width: 100%; display: block; }
 
 
   .dark {
-    --background: 0 36% 10%; /* #221010 */
+    --background: 240 10% 3.9%;
     --foreground: 0 0% 98%;
-    --card: 0 43% 12%; /* #2d1b1b */
+    --card: 240 10% 3.9%;
     --card-foreground: 0 0% 98%;
-    --popover: 0 36% 10%;
+    --popover: 240 10% 3.9%;
     --popover-foreground: 0 0% 98%;
     --primary: 0 89% 49%;
     --primary-foreground: 0 0% 98%;
-    --secondary: 0 40% 15%;
+    --secondary: 240 3.7% 15.9%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 0 40% 15%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 40% 15%;
+    --muted: 240 3.7% 15.9%;
+    --muted-foreground: 240 5% 64.9%;
+    --accent: 240 3.7% 15.9%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
     --ring: 0 89% 49%;
-    --card-dark: 0 43% 12%;
-    --card-border: #492222;
+    --card-dark: 240 10% 3.9%;
+    --card-border: 240 3.7% 15.9%;
+
+    /* Sidebar Tokens Dark */
+    --sidebar-background: 240 10% 3.9%;
+    --sidebar-foreground: 240 5% 96.1%;
+    --sidebar-primary: 0 89% 49%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 5% 96.1%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 0 89% 49%;
   }
 }
 

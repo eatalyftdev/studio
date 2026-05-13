@@ -30,29 +30,27 @@ export interface RequireRoleResult {
   isChecking: boolean;
 }
 
-function getRoleDashboard(role: string, apex: string | undefined): string {
-  const isProd = Boolean(apex);
-  const sub = (s: string, p: string) => (isProd ? `https://${s}.${apex}${p}` : p);
-
+function getRoleDashboard(role: string): string {
   switch (role) {
     case 'admin':
     case 'super_admin':
-    case 'superAdmin':     return sub('admin',    '/dashboard');
+    case 'superAdmin':     return '/admin/dashboard';
     case 'dispatch':
-    case 'dispatcher':     return sub('dispatch', '/dashboard');
-    case 'vendor':         return sub('vendor',   '/dashboard');
-    case 'accountant':     return sub('ledger',   '/dashboard');
+    case 'dispatcher':     return '/dispatch/dashboard';
+    case 'vendor':         return '/vendor/dashboard';
+    case 'accountant':     return '/ledger/dashboard';
     case 'agency_manager':
-    case 'sub_agent':
-    case 'agency':         return sub('agency',   '/dashboard');
+    case 'agency':         return '/agency/dashboard';
+    case 'sub_agent':      return '/station/dashboard';
     case 'creator':
-    case 'influencer':     return sub('creators', '/dashboard');
+    case 'influencer':     return '/creator/dashboard';
     case 'driver':         return '/driver/dashboard';
     case 'agent':          return '/agent/dashboard';
     case 'handyman':       return '/handyman/dashboard';
     case 'nanny':          return '/nanny/dashboard';
-    case 'hotel_manager':  return '/hotel/dashboard';
-    default:               return '/dashboard';
+    case 'hotel_manager':
+    case 'hotel':          return '/hotel/dashboard';
+    default:               return '/user/dashboard';
   }
 }
 
@@ -90,13 +88,8 @@ export function useRequireRole(allowedRoles: string[]): RequireRoleResult {
         if (rolesKey.split(',').includes(role)) {
           setRoleConfirmed(true);
         } else {
-          const apex = process.env.NEXT_PUBLIC_APEX_DOMAIN;
-          const dest = getRoleDashboard(role, apex);
-          if (dest.startsWith('https://')) {
-            window.location.replace(dest);
-          } else {
-            router.replace(dest);
-          }
+          const dest = getRoleDashboard(role);
+          router.replace(dest);
         }
       } catch {
         setRoleConfirmed(true);

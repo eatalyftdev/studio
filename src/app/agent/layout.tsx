@@ -44,7 +44,7 @@ export default function AgentLayout({
         setIsDark(theme === 'dark');
     }, []);
 
-    const isAuthPage = pathname === '/agent/login' || pathname === '/signup/delivery';
+    const isAuthPage = pathname === '/agent/login' || pathname === '/agent/register';
     const isPendingPage = pathname === '/agent/pending';
     const isMissionPage = pathname.includes('/agent/delivery/');
 

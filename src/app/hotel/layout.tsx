@@ -25,31 +25,35 @@ export default function HotelLayout({ children }: { children: ReactNode }) {
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
-    const isAuthPage = pathname === '/login/hotel' || pathname === '/signup/hotel';
+    const isAuthPage = pathname === '/hotel/login' || pathname === '/hotel/signup';
 
     useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {
-            if (!isAuthPage) router.replace('/login/hotel');
+            if (!isAuthPage) router.replace('/hotel/login');
             setIsCheckingRole(false);
             return;
         }
 
         const checkRole = async () => {
-            if (!firestore) {
-                // Firestore not ready yet — effect will re-run when it initialises
-                return;
-            }
+            if (!firestore) return;
             try {
-                // Primary Auth Node: Check role attribute in users collection
                 const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-                if (userSnap.exists() && userSnap.data().role === 'hotel_manager') {
+                if (userSnap.exists()) {
+                    const role = userSnap.data().role;
+                    if (role === 'hotel' || role === 'hotel_manager' || role === 'admin' || role === 'super_admin') {
+                        setIsAuthorized(true);
+                        setIsCheckingRole(false);
+                        return;
+                    }
+                }
+
+                const hotelSnap = await getDoc(doc(firestore, 'hotels', user.uid));
+                if (hotelSnap.exists()) {
                     setIsAuthorized(true);
                 } else {
-                    // Secondary Auth Node: Check hotels collection for direct entry
-                    const hotelSnap = await getDoc(doc(firestore, 'hotels', user.uid));
-                    setIsAuthorized(hotelSnap.exists());
+                    if (!isAuthPage) router.replace('/unauthorized');
                 }
             } catch (e) {
                 console.error("[Hospitality Guard] Audit failure:", e);
@@ -63,21 +67,21 @@ export default function HotelLayout({ children }: { children: ReactNode }) {
     }, [user, isUserLoading, firestore, router, isAuthPage]);
 
     if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
-    if (!isAuthPage && !isAuthorized) return notFound();
 
-    if (isAuthPage) return <main>{children}</main>;
+    if (isAuthPage) return <main className="min-h-screen bg-background">{children}</main>;
+
+    if (!isAuthorized) return null;
 
     return (
         <SidebarProvider>
-            <div className="flex min-h-screen w-full bg-background font-display transition-colors duration-700">
-                {!isMobile && <HotelSidebar />}
-                <SidebarInset className="flex flex-col flex-1 min-w-0">
-                    <main className="flex-1 flex flex-col">
-                        {children}
-                    </main>
-                    {isMobile && <HotelNav />}
-                </SidebarInset>
-            </div>
+            {!isMobile && <HotelSidebar />}
+            <SidebarInset className="bg-background">
+                <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8">
+                    {children}
+                </div>
+                {isMobile && <HotelNav />}
+            </SidebarInset>
         </SidebarProvider>
     );
 }
+

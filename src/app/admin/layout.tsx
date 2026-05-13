@@ -239,7 +239,7 @@ const AdminSidebar = () => {
     }, [menuGroups, hasPermission]);
   
     return (
-      <Sidebar collapsible="icon" className="border-r border-border/50 bg-[#1c2434] text-white">
+      <Sidebar collapsible="icon" className="border-r border-border/50 bg-sidebar text-sidebar-foreground">
         <SidebarHeader className="py-6 px-6">
           <Link href="/admin/dashboard" className="flex items-center gap-3 group">
             {seoConfig?.logoUrl ? (
@@ -251,7 +251,7 @@ const AdminSidebar = () => {
                     <span className="text-2xl font-black italic text-white">E</span>
                 </div>
             )}
-            <span className="text-xl font-black tracking-tighter group-data-[collapsible=icon]:hidden text-white uppercase truncate max-w-[120px]">
+            <span className="text-xl font-black tracking-tighter group-data-[collapsible=icon]:hidden text-sidebar-foreground uppercase truncate max-w-[120px]">
                 {seoConfig?.title?.split('|')[0] || 'EATALYFT'}
             </span>
           </Link>
@@ -265,7 +265,7 @@ const AdminSidebar = () => {
                     tooltip="Dashboard"
                     className={cn(
                         "h-11 rounded-lg px-4 font-medium transition-all mb-4",
-                        pathname === '/admin/dashboard' ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                        pathname === '/admin/dashboard' ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                     )}
                     >
                     <LayoutDashboard className="size-5" />
@@ -276,7 +276,7 @@ const AdminSidebar = () => {
 
             {filteredGroups.map((group, gIdx) => (
                 <SidebarGroup key={gIdx} className="mb-4">
-                    <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a99af] mb-2">{group.label}</SidebarGroupLabel>
+                    <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/50 mb-2">{group.label}</SidebarGroupLabel>
                     {group.items.map(item => (
                        <SidebarMenuItem key={item.href}>
                          <Link href={item.href} passHref>
@@ -285,7 +285,7 @@ const AdminSidebar = () => {
                              tooltip={item.label}
                              className={cn(
                                 "h-11 rounded-lg px-4 font-medium transition-all mb-1",
-                                pathname.startsWith(item.href) ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                                pathname.startsWith(item.href) ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             )}
                            >
                              <item.icon className="size-5" />
@@ -299,9 +299,9 @@ const AdminSidebar = () => {
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter className="p-4">
-             <div className="rounded-xl bg-[#333a48] p-4 group-data-[collapsible=icon]:hidden">
-                <p className="text-xs font-bold text-white mb-1">Eatalyft Horizon</p>
-                <p className="text-[10px] text-[#8a99af] mb-3">Core Administration Terminal</p>
+             <div className="rounded-xl bg-sidebar-accent p-4 group-data-[collapsible=icon]:hidden">
+                <p className="text-xs font-bold text-sidebar-accent-foreground mb-1">Eatalyft Horizon</p>
+                <p className="text-[10px] text-sidebar-foreground/60 mb-3">Core Administration Terminal</p>
                 <Button size="sm" variant="secondary" className="w-full text-[10px] font-bold h-8 bg-primary hover:bg-primary/90 text-white border-none">SUPPORT</Button>
              </div>
         </SidebarFooter>
@@ -476,13 +476,13 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     if (!isLoading && !isAdmin) {
-      router.replace(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
+      router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
     }
   }, [isAdmin, isLoading, router, pathname]);
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center min-h-screen bg-[#f1f5f9] dark:bg-[#1a222c]">
+      <div className="flex-1 flex items-center justify-center min-h-screen bg-background">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="size-8 animate-spin text-primary" />
           <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Verifying Access</p>
@@ -500,8 +500,8 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  const publicAdminPages = ['/admin/login', '/admin/setup', '/admin/dispatch/login', '/admin/dispatch/signup'];
-  const isPublicPage = publicAdminPages.includes(pathname) || pathname === '/admin';
+  const publicAdminPages = ['/admin/login', '/admin/setup'];
+  const isPublicPage = publicAdminPages.includes(pathname);
   
   if (isPublicPage) {
     return <>{children}</>;
@@ -510,7 +510,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <SidebarProvider>
       <AdminSidebar />
-      <SidebarInset className="bg-[#f1f5f9] dark:bg-[#1a222c] w-full flex-1 min-w-0 min-h-dvh flex flex-col">
+      <SidebarInset className="bg-background w-full flex-1 min-w-0 min-h-dvh flex flex-col">
         <AdminAuthGuard>
             <AdminTopHeader />
             <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8 overflow-y-auto">
@@ -523,3 +523,4 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     </SidebarProvider>
   );
 }
+

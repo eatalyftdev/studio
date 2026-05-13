@@ -19,6 +19,7 @@ import SplashScreen from '@/components/SplashScreen';
  * If a user on a protected prefix doesn't have the right role, they are signed out.
  */
 const ROLE_ROUTE_MAP: Record<string, string[]> = {
+  '/user/': ['user'],
   '/driver/': ['driver'],
   '/vendor/': ['vendor'],
   '/agent/': ['agent'],
@@ -129,7 +130,7 @@ function PwaRedirect() {
         const role = snap.exists() ? (snap.data()?.role as string | undefined) ?? 'user' : 'user';
         router.replace(getDashboardForRole(role));
       } catch {
-        router.replace('/dashboard');
+        router.replace('/user/dashboard');
       }
     };
 
@@ -211,20 +212,35 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     pathname.startsWith('/status/') ||
     pathname === '/blog' ||
     pathname.startsWith('/blog/') ||
-    // Auth pages must never be blocked by the maintenance/launch loader —
-    // slow or failing Firestore reads for unauthenticated users would
-    // leave the login form invisible indefinitely.
-    pathname === '/login' ||
-    pathname === '/signup' ||
     pathname === '/forgot-password' ||
     pathname === '/verify-email' ||
     pathname === '/session-expired' ||
-    pathname.startsWith('/login/') ||
-    pathname.startsWith('/signup/') ||
-    pathname === '/driver/login' ||
-    pathname === '/agent/login' ||
-    pathname === '/vendor/login' ||
-    pathname === '/admin/login';
+    // Role-specific login & register pages
+    pathname.startsWith('/user/login') ||
+    pathname.startsWith('/user/register') ||
+    pathname.startsWith('/driver/login') ||
+    pathname.startsWith('/driver/register') ||
+    pathname.startsWith('/agent/login') ||
+    pathname.startsWith('/agent/register') ||
+    pathname.startsWith('/admin/login') ||
+    pathname.startsWith('/vendor/login') ||
+    pathname.startsWith('/vendor/register') ||
+    pathname.startsWith('/agency/login') ||
+    pathname.startsWith('/agency/register') ||
+    pathname.startsWith('/creator/login') ||
+    pathname.startsWith('/creator/register') ||
+    pathname.startsWith('/dispatch/login') ||
+    pathname.startsWith('/dispatch/register') ||
+    pathname.startsWith('/hotel/login') ||
+    pathname.startsWith('/hotel/register') ||
+    pathname.startsWith('/handyman/login') ||
+    pathname.startsWith('/handyman/register') ||
+    pathname.startsWith('/nanny/login') ||
+    pathname.startsWith('/nanny/register') ||
+    pathname.startsWith('/station/login') ||
+    pathname.startsWith('/station/register') ||
+    pathname.startsWith('/ledger/login');
+
   if ((isMainLoading || isLaunchLoading || !themeLoaded) && !isPublicUnblockedPath) {
     return <LoadingSpinner />;
   }

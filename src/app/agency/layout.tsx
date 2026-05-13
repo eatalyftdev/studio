@@ -6,19 +6,26 @@ import { useUser, useFirestore } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import AgencySidebar from '@/components/agency/agency-sidebar';
+import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { usePathname } from 'next/navigation';
 
 export default function AgencyLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
+    const pathname = usePathname();
     const firestore = useFirestore();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
+
+    const isAuthPage = pathname === '/agency/login' || pathname === '/agency/register';
 
     useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {
-            router.replace('/signup/agency/login');
+            if (!isAuthPage) {
+                router.replace('/agency/login');
+            }
             setIsCheckingRole(false);
             return;
         }
@@ -41,36 +48,46 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
                 if (agencySnap.exists()) {
                     setIsAuthorized(true);
                 } else {
-                    setIsAuthorized(false);
-                    router.replace('/unauthorized');
+                    if (!isAuthPage) {
+                        setIsAuthorized(false);
+                        router.replace('/unauthorized');
+                    }
                 }
             } catch (error) {
                 console.error('[Agency] Auth check failed:', error);
-                setIsAuthorized(false);
+                if (!isAuthPage) setIsAuthorized(false);
             } finally {
                 setIsCheckingRole(false);
             }
         };
 
         checkAgencyRole();
-    }, [user, isUserLoading, firestore, router]);
+    }, [user, isUserLoading, firestore, router, isAuthPage]);
 
     if (isUserLoading || isCheckingRole) {
         return (
-            <div className="flex h-screen w-full items-center justify-center bg-[#0a0f1e]">
+            <div className="flex h-screen w-full items-center justify-center bg-background">
                 <LoadingSpinner />
             </div>
         );
     }
 
+    if (isAuthPage) {
+        return <main className="bg-background min-h-dvh">{children}</main>;
+    }
+
     if (!isAuthorized) return null;
 
     return (
-        <div className="flex h-screen w-full bg-[#0a0f1e] text-white overflow-hidden">
+        <SidebarProvider>
             <AgencySidebar />
-            <main className="flex-1 overflow-y-auto">
-                {children}
-            </main>
-        </div>
+            <SidebarInset className="bg-background">
+                <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8">
+                    {children}
+                </div>
+            </SidebarInset>
+        </SidebarProvider>
     );
 }
+
+

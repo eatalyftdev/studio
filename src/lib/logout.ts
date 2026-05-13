@@ -62,18 +62,22 @@ export function broadcastLogout(loginPath: string): void {
  */
 export function deriveLoginPath(pathname?: string): string {
   const p = pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '');
-  if (p.startsWith('/admin')) return '/admin/login';
-  if (p.startsWith('/driver')) return '/driver/login';
-  if (p.startsWith('/agent')) return '/agent/login';
-  if (p.startsWith('/vendor')) return '/vendor/login';
-  if (p.startsWith('/dispatch')) return '/login/dispatch';
-  if (p.startsWith('/agency')) return '/signup/agency/login';
-  if (p.startsWith('/hotel')) return '/login/hotel';
-  if (p.startsWith('/handyman')) return '/login/handyman';
-  if (p.startsWith('/nanny')) return '/login/nanny';
-  if (p.startsWith('/creators')) return '/creators/login';
-  return '/login';
+  const segments = p.split('/').filter(Boolean);
+  const role = segments[0];
+  
+  const VALID_ROLES = [
+    'admin', 'vendor', 'driver', 'agent', 'creator', 
+    'handyman', 'dispatch', 'ledger', 'user', 'nanny', 
+    'cleaner', 'hotel', 'agency', 'station'
+  ];
+
+  if (role && VALID_ROLES.includes(role)) {
+    return `/${role}/login`;
+  }
+  
+  return '/user/login';
 }
+
 
 /**
  * Main logout function — the only call-site needed across the app.

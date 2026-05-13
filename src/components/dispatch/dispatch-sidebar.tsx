@@ -17,9 +17,9 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/firebase';
-import { signOut } from 'firebase/auth';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser } from '@/firebase';
+import { performLogout } from '@/lib/logout';
+
 
 export default function DispatchSidebar() {
     const pathname = usePathname();
@@ -29,8 +29,7 @@ export default function DispatchSidebar() {
 
     const handleLogout = async () => {
         if (auth) {
-            await signOut(auth);
-            router.push('/admin/dispatch/login');
+            await performLogout(auth, '/dispatch/login');
         }
     };
 
@@ -43,22 +42,23 @@ export default function DispatchSidebar() {
         { href: '/dispatch/settings', label: 'Profile Config', icon: Settings },
     ];
 
+
     return (
-        <aside className="hidden lg:flex w-72 flex-col bg-[#1c2434] text-white sticky top-0 h-screen shrink-0 overflow-hidden border-r border-white/5">
-            <div className="p-8 border-b border-white/5">
+        <aside className="hidden lg:flex w-72 flex-col bg-sidebar text-sidebar-foreground sticky top-0 h-screen shrink-0 overflow-hidden border-r border-border/50">
+            <div className="p-8 border-b border-border/50">
                 <Link href="/dispatch/dashboard" className="flex items-center gap-4 group">
                     <div className="size-12 bg-primary rounded-2xl flex items-center justify-center shadow-2xl shadow-primary/30 group-hover:rotate-6 transition-all duration-500">
                         <Zap className="text-white size-7" />
                     </div>
                     <div className="flex flex-col min-w-0">
-                        <span className="text-xl font-black tracking-tighter text-white uppercase leading-none">Dispatch</span>
+                        <span className="text-xl font-black tracking-tighter text-sidebar-foreground uppercase leading-none">Dispatch</span>
                         <span className="text-[8px] font-black text-primary tracking-[0.4em] uppercase mt-1.5 opacity-60">Horizon Pro</span>
                     </div>
                 </Link>
             </div>
 
             <nav className="flex-1 p-6 space-y-2 overflow-y-auto no-scrollbar">
-                <p className="text-[9px] font-black text-white/30 uppercase tracking-[0.3em] px-4 mb-4">Operations manifest</p>
+                <p className="text-[9px] font-black text-sidebar-foreground/30 uppercase tracking-[0.3em] px-4 mb-4">Operations manifest</p>
                 {navItems.map((item) => {
                     const isActive = pathname === item.href;
                     return (
@@ -67,7 +67,7 @@ export default function DispatchSidebar() {
                             href={item.href} 
                             className={cn(
                                 "w-full flex items-center justify-between px-4 h-14 rounded-2xl font-bold uppercase tracking-widest text-[10px] transition-all group",
-                                isActive ? "bg-primary text-white shadow-xl shadow-primary/20" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                                isActive ? "bg-primary text-white shadow-xl shadow-primary/20" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
                             )}
                         >
                             <div className="flex items-center gap-4">
@@ -80,7 +80,7 @@ export default function DispatchSidebar() {
                 })}
             </nav>
 
-            <div className="p-6 bg-black/20 mt-auto border-t border-white/5 space-y-6">
+            <div className="p-6 bg-sidebar-accent/20 mt-auto border-t border-border/50 space-y-6">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <Avatar className="size-10 border-2 border-primary/20 p-0.5 rounded-xl">
@@ -88,8 +88,8 @@ export default function DispatchSidebar() {
                             <AvatarFallback className="font-black bg-secondary text-primary uppercase text-xs">{(user?.displayName || 'D')[0]}</AvatarFallback>
                         </Avatar>
                         <div className="flex flex-col min-w-0">
-                            <span className="text-xs font-black truncate max-w-[100px] uppercase tracking-tighter">{user?.displayName?.split(' ')[0] || 'Admin'}</span>
-                            <span className="text-[8px] font-bold text-[#8a99af] uppercase">Dispatcher</span>
+                            <span className="text-xs font-black truncate max-w-[100px] uppercase tracking-tighter text-sidebar-foreground">{user?.displayName?.split(' ')[0] || 'Admin'}</span>
+                            <span className="text-[8px] font-bold text-sidebar-foreground/40 uppercase">Dispatcher</span>
                         </div>
                     </div>
                     <button onClick={handleLogout} className="size-10 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center hover:bg-destructive hover:text-white transition-all active:scale-90 shadow-sm">
@@ -100,3 +100,4 @@ export default function DispatchSidebar() {
         </aside>
     );
 }
+

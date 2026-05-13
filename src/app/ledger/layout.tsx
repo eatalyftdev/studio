@@ -25,29 +25,30 @@ export default function LedgerLayout({ children }: { children: ReactNode }) {
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
-    const isAuthPage = pathname === '/ledger/account/login';
+    const isAuthPage = pathname === '/ledger/login';
 
     useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {
-            if (!isAuthPage) router.replace('/ledger/account/login');
+            if (!isAuthPage) router.replace('/ledger/login');
             setIsCheckingRole(false);
             return;
         }
 
         const checkRole = async () => {
-            if (!firestore) {
-                // Firestore not ready yet — effect will re-run when it initialises
-                return;
-            }
+            if (!firestore) return;
             try {
                 const userSnap = await getDoc(doc(firestore, 'users', user.uid));
                 if (userSnap.exists()) {
                     const role = userSnap.data().role;
                     if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
                         setIsAuthorized(true);
+                    } else {
+                        if (!isAuthPage) router.replace('/unauthorized');
                     }
+                } else {
+                    if (!isAuthPage) router.replace('/unauthorized');
                 }
             } catch (e) {
                 console.error("[Accounting Guard] Audit failure:", e);
@@ -61,21 +62,21 @@ export default function LedgerLayout({ children }: { children: ReactNode }) {
     }, [user, isUserLoading, firestore, router, isAuthPage]);
 
     if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
-    if (!isAuthPage && !isAuthorized) return notFound();
-
+    
     if (isAuthPage) return <main className="min-h-screen bg-background">{children}</main>;
+
+    if (!isAuthorized) return null;
 
     return (
         <SidebarProvider>
-            <div className="flex min-h-screen w-full bg-background font-display transition-colors duration-700">
-                {!isMobile && <LedgerSidebar />}
-                <SidebarInset className="flex flex-col flex-1 min-w-0 overflow-hidden">
-                    <main className="flex-1 flex flex-col overflow-y-auto no-scrollbar">
-                        {children}
-                    </main>
-                    {isMobile && <LedgerNav />}
-                </SidebarInset>
-            </div>
+            {!isMobile && <LedgerSidebar />}
+            <SidebarInset className="bg-background">
+                <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8">
+                    {children}
+                </div>
+                {isMobile && <LedgerNav />}
+            </SidebarInset>
         </SidebarProvider>
     );
 }
+

@@ -20,7 +20,7 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     const [isVendor, setIsVendor] = useState(false);
     const isMobile = useIsMobile();
 
-    const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/signup';
+    const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/register';
 
     useEffect(() => {
         const theme = localStorage.getItem('theme') || 'dark';
@@ -75,13 +75,15 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     }
     
     if (isAuthPage) {
-        return <main>{children}</main>;
+        return <main className="bg-background min-h-dvh">{children}</main>;
     }
     
     if (isMobile) {
         return (
-            <main className="flex flex-col min-h-dvh">
-                {children}
+            <main className="flex flex-col min-h-dvh bg-background">
+                <div className="flex-1 overflow-y-auto">
+                  {children}
+                </div>
                 <VendorNav />
             </main>
         )
@@ -90,9 +92,12 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     return (
         <SidebarProvider>
             <VendorSidebar />
-            <SidebarInset>
-                {children}
+            <SidebarInset className="bg-background">
+                <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8">
+                  {children}
+                </div>
             </SidebarInset>
         </SidebarProvider>
     );
 }
+

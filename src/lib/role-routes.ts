@@ -12,50 +12,50 @@
 
 /** Every recognized role → its post-login dashboard URL. */
 export const ROLE_DASHBOARD_MAP: Record<string, string> = {
-  user:            '/',
+  user:            '/user/dashboard',
   driver:          '/driver/dashboard',
   agent:           '/agent/dashboard',
-  admin:           '/admin',
-  superAdmin:      '/admin',
-  super_admin:     '/admin',
-  vendor:          '/vendor',
-  creator:         '/creators/dashboard',
-  influencer:      '/creators/dashboard',
-  accountant:      '/ledger',
-  dispatch:        '/dispatch',
-  dispatcher:      '/dispatch',
-  agency:          '/agency',
-  agency_manager:  '/agency',
-  sub_agent:       '/agency',
+  admin:           '/admin/dashboard',
+  superAdmin:      '/admin/dashboard',
+  super_admin:     '/admin/dashboard',
+  vendor:          '/vendor/dashboard',
+  creator:         '/creator/dashboard',
+  influencer:      '/creator/dashboard',
+  accountant:      '/ledger/dashboard',
+  dispatch:        '/dispatch/dashboard',
+  dispatcher:      '/dispatch/dashboard',
+  agency:          '/agency/dashboard',
+  agency_manager:  '/agency/dashboard',
+  sub_agent:       '/station/dashboard',
   hotel:           '/hotel/dashboard',
   handyman:        '/handyman/dashboard',
   nanny:           '/nanny/dashboard',
   station:         '/station/dashboard',
-  support:         '/admin',
+  support:         '/admin/dashboard',
 };
 
 /** Every recognized role → its login page URL. */
 export const ROLE_LOGIN_MAP: Record<string, string> = {
-  user:            '/login',
+  user:            '/user/login',
   driver:          '/driver/login',
   agent:           '/agent/login',
   admin:           '/admin/login',
   superAdmin:      '/admin/login',
   super_admin:     '/admin/login',
   vendor:          '/vendor/login',
-  creator:         '/creators/login',
-  influencer:      '/creators/login',
-  accountant:      '/login',
-  dispatch:        '/login/dispatch',
-  dispatcher:      '/login/dispatch',
-  agency:          '/signup/agency/login',
-  agency_manager:  '/signup/agency/login',
-  sub_agent:       '/signup/agency/login',
-  hotel:           '/login/hotel',
-  handyman:        '/login/handyman',
-  nanny:           '/login/nanny',
-  station:         '/login',
-  support:         '/login',
+  creator:         '/creator/login',
+  influencer:      '/creator/login',
+  accountant:      '/ledger/login',
+  dispatch:        '/dispatch/login',
+  dispatcher:      '/dispatch/login',
+  agency:          '/agency/login',
+  agency_manager:  '/agency/login',
+  sub_agent:       '/station/login',
+  hotel:           '/hotel/login',
+  handyman:        '/handyman/login',
+  nanny:           '/nanny/login',
+  station:         '/station/login',
+  support:         '/admin/login',
 };
 
 /**
@@ -67,22 +67,24 @@ export function getLoginPathForRoute(pathname: string): string {
   if (pathname.startsWith('/driver'))     return '/driver/login';
   if (pathname.startsWith('/agent'))      return '/agent/login';
   if (pathname.startsWith('/vendor'))     return '/vendor/login';
-  if (pathname.startsWith('/dispatch'))   return '/login/dispatch';
-  if (pathname.startsWith('/agency'))     return '/signup/agency/login';
-  if (pathname.startsWith('/hotel'))      return '/login/hotel';
-  if (pathname.startsWith('/handyman'))   return '/login/handyman';
-  if (pathname.startsWith('/nanny'))      return '/login/nanny';
-  if (pathname.startsWith('/station'))    return '/login';
-  if (pathname.startsWith('/ledger'))     return '/login';
-  if (pathname.startsWith('/creators')) return '/creators/login';
-  return '/login';
+  if (pathname.startsWith('/dispatch'))   return '/dispatch/login';
+  if (pathname.startsWith('/agency'))     return '/agency/login';
+  if (pathname.startsWith('/hotel'))      return '/hotel/login';
+  if (pathname.startsWith('/handyman'))   return '/handyman/login';
+  if (pathname.startsWith('/nanny'))      return '/nanny/login';
+  if (pathname.startsWith('/station'))    return '/station/login';
+  if (pathname.startsWith('/ledger'))     return '/ledger/login';
+  if (pathname.startsWith('/creator'))    return '/creator/login';
+  if (pathname.startsWith('/user'))       return '/user/login';
+  return '/user/login';
 }
+
 
 /**
  * Get the dashboard URL for a role, with a safe fallback.
  * Unknown roles land on '/' (customer home).
  */
 export function getDashboardForRole(role: string | null | undefined): string {
-  if (!role) return '/login';
-  return ROLE_DASHBOARD_MAP[role] ?? '/';
+  if (!role) return '/user/login';
+  return ROLE_DASHBOARD_MAP[role] ?? '/user/dashboard';
 }

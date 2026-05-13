@@ -210,6 +210,7 @@ export default function AgentProfilePage() {
     
     const handleLogout = () => { if (auth) performLogout(auth, '/agent/login'); };
 
+
     if (isUserLoading || isAgentLoading || areFoodOrdersLoading || areParcelOrdersLoading || areReviewsLoading) {
         return <LoadingSpinner />;
     }
@@ -221,14 +222,9 @@ export default function AgentProfilePage() {
     const isUrlValid = (url?: string) => !!url && url.startsWith('http') && !url.includes('https://.s3');
 
     return (
-        <div className={cn(
-            "relative flex min-h-screen w-full flex-col font-display antialiased selection:bg-[#f20d0d] selection:text-white transition-colors duration-700",
-            isDark ? "bg-[#070707] text-white" : "bg-[#f2f2f2] text-slate-900"
-        )}>
-            <header className={cn(
-                "sticky top-0 z-50 backdrop-blur-xl px-6 py-4 flex items-center justify-between border-b",
-                isDark ? "bg-[#070707]/80 border-white/[0.07]" : "bg-[#f2f2f2]/80 border-slate-200"
-            )}>
+        <div className="relative flex min-h-screen w-full flex-col font-display antialiased selection:bg-[#f20d0d] selection:text-white transition-colors duration-700 bg-background text-foreground">
+            <header className="sticky top-0 z-50 backdrop-blur-xl px-6 py-4 flex items-center justify-between border-b bg-background/80 border-border">
+
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
@@ -257,7 +253,8 @@ export default function AgentProfilePage() {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                     
                     <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
-                        <Card className={cn("border-none shadow-2xl overflow-hidden rounded-[3rem] relative group", isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200")}>
+                        <Card className="border-none shadow-2xl overflow-hidden rounded-[3rem] relative group bg-card border border-border">
+
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                             <CardContent className="p-10 flex flex-col items-center text-center">
                                 <div className="relative group/avatar cursor-pointer">
@@ -332,18 +329,18 @@ export default function AgentProfilePage() {
                                 <ActivityIcon size={14} className="text-primary animate-pulse" />
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                                <div className={cn("p-6 rounded-[2rem] flex flex-col gap-2 group hover:border-[#f20d0d]/30 transition-all", isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200")}>
+                                <div className="p-6 rounded-[2rem] flex flex-col gap-2 group hover:border-[#f20d0d]/30 transition-all bg-card border border-border">
                                     <div className="flex items-center justify-between">
                                         <Wallet className="size-4 text-[#f20d0d]" />
                                         <Badge className="bg-green-500/10 text-green-500 border-none text-[8px] font-black">+12%</Badge>
                                     </div>
                                     <p className="text-2xl font-black tracking-tighter">₣{totalEarnings.toLocaleString()}</p>
-                                    <p className={cn("text-[9px] font-bold uppercase tracking-widest opacity-60", isDark ? "text-white/40" : "text-slate-400")}>Total Yield</p>
+                                    <p className="text-[9px] font-bold uppercase tracking-widest opacity-60 text-muted-foreground">Total Yield</p>
                                 </div>
-                                <div className={cn("p-6 rounded-[2rem] flex flex-col gap-2 group hover:border-[#f20d0d]/30 transition-all", isDark ? "bg-[#0f0f0f] border border-white/[0.07]" : "bg-white border border-slate-200")}>
+                                <div className="p-6 rounded-[2rem] flex flex-col gap-2 group hover:border-[#f20d0d]/30 transition-all bg-card border border-border">
                                     <div className="size-4 text-[#f20d0d]"><Package2 size={16} /></div>
                                     <p className="text-2xl font-black tracking-tighter">{totalTrips}</p>
-                                    <p className={cn("text-[9px] font-bold uppercase tracking-widest opacity-60", isDark ? "text-white/40" : "text-slate-400")}>Mission Log</p>
+                                    <p className="text-[9px] font-bold uppercase tracking-widest opacity-60 text-muted-foreground">Mission Log</p>
                                 </div>
                                 <div className="p-6 rounded-[2rem] bg-primary text-white shadow-xl shadow-primary/20 flex flex-col gap-2 group relative overflow-hidden">
                                     <div className="flex items-center justify-between relative z-10">

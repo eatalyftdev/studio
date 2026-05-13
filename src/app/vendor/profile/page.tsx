@@ -172,7 +172,7 @@ export default function VendorProfilePage() {
 
     if (isUserLoading || isProfileLoading) return <LoadingSpinner />;
     if (!vendorProfile) return (
-        <div className={cn("flex min-h-screen items-center justify-center font-display", isDark ? "bg-[#070707] text-white" : "bg-[#f2f2f2] text-slate-900")}>
+        <div className="flex min-h-screen items-center justify-center font-display bg-background text-foreground">
             <p className="text-[10px] font-black uppercase tracking-[0.4em] opacity-20">Vendor Node Offline</p>
         </div>
     );
@@ -181,10 +181,8 @@ export default function VendorProfilePage() {
     const photoUrl = (isUrlValid(vendorProfile.photoUrl) ? vendorProfile.photoUrl : undefined) || 'https://picsum.photos/seed/restaurant/400/400';
 
     return (
-        <div className={cn(
-            "min-h-screen font-display selection:bg-[#f20d0d] selection:text-white transition-colors duration-700",
-            isDark ? "bg-[#070707] text-white" : "bg-[#f2f2f2] text-slate-900"
-        )}>
+        <div className="min-h-screen font-display selection:bg-[#f20d0d] selection:text-white transition-colors duration-700 bg-background text-foreground">
+
             {/* Sticky Header */}
             <header className={cn(
                 "sticky top-0 z-50 px-6 py-4 flex items-center justify-between border-b backdrop-blur-xl",

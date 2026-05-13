@@ -176,7 +176,34 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         logo_icon: "🏨",
         permissions: ["ROOMS_MANAGE", "BOOKINGS_VIEW", "BOOKINGS_MANAGE", "GUESTS_VIEW", "ANALYTICS_VIEW", "WALLET_VIEW"]
     },
+    "agency": {
+        key: "agency",
+        label: "Travel / Agency",
+        subdomain: null,
+        login_path: "/agency/login",
+        dashboard_path: "/agency/dashboard",
+        signup_enabled: true,
+        invite_only: false,
+        theme_color: "#0D0A1F",
+        theme_accent: "#7C4DFF",
+        logo_icon: "🏢",
+        permissions: ["STAFF_MANAGE", "TRIPS_MANAGE", "FLEET_MANAGE", "WALLET_VIEW", "REPORTS_VIEW"]
+    },
+    "sub_agent": {
+        key: "sub_agent",
+        label: "Station / Sub-Agent",
+        subdomain: null,
+        login_path: "/station/login",
+        dashboard_path: "/station/dashboard",
+        signup_enabled: false,
+        invite_only: true,
+        theme_color: "#0D0A1F",
+        theme_accent: "#7C4DFF",
+        logo_icon: "🚉",
+        permissions: ["BOOKINGS_VIEW", "BOOKINGS_CREATE", "TRIPS_VIEW", "WALLET_VIEW"]
+    },
 };
+
 
 
 export function getRoleBySubdomain(subdomain: string | null): RoleConfig | null {

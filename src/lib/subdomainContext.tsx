@@ -18,6 +18,10 @@ export function detectCurrentRole(): RoleTheme {
     return ROLE_REGISTRY[urlRole];
   }
   
+  if (urlRole === 'station') {
+    return ROLE_REGISTRY['sub_agent'];
+  }
+  
   return DEFAULT_ROLE;
 }
 

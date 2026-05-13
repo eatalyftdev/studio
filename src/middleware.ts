@@ -16,12 +16,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE, verifySession, isSessionConfigured } from '@/lib/session-jwt';
 import {
-  getSubdomain,
-  getDevSubdomain,
-  rewriteForSubdomain,
-  isRewritablePath,
   isProtectedPath,
-  SUBDOMAIN_MAP,
 } from '@/lib/subdomains';
 import { getLoginPathForRoute } from '@/lib/role-routes';
 
@@ -34,8 +29,6 @@ import { getLoginPathForRoute } from '@/lib/role-routes';
 const PASSTHROUGH_EXACT = new Set([
   '/',
   '/app-entry',
-  '/login',
-  '/signup',
   '/unauthorized',
   '/session-expired',
   '/forgot-password',
@@ -46,7 +39,6 @@ const PASSTHROUGH_EXACT = new Set([
   '/contact',
   '/faq',
   '/cookie-policy',
-  '/creators',  // public landing (not /creators/dashboard etc.)
 ]);
 
 /** Prefixes that bypass auth enforcement (login forms, public pages, infra). */
@@ -58,16 +50,31 @@ const PASSTHROUGH_PREFIXES = [
   '/icons/',
   '/fonts/',
   '/images/',
-  // Role-specific login pages
-  '/login/',          // /login/dispatch, /login/hotel, /login/handyman, /login/nanny
+  // Role-specific login & register pages
+  '/user/login',
+  '/user/register',
   '/driver/login',
+  '/driver/register',
   '/agent/login',
+  '/agent/register',
   '/admin/login',
   '/vendor/login',
-  '/vendor/signup',
-  '/signup/',
-  '/creators/login',
-  '/signup/agency',   // /signup/agency/login
+  '/vendor/register',
+  '/agency/login',
+  '/agency/register',
+  '/creator/login',
+  '/creator/register',
+  '/dispatch/login',
+  '/dispatch/register',
+  '/hotel/login',
+  '/hotel/register',
+  '/handyman/login',
+  '/handyman/register',
+  '/nanny/login',
+  '/nanny/register',
+  '/station/login',
+  '/station/register',
+  '/ledger/login',
   '/forgot-password',
   '/verify',
 ];
@@ -85,34 +92,19 @@ function isPassthrough(pathname: string): boolean {
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
-  const host = request.headers.get('host');
+
 
   /* 1. Always pass through non-rewritable infra paths early */
   if (isPassthrough(pathname)) {
     return NextResponse.next();
   }
 
-  /* 2. Subdomain rewriting (production: admin.eatalyft.cm → /admin/...) */
-  const simParam = request.nextUrl.searchParams.get('_subdomain');
-  const subdomain = getSubdomain(host) ?? getDevSubdomain(host, simParam);
-
-  if (subdomain && isRewritablePath(pathname)) {
-    const rewritePath = rewriteForSubdomain(subdomain, pathname);
-    if (rewritePath) {
-      const url = request.nextUrl.clone();
-      url.pathname = rewritePath;
-      const res = NextResponse.rewrite(url);
-      addNoCacheHeaders(res);
-      return res;
-    }
-  }
-
-  /* 3. If session system is not configured, let the app handle auth itself */
+  /* 2. If session system is not configured, let the app handle auth itself */
   if (!isSessionConfigured()) {
     return NextResponse.next();
   }
 
-  /* 4. Protected path enforcement */
+  /* 3. Protected path enforcement */
   if (!isProtectedPath(pathname)) {
     return NextResponse.next();
   }
@@ -121,18 +113,11 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const session = await verifySession(cookieValue);
 
   if (session) {
-    /* Valid session — check subdomain role access (production only) */
-    if (subdomain) {
-      const cfg = SUBDOMAIN_MAP[subdomain];
-      if (cfg && !cfg.roles.includes(session.role)) {
-        return NextResponse.redirect(new URL('/unauthorized', request.url));
-      }
-    }
-
     const res = NextResponse.next();
     addNoCacheHeaders(res);
     return res;
   }
+
 
   /* 5. No valid session on a protected path */
   const cookieExists = !!cookieValue;

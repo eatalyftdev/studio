@@ -260,7 +260,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         }
     };
 
-    const handleLogout = () => { if (auth) performLogout(auth, '/signup/agency/login'); };
+    const handleLogout = () => { if (auth) performLogout(auth, '/agency/login'); };
+
 
     if (isUserLoading || isAgencyLoading || isFleetLoading) return <LoadingSpinner />;
     if (!agency) return null;

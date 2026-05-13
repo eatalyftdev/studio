@@ -54,7 +54,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         setIsDark(theme === 'dark');
     }, []);
 
-    const isAuthPage = pathname === '/driver/login' || pathname === '/signup/driver';
+    const isAuthPage = pathname === '/driver/login' || pathname === '/driver/register';
     const isPendingPage = pathname === '/driver/pending';
     const isMissionPage = pathname.includes('/driver/ride/');
 

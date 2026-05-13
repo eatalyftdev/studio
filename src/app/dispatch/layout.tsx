@@ -8,48 +8,34 @@ import { useRouter, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import DispatchSidebar from '@/components/dispatch/dispatch-sidebar';
 import DispatchNav from '@/components/dispatch/dispatch-nav';
-import { SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { usePathname } from 'next/navigation';
 
-/**
- * @fileOverview Dispatch Authorization Guard & Layout.
- * Synchronizes session data with role-based access nodes for Dispatch personnel.
- * Adapts between Sidebar (Desktop) and Floating Nav (Mobile).
- */
 export default function DispatchLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
+    const pathname = usePathname();
     const firestore = useFirestore();
     const isMobile = useIsMobile();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
-    const [isDark, setIsDark] = useState(true);
 
-    useEffect(() => {
-        const theme = localStorage.getItem('theme') || 'dark';
-        setIsDark(theme === 'dark');
-    }, []);
-
-    useEffect(() => {
-        const theme = localStorage.getItem('theme') || 'dark';
-        if (theme === 'dark') document.documentElement.classList.add('dark');
-        else document.documentElement.classList.remove('dark');
-    }, []);
+    const isAuthPage = pathname === '/dispatch/login';
 
     useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {
-            router.replace('/login/dispatch');
+            if (!isAuthPage) {
+                router.replace('/dispatch/login');
+            }
             setIsCheckingRole(false);
             return;
         }
 
         const checkDispatchRole = async () => {
-            if (!firestore) {
-                // Firestore not ready yet — effect will re-run when it initialises
-                return;
-            }
+            if (!firestore) return;
             
             try {
                 const userDocRef = doc(firestore, 'users', user.uid);
@@ -57,9 +43,13 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
                 
                 if (userSnap.exists()) {
                     const role = userSnap.data().role;
-                    if (role === 'dispatch' || role === 'admin' || role === 'super_admin') {
+                    if (role === 'dispatch' || role === 'admin' || role === 'super_admin' || role === 'dispatcher') {
                         setIsAuthorized(true);
+                    } else {
+                        if (!isAuthPage) router.replace('/unauthorized');
                     }
+                } else {
+                    if (!isAuthPage) router.replace('/unauthorized');
                 }
             } catch (error) {
                 console.error("[Authorization Hub] Audit failure:", error);
@@ -71,28 +61,33 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
 
         checkDispatchRole();
 
-    }, [user, isUserLoading, firestore, router]);
+    }, [user, isUserLoading, firestore, router, isAuthPage]);
 
 
     if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;
     }
 
+    if (isAuthPage) {
+        return <main className="bg-background min-h-dvh">{children}</main>;
+    }
+
     if (!isAuthorized) {
-        return notFound();
+        return null;
     }
 
     return (
         <SidebarProvider>
-            <div className={cn("flex h-screen w-full text-foreground font-display transition-colors duration-700 overflow-hidden", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
-                {!isMobile && <DispatchSidebar />}
-                <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-                    <main className="flex-1 overflow-hidden relative">
+            {!isMobile && <DispatchSidebar />}
+            <SidebarInset className="bg-background">
+                <div className="w-full flex-1 flex flex-col relative overflow-hidden">
+                    <main className="flex-1 overflow-hidden relative p-4 md:p-6 lg:p-8">
                         {children}
                     </main>
                     {isMobile && <DispatchNav />}
                 </div>
-            </div>
+            </SidebarInset>
         </SidebarProvider>
     );
 }
+
