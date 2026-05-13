@@ -8,13 +8,16 @@ export function ModalRenderer() {
   // Re-renders only when the queue changes
   const current = useSyncExternalStore(
     (callback) => modalQueue.subscribe(callback),
-    () => modalQueue.current
+    () => modalQueue.current,
+    () => null // Server-side snapshot
   );
 
   const count = useSyncExternalStore(
     (callback) => modalQueue.subscribe(callback),
-    () => modalQueue.count
+    () => modalQueue.count,
+    () => 0 // Server-side snapshot
   );
+
 
   return (
     <AnimatePresence mode="wait">

@@ -28,7 +28,12 @@ export const SubdomainContext = createContext<RoleTheme>(DEFAULT_ROLE);
 export const useRole = () => useContext(SubdomainContext);
 
 export function SubdomainProvider({ children }: { children: React.ReactNode }) {
-  const role = useMemo(() => detectCurrentRole(), []);
+  const [role, setRole] = React.useState<RoleTheme>(DEFAULT_ROLE);
+
+  useEffect(() => {
+    const current = detectCurrentRole();
+    setRole(current);
+  }, []);
 
   useEffect(() => {
     // Apply theme CSS variables globally
@@ -44,6 +49,7 @@ export function SubdomainProvider({ children }: { children: React.ReactNode }) {
       // link.href = `/favicons/${role.key}.ico`;
     }
   }, [role]);
+
 
   return (
     <SubdomainContext.Provider value={role}>
