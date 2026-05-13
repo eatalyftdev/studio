@@ -20,8 +20,7 @@ import {
     Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/firebase';
-import { useUser } from '@/firebase';
+import { useAuth, useUser } from '@/firebase';
 import { performLogout } from '@/lib/logout';
 
 

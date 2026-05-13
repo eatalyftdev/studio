@@ -16,20 +16,19 @@ import {
     BarChart3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/firebase';
-import { useUser } from '@/firebase';
+import { useAuth, useUser } from '@/firebase';
 import { performLogout } from '@/lib/logout';
 
 
 const navItems = [
-    { href: '/creators/dashboard', label: 'Studio Home',    icon: LayoutDashboard },
-    { href: '/creators/analytics', label: 'Analytics',      icon: BarChart3 },
-    { href: '/creators/content',   label: 'My Content',     icon: FileText },
-    { href: '/creators/collabs',   label: 'Brand Deals',    icon: Megaphone },
-    { href: '/creators/earnings',  label: 'Earnings',       icon: DollarSign },
-    { href: '/creators/rewards',   label: 'Rewards',        icon: Star },
-    { href: '/creators/growth',    label: 'Growth Tracker', icon: TrendingUp },
-    { href: '/creators/profile',   label: 'Creator Profile', icon: User },
+    { href: '/creator/dashboard', label: 'Studio Home',    icon: LayoutDashboard },
+    { href: '/creator/analytics', label: 'Analytics',      icon: BarChart3 },
+    { href: '/creator/content',   label: 'My Content',     icon: FileText },
+    { href: '/creator/collabs',   label: 'Brand Deals',    icon: Megaphone },
+    { href: '/creator/earnings',  label: 'Earnings',       icon: DollarSign },
+    { href: '/creator/rewards',   label: 'Rewards',        icon: Star },
+    { href: '/creator/growth',    label: 'Growth Tracker', icon: TrendingUp },
+    { href: '/creator/profile',   label: 'Creator Profile', icon: User },
 ];
 
 export default function CreatorsSidebar() {

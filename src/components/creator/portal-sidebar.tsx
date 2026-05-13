@@ -9,10 +9,9 @@ import {
     ChevronLeft, ChevronRight, Gift, Sun, Moon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/firebase';
+import { useUser, useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useUser, useAuth } from '@/firebase';
 import { performLogout } from '@/lib/logout';
 import { useCreatorTheme } from './theme-context';
 

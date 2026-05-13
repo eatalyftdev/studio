@@ -7,11 +7,11 @@ import { LayoutDashboard, Users, DollarSign, User, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const MOBILE_NAV = [
-    { href: '/creators/dashboard',  label: 'Dashboard',  icon: LayoutDashboard },
-    { href: '/creators/referrals',  label: 'Referrals',  icon: Users },
-    { href: '/creators/campaigns',  label: 'New',        icon: Plus, isCentral: true },
-    { href: '/creators/earnings',   label: 'Earnings',   icon: DollarSign },
-    { href: '/creators/profile',    label: 'Profile',    icon: User },
+    { href: '/creator/dashboard',  label: 'Dashboard',  icon: LayoutDashboard },
+    { href: '/creator/referrals',  label: 'Referrals',  icon: Users },
+    { href: '/creator/campaigns',  label: 'New',        icon: Plus, isCentral: true },
+    { href: '/creator/earnings',   label: 'Earnings',   icon: DollarSign },
+    { href: '/creator/profile',    label: 'Profile',    icon: User },
 ];
 
 export default function PortalMobileNav() {

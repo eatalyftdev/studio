@@ -3,8 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { useAuth } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { getDashboardForRole, getLoginPathForRoute } from '@/lib/role-routes';
 import MaintenancePage from '@/app/maintenance/page';
