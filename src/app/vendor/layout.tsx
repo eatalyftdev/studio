@@ -20,7 +20,7 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     const [isVendor, setIsVendor] = useState(false);
     const isMobile = useIsMobile();
 
-    const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/register';
+    const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/signup';
 
     useEffect(() => {
         const theme = localStorage.getItem('theme') || 'dark';

@@ -17,7 +17,7 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
-    const isAuthPage = pathname === '/agency/login' || pathname === '/agency/register';
+    const isAuthPage = pathname === '/agency/login' || pathname === '/agency/signup';
 
     useEffect(() => {
         if (isUserLoading) return;

@@ -99,7 +99,7 @@ export default function DashboardPage() {
           }
         } else {
           toast({ variant: 'destructive', title: 'Profile setup required', description: 'Please complete your profile registration.' });
-          router.replace('/user/register');
+          router.replace('/user/signup');
         }
       } catch (err) {
         console.error('Dashboard role check failed:', err);

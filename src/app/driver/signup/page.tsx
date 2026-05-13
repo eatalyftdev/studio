@@ -350,7 +350,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       heroTitle="LYFT PILOT"
       heroSubtitle="Integrated Fleet Cluster"
       loginUrl="/driver/login"
-      signupUrl="/driver/register"
+      signupUrl="/driver/signup"
     />
   );
 }

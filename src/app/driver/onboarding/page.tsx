@@ -28,7 +28,7 @@ export default function DriverOnboardingPage() {
     }, []);
 
     const handleNext = () => {
-        router.push(`/driver/register`);
+        router.push(`/driver/signup`);
     }
 
     return (

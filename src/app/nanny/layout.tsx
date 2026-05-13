@@ -19,7 +19,7 @@ export default function NannyLayout({ children }: { children: ReactNode }) {
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
-    const isAuthPage = pathname === '/nanny/login' || pathname === '/nanny/register';
+    const isAuthPage = pathname === '/nanny/login' || pathname === '/nanny/signup';
 
     useEffect(() => {
         if (isUserLoading) return;

@@ -19,7 +19,7 @@ export default function HandymanLayout({ children }: { children: ReactNode }) {
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
-    const isAuthPage = pathname === '/handyman/login' || pathname === '/handyman/register';
+    const isAuthPage = pathname === '/handyman/login' || pathname === '/handyman/signup';
 
     useEffect(() => {
         if (isUserLoading) return;

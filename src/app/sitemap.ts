@@ -76,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     e('/driver/login',               0.85, 'monthly'),
     e('/driver/signup',              0.9,  'monthly'),
     e('/signup/driver',              0.85, 'monthly'),
-    e('/signup/driver/register',     0.8,  'monthly'),
+    e('/signup/driver/signup',     0.8,  'monthly'),
 
     // ── Vendor / Restaurant pages (public) ───────────────────────────────
     e('/vendor/login',               0.85, 'monthly'),

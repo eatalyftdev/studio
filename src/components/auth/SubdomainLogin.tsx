@@ -123,7 +123,7 @@ export function SubdomainLogin() {
           {role.signup_enabled && (
             <p className="auth-switch">
               Don't have an account?{' '}
-              <a href={`/${role.key}/register`}>
+              <a href={`/${role.key}/signup`}>
                 Create one →
               </a>
             </p>

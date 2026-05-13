@@ -10,7 +10,7 @@ import PortalMobileNav from '@/components/creator/portal-mobile-nav';
 import { CreatorThemeProvider } from '@/components/creator/theme-context';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 
-const AUTH_PAGES = ['/creator', '/creator/login', '/creator/register'];
+const AUTH_PAGES = ['/creator', '/creator/login', '/creator/signup'];
 
 export default function CreatorLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();

@@ -216,28 +216,28 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     pathname === '/session-expired' ||
     // Role-specific login & register pages
     pathname.startsWith('/user/login') ||
-    pathname.startsWith('/user/register') ||
+    pathname.startsWith('/user/signup') ||
     pathname.startsWith('/driver/login') ||
-    pathname.startsWith('/driver/register') ||
+    pathname.startsWith('/driver/signup') ||
     pathname.startsWith('/agent/login') ||
-    pathname.startsWith('/agent/register') ||
+    pathname.startsWith('/agent/signup') ||
     pathname.startsWith('/admin/login') ||
     pathname.startsWith('/vendor/login') ||
-    pathname.startsWith('/vendor/register') ||
+    pathname.startsWith('/vendor/signup') ||
     pathname.startsWith('/agency/login') ||
-    pathname.startsWith('/agency/register') ||
+    pathname.startsWith('/agency/signup') ||
     pathname.startsWith('/creator/login') ||
-    pathname.startsWith('/creator/register') ||
+    pathname.startsWith('/creator/signup') ||
     pathname.startsWith('/dispatch/login') ||
-    pathname.startsWith('/dispatch/register') ||
+    pathname.startsWith('/dispatch/signup') ||
     pathname.startsWith('/hotel/login') ||
-    pathname.startsWith('/hotel/register') ||
+    pathname.startsWith('/hotel/signup') ||
     pathname.startsWith('/handyman/login') ||
-    pathname.startsWith('/handyman/register') ||
+    pathname.startsWith('/handyman/signup') ||
     pathname.startsWith('/nanny/login') ||
-    pathname.startsWith('/nanny/register') ||
+    pathname.startsWith('/nanny/signup') ||
     pathname.startsWith('/station/login') ||
-    pathname.startsWith('/station/register') ||
+    pathname.startsWith('/station/signup') ||
     pathname.startsWith('/ledger/login');
 
   if ((isMainLoading || isLaunchLoading || !themeLoaded) && !isPublicUnblockedPath) {

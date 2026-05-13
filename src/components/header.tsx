@@ -269,7 +269,7 @@ export default function Header() {
                 <Link href="/user/login">{t('login')}</Link>
               </Button>
               <Button className="font-bold uppercase tracking-widest text-xs h-10 px-6 rounded-full shadow-lg shadow-primary/20" asChild>
-                <Link href="/user/register">{t('signup')}</Link>
+                <Link href="/user/signup">{t('signup')}</Link>
               </Button>
             </div>
           )}
@@ -347,7 +347,7 @@ export default function Header() {
                                 <Link href="/user/login">{t('login')}</Link>
                             </Button>
                             <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/user/register">{t('signup')}</Link>
+                                <Link href="/user/signup">{t('signup')}</Link>
                             </Button>
                         </>
                         )}

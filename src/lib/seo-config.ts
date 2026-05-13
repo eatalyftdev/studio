@@ -349,13 +349,13 @@ export const PAGE_SEO: Record<PageSeoKey, PageSeoConfig> = {
   },
 
   // ══════════════════════════════════════════════════════════
-  // CREATOR  (/creator/register)
+  // CREATOR  (/creator/signup)
   // ══════════════════════════════════════════════════════════
   creator_signup: {
     title: 'Join EataLyft as a Creator | Content Creator Program – Cameroon',
     description: 'Register as an EataLyft content creator. Share your passion, promote services, and earn commissions through the EataLyft Creator Program in Cameroon.',
     keywords: ['EataLyft creator', 'content creator program Cameroon', 'creator signup EataLyft', 'créateur contenu Cameroun', 'EataLyft creator program', 'earn as creator Cameroon', 'brand deals Cameroon', 'influencer creator EataLyft'],
-    canonical: `${BASE_URL}/creator/register`,
+    canonical: `${BASE_URL}/creator/signup`,
     noindex: true,
   },
 };

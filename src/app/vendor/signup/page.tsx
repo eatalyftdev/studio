@@ -401,7 +401,7 @@ export default function VendorSignupPage() {
       title="Partner Registration"
       subtitle="Connect your kitchen to the Eatz culinary network."
       heroTitle="EATZ PARTNER"
-      heroSubtitle="Culinary Growth Hub"
+      heroSubtitle="Culinary Growth Hub"`n      loginUrl="/vendor/login" signupUrl="/vendor/signup"
 
     />
   );

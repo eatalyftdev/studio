@@ -218,7 +218,7 @@ export default function CreatorSignupPage() {
       heroTitle="CREATOR STUDIO"
       heroSubtitle="Content Monetization Hub"
       loginUrl="/creator/login"
-      signupUrl="/creator/register"
+      signupUrl="/creator/signup"
     />
   );
 }

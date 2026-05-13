@@ -381,7 +381,7 @@ export default function HotelSignupPage() {
       loading={loading}
       title="Hotel Onboarding" subtitle="Register your property with the Eatalyft hospitality cluster."
       heroTitle="ELITE STAYS" heroSubtitle="High-Fidelity Hospitality"
-       
+      loginUrl="/hotel/login" signupUrl="/hotel/signup"
     />
   );
 }

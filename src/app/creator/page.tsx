@@ -36,7 +36,7 @@ export default function CreatorsLandingPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Link href="/creator/register"
+                    <Link href="/creator/signup"
                         className="hidden sm:flex items-center px-4 py-2 rounded-xl text-white/50 hover:text-white text-sm font-bold transition-colors">
                         Apply
                     </Link>
@@ -73,7 +73,7 @@ export default function CreatorsLandingPage() {
                             className="flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:opacity-90 text-white font-black text-base transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-500/30 active:scale-[0.98]">
                             Enter Studio <ArrowRight size={18} />
                         </Link>
-                        <Link href="/creator/register"
+                        <Link href="/creator/signup"
                             className="flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-white/[0.05] border border-white/10 hover:bg-white/10 text-white font-black text-base transition-all active:scale-[0.98]">
                             Apply as Creator
                         </Link>

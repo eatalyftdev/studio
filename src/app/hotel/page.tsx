@@ -38,7 +38,7 @@ export default function HotelLandingPage() {
                     <Link href="/hotel/login" className="px-6 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs font-black uppercase tracking-widest hover:bg-white/10 transition-all">
                         Sign In
                     </Link>
-                    <Link href="/hotel/register" className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black uppercase tracking-widest hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-500/20">
+                    <Link href="/hotel/signup" className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black uppercase tracking-widest hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-500/20">
                         Register Stay
                     </Link>
                 </div>
@@ -65,7 +65,7 @@ export default function HotelLandingPage() {
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                        <Link href="/hotel/register" className="flex items-center justify-center gap-3 px-12 py-6 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xl uppercase tracking-widest transition-all hover:shadow-2xl hover:shadow-indigo-500/40 active:scale-[0.98]">
+                        <Link href="/hotel/signup" className="flex items-center justify-center gap-3 px-12 py-6 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xl uppercase tracking-widest transition-all hover:shadow-2xl hover:shadow-indigo-500/40 active:scale-[0.98]">
                             Join Network <ArrowRight size={20} />
                         </Link>
                         <Link href="/hotel/login" className="flex items-center justify-center gap-3 px-12 py-6 rounded-2xl bg-white/[0.03] border border-white/10 hover:bg-white/5 text-white font-black text-xl uppercase tracking-widest transition-all active:scale-[0.98]">
