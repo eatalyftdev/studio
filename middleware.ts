@@ -1,5 +1,4 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/request';
+import { NextResponse, type NextRequest } from 'next/server';
 import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt';
 import { ROLE_REGISTRY } from '@/config/roles';
 
@@ -13,7 +12,7 @@ import { ROLE_REGISTRY } from '@/config/roles';
 const VALID_ROLES = Object.keys(ROLE_REGISTRY);
 const PUBLIC_PATHS = ['/login', '/register', '/forgot-password'];
 
-export async function middleware(req: any) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const segments = pathname.split('/').filter(Boolean);
   const urlRole = segments[0];
