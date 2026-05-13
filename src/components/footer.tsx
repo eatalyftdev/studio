@@ -51,8 +51,8 @@ export default function Footer() {
           <Link href="#services" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             {t('footer_services')}
           </Link>
-          <Link href="https://creators.eatalyft.cm" target="_blank" className="text-sm text-primary font-bold hover:underline flex items-center gap-2" prefetch={false}>
-            <Sparkles size={14} /> {t('footer_creators')}
+          <Link href="/creator" className="text-sm font-bold hover:underline flex items-center gap-2" prefetch={false}>
+            <Sparkles size={14} className="text-primary" /> {t('footer_creators')}
           </Link>
           <Link href="/faq" className="text-sm hover:text-primary flex items-center gap-1 transition-colors" prefetch={false}>
             FAQ Hub <ExternalLink size={12} />
@@ -63,8 +63,8 @@ export default function Footer() {
         </div>
         <div className="grid gap-2">
           <h3 className="text-lg font-bold font-headline uppercase tracking-tighter">{t('footer_legal')}</h3>
-          <Link href="/privacy" className="text-sm text-primary font-bold hover:underline flex items-center gap-2" prefetch={false}>
-            <ShieldCheck size={14} /> {t('footer_privacy')}
+          <Link href="/privacy" className="text-sm font-bold hover:underline flex items-center gap-2" prefetch={false}>
+            <ShieldCheck size={14} className="text-primary" /> {t('footer_privacy')}
           </Link>
           <Link href="/terms" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             {t('footer_terms')}

@@ -30,7 +30,7 @@ const features = [
         title: "Real-time Audit", 
         desc: "Track your network growth and earnings via the Creator Ledger.",
         icon: TrendingUp,
-        color: "text-blue-500"
+        color: "text-primary"
     }
 ];
 
@@ -74,13 +74,13 @@ export default function CreatorsSection() {
 
             <div className="pt-4">
                 <Button asChild className="h-20 px-10 rounded-[2rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group overflow-hidden relative border border-white/10">
-                    <a href="https://creators.eatalyft.cm" target="_blank" rel="noopener noreferrer">
+                    <Link href="/creator">
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                         <span className="text-sm relative z-10">Initialize Creator Hub</span>
                         <div className="ml-6 p-2 rounded-xl bg-white/20 border border-white/10 relative z-10 group-hover:translate-x-1 transition-transform">
                             <ArrowRight size={24} strokeWidth={3} />
                         </div>
-                    </a>
+                    </Link>
                 </Button>
             </div>
           </div>
@@ -105,7 +105,7 @@ export default function CreatorsSection() {
                         <h3 className="text-5xl font-black tracking-tighter text-foreground leading-none">Up to 15%</h3>
                         <div className="flex items-center justify-center gap-2 pt-2">
                             <Badge className="bg-emerald-500/10 text-emerald-600 border-none font-black text-[8px] uppercase tracking-widest px-2">Instant Payouts</Badge>
-                            <Badge className="bg-blue-500/10 text-blue-600 border-none font-black text-[8px] uppercase tracking-widest px-2">No Cap</Badge>
+                            <Badge className="bg-primary/10 text-primary border-none font-black text-[8px] uppercase tracking-widest px-2">No Cap</Badge>
                         </div>
                     </div>
 

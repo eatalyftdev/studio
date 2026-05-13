@@ -14,7 +14,6 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import Script from 'next/script';
 import { trackPageView } from '@/lib/analytics';
-import EatalyftBot from '@/components/eatalyft-bot';
 
 export default function ClientHomePage() {
   const { isUserLoading } = useUser();
@@ -28,8 +27,8 @@ export default function ClientHomePage() {
 
   // 1. Fetch Dynamic Third-Party Configuration Manifest
   const configRef = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return doc(firestore, 'system/settings/third_party', 'config');
+    if (!firestore) return null;
+    return doc(firestore, 'system/settings/third_party', 'config');
   }, [firestore]);
 
   const { data: config, isLoading: isConfigLoading } = useDoc<any>(configRef);
@@ -46,50 +45,47 @@ export default function ClientHomePage() {
     <>
       {/* 🧩 Chatway Live Chat Protocol - Strategic Web Support */}
       {chatway.enabled && (
-          <Script 
-            id="chatway" 
-            async 
-            src={chatway.scriptUrl} 
-            strategy="afterInteractive" 
-          />
+        <Script
+          id="chatway"
+          async
+          src={chatway.scriptUrl}
+          strategy="afterInteractive"
+        />
       )}
-
-      {/* 🤖 EataBot Floating Widget - left-anchored, links to support hub */}
-      <EatalyftBot variant="floating" />
 
       {/* 🚀 Floating Support Hub - WhatsApp Bridge */}
       {whatsapp.enabled && (
-          <div className="fixed bottom-24 right-6 z-[60] flex flex-col items-end gap-4 animate-in slide-in-from-right-10 duration-1000">
-            <div className="relative group">
-                <div className="absolute -inset-2 bg-[#25D366]/20 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                
-                <Button 
-                    asChild 
-                    className="h-16 w-16 rounded-full shadow-2xl bg-[#25D366] hover:bg-[#128C7E] border-none transition-all active:scale-95 flex items-center justify-center group relative overflow-hidden"
-                >
-                    <Link href={whatsappLink} target="_blank" rel="noopener noreferrer">
-                        <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                        <MessageSquare className="h-8 w-8 text-white group-hover:scale-110 transition-transform relative z-10" />
-                        <span className="sr-only">Chat on WhatsApp</span>
-                    </Link>
-                </Button>
-                
-                {/* Identity Badge Tooltip */}
-                <div className="absolute right-20 top-1/2 -translate-y-1/2 px-4 py-2 rounded-2xl bg-background/95 backdrop-blur-md border border-border shadow-2xl opacity-0 group-hover:opacity-100 translate-x-4 group-hover:translate-x-0 transition-all pointer-events-none whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                        <ShieldCheck size={12} className="text-[#25D366]" />
-                        <p className="text-[10px] font-black uppercase tracking-widest text-foreground">
-                            Direct <span className="text-[#25D366]">WhatsApp</span> Support
-                        </p>
-                    </div>
-                </div>
+        <div className="fixed bottom-24 right-6 z-[60] flex flex-col items-end gap-4 animate-in slide-in-from-right-10 duration-1000">
+          <div className="relative group">
+            <div className="absolute -inset-2 bg-[#25D366]/20 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
 
-                {/* Notification Pulse */}
-                <div className="absolute -top-1 -right-1 size-4 bg-primary rounded-full border-2 border-background animate-pulse shadow-lg flex items-center justify-center">
-                    <Activity size={8} className="text-white" />
-                </div>
+            <Button
+              asChild
+              className="h-16 w-16 rounded-full shadow-2xl bg-[#25D366] hover:bg-[#128C7E] border-none transition-all active:scale-95 flex items-center justify-center group relative overflow-hidden"
+            >
+              <Link href={whatsappLink} target="_blank" rel="noopener noreferrer">
+                <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <MessageSquare className="h-8 w-8 text-white group-hover:scale-110 transition-transform relative z-10" />
+                <span className="sr-only">Chat on WhatsApp</span>
+              </Link>
+            </Button>
+
+            {/* Identity Badge Tooltip */}
+            <div className="absolute right-20 top-1/2 -translate-y-1/2 px-4 py-2 rounded-2xl bg-background/95 backdrop-blur-md border border-border shadow-2xl opacity-0 group-hover:opacity-100 translate-x-4 group-hover:translate-x-0 transition-all pointer-events-none whitespace-nowrap">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={12} className="text-[#25D366]" />
+                <p className="text-[10px] font-black uppercase tracking-widest text-foreground">
+                  Direct <span className="text-[#25D366]">WhatsApp</span> Support
+                </p>
+              </div>
+            </div>
+
+            {/* Notification Pulse */}
+            <div className="absolute -top-1 -right-1 size-4 bg-primary rounded-full border-2 border-background animate-pulse shadow-lg flex items-center justify-center">
+              <Activity size={8} className="text-white" />
             </div>
           </div>
+        </div>
       )}
     </>
   );

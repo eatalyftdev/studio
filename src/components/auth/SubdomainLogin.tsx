@@ -132,20 +132,6 @@ export function SubdomainLogin() {
           <a className="auth-forgot" href="/forgot-password">
             Forgot password?
           </a>
-
-          {/* Wrong portal? Help text */}
-          <div className="auth-wrong-portal">
-            <details>
-              <summary>Not a {role.label}? Find your portal →</summary>
-              <div className="portal-links">
-                {Object.entries(ROLE_REGISTRY).map(([key, r]) => (
-                  <a key={key} href={buildRoleUrl(r)}>
-                    {r.logo_icon} {r.label}
-                  </a>
-                ))}
-              </div>
-            </details>
-          </div>
         </div>
       </div>
     </div>

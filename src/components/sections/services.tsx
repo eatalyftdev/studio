@@ -22,12 +22,12 @@ const services = [
   { icon: Car, title: "Ride", description: "Quick and reliable mobility pilots.", href: "/services/ride", color: "text-primary", bg: "bg-primary/10" },
   { icon: Utensils, title: "Food", description: "Your favorite Hub meals delivered.", href: "/services/food", color: "text-emerald-500", bg: "bg-emerald-500/10" },
   { icon: Package, title: "Parcel", description: "Send packages via smart logistics.", href: "/services/parcel", color: "text-orange-500", bg: "bg-orange-500/10" },
-  { icon: Bus, title: "Bus", description: "Book inter-city bus tickets.", href: "/services/bus", color: "text-blue-500", bg: "bg-blue-500/10" },
+  { icon: Bus, title: "Bus", description: "Book inter-city bus tickets.", href: "/services/bus", color: "text-primary", bg: "bg-primary/10" },
   { icon: Wrench, title: "Handyman", description: "On-demand home services.", href: "/services/handyman", color: "text-purple-500", bg: "bg-purple-500/10" },
   { icon: Sparkles, title: "Nanny/Cleaning", description: "Reliable home help.", href: "/services/nanny", color: "text-pink-500", bg: "bg-pink-500/10" },
   { icon: Key, title: "Rentals", description: "Car and bike rentals.", href: "/services/rentals", color: "text-slate-500", bg: "bg-slate-500/10" },
   { icon: BedDouble, title: "Hotel Booking", description: "Find your perfect stay.", href: "/services/hotel", color: "text-indigo-500", bg: "bg-indigo-500/10" },
-  { icon: Ticket, title: "Travel Tickets", description: "Flights and train tickets.", href: "/services/travel", color: "text-cyan-500", bg: "bg-cyan-500/10" },
+  { icon: Ticket, title: "Travel Tickets", description: "Flights and train tickets.", href: "/services/travel", color: "text-primary", bg: "bg-primary/10" },
 ];
 
 export default function ServicesSection() {
