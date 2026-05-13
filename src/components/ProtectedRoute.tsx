@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom'; // Wait, this project uses Next.js app router
+
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser } from '@/firebase';
 import { useRole } from '@/lib/subdomainContext';
