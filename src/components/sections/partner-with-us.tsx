@@ -87,7 +87,7 @@ export default function PartnerWithUsSection() {
       title: 'Become a Pilot',
       description: 'Earn on your terms. Join Cameroon\'s elite mobility grid.',
       image: driverImg,
-      href: '/signup/driver',
+      href: '/driver/signup',
       icon: <Car className="size-5 text-primary" />,
       action: null
     },
@@ -96,7 +96,7 @@ export default function PartnerWithUsSection() {
       title: 'Join the Fleet',
       description: 'Deliver food and parcels across the city hub.',
       image: deliveryImg,
-      href: '/signup/delivery',
+      href: '/agent/signup',
       icon: <Truck className="size-5 text-primary" />,
       action: null
     },
@@ -105,7 +105,7 @@ export default function PartnerWithUsSection() {
       title: 'Creator Protocol',
       description: 'Monetize your network. Earn commissions on every mission.',
       image: { imageUrl: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?q=80&w=1080&auto=format&fit=crop', imageHint: 'influencer marketing' },
-      href: '/signup/creator',
+      href: '/creator/signup',
       icon: <Share2 className="size-5 text-primary" />,
       action: null
     },
@@ -123,7 +123,7 @@ export default function PartnerWithUsSection() {
       title: 'Register Elite Hotel',
       description: 'Connect your property to the global stay manifest.',
       image: { imageUrl: 'https://picsum.photos/seed/hotel/600/400', imageHint: 'luxury hotel' },
-      href: '/signup/hotel',
+      href: '/hotel/signup',
       icon: <BedDouble className="size-5 text-primary" />,
       action: null
     },
@@ -132,7 +132,7 @@ export default function PartnerWithUsSection() {
       title: 'Register Bus Agency',
       description: 'Digitize your transport fleet and ticketing.',
       image: busImg,
-      href: '/signup/agency',
+      href: '/agency/signup',
       icon: <Building className="size-5 text-primary" />,
       action: null
     },
@@ -141,7 +141,7 @@ export default function PartnerWithUsSection() {
       title: 'Join FixHub Pro',
       description: 'Monetize your technical precision.',
       image: { imageUrl: 'https://picsum.photos/seed/handyman/600/400', imageHint: 'technician tools' },
-      href: '/signup/handyman',
+      href: '/handyman/signup',
       icon: <Wrench className="size-5 text-primary" />,
       action: null
     },
@@ -150,7 +150,7 @@ export default function PartnerWithUsSection() {
       title: 'LyftCare Registry',
       description: 'Offer professional home care and assistance.',
       image: { imageUrl: 'https://picsum.photos/seed/care/600/400', imageHint: 'caregiver home' },
-      href: '/signup/nanny',
+      href: '/nanny/signup',
       icon: <Baby className="size-5 text-primary" />,
       action: null
     }
@@ -211,7 +211,7 @@ export default function PartnerWithUsSection() {
                     ) : (
                       <Button asChild className="w-full group/btn font-black uppercase tracking-widest text-[10px] h-14 rounded-2xl shadow-xl shadow-primary/20">
                         <Link href={option.href}>
-                          Initialize Node <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
+                          Get Started <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
                         </Link>
                       </Button>
                     )}

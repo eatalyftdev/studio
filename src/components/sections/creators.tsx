@@ -102,7 +102,7 @@ export default function CreatorsSection() {
 
                                 <div className="bg-secondary/30 rounded-[2rem] p-8 border border-border/50 shadow-inner text-center space-y-4">
                                     <p className="text-[9px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-40">Creator Commission</p>
-                                    <h3 className="text-5xl font-black tracking-tighter text-foreground leading-none">Up to 15%</h3>
+                                    <h3 className="text-5xl font-black tracking-tighter text-foreground leading-none">Up to 10%</h3>
                                     <div className="flex items-center justify-center gap-2 pt-2">
                                         <Badge className="bg-emerald-500/10 text-emerald-600 border-none font-black text-[8px] uppercase tracking-widest px-2">Instant Payouts</Badge>
                                         <Badge className="bg-blue-500/10 text-blue-600 border-none font-black text-[8px] uppercase tracking-widest px-2">No Cap</Badge>

@@ -53,7 +53,7 @@ export default function HeroSection() {
   };
 
   const title = heroData?.title || "One App, Infinite Moves.";
-  const description = heroData?.description || "EataLyft Technologies Ltd provides high-fidelity ride-hailing, gourmet food delivery, precision logistics, and inter-city travel booking—all unified in a single platform.";
+  const description = heroData?.description || "EataLyft  provides high-fidelity ride-hailing, gourmet food delivery, precision logistics, and inter-city travel booking—all unified in a single platform.";
 
   const screens = useMemo(() => [
     heroData?.screen1Url || "https://picsum.photos/seed/h1/400/800",
@@ -107,7 +107,7 @@ export default function HeroSection() {
                 </Button>
               ) : (
                 <Button asChild size="lg" className="w-full sm:w-auto h-14 sm:h-16 px-8 sm:px-10 rounded-2xl font-black uppercase tracking-widest shadow-2xl shadow-primary/30 active:scale-95 transition-all">
-                  <Link href="/user/signup">Initialize Identity</Link>
+                  <Link href="/user/signup">Create an Account</Link>
                 </Button>
               )}
               <div className="flex gap-3">
