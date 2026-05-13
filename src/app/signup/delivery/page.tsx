@@ -336,8 +336,9 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       subtitle="Start earning with the E-send logistics grid."
       heroTitle="FLEET AGENT"
       heroSubtitle="Logistics Precision Hub"
-      loginUrl="/agent/login"
-      signupUrl="/signup/delivery"
+
     />
   );
 }
+
+

@@ -349,8 +349,9 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       subtitle="Join the next generation of precision mobility."
       heroTitle="LYFT PILOT"
       heroSubtitle="Integrated Fleet Cluster"
-      loginUrl="/driver/login"
-      signupUrl="/signup/driver"
+
     />
   );
 }
+
+

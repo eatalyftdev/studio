@@ -382,8 +382,9 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       subtitle="Register your transport network with the E-Travey national cluster."
       heroTitle="E-TRAVEY HUB"
       heroSubtitle="Integrated Fleet Intelligence"
-      loginUrl="/signup/agency/login"
-      signupUrl="/signup/agency"
+
     />
   );
 }
+
+

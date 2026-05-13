@@ -402,8 +402,9 @@ export default function VendorSignupPage() {
       subtitle="Connect your kitchen to the Eatz culinary network."
       heroTitle="EATZ PARTNER"
       heroSubtitle="Culinary Growth Hub"
-      loginUrl="/vendor/login"
-      signupUrl="/vendor/signup"
+
     />
   );
 }
+
+

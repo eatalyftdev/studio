@@ -44,8 +44,8 @@ export function AuthForm({
   subtitle,
   heroTitle = "EATALYFT TECHNOLOGIES",
   heroSubtitle = "One App, Infinite Moves.",
-  loginUrl = "/login",
-  signupUrl = "/signup"
+  loginUrl,
+  signupUrl
 }: AuthFormProps) {
   const hasSocial = !!(handleGoogleSignIn || handleAppleSignIn || handleFacebookSignIn);
 
@@ -73,30 +73,35 @@ export function AuthForm({
             <p className="text-muted-foreground text-base md:text-lg font-medium leading-relaxed">{subtitle}</p>
           </div>
 
-          <div className="mb-10">
-            <div className="flex border-b border-border">
-              <Link
-                href={loginUrl}
-                className={cn(
-                  "pb-4 px-8 text-sm font-black uppercase tracking-widest transition-all border-b-2",
-                  activeTab === 'login' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+          {(loginUrl || signupUrl) && (
+            <div className="mb-10">
+              <div className="flex border-b border-border">
+                {loginUrl && (
+                  <Link
+                    href={loginUrl}
+                    className={cn(
+                      "pb-4 px-8 text-sm font-black uppercase tracking-widest transition-all border-b-2",
+                      activeTab === 'login' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Sign In
+                  </Link>
                 )}
-              >
-                Sign In
-              </Link>
-              {signupUrl && (
-                <Link
-                  href={signupUrl}
-                  className={cn(
-                    "pb-4 px-8 text-sm font-black uppercase tracking-widest transition-all border-b-2",
-                    activeTab === 'signup' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Sign Up
-                </Link>
-              )}
+                {signupUrl && (
+                  <Link
+                    href={signupUrl}
+                    className={cn(
+                      "pb-4 px-8 text-sm font-black uppercase tracking-widest transition-all border-b-2",
+                      activeTab === 'signup' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Sign Up
+                  </Link>
+                )}
+              </div>
             </div>
-          </div>
+          )}
+
 
           <div className="space-y-8">
             {hasSocial && (
