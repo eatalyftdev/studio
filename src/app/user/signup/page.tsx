@@ -104,14 +104,14 @@ export default function SignupPage() {
                     router.replace('/agency/dashboard');
                     break;
                 default:
-                    router.replace('/dashboard');
+                    router.replace('/user/dashboard');
             }
         } else {
-            router.replace('/dashboard');
+            router.replace('/user/dashboard');
         }
     } catch (error) {
         console.error("Redirection logic failed:", error);
-        router.replace('/dashboard');
+        router.replace('/user/dashboard');
     }
   };
 

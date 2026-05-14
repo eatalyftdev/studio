@@ -135,15 +135,32 @@ export default function Header() {
                     case 'hotel_manager':
                         setDashboardUrl('/hotel/dashboard');
                         break;
+                    case 'handyman':
+                        setDashboardUrl('/handyman/dashboard');
+                        break;
+                    case 'nanny':
+                        setDashboardUrl('/nanny/dashboard');
+                        break;
+                    case 'dispatch':
+                    case 'dispatcher':
+                        setDashboardUrl('/dispatch/dashboard');
+                        break;
+                    case 'creator':
+                    case 'influencer':
+                        setDashboardUrl('/creator/dashboard');
+                        break;
+                    case 'accountant':
+                        setDashboardUrl('/ledger/dashboard');
+                        break;
                     default:
-                        setDashboardUrl('/dashboard');
+                        setDashboardUrl('/user/dashboard');
                 }
             } else {
-                 setDashboardUrl('/dashboard');
+                 setDashboardUrl('/user/dashboard');
             }
         } catch (error) {
             console.error("Error checking user role:", error);
-            setDashboardUrl('/dashboard');
+            setDashboardUrl('/user/dashboard');
         }
     };
 

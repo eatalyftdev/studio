@@ -3,8 +3,10 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { sendEmailVerification, reload } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { getDashboardForRole } from '@/lib/role-routes';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
@@ -13,10 +15,22 @@ import Link from 'next/link';
 
 export default function VerifyEmailPage() {
   const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   const [resendLoading, setResendLoading] = useState(false);
   const [continueLoading, setContinueLoading] = useState(false);
+
+  const getRoleDashboard = async (): Promise<string> => {
+    if (!user || !firestore) return '/user/dashboard';
+    try {
+      const snap = await getDoc(doc(firestore, 'users', user.uid));
+      const role = snap.exists() ? (snap.data()?.role as string | undefined) : undefined;
+      return getDashboardForRole(role);
+    } catch {
+      return '/user/dashboard';
+    }
+  };
 
   // Effect to periodically check verification status
   useEffect(() => {
@@ -24,19 +38,20 @@ export default function VerifyEmailPage() {
       const interval = setInterval(async () => {
         await reload(user);
         if (user.emailVerified) {
-          router.push('/dashboard');
+          const dest = await getRoleDashboard();
+          router.push(dest);
         }
       }, 5000); // Check every 5 seconds
       return () => clearInterval(interval);
     }
-  }, [user, router]);
+  }, [user, router, firestore]);
 
   // If the user is somehow verified while on this page, send them to the dashboard.
   useEffect(() => {
     if (user?.emailVerified) {
-      router.push('/dashboard');
+      getRoleDashboard().then(dest => router.push(dest));
     }
-  }, [user, router]);
+  }, [user, router, firestore]);
 
 
   const handleContinue = async () => {
@@ -49,7 +64,8 @@ export default function VerifyEmailPage() {
                 title: 'Verification Successful!',
                 description: 'Redirecting you to the dashboard.',
             });
-            router.push('/dashboard');
+            const dest = await getRoleDashboard();
+            router.push(dest);
         } else {
             toast({
                 variant: 'destructive',

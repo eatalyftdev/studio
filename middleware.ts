@@ -29,6 +29,19 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // 2a. Catch bare /dashboard (no role prefix) — redirect to role dashboard or user login
+  if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
+    const { SESSION_COOKIE, verifySession } = await import('@/lib/session-jwt');
+    const token = req.cookies.get(SESSION_COOKIE)?.value;
+    const user = token ? await verifySession(token) : null;
+    if (user?.role) {
+      const { ROLE_DASHBOARD_MAP } = await import('@/lib/role-routes');
+      const dest = ROLE_DASHBOARD_MAP[user.role] ?? '/user/dashboard';
+      return NextResponse.redirect(new URL(dest, req.url));
+    }
+    return NextResponse.redirect(new URL('/user/login', req.url));
+  }
+
   // 2. Handle 301 redirects for legacy subdomains (if host is detected)
   const host = req.headers.get('host') || '';
   const apexDomain = process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm';

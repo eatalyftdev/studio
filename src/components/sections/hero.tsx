@@ -28,6 +28,7 @@ export default function HeroSection() {
   const [trackingId, setTrackingId] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [dashboardUrl, setDashboardUrl] = useState('/user/dashboard');
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -36,6 +37,27 @@ export default function HeroSection() {
 
   const { data: heroData } = useDoc<any>(heroRef);
   const { data: showcase } = useDoc<any>(showcaseRef);
+
+  useEffect(() => {
+    if (!user || !firestore) return;
+    import('firebase/firestore').then(({ doc: fsDoc, getDoc }) => {
+      getDoc(fsDoc(firestore, 'users', user.uid)).then(snap => {
+        if (!snap.exists()) return;
+        const role: string = snap.data()?.role || 'user';
+        const map: Record<string, string> = {
+          admin: '/admin/dashboard', super_admin: '/admin/dashboard', superAdmin: '/admin/dashboard',
+          vendor: '/vendor/dashboard', driver: '/driver/dashboard', agent: '/agent/dashboard',
+          dispatch: '/dispatch/dashboard', dispatcher: '/dispatch/dashboard',
+          agency: '/agency/dashboard', agency_manager: '/agency/dashboard',
+          hotel: '/hotel/dashboard', hotel_manager: '/hotel/dashboard',
+          handyman: '/handyman/dashboard', nanny: '/nanny/dashboard',
+          creator: '/creator/dashboard', influencer: '/creator/dashboard',
+          accountant: '/ledger/dashboard', sub_agent: '/station/dashboard',
+        };
+        setDashboardUrl(map[role] ?? '/user/dashboard');
+      }).catch(() => {});
+    });
+  }, [user, firestore]);
 
   const handleTrackParcel = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,7 +125,7 @@ export default function HeroSection() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 w-full sm:w-auto">
               {mounted && !isUserLoading && user ? (
                 <Button asChild size="lg" className="w-full sm:w-auto h-14 sm:h-16 px-8 sm:px-10 rounded-2xl font-black uppercase tracking-widest shadow-2xl shadow-primary/30 active:scale-95 transition-all">
-                  <Link href="/dashboard">Open Mission Control <ArrowRight size={18} className="ml-2" /></Link>
+                  <Link href={dashboardUrl}>Open Mission Control <ArrowRight size={18} className="ml-2" /></Link>
                 </Button>
               ) : (
                 <Button asChild size="lg" className="w-full sm:w-auto h-14 sm:h-16 px-8 sm:px-10 rounded-2xl font-black uppercase tracking-widest shadow-2xl shadow-primary/30 active:scale-95 transition-all">

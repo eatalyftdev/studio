@@ -85,29 +85,29 @@ function missionMeta(event: string, data: any): MissionMeta {
     case 'ride_request':
       return { title: '🚗 New Ride Request', body: `Pickup: ${data?.pickupAddress || 'Nearby'}`, url: '/driver/dashboard' };
     case 'ride_accept':
-      return { title: '✅ Driver Accepted', body: `${data?.driverName || 'Your driver'} is on the way`, url: data?.rideId ? `/ride/${data.rideId}` : '/dashboard' };
+      return { title: '✅ Driver Accepted', body: `${data?.driverName || 'Your driver'} is on the way`, url: data?.rideId ? `/ride/${data.rideId}` : '/user/dashboard' };
     case 'ride_start':
-      return { title: '🚦 Ride Started', body: 'Your ride is now in progress', url: data?.rideId ? `/ride/${data.rideId}` : '/dashboard' };
+      return { title: '🚦 Ride Started', body: 'Your ride is now in progress', url: data?.rideId ? `/ride/${data.rideId}` : '/user/dashboard' };
     case 'ride_complete':
-      return { title: '🏁 Ride Completed', body: `Fare: ${data?.fare ? `XAF ${data.fare}` : 'Check your wallet'}`, url: data?.rideId ? `/ride/${data.rideId}` : '/dashboard' };
+      return { title: '🏁 Ride Completed', body: `Fare: ${data?.fare ? `XAF ${data.fare}` : 'Check your wallet'}`, url: data?.rideId ? `/ride/${data.rideId}` : '/user/dashboard' };
     case 'ride_cancelled':
-      return { title: '❌ Ride Cancelled', body: data?.reason || 'The ride has been cancelled', url: '/dashboard' };
+      return { title: '❌ Ride Cancelled', body: data?.reason || 'The ride has been cancelled', url: '/user/dashboard' };
 
     // ── Food & Orders ─────────────────────────────────────────────────────
     case 'order_created':
       return { title: '🍔 New Food Order', body: `Order #${data?.orderId?.slice(-5) || '—'} just came in`, url: '/vendor/orders' };
     case 'order_ready':
-      return { title: '✅ Order Ready', body: `Your order from ${data?.vendorName || 'restaurant'} is ready`, url: data?.orderId ? `/orders/${data.orderId}` : '/dashboard' };
+      return { title: '✅ Order Ready', body: `Your order from ${data?.vendorName || 'restaurant'} is ready`, url: data?.orderId ? `/orders/${data.orderId}` : '/user/dashboard' };
     case 'order_picked_up':
-      return { title: '🛵 Order Picked Up', body: 'Agent is heading to you', url: data?.orderId ? `/orders/${data.orderId}` : '/dashboard' };
+      return { title: '🛵 Order Picked Up', body: 'Agent is heading to you', url: data?.orderId ? `/orders/${data.orderId}` : '/user/dashboard' };
     case 'order_delivered':
-      return { title: '📦 Order Delivered', body: 'Your food has arrived. Enjoy!', url: '/dashboard' };
+      return { title: '📦 Order Delivered', body: 'Your food has arrived. Enjoy!', url: '/user/dashboard' };
 
     // ── Parcels ───────────────────────────────────────────────────────────
     case 'parcel_pickup':
-      return { title: '📦 Parcel Picked Up', body: `Parcel #${data?.parcelId?.slice(-5) || '—'} collected`, url: data?.parcelId ? `/track/${data.parcelId}` : '/dashboard' };
+      return { title: '📦 Parcel Picked Up', body: `Parcel #${data?.parcelId?.slice(-5) || '—'} collected`, url: data?.parcelId ? `/track/${data.parcelId}` : '/user/dashboard' };
     case 'parcel_delivered':
-      return { title: '✅ Parcel Delivered', body: 'Your package has been delivered', url: data?.parcelId ? `/track/${data.parcelId}` : '/dashboard' };
+      return { title: '✅ Parcel Delivered', body: 'Your package has been delivered', url: data?.parcelId ? `/track/${data.parcelId}` : '/user/dashboard' };
     case 'new_delivery_request':
       return { title: '📬 New Delivery Request', body: `Pickup at ${data?.pickupLocation || 'nearby'}`, url: '/agent/dashboard' };
 
@@ -137,7 +137,7 @@ function missionMeta(event: string, data: any): MissionMeta {
     }
 
     default:
-      return { title: 'EataLyft', body: 'You have a new update', url: '/dashboard' };
+      return { title: 'EataLyft', body: 'You have a new update', url: '/user/dashboard' };
   }
 }
 

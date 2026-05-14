@@ -71,7 +71,7 @@ export function MobileHeader({ walletBalance }: MobileHeaderProps) {
       <div className="px-5 pt-3 pb-3 space-y-3">
         {/* Top row: Logo + Bell + EataPay pill */}
         <div className="flex items-center justify-between">
-          <Link href="/dashboard" className="flex items-center gap-0.5 active:scale-95 transition-transform">
+          <Link href="/user/dashboard" className="flex items-center gap-0.5 active:scale-95 transition-transform">
             <span className="text-foreground text-2xl font-black tracking-tighter">EATA</span>
             <span className="text-primary text-2xl font-black tracking-tighter">LYFT</span>
           </Link>

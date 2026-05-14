@@ -59,7 +59,7 @@ export function useRedirectIfAuth(): RedirectIfAuthResult {
       } catch {}
 
       if (!firestore) {
-        go('/dashboard');
+        go('/user/dashboard');
         return;
       }
 
@@ -87,10 +87,10 @@ export function useRedirectIfAuth(): RedirectIfAuthResult {
           case 'handyman':       go('/handyman/dashboard'); break;
           case 'nanny':          go('/nanny/dashboard'); break;
           case 'hotel_manager':  go('/hotel/dashboard'); break;
-          default:               go('/dashboard'); break;
+          default:               go('/user/dashboard'); break;
         }
       } catch {
-        go('/dashboard');
+        go('/user/dashboard');
       }
     };
 
