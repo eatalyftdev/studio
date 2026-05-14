@@ -28,7 +28,20 @@ interface VehicleDetails { type: string; model?: string; licensePlate?: string; 
 interface DriverData { email: string; password: string; name?: string; vehicleDetails?: VehicleDetails; }
 interface AgentData { email: string; password: string; name?: string; vehicleDetails?: VehicleDetails; }
 interface InfluencerData { email: string; password: string; name: string; }
-interface HandymanData { email: string; password: string; specialty: string; profileImageUrl?: string; documents?: string[]; [key: string]: any; }
+interface HandymanData {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  specialty: string;
+  ratePerHour: number;
+  address: string;
+  latitude: number;
+  longitude: number;
+  profileImageUrl?: string;
+  documents?: string[];
+}
 interface NannyData { email: string; password: string; serviceType: string; profileImageUrl?: string; documents?: string[]; [key: string]: any; }
 interface AssignPayload { missionId: string; missionType: string; partnerId: string; }
 
@@ -493,9 +506,66 @@ export async function createHandymanAction(data: HandymanData) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false, error: 'Database offline' };
     try {
-        const userRecord = await auth.createUser({ email: data.email, password: data.password });
-        await db.collection('handymen').doc(userRecord.uid).set({ id: userRecord.uid, specialty: data.specialty, createdAt: Timestamp.now() });
-        return { success: true, data: { uid: userRecord.uid } };
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`.trim(),
+            photoURL: data.profileImageUrl || undefined,
+        });
+        const uid = userRecord.uid;
+        const now = Timestamp.now();
+        const batch = db.batch();
+
+        // 1. Full handyman profile in root collection
+        batch.set(db.collection('handymen').doc(uid), {
+            id: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            specialty: data.specialty,
+            ratePerHour: data.ratePerHour,
+            address: data.address,
+            latitude: data.latitude,
+            longitude: data.longitude,
+            photoUrl: data.profileImageUrl ?? null,
+            documents: data.documents ?? [],
+            accountStatus: 'pending_approval',
+            isAvailable: false,
+            rating: 0,
+            totalJobs: 0,
+            isVerified: false,
+            createdAt: now,
+            updatedAt: now,
+        });
+
+        // 2. Central user identity doc — required so the session API can read role
+        batch.set(db.collection('users').doc(uid), {
+            uid,
+            role: 'handyman',
+            active: true,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            photoURL: data.profileImageUrl ?? null,
+            createdAt: now,
+        });
+
+        // 3. EataPay settlement wallet
+        batch.set(db.collection('wallets').doc(uid), {
+            uid,
+            role: 'handyman',
+            balance: 0,
+            points: 0,
+            currency: '₣',
+            status: 'active',
+            createdAt: now,
+            updatedAt: now,
+        });
+
+        await batch.commit();
+        return { success: true, data: { uid } };
     } catch (e) {
         return { success: false, error: (e as Error).message };
     }
