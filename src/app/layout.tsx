@@ -87,9 +87,25 @@ export async function generateMetadata(): Promise<Metadata> {
       title: 'EataLyft',
     },
     icons: {
-      icon: favicon,
-      shortcut: favicon,
-      apple: seoData.logoUrl || '/favicon.png',
+      icon: [
+        { url: '/icons/icon-16x16.png',  sizes: '16x16',  type: 'image/png' },
+        { url: '/icons/icon-32x32.png',  sizes: '32x32',  type: 'image/png' },
+        { url: '/icons/icon-96x96.png',  sizes: '96x96',  type: 'image/png' },
+        { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+        { url: favicon },
+      ],
+      shortcut: '/icons/icon-32x32.png',
+      apple: [
+        { url: '/icons/icon-57x57.png',   sizes: '57x57' },
+        { url: '/icons/icon-60x60.png',   sizes: '60x60' },
+        { url: '/icons/icon-72x72.png',   sizes: '72x72' },
+        { url: '/icons/icon-76x76.png',   sizes: '76x76' },
+        { url: '/icons/icon-114x114.png', sizes: '114x114' },
+        { url: '/icons/icon-120x120.png', sizes: '120x120' },
+        { url: '/icons/icon-144x144.png', sizes: '144x144' },
+        { url: '/icons/icon-152x152.png', sizes: '152x152' },
+        { url: '/icons/icon-180x180.png', sizes: '180x180' },
+      ],
     },
     openGraph: {
       type: 'website',
@@ -150,13 +166,29 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="EataLyft" />
-        <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192x192.png" />
-        <link rel="apple-touch-icon" sizes="512x512" href="/icons/icon-512x512.png" />
+        {/* Apple touch icons — all sizes for every iPhone/iPad generation */}
+        <link rel="apple-touch-icon" href="/icons/icon-180x180.png" />
+        <link rel="apple-touch-icon" sizes="57x57"   href="/icons/icon-57x57.png" />
+        <link rel="apple-touch-icon" sizes="60x60"   href="/icons/icon-60x60.png" />
+        <link rel="apple-touch-icon" sizes="72x72"   href="/icons/icon-72x72.png" />
+        <link rel="apple-touch-icon" sizes="76x76"   href="/icons/icon-76x76.png" />
+        <link rel="apple-touch-icon" sizes="114x114" href="/icons/icon-114x114.png" />
+        <link rel="apple-touch-icon" sizes="120x120" href="/icons/icon-120x120.png" />
+        <link rel="apple-touch-icon" sizes="144x144" href="/icons/icon-144x144.png" />
+        <link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152x152.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180x180.png" />
+        {/* Standard favicons */}
+        <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32x32.png" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16x16.png" />
+        <link rel="icon" type="image/png" sizes="96x96" href="/icons/icon-96x96.png" />
         {/* Mask icon for Safari pinned tabs */}
         <link rel="mask-icon" href="/favicon.png" color="#f20d0d" />
-        {/* MS Tile */}
+        {/* MS Tiles / Windows */}
         <meta name="msapplication-TileColor" content="#f20d0d" />
-        <meta name="msapplication-TileImage" content="/icons/icon-192x192.png" />
+        <meta name="msapplication-TileImage" content="/icons/icon-144x144.png" />
+        <meta name="msapplication-square70x70logo"   content="/icons/icon-72x72.png" />
+        <meta name="msapplication-square150x150logo" content="/icons/icon-152x152.png" />
+        <meta name="msapplication-square310x310logo" content="/icons/icon-384x384.png" />
         <StructuredData />
       </head>
       <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" suppressHydrationWarning>
