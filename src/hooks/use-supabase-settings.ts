@@ -2,11 +2,17 @@
 
 /**
  * EataLyft — useSupabaseSettings
- * Reads all rows from public.app_settings via the internal /api/settings route.
- * No longer uses Supabase directly — data is served from Replit PostgreSQL.
+ *
+ * Reads all rows from public.app_settings once on mount,
+ * exposes typed getters, and provides an updateSetting() writer
+ * that upserts to Supabase with optimistic local state.
+ *
+ * Subscribes to Supabase Realtime so any admin on another tab
+ * that saves a setting is reflected here instantly.
  */
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { getSupabaseClient } from '@/lib/supabase-client';
 
 export type SettingsMap = Record<string, unknown>;
 
@@ -24,24 +30,63 @@ export function useSupabaseSettings(): UseSupabaseSettingsReturn {
   const [settings, setSettings]   = useState<SettingsMap>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError]         = useState<string | null>(null);
+  const channelRef                = useRef<ReturnType<NonNullable<ReturnType<typeof getSupabaseClient>>['channel']> | null>(null);
+
+  const sb = getSupabaseClient();
 
   const fetchAll = useCallback(async () => {
+    if (!sb) { setIsLoading(false); return; }
     setIsLoading(true);
     try {
-      const res = await fetch('/api/settings');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'Failed to load settings');
-      setSettings(json.settings ?? {});
+      const { data, error: err } = await sb
+        .from('app_settings')
+        .select('key, value')
+        .order('key');
+
+      if (err) throw err;
+
+      const map: SettingsMap = {};
+      for (const row of data ?? []) {
+        map[row.key] = row.value;
+      }
+      setSettings(map);
       setError(null);
     } catch (e: any) {
       setError(e.message || 'Failed to load settings');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [sb]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  useEffect(() => {
+    if (!sb) return;
+
+    channelRef.current = sb
+      .channel('app_settings_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'app_settings' },
+        (payload) => {
+          if (payload.eventType === 'DELETE') {
+            setSettings(prev => {
+              const next = { ...prev };
+              delete next[(payload.old as any).key];
+              return next;
+            });
+          } else {
+            const row = payload.new as { key: string; value: unknown };
+            setSettings(prev => ({ ...prev, [row.key]: row.value }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      if (channelRef.current) sb.removeChannel(channelRef.current);
+    };
+  }, [sb]);
 
   const getSetting = useCallback(
     <T = unknown>(key: string, defaultVal?: T): T =>
@@ -51,38 +96,29 @@ export function useSupabaseSettings(): UseSupabaseSettingsReturn {
 
   const updateSetting = useCallback(
     async (key: string, value: unknown, description?: string) => {
+      if (!sb) throw new Error('Supabase not configured');
       setSettings(prev => ({ ...prev, [key]: value }));
-      const res = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key, value, description }),
-      });
-      if (!res.ok) {
-        await fetchAll();
-        const json = await res.json().catch(() => ({}));
-        throw new Error(json.error || 'Failed to update setting');
-      }
+      const row: Record<string, unknown> = { key, value };
+      if (description) row.description = description;
+      const { error: err } = await sb
+        .from('app_settings')
+        .upsert(row, { onConflict: 'key' });
+      if (err) { await fetchAll(); throw new Error(err.message); }
     },
-    [fetchAll]
+    [sb, fetchAll]
   );
 
   const updateMany = useCallback(
     async (entries: Record<string, unknown>) => {
+      if (!sb) throw new Error('Supabase not configured');
       setSettings(prev => ({ ...prev, ...entries }));
-      for (const [key, value] of Object.entries(entries)) {
-        const res = await fetch('/api/settings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key, value }),
-        });
-        if (!res.ok) {
-          await fetchAll();
-          const json = await res.json().catch(() => ({}));
-          throw new Error(json.error || 'Failed to update settings');
-        }
-      }
+      const rows = Object.entries(entries).map(([key, value]) => ({ key, value }));
+      const { error: err } = await sb
+        .from('app_settings')
+        .upsert(rows, { onConflict: 'key' });
+      if (err) { await fetchAll(); throw new Error(err.message); }
     },
-    [fetchAll]
+    [sb, fetchAll]
   );
 
   return { settings, isLoading, error, getSetting, updateSetting, updateMany, refetch: fetchAll };
