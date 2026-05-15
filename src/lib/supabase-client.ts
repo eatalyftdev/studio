@@ -1,9 +1,8 @@
+'use client';
+
 /**
  * EataLyft — Browser-side Supabase client (singleton)
- *
- * Uses NEXT_PUBLIC_ vars so it is safe to import in client components.
- * For server-side / Edge Function use, create a separate client with
- * SUPABASE_SERVICE_ROLE_KEY.
+ * Uses NEXT_PUBLIC_ vars — safe to import in client components.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
@@ -22,5 +21,4 @@ export function getSupabaseClient(): SupabaseClient | null {
   return _client;
 }
 
-/** True when Supabase env vars are configured */
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON);
