@@ -66,11 +66,13 @@ const ONLY_PHASE = phaseArg ? parseInt(phaseArg.split('=')[1], 10) : null;
 const BATCH_SIZE = 100;
 
 // ── Validate env ───────────────────────────────────────────────────────────
-const DATABASE_URL = process.env.DATABASE_URL;
+// Prefer Supabase direct connection; fall back to Replit's DATABASE_URL
+const DATABASE_URL = process.env.SUPABASE_DB_URL || process.env.DATABASE_URL;
 if (!DATABASE_URL) {
-  console.error('❌  DATABASE_URL is not set. This is auto-configured by Replit.');
+  console.error('❌  No database URL found. Set SUPABASE_DB_URL or DATABASE_URL.');
   process.exit(1);
 }
+const USE_SSL = !!process.env.SUPABASE_DB_URL;
 
 // Resolve Firebase credentials — accept either the full JSON key or individual fields
 let firebaseCred;
@@ -100,7 +102,10 @@ if (!admin.apps.length) {
   admin.initializeApp({ credential: admin.credential.cert(firebaseCred) });
 }
 const db   = admin.firestore();
-const pool = new Pool({ connectionString: DATABASE_URL, ssl: false });
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: USE_SSL ? { rejectUnauthorized: false } : false,
+});
 
 // ── Shared helpers ─────────────────────────────────────────────────────────
 const errors   = [];
@@ -154,6 +159,16 @@ async function fetchAll(collectionPath) {
 async function fetchDoc(docPath) {
   const snap = await db.doc(docPath).get();
   return snap.exists ? snap.data() : null;
+}
+
+/**
+ * Load the Set of all profile IDs currently in the DB.
+ * Used by extension-table phases to skip orphan rows (no parent profile).
+ */
+async function loadKnownProfileIds() {
+  if (DRY_RUN) return new Set();
+  const res = await pool.query('SELECT id FROM public.profiles');
+  return new Set(res.rows.map(r => r.id));
 }
 
 /**
@@ -322,7 +337,7 @@ async function migrateProfiles() {
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 3 — Wallets  (/wallets → public.wallets)
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateWallets() {
+async function migrateWallets(knownIds) {
   logPhase(3, 'Wallets  (/wallets → public.wallets)');
   const c    = counter('wallets');
   const docs = await fetchAll('wallets');
@@ -330,12 +345,9 @@ async function migrateWallets() {
 
   const rows = [];
   for (const doc of docs) {
-    // Check profile exists in DB first
-    if (!DRY_RUN) {
-      try {
-        const res = await pool.query('SELECT 1 FROM public.profiles WHERE id = $1', [doc.id]);
-        if (res.rowCount === 0) { logSkip(`Wallet ${doc.id}: profile not found (run phase 2 first)`); c.skipped++; continue; }
-      } catch { c.skipped++; continue; }
+    if (!DRY_RUN && !knownIds.has(doc.id)) {
+      logSkip(`Wallet ${doc.id}: no parent profile (orphan — skipped)`);
+      c.skipped++; continue;
     }
     rows.push({
       user_id:    doc.id,
@@ -355,7 +367,7 @@ async function migrateWallets() {
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 4 — Driver Profiles
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateDrivers() {
+async function migrateDrivers(knownIds) {
   logPhase(4, 'Driver Profiles  (/drivers → public.driver_profiles)');
   const c    = counter('drivers');
   const docs = await fetchAll('drivers');
@@ -363,6 +375,10 @@ async function migrateDrivers() {
 
   const rows = [];
   for (const doc of docs) {
+    if (!DRY_RUN && !knownIds.has(doc.id)) {
+      logSkip(`Driver ${doc.id}: no parent profile (orphan — skipped)`);
+      c.skipped++; continue;
+    }
     rows.push({
       id:             doc.id,
       vehicle_type:   doc.vehicleType   || doc.vehicle_type   || 'car',
@@ -380,13 +396,13 @@ async function migrateDrivers() {
 
   const { migrated, failed } = await pgUpsert('driver_profiles', rows);
   c.migrated += migrated; c.failed += failed;
-  logOk(`Drivers: ${migrated} upserted, ${failed} failed`);
+  logOk(`Drivers: ${migrated} upserted, ${c.skipped} orphans skipped, ${failed} failed`);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 5 — Agent Profiles
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateAgents() {
+async function migrateAgents(knownIds) {
   logPhase(5, 'Agent Profiles  (/agents → public.agent_profiles)');
   const c    = counter('agents');
   const docs = await fetchAll('agents');
@@ -394,6 +410,10 @@ async function migrateAgents() {
 
   const rows = [];
   for (const doc of docs) {
+    if (!DRY_RUN && !knownIds.has(doc.id)) {
+      logSkip(`Agent ${doc.id}: no parent profile (orphan — skipped)`);
+      c.skipped++; continue;
+    }
     rows.push({
       id:               doc.id,
       vehicle_type:     doc.vehicleType  || doc.vehicle_type  || 'bike',
@@ -412,13 +432,13 @@ async function migrateAgents() {
 
   const { migrated, failed } = await pgUpsert('agent_profiles', rows);
   c.migrated += migrated; c.failed += failed;
-  logOk(`Agents: ${migrated} upserted, ${failed} failed`);
+  logOk(`Agents: ${migrated} upserted, ${c.skipped} orphans skipped, ${failed} failed`);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 6 — Handyman Profiles
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateHandymen() {
+async function migrateHandymen(knownIds) {
   logPhase(6, 'Handyman Profiles  (/handymen → public.handyman_profiles)');
   const c    = counter('handymen');
   const docs = await fetchAll('handymen');
@@ -426,6 +446,10 @@ async function migrateHandymen() {
 
   const rows = [];
   for (const doc of docs) {
+    if (!DRY_RUN && !knownIds.has(doc.id)) {
+      logSkip(`Handyman ${doc.id}: no parent profile (orphan — skipped)`);
+      c.skipped++; continue;
+    }
     rows.push({
       id:             doc.id,
       specialty:      doc.specialty    || doc.category    || 'General',
@@ -444,13 +468,13 @@ async function migrateHandymen() {
 
   const { migrated, failed } = await pgUpsert('handyman_profiles', rows);
   c.migrated += migrated; c.failed += failed;
-  logOk(`Handymen: ${migrated} upserted, ${failed} failed`);
+  logOk(`Handymen: ${migrated} upserted, ${c.skipped} orphans skipped, ${failed} failed`);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 7 — Nanny Profiles
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateNannies() {
+async function migrateNannies(knownIds) {
   logPhase(7, 'Nanny Profiles  (/nannies → public.nanny_profiles)');
   const c    = counter('nannies');
   const docs = await fetchAll('nannies');
@@ -458,6 +482,10 @@ async function migrateNannies() {
 
   const rows = [];
   for (const doc of docs) {
+    if (!DRY_RUN && !knownIds.has(doc.id)) {
+      logSkip(`Nanny ${doc.id}: no parent profile (orphan — skipped)`);
+      c.skipped++; continue;
+    }
     rows.push({
       id:             doc.id,
       service_type:   'childcare',
@@ -477,13 +505,13 @@ async function migrateNannies() {
 
   const { migrated, failed } = await pgUpsert('nanny_profiles', rows);
   c.migrated += migrated; c.failed += failed;
-  logOk(`Nannies: ${migrated} upserted, ${failed} failed`);
+  logOk(`Nannies: ${migrated} upserted, ${c.skipped} orphans skipped, ${failed} failed`);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 8 — Maid/Cleaner Profiles (stored in nanny_profiles)
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateMaids() {
+async function migrateMaids(knownIds) {
   logPhase(8, 'Cleaner Profiles  (/maids → public.nanny_profiles service_type=cleaning)');
   const c    = counter('maids');
   const docs = await fetchAll('maids').catch(() => []);
@@ -491,6 +519,10 @@ async function migrateMaids() {
 
   const rows = [];
   for (const doc of docs) {
+    if (!DRY_RUN && !knownIds.has(doc.id)) {
+      logSkip(`Cleaner ${doc.id}: no parent profile (orphan — skipped)`);
+      c.skipped++; continue;
+    }
     rows.push({
       id:             doc.id,
       service_type:   'cleaning',
@@ -511,13 +543,13 @@ async function migrateMaids() {
   if (rows.length === 0) { logSkip('No cleaner documents found'); return; }
   const { migrated, failed } = await pgUpsert('nanny_profiles', rows);
   c.migrated += migrated; c.failed += failed;
-  logOk(`Cleaners: ${migrated} upserted, ${failed} failed`);
+  logOk(`Cleaners: ${migrated} upserted, ${c.skipped} orphans skipped, ${failed} failed`);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 9 — Hotel Profiles
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateHotels() {
+async function migrateHotels(knownIds) {
   logPhase(9, 'Hotel Profiles  (/hotels → public.hotel_profiles)');
   const c    = counter('hotels');
   const docs = await fetchAll('hotels').catch(() => []);
@@ -525,6 +557,10 @@ async function migrateHotels() {
 
   const rows = [];
   for (const doc of docs) {
+    if (!DRY_RUN && !knownIds.has(doc.id)) {
+      logSkip(`Hotel ${doc.id}: no parent profile (orphan — skipped)`);
+      c.skipped++; continue;
+    }
     rows.push({
       id:            doc.id,
       property_name: doc.propertyName || doc.property_name || doc.name || '',
@@ -541,13 +577,13 @@ async function migrateHotels() {
   if (rows.length === 0) { logSkip('No hotel documents found'); return; }
   const { migrated, failed } = await pgUpsert('hotel_profiles', rows);
   c.migrated += migrated; c.failed += failed;
-  logOk(`Hotels: ${migrated} upserted, ${failed} failed`);
+  logOk(`Hotels: ${migrated} upserted, ${c.skipped} orphans skipped, ${failed} failed`);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 10 — Vendor Profiles
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateVendors() {
+async function migrateVendors(knownIds) {
   logPhase(10, 'Vendor Profiles  (/vendors → public.vendor_profiles)');
   const c    = counter('vendors');
   const docs = await fetchAll('vendors').catch(() => []);
@@ -555,6 +591,10 @@ async function migrateVendors() {
 
   const rows = [];
   for (const doc of docs) {
+    if (!DRY_RUN && !knownIds.has(doc.id)) {
+      logSkip(`Vendor ${doc.id}: no parent profile (orphan — skipped)`);
+      c.skipped++; continue;
+    }
     rows.push({
       id:          doc.id,
       shop_name:   doc.shopName   || doc.shop_name   || doc.name || '',
@@ -572,24 +612,33 @@ async function migrateVendors() {
   if (rows.length === 0) { logSkip('No vendor documents found'); return; }
   const { migrated, failed } = await pgUpsert('vendor_profiles', rows);
   c.migrated += migrated; c.failed += failed;
-  logOk(`Vendors: ${migrated} upserted, ${failed} failed`);
+  logOk(`Vendors: ${migrated} upserted, ${c.skipped} orphans skipped, ${failed} failed`);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // PHASE 11 — Audit Logs
+// actor_id FK is nullable — if the actor has no profile row, set it to null
+// rather than failing the whole insert.
 // ══════════════════════════════════════════════════════════════════════════
-async function migrateAuditLogs() {
+async function migrateAuditLogs(knownIds) {
   logPhase(11, 'Audit Logs  (/audit_logs → public.audit_logs)');
   const c    = counter('audit_logs');
   const docs = await fetchAll('audit_logs').catch(() => []);
   logInfo(`Found ${docs.length} audit log documents`);
 
+  let nulledActors = 0;
   const rows = [];
   for (const doc of docs) {
+    const rawActorId = doc.actorId || doc.actor_id || null;
+    // Null out actor_id if the referenced profile doesn't exist in our DB
+    const safeActorId = (!DRY_RUN && rawActorId && !knownIds.has(rawActorId))
+      ? (nulledActors++, null)
+      : rawActorId;
+
     rows.push({
       id:          doc.id,
       action:      doc.action      || 'unknown',
-      actor_id:    doc.actorId     || doc.actor_id     || null,
+      actor_id:    safeActorId,
       target_id:   doc.targetId    || doc.target_id    || null,
       target_type: doc.targetType  || doc.target_type  || null,
       details:     JSON.stringify(safeJson(doc.details || {})),
@@ -597,6 +646,7 @@ async function migrateAuditLogs() {
     });
   }
 
+  if (nulledActors > 0) logInfo(`Nulled actor_id on ${nulledActors} log(s) (actor not in profiles)`);
   if (rows.length === 0) { logSkip('No audit log documents found'); return; }
   const { migrated, failed } = await pgUpsert('audit_logs', rows);
   c.migrated += migrated; c.failed += failed;
@@ -621,23 +671,40 @@ async function main() {
     process.exit(1);
   }
 
-  const phases = [
-    [1,  migrateSettings ],
-    [2,  migrateProfiles ],
-    [3,  migrateWallets  ],
-    [4,  migrateDrivers  ],
-    [5,  migrateAgents   ],
-    [6,  migrateHandymen ],
-    [7,  migrateNannies  ],
-    [8,  migrateMaids    ],
-    [9,  migrateHotels   ],
-    [10, migrateVendors  ],
-    [11, migrateAuditLogs],
+  // Phase 1 & 2 run first; then we snapshot known profile IDs so
+  // all extension-table phases can guard against orphan FK violations.
+  const phase1And2 = [
+    [1, () => migrateSettings()],
+    [2, () => migrateProfiles()],
   ];
-
-  for (const [num, fn] of phases) {
+  for (const [num, fn] of phase1And2) {
     if (ONLY_PHASE && num !== ONLY_PHASE) continue;
     try { await fn(); }
+    catch (err) { recordError(`phase-${num}`, 'fatal', err); }
+  }
+
+  // Load every profile ID now in the DB (empty Set in dry-run mode)
+  let knownIds = new Set();
+  if (!ONLY_PHASE || ONLY_PHASE >= 3) {
+    try { knownIds = await loadKnownProfileIds(); logInfo(`Loaded ${knownIds.size} known profile IDs`); }
+    catch (e) { logErr(`Could not load profile IDs: ${e.message}`); }
+  }
+
+  const remainingPhases = [
+    [3,  (ids) => migrateWallets(ids)  ],
+    [4,  (ids) => migrateDrivers(ids)  ],
+    [5,  (ids) => migrateAgents(ids)   ],
+    [6,  (ids) => migrateHandymen(ids) ],
+    [7,  (ids) => migrateNannies(ids)  ],
+    [8,  (ids) => migrateMaids(ids)    ],
+    [9,  (ids) => migrateHotels(ids)   ],
+    [10, (ids) => migrateVendors(ids)  ],
+    [11, (ids) => migrateAuditLogs(ids)],
+  ];
+
+  for (const [num, fn] of remainingPhases) {
+    if (ONLY_PHASE && num !== ONLY_PHASE) continue;
+    try { await fn(knownIds); }
     catch (err) { recordError(`phase-${num}`, 'fatal', err); }
   }
 

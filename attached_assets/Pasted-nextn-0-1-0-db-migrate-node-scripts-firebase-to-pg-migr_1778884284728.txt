@@ -1,0 +1,121 @@
+nextn@0.1.0 db:migrate
+> node scripts/firebase-to-pg-migrator.js
+
+
+🚀  EataLyft — Firebase → Replit PostgreSQL Migrator
+    Mode: LIVE
+
+  ✓ PostgreSQL connection successful
+
+────────────────────────────────────────────────────────────
+ Phase 1: App Settings  (system/settings/* → public.app_settings)
+────────────────────────────────────────────────────────────
+  ✓ Mapped system/settings/maintenance/main (2 fields)
+  ✓ Mapped system/settings/launch/countdown (5 fields)
+  ✓ Mapped system/settings/hero/config (8 fields)
+  ✓ Mapped system/settings/app_showcase/config (6 fields)
+  ⊘ system/settings/frontend/config (not found)
+  ✓ Mapped system/settings/tax/config (3 fields)
+  ✓ Mapped system/settings/finance/config (2 fields)
+  ✓ Mapped system/settings/rides/config (2 fields)
+  ✓ Mapped system/settings/parcels/config (5 fields)
+  ⊘ system/settings/proximity/config (not found)
+  ⊘ system/settings/payments/config (not found)
+  ✓ Mapped system/settings/bus/config (10 fields)
+  ✓ Mapped system/settings/loyalty/config (5 fields)
+  ✓ Mapped system/settings/commissions/rates (9 fields)
+  ✓ Mapped system/settings/seo/config (8 fields)
+  ✓ Mapped system/settings/email/config (4 fields)
+  ✓ Mapped system/settings/third_party/config (3 fields)
+  ✓ Settings: 58 rows upserted, 0 failed
+
+────────────────────────────────────────────────────────────
+ Phase 2: Profiles  (/users → public.profiles)
+────────────────────────────────────────────────────────────
+  · Found 17 user documents
+  ✓ Profiles: 17 upserted, 0 failed
+
+────────────────────────────────────────────────────────────
+ Phase 3: Wallets  (/wallets → public.wallets)
+────────────────────────────────────────────────────────────
+  · Found 23 wallet documents
+  ⊘ Wallet 8H0G9mfSEuXg1xtBd1W7kXyFvrA2: profile not found (run phase 2 first)
+  ⊘ Wallet CR8wqH3M7uccUvrkMGFqrjLuOsU2: profile not found (run phase 2 first)
+  ⊘ Wallet L1uvxoSYs9aV7WsiJsnLxnPSrQx2: profile not found (run phase 2 first)
+  ⊘ Wallet mTzbBKuHJnc68EE6AsxCAOQvu5t1: profile not found (run phase 2 first)
+  ⊘ Wallet sBkIJU6UFgdJCyld1lLgFstafaa2: profile not found (run phase 2 first)
+  ⊘ Wallet x4ZICXfjOqMss0qEH5GYVBzkuzq1: profile not found (run phase 2 first)
+  ✓ Wallets: 17 upserted, 0 failed
+
+────────────────────────────────────────────────────────────
+ Phase 4: Driver Profiles  (/drivers → public.driver_profiles)
+────────────────────────────────────────────────────────────
+  · Found 0 driver documents
+  ✓ Drivers: 0 upserted, 0 failed
+
+────────────────────────────────────────────────────────────
+ Phase 5: Agent Profiles  (/agents → public.agent_profiles)
+────────────────────────────────────────────────────────────
+  · Found 1 agent documents
+  ✗ [agent_profiles] YiDTd6K3Ob2pVMvhlh94: insert or update on table "agent_profiles" violates foreign key constraint "agent_profiles_id_fkey"
+  ✓ Agents: 0 upserted, 1 failed
+
+────────────────────────────────────────────────────────────
+ Phase 6: Handyman Profiles  (/handymen → public.handyman_profiles)
+────────────────────────────────────────────────────────────
+  · Found 0 handyman documents
+  ✓ Handymen: 0 upserted, 0 failed
+
+────────────────────────────────────────────────────────────
+ Phase 7: Nanny Profiles  (/nannies → public.nanny_profiles)
+────────────────────────────────────────────────────────────
+  · Found 0 nanny documents
+  ✓ Nannies: 0 upserted, 0 failed
+
+────────────────────────────────────────────────────────────
+ Phase 8: Cleaner Profiles  (/maids → public.nanny_profiles service_type=cleaning)
+────────────────────────────────────────────────────────────
+  · Found 0 cleaner documents
+  ⊘ No cleaner documents found
+
+────────────────────────────────────────────────────────────
+ Phase 9: Hotel Profiles  (/hotels → public.hotel_profiles)
+────────────────────────────────────────────────────────────
+  · Found 0 hotel documents
+  ⊘ No hotel documents found
+
+────────────────────────────────────────────────────────────
+ Phase 10: Vendor Profiles  (/vendors → public.vendor_profiles)
+────────────────────────────────────────────────────────────
+  · Found 6 vendor documents
+  ✓ Vendors: 6 upserted, 0 failed
+
+────────────────────────────────────────────────────────────
+ Phase 11: Audit Logs  (/audit_logs → public.audit_logs)
+────────────────────────────────────────────────────────────
+  · Found 1 audit log documents
+  ✗ [audit_logs] UspLg97MlodxZi6La7YT: insert or update on table "audit_logs" violates foreign key constraint "audit_logs_actor_id_fkey"
+  ✓ Audit logs: 0 upserted, 1 failed
+
+════════════════════════════════════════════════════════════
+ Migration Summary
+════════════════════════════════════════════════════════════
+  settings         migrated=58  skipped=0  failed=0
+  profiles         migrated=17  skipped=0  failed=0
+  wallets          migrated=17  skipped=6  failed=0
+  drivers          migrated=0  skipped=0  failed=0
+  agents           migrated=0  skipped=0  failed=1
+  handymen         migrated=0  skipped=0  failed=0
+  nannies          migrated=0  skipped=0  failed=0
+  maids            migrated=0  skipped=0  failed=0
+  hotels           migrated=0  skipped=0  failed=0
+  vendors          migrated=6  skipped=0  failed=0
+  audit_logs       migrated=0  skipped=0  failed=1
+────────────────────────────────────────────────────────────
+  TOTAL              migrated=98  failed=2
+
+⚠️  2 error(s) encountered:
+   [agent_profiles] YiDTd6K3Ob2pVMvhlh94: insert or update on table "agent_profiles" violates foreign key constraint "agent_profiles_id_fkey"
+   [audit_logs] UspLg97MlodxZi6La7YT: insert or update on table "audit_logs" violates foreign key constraint "audit_logs_actor_id_fkey"
+
+⚠️  Migration complete with errors. Check output above.
