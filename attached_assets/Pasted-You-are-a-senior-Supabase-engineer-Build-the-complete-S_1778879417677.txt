@@ -1,0 +1,269 @@
+You are a senior Supabase engineer. Build the complete Supabase backend for this project — schema, RLS, Edge Functions, and settings/config tables — so the project can cut over from Firebase with zero manual reconfiguration.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART A — SUPABASE PROJECT SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Generate a setup checklist file: SUPABASE_SETUP.md
+It must contain exact steps to:
+1. Create a Supabase project at https://supabase.com
+2. Copy Project URL, anon key, service role key
+3. Set env vars (list every variable the project needs)
+4. Run migrations: npx supabase db push
+5. Deploy Edge Functions: npx supabase functions deploy --all
+6. Enable Realtime on required tables
+7. Run the one-click migrator (Prompt 2)
+
+Also generate: .env.example with every required variable, labelled clearly.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART B — FULL POSTGRESQL SCHEMA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/001_schema.sql
+
+-- Enums
+CREATE TYPE user_role AS ENUM ('customer','driver','agent','handyman','nanny','maid','hotel','admin','superadmin');
+CREATE TYPE account_status AS ENUM ('active','pending','suspended','incomplete');
+CREATE TYPE tx_type AS ENUM ('credit','debit');
+
+-- Core profiles (single source of truth — replaces /users/{uid})
+CREATE TABLE public.profiles (
+  id               UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email            TEXT NOT NULL,
+  role             user_role NOT NULL DEFAULT 'customer',
+  display_name     TEXT,
+  phone            TEXT,
+  photo_url        TEXT,
+  status           account_status NOT NULL DEFAULT 'pending',
+  created_by_admin BOOLEAN DEFAULT FALSE,
+  firebase_uid     TEXT UNIQUE,        -- stores old Firebase UID for migration mapping
+  created_at       TIMESTAMPTZ DEFAULT NOW(),
+  updated_at       TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Role-specific extension tables
+CREATE TABLE public.driver_profiles (
+  id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  vehicle_type TEXT, vehicle_plate TEXT, license_number TEXT, is_available BOOLEAN DEFAULT TRUE
+);
+CREATE TABLE public.agent_profiles (
+  id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  agency_name TEXT, region TEXT
+);
+CREATE TABLE public.handyman_profiles (
+  id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  skills TEXT[], is_available BOOLEAN DEFAULT TRUE
+);
+CREATE TABLE public.nanny_profiles (
+  id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  experience_yrs INT, languages TEXT[]
+);
+CREATE TABLE public.maid_profiles (
+  id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  services TEXT[], is_available BOOLEAN DEFAULT TRUE
+);
+CREATE TABLE public.hotel_profiles (
+  id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  property_name TEXT, address TEXT, star_rating INT CHECK (star_rating BETWEEN 1 AND 5)
+);
+
+-- Wallets
+CREATE TABLE public.wallets (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID UNIQUE NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  balance    NUMERIC(12,2) NOT NULL DEFAULT 0.00,
+  currency   TEXT NOT NULL DEFAULT 'XAF',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Wallet transactions
+CREATE TABLE public.wallet_transactions (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  wallet_id   UUID NOT NULL REFERENCES public.wallets(id) ON DELETE CASCADE,
+  amount      NUMERIC(12,2) NOT NULL,
+  type        tx_type NOT NULL,
+  description TEXT,
+  reference   TEXT,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- *** APP SETTINGS TABLE (replaces any Firebase Remote Config / Firestore settings docs) ***
+-- Stores all app-wide configuration that was previously scattered across Firestore
+CREATE TABLE public.app_settings (
+  key         TEXT PRIMARY KEY,
+  value       JSONB NOT NULL,
+  description TEXT,
+  updated_by  UUID REFERENCES public.profiles(id),
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- *** ROLE PERMISSIONS TABLE (replaces custom claim logic) ***
+CREATE TABLE public.role_permissions (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  role       user_role NOT NULL,
+  permission TEXT NOT NULL,
+  UNIQUE(role, permission)
+);
+
+-- Seed default permissions
+INSERT INTO public.role_permissions (role, permission) VALUES
+  ('admin','create_user'),('admin','delete_user'),('admin','suspend_user'),
+  ('admin','view_all_profiles'),('admin','edit_settings'),('admin','view_wallets'),
+  ('superadmin','create_user'),('superadmin','delete_user'),('superadmin','suspend_user'),
+  ('superadmin','view_all_profiles'),('superadmin','edit_settings'),('superadmin','view_wallets'),
+  ('superadmin','manage_admins'),
+  ('driver','view_own_profile'),('driver','update_own_profile'),
+  ('agent','view_own_profile'),('agent','update_own_profile'),
+  ('handyman','view_own_profile'),('handyman','update_own_profile'),
+  ('nanny','view_own_profile'),('nanny','update_own_profile'),
+  ('maid','view_own_profile'),('maid','update_own_profile'),
+  ('hotel','view_own_profile'),('hotel','update_own_profile'),
+  ('customer','view_own_profile'),('customer','update_own_profile');
+
+-- Seed default app settings (scan the project and insert all Firebase/Firestore config docs here)
+INSERT INTO public.app_settings (key, value, description) VALUES
+  ('app_name', '"Your App Name"', 'Display name of the application'),
+  ('currency', '"XAF"', 'Default currency for wallets'),
+  ('min_wallet_topup', '500', 'Minimum wallet top-up amount'),
+  ('roles_require_approval', '["driver","handyman","nanny","maid","hotel"]', 'Roles that need admin approval after self-signup'),
+  ('support_email', '"support@yourapp.com"', 'Support contact email'),
+  ('maintenance_mode', 'false', 'Put app in maintenance mode'),
+  ('referral_bonus', '250', 'Bonus credited on referral');
+-- IMPORTANT: Scan the entire Firestore database for any /settings, /config, /remoteConfig
+-- documents and add each field as a row in app_settings here.
+
+-- Auto-updated timestamps
+CREATE OR REPLACE FUNCTION update_updated_at()
+RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = NOW(); RETURN NEW; END; $$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_profiles_ts BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER trg_wallets_ts BEFORE UPDATE ON public.wallets FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER trg_settings_ts BEFORE UPDATE ON public.app_settings FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+-- Auto-create wallet + profile sync trigger on new auth user
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles(id, email, role, status)
+  VALUES (
+    NEW.id, NEW.email,
+    COALESCE((NEW.raw_user_meta_data->>'role')::user_role, 'customer'),
+    CASE WHEN (NEW.raw_user_meta_data->>'created_by_admin')::boolean THEN 'active' ELSE 'pending' END
+  ) ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.wallets(user_id) VALUES (NEW.id) ON CONFLICT DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART C — ROW LEVEL SECURITY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/002_rls.sql
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.driver_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agent_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.handyman_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.nanny_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.maid_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hotel_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wallets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wallet_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.role_permissions ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION is_admin() RETURNS BOOLEAN AS $$
+  SELECT EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role IN ('admin','superadmin'));
+$$ LANGUAGE sql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION has_permission(p text) RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.role_permissions rp
+    JOIN public.profiles pr ON pr.role = rp.role
+    WHERE pr.id = auth.uid() AND rp.permission = p
+  );
+$$ LANGUAGE sql SECURITY DEFINER;
+
+-- profiles
+CREATE POLICY "own or admin" ON public.profiles FOR ALL USING (id = auth.uid() OR is_admin());
+
+-- role extension tables
+DO $$ DECLARE t TEXT; BEGIN
+  FOR t IN SELECT unnest(ARRAY['driver_profiles','agent_profiles','handyman_profiles','nanny_profiles','maid_profiles','hotel_profiles']) LOOP
+    EXECUTE format('CREATE POLICY "own or admin" ON public.%I FOR ALL USING (id = auth.uid() OR is_admin())', t);
+  END LOOP;
+END $$;
+
+-- wallets: read own or admin; write only via Edge Function (service role)
+CREATE POLICY "wallet read" ON public.wallets FOR SELECT USING (user_id = auth.uid() OR is_admin());
+CREATE POLICY "wallet admin write" ON public.wallets FOR UPDATE USING (is_admin());
+
+-- wallet transactions
+CREATE POLICY "tx read" ON public.wallet_transactions FOR SELECT
+  USING (wallet_id IN (SELECT id FROM public.wallets WHERE user_id = auth.uid()) OR is_admin());
+
+-- app_settings: anyone authenticated can read; only admin can write
+CREATE POLICY "settings read" ON public.app_settings FOR SELECT USING (auth.uid() IS NOT NULL);
+CREATE POLICY "settings write" ON public.app_settings FOR ALL USING (is_admin());
+
+-- role_permissions: read-only for all authenticated
+CREATE POLICY "permissions read" ON public.role_permissions FOR SELECT USING (auth.uid() IS NOT NULL);
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART D — EDGE FUNCTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FILE: supabase/functions/create-user-by-admin/index.ts
+- Verify JWT: caller must have role admin or superadmin
+- admin.createUser({ email, password, email_confirm:true, user_metadata:{ role, display_name, phone, created_by_admin:true } })
+- Insert profile (status: active), role-specific table row, wallet
+- generateLink({ type:'recovery', email }) and send welcome email
+- Return { success, uid }
+
+FILE: supabase/functions/delete-user-by-admin/index.ts
+- Verify JWT: caller must be admin/superadmin
+- Delete wallet_transactions → wallets → role table → profiles → auth.admin.deleteUser(uid)
+- Return { success }
+
+FILE: supabase/functions/wallet-operation/index.ts
+- Accepts { user_id, amount, type:'credit'|'debit', description, reference }
+- Calls Postgres RPC update_wallet_balance (atomic, race-condition-safe)
+- Returns { success, new_balance }
+
+FILE: supabase/functions/sync-settings/index.ts
+- Admin-only: reads all rows from app_settings and returns as flat key:value object
+- Used by the migration script and app boot to load config once
+
+SQL RPC for wallet:
+FILE: supabase/migrations/003_wallet_rpc.sql
+CREATE OR REPLACE FUNCTION update_wallet_balance(
+  p_user_id UUID, p_amount NUMERIC, p_type TEXT, p_description TEXT, p_reference TEXT DEFAULT NULL
+) RETURNS NUMERIC AS $$
+DECLARE v_balance NUMERIC;
+BEGIN
+  SELECT balance INTO v_balance FROM public.wallets WHERE user_id = p_user_id FOR UPDATE;
+  IF p_type = 'debit' AND v_balance < p_amount THEN RAISE EXCEPTION 'Insufficient balance'; END IF;
+  UPDATE public.wallets
+    SET balance = balance + CASE WHEN p_type='credit' THEN p_amount ELSE -p_amount END
+    WHERE user_id = p_user_id
+    RETURNING balance INTO v_balance;
+  INSERT INTO public.wallet_transactions(wallet_id, amount, type, description, reference)
+    SELECT id, p_amount, p_type::tx_type, p_description, p_reference FROM public.wallets WHERE user_id = p_user_id;
+  RETURN v_balance;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES FOR PROMPT 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ SUPABASE_SETUP.md
+✔ .env.example
+✔ supabase/migrations/001_schema.sql
+✔ supabase/migrations/002_rls.sql
+✔ supabase/migrations/003_wallet_rpc.sql
+✔ supabase/functions/create-user-by-admin/index.ts
+✔ supabase/functions/delete-user-by-admin/index.ts
+✔ supabase/functions/wallet-operation/index.ts
+✔ supabase/functions/sync-settings/index.ts
