@@ -815,6 +815,36 @@ export async function adminAdjustWalletAction(userId: string, data: Partial<{ ba
     return { success: true };
 }
 
+/**
+ * Section 5 — Wallet startup check.
+ * Called on login for every role to guarantee a /wallets/{uid} document always exists.
+ * Uses merge so the call is idempotent and never overwrites an existing balance.
+ */
+export async function ensureWalletAction(uid: string, role: string = 'user') {
+    const db = getDb();
+    if (!db) return { success: false, error: 'Database offline' };
+    try {
+        const walletRef = db.collection('wallets').doc(uid);
+        const snap = await walletRef.get();
+        if (!snap.exists) {
+            await walletRef.set({
+                uid,
+                role,
+                balance: 0,
+                points: 0,
+                currency: '₣',
+                status: 'active',
+                createdAt: Timestamp.now(),
+                updatedAt: Timestamp.now(),
+            });
+        }
+        return { success: true };
+    } catch (e) {
+        console.error('[ensureWalletAction]', e);
+        return { success: false, error: (e as Error).message };
+    }
+}
+
 export async function getAdminDashboardStats() {
     const db = getDb(); if (!db) return { success: false };
     const [users, missions, vendors, pageviews, pwaInstalls, pwaClicks] = await Promise.all([

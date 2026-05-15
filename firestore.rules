@@ -151,9 +151,31 @@ service cloud.firestore {
     match /vendors/{id}      { allow read: if true; }
     match /supermarkets/{id} { allow read: if true; allow write: if isAdmin(); }
     match /menu/{id}         { allow read: if true; }
-    match /handymen/{id}     { allow read: if true; }
-    match /nannies/{id}      { allow read: if true; }
     match /trips/{id}        { allow read: if true; }
+
+    // Handymen — public read for marketplace discovery; writes restricted to owner or admin.
+    match /handymen/{id} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.auth.uid == id;
+      allow update: if isOwner(id) || isAdmin();
+      allow delete: if isAdmin();
+      match /{allSubcollections=**} {
+        allow read:  if isOwner(id) || isAdmin() || isAccountant();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Nannies — public read for marketplace discovery; writes restricted to owner or admin.
+    match /nannies/{id} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.auth.uid == id;
+      allow update: if isOwner(id) || isAdmin();
+      allow delete: if isAdmin();
+      match /{allSubcollections=**} {
+        allow read:  if isOwner(id) || isAdmin() || isAccountant();
+        allow write: if isAdmin();
+      }
+    }
 
     match /broadcast_notifications/{id} {
       allow read: if isSignedIn();

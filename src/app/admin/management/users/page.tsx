@@ -19,6 +19,7 @@ import { collection, query } from 'firebase/firestore';
 import {
     deleteUserAction,
     createUserAction,
+    createAdminAction,
     createDriverAction,
     createAgentAction,
     createHandymanAction,
@@ -40,6 +41,7 @@ const ROLE_OPTIONS = [
     { value: 'cleaner',  label: 'Cleaning Pro (Maid)',  icon: '🧹' },
     { value: 'hotel',    label: 'Hotel Manager',        icon: '🏨' },
     { value: 'creator',  label: 'Influencer / Creator', icon: '⭐' },
+    { value: 'admin',    label: 'Administrator',        icon: '🛡️' },
 ];
 
 const userSchema = z.object({
@@ -123,6 +125,14 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 result = await createInfluencerAction({
                     email: data.email, password: data.password,
                     name: `${data.firstName} ${data.lastName}`.trim(),
+                });
+            } else if (data.role === 'admin') {
+                result = await createAdminAction({
+                    email: data.email, password: data.password,
+                    displayName: `${data.firstName} ${data.lastName}`.trim(),
+                    role: 'admin',
+                    permissions: ['users', 'missions', 'finance', 'settings'],
+                    createdBy: 'admin-panel',
                 });
             } else {
                 result = await createUserAction({
