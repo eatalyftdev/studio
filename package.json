@@ -14,7 +14,10 @@
     "redis:ping": "node scripts/redis-ping.js",
     "redis:init": "node scripts/redis-init.js",
     "redis:warmup": "node scripts/redis-warmup.js",
-    "redis:validate": "node scripts/redis-validate.js"
+    "redis:validate": "node scripts/redis-validate.js",
+    "db:migrate": "node scripts/firebase-to-pg-migrator.js",
+    "db:migrate:dry": "node scripts/firebase-to-pg-migrator.js --dry-run",
+    "db:init": "psql $DATABASE_URL < scripts/init-db.sql"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1047.0",
