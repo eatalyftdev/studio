@@ -98,6 +98,7 @@ async function logToFirestore(data: {
     if (!isAdminConfigured()) return;
     const { Timestamp } = await import('firebase-admin/firestore');
     const db = getAdminFirestore();
+    if (!db) return;
     const now = Timestamp.now();
     await db.collection('whatsapp_messages').doc(data.id).set({
       id:             data.id,
@@ -130,6 +131,7 @@ async function writeDeadLetter(payload: unknown, error: string): Promise<void> {
     if (!isAdminConfigured()) return;
     const { Timestamp } = await import('firebase-admin/firestore');
     const db = getAdminFirestore();
+    if (!db) return;
     await db.collection('wa_dead_letter').add({ payload, error, createdAt: Timestamp.now() });
   } catch {}
 }
@@ -144,6 +146,7 @@ async function updateMessageStatus(
     if (!isAdminConfigured()) return;
     const { Timestamp, FieldValue } = await import('firebase-admin/firestore');
     const db = getAdminFirestore();
+    if (!db) return;
     const snap = await db.collection('whatsapp_messages')
       .where('wamid', '==', wamid)
       .limit(1)

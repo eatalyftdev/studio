@@ -26,6 +26,7 @@ async function db() {
  */
 export async function createWallet(uid: string, role: UserRole): Promise<void> {
   const firestore = await db();
+  if (!firestore) return;
   const walletRef = firestore.collection(COLLECTIONS.WALLETS).doc(uid);
 
   const snap = await walletRef.get();
@@ -48,6 +49,7 @@ export async function createWallet(uid: string, role: UserRole): Promise<void> {
 /** Fetch a user's wallet. Returns null if not found. */
 export async function getWallet(uid: string): Promise<Wallet | null> {
   const firestore = await db();
+  if (!firestore) return null;
   const snap = await firestore.collection(COLLECTIONS.WALLETS).doc(uid).get();
   if (!snap.exists) return null;
   return snap.data() as Wallet;
@@ -72,6 +74,7 @@ export async function creditWallet(
   description?: string
 ): Promise<number> {
   const firestore = await db();
+  if (!firestore) return 0;
   const walletRef = firestore.collection(COLLECTIONS.WALLETS).doc(uid);
   let newBalance = 0;
 

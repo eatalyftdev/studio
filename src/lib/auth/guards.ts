@@ -86,6 +86,7 @@ async function extractAndVerify(request: NextRequest): Promise<
   try {
     const { getAdminFirestore } = await import('@/lib/firebase-admin');
     const firestore = getAdminFirestore();
+    if (!firestore) throw new Error('Firestore not initialized');
     const col = collectionForRole(payload.role as UserRole);
     const userSnap = await firestore.collection(col).doc(payload.uid).get();
     if (userSnap.exists) {

@@ -17,6 +17,12 @@ import { getAdminFirestore } from '@/lib/firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { UIDRole } from '@/lib/uid-generator';
 
+function requireFirestore(): FirebaseFirestore.Firestore {
+  const fs = getAdminFirestore();
+  if (!fs) throw new Error('Firebase Admin not initialised — check FB_PROJECT_ID / FB_CLIENT_EMAIL / FB_PRIVATE_KEY env vars.');
+  return fs;
+}
+
 // ─── UID Generator (Admin SDK version) ───────────────────────────────────────
 
 function datePart(): string {
@@ -55,7 +61,7 @@ const ROLE_COLLECTION: Record<UIDRole, string> = {
 };
 
 async function generateUID(role: UIDRole): Promise<string> {
-  const db = getAdminFirestore();
+  const db = requireFirestore();
   const prefix = PREFIX_MAP[role];
   const counterRef = db.doc('counters/sequences');
   let seq = 1;
@@ -108,7 +114,7 @@ export async function createELDriverAction(payload: {
   assigned_zone?: string;
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('driver');
     const now = FieldValue.serverTimestamp();
 
@@ -156,7 +162,7 @@ export async function createELHandymanAction(payload: {
   service_area?:     string;
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('handyman');
     const now = FieldValue.serverTimestamp();
 
@@ -199,7 +205,7 @@ export async function createELDispatcherAction(payload: {
   shift?:         'morning' | 'afternoon' | 'night';
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('dispatcher');
     const now = FieldValue.serverTimestamp();
 
@@ -240,7 +246,7 @@ export async function createELSubAgentAction(payload: {
   commission_rate?: number;
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('sub_agent');
     const now = FieldValue.serverTimestamp();
 
@@ -299,7 +305,7 @@ export async function createELAgencyAction(payload: {
   commission_rate?:number;
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('agency');
     const now = FieldValue.serverTimestamp();
 
@@ -340,7 +346,7 @@ export async function createELAccountantAction(payload: {
   assigned_scope?: string[];
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('accountant');
     const now = FieldValue.serverTimestamp();
 
@@ -375,7 +381,7 @@ export async function createELCustomerAction(payload: {
   referred_by?: string;
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('customer');
     const now = FieldValue.serverTimestamp();
 
@@ -419,7 +425,7 @@ export async function createELOrderAction(payload: {
   notes?:            string;
 }): Promise<ActionResult<{ custom_uid: string }>> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('order');
     const now = FieldValue.serverTimestamp();
 
@@ -476,7 +482,7 @@ export async function createELDeliveryAction(payload: {
   notes?:           string;
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('delivery');
     const now = FieldValue.serverTimestamp();
 
@@ -532,7 +538,7 @@ export async function createELTransactionAction(payload: {
   metadata?:          Record<string, any>;
 }): Promise<ActionResult> {
   try {
-    const db  = getAdminFirestore();
+    const db  = requireFirestore();
     const uid = await generateUID('transaction');
     const now = FieldValue.serverTimestamp();
 

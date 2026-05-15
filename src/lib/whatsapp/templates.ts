@@ -211,6 +211,7 @@ export async function seedTemplates(): Promise<{ seeded: number; errors: string[
     const { Timestamp } = await import('firebase-admin/firestore');
     const { v4: uuid } = await import('uuid');
     const db = getAdminFirestore();
+    if (!db) return { seeded: 0, errors: ['Firestore not initialized'] };
 
     for (const template of TEMPLATE_DEFINITIONS) {
       try {
@@ -243,6 +244,7 @@ export async function getActiveTemplates(serviceType?: string): Promise<WhatsApp
     const { getAdminFirestore, isAdminConfigured } = await import('@/lib/firebase-admin');
     if (!isAdminConfigured()) return TEMPLATE_DEFINITIONS.map((t, i) => ({ ...t, id: String(i), createdAt: new Date(), updatedAt: new Date() }));
     const db = getAdminFirestore();
+    if (!db) return TEMPLATE_DEFINITIONS.map((t, i) => ({ ...t, id: String(i), createdAt: new Date(), updatedAt: new Date() }));
     let q = db.collection('whatsapp_templates').where('isActive', '==', true);
     if (serviceType) q = q.where('serviceType', '==', serviceType) as any;
     const snap = await q.get();
