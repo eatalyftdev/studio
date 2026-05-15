@@ -153,6 +153,9 @@ export const POST = withAdminAuth(async (req: NextRequest, auth: AuthContext) =>
   }
 
   const db = getAdminFirestore();
+  if (!db) {
+    return NextResponse.json({ error: 'Firestore not initialized' }, { status: 503 });
+  }
   const jobRef = db
     .collection('system').doc('settings')
     .collection('cron_jobs').doc(jobId);

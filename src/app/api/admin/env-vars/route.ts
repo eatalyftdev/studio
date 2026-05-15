@@ -69,6 +69,7 @@ export const GET = withAdminAuth(async (_req: NextRequest) => {
   if (isAdminConfigured()) {
     try {
       const db = getAdminFirestore();
+      if (!db) throw new Error('Firestore not initialized');
       const configSnap = await db
         .collection('system').doc('settings')
         .collection('env_config').doc('custom')
@@ -109,6 +110,9 @@ export const POST = withAdminAuth(async (req: NextRequest, auth: AuthContext) =>
   }
 
   const db = getAdminFirestore();
+  if (!db) {
+    return NextResponse.json({ error: 'Firestore not initialized' }, { status: 503 });
+  }
   const configRef = db
     .collection('system').doc('settings')
     .collection('env_config').doc('custom');

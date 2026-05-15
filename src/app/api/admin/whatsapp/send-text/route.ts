@@ -47,6 +47,7 @@ async function check24hWindow(phone: string): Promise<boolean> {
     const { getAdminFirestore, isAdminConfigured } = await import('@/lib/firebase-admin');
     if (!isAdminConfigured()) return true; // allow in dev
     const db = getAdminFirestore();
+    if (!db) return true;
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const snap = await db
       .collection('whatsapp_messages')

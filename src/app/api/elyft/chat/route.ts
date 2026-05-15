@@ -32,6 +32,7 @@ async function loadSystemPrompt(panelRole: PanelRole): Promise<string> {
   try {
     if (!process.env.FIREBASE_SERVICE_ACCOUNT_KEY) return DEFAULT_SYSTEM_PROMPT;
     const db = getAdminFirestore();
+    if (!db) return DEFAULT_SYSTEM_PROMPT;
     const snap = await db
       .collection('ai_templates')
       .where('role', '==', panelRole)
@@ -103,6 +104,7 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
     try {
       const db = getAdminFirestore();
+      if (!db) throw new Error('Firestore not initialized');
       const batch = db.batch();
 
       // User message

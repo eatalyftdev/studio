@@ -67,9 +67,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'missing_id_token' }, { status: 400 });
   }
 
+  const adminAuth = getAdminAuth();
+  if (!adminAuth) {
+    return NextResponse.json(
+      { error: 'server_misconfigured', detail: 'Firebase Admin Auth not initialized' },
+      { status: 503 }
+    );
+  }
+
   let decoded;
   try {
-    decoded = await getAdminAuth().verifyIdToken(idToken, true);
+    decoded = await adminAuth.verifyIdToken(idToken, true);
   } catch (e) {
     return NextResponse.json(
       { error: 'invalid_id_token', detail: (e as Error).message },
@@ -84,12 +92,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'id_token_too_old' }, { status: 401 });
   }
 
-  // Resolve role from custom claims or Firestore
+  // Resolve role from custom claims or Firestore/PostgreSQL
   let role: string = (decoded.role as string) || '';
   if (!role) {
     try {
-      const snap = await getAdminFirestore().collection('users').doc(decoded.uid).get();
-      role = (snap.exists ? (snap.data()?.role as string) : '') || 'user';
+      const adminFirestore = getAdminFirestore();
+      if (adminFirestore) {
+        const snap = await adminFirestore.collection('users').doc(decoded.uid).get();
+        role = (snap.exists ? (snap.data()?.role as string) : '') || 'user';
+      } else {
+        const { query } = await import('@/lib/supabase-server');
+        const rows = await query<{ role: string }>(
+          'SELECT role FROM public.profiles WHERE id = $1 LIMIT 1',
+          [decoded.uid]
+        );
+        role = rows[0]?.role || 'user';
+      }
     } catch {
       role = 'user';
     }

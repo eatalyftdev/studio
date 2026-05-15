@@ -30,6 +30,7 @@ export const GET = withAdminAuth(async (req: NextRequest): Promise<NextResponse>
     if (!isAdminConfigured()) return NextResponse.json({ messages: [] });
     const { Timestamp } = await import('firebase-admin/firestore');
     const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ messages: [] });
 
     let q: FirebaseFirestore.Query = db.collection('whatsapp_messages').orderBy('createdAt', 'desc').limit(limit);
     if (dir)     q = q.where('direction', '==', dir);

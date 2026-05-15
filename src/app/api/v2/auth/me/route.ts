@@ -25,6 +25,13 @@ export const GET = verifyAuth(async (request: NextRequest, auth) => {
     const { getAdminFirestore } = await import('@/lib/firebase-admin');
     const firestore = getAdminFirestore();
 
+    if (!firestore) {
+      return NextResponse.json(
+        { error: 'INTERNAL_ERROR', message: 'Firebase not configured on this server.' },
+        { status: 503 }
+      );
+    }
+
     const collection = collectionForRole(auth.role);
     const userSnap   = await firestore.collection(collection).doc(auth.uid).get();
 

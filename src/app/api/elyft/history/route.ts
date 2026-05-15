@@ -29,6 +29,7 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
 
   try {
     const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'Firestore not initialized' }, { status: 503 });
 
     if (threadId) {
       // Single thread message history

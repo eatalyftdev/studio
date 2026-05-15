@@ -167,6 +167,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { getAdminFirestore } = await import('@/lib/firebase-admin');
     const firestore = getAdminFirestore();
 
+    if (!firestore) {
+      return NextResponse.json(
+        { error: 'INTERNAL_ERROR', message: 'Firebase not configured on this server.' },
+        { status: 503 }
+      );
+    }
+
     // 7. Write user doc to role collection
     await firestore.collection(collection).doc(uid).set(baseDoc);
 

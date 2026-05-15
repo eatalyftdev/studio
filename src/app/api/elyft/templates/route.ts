@@ -27,6 +27,7 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
 
   try {
     const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ ok: true, templates: [] });
     let q = isAdmin(decoded.role)
       ? db.collection('ai_templates').orderBy('updatedAt', 'desc').limit(200)
       : db.collection('ai_templates').where('role', '==', role).where('isActive', '==', true).limit(50);
@@ -59,6 +60,7 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
 
   try {
     const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'Firestore not initialized' }, { status: 503 });
     await db.collection('ai_templates').doc(id).set(doc);
     return NextResponse.json({ ok: true, template: doc }, { status: 201 });
   } catch (e) {
@@ -80,6 +82,7 @@ export const PUT = withAuth(async (request: NextRequest, decoded) => {
 
   try {
     const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'Firestore not initialized' }, { status: 503 });
     await db.collection('ai_templates').doc(id).update({ ...updates, updatedAt: Timestamp.now() });
     return NextResponse.json({ ok: true });
   } catch (e) {
@@ -96,6 +99,7 @@ export const DELETE = withAuth(async (request: NextRequest, decoded) => {
 
   try {
     const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'Firestore not initialized' }, { status: 503 });
     await db.collection('ai_templates').doc(id).delete();
     return NextResponse.json({ ok: true });
   } catch (e) {

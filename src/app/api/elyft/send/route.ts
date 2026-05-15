@@ -52,6 +52,7 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
   if (isAdminConfigured()) {
     try {
       const db = getAdminFirestore();
+      if (!db) throw new Error('Firestore not initialized');
       const batch = db.batch();
       batch.set(db.collection('elyft_messages').doc(), {
         id: uuid(), threadId, userId: targetUserId, role: 'user', panelRole,

@@ -147,16 +147,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Either template or customMessage is required' }, { status: 400 });
   }
 
-  let firestore: FirebaseFirestore.Firestore;
-  try {
-    firestore = getAdminFirestore();
-  } catch {
+  const firestore = getAdminFirestore();
+  if (!firestore) {
     return NextResponse.json({ error: 'Firestore unavailable' }, { status: 503 });
   }
 
   try {
     const { getAdminAuth } = await import('@/lib/firebase-admin');
-    await getAdminAuth().verifyIdToken(token);
+    const auth = getAdminAuth();
+    if (!auth) throw new Error('Auth not initialized');
+    await auth.verifyIdToken(token);
   } catch {
     return NextResponse.json({ error: 'UNAUTHORIZED — invalid Firebase token' }, { status: 401 });
   }
