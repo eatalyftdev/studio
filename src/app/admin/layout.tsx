@@ -223,6 +223,7 @@ const AdminSidebar = () => {
           { href: '/admin/settings/incidents', label: 'Incidents', icon: Siren, permission: 'settings' },
           { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles, permission: 'settings' },
           { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash, permission: 'settings' },
+          { href: '/admin/migration', label: 'DB Migration Monitor', icon: Database, permission: 'settings' },
           { href: '/status', label: 'System Status', icon: ActivityIcon },
         ]
       }
