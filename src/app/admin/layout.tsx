@@ -78,6 +78,7 @@ import {
     Bot,
     Hash,
     UserCheck,
+    Database,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
