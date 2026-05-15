@@ -1,0 +1,140 @@
+You are a senior full-stack Firebase/Firestore engineer. Your job is to perform a deep audit of this entire codebase and fix all issues described below. Scan every relevant file — auth flows, Firestore writes, Cloud Functions, security rules, admin panel, and wallet logic — then apply all fixes in place.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 1 — FIRESTORE SIGN-UP STORAGE BUG
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PROBLEM: When the following role types self-register, their profile data is NOT being saved to Firestore:
+  Roles affected: driver, agent, handyman, nanny, maid (care), hotel
+
+REQUIRED FIX:
+1. Locate every sign-up / registration handler for each of these roles.
+2. After successful Firebase Auth user creation (createUserWithEmailAndPassword or equivalent), ensure a Firestore document is immediately written to the ROOT-LEVEL collection that matches the role:
+   - /drivers/{uid}
+   - /agents/{uid}
+   - /handymen/{uid}
+   - /nannies/{uid}
+   - /maids/{uid}   (also referred to as "care")
+   - /hotels/{uid}
+3. Also write a unified profile record to /users/{uid} containing: uid, email, role, displayName, phone, createdAt (serverTimestamp), status: "pending", wallet: { balance: 0, currency: "XAF" }
+4. If any sign-up uses a multi-step form or wizard, ensure the Firestore write is NOT skipped if the user exits mid-flow — write a partial record with status: "incomplete" and update it on completion.
+5. Wrap all Firestore writes in try/catch with proper error logging. Never silently swallow errors.
+6. Add a check: if the document already exists (re-registration attempt), MERGE the data, do not overwrite.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 2 — ADMIN GOD MODE: CREATE ALL ROLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PROBLEM: Admin cannot create accounts for all role types from the admin panel.
+
+REQUIRED FIX:
+1. In the admin panel, create a "Create User" flow that supports ALL roles:
+   driver | agent | handyman | nanny | maid | hotel | admin | customer
+2. The creation flow must:
+   a. Call a privileged Cloud Function (NOT client-side auth) named createUserByAdmin that:
+      - Uses Firebase Admin SDK to create the Firebase Auth user (admin.auth().createUser())
+      - Sets a custom claim: { role: "<roleType>", createdByAdmin: true }
+      - Writes the full profile to /users/{uid} AND to the role-specific root collection (e.g. /drivers/{uid})
+      - Initialises the wallet: /wallets/{uid} → { balance: 0, currency: "XAF", transactions: [] }
+      - Sets account status to "active" (admin-created accounts are pre-approved)
+      - Sends a password-reset / welcome email via Firebase so the new user can set their own password
+   b. The function must enforce that only callers with role === "admin" or role === "superadmin" can invoke it (verify custom claims server-side).
+3. The admin panel UI must show a role selector dropdown with all 8 roles, plus required fields per role (e.g. vehicle type for driver, property name for hotel).
+4. After creation, the new user must appear immediately in the relevant admin table/list (real-time listener update).
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 3 — LOGIN AFTER ADMIN CREATES ACCOUNT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PROBLEM: Users created by admin cannot always log in or are not routed correctly after login.
+
+REQUIRED FIX:
+1. On login (signInWithEmailAndPassword), after authentication:
+   a. Call getIdTokenResult(true) to force-refresh and read custom claims.
+   b. Use the role claim to determine the correct dashboard route:
+      - driver → /dashboard/driver
+      - agent → /dashboard/agent
+      - handyman → /dashboard/handyman
+      - nanny → /dashboard/nanny
+      - maid → /dashboard/maid
+      - hotel → /dashboard/hotel
+      - admin / superadmin → /admin
+      - customer → /dashboard/customer
+   c. If the user's Firestore /users/{uid} document does not yet exist (edge case), create it from the Auth token data before routing.
+2. If status === "pending" (self-registered), show a "Waiting for approval" screen. If status === "active", allow full access.
+3. Admin-created accounts must always have status "active" and must never land on the pending screen.
+4. Ensure the auth state listener (onAuthStateChanged) handles all these roles correctly and does not default to a 404 or blank screen for any role type.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 4 — ADMIN GOD MODE: DELETE DATA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PROBLEM: Admin cannot reliably delete users and their associated data from the system.
+
+REQUIRED FIX:
+1. Create a Cloud Function named deleteUserByAdmin that:
+   a. Accepts { uid, role } as input.
+   b. Deletes the Firebase Auth user: admin.auth().deleteUser(uid)
+   c. Deletes ALL associated Firestore documents:
+      - /users/{uid}
+      - /{roleCollection}/{uid}  (e.g. /drivers/{uid})
+      - /wallets/{uid}
+      - Any sub-collections (transactions, bookings, reviews) — use recursive delete
+   d. Removes the user from any active sessions or bookings (set booking status to "cancelled" if uid matches).
+   e. Is callable ONLY by admin/superadmin (enforce via custom claims, server-side).
+2. In the admin panel, each user row must have a "Delete" button that:
+   a. Shows a confirmation modal: "This will permanently delete [name] and all their data. This cannot be undone."
+   b. Calls deleteUserByAdmin on confirm.
+   c. Removes the row from the UI immediately on success (optimistic update).
+3. Also add a "Suspend" action (sets status: "suspended" in Firestore + disables the Auth account via admin.auth().updateUser(uid, { disabled: true })) as a softer alternative to delete.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 5 — DATA SYNC: WALLETS & USER PROFILES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PROBLEM: Wallet balances and user profile data are out of sync or not initialised for some users.
+
+REQUIRED FIX:
+1. WALLET SYNC:
+   a. Every user (regardless of role or creation method) must have a /wallets/{uid} document. Run a startup check on login: if it doesn't exist, create it with balance: 0.
+   b. Wallet reads must always use real-time listeners (onSnapshot), never one-time .get() calls, so the UI reflects instant updates.
+   c. All wallet transactions must be written as a Firestore transaction (runTransaction) to prevent race conditions and double-spend.
+   d. Wallet document schema must be: { uid, balance, currency, updatedAt, transactions: [] } — transactions is a sub-collection at /wallets/{uid}/transactions/{txId}.
+
+2. USER PROFILE SYNC:
+   a. /users/{uid} is the single source of truth for ALL roles. Role-specific collections (/drivers/{uid} etc.) may hold role-specific extra fields only.
+   b. Any profile update in the user-facing app must also update /users/{uid} (not just the role collection).
+   c. The admin panel user list must read from /users (with role filter) NOT from individual role collections, to guarantee a unified view.
+   d. Add a Cloud Function onUserProfileUpdated (onUpdate trigger on /users/{uid}) that syncs changed fields (displayName, phone, photoURL) back to the role-specific document automatically.
+
+3. REAL-TIME ADMIN DASHBOARD:
+   a. The admin panel must use onSnapshot listeners (not .get()) for user lists, so new sign-ups and admin-created accounts appear in real-time without a page refresh.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 6 — FIRESTORE SECURITY RULES AUDIT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Scan firestore.rules and fix every gap:
+
+1. /users/{uid}
+   - read: uid == request.auth.uid OR request.auth.token.role == "admin"
+   - write: uid == request.auth.uid (own profile) OR request.auth.token.role == "admin"
+
+2. /drivers, /agents, /handymen, /nannies, /maids, /hotels (role collections)
+   - read: resource.data.uid == request.auth.uid OR request.auth.token.role == "admin"
+   - write: same as above; reject if role claim does not match the collection
+
+3. /wallets/{uid}
+   - read/write: uid == request.auth.uid OR request.auth.token.role == "admin"
+   - Disallow direct client-side balance writes — balance must only be modified via Cloud Functions (use a flag or move to admin-SDK-only writes)
+
+4. /admins collection (if exists):
+   - read/write: request.auth.token.role == "admin" OR request.auth.token.role == "superadmin" ONLY
+
+5. Global rule: deny all unauthenticated access. No collection should be publicly readable.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — for each fix above:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ Show the file path you edited
+✔ Show the before/after diff or the full updated function/block
+✔ Note any new Cloud Functions added and their trigger/callable type
+✔ Flag any security rule change with "SECURITY CHANGE:" prefix
+✔ List any missing npm packages that need to be installed
+✔ If a fix requires a Firestore index, output the index definition
+
+Start by scanning the project structure, then work through each section in order. Do not skip any section. Ask for clarification only if a file path is genuinely ambiguous.
