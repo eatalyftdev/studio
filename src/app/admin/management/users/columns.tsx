@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Star, Edit, Wallet, Trash, User as UserIcon } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Star, Edit, Wallet, Trash, User as UserIcon, ShieldOff, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +40,17 @@ const WalletBalanceCell = ({ userId }: { userId: string }) => {
     );
 };
 
-export const columns = (deleteUser: (userId: string, userName: string) => void): ColumnDef<User>[] => [
+const STATUS_STYLES: Record<string, string> = {
+    active:    'bg-green-500/10 text-green-600 border-green-500/20',
+    pending:   'bg-amber-500/10 text-amber-600 border-amber-500/20',
+    suspended: 'bg-red-500/10 text-red-600 border-red-500/20',
+};
+
+export const columns = (
+    deleteUser:   (userId: string, userName: string) => void,
+    suspendUser:  (userId: string, userName: string) => void,
+    activateUser: (userId: string, userName: string) => void,
+): ColumnDef<User>[] => [
   {
     id: 'select',
     header: ({ table }) => (
@@ -61,42 +72,34 @@ export const columns = (deleteUser: (userId: string, userName: string) => void):
   },
   {
     accessorKey: 'firstName',
-    header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-            className="text-[10px] font-black uppercase tracking-widest"
-          >
-            Name
-            <ArrowUpDown className="ml-2 h-3 w-3" />
-          </Button>
-        )
-      },
+    header: ({ column }) => (
+      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')} className="text-[10px] font-black uppercase tracking-widest">
+        Name <ArrowUpDown className="ml-2 h-3 w-3" />
+      </Button>
+    ),
     cell: ({ row }) => {
       const user = row.original;
+      const status: string = (user as any).status || 'active';
       return (
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-1">
               <span className="font-bold text-sm text-foreground">{`${user.firstName} ${user.lastName}`}</span>
-              <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-tighter">{user.role || 'User'}</span>
+              <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-tighter">{user.role || 'user'}</span>
+                  <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0 h-4 border ${STATUS_STYLES[status] || STATUS_STYLES.active}`}>
+                      {status}
+                  </Badge>
+              </div>
           </div>
       );
     }
   },
   {
     accessorKey: 'email',
-    header: ({ column }) => {
-      return (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          className="text-[10px] font-black uppercase tracking-widest"
-        >
-          Email
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      )
-    },
+    header: ({ column }) => (
+      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')} className="text-[10px] font-black uppercase tracking-widest">
+        Email <ArrowUpDown className="ml-2 h-3 w-3" />
+      </Button>
+    ),
     cell: ({ row }) => <span className="text-xs font-medium text-muted-foreground">{row.original.email}</span>
   },
   {
@@ -108,6 +111,9 @@ export const columns = (deleteUser: (userId: string, userName: string) => void):
     id: 'actions',
     cell: ({ row }) => {
       const user = row.original;
+      const userName = `${user.firstName} ${user.lastName}`;
+      const status: string = (user as any).status || 'active';
+      const isSuspended = status === 'suspended';
 
       return (
         <div className="flex justify-end">
@@ -119,7 +125,7 @@ export const columns = (deleteUser: (userId: string, userName: string) => void):
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
-                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Identity Context</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Account Actions</DropdownMenuLabel>
                 <DropdownMenuItem asChild>
                     <Link href={`/admin/management/users/${user.id}/edit`} className="flex items-center gap-2 cursor-pointer">
                         <Edit className="size-4" /> Edit Profile
@@ -131,18 +137,30 @@ export const columns = (deleteUser: (userId: string, userName: string) => void):
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                onClick={() => navigator.clipboard.writeText(user.id)}
-                className="gap-2"
-                >
-                <UserIcon className="size-4" /> Copy user ID
+                <DropdownMenuItem onClick={() => navigator.clipboard.writeText(user.id)} className="gap-2">
+                    <UserIcon className="size-4" /> Copy User ID
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem 
-                    className="text-destructive font-bold gap-2" 
-                    onSelect={() => deleteUser(user.id, `${user.firstName} ${user.lastName}`)}
+                {isSuspended ? (
+                    <DropdownMenuItem
+                        className="text-green-600 font-bold gap-2"
+                        onSelect={() => activateUser(user.id, userName)}
+                    >
+                        <ShieldCheck className="size-4" /> Activate Account
+                    </DropdownMenuItem>
+                ) : (
+                    <DropdownMenuItem
+                        className="text-amber-600 font-bold gap-2"
+                        onSelect={() => suspendUser(user.id, userName)}
+                    >
+                        <ShieldOff className="size-4" /> Suspend Account
+                    </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                    className="text-destructive font-bold gap-2"
+                    onSelect={() => deleteUser(user.id, userName)}
                 >
-                <Trash className="size-4" /> Delete Account
+                    <Trash className="size-4" /> Delete Account
                 </DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>

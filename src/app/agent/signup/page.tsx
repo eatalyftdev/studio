@@ -112,11 +112,13 @@ export default function AgentSignupPage() {
           publicId: userPub,
           role: "agent",
           active: true,
+          status: 'pending',
           firstName,
           lastName,
           email: data.email,
           photoURL: syncedAvatarUrl,
           phoneNumber: data.phoneNumber,
+          wallet: { balance: 0, currency: 'XAF' },
           createdAt: serverTimestamp(),
       });
       

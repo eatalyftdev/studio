@@ -111,11 +111,13 @@ export default function DriverSignupPage() {
           publicId: userPub,
           role: "driver",
           active: true,
+          status: 'pending',
           firstName,
           lastName,
           email: data.email,
           phoneNumber: data.phoneNumber,
           photoURL: syncedAvatarUrl,
+          wallet: { balance: 0, currency: 'XAF' },
           createdAt: serverTimestamp(),
       });
       
