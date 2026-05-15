@@ -576,7 +576,7 @@ export async function updateELDocAction(
   patch: Record<string, any>,
 ): Promise<ActionResult<void>> {
   try {
-    const db = getAdminFirestore();
+    const db = requireFirestore();
     await db.doc(`${collection}/${customUid}`).update({
       ...patch,
       updated_at: FieldValue.serverTimestamp(),
