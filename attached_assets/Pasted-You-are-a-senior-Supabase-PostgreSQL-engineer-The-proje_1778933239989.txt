@@ -1,0 +1,862 @@
+You are a senior Supabase/PostgreSQL engineer. The project is called Eatalyft — a multi-vertical super-app (rides, food, parcels, bus, hotels, handymen, nannies, maids, agencies). It is migrating from Firebase/Firestore to Supabase. Using the Firestore security rules below as the authoritative schema source, generate the COMPLETE PostgreSQL migration file covering every collection, sub-collection, role, and relationship found in those rules. This is Prompt 1 of 4 — focus only on the schema (tables, enums, indexes, triggers). RLS goes in Prompt 2.
+
+SOURCE RULES SUMMARY (extracted from firestore.rules):
+Collections identified: system/settings, destinations, aviators, flights, partners, faqs, blog_posts, travel_deals, testimonials, reviews, vendors, supermarkets, menu, trips, handymen, nannies, maids, broadcast_notifications, promo_codes, promo_usage, admins, accountants, dispatchers, roles, audit_logs, audits, users (+ addresses, payment_methods, transactions sub-collections), hotel_bookings, rooms, hotels, system_assets, influencers, payout_requests, payment_requests, support_tickets (+ replies), rides, driver_requests, parcels, bus, food_orders, handyman_jobs, nanny_jobs, chats (+ messages), agencies (+ stations), agencyInvites, fleet (+ assets), drivers (+ rides/deliveries/transactions/documents sub-collections), agents, dispatch_logs, wallets, transactions, webhook_logs, platform_fees, server_logs, jarvis_logs, jarvis_metrics, jarvis_users, whatsapp_bookings, elyft_threads, elyft_messages, ai_templates, whatsapp_messages, whatsapp_templates, whatsapp_contacts, wa_dead_letter, subscription_plans, ride_subscriptions, auth_index, counters, sub_agents, customers, orders, deliveries, creator_stats, creator_leaderboard, creator_milestones, creator_progress, creator_payouts (+ history), creator_requests (+ list), creator_reward_catalog, creator_referrals (+ list)
+
+Roles identified: superadmin, admin, accountant, dispatch, agency_owner, sub_agent, influencer/creator, driver, agent, handyman, nanny, maid, hotel (owner), customer
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/001_enums.sql
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CREATE TYPE user_role AS ENUM (
+  'superadmin','admin','accountant','dispatch',
+  'agency_owner','sub_agent','influencer','creator',
+  'driver','agent','handyman','nanny','maid',
+  'hotel','customer'
+);
+CREATE TYPE account_status AS ENUM ('active','pending','suspended','incomplete');
+CREATE TYPE booking_status AS ENUM ('pending','confirmed','in_progress','completed','cancelled','refunded');
+CREATE TYPE tx_type AS ENUM ('credit','debit','refund','fee','payout');
+CREATE TYPE job_status AS ENUM ('open','assigned','in_progress','completed','cancelled');
+CREATE TYPE parcel_status AS ENUM ('pending','collected','in_transit','delivered','returned','cancelled');
+CREATE TYPE ticket_status AS ENUM ('open','in_progress','resolved','closed');
+CREATE TYPE invite_status AS ENUM ('pending','accepted','revoked');
+CREATE TYPE payout_status AS ENUM ('pending','processing','paid','rejected');
+CREATE TYPE notification_channel AS ENUM ('booking','wallet','approval','system','chat','promo','broadcast');
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/002_core_identity.sql
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+-- MASTER PROFILES (replaces /users + /auth_index + /customers)
+CREATE TABLE public.profiles (
+  id                  UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  firebase_uid        TEXT UNIQUE,          -- preserved for migration mapping
+  custom_uid          TEXT UNIQUE,          -- EL-{PREFIX}-{DATE}-{SEQ} format
+  email               TEXT NOT NULL,
+  role                user_role NOT NULL DEFAULT 'customer',
+  display_name        TEXT,
+  phone               TEXT,
+  photo_url           TEXT,
+  status              account_status NOT NULL DEFAULT 'pending',
+  managed_agency_id   TEXT,                 -- sub_agent: points to agency custom_uid
+  must_change_password BOOLEAN DEFAULT FALSE,
+  created_by_admin    BOOLEAN DEFAULT FALSE,
+  last_seen_at        TIMESTAMPTZ,
+  created_at          TIMESTAMPTZ DEFAULT NOW(),
+  updated_at          TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- UID counter (replaces /counters)
+CREATE TABLE public.uid_counters (
+  prefix TEXT PRIMARY KEY,
+  seq    BIGINT NOT NULL DEFAULT 0
+);
+INSERT INTO uid_counters(prefix) VALUES
+  ('DRV'),('HMN'),('NNY'),('MID'),('AGN'),('AGT'),
+  ('CST'),('ADM'),('ACC'),('DSP'),('HTL'),('SUB'),('INF');
+
+-- ROLE EXTENSION TABLES
+CREATE TABLE public.driver_profiles (
+  id             UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  vehicle_type   TEXT,
+  vehicle_plate  TEXT,
+  license_number TEXT,
+  is_available   BOOLEAN DEFAULT FALSE,
+  rating         NUMERIC(3,2),
+  total_rides    INT DEFAULT 0
+);
+CREATE TABLE public.handyman_profiles (
+  id           UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  skills       TEXT[],
+  is_available BOOLEAN DEFAULT FALSE,
+  rating       NUMERIC(3,2)
+);
+CREATE TABLE public.nanny_profiles (
+  id             UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  experience_yrs INT,
+  languages      TEXT[],
+  rating         NUMERIC(3,2)
+);
+CREATE TABLE public.maid_profiles (
+  id           UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  services     TEXT[],
+  is_available BOOLEAN DEFAULT FALSE,
+  rating       NUMERIC(3,2)
+);
+CREATE TABLE public.hotel_profiles (
+  id            UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  property_name TEXT,
+  address       TEXT,
+  city          TEXT,
+  star_rating   INT CHECK (star_rating BETWEEN 1 AND 5),
+  cover_url     TEXT,
+  is_active     BOOLEAN DEFAULT TRUE
+);
+CREATE TABLE public.agency_profiles (
+  id            UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  agency_name   TEXT,
+  region        TEXT,
+  custom_uid    TEXT UNIQUE,               -- EL-AGN-xxx
+  is_active     BOOLEAN DEFAULT TRUE
+);
+CREATE TABLE public.agent_profiles (
+  id         UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  agency_id  UUID REFERENCES public.agency_profiles(id),
+  is_active  BOOLEAN DEFAULT TRUE
+);
+CREATE TABLE public.sub_agent_profiles (
+  id         UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  agency_id  UUID REFERENCES public.agency_profiles(id) ON DELETE CASCADE,
+  station_id UUID,
+  is_active  BOOLEAN DEFAULT TRUE
+);
+CREATE TABLE public.accountant_profiles (
+  id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE
+);
+CREATE TABLE public.dispatcher_profiles (
+  id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE
+);
+CREATE TABLE public.influencer_profiles (
+  id             UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  referral_code  TEXT UNIQUE,
+  total_referrals INT DEFAULT 0,
+  tier           TEXT DEFAULT 'bronze'
+);
+CREATE TABLE public.admin_profiles (
+  id          UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  permissions TEXT[] DEFAULT ARRAY[]::TEXT[],    -- ['*'] = superadmin, named perms otherwise
+  is_super    BOOLEAN DEFAULT FALSE
+);
+
+-- SAVED ADDRESSES (replaces /users/{uid}/addresses)
+CREATE TABLE public.user_addresses (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  label      TEXT,
+  address    TEXT NOT NULL,
+  lat        NUMERIC(10,7),
+  lng        NUMERIC(10,7),
+  is_default BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- PAYMENT METHODS (replaces /users/{uid}/payment_methods)
+CREATE TABLE public.payment_methods (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  type       TEXT NOT NULL,     -- 'mobile_money' | 'card' | 'wallet'
+  provider   TEXT,
+  last_four  TEXT,
+  is_default BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ROLES & PERMISSIONS (replaces /roles)
+CREATE TABLE public.system_roles (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        TEXT UNIQUE NOT NULL,
+  permissions TEXT[] DEFAULT ARRAY[]::TEXT[],
+  is_system   BOOLEAN DEFAULT FALSE,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- AGENCY STATIONS (replaces /agencies/{id}/stations)
+CREATE TABLE public.agency_stations (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agency_id  UUID NOT NULL REFERENCES public.agency_profiles(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  city       TEXT,
+  address    TEXT,
+  is_active  BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- AGENCY INVITES (replaces /agencyInvites)
+CREATE TABLE public.agency_invites (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agency_id    UUID NOT NULL REFERENCES public.agency_profiles(id) ON DELETE CASCADE,
+  email        TEXT NOT NULL,
+  role         TEXT DEFAULT 'sub_agent',
+  status       invite_status DEFAULT 'pending',
+  accepted_by  UUID REFERENCES public.profiles(id),
+  created_by   UUID REFERENCES public.profiles(id),
+  expires_at   TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- FLEET (replaces /fleet + /fleet/{id}/assets)
+CREATE TABLE public.fleet (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agency_id  UUID NOT NULL REFERENCES public.agency_profiles(id) ON DELETE CASCADE,
+  name       TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.fleet_assets (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  fleet_id    UUID NOT NULL REFERENCES public.fleet(id) ON DELETE CASCADE,
+  agency_id   UUID NOT NULL REFERENCES public.agency_profiles(id),
+  asset_type  TEXT,
+  description TEXT,
+  plate       TEXT,
+  status      TEXT DEFAULT 'active',
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/003_financial.sql
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+CREATE TABLE public.wallets (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID UNIQUE NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  balance    NUMERIC(14,2) NOT NULL DEFAULT 0.00,
+  currency   TEXT NOT NULL DEFAULT 'XAF',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE public.wallet_transactions (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  wallet_id   UUID NOT NULL REFERENCES public.wallets(id) ON DELETE CASCADE,
+  user_id     UUID NOT NULL REFERENCES public.profiles(id),
+  amount      NUMERIC(14,2) NOT NULL,
+  type        tx_type NOT NULL,
+  description TEXT,
+  reference   TEXT,
+  entity_type TEXT,    -- 'ride'|'parcel'|'bus'|'food'|'hotel'|'handyman'|'nanny'|'maid'
+  entity_id   UUID,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE public.platform_fees (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  entity_type TEXT NOT NULL,
+  entity_id   UUID NOT NULL,
+  amount      NUMERIC(14,2) NOT NULL,
+  currency    TEXT DEFAULT 'XAF',
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE public.payout_requests (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES public.profiles(id),
+  amount      NUMERIC(14,2) NOT NULL,
+  method      TEXT,
+  status      payout_status DEFAULT 'pending',
+  processed_by UUID REFERENCES public.profiles(id),
+  note        TEXT,
+  created_at  TIMESTAMPTZ DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE public.payment_requests (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID NOT NULL REFERENCES public.profiles(id),
+  amount     NUMERIC(14,2) NOT NULL,
+  provider   TEXT,
+  reference  TEXT,
+  status     TEXT DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE public.webhook_logs (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider   TEXT,
+  event_type TEXT,
+  payload    JSONB,
+  status     TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE public.subscription_plans (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        TEXT NOT NULL,
+  price       NUMERIC(10,2),
+  currency    TEXT DEFAULT 'XAF',
+  interval    TEXT,
+  features    JSONB,
+  is_active   BOOLEAN DEFAULT TRUE,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE public.ride_subscriptions (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID UNIQUE NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  plan_id     UUID REFERENCES public.subscription_plans(id),
+  status      TEXT DEFAULT 'active',
+  started_at  TIMESTAMPTZ DEFAULT NOW(),
+  expires_at  TIMESTAMPTZ,
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/004_verticals.sql
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+-- RIDES (replaces /rides)
+CREATE TABLE public.rides (
+  id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  custom_uid            TEXT UNIQUE,
+  user_id               UUID NOT NULL REFERENCES public.profiles(id),
+  driver_id             UUID REFERENCES public.profiles(id),
+  pickup_address        TEXT,
+  pickup_lat            NUMERIC(10,7),
+  pickup_lng            NUMERIC(10,7),
+  dropoff_address       TEXT,
+  dropoff_lat           NUMERIC(10,7),
+  dropoff_lng           NUMERIC(10,7),
+  route_distance_meters INT,
+  route_duration_secs   INT,
+  route_polyline        TEXT,
+  fare_xaf              NUMERIC(10,2),
+  status                booking_status DEFAULT 'pending',
+  created_at            TIMESTAMPTZ DEFAULT NOW(),
+  updated_at            TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- PARCELS (replaces /parcels)
+CREATE TABLE public.parcels (
+  id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  custom_uid            TEXT UNIQUE,
+  user_id               UUID NOT NULL REFERENCES public.profiles(id),
+  agent_id              UUID REFERENCES public.profiles(id),
+  pickup_address        TEXT,
+  dropoff_address       TEXT,
+  route_distance_meters INT,
+  route_duration_secs   INT,
+  route_polyline        TEXT,
+  distance_fare_xaf     NUMERIC(10,2),
+  base_fare_xaf         NUMERIC(10,2),
+  status                parcel_status DEFAULT 'pending',
+  created_at            TIMESTAMPTZ DEFAULT NOW(),
+  updated_at            TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- DRIVER REQUESTS (replaces /driver_requests)
+CREATE TABLE public.driver_requests (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  driver_id  UUID NOT NULL REFERENCES public.profiles(id),
+  ride_id    UUID REFERENCES public.rides(id),
+  status     TEXT DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- BUS TRIPS (replaces /trips)
+CREATE TABLE public.bus_trips (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agency_id     UUID NOT NULL REFERENCES public.agency_profiles(id),
+  origin        TEXT,
+  destination   TEXT,
+  departure_at  TIMESTAMPTZ,
+  arrival_at    TIMESTAMPTZ,
+  total_seats   INT,
+  booked_seats  INT DEFAULT 0,
+  pending_seats INT DEFAULT 0,
+  price_xaf     NUMERIC(10,2),
+  status        TEXT DEFAULT 'scheduled',
+  created_at    TIMESTAMPTZ DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- BUS BOOKINGS (replaces /bus)
+CREATE TABLE public.bus_bookings (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  custom_uid  TEXT UNIQUE,     -- ticket reference
+  user_id     UUID NOT NULL REFERENCES public.profiles(id),
+  trip_id     UUID NOT NULL REFERENCES public.bus_trips(id),
+  agency_id   UUID NOT NULL REFERENCES public.agency_profiles(id),
+  seat_count  INT DEFAULT 1,
+  total_xaf   NUMERIC(10,2),
+  status      booking_status DEFAULT 'pending',
+  checked_in  BOOLEAN DEFAULT FALSE,
+  qr_code     TEXT,
+  created_at  TIMESTAMPTZ DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- FOOD (replaces /vendors, /menu, /food_orders, /supermarkets)
+CREATE TABLE public.vendors (
+  id           UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  name         TEXT,
+  type         TEXT,    -- 'restaurant'|'supermarket'|'grocery'
+  address      TEXT,
+  city         TEXT,
+  is_open      BOOLEAN DEFAULT TRUE,
+  cover_url    TEXT,
+  rating       NUMERIC(3,2),
+  created_at   TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.menu_items (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  vendor_id   UUID NOT NULL REFERENCES public.vendors(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  description TEXT,
+  price_xaf   NUMERIC(10,2),
+  category    TEXT,
+  image_url   TEXT,
+  is_available BOOLEAN DEFAULT TRUE,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.food_orders (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  custom_uid  TEXT UNIQUE,
+  user_id     UUID NOT NULL REFERENCES public.profiles(id),
+  vendor_id   UUID NOT NULL REFERENCES public.vendors(id),
+  agent_id    UUID REFERENCES public.profiles(id),
+  items       JSONB NOT NULL,
+  total_xaf   NUMERIC(10,2),
+  status      booking_status DEFAULT 'pending',
+  created_at  TIMESTAMPTZ DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- HOTELS (replaces /hotels, /rooms, /hotel_bookings)
+CREATE TABLE public.hotels (
+  id           UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  name         TEXT,
+  address      TEXT,
+  city         TEXT,
+  star_rating  INT CHECK (star_rating BETWEEN 1 AND 5),
+  cover_url    TEXT,
+  is_active    BOOLEAN DEFAULT TRUE,
+  created_at   TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.hotel_rooms (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  hotel_id    UUID NOT NULL REFERENCES public.hotels(id) ON DELETE CASCADE,
+  name        TEXT,
+  type        TEXT,
+  price_xaf   NUMERIC(10,2) NOT NULL,
+  capacity    INT,
+  is_available BOOLEAN DEFAULT TRUE,
+  images      TEXT[],
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.hotel_bookings (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  custom_uid   TEXT UNIQUE,
+  user_id      UUID NOT NULL REFERENCES public.profiles(id),
+  hotel_id     UUID NOT NULL REFERENCES public.hotels(id),
+  room_id      UUID REFERENCES public.hotel_rooms(id),
+  check_in     DATE,
+  check_out    DATE,
+  total_amount NUMERIC(10,2),
+  status       booking_status DEFAULT 'pending',
+  created_at   TIMESTAMPTZ DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- SERVICE JOBS (replaces /handyman_jobs, /nanny_jobs)
+CREATE TABLE public.service_jobs (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  custom_uid   TEXT UNIQUE,
+  service_type TEXT NOT NULL,   -- 'handyman'|'nanny'|'maid'
+  user_id      UUID NOT NULL REFERENCES public.profiles(id),
+  provider_id  UUID REFERENCES public.profiles(id),
+  description  TEXT,
+  address      TEXT,
+  scheduled_at TIMESTAMPTZ,
+  status       job_status DEFAULT 'open',
+  price_xaf    NUMERIC(10,2),
+  created_at   TIMESTAMPTZ DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ORDERS & DELIVERIES (replaces /orders, /deliveries — EL-schema)
+CREATE TABLE public.orders (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  custom_uid    TEXT UNIQUE,    -- EL-ORD-xxx
+  customer_uid  TEXT,           -- EL-CST-xxx (kept for mapping)
+  driver_uid    TEXT,
+  items         JSONB,
+  total_xaf     NUMERIC(10,2),
+  status        booking_status DEFAULT 'pending',
+  created_at    TIMESTAMPTZ DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.deliveries (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  custom_uid    TEXT UNIQUE,    -- EL-DLV-xxx
+  customer_uid  TEXT,
+  driver_uid    TEXT,
+  origin        TEXT,
+  destination   TEXT,
+  status        parcel_status DEFAULT 'pending',
+  created_at    TIMESTAMPTZ DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ DEFAULT NOW()
+);
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/005_content_comms.sql
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+-- PUBLIC CONTENT (replaces /destinations, /aviators, /flights, /partners,
+-- /faqs, /blog_posts, /travel_deals, /testimonials, /reviews)
+CREATE TABLE public.destinations (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT, description TEXT, image_url TEXT, is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.aviators (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), data JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.flights (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), data JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.partners (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT, logo_url TEXT, website TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.faqs (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), question TEXT, answer TEXT, category TEXT, sort_order INT, created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.blog_posts (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), title TEXT, slug TEXT UNIQUE, content TEXT, image_url TEXT, published BOOLEAN DEFAULT FALSE, author_id UUID REFERENCES public.profiles(id), published_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.travel_deals (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), title TEXT, description TEXT, discount_pct INT, expires_at TIMESTAMPTZ, is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.testimonials (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES public.profiles(id), content TEXT, rating INT, approved BOOLEAN DEFAULT FALSE, created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.reviews (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES public.profiles(id), entity_type TEXT, entity_id UUID, rating INT, content TEXT, approved BOOLEAN DEFAULT FALSE, created_at TIMESTAMPTZ DEFAULT NOW());
+
+-- CHATS (replaces /chats + /chats/{id}/messages)
+CREATE TABLE public.chats (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  participants UUID[] NOT NULL,
+  entity_type  TEXT,     -- 'ride'|'booking'|'job'|'parcel'|'support'
+  entity_id    UUID,
+  last_message TEXT,
+  last_msg_at  TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.chat_messages (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  chat_id    UUID NOT NULL REFERENCES public.chats(id) ON DELETE CASCADE,
+  sender_id  UUID NOT NULL REFERENCES public.profiles(id),
+  text       TEXT,
+  type       TEXT DEFAULT 'text',  -- 'text'|'image'|'location'
+  media_url  TEXT,
+  read_by    UUID[],
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- SUPPORT (replaces /support_tickets + replies)
+CREATE TABLE public.support_tickets (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES public.profiles(id),
+  subject     TEXT,
+  description TEXT,
+  category    TEXT,
+  status      ticket_status DEFAULT 'open',
+  assigned_to UUID REFERENCES public.profiles(id),
+  created_at  TIMESTAMPTZ DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.ticket_replies (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_id  UUID NOT NULL REFERENCES public.support_tickets(id) ON DELETE CASCADE,
+  author_id  UUID NOT NULL REFERENCES public.profiles(id),
+  content    TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- PROMO CODES (replaces /promo_codes + /promo_usage)
+CREATE TABLE public.promo_codes (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code         TEXT UNIQUE NOT NULL,
+  creator_id   UUID REFERENCES public.profiles(id),
+  discount_pct NUMERIC(5,2),
+  discount_xaf NUMERIC(10,2),
+  max_uses     INT,
+  used_count   INT DEFAULT 0,
+  expires_at   TIMESTAMPTZ,
+  is_active    BOOLEAN DEFAULT TRUE,
+  created_at   TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.promo_usage (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  promo_id   UUID NOT NULL REFERENCES public.promo_codes(id),
+  user_id    UUID NOT NULL REFERENCES public.profiles(id),
+  entity_type TEXT,
+  entity_id  UUID,
+  used_at    TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- NOTIFICATIONS (replaces /broadcast_notifications + notification system)
+CREATE TABLE public.notifications (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  body        TEXT,
+  channel     notification_channel DEFAULT 'system',
+  data        JSONB,
+  read        BOOLEAN DEFAULT FALSE,
+  is_broadcast BOOLEAN DEFAULT FALSE,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.device_tokens (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  token       TEXT NOT NULL,
+  platform    TEXT DEFAULT 'android',
+  provider    TEXT DEFAULT 'fcm',
+  is_active   BOOLEAN DEFAULT TRUE,
+  UNIQUE(user_id, token)
+);
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/006_ai_whatsapp.sql
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+-- JARVIS AI (replaces /jarvis_users, /jarvis_logs, /jarvis_metrics, /whatsapp_bookings)
+CREATE TABLE public.jarvis_users (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone      TEXT UNIQUE NOT NULL,
+  name       TEXT,
+  state      JSONB,                -- conversation state machine
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.jarvis_chat_logs (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone      TEXT NOT NULL,
+  direction  TEXT NOT NULL,  -- 'inbound'|'outbound'
+  message    TEXT,
+  intent     TEXT,
+  data       JSONB,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.jarvis_logs (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_type TEXT NOT NULL,  -- 'webhook'|'bridge'|'auth'|'rate_limit'|'api'|'intent'
+  phone      TEXT,
+  payload    JSONB,
+  level      TEXT DEFAULT 'info',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.jarvis_metrics (
+  bucket_date DATE PRIMARY KEY,
+  counts      JSONB NOT NULL DEFAULT '{}'
+);
+CREATE TABLE public.whatsapp_bookings (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone      TEXT NOT NULL,
+  type       TEXT,     -- 'ride'|'bus'|'food'|'parcel'
+  data       JSONB,
+  status     TEXT DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ELYFT AI (replaces /elyft_threads, /elyft_messages, /ai_templates)
+CREATE TABLE public.elyft_threads (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  title      TEXT,
+  model      TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.elyft_messages (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  thread_id  UUID NOT NULL REFERENCES public.elyft_threads(id) ON DELETE CASCADE,
+  user_id    UUID NOT NULL REFERENCES public.profiles(id),
+  role       TEXT NOT NULL,   -- 'user'|'assistant'|'system'
+  content    TEXT,
+  tokens     INT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.ai_templates (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name       TEXT,
+  role_scope user_role[],
+  prompt     TEXT,
+  is_active  BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- WHATSAPP CLOUD API (replaces /whatsapp_messages, /whatsapp_templates, /whatsapp_contacts, /wa_dead_letter)
+CREATE TABLE public.whatsapp_messages (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  wa_id       TEXT,
+  phone       TEXT,
+  direction   TEXT,
+  type        TEXT,
+  content     JSONB,
+  status      TEXT DEFAULT 'sent',
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.whatsapp_templates (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        TEXT UNIQUE NOT NULL,
+  language    TEXT DEFAULT 'en',
+  components  JSONB,
+  is_active   BOOLEAN DEFAULT TRUE,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.whatsapp_contacts (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone      TEXT UNIQUE NOT NULL,
+  name       TEXT,
+  opted_in   BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.wa_dead_letter (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  payload    JSONB,
+  error      TEXT,
+  retries    INT DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/007_creators_audit.sql
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+-- CREATORS HUB (replaces /creator_stats, /creator_leaderboard, etc.)
+CREATE TABLE public.creator_stats (user_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE, clicks INT DEFAULT 0, conversions INT DEFAULT 0, earnings_xaf NUMERIC(14,2) DEFAULT 0, updated_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.creator_leaderboard (user_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE, rank INT, score NUMERIC(14,2), period TEXT, updated_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.creator_milestones (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT, description TEXT, target_value INT, reward_xaf NUMERIC(10,2), badge_url TEXT);
+CREATE TABLE public.creator_progress (user_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE, milestones_reached TEXT[], updated_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.creator_payouts (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES public.profiles(id), amount_xaf NUMERIC(14,2), status payout_status DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.creator_requests (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES public.profiles(id), type TEXT, amount_xaf NUMERIC(10,2), status TEXT DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+CREATE TABLE public.creator_reward_catalog (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT, description TEXT, cost_points INT, is_active BOOLEAN DEFAULT TRUE);
+CREATE TABLE public.creator_referrals (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), referrer_id UUID NOT NULL REFERENCES public.profiles(id), referred_id UUID REFERENCES public.profiles(id), code TEXT, status TEXT DEFAULT 'pending', bonus_xaf NUMERIC(10,2), created_at TIMESTAMPTZ DEFAULT NOW());
+
+-- AUDIT LOGS (replaces /audit_logs, /audits, /server_logs, /dispatch_logs)
+CREATE TABLE public.audit_logs (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id   UUID REFERENCES public.profiles(id),
+  action     TEXT NOT NULL,
+  target_id  UUID,
+  entity_type TEXT,
+  metadata   JSONB,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.audits (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agency_id  UUID REFERENCES public.agency_profiles(id),
+  type       TEXT,     -- 'ticket_scan'|'validation'
+  data       JSONB,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.server_logs (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID REFERENCES public.profiles(id),
+  level      TEXT DEFAULT 'info',
+  message    TEXT,
+  data       JSONB,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE public.dispatch_logs (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  dispatcher_id UUID REFERENCES public.profiles(id),
+  entity_type TEXT,
+  entity_id  UUID,
+  action     TEXT,
+  note       TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- APP SETTINGS (replaces /system/settings)
+CREATE TABLE public.app_settings (
+  key         TEXT PRIMARY KEY,
+  value       JSONB NOT NULL,
+  description TEXT,
+  updated_by  UUID REFERENCES public.profiles(id),
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+INSERT INTO public.app_settings(key, value, description) VALUES
+  ('app_name','"Eatalyft"','App display name'),
+  ('currency','"XAF"','Default currency'),
+  ('min_wallet_topup','500','Minimum wallet top-up'),
+  ('roles_require_approval','["driver","handyman","nanny","maid","hotel","agent","agency_owner"]','Roles needing admin approval'),
+  ('platform_fee_pct','10','Platform fee percentage'),
+  ('support_email','"support@eatalyft.com"','Support contact'),
+  ('maintenance_mode','false','Maintenance mode flag'),
+  ('jarvis_enabled','true','Jarvis WhatsApp bot enabled');
+
+-- SYSTEM ASSETS
+CREATE TABLE public.system_assets (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id   UUID REFERENCES public.profiles(id),
+  name       TEXT,
+  url        TEXT,
+  type       TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/008_triggers_indexes.sql
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+-- Auto-update updated_at
+CREATE OR REPLACE FUNCTION update_updated_at()
+RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = NOW(); RETURN NEW; END; $$ LANGUAGE plpgsql;
+
+-- Apply trigger to all tables with updated_at
+DO $$ DECLARE t TEXT;
+BEGIN FOR t IN SELECT unnest(ARRAY[
+  'profiles','wallets','rides','parcels','bus_trips','bus_bookings',
+  'food_orders','hotel_bookings','service_jobs','support_tickets',
+  'payout_requests','ride_subscriptions','orders','deliveries',
+  'elyft_threads','jarvis_users','creator_requests'
+]) LOOP
+  EXECUTE format('CREATE TRIGGER trg_%s_ts BEFORE UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION update_updated_at()', t, t);
+END LOOP; END $$;
+
+-- Auto-create wallet + profile on new Supabase auth user
+CREATE OR REPLACE FUNCTION handle_new_auth_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles(id, email, role, status)
+  VALUES (
+    NEW.id, NEW.email,
+    COALESCE((NEW.raw_user_meta_data->>'role')::user_role, 'customer'),
+    CASE WHEN (NEW.raw_user_meta_data->>'created_by_admin')::boolean IS TRUE THEN 'active' ELSE 'pending' END
+  ) ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.wallets(user_id) VALUES (NEW.id) ON CONFLICT DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_auth_user();
+
+-- Key indexes for query performance
+CREATE INDEX idx_profiles_role ON public.profiles(role);
+CREATE INDEX idx_profiles_status ON public.profiles(status);
+CREATE INDEX idx_profiles_firebase_uid ON public.profiles(firebase_uid);
+CREATE INDEX idx_rides_user ON public.rides(user_id);
+CREATE INDEX idx_rides_driver ON public.rides(driver_id);
+CREATE INDEX idx_rides_status ON public.rides(status);
+CREATE INDEX idx_parcels_user ON public.parcels(user_id);
+CREATE INDEX idx_bus_bookings_user ON public.bus_bookings(user_id);
+CREATE INDEX idx_bus_bookings_trip ON public.bus_bookings(trip_id);
+CREATE INDEX idx_food_orders_user ON public.food_orders(user_id);
+CREATE INDEX idx_food_orders_vendor ON public.food_orders(vendor_id);
+CREATE INDEX idx_hotel_bookings_user ON public.hotel_bookings(user_id);
+CREATE INDEX idx_hotel_bookings_hotel ON public.hotel_bookings(hotel_id);
+CREATE INDEX idx_service_jobs_user ON public.service_jobs(user_id);
+CREATE INDEX idx_service_jobs_provider ON public.service_jobs(provider_id);
+CREATE INDEX idx_wallet_tx_wallet ON public.wallet_transactions(wallet_id);
+CREATE INDEX idx_wallet_tx_user ON public.wallet_transactions(user_id);
+CREATE INDEX idx_chat_messages_chat ON public.chat_messages(chat_id);
+CREATE INDEX idx_notifications_user ON public.notifications(user_id);
+CREATE INDEX idx_notifications_read ON public.notifications(user_id, read);
+CREATE INDEX idx_jarvis_logs_phone ON public.jarvis_logs(phone);
+CREATE INDEX idx_audit_logs_actor ON public.audit_logs(actor_id);
+CREATE INDEX idx_promo_codes_code ON public.promo_codes(code);
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+WALLET ATOMIC RPC
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/009_wallet_rpc.sql
+
+CREATE OR REPLACE FUNCTION update_wallet_balance(
+  p_user_id UUID, p_amount NUMERIC, p_type TEXT,
+  p_description TEXT, p_reference TEXT DEFAULT NULL,
+  p_entity_type TEXT DEFAULT NULL, p_entity_id UUID DEFAULT NULL
+) RETURNS NUMERIC AS $$
+DECLARE v_balance NUMERIC; v_wallet_id UUID;
+BEGIN
+  SELECT id, balance INTO v_wallet_id, v_balance FROM public.wallets WHERE user_id = p_user_id FOR UPDATE;
+  IF p_type = 'debit' AND v_balance < p_amount THEN RAISE EXCEPTION 'Insufficient balance'; END IF;
+  UPDATE public.wallets SET balance = balance + CASE WHEN p_type='credit' THEN p_amount ELSE -p_amount END WHERE user_id = p_user_id RETURNING balance INTO v_balance;
+  INSERT INTO public.wallet_transactions(wallet_id, user_id, amount, type, description, reference, entity_type, entity_id)
+    VALUES (v_wallet_id, p_user_id, p_amount, p_type::tx_type, p_description, p_reference, p_entity_type, p_entity_id);
+  RETURN v_balance;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — PROMPT 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ 001_enums.sql      ✔ 002_core_identity.sql
+✔ 003_financial.sql  ✔ 004_verticals.sql
+✔ 005_content_comms.sql ✔ 006_ai_whatsapp.sql
+✔ 007_creators_audit.sql ✔ 008_triggers_indexes.sql
+✔ 009_wallet_rpc.sql
