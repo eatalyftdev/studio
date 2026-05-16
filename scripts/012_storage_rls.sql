@@ -1,0 +1,22 @@
+-- ============================================================
+-- EataLyft — Storage RLS Documentation (012)
+-- Replit uses AWS S3 for file storage, not Supabase Storage.
+-- These policies are documented here for reference and would
+-- be applied if/when migrating to Supabase Storage.
+--
+-- S3 access is controlled at the API-route level in:
+--   src/app/api/upload/route.ts  (presigned URL generation)
+--   src/lib/s3.ts                (AWS SDK client)
+--
+-- Bucket layout:
+--   avatars/         → public read; write = own UID folder only
+--   documents/       → private; read = own OR admin
+--   property-photos/ → public read; write = own UID folder only
+--   receipts/        → private; read = own OR admin; write = server only
+--   bus-tickets/     → private; read = own OR admin; write = server only
+-- ============================================================
+
+-- NOTE: No SQL to apply here for Replit. S3 bucket policies
+-- (via AWS IAM / bucket ACL) govern storage access.
+-- The presigned URL API routes enforce per-user scoping.
+SELECT 'Storage RLS documented — enforced at API layer via AWS S3' AS status;
