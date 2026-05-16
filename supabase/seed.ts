@@ -2,7 +2,7 @@
  * EataLyft — Superadmin Seed Script
  *
  * Run once after migrations are applied:
- *   npx ts-node supabase/seed.ts
+ *   npx tsx supabase/seed.ts
  *
  * Requires in environment:
  *   NEXT_PUBLIC_SUPABASE_URL

@@ -3,7 +3,7 @@
  * Use this instead of `npx supabase db push` when the CLI is not linked.
  *
  * Run with:
- *   npx ts-node supabase/apply-migration.ts
+ *   npx tsx supabase/apply-migration.ts
  *
  * Requires in environment:
  *   NEXT_PUBLIC_SUPABASE_URL
@@ -68,7 +68,7 @@ async function applyMigration() {
   }
 
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log('  Done! Now run: npx ts-node supabase/seed.ts');
+  console.log('  Done! Now run: npx tsx supabase/seed.ts');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log('');
 }

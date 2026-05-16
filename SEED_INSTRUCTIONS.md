@@ -22,7 +22,7 @@ SUPABASE_DB_URL=postgresql://postgres:password@db.your-project.supabase.co:5432/
 ### Method A — Script (recommended)
 
 ```bash
-npx ts-node supabase/apply-migration.ts
+npx tsx supabase/apply-migration.ts
 ```
 
 This adds `must_change_password` and `last_seen_at` to `public.profiles` via direct PostgreSQL connection.
@@ -49,7 +49,7 @@ Click **Run**. ✅
 ## Step 2 — Run the seed script
 
 ```bash
-npx ts-node supabase/seed.ts
+npx tsx supabase/seed.ts
 ```
 
 Safe to run multiple times — it skips auth creation if the account already exists and only syncs the profile.
