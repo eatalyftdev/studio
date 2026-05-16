@@ -32,7 +32,12 @@ const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
   /\.riker\.replit\.dev$/,
 ];
 
-export const ADMIN_ROLES = new Set(['admin', 'superAdmin', 'super_admin']);
+export const ADMIN_ROLES = new Set([
+  'admin',
+  'superAdmin',
+  'super_admin',
+  'superadmin',
+]);
 
 /* ── CORS ──────────────────────────────────────────────────────────────────── */
 

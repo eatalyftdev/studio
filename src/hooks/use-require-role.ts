@@ -34,7 +34,9 @@ function getRoleDashboard(role: string): string {
   switch (role) {
     case 'admin':
     case 'super_admin':
-    case 'superAdmin':     return '/admin/dashboard';
+    case 'superAdmin':
+    case 'superadmin':
+      return '/admin/dashboard';
     case 'dispatch':
     case 'dispatcher':     return '/dispatch/dashboard';
     case 'vendor':         return '/vendor/dashboard';

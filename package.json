@@ -92,10 +92,10 @@
     "uuid": "^11.1.1",
     "ws": "^8.20.1",
     "zod": "^3.25.76",
-    "zustand": "^5.0.13"
+    "zustand": "^5.0.13",
+    "@supabase/supabase-js": "^2.105.4"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.105.4",
     "@types/google.maps": "^3.64.1",
     "@types/node": "^20.19.41",
     "@types/pg": "^8.20.0",

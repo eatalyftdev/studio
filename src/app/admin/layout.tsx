@@ -79,6 +79,7 @@ import {
     Hash,
     UserCheck,
     Database,
+    CloudUpload,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -225,6 +226,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles, permission: 'settings' },
           { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash, permission: 'settings' },
           { href: '/admin/migration', label: 'DB Migration Monitor', icon: Database, permission: 'settings' },
+          { href: '/admin/migrate', label: 'Firebase → Supabase', icon: CloudUpload, permission: 'settings' },
           { href: '/status', label: 'System Status', icon: ActivityIcon },
         ]
       }
