@@ -193,17 +193,15 @@ async function estimateStorageFiles(): Promise<number> {
 
     let total = 0;
     const storage = getStorage();
-    const [buckets] = await storage.getBuckets();
-    for (const bucket of buckets) {
-      await new Promise<void>((resolve, reject) => {
-        const stream = bucket.getFilesStream({ prefix: '', autoPaginate: true });
-        stream.on('data', () => {
-          total++;
-        });
-        stream.on('error', (e) => reject(e));
-        stream.on('end', () => resolve());
-      }).catch(() => {});
-    }
+    const bucket = storage.bucket();
+    await new Promise<void>((resolve, reject) => {
+      const stream = bucket.getFilesStream({ prefix: '', autoPaginate: true });
+      stream.on('data', () => {
+        total++;
+      });
+      stream.on('error', (e) => reject(e));
+      stream.on('end', () => resolve());
+    }).catch(() => {});
 
     return total;
   } catch {
