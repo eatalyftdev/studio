@@ -1,70 +1,49 @@
 /**
- * Supabase-import.ts
- * All PostgreSQL write helpers for the migration engine.
- * Adapted for Replit PostgreSQL (no Supabase client — uses pg Pool directly).
+ * supabase-import.ts
+ * All Supabase write helpers for the migration engine.
+ * Uses @supabase/supabase-js service role client (bypasses RLS).
  */
-import { Pool } from "pg";
-import { v4 as uuidv4 } from "uuid";
-import bcrypt from "bcryptjs";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-let _pool: Pool | null = null;
+let _client: SupabaseClient | null = null;
 
-export function getPool(): Pool {
-  if (_pool) return _pool;
-  _pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  return _pool;
-}
-
-export async function closePool(): Promise<void> {
-  if (_pool) {
-    await _pool.end();
-    _pool = null;
-  }
-}
-
-export async function dbQuery<T = Record<string, unknown>>(
-  text: string,
-  params?: unknown[]
-): Promise<T[]> {
-  const pool = getPool();
-  const res = await pool.query(text, params);
-  return res.rows as T[];
-}
-
-export function newId(): string {
-  return uuidv4();
+export function getSupabase(): SupabaseClient {
+  if (_client) return _client;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  if (!url || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set");
+  _client = createClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  return _client;
 }
 
 export async function upsertBatch<T extends Record<string, unknown>>(
   table: string,
   rows: T[],
-  conflictCol: string = "id",
+  onConflict: string = "id",
   batchSize: number = 100
 ): Promise<{ inserted: number; errors: Array<{ row: T; error: string }> }> {
   if (rows.length === 0) return { inserted: 0, errors: [] };
-  const pool = getPool();
+  const sb = getSupabase();
   let inserted = 0;
   const errors: Array<{ row: T; error: string }> = [];
 
   for (let i = 0; i < rows.length; i += batchSize) {
     const batch = rows.slice(i, i + batchSize);
-    for (const row of batch) {
-      const keys = Object.keys(row).filter((k) => row[k] !== undefined);
-      if (keys.length === 0) continue;
-      const cols = keys.map((k) => `"${k}"`).join(", ");
-      const placeholders = keys.map((_, idx) => `$${idx + 1}`).join(", ");
-      const values = keys.map((k) => row[k]);
-      const sql = `
-        INSERT INTO public."${table}" (${cols})
-        VALUES (${placeholders})
-        ON CONFLICT ("${conflictCol}") DO NOTHING
-      `;
-      try {
-        await pool.query(sql, values);
-        inserted++;
-      } catch (err) {
-        errors.push({ row, error: String(err) });
+    const { error } = await sb
+      .from(table)
+      .upsert(batch, { onConflict, ignoreDuplicates: true });
+    if (error) {
+      for (const row of batch) {
+        const { error: rowErr } = await sb
+          .from(table)
+          .upsert([row], { onConflict, ignoreDuplicates: true });
+        if (rowErr) errors.push({ row, error: rowErr.message });
+        else inserted++;
       }
+    } else {
+      inserted += batch.length;
     }
   }
   return { inserted, errors };
@@ -73,113 +52,138 @@ export async function upsertBatch<T extends Record<string, unknown>>(
 export async function upsertOne<T extends Record<string, unknown>>(
   table: string,
   row: T,
-  conflictCol: string = "id"
+  onConflict: string = "id"
 ): Promise<void> {
-  const pool = getPool();
-  const keys = Object.keys(row).filter((k) => row[k] !== undefined);
-  if (keys.length === 0) return;
-  const cols = keys.map((k) => `"${k}"`).join(", ");
-  const placeholders = keys.map((_, idx) => `$${idx + 1}`).join(", ");
-  const values = keys.map((k) => row[k]);
-  const sql = `
-    INSERT INTO public."${table}" (${cols})
-    VALUES (${placeholders})
-    ON CONFLICT ("${conflictCol}") DO NOTHING
-  `;
-  await pool.query(sql, values);
+  const { error } = await getSupabase()
+    .from(table)
+    .upsert([row], { onConflict, ignoreDuplicates: true });
+  if (error) throw new Error(`upsertOne(${table}): ${error.message}`);
 }
 
-export async function profileExists(id: string): Promise<boolean> {
-  const rows = await dbQuery<{ exists: boolean }>(
-    `SELECT EXISTS(SELECT 1 FROM public.profiles WHERE id = $1) AS exists`,
-    [id]
-  );
-  return rows[0]?.exists ?? false;
+export async function createAuthUser(opts: {
+  email: string;
+  password?: string;
+  firebaseUid: string;
+  role: string;
+  displayName?: string | null;
+  phone?: string | null;
+  emailConfirm?: boolean;
+}): Promise<string> {
+  const sb = getSupabase();
+  const { data, error } = await sb.auth.admin.createUser({
+    email: opts.email,
+    password: opts.password ?? generateTempPassword(),
+    email_confirm: opts.emailConfirm ?? true,
+    user_metadata: {
+      firebase_uid: opts.firebaseUid,
+      role: opts.role,
+      display_name: opts.displayName ?? "",
+    },
+    phone: opts.phone ?? undefined,
+  });
+  if (error) throw new Error(`createAuthUser(${opts.email}): ${error.message}`);
+  return data.user.id;
 }
 
-export async function profileExistsByFirebaseUid(
-  firebaseUid: string
-): Promise<string | null> {
-  const rows = await dbQuery<{ id: string }>(
-    `SELECT id FROM public.profiles WHERE firebase_uid = $1 LIMIT 1`,
-    [firebaseUid]
-  );
-  return rows[0]?.id ?? null;
+export async function authUserExistsByEmail(email: string): Promise<string | null> {
+  const sb = getSupabase();
+  const { data } = await sb.auth.admin.listUsers({ perPage: 1 });
+  const user = data?.users?.find((u) => u.email === email);
+  return user?.id ?? null;
 }
 
-export async function seedSuperAdmin(): Promise<void> {
-  const email = "superadmin@eatalyft.com";
-  const password = "Eataly@Admin1!";
-  const pool = getPool();
-
-  const existing = await dbQuery<{ id: string }>(
-    `SELECT id FROM public.profiles WHERE email = $1 LIMIT 1`,
-    [email]
-  );
-
-  let id: string;
-  if (existing.length > 0) {
-    id = existing[0].id;
-    console.log(`✓ Superadmin already exists: id=${id}`);
-  } else {
-    id = newId();
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    await pool.query(
-      `INSERT INTO public.profiles
-         (id, email, role, status, firebase_uid, must_change_password, created_at)
-       VALUES ($1, $2, 'superadmin', 'active', NULL, TRUE, NOW())
-       ON CONFLICT (id) DO NOTHING`,
-      [id, email]
-    );
-
-    await pool.query(
-      `INSERT INTO public.wallets (id, user_id, balance, points, currency, status)
-       VALUES ($1, $2, 0, 0, 'XAF', 'active')
-       ON CONFLICT DO NOTHING`,
-      [newId(), id]
-    );
-
-    await pool.query(
-      `INSERT INTO public.admin_profiles (id, permissions, is_super)
-       VALUES ($1, $2, TRUE)
-       ON CONFLICT (id) DO NOTHING`,
-      [id, ["*"]]
-    );
-
-    await pool.query(
-      `INSERT INTO public.user_index (email, uid, role, password_hash)
-       VALUES ($1, $2, 'superadmin', $3)
-       ON CONFLICT (email) DO NOTHING`,
-      [email, id, passwordHash]
-    ).catch(() => {});
-
-    console.log("\n╔══════════════════════════════════════╗");
-    console.log("║       SUPERADMIN CREATED              ║");
-    console.log("╠══════════════════════════════════════╣");
-    console.log(`║  email:    ${email}  ║`);
-    console.log(`║  password: ${password}          ║`);
-    console.log(`║  id:       ${id}  ║`);
-    console.log("║  ⚠️  Change password on first login  ║");
-    console.log("╚══════════════════════════════════════╝\n");
-  }
+export async function profileExistsByFirebaseUid(firebaseUid: string): Promise<string | null> {
+  const { data } = await getSupabase()
+    .from("profiles")
+    .select("id")
+    .eq("firebase_uid", firebaseUid)
+    .maybeSingle();
+  return data?.id ?? null;
 }
 
 export async function checkTablesExist(): Promise<{ missing: string[] }> {
   const required = [
     "profiles", "wallets", "wallet_transactions", "rides", "parcels",
     "bus_trips", "bus_bookings", "food_orders", "hotels", "hotel_rooms",
-    "hotel_bookings", "service_jobs", "vendors", "menu_items", "agency_profiles",
-    "sub_agent_profiles", "fleet", "fleet_assets", "chats", "chat_messages",
+    "hotel_bookings", "service_jobs", "vendors", "menu_items",
+    "agency_profiles", "fleet", "chats", "chat_messages",
     "support_tickets", "promo_codes", "notifications", "jarvis_users",
-    "elyft_threads", "whatsapp_messages", "creator_stats", "audit_logs",
-    "app_settings",
+    "elyft_threads", "whatsapp_messages", "creator_stats",
+    "audit_logs", "app_settings",
   ];
+  const missing: string[] = [];
+  for (const t of required) {
+    const { error } = await getSupabase().from(t).select("*").limit(0);
+    if (error?.code === "42P01") missing.push(t);
+  }
+  return { missing };
+}
 
-  const rows = await dbQuery<{ table_name: string }>(
-    `SELECT table_name FROM information_schema.tables
-     WHERE table_schema = 'public'`
+export async function seedSuperAdmin(): Promise<void> {
+  const sb = getSupabase();
+  const email = "superadmin@eatalyft.com";
+  const password = "Eataly@Admin1!";
+
+  // Check if already exists in Auth
+  const { data: list } = await sb.auth.admin.listUsers({ perPage: 1000 });
+  const existing = list?.users?.find((u) => u.email === email);
+
+  let id: string;
+  if (existing) {
+    id = existing.id;
+    console.log(`✓ Superadmin already exists in Supabase Auth: id=${id}`);
+  } else {
+    const { data, error } = await sb.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        role: "superadmin",
+        created_by_admin: true,
+      },
+    });
+    if (error) throw new Error(`createUser: ${error.message}`);
+    id = data.user.id;
+  }
+
+  // Ensure profile has superadmin role (trigger may have set it to 'customer')
+  await sb.from("profiles").upsert(
+    [{ id, email, role: "superadmin", status: "active", must_change_password: true }],
+    { onConflict: "id" }
   );
-  const existing = new Set(rows.map((r) => r.table_name));
-  return { missing: required.filter((t) => !existing.has(t)) };
+
+  // Admin profile with wildcard permissions
+  await sb.from("admin_profiles").upsert(
+    [{ id, permissions: ["*"], is_super: true }],
+    { onConflict: "id", ignoreDuplicates: true }
+  );
+
+  // Wallet (trigger may have already created it)
+  await sb.from("wallets").upsert(
+    [{ user_id: id, balance: 0, points: 0, currency: "XAF", status: "active" }],
+    { onConflict: "user_id", ignoreDuplicates: true }
+  );
+
+  console.log("\n╔══════════════════════════════════════════════╗");
+  console.log("║       SUPERADMIN SEEDED IN SUPABASE           ║");
+  console.log("╠══════════════════════════════════════════════╣");
+  console.log(`║  email:    ${email}  ║`);
+  console.log(`║  password: ${password}              ║`);
+  console.log(`║  id:       ${id}  ║`);
+  console.log("║  ⚠️  Change password on first login          ║");
+  console.log("╚══════════════════════════════════════════════╝\n");
+}
+
+export async function generateRecoveryLink(email: string): Promise<string | null> {
+  const sb = getSupabase();
+  const { data, error } = await sb.auth.admin.generateLink({
+    type: "recovery",
+    email,
+  });
+  if (error) return null;
+  return (data as unknown as { properties?: { action_link?: string } })?.properties?.action_link ?? null;
+}
+
+function generateTempPassword(): string {
+  return "Temp@" + Math.random().toString(36).slice(2, 10) + "1!";
 }

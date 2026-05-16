@@ -1,14 +1,17 @@
 /**
  * storage-transfer.ts
- * Migrates files from Firebase Storage → AWS S3.
- * Bucket mapping mirrors Supabase Storage layout from the spec.
+ * Migrates files from Firebase Storage → Supabase Storage.
+ *
+ * Bucket mapping:
+ *   profile-photos / avatars  → supabase bucket: avatars        (public)
+ *   documents / ids / licenses → supabase bucket: documents     (private)
+ *   property-photos            → supabase bucket: property-photos (public)
+ *   bus-tickets                → supabase bucket: bus-tickets    (private)
+ *   receipts                   → supabase bucket: receipts       (private)
+ *   everything else            → supabase bucket: migrated-files (private)
  */
-import {
-  S3Client,
-  PutObjectCommand,
-  HeadObjectCommand,
-} from "@aws-sdk/client-s3";
 import { getStorage } from "./firebase-export";
+import { getSupabase } from "./supabase-import";
 
 export interface TransferResult {
   transferred: number;
@@ -19,119 +22,96 @@ export interface TransferResult {
 
 const BUCKET_MAP: Record<string, string> = {
   "profile-photos": "avatars",
-  avatars: "avatars",
-  "documents": "documents",
-  "ids": "documents",
-  "licenses": "documents",
+  avatars:           "avatars",
+  documents:         "documents",
+  ids:               "documents",
+  licenses:          "documents",
   "property-photos": "property-photos",
-  "bus-tickets": "bus-tickets",
-  "receipts": "receipts",
+  "bus-tickets":     "bus-tickets",
+  receipts:          "receipts",
 };
+
+const PUBLIC_BUCKETS = new Set(["avatars", "property-photos"]);
 
 function mapBucket(firebasePath: string): string {
   const firstSegment = firebasePath.split("/")[0] ?? "";
   return BUCKET_MAP[firstSegment] ?? "migrated-files";
 }
 
-function getS3Client(): S3Client {
-  return new S3Client({
-    region: process.env.AWS_REGION ?? "us-east-1",
-    credentials: {
-      accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
-    },
+async function ensureBucket(bucketName: string): Promise<void> {
+  const sb = getSupabase();
+  const { error } = await sb.storage.createBucket(bucketName, {
+    public: PUBLIC_BUCKETS.has(bucketName),
   });
+  if (error && !error.message.includes("already exists")) {
+    throw new Error(`createBucket(${bucketName}): ${error.message}`);
+  }
 }
 
-async function s3ObjectExists(
-  s3: S3Client,
-  bucket: string,
-  key: string
-): Promise<boolean> {
-  try {
-    await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
-    return true;
-  } catch {
-    return false;
-  }
+async function supabaseFileExists(bucket: string, path: string): Promise<boolean> {
+  const sb = getSupabase();
+  const { data } = await sb.storage.from(bucket).list(
+    path.includes("/") ? path.substring(0, path.lastIndexOf("/")) : "",
+    { search: path.split("/").pop() }
+  );
+  return (data?.length ?? 0) > 0;
 }
 
 export async function transferAllFiles(
   dryRun: boolean = false,
   log: (msg: string) => void = console.log
 ): Promise<TransferResult> {
-  const result: TransferResult = {
-    transferred: 0,
-    skipped: 0,
-    failed: 0,
-    errors: [],
-  };
-
-  const awsBucket = process.env.AWS_S3_BUCKET;
-  if (!awsBucket) {
-    log("⚠️  AWS_S3_BUCKET not set — skipping storage transfer");
-    return result;
-  }
+  const result: TransferResult = { transferred: 0, skipped: 0, failed: 0, errors: [] };
 
   const storageBucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
   if (!storageBucket) {
-    log("⚠️  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET not set — skipping");
+    log("⚠️  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET not set — skipping storage transfer");
     return result;
   }
 
   const storage = getStorage();
   const bucket = storage.bucket(storageBucket);
-  const s3 = getS3Client();
-
   log("Listing Firebase Storage files…");
+
+  // Pre-create all Supabase buckets
+  if (!dryRun) {
+    for (const b of ["avatars", "documents", "property-photos", "bus-tickets", "receipts", "migrated-files"]) {
+      try { await ensureBucket(b); } catch (e) { log(`  ⚠ Bucket setup: ${e}`); }
+    }
+  }
 
   let pageToken: string | undefined;
   do {
-    const [files, nextQuery] = await bucket.getFiles({
-      maxResults: 1000,
-      pageToken,
-    });
-    pageToken = nextQuery?.pageToken;
+    const [files, nextQuery] = await bucket.getFiles({ maxResults: 500, pageToken });
+    pageToken = (nextQuery as { pageToken?: string })?.pageToken;
 
     for (const file of files) {
       const firebasePath = file.name;
-      const s3Key = `migrated/${firebasePath}`;
-      const s3BucketTarget = mapBucket(firebasePath);
+      const targetBucket = mapBucket(firebasePath);
+      const targetPath   = `migrated/${firebasePath}`;
 
       if (dryRun) {
-        log(`  [DRY] ${firebasePath} → s3://${awsBucket}/${s3Key} (bucket hint: ${s3BucketTarget})`);
+        log(`  [DRY] ${firebasePath} → supabase://${targetBucket}/${targetPath}`);
         result.transferred++;
         continue;
       }
 
       try {
-        const exists = await s3ObjectExists(s3, awsBucket, s3Key);
-        if (exists) {
-          result.skipped++;
-          continue;
-        }
+        const exists = await supabaseFileExists(targetBucket, targetPath);
+        if (exists) { result.skipped++; continue; }
 
         const [buffer] = await file.download();
         const [metadata] = await file.getMetadata();
-        const contentType = metadata.contentType ?? "application/octet-stream";
+        const contentType = (metadata.contentType as string | undefined) ?? "application/octet-stream";
 
-        await s3.send(
-          new PutObjectCommand({
-            Bucket: awsBucket,
-            Key: s3Key,
-            Body: buffer,
-            ContentType: contentType,
-            Metadata: {
-              firebase_path: firebasePath,
-              original_bucket: storageBucket,
-            },
-          })
-        );
+        const { error } = await getSupabase()
+          .storage.from(targetBucket)
+          .upload(targetPath, buffer, { contentType, upsert: false });
+
+        if (error) throw new Error(error.message);
 
         result.transferred++;
-        if (result.transferred % 50 === 0) {
-          log(`  Transferred ${result.transferred} files…`);
-        }
+        if (result.transferred % 25 === 0) log(`  Transferred ${result.transferred} files…`);
       } catch (err) {
         result.failed++;
         result.errors.push({ path: firebasePath, error: String(err) });

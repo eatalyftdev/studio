@@ -1,49 +1,66 @@
-# EataLyft — Firebase → PostgreSQL Migration Guide
+# EataLyft — Firebase → Supabase Migration Guide
 
 ## Overview
 
-This guide migrates **all Firebase Auth users, Firestore documents, and Firebase Storage files** into the Replit PostgreSQL database. The migration engine is resume-safe (checkpoint-based), dry-run capable, and never throws on individual record failures.
+Migrates all Firebase Auth users, Firestore documents, and Firebase Storage
+files into your Supabase project (`mwrqparialiqdfgxiave.supabase.co`).
 
-## Prerequisites
-
-| Requirement | Status |
-|---|---|
-| Replit PostgreSQL provisioned | ✅ (DATABASE_URL set) |
-| Full schema applied (migrations 001–012) | ✅ |
-| Firebase Admin credentials | See Step 1 |
-| AWS S3 bucket for storage | Optional |
+The engine is **resume-safe** (checkpoint-based), **dry-run capable**, and
+**never aborts** on individual record failures — every error is logged to
+`scripts/migration_errors.json` and the run continues.
 
 ---
 
-## Step 1 — Set Environment Variables
+## Step 1 — Apply the Schema to Supabase
 
-Open Replit Secrets and add:
-
-```
-FIREBASE_SERVICE_ACCOUNT_JSON   # Full JSON string of your Firebase service account key
-                                # (alternative: FB_PROJECT_ID + FB_CLIENT_EMAIL + FB_PRIVATE_KEY
-                                #  are already set and will be used automatically)
-
-# Optional — for storage transfer:
-AWS_S3_BUCKET                   # Your S3 bucket name
-AWS_ACCESS_KEY_ID               # Already set if configured
-AWS_SECRET_ACCESS_KEY           # Already set if configured
-AWS_REGION                      # e.g. us-east-1
-```
-
-> If `FIREBASE_SERVICE_ACCOUNT_JSON` is absent, the engine falls back to the
-> individual `FB_PROJECT_ID`, `FB_CLIENT_EMAIL`, and `FB_PRIVATE_KEY` vars
-> which are already in your secrets store.
-
----
-
-## Step 2 — Seed the Superadmin (run first)
+Run the full UUID-based schema migration (includes ENUMs, all tables, the
+`handle_new_auth_user` trigger, indexes):
 
 ```bash
-npx ts-node scripts/seed.ts
+psql $SUPABASE_DB_URL < scripts/supabase-schema.sql
 ```
 
-Creates the superadmin account in PostgreSQL:
+Then apply the RLS helper functions:
+
+```bash
+psql $SUPABASE_DB_URL < scripts/010_rls_helpers.sql
+```
+
+Then apply all 280+ RLS policies:
+
+```bash
+psql $SUPABASE_DB_URL < scripts/011_rls_policies.sql
+```
+
+> All three files are safe to re-run — they use `IF NOT EXISTS` and
+> `DO NOTHING` guards throughout.
+
+---
+
+## Step 2 — Verify Required Env Vars
+
+All of these must be set in Replit Secrets:
+
+| Variable | Status |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | ✅ Set |
+| `SUPABASE_SERVICE_ROLE_KEY` | ✅ Set |
+| `SUPABASE_DB_URL` | ✅ Set |
+| `FB_PROJECT_ID` | ✅ Set |
+| `FB_CLIENT_EMAIL` | ✅ Set |
+| `FB_PRIVATE_KEY` | ✅ Set |
+| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Required for storage phase |
+
+---
+
+## Step 3 — Seed the Superadmin
+
+Creates the superadmin in **Supabase Auth** (email-confirmed) and sets
+up the profile + admin_profiles row:
+
+```bash
+npx ts-node --project scripts/tsconfig.json scripts/seed.ts
+```
 
 | Field | Value |
 |---|---|
@@ -52,149 +69,130 @@ Creates the superadmin account in PostgreSQL:
 | Role | `superadmin` |
 | `must_change_password` | `true` |
 
-> **Change the password immediately after your first login.**
+> **Change the password immediately after first login.**
 
 ---
 
-## Step 3 — Dry Run (preview what will happen)
+## Step 4 — Dry Run (preview, no writes)
 
 ```bash
-npx ts-node scripts/migrate.ts --dry-run
+npx ts-node --project scripts/tsconfig.json scripts/migrate.ts --dry-run
 ```
 
-This will:
-- Connect to Firebase and count every collection
-- Print exactly what would be migrated
-- Write **nothing** to the database
-
-Review the output before proceeding.
+Shows all Firestore collection counts, lists what would be created, and
+writes nothing to Supabase.
 
 ---
 
-## Step 4 — Run the Full Migration
+## Step 5 — Run the Full Migration
 
 ```bash
-npx ts-node scripts/migrate.ts
+npx ts-node --project scripts/tsconfig.json scripts/migrate.ts
 ```
 
-This executes all 12 phases in order:
+### Phase breakdown
 
 | Phase | What it does |
 |---|---|
-| 0 | Preflight checks — connectivity, env vars, table existence |
-| 1 | Firebase Auth users → PostgreSQL `profiles` + `wallets`; builds `uid_map.json` |
-| 2 | Firestore `/users` + role collections → profile patches + extension tables |
-| 3 | Operational roles (admins, dispatchers, accountants, sub-agents, influencers) |
+| 0 | Preflight: env vars, Supabase connectivity, Firestore counts |
+| seed | Creates superadmin in Supabase Auth |
+| 1 | Firebase Auth users → Supabase Auth (`admin.createUser`); builds `uid_map.json`. Trigger auto-creates `profiles` + `wallets` |
+| 2 | Patches profiles from `/users`; creates role extension tables (driver, handyman, nanny, etc.) |
+| 3 | Operational roles: admins, dispatchers, accountants, sub-agents, influencers |
 | 4 | Agencies, stations, invites, fleet |
-| 5 | Wallets (balance sync), transactions, payout/payment requests |
+| 5 | Wallet balance sync, transactions, payout requests |
 | 6 | All verticals: rides, parcels, bus, food, hotels, service jobs, orders |
-| 7 | Chats, support tickets, promos, notifications, static content |
+| 7 | Chats, support, promos, notifications, static content |
 | 8 | Jarvis AI, WhatsApp, Elyft threads |
-| 9 | Creators hub (stats, payouts, referrals, milestones, catalog) |
-| 10 | App settings (from `/system/settings`), audit logs, system roles |
-| 11 | Storage files: Firebase Storage → AWS S3 |
+| 9 | Creators hub (stats, payouts, referrals, milestones) |
+| 10 | App settings, audit logs, system roles |
+| 11 | Firebase Storage → Supabase Storage (avatars, documents, property-photos, bus-tickets, receipts) |
 | 12 | Validation + `MIGRATION_REPORT.json` |
 
 ---
 
-## Step 5 — Resume After Interruption
+## Resume After Interruption
 
-If the migration is interrupted, simply re-run it:
+Simply re-run the command. Completed phases are checkpointed in
+`scripts/migration_progress.json` and skipped automatically.
 
 ```bash
-npx ts-node scripts/migrate.ts
+npx ts-node --project scripts/tsconfig.json scripts/migrate.ts
 ```
-
-Completed phases are recorded in `scripts/migration_progress.json` and will
-be skipped automatically. The `uid_map.json` checkpoint means no Firebase
-user will be created twice.
 
 ---
 
 ## Run a Single Phase
 
 ```bash
-npx ts-node scripts/migrate.ts --phase 6
+npx ts-node --project scripts/tsconfig.json scripts/migrate.ts --phase 6
 ```
-
-Useful for re-running a specific phase after fixing an error.
 
 ---
 
-## Step 6 — Review the Report
+## Step 6 — Send Welcome Emails (optional)
 
-After Phase 12 completes, check:
-
-```
-MIGRATION_REPORT.json       # Full counts, checksums, 10-user sample
-scripts/migration_errors.json  # Any records that failed (never blocks migration)
-```
-
-A successful migration shows:
-- `profiles count >= Firebase auth users count`
-- `wallets count >= profiles count`
-- All `uid_map` entries resolve correctly
-- All required `app_settings` keys present
-
----
-
-## Step 7 — Send Welcome Emails (optional)
-
-After validation passes, send password-reset emails to all migrated users:
+After Phase 12 validation passes, generate Supabase password-reset links
+for every migrated user:
 
 ```bash
-npx ts-node scripts/migrate.ts --send-emails
+npx ts-node --project scripts/tsconfig.json scripts/migrate.ts --send-emails
 ```
 
-> This uses Mailgun (already configured). Each user receives a branded email
-> asking them to set their password on the new platform.
-> The `--send-emails` flag is **off by default** to prevent accidental sends.
+Users click the link to set their password on the new platform.
+**Off by default** — safe to run separately after verifying the migration.
 
 ---
 
-## Rollback
+## Review the Output Files
 
-The migration uses `ON CONFLICT DO NOTHING` everywhere — it is fully
-**additive and idempotent**. To roll back:
-
-1. Delete `scripts/migration_progress.json` and `scripts/uid_map.json`
-2. Truncate the tables you want to reset:
-   ```sql
-   TRUNCATE public.profiles CASCADE;
-   ```
-3. Re-run from scratch
-
-Or use Replit's checkpoint rollback from the panel.
+| File | Contents |
+|---|---|
+| `MIGRATION_REPORT.json` | Counts, balance checksums, 10-user sample |
+| `scripts/uid_map.json` | Firebase UID → Supabase UUID mapping |
+| `scripts/migration_progress.json` | Phase completion checkpoint |
+| `scripts/migration_errors.json` | Per-record failures (non-fatal) |
 
 ---
 
-## File Reference
+## Script Reference
 
 | File | Purpose |
 |---|---|
-| `scripts/migrate.ts` | Main 12-phase migration engine |
-| `scripts/seed.ts` | Superadmin seed |
-| `scripts/firebase-export.ts` | All Firestore / Firebase Auth read helpers |
-| `scripts/supabase-import.ts` | All PostgreSQL write helpers |
-| `scripts/uid-map.ts` | Firebase UID ↔ PostgreSQL id mapping + disk checkpoint |
-| `scripts/storage-transfer.ts` | Firebase Storage → AWS S3 transfer |
-| `scripts/validator.ts` | Post-migration validation checks |
-| `scripts/uid_map.json` | Auto-generated checkpoint (do not edit manually) |
-| `scripts/migration_progress.json` | Phase completion checkpoint |
-| `scripts/migration_errors.json` | Per-record failures (non-fatal) |
-| `MIGRATION_REPORT.json` | Final validation report |
+| `scripts/supabase-schema.sql` | Full UUID-based schema for Supabase |
+| `scripts/010_rls_helpers.sql` | RLS helper functions using `auth.uid()` |
+| `scripts/011_rls_policies.sql` | All 280+ RLS policies |
+| `scripts/seed.ts` | Superadmin seed via Supabase Auth Admin API |
+| `scripts/migrate.ts` | 12-phase migration engine |
+| `scripts/firebase-export.ts` | Firestore + Firebase Auth read helpers |
+| `scripts/supabase-import.ts` | Supabase client write helpers |
+| `scripts/uid-map.ts` | UID mapping + disk checkpoint |
+| `scripts/storage-transfer.ts` | Firebase Storage → Supabase Storage |
+| `scripts/validator.ts` | Post-migration validation |
 
 ---
 
-## Notes on the Replit PostgreSQL Adaptation
+## How the Trigger Works
 
-This migration targets **Replit PostgreSQL** (not Supabase), so:
+The `handle_new_auth_user` function in `supabase-schema.sql` fires on every
+`INSERT INTO auth.users`. When Phase 1 calls `supabase.auth.admin.createUser()`:
 
-- There is no `auth.users` table — Firebase Auth users are mapped directly
-  to `public.profiles` with their Firebase UID stored in `firebase_uid`.
-- User IDs are `TEXT` (UUID strings), not native PostgreSQL UUIDs.
-- RLS helper functions use `current_setting('app.current_user_id', true)`
-  instead of `auth.uid()`.
-- Storage goes to **AWS S3** (already configured) instead of Supabase Storage.
-- The running app connects as the `postgres` superuser, which bypasses RLS —
-  so no code changes are needed for the existing app to keep working.
+1. Supabase creates the user in `auth.users`
+2. Trigger automatically inserts a row in `public.profiles` (role from `user_metadata.role`)
+3. Trigger automatically inserts a row in `public.wallets` (balance = 0)
+
+Phase 2 then patches the profiles with `firebase_uid`, `display_name`,
+`photo_url`, and `custom_uid` from Firestore.
+
+---
+
+## Supabase Storage Buckets Created
+
+| Bucket | Visibility | Firebase source |
+|---|---|---|
+| `avatars` | Public | `profile-photos/`, `avatars/` |
+| `documents` | Private | `documents/`, `ids/`, `licenses/` |
+| `property-photos` | Public | `property-photos/` |
+| `bus-tickets` | Private | `bus-tickets/` |
+| `receipts` | Private | `receipts/` |
+| `migrated-files` | Private | Everything else |

@@ -1,0 +1,162 @@
+You are a senior full-stack engineer. This is Prompt 4 of 4. Data is migrated. Now replace every Firebase SDK call in the application code with Supabase equivalents, wire up all role dashboards, and enforce auth across every route. The hardcoded superadmin UID (pIjFp8ajD0ZLIE4rCqucJQFMQwZ2) in the old Firestore rules must be replaced with the is_superadmin() DB function — never hardcode UIDs again.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — SCAN & REMOVE FIREBASE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Run:
+  grep -r "from 'firebase\|firebase-admin\|firebase-functions\|getFirestore\|getAuth\|onSnapshot\|addDoc\|setDoc\|updateDoc\|deleteDoc\|getDoc\|getDocs\|collection(" --include="*.ts" --include="*.tsx" -l
+
+List every file. Replace all calls per the mapping below.
+KEEP: firebase/messaging (FCM tokens only — store tokens in Supabase device_tokens)
+REMOVE: everything else (firebase/app, firebase/auth, firebase/firestore, firebase-admin, firebase-functions)
+
+npm uninstall firebase firebase-admin firebase-functions firebase-tools
+npm install @supabase/supabase-js @supabase/ssr
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — SUPABASE CLIENT FILES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+lib/supabase/client.ts     — browser client (createBrowserClient from @supabase/ssr)
+lib/supabase/server.ts     — server client (createServerClient, reads cookies)
+lib/supabase/admin.ts      — service role client (server-only, NEVER in client components)
+lib/supabase/settings.ts   — getSettings() / getSetting(key, fallback) from app_settings table
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — AUTH REPLACEMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SIGN UP → supabase.auth.signUp({ email, password, options: { data: { role, display_name, phone } } })
+  After signUp: upsert profiles row + role extension table row
+  Wallet auto-created by DB trigger
+
+SIGN IN → supabase.auth.signInWithPassword({ email, password })
+  After signIn: fetch profile (role, status, must_change_password)
+  If must_change_password → /admin/change-password
+  If status=pending → /auth/pending (with Realtime listener for auto-redirect on approval)
+  If status=suspended → signOut + error message
+  Route by role:
+    superadmin / admin → /admin
+    driver → /dashboard/driver
+    agent → /dashboard/agent
+    handyman → /dashboard/handyman
+    nanny → /dashboard/nanny
+    maid → /dashboard/maid
+    hotel → /dashboard/hotel
+    agency_owner → /dashboard/agency
+    sub_agent → /dashboard/sub-agent
+    accountant → /dashboard/accountant
+    dispatch → /dashboard/dispatch
+    influencer / creator → /dashboard/creator
+    customer → /dashboard/customer
+
+SIGN OUT → supabase.auth.signOut()
+AUTH LISTENER → supabase.auth.onAuthStateChange(...)
+GET USER → supabase.auth.getUser()
+PASSWORD RESET → supabase.auth.resetPasswordForEmail(email, { redirectTo: ... })
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 4 — FIRESTORE → SUPABASE QUERY MAP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Every Firestore pattern → Supabase equivalent:
+
+getDoc(doc(db,'rides',id))
+→ supabase.from('rides').select('*').eq('id',id).single()
+
+getDocs(query(collection(db,'rides'), where('userId','==',uid)))
+→ supabase.from('rides').select('*').eq('user_id',uid)
+
+addDoc(collection(db,'food_orders'), data)
+→ supabase.from('food_orders').insert(data)
+
+setDoc(doc(db,'users',uid), data, {merge:true})
+→ supabase.from('profiles').upsert({id:uid,...data})
+
+updateDoc(doc(db,'rides',id), {status:'completed'})
+→ supabase.from('rides').update({status:'completed'}).eq('id',id)
+
+deleteDoc(doc(db,'wallets',id))
+→ supabase.from('wallets').delete().eq('id',id)
+
+onSnapshot(doc(db,'wallets',uid), cb)
+→ supabase.channel('wallet-'+uid).on('postgres_changes',{event:'UPDATE',schema:'public',table:'wallets',filter:`user_id=eq.${uid}`},cb).subscribe()
+
+getDoc(doc(db,'system','settings'))
+→ getSetting('key', fallback)  // from lib/supabase/settings.ts
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 5 — MIDDLEWARE (replaces Firestore rules client enforcement)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+middleware.ts — enforce at EVERY request:
+  1. Refresh session (supabase.auth.getSession)
+  2. No session + protected path → /auth/login?next=currentPath
+  3. Session + auth path → route to ROLE_PATHS[profile.role]
+  4. must_change_password → /admin/change-password (block all other routes)
+  5. status=pending → /auth/pending (block all other routes)
+  6. status=suspended → signOut + /auth/login?error=suspended
+  7. /admin/** accessed by non-admin → redirect to role dashboard
+  8. /dashboard/driver/** accessed by non-driver → redirect to own dashboard
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 6 — ADMIN PANEL (replaces Firebase Admin SDK calls)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+All admin panel data fetches:
+  User list: supabase.from('profiles').select('*,wallets(balance),driver_profiles(*),hotel_profiles(*),(etc)').order('created_at',{ascending:false})
+  Filter by role: .eq('role',selectedRole)
+  Filter pending: .eq('status','pending')
+  Real-time: onSnapshot → supabase.channel('admin-profiles').on('postgres_changes',...)
+
+Admin actions (all via Edge Functions, not client SDK):
+  Create user → supabase.functions.invoke('create-user-by-admin', { body:{...} })
+  Delete user → supabase.functions.invoke('delete-user-by-admin', { body:{uid} })
+  Approve user → supabase.from('profiles').update({status:'active'}).eq('id',uid)
+  Suspend user → supabase.from('profiles').update({status:'suspended'}).eq('id',uid) + admin.auth.admin.updateUserById(uid,{ban_duration:'876600h'})
+  Credit wallet → supabase.functions.invoke('wallet-operation',{body:{user_id,amount,type:'credit'}})
+  Debit wallet  → supabase.functions.invoke('wallet-operation',{body:{user_id,amount,type:'debit'}})
+  Edit settings → supabase.from('app_settings').upsert({key,value})
+  View audit log → supabase.from('audit_logs').select('*').order('created_at',{ascending:false})
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 7 — EDGE FUNCTIONS NEEDED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+supabase/functions/create-user-by-admin/index.ts
+supabase/functions/delete-user-by-admin/index.ts   (cascades Auth + all tables)
+supabase/functions/wallet-operation/index.ts        (calls update_wallet_balance RPC)
+supabase/functions/send-notification/index.ts       (FCM HTTP v1 API + notifications table)
+supabase/functions/approve-user/index.ts            (status→active + send notification)
+supabase/functions/bus-booking/index.ts             (atomic: create booking + decrement seats)
+supabase/functions/jarvis-webhook/index.ts          (WhatsApp webhook handler, server-only)
+supabase/functions/sync-settings/index.ts           (returns all app_settings as flat object)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 8 — REMOVE HARDCODED SUPERADMIN UID
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The old rules hardcoded: request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2'
+Search the ENTIRE codebase for this string and any other hardcoded UIDs.
+Replace all occurrences with: is_superadmin() (DB function) or supabase profile.role check.
+Never hardcode UIDs in application code or DB functions.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 9 — FINAL VERIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+□ grep -r "from 'firebase" . → must return 0 results (except firebase/messaging)
+□ grep -r "pIjFp8ajD0ZLIE4rCqucJQFMQwZ2" . → must return 0 results
+□ All 15 role login flows tested (show test matrix)
+□ Wallet real-time updates confirmed on all dashboards
+□ Admin panel: create/approve/suspend/delete user all working
+□ Bus booking atomic seat decrement working
+□ Jarvis webhook receiving and logging
+□ FCM tokens registering to device_tokens table on login
+□ Storage uploads working for avatars, documents, property-photos
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — PROMPT 4
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ All Firebase → Supabase SDK replacements (show every file diff)
+✔ lib/supabase/client.ts + server.ts + admin.ts + settings.ts
+✔ middleware.ts (full 15-role enforcement)
+✔ All 8 Edge Functions (full TypeScript)
+✔ app/admin/change-password/page.tsx
+✔ app/auth/pending/page.tsx (Realtime auto-redirect)
+✔ Role dashboards wired: /dashboard/[driver|agent|handyman|nanny|maid|hotel|agency|sub-agent|accountant|dispatch|creator|customer]
+✔ Zero Firebase imports (grep proof)
+✔ Zero hardcoded UIDs (grep proof)
+✔ MIGRATION_COMPLETE.md checklist
