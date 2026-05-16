@@ -1,8 +1,8 @@
 /**
  * EataLyft — Server-side database clients.
  *
- * - getSupabaseAdmin()  : Supabase JS client (optional, only if configured).
- * - getDbPool()         : Raw `pg` pool via DATABASE_URL (Replit PostgreSQL).
+ * - getSupabaseAdmin()  : Supabase JS client (primary, uses Supabase credentials).
+ * - getDbPool()         : Raw `pg` pool via SUPABASE_DB_URL (Supabase direct connection).
  * - query()             : Convenience wrapper for parameterised queries.
  * - withTransaction()   : Multi-statement atomic transactions.
  *
@@ -11,8 +11,8 @@
 
 import { Pool, type PoolClient } from 'pg';
 
-// Prefer Replit PostgreSQL DATABASE_URL, fall back to SUPABASE_DB_URL
-const DB_URL = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '';
+// Always use Supabase DB URL — never Replit PostgreSQL
+const DB_URL = process.env.SUPABASE_DB_URL || '';
 
 // ── Supabase JS admin client (optional — only when Supabase is configured) ──
 export function getSupabaseAdmin() {
