@@ -2,8 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { doc, getDoc } from 'firebase/firestore';
-import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
+import { useUser, useAuth } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { getDashboardForRole, getLoginPathForRoute } from '@/lib/role-routes';
 import MaintenancePage from '@/app/maintenance/page';
@@ -12,131 +11,106 @@ import { useNotifications } from '@/hooks/use-notifications';
 import { useFCM } from '@/hooks/use-fcm';
 import PWAInstallBanner from '@/components/PWAInstallBanner';
 import SplashScreen from '@/components/SplashScreen';
+import { supabase } from '@/lib/supabase/client';
 
-/**
- * Maps URL prefixes to the required role(s).
- * If a user on a protected prefix doesn't have the right role, they are signed out.
- */
 const ROLE_ROUTE_MAP: Record<string, string[]> = {
-  '/user/': ['user'],
-  '/driver/': ['driver'],
-  '/vendor/': ['vendor'],
-  '/agent/': ['agent'],
-  '/dispatch/': ['dispatch'],
-  '/handyman/': ['handyman'],
-  '/nanny/': ['nanny'],
-  '/hotel/': ['hotel_manager'],
-  '/agency/': ['agency_manager', 'sub_agent'],
+  '/user/':       ['user'],
+  '/driver/':     ['driver'],
+  '/vendor/':     ['vendor'],
+  '/agent/':      ['agent'],
+  '/dispatch/':   ['dispatch'],
+  '/handyman/':   ['handyman'],
+  '/nanny/':      ['nanny'],
+  '/hotel/':      ['hotel_manager'],
+  '/agency/':     ['agency_manager', 'sub_agent'],
   '/influencer/': ['influencer'],
-  '/admin/': ['admin'],
+  '/admin/':      ['admin'],
 };
 
 function RoleGuard() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
-  const firestore = useFirestore();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (isUserLoading || !user || !firestore) return;
+    if (isUserLoading || !user) return;
 
     const requiredRoles = Object.entries(ROLE_ROUTE_MAP).find(([prefix]) =>
       pathname.startsWith(prefix)
     )?.[1];
-
     if (!requiredRoles) return;
 
     const verify = async () => {
       try {
-        const snap = await getDoc(doc(firestore, 'users', user.uid));
-        if (!snap.exists()) {
-          if (auth) await auth.signOut();
-          router.replace(getLoginPathForRoute(pathname));
-          return;
+        // Use cached role from CompatUser first
+        let role = user.role ?? 'user';
+        if (!user.role) {
+          const { data } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.uid)
+            .single();
+          if (!data) {
+            await auth.signOut();
+            router.replace(getLoginPathForRoute(pathname));
+            return;
+          }
+          role = data.role ?? 'user';
         }
-        const role = snap.data().role || 'user';
         if (!requiredRoles.includes(role)) {
-          if (auth) await auth.signOut();
+          await auth.signOut();
           router.replace(getLoginPathForRoute(pathname));
         }
-      } catch { /* silently skip on network errors */ }
+      } catch {}
     };
 
     verify();
-  }, [user, isUserLoading, firestore, pathname, auth, router]);
+  }, [user, isUserLoading, pathname, auth, router]);
 
   return null;
 }
 
-/**
- * PwaRedirect — routes a logged-in user from the root "/" to their dashboard.
- *
- * Fires when:
- *   - App is in PWA standalone mode, OR
- *   - The user was previously logged in (eatalyft_logged_in flag in localStorage)
- *
- * IMPORTANT DESIGN RULES:
- *   1. Only redirects from "/" — never from "/login" or any other path.
- *      The login page owns its own "already signed in" redirect via isRedirectingRef.
- *      Having both fire simultaneously causes a double-redirect race that appears
- *      as a page reload loop.
- *   2. Uses a didRedirect ref to fire exactly once per (uid, pathname) pair.
- *      Without this, the effect re-fires on every hourly token refresh, producing
- *      repeated Firestore reads and spurious router.replace() calls.
- *   3. The eatalyft_logged_in flag is cleared in logout.ts SESSION_KEYS so it
- *      is always wiped during logout, even when window.location.replace() fires
- *      before onIdTokenChanged(null) can update React state.
- */
 function PwaRedirect() {
   const { user, isUserLoading } = useUser();
   const { isAdmin } = useAdmin();
   const router = useRouter();
   const pathname = usePathname();
-  const firestore = useFirestore();
   const didRedirect = useRef(false);
 
-  // Reset the one-shot guard whenever the authenticated user or current path changes
-  // so a new login or navigation always gets a fresh redirect evaluation.
   useEffect(() => {
     didRedirect.current = false;
   }, [user?.uid, pathname]);
 
   useEffect(() => {
-    // Only redirect from the root path.
-    // /login — handled by the login page's own isRedirectingRef guard.
-    // /app-entry — handled by the app-entry page's own didRedirect guard.
     if (pathname !== '/') return;
-
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+    const isStandalone    = window.matchMedia('(display-mode: standalone)').matches;
     const isLoggedInCache = localStorage.getItem('eatalyft_logged_in') === 'true';
-
-    // Only run for PWA launches or sessions where the user was previously logged in.
     if (!isStandalone && !isLoggedInCache) return;
 
     const handleRedirect = async () => {
-      if (isUserLoading || !user || !firestore) return;
-      if (didRedirect.current) return;
+      if (isUserLoading || !user || didRedirect.current) return;
       didRedirect.current = true;
 
-      if (isAdmin) {
-        router.replace('/admin/dashboard');
-        return;
-      }
+      if (isAdmin) { router.replace('/admin/dashboard'); return; }
 
-      try {
-        const snap = await getDoc(doc(firestore, 'users', user.uid));
-        const role = snap.exists() ? (snap.data()?.role as string | undefined) ?? 'user' : 'user';
-        router.replace(getDashboardForRole(role));
-      } catch {
-        router.replace('/user/dashboard');
+      let role = user.role ?? 'user';
+      if (!user.role) {
+        try {
+          const { data } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.uid)
+            .single();
+          role = data?.role ?? 'user';
+        } catch {}
       }
+      router.replace(getDashboardForRole(role));
     };
 
     handleRedirect();
-  }, [user, isUserLoading, router, pathname, firestore, isAdmin]);
+  }, [user, isUserLoading, router, pathname, isAdmin]);
 
-  // Keep the logged_in flag in sync with the Firebase auth state.
   useEffect(() => {
     if (user) {
       localStorage.setItem('eatalyft_logged_in', 'true');
@@ -149,60 +123,98 @@ function PwaRedirect() {
 }
 
 export default function AppInitializer({ children }: { children: React.ReactNode }) {
-  const firestore = useFirestore();
   const { isAdmin, isAccountant } = useAdmin();
-  const [themeLoaded, setThemeLoaded] = useState(false);
+  const [themeLoaded, setThemeLoaded]         = useState(false);
+  const [maintenance, setMaintenance]         = useState<any>(null);
+  const [maintenanceLoaded, setMainLoaded]    = useState(false);
+  const [launch, setLaunch]                   = useState<any>(null);
+  const [launchLoaded, setLaunchLoaded]       = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
-  
-  // Initialize Global Comms
+  const router   = useRouter();
+
   useNotifications();
-  // Initialize FCM token saving (persists across sessions for push notifications)
   useFCM();
 
-  // Register service worker for offline support and caching
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
   }, []);
-  
-  const maintenanceRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return doc(firestore, 'system/settings/maintenance', 'main');
-  }, [firestore]);
 
-  const launchRef = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return doc(firestore, 'system/settings/launch', 'countdown');
-  }, [firestore]);
-
-  const { data: maintenance, isLoading: isMainLoading } = useDoc<any>(maintenanceRef);
-  const { data: launch, isLoading: isLaunchLoading } = useDoc<any>(launchRef);
-
+  // ── Theme ──────────────────────────────────────────────────────────────────
   useEffect(() => {
     const theme = localStorage.getItem('theme') || 'light';
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     setThemeLoaded(true);
   }, []);
 
+  // ── Maintenance + Launch settings from Supabase ────────────────────────────
   useEffect(() => {
-      if (isLaunchLoading || isAdmin || isAccountant) return;
+    let cancelled = false;
 
-      const isLaunchActive = launch?.enabled;
-      const targetDate = launch?.targetDate?.toDate ? launch.targetDate.toDate() : (launch?.targetDate?.seconds ? new Date(launch.targetDate.seconds * 1000) : null);
-      const isStillCounting = targetDate && targetDate > new Date();
+    const fetchSettings = async () => {
+      try {
+        const { data } = await supabase
+          .from('app_settings')
+          .select('key, value')
+          .in('key', [
+            'maintenance.enabled', 'maintenance.message',
+            'launch.enabled', 'launch.targetDate',
+          ]);
 
-      if (isLaunchActive && isStillCounting) {
-          if (pathname !== '/launch') router.replace('/launch');
-      } else if (pathname === '/launch') {
-          router.replace('/');
+        if (cancelled) return;
+
+        const map = Object.fromEntries((data || []).map((r: any) => [r.key, r.value]));
+
+        setMaintenance({
+          enabled: map['maintenance.enabled'] === 'true' || map['maintenance.enabled'] === true,
+          message: map['maintenance.message'],
+        });
+        setLaunch({
+          enabled: map['launch.enabled'] === 'true' || map['launch.enabled'] === true,
+          targetDate: map['launch.targetDate'] ? new Date(map['launch.targetDate']) : null,
+        });
+      } catch {
+        setMaintenance({ enabled: false });
+        setLaunch({ enabled: false });
+      } finally {
+        if (!cancelled) {
+          setMainLoaded(true);
+          setLaunchLoaded(true);
+        }
       }
-  }, [launch, isLaunchLoading, isAdmin, isAccountant, pathname, router]);
+    };
+
+    fetchSettings();
+
+    // Realtime subscription on app_settings
+    const ch = supabase
+      .channel('app-settings-changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'app_settings' },
+        () => fetchSettings(),
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(ch);
+    };
+  }, []);
+
+  // ── Launch redirect ────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!launchLoaded || isAdmin || isAccountant) return;
+    const isLaunchActive  = launch?.enabled;
+    const isStillCounting = launch?.targetDate && launch.targetDate > new Date();
+
+    if (isLaunchActive && isStillCounting) {
+      if (pathname !== '/launch') router.replace('/launch');
+    } else if (pathname === '/launch') {
+      router.replace('/');
+    }
+  }, [launch, launchLoaded, isAdmin, isAccountant, pathname, router]);
 
   const isPublicUnblockedPath =
     pathname === '/' ||
@@ -214,7 +226,6 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     pathname === '/forgot-password' ||
     pathname === '/verify-email' ||
     pathname === '/session-expired' ||
-    // Role-specific login & register pages
     pathname.startsWith('/user/login') ||
     pathname.startsWith('/user/signup') ||
     pathname.startsWith('/driver/login') ||
@@ -240,14 +251,14 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     pathname.startsWith('/station/signup') ||
     pathname.startsWith('/ledger/login');
 
-  if ((isMainLoading || isLaunchLoading || !themeLoaded) && !isPublicUnblockedPath) {
-    return <LoadingSpinner />;
-  }
+  const isLoading = (!maintenanceLoaded || !launchLoaded || !themeLoaded) && !isPublicUnblockedPath;
+
+  if (isLoading) return <LoadingSpinner />;
 
   if (maintenance?.enabled && !isAdmin && !isAccountant && !isPublicUnblockedPath) {
-     return <MaintenancePage />;
+    return <MaintenancePage />;
   }
-  
+
   return (
     <>
       {!isPublicUnblockedPath && <SplashScreen />}

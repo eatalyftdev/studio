@@ -1,148 +1,193 @@
 'use client';
 
-import React, { DependencyList, createContext, useContext, ReactNode, useMemo, useState, useEffect } from 'react';
-import { FirebaseApp } from 'firebase/app';
-import { Firestore } from 'firebase/firestore';
-import { Auth, User, onIdTokenChanged, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
-import { Analytics } from 'firebase/analytics';
-import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
-import { initializeAnalytics } from '@/firebase';
+import React, {
+  DependencyList,
+  createContext,
+  useContext,
+  ReactNode,
+  useMemo,
+  useState,
+  useEffect,
+  useCallback,
+} from 'react';
+import type { Firestore } from 'firebase/firestore';
+import { supabase } from '@/lib/supabase/client';
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { setSessionFromIdToken, clearSessionCookie } from '@/lib/session-client';
+
+// ─── Compatibility user type (mirrors Firebase User API) ─────────────────────
+export interface CompatUser {
+  uid: string;
+  id: string;
+  email: string | null;
+  displayName: string | null;
+  phoneNumber: string | null;
+  emailVerified: boolean;
+  photoURL: string | null;
+  role?: string;
+  status?: string;
+  user_metadata: Record<string, any>;
+  app_metadata: Record<string, any>;
+  providerData: Array<{ providerId: string; uid: string }>;
+  tenantId: string | null;
+  getIdToken: () => Promise<string>;
+}
+
+// ─── Compatibility auth type ─────────────────────────────────────────────────
+export interface CompatAuth {
+  currentUser: CompatUser | null;
+  signOut: () => Promise<void>;
+}
+
+// ─── Context state ────────────────────────────────────────────────────────────
+export interface FirebaseContextState {
+  areServicesAvailable: boolean;
+  firebaseApp: null;
+  firestore: Firestore | null;
+  auth: CompatAuth | null;
+  analytics: null;
+  user: CompatUser | null;
+  isUserLoading: boolean;
+  userError: Error | null;
+  reauthenticate: (password: string) => Promise<void>;
+}
+
+// ─── Hook return types (maintain backward compat surface) ────────────────────
+export interface FirebaseServicesAndUser {
+  firebaseApp: null;
+  firestore: Firestore | null;
+  auth: CompatAuth | null;
+  analytics: null;
+  user: CompatUser | null;
+  isUserLoading: boolean;
+  userError: Error | null;
+  reauthenticate: (password: string) => Promise<void>;
+}
+
+export interface UserHookResult {
+  user: CompatUser | null;
+  isUserLoading: boolean;
+  userError: Error | null;
+  reauthenticate: (password: string) => Promise<void>;
+}
 
 interface FirebaseProviderProps {
   children: ReactNode;
-  firebaseApp: FirebaseApp;
-  firestore: Firestore;
-  auth: Auth;
+  firestore?: Firestore | null;
+  firebaseApp?: any;
+  auth?: any;
 }
 
-// Internal state for user authentication
-interface UserAuthState {
-  user: User | null;
-  isUserLoading: boolean;
-  userError: Error | null;
+// ─── Build a CompatUser from a Supabase session ───────────────────────────────
+async function buildCompatUser(
+  supabaseUser: any,
+  accessToken: string,
+): Promise<CompatUser> {
+  const meta = supabaseUser.user_metadata || {};
+
+  // Try fetching profile data (role, status, displayName, phone, photoURL)
+  let profile: any = {};
+  try {
+    const { data } = await supabase
+      .from('profiles')
+      .select('role, status, display_name, phone, photo_url')
+      .eq('id', supabaseUser.id)
+      .single();
+    if (data) profile = data;
+  } catch {}
+
+  return {
+    uid: supabaseUser.id,
+    id: supabaseUser.id,
+    email: supabaseUser.email ?? null,
+    displayName: profile.display_name ?? meta.display_name ?? meta.full_name ?? null,
+    phoneNumber: profile.phone ?? meta.phone ?? supabaseUser.phone ?? null,
+    emailVerified: !!supabaseUser.email_confirmed_at,
+    photoURL: profile.photo_url ?? meta.avatar_url ?? null,
+    role: profile.role ?? meta.role,
+    status: profile.status ?? 'active',
+    user_metadata: meta,
+    app_metadata: supabaseUser.app_metadata || {},
+    providerData: [{ providerId: 'supabase', uid: supabaseUser.id }],
+    tenantId: null,
+    getIdToken: async () => accessToken,
+  };
 }
 
-// Combined state for the Firebase context
-export interface FirebaseContextState {
-  areServicesAvailable: boolean; // True if core services (app, firestore, auth instance) are provided
-  firebaseApp: FirebaseApp | null;
-  firestore: Firestore | null;
-  auth: Auth | null; // The Auth service instance
-  analytics: Analytics | null;
-  // User authentication state
-  user: User | null;
-  isUserLoading: boolean; // True during initial auth check
-  userError: Error | null; // Error from auth listener
-  reauthenticate: (password: string) => Promise<void>;
-}
-
-// Return type for useFirebase()
-export interface FirebaseServicesAndUser {
-  firebaseApp: FirebaseApp;
-  firestore: Firestore;
-  auth: Auth;
-  analytics: Analytics | null;
-  user: User | null;
-  isUserLoading: boolean;
-  userError: Error | null;
-  reauthenticate: (password: string) => Promise<void>;
-}
-
-// Return type for useUser() - specific to user auth state
-export interface UserHookResult { 
-  user: User | null;
-  isUserLoading: boolean;
-  userError: Error | null;
-  reauthenticate: (password: string) => Promise<void>;
-}
-
-// React Context
+// ─── Context ──────────────────────────────────────────────────────────────────
 export const FirebaseContext = createContext<FirebaseContextState | undefined>(undefined);
 
-/**
- * FirebaseProvider manages and provides Firebase services and user authentication state.
- */
+// ─── Provider ─────────────────────────────────────────────────────────────────
 export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   children,
-  firebaseApp,
-  firestore,
-  auth,
+  firestore = null,
 }) => {
-  const [analytics, setAnalytics] = useState<Analytics | null>(null);
-  const [userAuthState, setUserAuthState] = useState<UserAuthState>({
-    user: null,
-    isUserLoading: true, // Start loading until first auth event
-    userError: null,
-  });
-  
-  const reauthenticate = async (password: string) => {
-    if (!userAuthState.user || !userAuthState.user.email) {
-      throw new Error("User not logged in or email not available.");
-    }
-    const credential = EmailAuthProvider.credential(userAuthState.user.email, password);
-    await reauthenticateWithCredential(userAuthState.user, credential);
-  };
+  const [user, setUser]             = useState<CompatUser | null>(null);
+  const [isUserLoading, setLoading] = useState(true);
+  const [userError, setError]       = useState<Error | null>(null);
 
-  // Initialize Analytics
+  const reauthenticate = useCallback(async (password: string) => {
+    if (!user?.email) throw new Error('User not logged in or email not available.');
+    const { error } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password,
+    });
+    if (error) throw error;
+  }, [user]);
+
+  // ── Auth state listener ────────────────────────────────────────────────────
   useEffect(() => {
-    initializeAnalytics(firebaseApp).then(setAnalytics);
-  }, [firebaseApp]);
+    setLoading(true);
 
-  // Effect to subscribe to Firebase auth state changes
-  useEffect(() => {
-    if (!auth) { // If no Auth service instance, cannot determine user state
-      setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
-      return;
-    }
-
-    setUserAuthState({ user: null, isUserLoading: true, userError: null }); // Reset on auth instance change
-
-    // onIdTokenChanged fires on:
-    //   - initial auth restore           → sync session cookie
-    //   - sign-in / sign-up              → mint session cookie
-    //   - hourly token refresh           → refresh session cookie
-    //   - sign-out                       → clear session cookie
-    // This single subscription replaces wiring 14 individual login pages.
-    const unsubscribe = onIdTokenChanged(
-      auth,
-      async (firebaseUser) => {
-        setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
-        if (firebaseUser) {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      try {
+        if (session?.user) {
+          const compat = await buildCompatUser(session.user, session.access_token);
+          setUser(compat);
+          setError(null);
+          // Sync session cookie (best-effort: pass Supabase JWT as the token)
           try {
-            const idToken = await firebaseUser.getIdToken();
-            await setSessionFromIdToken(idToken);
-          } catch (e) {
-            console.warn('[FirebaseProvider] Failed to sync session cookie:', e);
-          }
+            await setSessionFromIdToken(session.access_token);
+          } catch {}
         } else {
-          // No user — make sure any stale cookie is cleared.
-          await clearSessionCookie();
+          setUser(null);
+          try { await clearSessionCookie(); } catch {}
         }
-      },
-      (error) => { // Auth listener error
-        console.error("FirebaseProvider: onIdTokenChanged error:", error);
-        setUserAuthState({ user: null, isUserLoading: false, userError: error });
+      } catch (e: any) {
+        setError(e);
+        setUser(null);
+      } finally {
+        setLoading(false);
       }
-    );
-    return () => unsubscribe(); // Cleanup
-  }, [auth]); // Depends on the auth instance
+    });
 
-  // Memoize the context value
-  const contextValue = useMemo((): FirebaseContextState => {
-    const servicesAvailable = !!(firebaseApp && firestore && auth);
-    return {
-      areServicesAvailable: servicesAvailable,
-      firebaseApp: servicesAvailable ? firebaseApp : null,
-      firestore: servicesAvailable ? firestore : null,
-      auth: servicesAvailable ? auth : null,
-      analytics,
-      user: userAuthState.user,
-      isUserLoading: userAuthState.isUserLoading,
-      userError: userAuthState.userError,
-      reauthenticate,
-    };
-  }, [firebaseApp, firestore, auth, analytics, userAuthState]);
+    // Restore existing session on mount
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) setLoading(false);
+      // onAuthStateChange fires INITIAL_SESSION which already handles the session case
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const compatAuth = useMemo<CompatAuth>(() => ({
+    currentUser: user,
+    signOut: () => supabase.auth.signOut().then(() => {}),
+  }), [user]);
+
+  const contextValue = useMemo((): FirebaseContextState => ({
+    areServicesAvailable: true,
+    firebaseApp: null,
+    firestore: firestore ?? null,
+    auth: compatAuth,
+    analytics: null,
+    user,
+    isUserLoading,
+    userError,
+    reauthenticate,
+  }), [firestore, compatAuth, user, isUserLoading, userError, reauthenticate]);
 
   return (
     <FirebaseContext.Provider value={contextValue}>
@@ -152,21 +197,11 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   );
 };
 
-/**
- * Hook to access core Firebase services and user authentication state.
- * Throws error if core services are not available or used outside provider.
- */
+// ─── Hooks ────────────────────────────────────────────────────────────────────
+
 export const useFirebase = (): FirebaseServicesAndUser => {
   const context = useContext(FirebaseContext);
-
-  if (context === undefined) {
-    throw new Error('useFirebase must be used within a FirebaseProvider.');
-  }
-
-  if (!context.areServicesAvailable || !context.firebaseApp || !context.firestore || !context.auth) {
-    throw new Error('Firebase core services not available. Check FirebaseProvider props.');
-  }
-
+  if (!context) throw new Error('useFirebase must be used within a FirebaseProvider.');
   return {
     firebaseApp: context.firebaseApp,
     firestore: context.firestore,
@@ -179,47 +214,32 @@ export const useFirebase = (): FirebaseServicesAndUser => {
   };
 };
 
-/** Hook to access Firebase Auth instance. */
-export const useAuth = (): Auth => {
+export const useAuth = (): CompatAuth => {
   const { auth } = useFirebase();
+  if (!auth) throw new Error('Auth not available.');
   return auth;
 };
 
-/** Hook to access Firestore instance. */
 export const useFirestore = (): Firestore => {
-  const { firestore } = useFirebase();
-  return firestore;
+  const context = useContext(FirebaseContext);
+  if (!context?.firestore) throw new Error('Firestore not available. Check FirebaseProvider props.');
+  return context.firestore;
 };
 
-/** Hook to access Analytics instance. */
-export const useAnalytics = (): Analytics | null => {
-  const { analytics } = useFirebase();
-  return analytics;
-};
+export const useAnalytics = (): null => null;
 
-/** Hook to access Firebase App instance. */
-export const useFirebaseApp = (): FirebaseApp => {
-  const { firebaseApp } = useFirebase();
-  return firebaseApp;
-};
+export const useFirebaseApp = (): null => null;
 
-type MemoFirebase <T> = T & {__memo?: boolean};
+type MemoFirebase<T> = T & { __memo?: boolean };
 
-export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | (MemoFirebase<T>) {
+export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | MemoFirebase<T> {
   const memoized = useMemo(factory, deps);
-  
-  if(typeof memoized !== 'object' || memoized === null) return memoized;
+  if (typeof memoized !== 'object' || memoized === null) return memoized;
   (memoized as MemoFirebase<T>).__memo = true;
-  
   return memoized;
 }
 
-/**
- * Hook specifically for accessing the authenticated user's state.
- * This provides the User object, loading status, and any auth errors.
- * @returns {UserHookResult} Object with user, isUserLoading, userError.
- */
-export const useUser = (): UserHookResult => { 
-  const { user, isUserLoading, userError, reauthenticate } = useFirebase(); 
+export const useUser = (): UserHookResult => {
+  const { user, isUserLoading, userError, reauthenticate } = useFirebase();
   return { user, isUserLoading, userError, reauthenticate };
 };

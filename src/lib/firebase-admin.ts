@@ -1,10 +1,8 @@
 /**
- * @fileOverview EataLyft — Centralized Firebase Admin SDK initialization
+ * @fileOverview EataLyft — Firebase Admin SDK (legacy Firestore) + Supabase Admin
  *
- * Supports three credential formats (in priority order):
- *  1. Individual env vars: FB_PROJECT_ID + FB_CLIENT_EMAIL + FB_PRIVATE_KEY
- *  2. JSON blob: FIREBASE_SERVICE_ACCOUNT_KEY
- *  3. Application Default Credentials (Google Cloud / CI environments)
+ * Auth operations → use Supabase admin (`supabaseAdmin` from @/lib/supabase/admin).
+ * Firestore admin → still uses Firebase Admin SDK (for collections not yet in Supabase).
  *
  * Node.js runtime only. Do NOT import from edge middleware or edge handlers.
  */
@@ -15,52 +13,34 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 let _app: App | null = null;
 
-/** Initialize (idempotent) the Firebase Admin SDK. Returns null if not configured. */
 export function getAdminApp(): App | null {
   if (_app) return _app;
   const existing = getApps();
-  if (existing.length > 0) {
-    _app = existing[0];
-    return _app;
-  }
+  if (existing.length > 0) { _app = existing[0]; return _app; }
 
   try {
-    const projectId =
-      process.env.FB_PROJECT_ID ||
-      process.env.FIREBASE_PROJECT_ID ||
-      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    const clientEmail =
-      process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
-    let privateKey =
-      process.env.FB_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY;
-
+    const projectId   = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    const clientEmail = process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
+    let   privateKey  = process.env.FB_PRIVATE_KEY  || process.env.FIREBASE_PRIVATE_KEY;
     if (privateKey) {
-      privateKey = privateKey
-        .replace(/\\n/g, '\n')
-        .replace(/^"(.*)"$/, '$1')
-        .trim();
+      privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1').trim();
     }
 
     if (projectId && clientEmail && privateKey) {
       _app = initializeApp({
         credential: cert({ projectId, clientEmail, privateKey }),
-        databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
-          `https://${projectId}-default-rtdb.firebaseio.com`,
+        databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
       });
       return _app;
     }
 
     const jsonKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     if (jsonKey) {
-      const parsed = JSON.parse(jsonKey);
-      _app = initializeApp({ credential: cert(parsed) });
+      _app = initializeApp({ credential: cert(JSON.parse(jsonKey)) });
       return _app;
     }
 
-    console.warn(
-      '[firebase-admin] No credentials found. ' +
-      'Set FB_PROJECT_ID + FB_CLIENT_EMAIL + FB_PRIVATE_KEY, or FIREBASE_SERVICE_ACCOUNT_KEY.'
-    );
+    console.warn('[firebase-admin] No credentials found. Firebase Firestore admin is unavailable.');
     return null;
   } catch (e: any) {
     console.error('[firebase-admin] Failed to initialize:', e.message);
@@ -68,26 +48,25 @@ export function getAdminApp(): App | null {
   }
 }
 
-/** Returns the Firebase Admin Auth instance, or null if not configured. */
+/** Firebase Admin Auth instance (legacy — prefer supabaseAdmin.auth.admin for new code). */
 export function getAdminAuth(): Auth | null {
   const app = getAdminApp();
-  if (!app) return null;
-  return getAuth(app);
+  return app ? getAuth(app) : null;
 }
 
-/** Returns the Firebase Admin Firestore instance, or null if not configured. */
+/** Firebase Admin Firestore instance — for Firestore collections not yet migrated to Supabase. */
 export function getAdminFirestore(): Firestore | null {
   const app = getAdminApp();
-  if (!app) return null;
-  return getFirestore(app);
+  return app ? getFirestore(app) : null;
 }
 
-/** True when the Firebase Admin SDK can be initialized. */
 export function isAdminConfigured(): boolean {
   const hasIndividual =
     !!(process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID) &&
     !!(process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL) &&
-    !!(process.env.FB_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY);
-  const hasJsonBlob = !!process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-  return hasIndividual || hasJsonBlob;
+    !!(process.env.FB_PRIVATE_KEY  || process.env.FIREBASE_PRIVATE_KEY);
+  return hasIndividual || !!process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 }
+
+// ─── Supabase Admin re-export for convenience ─────────────────────────────────
+export { supabaseAdmin } from '@/lib/supabase/admin';

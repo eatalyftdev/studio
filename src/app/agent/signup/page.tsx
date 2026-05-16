@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { generatePublicIdClient } from '@/lib/public-id-client';
-import { useAuth, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,7 +39,6 @@ type AgentFormValue = z.infer<typeof formSchema>;
 
 export default function AgentSignupPage() {
   const router = useRouter();
-  const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   const { uploadFile, isUploading } = useS3Upload();
@@ -83,19 +82,28 @@ export default function AgentSignupPage() {
 
   const onSubmit = async (data: AgentFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
-      toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
+    if (!firestore) {
+      toast({ variant: 'destructive', title: 'Service Error', description: 'Auth not initialized.' });
       setLoading(false);
       return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      
+      const { data: authData, error: signUpError } = await supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
+        options: { data: { display_name: data.fullName, phone: data.phoneNumber, role: 'agent' } },
+      });
+      if (signUpError) throw signUpError;
+      const userId = authData.user!.id;
+
       const [firstName, ...lastNameParts] = data.fullName.split(' ');
       const lastName = lastNameParts.join(' ');
-      await updateProfile(user, { displayName: data.fullName, photoURL: syncedAvatarUrl });
+
+      await supabase.from('profiles').upsert({
+        id: userId, display_name: data.fullName, phone: data.phoneNumber,
+        photo_url: syncedAvatarUrl, role: 'agent', status: 'pending',
+      });
 
       const [userPub, walletPub, agentPub] = await Promise.all([
           generatePublicIdClient(firestore, 'user'),
@@ -106,9 +114,9 @@ export default function AgentSignupPage() {
       const batch = writeBatch(firestore);
       
       // 1. Central User Identity
-      const userRef = doc(firestore, 'users', user.uid);
+      const userRef = doc(firestore, 'users', userId);
       batch.set(userRef, {
-          uid: user.uid,
+          uid: userId,
           publicId: userPub,
           role: "agent",
           active: true,
@@ -123,9 +131,9 @@ export default function AgentSignupPage() {
       });
       
       // 2. Agent Settlement Wallet
-      const walletRef = doc(firestore, 'wallets', user.uid);
+      const walletRef = doc(firestore, 'wallets', userId);
       batch.set(walletRef, {
-          uid: user.uid,
+          uid: userId,
           publicId: walletPub,
           role: "agent",
           balance: 0,
@@ -137,9 +145,9 @@ export default function AgentSignupPage() {
       });
 
       // 3. Logistics Agent Profile
-      const agentRef = doc(firestore, 'agents', user.uid);
+      const agentRef = doc(firestore, 'agents', userId);
       batch.set(agentRef, {
-        id: user.uid,
+        id: userId,
         publicId: agentPub,
         firstName,
         lastName,

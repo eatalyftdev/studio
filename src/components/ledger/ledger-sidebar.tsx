@@ -33,7 +33,7 @@ import {
     Users
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { signOut } from 'firebase/auth';
+
 import { cn } from '@/lib/utils';
 
 /**

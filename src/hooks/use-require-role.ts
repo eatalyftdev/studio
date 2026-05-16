@@ -1,32 +1,17 @@
 'use client';
 
 /**
- * @fileOverview EataLyft — useRequireRole Hook
+ * @fileOverview EataLyft — useRequireRole Hook (Supabase)
  *
  * Drop into any dashboard or protected panel page to enforce role-based access.
- * If the authenticated user doesn't hold one of the allowed roles they are
- * immediately bounced to their own role-appropriate dashboard — no flash,
- * no blank screen.
- *
- * Usage:
- *   const { isChecking } = useRequireRole(['admin', 'super_admin', 'superAdmin']);
- *   if (isChecking) return <LoadingSpinner />;
- *   // render protected page
- *
- * Behaviour:
- *   - While Firebase auth state is settling    → isChecking: true  (spinner)
- *   - No authenticated user                    → redirects to /login
- *   - User has an allowed role                 → isChecking: false (render page)
- *   - User has a different role                → redirects to their correct dashboard
  */
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { doc, getDoc } from 'firebase/firestore';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 
 export interface RequireRoleResult {
-  /** True while auth/role state is settling or a redirect is in flight. */
   isChecking: boolean;
 }
 
@@ -59,7 +44,6 @@ function getRoleDashboard(role: string): string {
 export function useRequireRole(allowedRoles: string[]): RequireRoleResult {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
-  const firestore = useFirestore();
   const [roleConfirmed, setRoleConfirmed] = useState(false);
   const didHandle = useRef(false);
   const rolesKey = allowedRoles.join(',');
@@ -75,23 +59,27 @@ export function useRequireRole(allowedRoles: string[]): RequireRoleResult {
 
     const check = async () => {
       didHandle.current = true;
-
-      if (!firestore) {
-        setRoleConfirmed(true);
-        return;
-      }
-
       try {
-        const snap = await getDoc(doc(firestore, 'users', user.uid));
-        const role = snap.exists()
-          ? (snap.data()?.role as string | undefined) ?? 'user'
-          : 'user';
+        // First check cached role from CompatUser (from profiles table, fetched at login)
+        const cachedRole = user.role;
+        if (cachedRole && rolesKey.split(',').includes(cachedRole)) {
+          setRoleConfirmed(true);
+          return;
+        }
+
+        // Fallback: fresh Supabase query for role
+        const { data } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.uid)
+          .single();
+
+        const role = data?.role ?? 'user';
 
         if (rolesKey.split(',').includes(role)) {
           setRoleConfirmed(true);
         } else {
-          const dest = getRoleDashboard(role);
-          router.replace(dest);
+          router.replace(getRoleDashboard(role));
         }
       } catch {
         setRoleConfirmed(true);
@@ -99,9 +87,8 @@ export function useRequireRole(allowedRoles: string[]): RequireRoleResult {
     };
 
     check();
-  // rolesKey is a stable string derived from the allowedRoles array
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isUserLoading, firestore, router, rolesKey]);
+  }, [user, isUserLoading, router, rolesKey]);
 
   return { isChecking: isUserLoading || (Boolean(user) && !roleConfirmed) };
 }

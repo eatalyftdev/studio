@@ -10,17 +10,16 @@ interface FirebaseClientProviderProps {
 }
 
 export function FirebaseClientProvider({ children }: FirebaseClientProviderProps) {
-  const firebaseServices = useMemo(() => {
-    // This now correctly runs only on the client.
-    return initializeFirebase();
+  const { firestore } = useMemo(() => {
+    try {
+      return initializeFirebase();
+    } catch {
+      return { firestore: null, firebaseApp: null };
+    }
   }, []);
 
   return (
-    <FirebaseProvider
-      firebaseApp={firebaseServices.firebaseApp}
-      auth={firebaseServices.auth}
-      firestore={firebaseServices.firestore}
-    >
+    <FirebaseProvider firestore={firestore}>
       <PermissionGate>
         {children}
       </PermissionGate>

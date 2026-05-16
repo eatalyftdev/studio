@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { generatePublicIdClient } from '@/lib/public-id-client';
-import { useAuth, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,7 +39,6 @@ type DriverFormValue = z.infer<typeof formSchema>;
 
 export default function DriverSignupPage() {
   const router = useRouter();
-  const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   const { uploadFile, isUploading } = useS3Upload();
@@ -83,19 +82,28 @@ export default function DriverSignupPage() {
 
   const onSubmit = async (data: DriverFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
+    if (!firestore) {
       toast({ variant: 'destructive', title: 'Network Error', description: 'Gateway connection failed.' });
       setLoading(false);
       return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      
+      const { data: authData, error: signUpError } = await supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
+        options: { data: { display_name: data.fullName, phone: data.phoneNumber, role: 'driver' } },
+      });
+      if (signUpError) throw signUpError;
+      const userId = authData.user!.id;
+
       const [firstName, ...lastNameParts] = data.fullName.split(' ');
       const lastName = lastNameParts.join(' ');
-      await updateProfile(user, { displayName: data.fullName, photoURL: syncedAvatarUrl });
+
+      await supabase.from('profiles').upsert({
+        id: userId, display_name: data.fullName, phone: data.phoneNumber,
+        photo_url: syncedAvatarUrl, role: 'driver', status: 'pending',
+      });
 
       const [userPub, walletPub, driverPub] = await Promise.all([
           generatePublicIdClient(firestore, 'user'),
@@ -105,9 +113,9 @@ export default function DriverSignupPage() {
 
       const batch = writeBatch(firestore);
       
-      const userRef = doc(firestore, 'users', user.uid);
+      const userRef = doc(firestore, 'users', userId);
       batch.set(userRef, {
-          uid: user.uid,
+          uid: userId,
           publicId: userPub,
           role: "driver",
           active: true,
@@ -121,9 +129,9 @@ export default function DriverSignupPage() {
           createdAt: serverTimestamp(),
       });
       
-      const walletRef = doc(firestore, 'wallets', user.uid);
+      const walletRef = doc(firestore, 'wallets', userId);
       batch.set(walletRef, {
-          uid: user.uid,
+          uid: userId,
           publicId: walletPub,
           role: "driver",
           balance: 0,
@@ -134,9 +142,9 @@ export default function DriverSignupPage() {
           updatedAt: serverTimestamp(),
       });
 
-      const driverRef = doc(firestore, 'drivers', user.uid);
+      const driverRef = doc(firestore, 'drivers', userId);
       batch.set(driverRef, {
-        id: user.uid,
+        id: userId,
         publicId: driverPub,
         firstName,
         lastName,

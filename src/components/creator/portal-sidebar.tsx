@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useAuth } from '@/firebase';
-import { signOut } from 'firebase/auth';
+
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { performLogout } from '@/lib/logout';
 import { useCreatorTheme } from './theme-context';

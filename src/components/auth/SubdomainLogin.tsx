@@ -3,14 +3,13 @@
 import React, { useState } from 'react';
 import { useRole } from '@/lib/subdomainContext';
 import { ROLE_REGISTRY } from '@/config/roles';
-import { useAuth, useUser } from '@/firebase';
-import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { useUser } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import '@/styles/auth.css';
 
 export function SubdomainLogin() {
   const role = useRole();
-  const auth = useAuth();
   const { user } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -26,40 +25,34 @@ export function SubdomainLogin() {
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!auth) return;
-    
     setLoading(true);
     setError('');
-    
-    try {
-      // 1. Firebase Sign In
-      const userCredential = await signInWithEmailAndPassword(auth, identifier, password);
-      const idToken = await userCredential.user.getIdToken();
 
-      // 2. Mint session cookie via our role-aware API
+    try {
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: identifier,
+        password,
+      });
+      if (authError) throw authError;
+
+      const idToken = authData.session?.access_token ?? '';
+
       const res = await fetch('/api/auth/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          idToken,
-          intendedRole: role.key // pass the current portal's role for server-side validation
-        })
+        body: JSON.stringify({ idToken, intendedRole: role.key }),
       });
 
-      const data = await res.json();
-      
+      const resData = await res.json();
+
       if (!res.ok) {
-        // If wrong portal, we show the message from the API
-        setError(data.detail || data.error || 'Login failed');
-        // Sign out from Firebase if portal mismatch to keep state consistent
-        await signOut(auth);
+        setError(resData.detail || resData.error || 'Login failed');
+        await supabase.auth.signOut();
         return;
       }
 
-      // 3. Success! Redirect to the provided 'next' path or the role's dashboard
-      const redirectUrl = next ? decodeURIComponent(next) : data.redirect;
+      const redirectUrl = next ? decodeURIComponent(next) : resData.redirect;
       window.location.href = redirectUrl;
-
     } catch (err: any) {
       console.error('Login error:', err);
       setError(err.message || 'Invalid email or password');

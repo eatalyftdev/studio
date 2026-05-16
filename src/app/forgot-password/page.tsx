@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -23,7 +22,6 @@ type ForgotFormValue = z.infer<typeof formSchema>;
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
-  const auth = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [isSent, setIsSent] = useState(false);
@@ -35,14 +33,11 @@ export default function ForgotPasswordPage() {
 
   const onSubmit = async (data: ForgotFormValue) => {
     setLoading(true);
-    if (!auth) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Authentication service is unavailable.' });
-      setLoading(false);
-      return;
-    }
-
     try {
-      await sendPasswordResetEmail(auth, data.email);
+      const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
+        redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/reset-password`,
+      });
+      if (error) throw error;
       setIsSent(true);
       toast({
         title: 'Recovery Email Sent',

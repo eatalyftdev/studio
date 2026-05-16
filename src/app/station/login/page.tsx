@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -24,7 +24,6 @@ type FormValues = z.infer<typeof formSchema>;
 
 export default function StationLoginPage() {
     const router = useRouter();
-    const auth = useAuth();
     const firestore = useFirestore();
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
@@ -36,39 +35,52 @@ export default function StationLoginPage() {
     });
 
     const onSubmit = async (data: FormValues) => {
-        if (!auth || !firestore) return;
         setLoading(true);
         try {
-            const cred = await signInWithEmailAndPassword(auth, data.email.toLowerCase().trim(), data.password);
-            const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
+            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+                email: data.email.toLowerCase().trim(),
+                password: data.password,
+            });
+            if (authError) throw authError;
 
-            if (!snap.exists()) {
-                await auth.signOut();
-                toast({ variant: 'destructive', title: 'Account Not Found', description: 'No account found in the registry. Contact your agency manager.' });
-                return;
+            const uid = authData.user.id;
+
+            // Try Supabase profiles first, fall back to Firestore
+            let role = 'user';
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', uid)
+                .single();
+
+            if (profile) {
+                role = profile.role ?? 'user';
+            } else if (firestore) {
+                const snap = await getDoc(doc(firestore, 'users', uid));
+                if (!snap.exists()) {
+                    await supabase.auth.signOut();
+                    toast({ variant: 'destructive', title: 'Account Not Found', description: 'No account found in the registry. Contact your agency manager.' });
+                    return;
+                }
+                role = snap.data().role as string;
             }
-
-            const role = snap.data().role as string;
 
             if (role === 'sub_agent') {
                 router.replace('/station/dashboard');
                 return;
             }
 
-            // Agency managers who accidentally use this URL
             if (role === 'agency_manager') {
                 router.replace('/agency/dashboard');
                 return;
             }
 
-            await auth.signOut();
+            await supabase.auth.signOut();
             toast({ variant: 'destructive', title: 'Access Denied', description: 'This portal is for station managers only.' });
         } catch (err: any) {
-            const msg = err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password'
+            const msg = err.message?.includes('Invalid login credentials')
                 ? 'Incorrect email or password.'
-                : err.code === 'auth/user-not-found'
-                    ? 'No account found with this email.'
-                    : err.message;
+                : err.message || 'Login failed.';
             toast({ variant: 'destructive', title: 'Login Failed', description: msg });
         } finally {
             setLoading(false);

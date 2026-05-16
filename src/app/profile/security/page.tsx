@@ -8,8 +8,8 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, KeyRound, Smartphone, ShieldCheck, LogOut, Fingerprint, Loader2 } from 'lucide-react';
-import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { doc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
@@ -18,7 +18,6 @@ import { ProfileSubHeader } from '@/components/profile-sub-header';
 
 export default function SecurityPage() {
   const { user } = useUser();
-  const auth = useAuth();
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -48,13 +47,16 @@ export default function SecurityPage() {
   };
 
   const handleResetPassword = async () => {
-    if (!auth || !user?.email) {
+    if (!user?.email) {
       toast({ variant: 'destructive', title: 'No email on account' });
       return;
     }
     setResetting(true);
     try {
-      await sendPasswordResetEmail(auth, user.email);
+      const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+        redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/reset-password`,
+      });
+      if (error) throw error;
       toast({ title: 'Email sent', description: 'Check your inbox to reset your password.' });
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Failed', description: e?.message });

@@ -8,7 +8,7 @@ import { performLogout } from '@/lib/logout';
 import Link from 'next/link';
 import { LayoutDashboard, Receipt, Utensils, Star, Wallet, DollarSign, Power, User as UserIcon, Settings, Activity, ShieldCheck } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { signOut } from 'firebase/auth';
+
 import { cn } from '@/lib/utils';
 
 export default function VendorSidebar() {
