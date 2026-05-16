@@ -46,6 +46,8 @@ type LogRow =
   | { key: string; ts: string; kind: 'progress'; pct: number; label: string }
   | { key: string; ts: string; kind: 'error'; message: string };
 
+type LogRowInput = LogRow extends infer T ? T extends { key: string } ? Omit<T, 'key'> : never : never;
+
 function ssePayloadFromJSON(raw: unknown): MigrateSsePayload | null {
   if (!raw || typeof raw !== 'object') return null;
   const type = (raw as { type?: string }).type;
@@ -145,7 +147,7 @@ export default function FirebaseSupabaseMigratePage() {
     logAnchorRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [logRows, running]);
 
-  const appendLog = useCallback((row: Omit<LogRow, 'key'>) => {
+  const appendLog = useCallback((row: LogRowInput) => {
     const key = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
     setLogRows((prev) => [...prev, { ...row, key } as LogRow]);
   }, []);
