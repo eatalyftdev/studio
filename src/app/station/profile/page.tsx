@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useAuth } from '@/firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { updateProfile } from 'firebase/auth';
+import { supabase } from '@/lib/supabase/client';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -69,7 +69,7 @@ export default function StationProfilePage() {
                 phoneNumber: form.phoneNumber.trim(),
             });
             if (auth?.currentUser) {
-                await updateProfile(auth.currentUser, { displayName: form.name.trim() });
+                await supabase.from('profiles').update({ display_name: form.name.trim() }).eq('id', user?.uid ?? '');
             }
             setProfile(prev => prev ? { ...prev, name: form.name.trim(), phoneNumber: form.phoneNumber.trim() } : prev);
             setIsEditing(false);

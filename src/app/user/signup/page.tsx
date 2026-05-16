@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { supabase } from '@/lib/supabase/client';
 import { doc, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
@@ -41,7 +41,6 @@ type UserFormValue = z.infer<typeof formSchema>;
 
 export default function SignupPage() {
   const router = useRouter();
-  const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -67,7 +66,7 @@ export default function SignupPage() {
     if (!firestore) return;
 
     try {
-        const userDocRef = doc(firestore, 'users', user.uid);
+        const userDocRef = doc(firestore, 'users', user?.uid || user?.id || '');
         const userDocSnap = await getDoc(userDocRef);
 
         if (userDocSnap.exists()) {
@@ -122,91 +121,34 @@ export default function SignupPage() {
   }, [currentUser, isUserLoading, loading]);
 
   const handleGoogleSignIn = async () => {
-    if (!auth || !firestore) return;
+    if (!firestore) return;
     setGoogleLoading(true);
     try {
-      const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-
-      const userDocRef = doc(firestore, 'users', user.uid);
-      const userDocSnap = await getDoc(userDocRef);
-
-      if (!userDocSnap.exists()) {
-        const batch = writeBatch(firestore);
-        
-        const [firstName = 'Google', ...lastNameParts] = (user.displayName || '').split(' ');
-        const lastName = lastNameParts.join(' ') || 'User';
-
-        const [userPub, walletPub] = await Promise.all([
-            generatePublicIdClient(firestore, 'user'),
-            generatePublicIdClient(firestore, 'wallet'),
-        ]);
-
-        batch.set(userDocRef, {
-          id: user.uid,
-          uid: user.uid,
-          publicId: userPub,
-          role: "user",
-          firstName,
-          lastName,
-          email: user.email,
-          phoneNumber: user.phoneNumber || '',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-
-        const walletRef = doc(firestore, 'wallets', user.uid);
-        batch.set(walletRef, {
-            id: user.uid,
-            uid: user.uid,
-            publicId: walletPub,
-            role: "user",
-            balance: 0,
-            points: 0,
-            currency: "XAF",
-            status: "active",
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-        });
-
-        await batch.commit();
-
-        // Welcome Email Dispatch
-        await apiClient('/api/email/register', {
-            method: 'POST',
-            body: JSON.stringify({ email: user.email, name: firstName })
-        }).catch(console.error);
-      }
-
-      handleLoginSuccess(user);
+      const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/user/dashboard` } });
+      if (error) throw error;
+      return; // redirect handled by Supabase
     } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Google Sign-In Failed',
-        description: (error as Error).message,
-      });
+      toast({ variant: 'destructive', title: 'Google Sign-In Failed', description: (error as Error).message });
     } finally {
       setGoogleLoading(false);
     }
   };
 
+
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
-        toast({ variant: 'destructive', title: 'Connection Error', description: 'Firebase services are not available.' });
+    if (!firestore) {
+        toast({ variant: 'destructive', title: 'Connection Error', description: 'Firestore is not available.' });
         setLoading(false);
         return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
+      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: `${data.firstName} ${data.lastName}` } } });
+      if (authError || !authData.user) throw new Error(authError?.message || 'Signup failed');
+      const userId = authData.user.id;
 
-      if (user) {
-        await updateProfile(user, {
-          displayName: `${data.firstName} ${data.lastName}`,
-        });
+      if (userId) {
 
         const [userPub, walletPub] = await Promise.all([
             generatePublicIdClient(firestore, 'user'),
@@ -214,10 +156,10 @@ export default function SignupPage() {
         ]);
 
         const batch = writeBatch(firestore);
-        const userRef = doc(firestore, 'users', user.uid);
+        const userRef = doc(firestore, 'users', userId);
         batch.set(userRef, {
-          id: user.uid,
-          uid: user.uid,
+          id: userId,
+          uid: userId,
           publicId: userPub,
           role: "user",
           firstName: data.firstName,
@@ -228,10 +170,10 @@ export default function SignupPage() {
           updatedAt: serverTimestamp(),
         });
 
-        const walletRef = doc(firestore, 'wallets', user.uid);
+        const walletRef = doc(firestore, 'wallets', userId);
         batch.set(walletRef, {
-            id: user.uid,
-            uid: user.uid,
+            id: userId,
+            uid: userId,
             publicId: walletPub,
             role: "user",
             balance: 0,
@@ -250,21 +192,15 @@ export default function SignupPage() {
             body: JSON.stringify({ email: data.email, name: data.firstName })
         }).catch(console.error);
 
-        await sendEmailVerification(user).catch(err => console.warn("Verification email skip:", err));
-        
         toast({ 
             title: 'Account Initialized', 
             description: 'Identity nodes synchronized. Welcome briefing dispatched to your email.' 
         });
-        
-        if (!user.emailVerified) {
-            router.push('/verify-email');
-        } else {
-            handleLoginSuccess(user);
-        }
+
+        router.push('/verify-email');
       }
     } catch (error) {
-      if (auth.currentUser) await auth.signOut();
+      await supabase.auth.signOut().catch(() => {});
       toast({
         variant: 'destructive',
         title: 'Signup Failed',

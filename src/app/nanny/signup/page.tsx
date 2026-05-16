@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,7 +66,6 @@ type NannyFormValue = z.infer<typeof formSchema>;
 
 export default function NannySignupPage() {
   const router = useRouter();
-  const auth = useAuth();
   const { toast } = useToast();
   const { uploadFile, isUploading } = useS3Upload();
   
@@ -119,12 +117,6 @@ export default function NannySignupPage() {
 
   const onSubmit = async (data: NannyFormValue) => {
     setLoading(true);
-    if (!auth) {
-      toast({ variant: 'destructive', title: 'Service Error', description: 'Auth not initialized.' });
-      setLoading(false);
-      return;
-    }
-
     try {
       const result = await createNannyAction({
           ...data,
@@ -133,7 +125,7 @@ export default function NannySignupPage() {
       });
       
       if (result.success) {
-          await signInWithEmailAndPassword(auth, data.email, data.password);
+          await supabase.auth.signInWithPassword({ email: data.email, password: data.password });
           toast({ title: 'Identity Deployed', description: "Caregiver node initialized. Welcome to LyftCare." });
           router.push('/nanny/dashboard');
       } else {

@@ -10,7 +10,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, serverTimestamp, updateDoc, collection, query, where, limit, orderBy, arrayUnion, arrayRemove } from 'firebase/firestore';
-import { signOut, updateProfile } from 'firebase/auth';
+import { supabase } from '@/lib/supabase/client';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -233,7 +233,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
 
     const handleLogout = async () => {
         if (auth) {
-            await signOut(auth);
+            await supabase.auth.signOut();
             router.push('/');
         }
     };

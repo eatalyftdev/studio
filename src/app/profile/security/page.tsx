@@ -99,7 +99,7 @@ export default function SecurityPage() {
         <div className="rounded-3xl bg-card border border-border/50 overflow-hidden">
           <button
             type="button"
-            onClick={() => { if (auth) performLogout(auth, '/login'); }}
+            onClick={() => { performLogout(undefined, '/login'); }}
             className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-destructive/10 transition-colors text-left text-destructive"
           >
             <span className="size-9 rounded-xl bg-destructive/10 flex items-center justify-center"><LogOut size={15} /></span>

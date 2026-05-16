@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { loginV2 } from '@/lib/auth-v2-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,7 +32,6 @@ const DELIVERY_ROLES = ['delivery', 'driver', 'dispatch', 'courier'];
 
 export default function DeliveryLoginPage() {
   const router = useRouter();
-  const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -59,7 +58,7 @@ export default function DeliveryLoginPage() {
     }
   }, [currentUser, isUserLoading, firestore, router]);
 
-  const handleLoginSuccess = async (user: User) => {
+  const handleLoginSuccess = async (user: { uid: string; email?: string | null }) => {
     if (!firestore) return;
     const userSnap = await getDoc(doc(firestore, 'users', user.uid));
     if (userSnap.exists() && DELIVERY_ROLES.includes(userSnap.data().role)) {
@@ -68,17 +67,12 @@ export default function DeliveryLoginPage() {
       return;
     }
     toast({ variant: 'destructive', title: 'Access Denied', description: 'No delivery role found for this account.' });
-    if (auth) await auth.signOut();
+    await supabase.auth.signOut();
   };
 
   const onSubmit = async (data: UserFormValue) => {
     if (isLocked) return;
     setLoading(true);
-    if (!auth) {
-      toast({ variant: 'destructive', title: 'Auth Error', description: 'Terminal connection failed.' });
-      setLoading(false);
-      return;
-    }
 
     const recaptchaOk = await verifyRecaptcha('delivery_login');
     if (!recaptchaOk) {
@@ -88,9 +82,10 @@ export default function DeliveryLoginPage() {
     }
 
     try {
-      const cred = await signInWithEmailAndPassword(auth, data.email, data.password);
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: data.email, password: data.password });
+      if (signInError || !signInData.user) throw new Error(signInError?.message || 'Authentication failed');
       loginV2(data.email, data.password, 'delivery_agent').catch(() => {});
-      await handleLoginSuccess(cred.user);
+      await handleLoginSuccess(signInData.user as any);
     } catch (error) {
       const result = handleLoginFailure(data.email);
       const desc = result.locked

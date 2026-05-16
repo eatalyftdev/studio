@@ -33,7 +33,7 @@ import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
 import { useAuth } from '@/firebase';
-import { updatePassword } from 'firebase/auth';
+
 import { performLogout } from '@/lib/logout';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';

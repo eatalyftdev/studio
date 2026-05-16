@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { signOut, updateProfile } from 'firebase/auth';
+import { supabase } from '@/lib/supabase/client';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -169,7 +169,7 @@ export default function HotelProfilePage() {
 
     const handleLogout = async () => {
         if (auth) {
-            await signOut(auth);
+            await supabase.auth.signOut();
             router.push('/login/hotel');
         }
     };

@@ -11,10 +11,11 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { generatePublicIdClient } from '@/lib/public-id-client';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -106,7 +107,7 @@ type HotelFormValue = z.infer<typeof formSchema>;
 
 export default function HotelSignupPage() {
   const router = useRouter();
-  const auth = useAuth();
+  
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -134,21 +135,19 @@ export default function HotelSignupPage() {
 
   const onSubmit = async (data: HotelFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
+    if (!firestore) {
       toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
       setLoading(false);
       return;
     }
 
     try {
-      // 1. Create the Auth Node
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      
+      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: data.managerName } } });
+      if (authError || !authData.user) throw new Error(authError?.message || 'Signup failed');
+      const userId = authData.user.id;
+
       const [firstName = 'Hotel', ...lastNameParts] = data.managerName.split(' ');
       const lastName = lastNameParts.join(' ') || 'Manager';
-      
-      await updateProfile(user, { displayName: data.managerName });
 
       // 2. ATOMIC CLUSTER SYNCHRONIZATION
       const [userPub, walletPub, hotelPub] = await Promise.all([
@@ -160,9 +159,9 @@ export default function HotelSignupPage() {
       const batch = writeBatch(firestore);
       
       // Node A: Primary Identity Node
-      batch.set(doc(firestore, 'users', user.uid), {
-          uid: user.uid, 
-          id: user.uid, 
+      batch.set(doc(firestore, 'users', userId), {
+          uid: userId, 
+          id: userId, 
           publicId: userPub,
           role: "hotel_manager", 
           active: true,
@@ -175,9 +174,9 @@ export default function HotelSignupPage() {
       });
       
       // Node B: Financial Settlement Ledger (Wallet)
-      batch.set(doc(firestore, 'wallets', user.uid), {
-          uid: user.uid, 
-          id: user.uid, 
+      batch.set(doc(firestore, 'wallets', userId), {
+          uid: userId, 
+          id: userId, 
           publicId: walletPub,
           role: "hotel", 
           balance: 0, 
@@ -189,12 +188,12 @@ export default function HotelSignupPage() {
       });
 
       // Node C: Hospitality Hub Profile
-      batch.set(doc(firestore, 'hotels', user.uid), {
-        id: user.uid, 
+      batch.set(doc(firestore, 'hotels', userId), {
+        id: userId, 
         publicId: hotelPub,
         name: data.hotelName, 
         category: data.category,
-        managerId: user.uid,
+        managerId: userId,
         email: data.email, 
         phoneNumber: data.phoneNumber, 
         address: data.address,

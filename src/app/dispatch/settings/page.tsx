@@ -8,8 +8,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { updateProfile } from 'firebase/auth';
+
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -88,7 +89,7 @@ export default function DispatchSettingsPage() {
 
         const result = await uploadFile(file, 'system');
         if (result) {
-            await updateProfile(user, { photoURL: result.publicUrl });
+            await supabase.from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl, updatedAt: serverTimestamp() });
             toast({ title: "Visual Node Synced", description: "Terminal portrait updated in the cloud registry." });
         }
@@ -99,7 +100,7 @@ export default function DispatchSettingsPage() {
         if (!userRef || !user) return;
         setIsSaving(true);
         try {
-            await updateProfile(user, { displayName: `${formData.firstName} ${formData.lastName}` });
+            await supabase.from('profiles').update({ display_name: `${formData.firstName} ${formData.lastName}` }).eq('id', user.uid);
             await updateDoc(userRef, {
                 ...formData,
                 updatedAt: serverTimestamp()

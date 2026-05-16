@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { generatePublicIdClient } from '@/lib/public-id-client';
-import { useAuth, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,7 +67,7 @@ type VendorFormValue = z.infer<typeof formSchema>;
 
 export default function VendorSignupPage() {
   const router = useRouter();
-  const auth = useAuth();
+  
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -108,17 +109,16 @@ export default function VendorSignupPage() {
 
   const onSubmit = async (data: VendorFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
+    if (!firestore) {
       toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
       setLoading(false);
       return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      
-      await updateProfile(user, { displayName: data.ownerName });
+      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: data.ownerName } } });
+      if (authError || !authData.user) throw new Error(authError?.message || 'Signup failed');
+      const userId = authData.user.id;
 
       const [userPub, walletPub, vendorPub] = await Promise.all([
           generatePublicIdClient(firestore, 'user'),
@@ -128,12 +128,12 @@ export default function VendorSignupPage() {
 
       const batch = writeBatch(firestore);
       
-      const userRef = doc(firestore, 'users', user.uid);
+      const userRef = doc(firestore, 'users', userId);
       const [firstName, ...lastNameParts] = data.ownerName.split(' ');
       const lastName = lastNameParts.join(' ');
       
       batch.set(userRef, {
-          uid: user.uid,
+          uid: userId,
           publicId: userPub,
           role: "vendor",
           active: true,
@@ -144,10 +144,10 @@ export default function VendorSignupPage() {
           createdAt: serverTimestamp(),
       });
       
-      const walletRef = doc(firestore, 'wallets', user.uid);
+      const walletRef = doc(firestore, 'wallets', userId);
       batch.set(walletRef, {
-          uid: user.uid,
-          id: user.uid,
+          uid: userId,
+          id: userId,
           publicId: walletPub,
           role: "vendor",
           balance: 0,
@@ -158,9 +158,9 @@ export default function VendorSignupPage() {
           updatedAt: serverTimestamp(),
       });
 
-      const vendorRef = doc(firestore, 'vendors', user.uid);
+      const vendorRef = doc(firestore, 'vendors', userId);
       batch.set(vendorRef, {
-        id: user.uid,
+        id: userId,
         publicId: vendorPub,
         name: data.vendorName,
         address: data.address,
@@ -168,7 +168,7 @@ export default function VendorSignupPage() {
             latitude: data.latitude,
             longitude: data.longitude
         },
-        ownerId: user.uid,
+        ownerId: userId,
         email: data.email,
         phoneNumber: data.phoneNumber,
         estimatedPrepTime: data.estimatedPrepTime,

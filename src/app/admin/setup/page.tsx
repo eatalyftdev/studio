@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { supabase } from '@/lib/supabase/client';
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,7 +28,6 @@ type AdminFormValue = z.infer<typeof formSchema>;
 
 export default function AdminSetupPage() {
   const router = useRouter();
-  const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -52,17 +51,16 @@ export default function AdminSetupPage() {
 
   const onSubmit = async (data: AdminFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
-        toast({ title: "Setup Error", description: "Firebase is not available.", variant: "destructive" });
+    if (!firestore) {
+        toast({ title: "Setup Error", description: "Firestore is not available.", variant: "destructive" });
         setLoading(false);
         return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      
-      await updateProfile(user, { displayName: data.displayName });
+      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: data.displayName } } });
+      if (authError || !authData.user) throw new Error(authError?.message || 'Account creation failed');
+      const user = { uid: authData.user.id };
       
       const batch = writeBatch(firestore);
 

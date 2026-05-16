@@ -4,7 +4,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth, useCollection } from '@/firebase';
 import { doc, serverTimestamp, collection, query, where, updateDoc, getDoc, setDoc, getDocs, orderBy, limit } from 'firebase/firestore';
-import { updateProfile } from 'firebase/auth';
+
 import { performLogout } from '@/lib/logout';
 import { format as dateFnsFormat } from 'date-fns';
 import LoadingSpinner from '@/components/loading-spinner';

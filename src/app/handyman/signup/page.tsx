@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { loginV2 } from '@/lib/auth-v2-client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -68,7 +67,6 @@ type HandymanFormValue = z.infer<typeof formSchema>;
 
 export default function HandymanSignupPage() {
   const router = useRouter();
-  const auth = useAuth();
   const { toast } = useToast();
   const { uploadFile, isUploading } = useS3Upload();
   
@@ -120,12 +118,6 @@ export default function HandymanSignupPage() {
 
   const onSubmit = async (data: HandymanFormValue) => {
     setLoading(true);
-    if (!auth) {
-      toast({ variant: 'destructive', title: 'Service Error', description: 'Auth not initialized.' });
-      setLoading(false);
-      return;
-    }
-
     try {
       const result = await createHandymanAction({
           ...data,
@@ -134,7 +126,7 @@ export default function HandymanSignupPage() {
       });
       
       if (result.success) {
-          await signInWithEmailAndPassword(auth, data.email, data.password);
+          await supabase.auth.signInWithPassword({ email: data.email, password: data.password });
           loginV2(data.email, data.password, 'handyman').catch(() => {});
           toast({ title: 'Application Registered', description: "Professional node initialized. Welcome to FixHub." });
           router.push('/handyman/dashboard');

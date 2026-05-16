@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, collection, query, where, getDoc } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
+import { supabase } from '@/lib/supabase/client';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -131,8 +131,8 @@ export default function StationTripDetailPage() {
         if (!trip || !agentProfile || !selectedSeat || !user) return;
         setIsSaving(true);
         try {
-            const auth = getAuth();
-            const idToken = await auth.currentUser?.getIdToken();
+            const { data: sessionData } = await supabase.auth.getSession();
+            const idToken = sessionData.session?.access_token;
             if (!idToken) throw new Error('Authentication token unavailable. Please sign in again.');
 
             const res = await fetch('/api/station/book-seat', {

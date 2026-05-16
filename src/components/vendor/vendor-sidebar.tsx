@@ -3,8 +3,9 @@
 import React from 'react';
 import { Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useUser, useAuth } from '@/firebase';
+import { useUser } from '@/firebase';
 import { performLogout } from '@/lib/logout';
+import { supabase } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { LayoutDashboard, Receipt, Utensils, Star, Wallet, DollarSign, Power, User as UserIcon, Settings, Activity, ShieldCheck } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -13,15 +14,12 @@ import { cn } from '@/lib/utils';
 
 export default function VendorSidebar() {
     const pathname = usePathname();
-    const auth = useAuth();
     const { user } = useUser();
     const router = useRouter();
 
     const handleLogout = async () => {
-      if (auth) {
-        await signOut(auth);
-        router.push('/vendor/login');
-      }
+      await supabase.auth.signOut();
+      router.push('/vendor/login');
     };
   
     const menuItems = [
@@ -123,7 +121,7 @@ export default function VendorSidebar() {
                  </SidebarMenuItem>
                  <SidebarMenuItem>
                     <button 
-                        onClick={() => auth && performLogout(auth, '/vendor/login')} 
+                        onClick={handleLogout} 
                         className="w-full flex items-center gap-4 h-12 rounded-xl px-4 text-destructive font-black uppercase tracking-[0.2em] text-[10px] hover:bg-destructive/10 transition-all"
                     >
                         <Power className="size-5" />

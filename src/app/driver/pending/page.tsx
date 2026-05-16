@@ -12,14 +12,13 @@ import { doc } from 'firebase/firestore';
 import { ShieldCheck, Clock, Activity, LogOut, ArrowRight, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { signOut } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+
+import { supabase } from '@/lib/supabase/client';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 
 export default function PilotPendingPage() {
     const { user, isUserLoading } = useUser();
-    const auth = useAuth();
     const router = useRouter();
     const firestore = useFirestore();
 
@@ -31,10 +30,8 @@ export default function PilotPendingPage() {
     const { data: driver, isLoading: isDriverLoading } = useDoc<any>(driverRef);
 
     const handleLogout = async () => {
-        if (auth) {
-            await signOut(auth);
-            router.replace('/driver/login');
-        }
+        await supabase.auth.signOut();
+        router.replace('/driver/login');
     };
 
     const [isDark, setIsDark] = useState(true);

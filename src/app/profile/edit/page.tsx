@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { updateProfile } from 'firebase/auth';
+import { supabase } from '@/lib/supabase/client';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -83,7 +83,7 @@ export default function EditProfilePage() {
 
       const result = await uploadFile(file, 'users');
       if (result) {
-          await updateProfile(user, { photoURL: result.publicUrl });
+          await supabase.from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
           await updateDoc(userRef, { 
               photoURL: result.publicUrl,
               updatedAt: serverTimestamp() 
@@ -100,9 +100,8 @@ export default function EditProfilePage() {
     setLoading(true);
     try {
       if (user.displayName !== `${data.firstName} ${data.lastName}`) {
-        await updateProfile(user, {
-          displayName: `${data.firstName} ${data.lastName}`,
-        });
+        await supabase.from('profiles').update({ display_name: `${data.firstName} ${data.lastName}` }).eq('id', user.uid);
+        await supabase.auth.updateUser({ data: { display_name: `${data.firstName} ${data.lastName}` } });
       }
 
       if (!userRef) return;

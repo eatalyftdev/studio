@@ -14,7 +14,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, collection, deleteDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { deleteUser, updateProfile } from 'firebase/auth';
+import { supabase } from '@/lib/supabase/client';
 import { performLogout } from '@/lib/logout';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -125,7 +125,7 @@ export default function VendorProfilePage() {
             await updateDoc(vendorRef, { photoUrl: result.publicUrl, updatedAt: serverTimestamp() });
             const userRef = doc(firestore!, 'users', user.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
-            await updateProfile(user, { photoURL: result.publicUrl });
+            await supabase.from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
             toast({ title: 'Hero Image Synchronized', description: 'Business visual manifest updated.' });
         }
     };
@@ -159,7 +159,7 @@ export default function VendorProfilePage() {
         try {
             await reauthenticate(reauthPassword);
             if (vendorRef) await deleteDoc(vendorRef);
-            if (user) await deleteUser(user);
+            await fetch('/api/account/delete', { method: 'POST', credentials: 'include' }).catch(() => {});
             toast({ title: 'Identity Scrubbed', description: 'All business records erased.' });
             router.push('/');
         } catch (error) {

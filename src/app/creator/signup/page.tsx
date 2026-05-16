@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { generatePublicIdClient } from '@/lib/public-id-client';
-import { useAuth, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,7 +30,7 @@ type CreatorFormValue = z.infer<typeof formSchema>;
 
 export default function CreatorSignupPage() {
   const router = useRouter();
-  const auth = useAuth();
+  
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -47,17 +48,16 @@ export default function CreatorSignupPage() {
 
   const onSubmit = async (data: CreatorFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
+    if (!firestore) {
       toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
       setLoading(false);
       return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      
-      await updateProfile(user, { displayName: data.fullName });
+      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: data.fullName } } });
+      if (authError || !authData.user) throw new Error(authError?.message || 'Signup failed');
+      const userId = authData.user.id;
 
       const [userPub, walletPub, creatorPub] = await Promise.all([
           generatePublicIdClient(firestore, 'user'),
@@ -67,9 +67,9 @@ export default function CreatorSignupPage() {
 
       const batch = writeBatch(firestore);
       
-      const userRef = doc(firestore, 'users', user.uid);
+      const userRef = doc(firestore, 'users', userId);
       batch.set(userRef, {
-          uid: user.uid,
+          uid: userId,
           publicId: userPub,
           role: "creator",
           active: true,
@@ -78,9 +78,9 @@ export default function CreatorSignupPage() {
           createdAt: serverTimestamp(),
       });
       
-      const walletRef = doc(firestore, 'wallets', user.uid);
+      const walletRef = doc(firestore, 'wallets', userId);
       batch.set(walletRef, {
-          uid: user.uid,
+          uid: userId,
           publicId: walletPub,
           role: "creator",
           balance: 0,
@@ -89,9 +89,9 @@ export default function CreatorSignupPage() {
           createdAt: serverTimestamp(),
       });
 
-      const creatorRef = doc(firestore, 'creators', user.uid);
+      const creatorRef = doc(firestore, 'creators', userId);
       batch.set(creatorRef, {
-        id: user.uid,
+        id: userId,
         publicId: creatorPub,
         fullName: data.fullName,
         email: data.email,

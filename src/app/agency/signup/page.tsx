@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { generatePublicIdClient } from '@/lib/public-id-client';
-import { useAuth, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
+import { supabase } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,7 +59,7 @@ type AgencyFormValue = z.infer<typeof formSchema>;
 
 export default function AgencySignupPage() {
   const router = useRouter();
-  const auth = useAuth();
+  
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -84,20 +85,19 @@ export default function AgencySignupPage() {
 
   const onSubmit = async (data: AgencyFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
+    if (!firestore) {
       toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
       setLoading(false);
       return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      
+      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: data.managerName } } });
+      if (authError || !authData.user) throw new Error(authError?.message || 'Signup failed');
+      const userId = authData.user.id;
+
       const [firstName = 'Agency', ...lastNameParts] = data.managerName.split(' ');
       const lastName = lastNameParts.join(' ') || 'Manager';
-      
-      await updateProfile(user, { displayName: data.managerName });
 
       const [userPub, walletPub, agencyPub] = await Promise.all([
           generatePublicIdClient(firestore, 'user'),
@@ -108,10 +108,10 @@ export default function AgencySignupPage() {
       const batch = writeBatch(firestore);
       
       // 1. User Identity Node
-      const userRef = doc(firestore, 'users', user.uid);
+      const userRef = doc(firestore, 'users', userId);
       batch.set(userRef, {
-          uid: user.uid,
-          id: user.uid,
+          uid: userId,
+          id: userId,
           publicId: userPub,
           role: "agency_manager",
           active: true,
@@ -119,16 +119,16 @@ export default function AgencySignupPage() {
           lastName,
           email: data.email,
           phoneNumber: data.phoneNumber,
-          managedAgencyId: user.uid,
+          managedAgencyId: userId,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
       });
       
       // 2. Wallet Node
-      const walletRef = doc(firestore, 'wallets', user.uid);
+      const walletRef = doc(firestore, 'wallets', userId);
       batch.set(walletRef, {
-          uid: user.uid,
-          id: user.uid,
+          uid: userId,
+          id: userId,
           publicId: walletPub,
           role: "agency",
           balance: 0,
@@ -140,12 +140,12 @@ export default function AgencySignupPage() {
       });
 
       // 3. Agency Profile (Basic Metadata)
-      const agencyRef = doc(firestore, 'agencies', user.uid);
+      const agencyRef = doc(firestore, 'agencies', userId);
       batch.set(agencyRef, {
-        id: user.uid,
+        id: userId,
         publicId: agencyPub,
         name: data.agencyName,
-        managerId: user.uid,
+        managerId: userId,
         email: data.email,
         phoneNumber: data.phoneNumber,
         headOffice: data.headOffice,
@@ -158,9 +158,9 @@ export default function AgencySignupPage() {
       });
 
       // 4. Dedicated Fleet Hub Node (Counts)
-      const fleetHubRef = doc(firestore, 'fleet', user.uid);
+      const fleetHubRef = doc(firestore, 'fleet', userId);
       batch.set(fleetHubRef, {
-          id: user.uid,
+          id: userId,
           ...data.fleet,
           updatedAt: serverTimestamp()
       });

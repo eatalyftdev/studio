@@ -1,0 +1,838 @@
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 1 — AUTH CORE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+You are a senior Supabase + Next.js engineer. Audit and rewrite the entire authentication system so it is 100% powered by Supabase Auth with zero Firebase remnants. Every role in the system — driver, agent, handyman, nanny, maid, hotel, customer, admin, superadmin — must be able to register, log in, access their own dashboard, and perform their role-specific actions securely.
+
+Work through every section below. Show every file you change. Do not skip any section.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 1 — SUPABASE AUTH CORE SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1A. SINGLE CLIENT — create lib/supabase/client.ts:
+────────────────────────────────────
+import { createBrowserClient } from '@supabase/ssr'
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+}
+
+1B. SERVER CLIENT — create lib/supabase/server.ts:
+────────────────────────────────────
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+export function createServerSupabaseClient() {
+  const cookieStore = cookies()
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookies: { get: (n) => cookieStore.get(n)?.value,
+                 set: (n,v,o) => cookieStore.set({ name:n, value:v, ...o }),
+                 remove: (n,o) => cookieStore.set({ name:n, value:'', ...o }) } }
+  )
+}
+
+1C. ADMIN CLIENT — create lib/supabase/admin.ts (server-only):
+────────────────────────────────────
+import { createClient } from '@supabase/supabase-js'
+export const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { autoRefreshToken: false, persistSession: false } }
+)
+
+1D. AUTH CONTEXT — create context/AuthContext.tsx:
+────────────────────────────────────
+Provide a React context that:
+- Calls supabase.auth.getSession() on mount
+- Subscribes to supabase.auth.onAuthStateChange
+- On session present: fetches public.profiles row for the user
+- Exposes: { user, profile, role, status, loading, signOut }
+- The context must NEVER expose the raw session token to child components
+- Unsubscribes from the listener on unmount
+
+1E. SESSION REFRESH MIDDLEWARE — create middleware.ts at project root:
+────────────────────────────────────
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse } from 'next/server'
+export async function middleware(request) {
+  const response = NextResponse.next()
+  const supabase = createServerClient(url, anonKey, { cookies: { /* get/set/remove via request/response */ } })
+  // Refresh session on every request so tokens never expire mid-session
+  await supabase.auth.getSession()
+  return response
+}
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] }
+
+1F. REQUIRED ENV VARS — add to .env.local and .env.example:
+────────────────────────────────────
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — SECTION 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ lib/supabase/client.ts
+✔ lib/supabase/server.ts
+✔ lib/supabase/admin.ts
+✔ context/AuthContext.tsx
+✔ middleware.ts
+✔ .env.example (updated)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 2 — SIGN UP FLOWS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 2 — SIGN UP FLOWS (ALL ROLES)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Every role has its own sign-up flow. Build or audit each one.
+All sign-ups must follow this exact sequence — no exceptions:
+
+SIGNUP SEQUENCE (enforce for every role):
+─────────────────────────────────────────
+STEP A: Collect basic info
+  Fields always required: email, password, confirmPassword, display_name, phone
+  Role-specific extra fields (see per-role list below)
+
+STEP B: Call supabase.auth.signUp()
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        role: '',         // e.g. 'driver', 'nanny', etc.
+        display_name,
+        phone
+      },
+      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`
+    }
+  })
+  if (error) show inline field-level error — never silent fail
+
+STEP C: Immediately after signUp success, insert profile row
+  await supabase.from('profiles').upsert({
+    id: data.user!.id,
+    email,
+    role: '',
+    display_name,
+    phone,
+    status: 'pending'   // all self-signups start as pending
+  }, { onConflict: 'id' })
+
+STEP D: Insert role-specific extension table row
+  (see per-role fields below)
+
+STEP E: Wallet row auto-created by DB trigger (handle_new_user)
+  Verify it exists: if not, insert { user_id: uid, balance: 0, currency: 'XAF' }
+
+STEP F: Redirect to /auth/verify-email
+  Show: "Check your email to verify your account."
+  Do NOT redirect to dashboard yet — account is unverified + pending.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PER-ROLE SIGNUP PAGES & EXTRA FIELDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+DRIVER — /auth/register/driver
+  Extra fields: vehicle_type (select: car/moto/truck/van), vehicle_plate, license_number
+  Extension insert: driver_profiles { id, vehicle_type, vehicle_plate, license_number, is_available: false }
+  File uploads required: profile photo (avatars bucket), license scan (documents bucket)
+  Status on signup: 'pending' (requires admin approval before going live)
+
+AGENT — /auth/register/agent
+  Extra fields: agency_name, region (select from regions list)
+  Extension insert: agent_profiles { id, agency_name, region }
+  Status: 'pending'
+
+HANDYMAN — /auth/register/handyman
+  Extra fields: skills (multi-select: plumbing, electrical, carpentry, painting, etc.)
+  Extension insert: handyman_profiles { id, skills[], is_available: false }
+  File uploads: profile photo, certificate/ID scan
+  Status: 'pending'
+
+NANNY — /auth/register/nanny
+  Extra fields: experience_yrs (number), languages (multi-select)
+  Extension insert: nanny_profiles { id, experience_yrs, languages[] }
+  File uploads: profile photo, ID scan
+  Status: 'pending'
+
+MAID (CARE) — /auth/register/maid
+  Extra fields: services (multi-select: cleaning, cooking, eldercare, laundry)
+  Extension insert: maid_profiles { id, services[], is_available: false }
+  File uploads: profile photo, ID scan
+  Status: 'pending'
+
+HOTEL — /auth/register/hotel
+  Extra fields: property_name, address, city, star_rating (1–5)
+  Extension insert: hotel_profiles { id, property_name, address, city, star_rating }
+  File uploads: property photos (multiple, avatars bucket), business registration (documents bucket)
+  Status: 'pending'
+
+CUSTOMER — /auth/register  or  /auth/register/customer
+  Extra fields: none beyond base fields
+  Extension insert: none required
+  Status: 'active'  ← customers are approved immediately, no admin review needed
+  Redirect after email verify: /dashboard/customer
+
+ADMIN — no self-registration
+  Admins can only be created by the createUserByAdmin Edge Function.
+  If someone navigates to any /auth/register/admin path → redirect to /auth/login
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ROLE SELECTION PAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Build /auth/register — a role-picker page:
+  Show cards for: Driver, Agent, Handyman, Nanny, Maid/Care, Hotel, Customer
+  Each card shows: role icon, role name, 1-line description, "Register as [Role]" button
+  Clicking a card navigates to /auth/register/[role]
+  No option for Admin (hidden, not shown to public)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+EMAIL VERIFICATION CALLBACK
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Build /auth/callback — route.ts (Next.js):
+  const { code } = request.nextUrl.searchParams
+  await supabase.auth.exchangeCodeForSession(code)
+  const { data: { user } } = await supabase.auth.getUser()
+  Fetch profile: supabase.from('profiles').select('role,status').eq('id', user.id).single()
+  If status === 'pending' → redirect to /auth/pending
+  If status === 'active' → redirect to /dashboard/[role]
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — SECTION 2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ app/auth/register/page.tsx  (role picker)
+✔ app/auth/register/driver/page.tsx
+✔ app/auth/register/agent/page.tsx
+✔ app/auth/register/handyman/page.tsx
+✔ app/auth/register/nanny/page.tsx
+✔ app/auth/register/maid/page.tsx
+✔ app/auth/register/hotel/page.tsx
+✔ app/auth/register/customer/page.tsx
+✔ app/auth/verify-email/page.tsx
+✔ app/auth/pending/page.tsx  ("Awaiting admin approval" screen)
+✔ app/auth/callback/route.ts
+✔ lib/auth/signup.ts  (shared signup logic, called by all role pages)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 3 — LOGIN & ROUTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 3 — LOGIN PAGE & ROLE-BASED ROUTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+3A. LOGIN PAGE — /auth/login
+─────────────────────────────────────────
+Build a single unified login page for ALL roles (one login page, not per-role).
+Fields: email, password
+Options: "Remember me", "Forgot password?" link → /auth/forgot-password
+
+LOGIN SEQUENCE (enforce exactly):
+  1. const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+     - On error: map Supabase error codes to friendly messages:
+       'Invalid login credentials' → "Wrong email or password."
+       'Email not confirmed'       → "Please verify your email first." + resend link
+       'User not found'            → "No account found with this email."
+
+  2. Fetch profile immediately after sign-in:
+     const { data: profile } = await supabase
+       .from('profiles')
+       .select('role, status, display_name')
+       .eq('id', data.user.id)
+       .single()
+
+  3. Check account status:
+     status === 'suspended' → sign out immediately → show "Account suspended. Contact support."
+     status === 'pending'   → redirect to /auth/pending (do NOT show dashboard)
+     status === 'incomplete'→ redirect to /auth/complete-profile/[role]
+     status === 'active'    → continue to step 4
+
+  4. Route by role — strict mapping, no fallback to home:
+     'driver'     → /dashboard/driver
+     'agent'      → /dashboard/agent
+     'handyman'   → /dashboard/handyman
+     'nanny'      → /dashboard/nanny
+     'maid'       → /dashboard/maid
+     'hotel'      → /dashboard/hotel
+     'customer'   → /dashboard/customer
+     'admin'      → /admin
+     'superadmin' → /admin
+     unknown role → sign out + show "Invalid account configuration. Contact support."
+
+  5. On successful login, also:
+     - Update profiles.last_seen_at = NOW() (upsert)
+     - If wallet row missing → create { user_id, balance:0, currency:'XAF' }
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3B. PERSISTENT SESSION (Remember Me)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Supabase handles sessions via cookies in SSR mode automatically.
+  The middleware.ts (Section 1E) refreshes the session on every request.
+  No manual token storage in localStorage — cookie-based only.
+  If "Remember me" is OFF → set session to expire at browser close:
+    supabase.auth.signInWithPassword({ email, password, options: { persistSession: false } })
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3C. FORGOT PASSWORD
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Page: /auth/forgot-password
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/reset-password`
+  })
+  Show: "If an account exists for this email, a reset link has been sent."
+  (Never confirm if email exists — security best practice)
+
+Page: /auth/reset-password  (after clicking email link)
+  Exchange code: await supabase.auth.exchangeCodeForSession(code)
+  Show new password + confirm form
+  On submit: await supabase.auth.updateUser({ password: newPassword })
+  Redirect to /auth/login on success
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3D. LOGOUT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  await supabase.auth.signOut()
+  Clear any local state (AuthContext sets user/profile to null)
+  Redirect to /auth/login
+  Invalidate server-side session via the SSR client in a Server Action if needed.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3E. PENDING APPROVAL PAGE — /auth/pending
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Show the user's name and role
+  Show: "Your [role] account is under review. We'll notify you by email once approved."
+  Show a "Log out" button
+  Poll every 30s: check if status changed to 'active'
+    supabase.from('profiles').select('status').eq('id',uid).single()
+    If active → auto-redirect to /dashboard/[role]
+  OR use Supabase Realtime subscription on the profile row for instant redirect.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3F. COMPLETE PROFILE PAGE — /auth/complete-profile/[role]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  For users with status 'incomplete' (exited signup mid-flow)
+  Pre-fill any already-saved fields
+  On completion: update status to 'pending', redirect to /auth/pending
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — SECTION 3
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ app/auth/login/page.tsx
+✔ app/auth/forgot-password/page.tsx
+✔ app/auth/reset-password/page.tsx
+✔ app/auth/pending/page.tsx  (with live status polling)
+✔ app/auth/complete-profile/[role]/page.tsx
+✔ lib/auth/login.ts  (shared login + routing logic)
+✔ lib/auth/errors.ts  (Supabase error code → user-friendly message map)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 4 — ROUTE GUARDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 4 — ROUTE GUARDS & PATH ENFORCEMENT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+RULE: Every protected route must be guarded at TWO levels:
+  Level 1 — middleware.ts  (server-side, fastest, catches all requests)
+  Level 2 — Page/layout component  (client-side fallback + role check)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4A. MIDDLEWARE ROUTE GUARD — middleware.ts
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Extend middleware.ts with full routing logic:
+
+const PROTECTED_PATHS = ['/dashboard', '/admin', '/profile', '/wallet', '/bookings', '/settings']
+const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/forgot-password']
+
+const ROLE_PATHS: Record = {
+  driver: '/dashboard/driver',
+  agent: '/dashboard/agent',
+  handyman: '/dashboard/handyman',
+  nanny: '/dashboard/nanny',
+  maid: '/dashboard/maid',
+  hotel: '/dashboard/hotel',
+  customer: '/dashboard/customer',
+  admin: '/admin',
+  superadmin: '/admin'
+}
+
+In middleware:
+  1. Refresh session (already done from Section 1E)
+  2. const { data: { session } } = await supabase.auth.getSession()
+  3. If no session AND path is in PROTECTED_PATHS → redirect to /auth/login?next=[currentPath]
+  4. If session AND path is in AUTH_PATHS → fetch profile.role → redirect to ROLE_PATHS[role]
+  5. If session AND path starts with /admin AND profile.role not in ['admin','superadmin']
+     → redirect to ROLE_PATHS[profile.role]
+  6. If session AND path starts with /dashboard/driver AND profile.role !== 'driver'
+     → redirect to ROLE_PATHS[profile.role]
+     (repeat this check for every /dashboard/[role] prefix)
+  7. If session AND profile.status === 'pending' AND path not in ['/auth/pending', '/auth/logout']
+     → redirect to /auth/pending
+  8. If session AND profile.status === 'suspended'
+     → sign out + redirect to /auth/login?error=suspended
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4B. DASHBOARD LAYOUT GUARD (client-side fallback)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Create app/dashboard/layout.tsx:
+  - useAuthContext() → get { user, profile, role, loading }
+  - If loading → show full-page spinner
+  - If !user → router.replace('/auth/login')
+  - If profile.status !== 'active' → router.replace('/auth/pending')
+  - If role mismatch for this path → router.replace(ROLE_PATHS[role])
+  - Render children only when all checks pass
+
+Create app/admin/layout.tsx — same pattern but role check:
+  - if role not in ['admin','superadmin'] → router.replace(ROLE_PATHS[role])
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4C. ROUTE → ROLE OWNERSHIP MAP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Enforce strict ownership — no role can access another role's path:
+
+/dashboard/driver/**   → driver only
+/dashboard/agent/**    → agent only
+/dashboard/handyman/** → handyman only
+/dashboard/nanny/**    → nanny only
+/dashboard/maid/**     → maid only
+/dashboard/hotel/**    → hotel only
+/dashboard/customer/** → customer only
+/admin/**              → admin, superadmin only
+/api/admin/**          → admin, superadmin only (verify server-side via supabaseAdmin)
+/profile/**            → any authenticated user (own data only, enforced by RLS)
+/wallet/**             → any authenticated user (own wallet only, enforced by RLS)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4D. API ROUTE PROTECTION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Every API route (app/api/**) must verify the session server-side:
+  Create lib/auth/api-guard.ts:
+  export async function requireAuth(request: Request, allowedRoles?: string[]) {
+    const supabase = createServerSupabaseClient()
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { data: profile } = await supabase.from('profiles')
+      .select('role, status').eq('id', session.user.id).single()
+    if (profile.status !== 'active')
+      return NextResponse.json({ error: 'Account not active' }, { status: 403 })
+    if (allowedRoles && !allowedRoles.includes(profile.role))
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return { session, profile }
+  }
+  Usage in every route: const auth = await requireAuth(request, ['admin'])
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — SECTION 4
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ middleware.ts  (full guard + role routing)
+✔ app/dashboard/layout.tsx  (client guard for all dashboards)
+✔ app/admin/layout.tsx  (admin-only guard)
+✔ lib/auth/api-guard.ts  (server-side API route protection)
+✔ lib/auth/routes.ts  (ROLE_PATHS and PROTECTED_PATHS constants)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 5 — PROFILES & DASHBOARDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 5 — PROFILE PAGES & ROLE DASHBOARDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+RULE: Every user sees ONLY their own data. RLS enforces this at the DB level.
+The UI must also filter by the authenticated user's uid on every query.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+5A. UNIFIED PROFILE PAGE — /profile
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Shared by all roles. Fetches the user's own profile + role-specific extension:
+
+  const { data } = await supabase
+    .from('profiles')
+    .select(`
+      *,
+      driver_profiles(*),
+      agent_profiles(*),
+      handyman_profiles(*),
+      nanny_profiles(*),
+      maid_profiles(*),
+      hotel_profiles(*),
+      wallets(balance, currency)
+    `)
+    .eq('id', user.id)
+    .single()
+
+Profile edit form must:
+  - Allow updating: display_name, phone, photo_url, role-specific fields
+  - On save: update profiles row + corresponding extension table row
+  - Photo upload: supabase.storage.from('avatars').upload(`${uid}/avatar.jpg`, file, { upsert:true })
+  - Show wallet balance (read-only) with "Top Up" and "Withdraw" buttons
+  - Show account status badge (active / pending / suspended)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+5B. ROLE DASHBOARDS — what each role sees
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/dashboard/driver — driver sees:
+  - Profile summary + is_available toggle (updates driver_profiles.is_available)
+  - Active bookings/rides assigned to them
+  - Wallet balance (real-time via Supabase Realtime)
+  - Earnings history (wallet_transactions)
+  - Ratings/reviews (if reviews table exists)
+
+/dashboard/agent — agent sees:
+  - Profile summary + agency info
+  - Listings they manage
+  - Client enquiries
+  - Wallet balance + commissions earned
+
+/dashboard/handyman — handyman sees:
+  - Profile + skills list
+  - is_available toggle
+  - Job requests assigned to them
+  - Wallet balance + earnings
+
+/dashboard/nanny — nanny sees:
+  - Profile + experience + languages
+  - Booking calendar
+  - Wallet balance + earnings
+
+/dashboard/maid — maid sees:
+  - Profile + services offered
+  - is_available toggle
+  - Scheduled jobs
+  - Wallet balance + earnings
+
+/dashboard/hotel — hotel sees:
+  - Property profile (property_name, address, star_rating)
+  - Room listings management
+  - Booking requests
+  - Revenue overview + wallet
+
+/dashboard/customer — customer sees:
+  - Profile summary
+  - Active bookings (across all service types)
+  - Service search / browse
+  - Wallet balance + transaction history
+  - Saved/favourite providers
+
+/admin — admin sees:
+  - All users (filterable by role)
+  - Pending approvals list (with Approve / Reject buttons)
+  - Wallet overview (total balances across system)
+  - App settings editor (app_settings table)
+  - Create User form (all roles)
+  - Delete / Suspend controls
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+5C. WALLET COMPONENT (all roles)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Build a shared WalletCard component used across all dashboards:
+
+  // Initial fetch
+  const { data: wallet } = await supabase.from('wallets').select('*').eq('user_id', uid).single()
+
+  // Real-time balance update
+  const channel = supabase.channel('wallet-' + uid)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'wallets',
+        filter: `user_id=eq.${uid}` }, payload => setBalance(payload.new.balance))
+    .subscribe()
+
+  // Transaction history (paginated, newest first)
+  const { data: txs } = await supabase
+    .from('wallet_transactions')
+    .select('*')
+    .eq('wallet_id', wallet.id)
+    .order('created_at', { ascending: false })
+    .range(0, 19)
+
+  Shows: current balance, currency, credit/debit history with timestamps.
+  Wallet top-up → calls wallet-operation Edge Function with type:'credit'
+  Withdrawal → calls wallet-operation Edge Function with type:'debit'
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — SECTION 5
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ app/profile/page.tsx  (shared profile editor, all roles)
+✔ app/dashboard/driver/page.tsx
+✔ app/dashboard/agent/page.tsx
+✔ app/dashboard/handyman/page.tsx
+✔ app/dashboard/nanny/page.tsx
+✔ app/dashboard/maid/page.tsx
+✔ app/dashboard/hotel/page.tsx
+✔ app/dashboard/customer/page.tsx
+✔ app/admin/page.tsx
+✔ components/WalletCard.tsx  (real-time, shared across roles)
+✔ lib/data/profile.ts  (shared profile fetch/update helpers)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 6 — STORAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 6 — STORAGE: PATHS, BUCKETS & SECURITY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+6A. SUPABASE STORAGE BUCKETS
+─────────────────────────────────────────
+Create these buckets in Supabase Dashboard → Storage:
+
+  BUCKET: avatars          → Public  → max file size: 5MB
+  BUCKET: documents        → Private → max file size: 20MB
+  BUCKET: property-photos  → Public  → max file size: 10MB (for hotels)
+  BUCKET: migrated-files   → Private → max file size: 50MB (migration leftovers)
+
+Allowed MIME types:
+  avatars:         image/jpeg, image/png, image/webp
+  documents:       image/jpeg, image/png, application/pdf
+  property-photos: image/jpeg, image/png, image/webp
+
+6B. STANDARDISED UPLOAD PATHS
+─────────────────────────────────────────
+All file uploads must follow these exact paths — never free-form:
+
+  Profile photos (all roles):
+    avatars/{uid}/avatar.{ext}
+    Example: avatars/abc-123/avatar.jpg
+
+  ID / License documents:
+    documents/{uid}/id-document.{ext}
+    documents/{uid}/license.{ext}
+    documents/{uid}/certificate.{ext}
+
+  Hotel property photos:
+    property-photos/{uid}/cover.{ext}
+    property-photos/{uid}/gallery/{timestamp}.{ext}
+
+  Business registration:
+    documents/{uid}/business-registration.{ext}
+
+6C. UPLOAD HELPER — create lib/storage/upload.ts:
+─────────────────────────────────────────
+export async function uploadFile(bucket: string, path: string, file: File): Promise {
+  const { error } = await supabase.storage.from(bucket).upload(path, file, {
+    upsert: true,
+    contentType: file.type,
+    cacheControl: '3600'
+  })
+  if (error) throw error
+  if (bucket === 'avatars' || bucket === 'property-photos') {
+    return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
+  } else {
+    // Private bucket → signed URL valid for 1 hour
+    const { data } = await supabase.storage.from(bucket).createSignedUrl(path, 3600)
+    return data!.signedUrl
+  }
+}
+
+export async function deleteFile(bucket: string, path: string) {
+  await supabase.storage.from(bucket).remove([path])
+}
+
+After upload, always update the relevant DB column:
+  profile photo → profiles.photo_url
+  hotel cover   → hotel_profiles.cover_photo_url
+  documents     → store path (NOT url) in a documents table or JSONB field
+
+6D. STORAGE RLS POLICIES
+─────────────────────────────────────────
+Apply these policies in Supabase Dashboard → Storage → Policies
+(or in a SQL migration file supabase/migrations/004_storage_rls.sql):
+
+-- avatars bucket: anyone can read (public), only owner can upload/delete
+CREATE POLICY "avatars public read" ON storage.objects FOR SELECT
+  USING (bucket_id = 'avatars');
+CREATE POLICY "avatars owner write" ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'avatars' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "avatars owner delete" ON storage.objects FOR DELETE
+  USING (bucket_id = 'avatars' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+-- property-photos: same as avatars (public read, owner write)
+CREATE POLICY "property-photos public read" ON storage.objects FOR SELECT
+  USING (bucket_id = 'property-photos');
+CREATE POLICY "property-photos owner write" ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'property-photos' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+-- documents bucket: ONLY owner or admin can read/write
+CREATE POLICY "documents owner or admin read" ON storage.objects FOR SELECT
+  USING (
+    bucket_id = 'documents' AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role IN ('admin','superadmin'))
+    )
+  );
+CREATE POLICY "documents owner write" ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'documents' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "documents admin delete" ON storage.objects FOR DELETE
+  USING (
+    bucket_id = 'documents' AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role IN ('admin','superadmin'))
+    )
+  );
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — SECTION 6
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ supabase/migrations/004_storage_rls.sql
+✔ lib/storage/upload.ts
+✔ lib/storage/paths.ts  (all path constants — never hardcode paths inline)
+✔ components/FileUpload.tsx  (reusable upload widget used in all forms)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 7 — RLS & SECURITY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 7 — RLS, SECURITY ENFORCEMENT & AUDIT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ZERO TRUST RULE: Assume every request is hostile.
+Every table has RLS enabled. No table is readable without authentication.
+Wallet balance is never writable directly from client — only via Edge Functions.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7A. COMPLETE RLS POLICY CHECKLIST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Verify RLS is ON for every table. Run this SQL to check:
+  SELECT tablename, rowsecurity FROM pg_tables
+  WHERE schemaname = 'public' ORDER BY tablename;
+  (rowsecurity must be TRUE for all — fix any FALSE)
+
+POLICIES by table:
+
+profiles:
+  SELECT → id = auth.uid() OR is_admin()
+  INSERT → id = auth.uid() OR is_admin()
+  UPDATE → id = auth.uid() OR is_admin()
+  DELETE → is_admin() only
+
+driver_profiles / agent_profiles / handyman_profiles /
+nanny_profiles / maid_profiles / hotel_profiles:
+  SELECT → id = auth.uid() OR is_admin()
+  INSERT → id = auth.uid() AND
+           EXISTS(SELECT 1 FROM profiles WHERE id=auth.uid() AND role='driver') -- (adjust per table)
+           OR is_admin()
+  UPDATE → same as INSERT
+  DELETE → is_admin() only
+
+wallets:
+  SELECT → user_id = auth.uid() OR is_admin()
+  INSERT → DENY from client (trigger handles this)
+  UPDATE → DENY from client — service role only via Edge Function
+  DELETE → is_admin() only
+
+wallet_transactions:
+  SELECT → wallet_id IN (SELECT id FROM wallets WHERE user_id=auth.uid()) OR is_admin()
+  INSERT → DENY from client — service role only
+  UPDATE → DENY — immutable
+  DELETE → is_admin() only
+
+app_settings:
+  SELECT → auth.uid() IS NOT NULL  (all authenticated users can read settings)
+  INSERT/UPDATE → is_admin()
+  DELETE → role = 'superadmin'
+
+role_permissions:
+  SELECT → auth.uid() IS NOT NULL
+  INSERT/UPDATE/DELETE → role = 'superadmin'
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7B. HELPER FUNCTIONS (in SQL)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+All helper functions must use SECURITY DEFINER and be owned by postgres:
+
+is_admin() — already defined in Section 1
+is_superadmin() — same pattern, role = 'superadmin'
+get_my_role() — returns (SELECT role FROM profiles WHERE id = auth.uid())
+has_active_account() — returns (SELECT status = 'active' FROM profiles WHERE id = auth.uid())
+
+Use has_active_account() in policies where suspended users must be locked out of data reads:
+  e.g. profiles SELECT: id = auth.uid() AND has_active_account() OR is_admin()
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7C. AUDIT LOG TABLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Create public.audit_log to track sensitive admin actions:
+  CREATE TABLE public.audit_log (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_id    UUID REFERENCES public.profiles(id),
+    action      TEXT NOT NULL,  -- 'create_user','delete_user','suspend_user','approve_user','wallet_credit','wallet_debit','change_settings'
+    target_id   UUID,           -- uid of the user being acted on
+    metadata    JSONB,          -- any extra context
+    created_at  TIMESTAMPTZ DEFAULT NOW()
+  );
+  ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY "audit read" ON public.audit_log FOR SELECT USING (is_admin());
+  CREATE POLICY "audit insert" ON public.audit_log FOR INSERT WITH CHECK (true); -- written by Edge Functions only
+
+Every Edge Function (create-user-by-admin, delete-user-by-admin, wallet-operation) must:
+  INSERT INTO audit_log(actor_id, action, target_id, metadata) VALUES (...)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7D. SECURITY HARDENING CHECKLIST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Run through and fix every item:
+
+AUTH:
+□ Email OTP / magic link disabled if not used (Supabase Dashboard → Auth → Providers)
+□ Only Email+Password provider enabled (plus any OAuth providers you specifically need)
+□ Minimum password length: 8 characters (Auth → Settings)
+□ Rate limiting enabled on login endpoint (Supabase default: ON — verify)
+□ Email confirmation required: YES for all self-signups
+□ Session duration: 1 week (adjustable per product need)
+
+DATABASE:
+□ All tables have RLS enabled — zero exceptions
+□ No public schema grants beyond what Supabase sets by default
+□ Service role key NEVER in client-side code (server-only)
+□ ANON key in client — confirm it cannot bypass RLS
+□ All SECURITY DEFINER functions have explicit search_path set
+
+STORAGE:
+□ All buckets have policies — no bucket is open to unauthenticated writes
+□ File size limits set per bucket
+□ MIME type restrictions set per bucket
+
+EDGE FUNCTIONS:
+□ Every function verifies the caller's JWT before any action
+□ Every function logs to audit_log
+□ SUPABASE_SERVICE_ROLE_KEY only accessed server-side inside Edge Functions
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FINAL SYSTEM VERIFICATION CHECKLIST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+After implementing all sections, verify each of the following manually:
+
+□ Driver can register, verify email, wait for approval, get approved, log in, see driver dashboard, toggle availability, view wallet
+□ Agent can register → pending → approve → login → see agent dashboard
+□ Handyman → same flow
+□ Nanny → same flow
+□ Maid → same flow
+□ Hotel → same flow, can upload property photos
+□ Customer registers → immediately active → logs in → sees customer dashboard, can browse and book services
+□ Admin (created by superadmin) → logs in → sees /admin → can create, approve, suspend, delete all role users → can credit/debit wallets → can edit app settings
+□ No role can access another role's dashboard path
+□ Wallet balance updates in real-time across all dashboards
+□ Profile photo upload works for all roles
+□ Document uploads stored in private bucket, accessible only by owner + admin
+□ Forgot password flow completes without error
+□ Suspended account is locked out immediately on next request (middleware catches it)
+□ Zero Firebase imports remain in the codebase
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — SECTION 7
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ supabase/migrations/005_rls_complete.sql  (all policies for all tables)
+✔ supabase/migrations/006_audit_log.sql
+✔ supabase/migrations/007_helper_functions.sql
+✔ SECURITY_CHECKLIST.md  (filled out with pass/fail per item)
+✔ Show grep confirming zero Firebase imports
+✔ Show SQL confirming all tables have rowsecurity=true
