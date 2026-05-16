@@ -45,7 +45,7 @@ export const useFCM = () => {
           setNotificationPermission(currentPermission);
         }
 
-        if (currentPermission === 'granted' && user && firestore) {
+        if (currentPermission === 'granted' && user && firestore && firebaseApp) {
           const messaging = getMessaging(firebaseApp);
           const readyReg = await navigator.serviceWorker.ready;
           
