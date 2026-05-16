@@ -43,6 +43,8 @@ export interface SessionClaims extends JWTPayload {
   role: string;
   /** Optional email (null if user signed in via phone) */
   email?: string | null;
+  /** When true the user must change their password before accessing any dashboard */
+  mustChangePassword?: boolean;
 }
 
 let _cachedKey: Uint8Array | null = null;
@@ -72,6 +74,7 @@ export async function signSession(claims: {
   role: string;
   email?: string | null;
   rememberMe?: boolean;
+  mustChangePassword?: boolean;
 }): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const maxAge = claims.rememberMe
@@ -81,6 +84,7 @@ export async function signSession(claims: {
     uid: claims.uid,
     role: claims.role,
     email: claims.email ?? null,
+    ...(claims.mustChangePassword ? { mustChangePassword: true } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuer(ISSUER)

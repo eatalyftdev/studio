@@ -41,6 +41,9 @@ const PASSTHROUGH_EXACT = new Set([
   '/cookie-policy',
 ]);
 
+/** Path users with must_change_password=true are redirected to (and allowed through). */
+const CHANGE_PASSWORD_PATH = '/admin/change-password';
+
 /** Prefixes that bypass auth enforcement (login forms, public pages, infra). */
 const PASSTHROUGH_PREFIXES = [
   '/api/',
@@ -113,6 +116,17 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const session = await verifySession(cookieValue);
 
   if (session) {
+    // Gate: if the session JWT carries mustChangePassword, only allow the
+    // change-password path through — redirect everything else.
+    if (session.mustChangePassword && pathname !== CHANGE_PASSWORD_PATH) {
+      const url = request.nextUrl.clone();
+      url.pathname = CHANGE_PASSWORD_PATH;
+      url.search = '';
+      const res = NextResponse.redirect(url);
+      addNoCacheHeaders(res);
+      return res;
+    }
+
     const res = NextResponse.next();
     addNoCacheHeaders(res);
     return res;

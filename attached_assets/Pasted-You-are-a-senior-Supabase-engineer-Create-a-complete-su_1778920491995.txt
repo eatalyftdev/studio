@@ -1,0 +1,305 @@
+You are a senior Supabase engineer. Create a complete superadmin seeding system with default credentials, a forced first-login password change, and ensure all other roles (driver, agent, handyman, nanny, maid, hotel, customer, admin) can still log in and access their own dashboards normally. Nothing in this seed must break existing user flows.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 1 — ADD must_change_password TO SCHEMA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/migrations/009_must_change_password.sql
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;
+
+-- Also store the superadmin's chosen display name (editable later)
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 2 — SEED SCRIPT (run once)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: supabase/seed.ts  (TypeScript, run with: npx ts-node supabase/seed.ts)
+
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { autoRefreshToken: false, persistSession: false } }
+)
+
+async function seedSuperAdmin() {
+  const EMAIL    = 'superadmin@yourapp.com'
+  const PASSWORD = 'Admin@1234!'
+
+  console.log('🌱 Seeding superadmin...')
+
+  // 1. Check if already exists — never duplicate
+  const { data: existing } = await supabaseAdmin.auth.admin.listUsers()
+  const alreadyExists = existing.users.find(u => u.email === EMAIL)
+
+  if (alreadyExists) {
+    console.log('⚠️  Superadmin already exists — skipping auth creation.')
+    // Still ensure profile is correct
+    await supabaseAdmin.from('profiles').upsert({
+      id: alreadyExists.id,
+      email: EMAIL,
+      role: 'superadmin',
+      display_name: 'Super Admin',
+      status: 'active',
+      must_change_password: false,
+      created_by_admin: true
+    }, { onConflict: 'id' })
+    console.log('✅ Profile synced.')
+    return
+  }
+
+  // 2. Create auth user with service role (bypasses email confirmation)
+  const { data, error } = await supabaseAdmin.auth.admin.createUser({
+    email: EMAIL,
+    password: PASSWORD,
+    email_confirm: true,   // pre-confirmed, no email needed
+    user_metadata: {
+      role: 'superadmin',
+      display_name: 'Super Admin',
+      created_by_admin: true
+    }
+  })
+
+  if (error) {
+    console.error('❌ Failed to create auth user:', error.message)
+    process.exit(1)
+  }
+
+  const uid = data.user.id
+  console.log('✅ Auth user created:', uid)
+
+  // 3. Insert profile row
+  const { error: profileError } = await supabaseAdmin.from('profiles').insert({
+    id: uid,
+    email: EMAIL,
+    role: 'superadmin',
+    display_name: 'Super Admin',
+    status: 'active',
+    must_change_password: true,   // ← forces password change on first login
+    created_by_admin: true,
+    created_at: new Date().toISOString()
+  })
+
+  if (profileError) {
+    console.error('❌ Profile insert failed:', profileError.message)
+    process.exit(1)
+  }
+
+  // 4. Create wallet for superadmin (keeps system consistent)
+  await supabaseAdmin.from('wallets').insert({
+    user_id: uid,
+    balance: 0,
+    currency: 'XAF'
+  })
+
+  console.log('')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('✅  SUPERADMIN SEEDED SUCCESSFULLY')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('   Email    : superadmin@yourapp.com')
+  console.log('   Password : Admin@1234!')
+  console.log('   Panel    : /admin')
+  console.log('   ⚠️  Change your password on first login!')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+}
+
+seedSuperAdmin()
+
+Also generate an equivalent SQL seed for teams that prefer pure SQL:
+FILE: supabase/seed.sql
+-- Run AFTER migrations are applied and ONLY in a Supabase SQL editor or via psql
+-- This inserts a pre-hashed password — use the seed.ts script above instead for production.
+-- The seed.ts approach is preferred because it uses the Admin SDK properly.
+-- This SQL version is a fallback reference only.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 3 — LOGIN FLOW: DETECT must_change_password
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: lib/auth/login.ts  (update existing login logic)
+
+After signInWithPassword succeeds and profile is fetched, add this check
+BEFORE the role-based routing:
+
+  // Must-change-password gate — applies to superadmin and any admin-created accounts
+  if (profile.must_change_password) {
+    router.replace('/admin/change-password')
+    return   // stop — do not route to dashboard
+  }
+
+  // Normal role routing (unchanged for all other users)
+  const ROLE_PATHS = {
+    driver:     '/dashboard/driver',
+    agent:      '/dashboard/agent',
+    handyman:   '/dashboard/handyman',
+    nanny:      '/dashboard/nanny',
+    maid:       '/dashboard/maid',
+    hotel:      '/dashboard/hotel',
+    customer:   '/dashboard/customer',
+    admin:      '/admin',
+    superadmin: '/admin'
+  }
+  router.replace(ROLE_PATHS[profile.role] ?? '/auth/login')
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 4 — FORCED PASSWORD CHANGE PAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: app/admin/change-password/page.tsx
+
+This page is accessible to ANY role with must_change_password === true.
+It must be the ONLY page they can access until they change their password.
+
+GUARD: In this page's useEffect, verify:
+  1. User is authenticated (supabase.auth.getUser())
+  2. profile.must_change_password === true
+  If false → redirect to their normal dashboard (they don't need this page)
+  If no session → redirect to /auth/login
+
+UI:
+  Title: "Set Your New Password"
+  Subtitle: "For security, please set a new password before continuing."
+  Fields:
+    - New Password (min 8 chars, must contain uppercase + number + symbol)
+    - Confirm New Password
+  Button: "Set Password & Continue"
+  No "Skip" or "Back" button — this cannot be bypassed.
+
+ON SUBMIT:
+  1. Validate passwords match and meet strength requirements
+  2. Update auth password:
+     const { error } = await supabase.auth.updateUser({ password: newPassword })
+     if (error) show error inline
+  3. Clear the flag in profiles:
+     await supabase.from('profiles').update({ must_change_password: false }).eq('id', user.id)
+  4. Fetch updated profile to get role
+  5. Redirect to correct dashboard:
+     role === 'admin' || 'superadmin' → /admin
+     all other roles → /dashboard/[role]
+
+PASSWORD STRENGTH RULES (enforce client + note in UI):
+  ✔ At least 8 characters
+  ✔ At least one uppercase letter (A-Z)
+  ✔ At least one number (0-9)
+  ✔ At least one special character (!@#$%^&*)
+  Show a live strength indicator as the user types.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 5 — MIDDLEWARE: ENFORCE THE GATE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: middleware.ts  (add to existing middleware)
+
+After session check, add:
+
+  // If user has must_change_password flag, only allow /admin/change-password
+  // Block all other protected routes until password is changed
+  if (session) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role, status, must_change_password')
+      .eq('id', session.user.id)
+      .single()
+
+    const isChangePwPath = pathname === '/admin/change-password'
+    const isAuthPath = pathname.startsWith('/auth')
+
+    if (profile?.must_change_password && !isChangePwPath && !isAuthPath) {
+      return NextResponse.redirect(new URL('/admin/change-password', request.url))
+    }
+  }
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 6 — ADMIN PANEL: CHANGE EMAIL & NAME
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: app/admin/settings/account/page.tsx
+
+Once logged in and password changed, superadmin can update their own credentials:
+
+CHANGE EMAIL:
+  await supabase.auth.updateUser({ email: newEmail })
+  await supabase.from('profiles').update({ email: newEmail }).eq('id', user.id)
+  Note: Supabase sends a confirmation to the new email before the change takes effect.
+  Show: "A confirmation link has been sent to your new email."
+
+CHANGE DISPLAY NAME:
+  await supabase.from('profiles').update({ display_name: newName }).eq('id', user.id)
+
+CHANGE PASSWORD (from settings, after first login):
+  Same as Section 4 but accessible from admin settings menu.
+  No must_change_password flag involved — just supabase.auth.updateUser({ password })
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 7 — ADMIN CREATES MORE ADMINS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+When superadmin creates an admin account via the admin panel:
+  - Call Edge Function create-user-by-admin with role: 'admin'
+  - Set must_change_password: true on the new admin's profile
+  - Send a password-reset email via:
+    supabaseAdmin.auth.admin.generateLink({ type: 'recovery', email: newAdminEmail })
+  - The new admin clicks the link → lands on /auth/reset-password
+  - After setting password, must_change_password stays false (they set it themselves)
+  - They then log in normally → routed to /admin
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 8 — VERIFY ALL OTHER ROLES UNAFFECTED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The must_change_password column defaults to FALSE.
+Every self-registered user (driver, agent, handyman, nanny, maid, hotel, customer)
+has must_change_password = FALSE by default — they are NEVER shown the change-password screen.
+
+Confirm this in the seed/migration:
+  ALTER TABLE public.profiles ALTER COLUMN must_change_password SET DEFAULT FALSE;
+
+Confirm login flow:
+  driver   → logs in → status check → role route → /dashboard/driver  ✅
+  agent    → logs in → status check → role route → /dashboard/agent   ✅
+  handyman → logs in → status check → role route → /dashboard/handyman ✅
+  nanny    → logs in → status check → role route → /dashboard/nanny   ✅
+  maid     → logs in → status check → role route → /dashboard/maid    ✅
+  hotel    → logs in → status check → role route → /dashboard/hotel   ✅
+  customer → logs in → status check → role route → /dashboard/customer ✅
+  admin    → logs in → must_change_password check → /admin (or change-pw if flagged) ✅
+  superadmin → same as admin ✅
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 9 — HOW TO RUN THE SEED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Generate a SEED_INSTRUCTIONS.md with these steps in order:
+
+STEP 1: Make sure your .env.local has:
+  NEXT_PUBLIC_SUPABASE_URL=
+  SUPABASE_SERVICE_ROLE_KEY=
+
+STEP 2: Apply the new migration:
+  npx supabase db push
+
+STEP 3: Run the seed script:
+  npx ts-node supabase/seed.ts
+
+STEP 4: Open your app and go to /auth/login
+  Email:    superadmin@yourapp.com
+  Password: Admin@1234!
+
+STEP 5: You will be redirected to /admin/change-password
+  Set a strong new password. You will not be able to access the admin
+  panel until this step is complete.
+
+STEP 6: After changing password, you land on /admin
+  Full superadmin access: create users, manage all roles, view wallets,
+  edit settings, approve/reject/suspend any account.
+
+STEP 7 (optional): Update your email in /admin/settings/account
+  Supabase will send a confirmation to your new email.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ supabase/migrations/009_must_change_password.sql
+✔ supabase/seed.ts  (TypeScript seed script)
+✔ SEED_INSTRUCTIONS.md
+✔ app/admin/change-password/page.tsx  (forced change, cannot skip)
+✔ app/admin/settings/account/page.tsx  (update email, name, password)
+✔ lib/auth/login.ts  (updated with must_change_password gate)
+✔ middleware.ts  (updated to block all routes until password changed)
+✔ Confirm all role login flows are unaffected (show test matrix)

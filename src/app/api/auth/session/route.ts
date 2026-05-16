@@ -92,25 +92,40 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'id_token_too_old' }, { status: 401 });
   }
 
-  // Resolve role from custom claims or Firestore/PostgreSQL
+  // Resolve role and must_change_password from custom claims or Firestore/Supabase
   let role: string = (decoded.role as string) || '';
-  if (!role) {
-    try {
-      const adminFirestore = getAdminFirestore();
-      if (adminFirestore) {
-        const snap = await adminFirestore.collection('users').doc(decoded.uid).get();
-        role = (snap.exists ? (snap.data()?.role as string) : '') || 'user';
-      } else {
-        const { query } = await import('@/lib/supabase-server');
-        const rows = await query<{ role: string }>(
-          'SELECT role FROM public.profiles WHERE id = $1 LIMIT 1',
-          [decoded.uid]
-        );
-        role = rows[0]?.role || 'user';
+  let mustChangePassword = false;
+
+  try {
+    const adminFirestore = getAdminFirestore();
+    if (adminFirestore) {
+      const snap = await adminFirestore.collection('users').doc(decoded.uid).get();
+      if (snap.exists) {
+        const data = snap.data()!;
+        if (!role) role = (data.role as string) || 'user';
+        mustChangePassword = Boolean(data.must_change_password);
+      } else if (!role) {
+        role = 'user';
       }
-    } catch {
-      role = 'user';
+    } else {
+      const { getSupabaseAdmin } = await import('@/lib/supabase-server');
+      const sbAdmin = getSupabaseAdmin();
+      if (sbAdmin) {
+        const { data: profile } = await sbAdmin
+          .from('profiles')
+          .select('role, must_change_password')
+          .eq('id', decoded.uid)
+          .single();
+        if (profile) {
+          if (!role) role = profile.role || 'user';
+          mustChangePassword = Boolean(profile.must_change_password);
+        } else if (!role) {
+          role = 'user';
+        }
+      }
     }
+  } catch {
+    if (!role) role = 'user';
   }
 
   // Validate: if an intended role was provided (e.g. from /admin/login), it must match
@@ -130,15 +145,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     role,
     email: decoded.email ?? null,
     rememberMe,
+    mustChangePassword,
   });
 
   const cookie = buildCookieAttributes({ rememberMe });
   const roleConfig = getRoleByKey(role);
-  
+
+  // Force password change before accessing any dashboard
+  const redirectUrl = mustChangePassword
+    ? '/admin/change-password'
+    : (roleConfig?.dashboard_path || `/${role}/dashboard`);
+
   const response = NextResponse.json({ 
     success: true, 
-    redirect: roleConfig?.dashboard_path || `/${role}/dashboard`,
-    user: { role } 
+    redirect: redirectUrl,
+    user: { role, mustChangePassword } 
   });
   
   response.cookies.set({ ...cookie.options, name: cookie.name, value: jwt });
