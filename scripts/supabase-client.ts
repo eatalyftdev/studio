@@ -1,30 +1,30 @@
-/**
- * Shared Supabase admin client for all scripts.
- * Applies the ws transport fix required for Node.js < 22.
- *
- * Usage in any script:
- *   import { getSupabaseAdmin } from './supabase-client'
- *   const sb = getSupabaseAdmin()
- */
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import ws from 'ws';
-import * as dotenv from 'dotenv';
+/* eslint-disable @typescript-eslint/no-require-imports */
+/* Patch WebSocket for Node.js < 22 BEFORE any Supabase import */
+if (typeof globalThis.WebSocket === 'undefined') {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  globalThis.WebSocket = require('ws')
+}
 
-dotenv.config({ path: '.env.local' });
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import * as dotenv from 'dotenv'
 
-let _client: SupabaseClient | null = null;
+dotenv.config({ path: '.env.local' })
+
+let _client: SupabaseClient | null = null
 
 export function getSupabaseAdmin(): SupabaseClient {
-  if (_client) return _client;
+  if (_client) return _client
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
 
   if (!url || !key) {
     throw new Error(
-      'Missing env vars: NEXT_PUBLIC_SUPABASE_URL and/or SUPABASE_SERVICE_ROLE_KEY\n' +
-      'Make sure .env.local exists and contains both values.'
-    );
+      'Missing env vars:\n' +
+      '  NEXT_PUBLIC_SUPABASE_URL\n' +
+      '  SUPABASE_SERVICE_ROLE_KEY\n' +
+      'Make sure .env.local exists at the project root.'
+    )
   }
 
   _client = createClient(url, key, {
@@ -32,10 +32,7 @@ export function getSupabaseAdmin(): SupabaseClient {
       autoRefreshToken: false,
       persistSession: false,
     },
-    realtime: {
-      transport: ws as unknown as typeof WebSocket,
-    },
-  });
+  })
 
-  return _client;
+  return _client
 }
