@@ -1,0 +1,132 @@
+Fix the following Vercel build failure caused by a TypeScript type mismatch between the `ws` package and Supabase's WebSocketLikeConstructor. Apply all three fixes below.
+
+ERROR:
+  ./scripts/supabase-client.ts:36:7
+  Type error: Type 'typeof WebSocket' is not assignable to type 'WebSocketLikeConstructor'
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FIX 1 — TYPE CAST in scripts/supabase-client.ts
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The ws package type signature doesn't exactly match Supabase's
+WebSocketLikeConstructor. Cast it to bypass the mismatch safely.
+
+BEFORE:
+  import ws from 'ws'
+  ...
+  realtime: {
+    transport: ws,
+  },
+
+AFTER:
+  import ws from 'ws'
+  ...
+  realtime: {
+    transport: ws as unknown as typeof WebSocket,
+  },
+
+Full corrected file — scripts/supabase-client.ts:
+──────────────────────────────────────────────────
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import ws from 'ws'
+import * as dotenv from 'dotenv'
+
+dotenv.config({ path: '.env.local' })
+
+let _client: SupabaseClient | null = null
+
+export function getSupabaseAdmin(): SupabaseClient {
+  if (_client) return _client
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!url || !key) {
+    throw new Error(
+      'Missing env vars: NEXT_PUBLIC_SUPABASE_URL and/or SUPABASE_SERVICE_ROLE_KEY'
+    )
+  }
+
+  _client = createClient(url, key, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+    realtime: {
+      transport: ws as unknown as typeof WebSocket,  // ← type cast fixes TS error
+    },
+  })
+
+  return _client
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FIX 2 — EXCLUDE scripts/ FROM NEXT.JS BUILD
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The real root cause: Next.js is type-checking scripts/supabase-client.ts
+during `next build` even though it is a Node-only script, not part of
+the Next.js app. Exclude it so Vercel never sees it.
+
+FILE: tsconfig.json — add scripts/ to exclude:
+  {
+    "compilerOptions": { ... },
+    "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+    "exclude": ["node_modules", "scripts", "supabase/seed.ts"]
+  }
+
+If a separate tsconfig.scripts.json already exists for scripts, make sure
+next build does NOT reference it. The key rule: scripts/ must be in
+"exclude" inside the tsconfig.json that Next.js reads.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FIX 3 — MOVE scripts/ OUTSIDE src IF NEEDED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+If the project uses a src/ layout and scripts/ lives inside it, move it:
+  mv src/scripts ./scripts
+
+Then update package.json script shortcuts to reference the new path:
+  "seed":        "npx ts-node --project tsconfig.scripts.json scripts/seed.ts",
+  "migrate":     "npx ts-node --project tsconfig.scripts.json scripts/migrate.ts",
+  "migrate:dry": "npx ts-node --project tsconfig.scripts.json scripts/migrate.ts --dry-run"
+
+Create tsconfig.scripts.json for running scripts locally with ts-node:
+  {
+    "compilerOptions": {
+      "target": "ES2020",
+      "module": "commonjs",
+      "esModuleInterop": true,
+      "resolveJsonModule": true,
+      "strict": true,
+      "skipLibCheck": true,
+      "outDir": "./dist-scripts"
+    },
+    "include": ["scripts/**/*"]
+  }
+
+This tsconfig is ONLY used by ts-node for local script execution.
+Next.js / Vercel use the root tsconfig.json which excludes scripts/.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+VERIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+After applying all three fixes:
+
+Local seed (should work):
+  npx ts-node --project tsconfig.scripts.json scripts/seed.ts
+
+Local build (should pass):
+  npm run build
+  → must complete with 0 type errors
+
+Vercel deploy:
+  → next build must not touch scripts/supabase-client.ts
+  → build completes, deployment succeeds
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ scripts/supabase-client.ts   — transport cast to unknown as typeof WebSocket
+✔ tsconfig.json                — scripts/ added to exclude array
+✔ tsconfig.scripts.json        — created for ts-node local execution
+✔ package.json                 — seed/migrate scripts use tsconfig.scripts.json
+✔ npm run build passes with 0 errors
+✔ npm run seed runs successfully and prints superadmin credentials

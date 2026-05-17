@@ -33,7 +33,7 @@ export function getSupabaseAdmin(): SupabaseClient {
       persistSession: false,
     },
     realtime: {
-      transport: ws,
+      transport: ws as unknown as typeof WebSocket,
     },
   });
 
