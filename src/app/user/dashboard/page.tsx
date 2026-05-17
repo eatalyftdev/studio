@@ -27,7 +27,7 @@ import { SupermarketsNearby } from '@/components/dashboard/supermarkets-nearby';
 import { OffersBanner } from '@/components/dashboard/offers-banner';
 import BottomNav from '@/components/bottom-nav';
 
-const SUPER_ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+// Superadmin check is handled server-side by is_superadmin() DB function — never hardcode UIDs
 
 type Wallet = {
   balance: number;
@@ -67,7 +67,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (isUserLoading) return;
     if (userError || !user) { router.replace('/user/login'); return; }
-    if (user.uid === SUPER_ADMIN_UID) { router.replace('/admin/dashboard'); return; }
+    // Superadmin check handled by middleware via Supabase profile role
 
     (async () => {
       if (!firestore) { setIsCheckingRole(false); return; }

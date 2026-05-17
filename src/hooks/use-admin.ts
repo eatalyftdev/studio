@@ -5,7 +5,9 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { doc, getDoc, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { checkPermission } from '@/lib/permissions';
 
-export const SUPER_ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+// Superadmin identity is determined server-side by the is_superadmin() DB function.
+// Never hardcode UIDs — use profile.role === 'superadmin' for client-side checks.
+export const SUPER_ADMIN_UID = '';
 const CACHE_KEY = 'eatalyft_admin_confirmed';
 const PERMS_KEY = 'eatalyft_admin_perms';
 const ROLE_KEY = 'eatalyft_admin_role';

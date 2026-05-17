@@ -31,14 +31,12 @@ export async function upsertBatch<T extends Record<string, unknown>>(
 
   for (let i = 0; i < rows.length; i += batchSize) {
     const batch = rows.slice(i, i + batchSize);
-    const { error } = await sb
-      .from(table)
-      .upsert(batch, { onConflict, ignoreDuplicates: true });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await sb.from(table).upsert(batch as any[], { onConflict, ignoreDuplicates: true });
     if (error) {
       for (const row of batch) {
-        const { error: rowErr } = await sb
-          .from(table)
-          .upsert([row], { onConflict, ignoreDuplicates: true });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error: rowErr } = await sb.from(table).upsert([row] as any[], { onConflict, ignoreDuplicates: true });
         if (rowErr) errors.push({ row, error: rowErr.message });
         else inserted++;
       }
@@ -54,9 +52,8 @@ export async function upsertOne<T extends Record<string, unknown>>(
   row: T,
   onConflict: string = "id"
 ): Promise<void> {
-  const { error } = await getSupabase()
-    .from(table)
-    .upsert([row], { onConflict, ignoreDuplicates: true });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await getSupabase().from(table).upsert([row] as any[], { onConflict, ignoreDuplicates: true });
   if (error) throw new Error(`upsertOne(${table}): ${error.message}`);
 }
 

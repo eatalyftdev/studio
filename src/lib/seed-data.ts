@@ -183,7 +183,7 @@ export const systemSettingsData = {
 
 export const adminsData = [
   {
-    id: "pIjFp8ajD0ZLIE4rCqucJQFMQwZ2",
+    id: "superadmin-placeholder-replaced-by-supabase-auth",
     email: "admin@eatalyft.cm",
     displayName: "Super Admin",
     role: "super_admin",

@@ -174,7 +174,8 @@ async function phase1(): Promise<UidMap> {
       } catch (err) {
         // If email already exists in Supabase Auth, look it up
         const existingByEmail = await getSupabase().auth.admin.listUsers({ perPage: 1000 });
-        const match = existingByEmail.data?.users?.find((u) => u.email === user.email);
+        const allUsers = existingByEmail.data?.users ?? [];
+        const match = allUsers.find((u: { id: string; email?: string }) => u.email === user.email);
         if (match) {
           uidMap[user.uid] = match.id;
           await upsertOne("profiles", { id: match.id, firebase_uid: user.uid }).catch(() => {});

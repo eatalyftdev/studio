@@ -47,12 +47,11 @@ export async function runValidation(
   // 1. Profile count vs Firebase Auth users
   try {
     const firebaseUsers = await listAllAuthUsers();
-    const { count: sbAuthCount } = await getSupabase().auth.admin.listUsers({ perPage: 1 });
-    // listUsers returns total count in 2nd arg
+    const sbAuthResult = await getSupabase().auth.admin.listUsers({ perPage: 1000 });
     const pgCount = await countTable("profiles");
 
     report.counts.firebase_auth_users = firebaseUsers.length;
-    report.counts.supabase_auth_users = (sbAuthCount as unknown as number) ?? 0;
+    report.counts.supabase_auth_users = sbAuthResult.data?.users?.length ?? 0;
     report.counts.profiles = pgCount;
 
     if (pgCount >= firebaseUsers.length) {
