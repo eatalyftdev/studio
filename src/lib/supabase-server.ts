@@ -11,8 +11,8 @@
 
 import { Pool, type PoolClient } from 'pg';
 
-// Always use Supabase DB URL — never Replit PostgreSQL
-const DB_URL = process.env.SUPABASE_DB_URL || '';
+// Use Replit PostgreSQL (DATABASE_URL) with fallback to SUPABASE_DB_URL
+const DB_URL = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '';
 
 // ── Supabase JS admin client (optional — only when Supabase is configured) ──
 export function getSupabaseAdmin() {
