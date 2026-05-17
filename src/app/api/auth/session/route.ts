@@ -4,20 +4,17 @@
  * POST   /api/auth/session    body: { idToken }    → mint session cookie
  * DELETE /api/auth/session                          → clear session cookie
  *
- * Flow:
- *   1. Client gets Firebase ID token via `user.getIdToken()`
- *   2. POSTs it here; we verify via Firebase Admin SDK
- *   3. Load the user's role from Firestore `users/{uid}.role` (or custom claim)
- *   4. Mint our own HS256 JWT and set as HTTP-only cookie on `.eatalyft.cm`
- *      so it's shared across all subdomains.
+ * Supports two token types detected by peeking the JWT header algorithm:
  *
- * Edge middleware verifies the JWT on every protected request without needing
- * the Admin SDK.
+ *   ES256 → Supabase access token  (e.g. from supabase.auth.signInWithPassword)
+ *           Verified via supabase.auth.getUser(), profile loaded from `profiles` table.
  *
- * Security:
- *   - Verifies ID token freshness (`checkRevoked: true`).
- *   - Refuses tokens older than 5 minutes (defense-in-depth against stolen tokens).
- *   - Refuses if Firebase email is unverified for password-provider users.
+ *   RS256 → Firebase ID token (e.g. from user.getIdToken())
+ *           Verified via Firebase Admin SDK verifyIdToken().
+ *           Role loaded from Firestore `users` collection (legacy) or Supabase `profiles`.
+ *
+ * In both cases a single HS256 session JWT is minted and stored as an HTTP-only
+ * cookie shared across all *.eatalyft.cm subdomains.
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
@@ -27,24 +24,30 @@ import {
   buildCookieAttributes,
   isSessionConfigured,
 } from '@/lib/session-jwt';
+import { getRoleByKey } from '@/config/roles';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Maximum age (seconds) of a Firebase ID token we'll accept for cookie minting. */
+/** Maximum age (seconds) of a Firebase ID token we'll accept. */
 const MAX_ID_TOKEN_AGE_SECONDS = 5 * 60;
 
-/* ── POST: mint session cookie ───────────────────────────────────────── */
+/* ── Helpers ─────────────────────────────────────────────────────────────── */
 
-import { getRoleByKey } from '@/config/roles';
+/** Decode a JWT header without verifying the signature. */
+function decodeJwtHeader(token: string): Record<string, string> {
+  try {
+    const header = token.split('.')[0];
+    const padded = header + '=='.slice((header.length % 4) || 4);
+    return JSON.parse(Buffer.from(padded, 'base64url').toString('utf8'));
+  } catch {
+    return {};
+  }
+}
+
+/* ── POST: mint session cookie ───────────────────────────────────────────── */
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  if (!isAdminConfigured()) {
-    return NextResponse.json(
-      { error: 'server_misconfigured', detail: 'FIREBASE_SERVICE_ACCOUNT_KEY missing' },
-      { status: 503 }
-    );
-  }
   if (!isSessionConfigured()) {
     return NextResponse.json(
       { error: 'server_misconfigured', detail: 'SESSION_JWT_SECRET missing or too short (need 32+ chars)' },
@@ -67,83 +70,148 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'missing_id_token' }, { status: 400 });
   }
 
-  const adminAuth = getAdminAuth();
-  if (!adminAuth) {
-    return NextResponse.json(
-      { error: 'server_misconfigured', detail: 'Firebase Admin Auth not initialized' },
-      { status: 503 }
-    );
+  const header = decodeJwtHeader(idToken);
+  const alg = header.alg ?? '';
+
+  let uid = '';
+  let email: string | null = null;
+  let role = '';
+  let mustChangePassword = false;
+
+  /* ── Branch A: Supabase token (ES256) ──────────────────────────────────── */
+  if (alg === 'ES256' || alg === 'HS256') {
+    const { getSupabaseAdmin } = await import('@/lib/supabase-server');
+    const sbAdmin = getSupabaseAdmin();
+
+    if (!sbAdmin) {
+      return NextResponse.json(
+        { error: 'server_misconfigured', detail: 'Supabase is not configured' },
+        { status: 503 }
+      );
+    }
+
+    const { data: userData, error: userErr } = await sbAdmin.auth.getUser(idToken);
+    if (userErr || !userData?.user) {
+      return NextResponse.json(
+        { error: 'invalid_id_token', detail: userErr?.message ?? 'Supabase token verification failed' },
+        { status: 401 }
+      );
+    }
+
+    uid   = userData.user.id;
+    email = userData.user.email ?? null;
+
+    // Load role + mustChangePassword from Supabase profiles table
+    const { data: profile } = await sbAdmin
+      .from('profiles')
+      .select('role, must_change_password')
+      .eq('id', uid)
+      .single();
+
+    if (profile) {
+      role               = (profile.role as string) || 'user';
+      mustChangePassword = Boolean(profile.must_change_password);
+    } else {
+      role = 'user';
+    }
   }
 
-  let decoded;
-  try {
-    decoded = await adminAuth.verifyIdToken(idToken, true);
-  } catch (e) {
+  /* ── Branch B: Firebase ID token (RS256) ───────────────────────────────── */
+  else if (alg === 'RS256') {
+    if (!isAdminConfigured()) {
+      return NextResponse.json(
+        { error: 'server_misconfigured', detail: 'FIREBASE_SERVICE_ACCOUNT_KEY missing' },
+        { status: 503 }
+      );
+    }
+
+    const adminAuth = getAdminAuth();
+    if (!adminAuth) {
+      return NextResponse.json(
+        { error: 'server_misconfigured', detail: 'Firebase Admin Auth not initialized' },
+        { status: 503 }
+      );
+    }
+
+    let decoded: Awaited<ReturnType<typeof adminAuth.verifyIdToken>>;
+    try {
+      decoded = await adminAuth.verifyIdToken(idToken, true);
+    } catch (e) {
+      return NextResponse.json(
+        { error: 'invalid_id_token', detail: (e as Error).message },
+        { status: 401 }
+      );
+    }
+
+    // Reject stale ID tokens
+    const issuedAt = (decoded.auth_time ?? 0) as number;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (nowSec - issuedAt > MAX_ID_TOKEN_AGE_SECONDS) {
+      return NextResponse.json({ error: 'id_token_too_old' }, { status: 401 });
+    }
+
+    uid   = decoded.uid;
+    email = decoded.email ?? null;
+    role  = (decoded.role as string) || '';
+
+    try {
+      const adminFirestore = getAdminFirestore();
+      if (adminFirestore) {
+        const snap = await adminFirestore.collection('users').doc(uid).get();
+        if (snap.exists) {
+          const data = snap.data()!;
+          if (!role) role = (data.role as string) || 'user';
+          mustChangePassword = Boolean(data.must_change_password);
+        } else if (!role) {
+          role = 'user';
+        }
+      } else {
+        const { getSupabaseAdmin } = await import('@/lib/supabase-server');
+        const sbAdmin = getSupabaseAdmin();
+        if (sbAdmin) {
+          const { data: profile } = await sbAdmin
+            .from('profiles')
+            .select('role, must_change_password')
+            .eq('id', uid)
+            .single();
+          if (profile) {
+            if (!role) role = profile.role || 'user';
+            mustChangePassword = Boolean(profile.must_change_password);
+          } else if (!role) {
+            role = 'user';
+          }
+        }
+      }
+    } catch {
+      if (!role) role = 'user';
+    }
+  }
+
+  /* ── Unknown algorithm ─────────────────────────────────────────────────── */
+  else {
     return NextResponse.json(
-      { error: 'invalid_id_token', detail: (e as Error).message },
+      { error: 'invalid_id_token', detail: `Unsupported token algorithm: ${alg || '(none)'}` },
       { status: 401 }
     );
   }
 
-  // Reject stale ID tokens
-  const issuedAt = (decoded.auth_time ?? 0) as number;
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (nowSec - issuedAt > MAX_ID_TOKEN_AGE_SECONDS) {
-    return NextResponse.json({ error: 'id_token_too_old' }, { status: 401 });
-  }
-
-  // Resolve role and must_change_password from custom claims or Firestore/Supabase
-  let role: string = (decoded.role as string) || '';
-  let mustChangePassword = false;
-
-  try {
-    const adminFirestore = getAdminFirestore();
-    if (adminFirestore) {
-      const snap = await adminFirestore.collection('users').doc(decoded.uid).get();
-      if (snap.exists) {
-        const data = snap.data()!;
-        if (!role) role = (data.role as string) || 'user';
-        mustChangePassword = Boolean(data.must_change_password);
-      } else if (!role) {
-        role = 'user';
-      }
-    } else {
-      const { getSupabaseAdmin } = await import('@/lib/supabase-server');
-      const sbAdmin = getSupabaseAdmin();
-      if (sbAdmin) {
-        const { data: profile } = await sbAdmin
-          .from('profiles')
-          .select('role, must_change_password')
-          .eq('id', decoded.uid)
-          .single();
-        if (profile) {
-          if (!role) role = profile.role || 'user';
-          mustChangePassword = Boolean(profile.must_change_password);
-        } else if (!role) {
-          role = 'user';
-        }
-      }
-    }
-  } catch {
-    if (!role) role = 'user';
-  }
-
-  // Validate: if an intended role was provided (e.g. from /admin/login), it must match
+  /* ── Role validation ───────────────────────────────────────────────────── */
   if (intendedRole && role !== intendedRole) {
     const userRoleConfig = getRoleByKey(role);
     return NextResponse.json(
-      { 
-        error: 'wrong_portal', 
-        detail: `This account is for ${userRoleConfig?.label || role}s. Please log in at /${role}/login`
+      {
+        error: 'wrong_portal',
+        detail: `This account is for ${userRoleConfig?.label || role}s. Please log in at /${role}/login`,
       },
       { status: 403 }
     );
   }
 
+  /* ── Mint session JWT ──────────────────────────────────────────────────── */
   const jwt = await signSession({
-    uid: decoded.uid,
+    uid,
     role,
-    email: decoded.email ?? null,
+    email,
     rememberMe,
     mustChangePassword,
   });
@@ -151,24 +219,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const cookie = buildCookieAttributes({ rememberMe });
   const roleConfig = getRoleByKey(role);
 
-  // Force password change before accessing any dashboard
   const redirectUrl = mustChangePassword
     ? '/admin/change-password'
     : (roleConfig?.dashboard_path || `/${role}/dashboard`);
 
-  const response = NextResponse.json({ 
-    success: true, 
+  const response = NextResponse.json({
+    success: true,
     redirect: redirectUrl,
-    user: { role, mustChangePassword } 
+    user: { role, mustChangePassword },
   });
-  
+
   response.cookies.set({ ...cookie.options, name: cookie.name, value: jwt });
   return response;
 }
 
-
-
-/* ── DELETE: clear session cookie ────────────────────────────────────── */
+/* ── DELETE: clear session cookie ────────────────────────────────────────── */
 
 export async function DELETE(_request: NextRequest): Promise<NextResponse> {
   const cookie = buildCookieAttributes({ clearing: true });
