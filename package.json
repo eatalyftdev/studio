@@ -17,7 +17,12 @@
     "redis:validate": "node scripts/redis-validate.js",
     "db:migrate": "node scripts/firebase-to-pg-migrator.js",
     "db:migrate:dry": "node scripts/firebase-to-pg-migrator.js --dry-run",
-    "db:init": "psql $DATABASE_URL < scripts/init-db.sql"
+    "db:init": "psql $DATABASE_URL < scripts/init-db.sql",
+    "seed": "npx tsx supabase/seed.ts",
+    "migrate": "npx tsx --tsconfig scripts/tsconfig.json scripts/migrate.ts",
+    "migrate:dry": "npx tsx --tsconfig scripts/tsconfig.json scripts/migrate.ts --dry-run",
+    "migrate:emails": "npx tsx --tsconfig scripts/tsconfig.json scripts/migrate.ts --send-emails",
+    "apply-migration": "npx tsx supabase/apply-migration.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1047.0",

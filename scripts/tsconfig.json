@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "outDir": ".ts-out"
   },
-  "include": ["*.ts"],
+  "include": ["*.ts", "../supabase/*.ts"],
   "exclude": ["node_modules"]
 }

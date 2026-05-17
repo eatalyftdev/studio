@@ -1,22 +1,11 @@
 /**
- * EataLyft — Apply migration 009 directly via Supabase service role.
+ * EataLyft — Apply migration 009 directly via Supabase / pg pool.
  * Use this instead of `npx supabase db push` when the CLI is not linked.
  *
  * Run with:
  *   npx tsx supabase/apply-migration.ts
- *
- * Requires in environment:
- *   NEXT_PUBLIC_SUPABASE_URL
- *   SUPABASE_SERVICE_ROLE_KEY
  */
-
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { autoRefreshToken: false, persistSession: false } }
-);
+import { getSupabaseAdmin } from '../scripts/supabase-client';
 
 const MIGRATION_SQL = `
 ALTER TABLE public.profiles
@@ -35,16 +24,8 @@ async function applyMigration() {
   console.log('  Applying migration 009...');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    console.error('❌  Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
-    process.exit(1);
-  }
-
-  const { error } = await supabaseAdmin.rpc('exec_sql' as any, { sql: MIGRATION_SQL }).catch(() => ({ error: { message: 'rpc_not_available' } }));
-
-  if (error) {
-    // exec_sql RPC not available — fall back to direct REST query via pg
-    console.log('   RPC unavailable — applying via pg pool...');
+  // Try direct pg connection via SUPABASE_DB_URL
+  if (process.env.SUPABASE_DB_URL) {
     try {
       const { Pool } = await import('pg');
       const pool = new Pool({
@@ -54,19 +35,34 @@ async function applyMigration() {
       await pool.query(MIGRATION_SQL);
       await pool.end();
       console.log('✅  Migration applied via direct PostgreSQL connection.');
+      printDone();
+      return;
     } catch (pgErr: any) {
-      console.error('❌  Migration failed:', pgErr.message);
-      console.log('');
-      console.log('  Manual alternative — paste this into your Supabase SQL editor:');
-      console.log('  https://supabase.com/dashboard/project/_/sql');
-      console.log('');
-      console.log(MIGRATION_SQL);
-      process.exit(1);
+      console.warn('   pg fallback failed:', pgErr.message);
     }
-  } else {
-    console.log('✅  Migration applied via RPC.');
   }
 
+  // Fallback: print SQL for manual paste
+  console.log('');
+  console.log('  SUPABASE_DB_URL not set — paste this into your Supabase SQL editor:');
+  console.log('  https://supabase.com/dashboard/project/_/sql');
+  console.log('');
+  console.log(MIGRATION_SQL);
+
+  // Still try via Supabase client as last resort
+  try {
+    const sb = getSupabaseAdmin();
+    const { error } = await (sb as any).rpc('exec_sql', { sql: MIGRATION_SQL });
+    if (!error) {
+      console.log('✅  Migration applied via RPC.');
+      printDone();
+    }
+  } catch {
+    // silent — user must apply manually
+  }
+}
+
+function printDone() {
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log('  Done! Now run: npx tsx supabase/seed.ts');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
