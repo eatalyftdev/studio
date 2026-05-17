@@ -343,7 +343,7 @@ async function phase5(uidMap: UidMap) {
   for (const { id: fbUid, data } of wallets) {
     const pgId = resolveUid(uidMap, fbUid);
     if (!pgId || DRY_RUN) continue;
-    await getSupabase().from("wallets").update({ balance: safeNum(data.balance) ?? 0, points: safeNum(data.points) ?? 0 }).eq("user_id", pgId).catch(() => {});
+    await getSupabase().from("wallets").update({ balance: safeNum(data.balance) ?? 0, points: safeNum(data.points) ?? 0 }).eq("user_id", pgId);
   }
   log(`  ✓ wallet balances synced: ${wallets.length}`);
 

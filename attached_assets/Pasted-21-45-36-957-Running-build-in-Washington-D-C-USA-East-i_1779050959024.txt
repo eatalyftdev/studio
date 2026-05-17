@@ -1,0 +1,39 @@
+21:45:36.957 Running build in Washington, D.C., USA (East) – iad1
+21:45:36.957 Build machine configuration: 2 cores, 8 GB
+21:45:37.079 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: 2ee5455)
+21:45:39.112 Warning: Failed to fetch one or more git submodules
+21:45:39.113 Cloning completed: 2.033s
+21:45:39.633 Restored build cache from previous deployment (FQX8yxoGUgWDyfzp956j3ceh93L2)
+21:45:39.888 Running "vercel build"
+21:45:39.915 Vercel CLI 53.3.2
+21:45:40.233 Installing dependencies...
+21:45:42.105 
+21:45:42.106 added 16 packages in 2s
+21:45:42.106 
+21:45:42.107 135 packages are looking for funding
+21:45:42.107   run `npm fund` for details
+21:45:42.136 Detected Next.js version: 15.5.18
+21:45:42.143 Running "npm run build"
+21:45:42.302 
+21:45:42.303 > nextn@0.1.0 build
+21:45:42.303 > NODE_ENV=production next build
+21:45:42.303 
+21:45:43.135    ▲ Next.js 15.5.18
+21:45:43.136 
+21:45:43.323    Creating an optimized production build ...
+21:46:56.686  ✓ Compiled successfully in 69s
+21:46:56.689    Linting and checking validity of types ...
+21:47:43.597 Failed to compile.
+21:47:43.597 
+21:47:43.597 ./scripts/migrate.ts:346:144
+21:47:43.598 Type error: Property 'catch' does not exist on type 'PostgrestFilterBuilder<any, any, any, null, "wallets", unknown, "PATCH">'. Did you mean 'match'?
+21:47:43.598 
+21:47:43.598   344 |     const pgId = resolveUid(uidMap, fbUid);
+21:47:43.598   345 |     if (!pgId || DRY_RUN) continue;
+21:47:43.598 > 346 |     await getSupabase().from("wallets").update({ balance: safeNum(data.balance) ?? 0, points: safeNum(data.points) ?? 0 }).eq("user_id", pgId).catch(() => {});
+21:47:43.598       |                                                                                                                                                ^
+21:47:43.598   347 |   }
+21:47:43.599   348 |   log(`  ✓ wallet balances synced: ${wallets.length}`);
+21:47:43.599   349 |
+21:47:43.713 Next.js build worker exited with code: 1 and signal: null
+21:47:43.748 Error: Command "npm run build" exited with 1
