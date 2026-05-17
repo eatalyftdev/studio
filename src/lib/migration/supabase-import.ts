@@ -562,7 +562,7 @@ export async function importSingleFirebaseAuthUser(opts: {
 
   if (dryRun) return { supabaseUid: '__dry__' + payload.uid.slice(0, 8) };
 
-  if (!pool) throw new Error('PostgreSQL pool is not configured (SUPABASE_DB_URL).');
+  if (!pool) throw new Error('PostgreSQL pool is not configured (DATABASE_URL).');
 
   let finalUid: string | null = await lookupAuthUidByFirebaseOrEmail(pool, payload.uid, payload.email).catch(
     () => null

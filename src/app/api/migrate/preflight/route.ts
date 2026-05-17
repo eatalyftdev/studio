@@ -29,7 +29,7 @@ function missingEnvVars(): string[] {
   const m: string[] = [];
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) m.push('NEXT_PUBLIC_SUPABASE_URL');
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) m.push('SUPABASE_SERVICE_ROLE_KEY');
-  if (!process.env.SUPABASE_DB_URL?.trim()) m.push('SUPABASE_DB_URL');
+  if (!process.env.DATABASE_URL?.trim() && !process.env.SUPABASE_DB_URL?.trim()) m.push('DATABASE_URL');
   if (!isAdminConfigured()) m.push('Firebase Admin credential env incomplete');
   return m;
 }
@@ -121,7 +121,7 @@ export async function GET(request: NextRequest) {
   let tablesDetail = '';
   const pool = getDbPool();
   if (!pool) {
-    tablesDetail = 'PostgreSQL SUPABASE_DB_URL missing';
+    tablesDetail = 'PostgreSQL DATABASE_URL missing';
   } else {
     try {
       const r = await pool.query<{ tbl: number }>(

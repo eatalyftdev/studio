@@ -1,7 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
-  allowedDevOrigins: ['*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev', '*.spock.replit.dev', '*.janeway.replit.dev', '*.picard.replit.dev', '*.repl.co', '*.replit.app'],
+  allowedDevOrigins: [
+    '*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev',
+    '*.spock.replit.dev', '*.janeway.replit.dev', '*.picard.replit.dev',
+    '*.worf.replit.dev', '*.data.replit.dev',
+    '*.repl.co', '*.replit.app',
+  ],
   serverExternalPackages: [
     'genkit',
     '@genkit-ai/core',
