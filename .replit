@@ -6,7 +6,7 @@ integrations = ["javascript_database:1.0.0"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["firebase-tools"]
+packages = ["firebase-tools", "supabase-cli"]
 
 [workflows]
 runButton = "Project"
@@ -74,7 +74,7 @@ WS_INTERNAL_URL = "http://localhost:3001"
 NEXT_PUBLIC_RIDE_API = "https://rides-production.up.railway.app"
 NEXT_PUBLIC_FOOD_API = "https://eatalyft-food-service-production.up.railway.app"
 NEXT_PUBLIC_PARCEL_API = "https://parcel-service-production-af09.up.railway.app"
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = "studio-5970129460-290fb.appspot.com"
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = "studio-5970129460-290fb.firebasestorage.app"
 WEBSOCKET_URL = "http://localhost:3001"
 AWS_REGION = "us-east-1"
 REDIS_KEY_PREFIX = "eatalyft:dev:"
@@ -123,6 +123,7 @@ FB_CLIENT_EMAIL = "firebase-adminsdk-fbsvc@studio-5970129460-290fb.iam.gservicea
 SUPABASE_SERVICE_ROLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13cnFwYXJpYWxpcWRmZ3hpYXZlIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3ODg4MDc5MywiZXhwIjoyMDk0NDU2NzkzfQ.SZx3U-EEFzC5nVJYgsLBm99xGO094WDgU_lqD2VzRL4"
 SUPABASE_DB_URL = "postgresql://postgres.mwrqparialiqdfgxiave:Rosetta.28203$$@aws-1-eu-west-2.pooler.supabase.com:6543/postgres"
 NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13cnFwYXJpYWxpcWRmZ3hpYXZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4ODA3OTMsImV4cCI6MjA5NDQ1Njc5M30.lSXWzS0Huwsluinn8MYqGeAqdEKMgtjdGjZJ9y9xU3M"
+SUPABASE_ACCESS_TOKEN = "sbp_fc827c28ebcb08739f5e05ec51b18c84ee25a75f"
 
 [[ports]]
 localPort = 3001
