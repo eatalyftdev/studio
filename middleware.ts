@@ -1,17 +1,5 @@
+import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-
-/**
- * EataLyft — Supabase Auth Middleware
- *
- * Reads the Supabase session JWT from the auth cookie (no network call),
- * decodes the payload to get user role, and enforces routing:
- *
- *   1. Static / API assets → pass through
- *   2. Public auth pages   → allow unauthenticated; redirect authenticated → dashboard
- *   3. Protected pages     → require session; enforce role-path matching
- *   4. must_change_password → force /admin/change-password
- *   5. Wrong-role access   → redirect to own dashboard
- */
 
 // ── Role → dashboard ─────────────────────────────────────────
 const ROLE_DASHBOARD: Record<string, string> = {
@@ -67,134 +55,159 @@ const ALWAYS_PUBLIC_PREFIXES = [
 
 // Always-public exact/prefix routes (marketing pages)
 const ALWAYS_PUBLIC_ROUTES = ['/','/about','/contact','/faq','/blog',
-  '/food','/bus','/hotel','/rides','/parcels','/terms','/privacy','/cookie'];
+  '/food','/bus','/rides','/parcels','/terms','/privacy','/cookie'];
 
-/** Decode a Supabase JWT payload (base64 only — no crypto, edge-safe). */
-function decodeJwt(token: string): Record<string, unknown> | null {
-  try {
-    const [, b64] = token.split('.');
-    const padded  = b64.replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(padded));
-  } catch { return null; }
+/** Copy cookies from one response onto another (used when redirecting). */
+function copyCookies(from: NextResponse, to: NextResponse): void {
+  from.cookies.getAll().forEach(({ name, value }) => {
+    to.cookies.set(name, value);
+  });
 }
 
-/** Extract session info from Supabase cookies (single + chunked). */
-function getSession(req: NextRequest) {
-  const ref     = (process.env.NEXT_PUBLIC_SUPABASE_URL || '')
-    .match(/https:\/\/([^.]+)\./)?.[1] ?? '';
-  const baseKey = `sb-${ref}-auth-token`;
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
 
-  let raw = req.cookies.get(baseKey)?.value ?? '';
-  if (!raw) {
-    const chunks: string[] = [];
-    for (let i = 0; i < 10; i++) {
-      const c = req.cookies.get(`${baseKey}.${i}`)?.value;
-      if (!c) break;
-      chunks.push(c);
-    }
-    raw = chunks.join('');
+  // 1. Always-public prefixes — skip auth entirely
+  if (ALWAYS_PUBLIC_PREFIXES.some(p => pathname.startsWith(p))) {
+    return NextResponse.next();
   }
-  if (!raw) return null;
 
-  try {
-    const parsed = JSON.parse(raw) as { access_token?: string };
-    if (!parsed.access_token) return null;
-    const p = decodeJwt(parsed.access_token);
-    if (!p) return null;
-    if (p.exp && Date.now() / 1000 > (p.exp as number)) return null;
-
-    const meta = (p.user_metadata ?? {}) as Record<string, unknown>;
-    return {
-      userId:            p.sub as string,
-      role:              (meta.role as string) ?? 'customer',
-      mustChangePw:      !!(meta.must_change_password),
-      status:            (meta.status as string) ?? undefined,
-    };
-  } catch { return null; }
-}
-
-export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-
-  // 1. Always-public prefixes
-  if (ALWAYS_PUBLIC_PREFIXES.some(p => pathname.startsWith(p))) return NextResponse.next();
-
-  // 2. Marketing pages
+  // 2. Marketing pages — skip auth entirely
   if (ALWAYS_PUBLIC_ROUTES.some(r => pathname === r || pathname.startsWith(r + '/'))) {
     return NextResponse.next();
   }
 
-  // Subdomain → apex redirect
-  const host       = req.headers.get('host') || '';
+  // 3. Subdomain → apex redirect (production only)
+  const host       = request.headers.get('host') || '';
   const apexDomain = process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm';
   if (!host.startsWith('www.') && host !== apexDomain && host.endsWith(`.${apexDomain}`)) {
     const sub = host.split('.')[0];
-    if (sub) return NextResponse.redirect(
-      new URL(`https://${apexDomain}/${sub}${pathname}`, req.url), 301
-    );
+    if (sub) {
+      return NextResponse.redirect(
+        new URL(`https://${apexDomain}/${sub}${pathname}`, request.url), 301
+      );
+    }
   }
 
-  const session = getSession(req);
+  // ── Build the SSR Supabase client that refreshes the session cookie ──────────
+  // IMPORTANT: supabaseResponse must be returned for pass-throughs so the
+  // refreshed session cookie is written back to the browser.
+  let supabaseResponse = NextResponse.next({ request });
 
-  // 3. Public auth pages — allow unauthenticated; redirect authenticated to dashboard
-  if (PUBLIC_AUTH.has(pathname)) {
-    if (session) {
-      const dest = ROLE_DASHBOARD[session.role] ?? '/user/dashboard';
-      return NextResponse.redirect(new URL(dest, req.url));
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          // Write to request first so downstream handlers see the new token
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          // Rebuild supabaseResponse so it carries the refreshed cookies
+          supabaseResponse = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, options)
+          );
+        },
+      },
     }
-    return NextResponse.next();
+  );
+
+  // IMPORTANT: Do NOT insert any logic between createServerClient and getUser().
+  // Any early return before getUser() breaks token refresh.
+  const { data: { user } } = await supabase.auth.getUser();
+
+  // Fetch authoritative profile row (role + status) when user exists.
+  // We query profiles rather than reading JWT user_metadata so that
+  // admin-assigned role changes and suspension take effect immediately.
+  let profile: { role: string; status: string; must_change_password: boolean } | null = null;
+  if (user) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('role, status, must_change_password')
+      .eq('id', user.id)
+      .single();
+    profile = data ?? null;
+  }
+
+  const role         = profile?.role ?? null;
+  const status       = profile?.status ?? null;
+  const mustChangePw = profile?.must_change_password ?? false;
+
+  // Helper: redirect while preserving the refreshed session cookies
+  function redirect(url: string, statusCode = 302): NextResponse {
+    const res = NextResponse.redirect(new URL(url, request.url), statusCode);
+    copyCookies(supabaseResponse, res);
+    return res;
   }
 
   // 4. /auth/pending is always passable
-  if (pathname === '/auth/pending') return NextResponse.next();
+  if (pathname === '/auth/pending') return supabaseResponse;
 
-  // 5. /admin/change-password — requires session
+  // 5. Public auth pages — allow unauthenticated; redirect authenticated → their dashboard
+  if (PUBLIC_AUTH.has(pathname)) {
+    if (user && role) {
+      return redirect(ROLE_DASHBOARD[role] ?? '/user/dashboard');
+    }
+    return supabaseResponse;
+  }
+
+  // 6. /admin/change-password — requires session
   if (pathname === '/admin/change-password') {
-    if (!session) return NextResponse.redirect(new URL('/admin/login', req.url));
-    return NextResponse.next();
+    if (!user) return redirect('/admin/login');
+    return supabaseResponse;
   }
 
-  // 6. /dashboard bare → role dashboard
+  // 7. /dashboard bare → role dashboard
   if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
-    const dest = session ? ROLE_DASHBOARD[session.role] ?? '/user/dashboard' : '/user/login';
-    return NextResponse.redirect(new URL(dest, req.url));
+    if (!user || !role) return redirect('/user/login');
+    return redirect(ROLE_DASHBOARD[role] ?? '/user/dashboard');
   }
 
-  // 7. Protected prefix matching
+  // 8. Protected prefix matching
   const match = PROTECTED.find(({ prefix }) => pathname.startsWith(prefix));
   if (match) {
-    // Skip login/register within any prefix
+    // Login / register sub-paths within a prefix are always public
     const sub = pathname.slice(match.prefix.length);
-    if (sub === '/login' || sub === '/register' || sub === '') return NextResponse.next();
+    if (sub === '/login' || sub === '/register' || sub === '') return supabaseResponse;
 
-    if (!session) {
-      const loginUrl = new URL(`${match.prefix}/login`, req.url);
+    // No session → send to the portal's login page
+    if (!user || !role) {
+      const loginUrl = new URL(`${match.prefix}/login`, request.url);
       loginUrl.searchParams.set('next', pathname);
-      return NextResponse.redirect(loginUrl);
+      const res = NextResponse.redirect(loginUrl);
+      copyCookies(supabaseResponse, res);
+      return res;
     }
 
-    if (session.mustChangePw) {
-      return NextResponse.redirect(new URL('/admin/change-password', req.url));
-    }
+    // must_change_password gate
+    if (mustChangePw) return redirect('/admin/change-password');
 
-    if (session.status === 'suspended') {
-      const res = NextResponse.redirect(new URL('/auth/login?error=suspended', req.url));
+    // Suspended account gate
+    if (status === 'suspended') {
+      const res = redirect('/auth/login?error=suspended');
+      // Clear the session cookie so the user is fully signed out
       const ref = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').match(/https:\/\/([^.]+)\./)?.[1] ?? '';
       res.cookies.delete(`sb-${ref}-auth-token`);
       return res;
     }
 
-    if (session.status === 'pending' && !['admin','superadmin'].includes(session.role)) {
-      return NextResponse.redirect(new URL('/auth/pending', req.url));
+    // Pending approval gate (non-admin roles)
+    if (status === 'pending' && !['admin','superadmin'].includes(role)) {
+      return redirect('/auth/pending');
     }
 
-    if (!match.roles.includes(session.role)) {
-      const dest = ROLE_DASHBOARD[session.role] ?? '/user/dashboard';
-      return NextResponse.redirect(new URL(dest, req.url));
+    // Wrong-role access → redirect to own dashboard
+    if (!match.roles.includes(role)) {
+      return redirect(ROLE_DASHBOARD[role] ?? '/user/dashboard');
     }
   }
 
-  return NextResponse.next();
+  // IMPORTANT: always return supabaseResponse for pass-throughs — it carries
+  // the refreshed session cookie that keeps the user logged in.
+  return supabaseResponse;
 }
 
 export const config = {

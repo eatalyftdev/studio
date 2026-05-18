@@ -1,25 +1,11 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL  || '';
 const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
-let _client: SupabaseClient | null = null;
-
-function getClient(): SupabaseClient | null {
-  if (!supabaseUrl || !supabaseAnon) return null;
-  if (_client) return _client;
-  _client = createClient(supabaseUrl, supabaseAnon, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-      storageKey: 'eal-auth',
-    },
-    realtime: {
-      params: { eventsPerSecond: 10 },
-    },
-  });
-  return _client;
+export function createClient(): SupabaseClient {
+  return createBrowserClient(supabaseUrl, supabaseAnon);
 }
 
 const noopSubscription = { unsubscribe: () => {} };
@@ -34,11 +20,6 @@ const stubAuth = {
   signOut: () => Promise.resolve({ error: null }),
   resetPasswordForEmail: () => Promise.resolve({ data: {}, error: null }),
   updateUser: () => Promise.resolve({ data: { user: null }, error: { message: 'Supabase not configured' } }),
-  admin: {
-    createUser: () => Promise.resolve({ data: { user: null }, error: { message: 'Supabase not configured' } }),
-    deleteUser: () => Promise.resolve({ error: null }),
-    generateLink: () => Promise.resolve({ data: null, error: null }),
-  },
 };
 
 const stubFrom = () => ({
@@ -60,8 +41,7 @@ const stubChannel = () => ({
 
 export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
   get(_target, prop: string) {
-    const client = getClient();
-    if (!client) {
+    if (!supabaseUrl || !supabaseAnon) {
       if (prop === 'auth') return stubAuth;
       if (prop === 'from') return stubFrom;
       if (prop === 'channel') return stubChannel;
@@ -69,6 +49,7 @@ export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
       if (prop === 'rpc') return () => Promise.resolve({ data: null, error: null });
       return () => {};
     }
+    const client = createClient();
     const val = (client as any)[prop];
     return typeof val === 'function' ? val.bind(client) : val;
   },

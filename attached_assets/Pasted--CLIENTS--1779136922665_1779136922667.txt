@@ -1,0 +1,643 @@
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CLIENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Fix the "Auth Session Missing" error in our Next.js 15 + Supabase project. The session is lost after login because the Supabase clients are not set up correctly for SSR. Apply every fix below exactly as written.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — INSTALL THE CORRECT PACKAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+npm install @supabase/ssr @supabase/supabase-js
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — BROWSER CLIENT (for Client Components)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: lib/supabase/client.ts
+─────────────────────────────
+import { createBrowserClient } from '@supabase/ssr'
+
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+}
+
+RULE: Use this ONLY in files with 'use client' at the top.
+Import as: import { createClient } from '@/lib/supabase/client'
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — SERVER CLIENT (for Server Components, API Routes, Actions)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: lib/supabase/server.ts
+─────────────────────────────
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+
+export async function createClient() {
+  const cookieStore = await cookies()
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll()
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            )
+          } catch {
+            // setAll called from Server Component — middleware handles refresh
+          }
+        },
+      },
+    }
+  )
+}
+
+RULE: Use this in Server Components, Route Handlers, Server Actions.
+Import as: import { createClient } from '@/lib/supabase/server'
+NEVER import this in a Client Component.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 4 — ADMIN CLIENT (server-only, service role)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: lib/supabase/admin.ts
+────────────────────────────
+import { createClient } from '@supabase/supabase-js'
+
+export const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  }
+)
+
+RULE: Only used in Edge Functions and server-only API routes.
+NEVER expose SUPABASE_SERVICE_ROLE_KEY to the browser.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 5 — SCAN AND FIX ALL WRONG CLIENT USAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Run this scan:
+  grep -r "createClient\|@supabase/supabase-js" --include="*.ts" --include="*.tsx" -l
+
+For every file found:
+  - If it has 'use client' → must use lib/supabase/client.ts (createBrowserClient)
+  - If it is a Server Component, layout, page, or API route → use lib/supabase/server.ts
+  - If it is a script or Edge Function → use lib/supabase/admin.ts
+
+Common wrong pattern to fix everywhere:
+  BEFORE:
+    import { createClient } from '@supabase/supabase-js'
+    const supabase = createClient(url, key)
+
+  AFTER (client component):
+    import { createClient } from '@/lib/supabase/client'
+    const supabase = createClient()
+
+  AFTER (server component / route handler):
+    import { createClient } from '@/lib/supabase/server'
+    const supabase = await createClient()
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES — STEP 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ lib/supabase/client.ts  (createBrowserClient)
+✔ lib/supabase/server.ts  (createServerClient + cookie store)
+✔ lib/supabase/admin.ts   (service role, no session)
+✔ All wrong client imports fixed across the codebase
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+MIDDLEWARE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 6 — MIDDLEWARE (most critical fix)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The middleware MUST refresh the session on every request and sync
+the session cookie between the request and response. Without this,
+the session expires or is never written, causing "auth session missing".
+
+FILE: middleware.ts  (project ROOT — not inside app/ or src/)
+──────────────────────────────────────────────────────────────
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from 'next/server'
+
+export async function middleware(request: NextRequest) {
+  let supabaseResponse = NextResponse.next({
+    request,
+  })
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll()
+        },
+        setAll(cookiesToSet) {
+          // Write cookies to both request and response
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          )
+          supabaseResponse = NextResponse.next({ request })
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, options)
+          )
+        },
+      },
+    }
+  )
+
+  // IMPORTANT: Do NOT write any logic between createServerClient and
+  // getUser(). Any early return before getUser() breaks session refresh.
+  const { data: { user } } = await supabase.auth.getUser()
+
+  // Fetch profile for role + status checks (only if user exists)
+  let profile: { role: string; status: string; must_change_password: boolean } | null = null
+  if (user) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('role, status, must_change_password')
+      .eq('id', user.id)
+      .single()
+    profile = data
+  }
+
+  const { pathname } = request.nextUrl
+
+  const PROTECTED = ['/dashboard', '/admin', '/profile', '/wallet', '/settings']
+  const AUTH_PATHS = ['/auth/login', '/auth/register']
+
+  const isProtected = PROTECTED.some(p => pathname.startsWith(p))
+  const isAuthPath  = AUTH_PATHS.some(p => pathname.startsWith(p))
+
+  // 1. No session → redirect to login
+  if (!user && isProtected) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/auth/login'
+    url.searchParams.set('next', pathname)
+    return NextResponse.redirect(url)
+  }
+
+  // 2. Has session + on auth page → redirect to dashboard
+  if (user && profile && isAuthPath) {
+    const url = request.nextUrl.clone()
+    url.pathname = getRolePath(profile.role)
+    return NextResponse.redirect(url)
+  }
+
+  // 3. Must change password gate
+  if (user && profile?.must_change_password && pathname !== '/admin/change-password') {
+    const url = request.nextUrl.clone()
+    url.pathname = '/admin/change-password'
+    return NextResponse.redirect(url)
+  }
+
+  // 4. Pending approval gate
+  if (user && profile?.status === 'pending' &&
+      !pathname.startsWith('/auth/pending') &&
+      !pathname.startsWith('/auth/logout')) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/auth/pending'
+    return NextResponse.redirect(url)
+  }
+
+  // 5. Suspended account gate
+  if (user && profile?.status === 'suspended') {
+    await supabase.auth.signOut()
+    const url = request.nextUrl.clone()
+    url.pathname = '/auth/login'
+    url.searchParams.set('error', 'suspended')
+    return NextResponse.redirect(url)
+  }
+
+  // 6. Role path enforcement
+  if (user && profile && isProtected) {
+    const allowedPrefix = getRolePath(profile.role)
+    if (
+      pathname.startsWith('/dashboard') &&
+      !pathname.startsWith(allowedPrefix) &&
+      !['admin','superadmin'].includes(profile.role)
+    ) {
+      const url = request.nextUrl.clone()
+      url.pathname = allowedPrefix
+      return NextResponse.redirect(url)
+    }
+    if (pathname.startsWith('/admin') && !['admin','superadmin'].includes(profile.role)) {
+      const url = request.nextUrl.clone()
+      url.pathname = allowedPrefix
+      return NextResponse.redirect(url)
+    }
+  }
+
+  // IMPORTANT: always return supabaseResponse — it carries the refreshed session cookie
+  return supabaseResponse
+}
+
+function getRolePath(role: string): string {
+  const map: Record = {
+    superadmin:   '/admin',
+    admin:        '/admin',
+    accountant:   '/dashboard/accountant',
+    dispatch:     '/dashboard/dispatch',
+    driver:       '/dashboard/driver',
+    agent:        '/dashboard/agent',
+    agency_owner: '/dashboard/agency',
+    sub_agent:    '/dashboard/sub-agent',
+    handyman:     '/dashboard/handyman',
+    nanny:        '/dashboard/nanny',
+    maid:         '/dashboard/maid',
+    hotel:        '/dashboard/hotel',
+    influencer:   '/dashboard/creator',
+    creator:      '/dashboard/creator',
+    customer:     '/dashboard/customer',
+  }
+  return map[role] ?? '/dashboard/customer'
+}
+
+export const config = {
+  matcher: [
+    /*
+     * Match all paths EXCEPT:
+     * - _next/static (static files)
+     * - _next/image  (image optimization)
+     * - favicon.ico
+     * - Public assets (.png, .jpg, .svg, .ico)
+     */
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+  ],
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CRITICAL RULES FOR MIDDLEWARE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ middleware.ts MUST be at the project root (same level as package.json)
+✔ NEVER use createClient from lib/supabase/server.ts in middleware
+   — middleware must create its own Supabase client with request+response cookies
+✔ ALWAYS call supabase.auth.getUser() — never getSession() in middleware
+   (getSession() reads from cookie without server-side validation; getUser() hits the server)
+✔ ALWAYS return supabaseResponse, never NextResponse.next() directly
+   — returning a new response discards the refreshed session cookie
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CALLBACK & LOGIN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 7 — AUTH CALLBACK ROUTE (required for email verify + password reset)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: app/auth/callback/route.ts
+──────────────────────────────────
+import { createClient } from '@/lib/supabase/server'
+import { NextResponse } from 'next/server'
+
+export async function GET(request: Request) {
+  const { searchParams, origin } = new URL(request.url)
+  const code = searchParams.get('code')
+  const next = searchParams.get('next') ?? '/'
+
+  if (code) {
+    const supabase = await createClient()
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+
+    if (!error) {
+      // Fetch profile to determine where to send the user
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role, status, must_change_password')
+          .eq('id', user.id)
+          .single()
+
+        if (profile?.must_change_password) {
+          return NextResponse.redirect(`${origin}/admin/change-password`)
+        }
+        if (profile?.status === 'pending') {
+          return NextResponse.redirect(`${origin}/auth/pending`)
+        }
+
+        const roleMap: Record = {
+          superadmin: '/admin', admin: '/admin',
+          driver: '/dashboard/driver', agent: '/dashboard/agent',
+          handyman: '/dashboard/handyman', nanny: '/dashboard/nanny',
+          maid: '/dashboard/maid', hotel: '/dashboard/hotel',
+          agency_owner: '/dashboard/agency', sub_agent: '/dashboard/sub-agent',
+          accountant: '/dashboard/accountant', dispatch: '/dashboard/dispatch',
+          influencer: '/dashboard/creator', creator: '/dashboard/creator',
+          customer: '/dashboard/customer',
+        }
+        const dest = roleMap[profile?.role ?? 'customer'] ?? '/dashboard/customer'
+        return NextResponse.redirect(`${origin}${dest}`)
+      }
+    }
+  }
+
+  // Fallback — something went wrong
+  return NextResponse.redirect(`${origin}/auth/login?error=auth_callback_failed`)
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 8 — LOGIN PAGE (client component)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: app/auth/login/page.tsx
+──────────────────────────────
+'use client'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
+
+export default function LoginPage() {
+  const router = useRouter()
+  const supabase = createClient()
+  const [email, setEmail]     = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError]     = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault()
+    setLoading(true)
+    setError('')
+
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+
+    if (signInError) {
+      setError(signInError.message)
+      setLoading(false)
+      return
+    }
+
+    // Fetch profile for routing
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role, status, must_change_password')
+      .eq('id', data.user.id)
+      .single()
+
+    if (!profile) {
+      setError('Account profile not found. Contact support.')
+      setLoading(false)
+      return
+    }
+
+    if (profile.status === 'suspended') {
+      await supabase.auth.signOut()
+      setError('This account has been suspended. Contact support.')
+      setLoading(false)
+      return
+    }
+
+    if (profile.must_change_password) {
+      router.push('/admin/change-password')
+      return
+    }
+
+    if (profile.status === 'pending') {
+      router.push('/auth/pending')
+      return
+    }
+
+    const roleMap: Record = {
+      superadmin: '/admin', admin: '/admin',
+      driver: '/dashboard/driver', agent: '/dashboard/agent',
+      handyman: '/dashboard/handyman', nanny: '/dashboard/nanny',
+      maid: '/dashboard/maid', hotel: '/dashboard/hotel',
+      agency_owner: '/dashboard/agency', sub_agent: '/dashboard/sub-agent',
+      accountant: '/dashboard/accountant', dispatch: '/dashboard/dispatch',
+      influencer: '/dashboard/creator', creator: '/dashboard/creator',
+      customer: '/dashboard/customer',
+    }
+
+    // Use router.refresh() first to sync server session, then navigate
+    router.refresh()
+    router.push(roleMap[profile.role] ?? '/dashboard/customer')
+  }
+
+  return (
+    
+       setEmail(e.target.value)}
+        placeholder="Email" required />
+       setPassword(e.target.value)}
+        placeholder="Password" required />
+      {error && {error}}
+      
+        {loading ? 'Signing in...' : 'Sign In'}
+      
+    
+  )
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 9 — AUTH CONTEXT (client-side session listener)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: context/AuthContext.tsx
+──────────────────────────────
+'use client'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import type { User } from '@supabase/supabase-js'
+
+type Profile = {
+  id: string; role: string; status: string
+  display_name: string | null; photo_url: string | null
+  must_change_password: boolean
+}
+
+type AuthContextType = {
+  user: User | null
+  profile: Profile | null
+  loading: boolean
+  signOut: () => Promise
+}
+
+const AuthContext = createContext({
+  user: null, profile: null, loading: true,
+  signOut: async () => {},
+})
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const supabase = createClient()
+  const [user, setUser]       = useState(null)
+  const [profile, setProfile] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  async function fetchProfile(userId: string) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, role, status, display_name, photo_url, must_change_password')
+      .eq('id', userId)
+      .single()
+    setProfile(data)
+  }
+
+  useEffect(() => {
+    // Get initial session
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      setUser(user)
+      if (user) fetchProfile(user.id)
+      setLoading(false)
+    })
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        setUser(session?.user ?? null)
+        if (session?.user) {
+          await fetchProfile(session.user.id)
+        } else {
+          setProfile(null)
+        }
+        setLoading(false)
+      }
+    )
+
+    return () => subscription.unsubscribe()
+  }, [])
+
+  async function signOut() {
+    await supabase.auth.signOut()
+    setUser(null)
+    setProfile(null)
+  }
+
+  return (
+    
+      {children}
+    
+  )
+}
+
+export const useAuth = () => useContext(AuthContext)
+
+Add AuthProvider to app/layout.tsx:
+  import { AuthProvider } from '@/context/AuthContext'
+  export default function RootLayout({ children }) {
+    return (
+      
+        {children}
+      
+    )
+  }
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 10 — SIGN OUT ROUTE (server action)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: app/auth/signout/route.ts
+────────────────────────────────
+import { createClient } from '@/lib/supabase/server'
+import { NextResponse } from 'next/server'
+
+export async function POST(request: Request) {
+  const supabase = await createClient()
+  await supabase.auth.signOut()
+  return NextResponse.redirect(new URL('/auth/login', request.url), { status: 302 })
+}
+
+Sign out button (use a form POST, not client-side signOut, to clear server cookie):
+  
+    Sign out
+  
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ENV & VERCEL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 11 — ENVIRONMENT VARIABLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE: .env.local (local development)
+──────────────────────────────────────
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...your-anon-key...
+SUPABASE_SERVICE_ROLE_KEY=eyJ...your-service-role-key...
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+On Vercel — add these in Project Settings → Environment Variables:
+  NEXT_PUBLIC_SUPABASE_URL        → your Supabase project URL
+  NEXT_PUBLIC_SUPABASE_ANON_KEY   → your anon/public key
+  SUPABASE_SERVICE_ROLE_KEY       → your service role key (mark as Secret)
+  NEXT_PUBLIC_APP_URL             → your production domain e.g. https://eatalyft.com
+
+How to find these values:
+  Supabase Dashboard → Project Settings → API
+  → Project URL = NEXT_PUBLIC_SUPABASE_URL
+  → anon public = NEXT_PUBLIC_SUPABASE_ANON_KEY
+  → service_role = SUPABASE_SERVICE_ROLE_KEY
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 12 — SUPABASE DASHBOARD CONFIG
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+In Supabase Dashboard → Authentication → URL Configuration:
+
+Site URL:
+  http://localhost:3000              (local)
+  https://eatalyft.com               (production — your real domain)
+
+Redirect URLs (add ALL of these):
+  http://localhost:3000/auth/callback
+  https://eatalyft.com/auth/callback
+  https://*.vercel.app/auth/callback  (for preview deployments)
+
+Without these, email confirm and password reset links will fail
+and the auth callback will redirect to the wrong origin.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 13 — FINAL VERIFICATION CHECKLIST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Run through every item — all must pass:
+
+AUTH FLOW:
+□ Login with superadmin@eatalyft.com / Eataly@Admin1! → redirected to /admin/change-password
+□ Change password → redirected to /admin
+□ Sign out → redirected to /auth/login
+□ Login again with new password → lands on /admin ✅
+
+SESSION PERSISTENCE:
+□ Login, then hard-refresh the page → still logged in (no session missing)
+□ Open a new tab → still logged in
+□ Session survives for at least 1 hour without activity
+
+ROLE ROUTING:
+□ Each role logs in → lands on correct dashboard
+□ Driver cannot access /admin or /dashboard/hotel → redirected to /dashboard/driver
+□ Admin can access /admin ✅
+
+SERVER COMPONENT ACCESS:
+□ A server component reading supabase.auth.getUser() returns the user (not null)
+□ A server component reading profiles table returns data (not empty)
+
+MIDDLEWARE:
+□ Unauthenticated visit to /admin → redirected to /auth/login
+□ Authenticated visit to /auth/login → redirected to correct dashboard
+□ middleware.ts is at project root (NOT inside app/ or src/)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DELIVERABLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✔ lib/supabase/client.ts         (createBrowserClient)
+✔ lib/supabase/server.ts         (createServerClient + cookies)
+✔ lib/supabase/admin.ts          (service role)
+✔ middleware.ts                  (root level, session refresh + routing)
+✔ app/auth/callback/route.ts     (code exchange)
+✔ app/auth/login/page.tsx        (login + role routing)
+✔ app/auth/signout/route.ts      (server-side sign out)
+✔ context/AuthContext.tsx        (client session listener)
+✔ app/layout.tsx                 (AuthProvider wrapping)
+✔ .env.local + Vercel env vars   (all 4 vars set)
+✔ Supabase Dashboard             (Site URL + Redirect URLs configured)
+✔ All 13 verification checks pass
