@@ -1,0 +1,53 @@
+01:44:01.499 Running build in Washington, D.C., USA (East) – iad1
+01:44:01.500 Build machine configuration: 2 cores, 8 GB
+01:44:01.771 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: d784bf0)
+01:44:05.978 Warning: Failed to fetch one or more git submodules
+01:44:05.979 Cloning completed: 4.208s
+01:44:06.403 Restored build cache from previous deployment (AH26TwhgAL33yB7TYyXGsqUZ8fe6)
+01:44:06.715 Running "vercel build"
+01:44:06.748 Vercel CLI 53.3.2
+01:44:07.199 Installing dependencies...
+01:44:17.414 
+01:44:17.415 added 33 packages, removed 1024 packages, and changed 12 packages in 10s
+01:44:17.416 
+01:44:17.416 35 packages are looking for funding
+01:44:17.417   run `npm fund` for details
+01:44:17.692 Detected Next.js version: 15.5.18
+01:44:17.702 Running "npm run build"
+01:44:18.812 
+01:44:18.812 > build
+01:44:18.812 > next build
+01:44:18.812 
+01:44:20.001    ▲ Next.js 15.5.18
+01:44:20.002 
+01:44:20.330    Creating an optimized production build ...
+01:45:50.268 Failed to compile.
+01:45:50.269 
+01:45:50.271 ./src/app/admin/analytics/bus/page.tsx
+01:45:50.271 Module not found: Can't resolve 'firebase/firestore'
+01:45:50.271 
+01:45:50.271 https://nextjs.org/docs/messages/module-not-found
+01:45:50.271 
+01:45:50.272 ./src/app/admin/analytics/bus/page.tsx
+01:45:50.272 Module not found: Can't resolve 'lucide-react'
+01:45:50.272 
+01:45:50.272 https://nextjs.org/docs/messages/module-not-found
+01:45:50.272 
+01:45:50.272 ./src/app/admin/dispatch/dashboard/page.tsx
+01:45:50.272 Module not found: Can't resolve 'firebase/firestore'
+01:45:50.272 
+01:45:50.273 https://nextjs.org/docs/messages/module-not-found
+01:45:50.273 
+01:45:50.273 ./src/app/admin/dispatch/dashboard/page.tsx
+01:45:50.273 Module not found: Can't resolve 'lucide-react'
+01:45:50.273 
+01:45:50.273 https://nextjs.org/docs/messages/module-not-found
+01:45:50.273 
+01:45:50.273 ./src/app/admin/elyft-ai/page.tsx
+01:45:50.273 Module not found: Can't resolve 'lucide-react'
+01:45:50.273 
+01:45:50.273 https://nextjs.org/docs/messages/module-not-found
+01:45:50.273 
+01:45:50.285 
+01:45:50.285 > Build failed because of webpack errors
+01:45:50.346 Error: Command "npm run build" exited with 1
