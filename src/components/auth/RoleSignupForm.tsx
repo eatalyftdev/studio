@@ -12,17 +12,16 @@ import { SignupFormField } from '@/components/auth/SignupFormField';
 import '@/styles/auth.css';
 
 // ─── Zod schemas ──────────────────────────────────────────────────────────────
+// IMPORTANT: keep baseObject separate from baseSchema so .extend() works.
+// .refine() returns ZodEffects which has no .extend() method.
 
-const baseSchema = z.object({
+const baseObject = z.object({
   full_name:        z.string().min(2, 'Name must be at least 2 characters'),
   email:            z.string().email('Enter a valid email address'),
   phone:            z.string().regex(/^\+?[1-9]\d{7,14}$/, 'Enter a valid phone number (e.g. +237XXXXXXXXX)'),
   password:         z.string().min(8, 'Password must be at least 8 characters'),
   confirm_password: z.string(),
   terms:            z.boolean().refine(v => v === true, 'You must accept the terms'),
-}).refine(d => d.password === d.confirm_password, {
-  message: 'Passwords do not match',
-  path: ['confirm_password'],
 });
 
 const roleExtensions: Partial<Record<Role, z.ZodRawShape>> = {
@@ -72,8 +71,13 @@ const roleExtensions: Partial<Record<Role, z.ZodRawShape>> = {
 };
 
 function buildSchema(role: Role) {
+  // Extend the base object FIRST (while it's still a ZodObject), then refine.
   const ext = roleExtensions[role];
-  return ext ? baseSchema.extend(ext) : baseSchema;
+  const extended = ext ? baseObject.extend(ext) : baseObject;
+  return extended.refine(d => d.password === d.confirm_password, {
+    message: 'Passwords do not match',
+    path: ['confirm_password'],
+  });
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
