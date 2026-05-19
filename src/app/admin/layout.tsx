@@ -504,7 +504,7 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  const publicAdminPages = ['/admin/login', '/admin/setup'];
+  const publicAdminPages = ['/admin/login', '/admin/setup', '/admin/signup'];
   const isPublicPage = publicAdminPages.includes(pathname);
   
   if (isPublicPage) {

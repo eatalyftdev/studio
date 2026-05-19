@@ -25,7 +25,7 @@ export default function LedgerLayout({ children }: { children: ReactNode }) {
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
-    const isAuthPage = pathname === '/ledger/login';
+    const isAuthPage = pathname === '/ledger/login' || pathname === '/ledger/signup';
 
     useEffect(() => {
         if (isUserLoading) return;

@@ -167,9 +167,10 @@ export async function middleware(request: NextRequest) {
   // 8. Protected prefix matching
   const match = PROTECTED.find(({ prefix }) => pathname.startsWith(prefix));
   if (match) {
-    // Login / register sub-paths within a prefix are always public
+    // Login / register / signup sub-paths within a prefix are always public
     const sub = pathname.slice(match.prefix.length);
-    if (sub === '/login' || sub === '/register' || sub === '') return supabaseResponse;
+    if (sub === '/login' || sub === '/register' || sub === '/signup' || sub === '' ||
+        sub.startsWith('/signup/')) return supabaseResponse;
 
     // No session → send to the portal's login page
     if (!user || !role) {

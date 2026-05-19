@@ -1,0 +1,521 @@
+# EataLyft — Role-Based Signup Pages Fix & Build Prompt
+
+---
+
+## CONTEXT
+
+The app uses role-prefixed URL routing:
+- Login:  `eatalyft.cm/{role}/login`
+- Signup: `eatalyft.cm/{role}/signup`
+
+Roles: `user` · `vendor` · `driver` · `agent` · `creator` · `handyman` · `dispatch` · `ledger` · `admin`
+
+The login pages already exist and work. This prompt fixes and builds all signup pages to:
+1. Match the login page design exactly (same layout, card, colors, spacing, font)
+2. Collect the correct fields per role
+3. Save to Supabase Auth + the correct role extension table
+4. Cross-link login ↔ signup on every page
+
+---
+
+## PART 1 — FILE STRUCTURE
+
+```
+src/app/
+  [role]/
+    login/
+      page.tsx        ← already exists — ADD signup link at bottom
+    signup/
+      page.tsx        ← CREATE for every role using RoleSignupPage component
+```
+
+Single dynamic route handles all roles:
+```
+src/app/[role]/signup/page.tsx
+```
+
+Shared component:
+```
+src/components/auth/RoleSignupForm.tsx   ← all role-specific logic lives here
+```
+
+---
+
+## PART 2 — VALID ROLES & ROLE METADATA
+
+```typescript
+// src/lib/auth/roles.ts
+
+export type Role =
+  | 'user'
+  | 'vendor'
+  | 'driver'
+  | 'agent'
+  | 'creator'
+  | 'handyman'
+  | 'dispatch'
+  | 'ledger'
+  | 'admin';
+
+export const VALID_ROLES: Role[] = [
+  'user','vendor','driver','agent','creator',
+  'handyman','dispatch','ledger','admin'
+];
+
+export const ROLE_META: Record<Role, {
+  label: string;
+  description: string;
+  accent: string;
+  accentHover: string;
+  icon: string;
+}> = {
+  user:      { label: 'Customer',    description: 'Order food, rides & more',         accent: '#0071E3', accentHover: '#006EDB', icon: '👤' },
+  vendor:    { label: 'Vendor',      description: 'List your restaurant or shop',      accent: '#FF6B00', accentHover: '#E55F00', icon: '🏪' },
+  driver:    { label: 'Driver',      description: 'Deliver orders & rides',            accent: '#34C759', accentHover: '#2DB54E', icon: '🚗' },
+  agent:     { label: 'Agent',       description: 'Field support & logistics',         accent: '#5856D6', accentHover: '#4F4EC0', icon: '🎧' },
+  creator:   { label: 'Creator',     description: 'Earn by referring customers',       accent: '#FF2D55', accentHover: '#E5284D', icon: '🎨' },
+  handyman:  { label: 'Handyman',    description: 'Offer home & repair services',      accent: '#FF9500', accentHover: '#E58600', icon: '🔧' },
+  dispatch:  { label: 'Dispatcher',  description: 'Manage operations & routing',       accent: '#007AFF', accentHover: '#006FE6', icon: '📡' },
+  ledger:    { label: 'Accountant',  description: 'Finance & ledger management',       accent: '#636366', accentHover: '#58585A', icon: '📊' },
+  admin:     { label: 'Admin',       description: 'Platform administration',           accent: '#1D1D1F', accentHover: '#333336', icon: '⚙️' },
+};
+```
+
+---
+
+## PART 3 — FIELDS PER ROLE
+
+Each signup form collects these fields. All roles share the base fields, then add role-specific ones.
+
+### Base fields (ALL roles)
+```
+full_name        text     required
+email            email    required
+phone            tel      required  — store in E.164 format (+237XXXXXXXXX)
+password         password required  — min 8 chars, show/hide toggle
+confirm_password password required  — must match password
+```
+
+### Role-specific additional fields
+
+```typescript
+export const ROLE_FIELDS: Record<Role, Array<{
+  name: string;
+  label: string;
+  type: 'text' | 'tel' | 'email' | 'select' | 'textarea' | 'file' | 'number';
+  placeholder?: string;
+  options?: string[];
+  required?: boolean;
+  hint?: string;
+}>> = {
+
+  user: [],  // base fields only
+
+  vendor: [
+    { name: 'business_name',  label: 'Business Name',    type: 'text',   placeholder: 'Mama Africa Kitchen',   required: true },
+    { name: 'business_type',  label: 'Business Type',    type: 'select', options: ['Restaurant','Grocery','Pharmacy','Electronics','Fashion','Other'], required: true },
+    { name: 'address',        label: 'Business Address', type: 'text',   placeholder: 'Akwa, Douala',          required: true },
+    { name: 'city',           label: 'City',             type: 'text',   placeholder: 'Douala',                required: true },
+    { name: 'description',    label: 'Description',      type: 'textarea', placeholder: 'Tell customers about your business…' },
+  ],
+
+  driver: [
+    { name: 'vehicle_type',   label: 'Vehicle Type',     type: 'select', options: ['Motorcycle','Car','Van','Truck'], required: true },
+    { name: 'vehicle_plate',  label: 'Plate Number',     type: 'text',   placeholder: 'LT 1234 A',             required: true },
+    { name: 'vehicle_make',   label: 'Vehicle Make/Model', type: 'text', placeholder: 'Toyota Corolla',        required: false },
+    { name: 'id_number',      label: 'National ID Number', type: 'text', placeholder: '',                      required: true,
+      hint: 'Used for identity verification only' },
+    { name: 'city',           label: 'Operating City',   type: 'text',   placeholder: 'Douala',                required: true },
+  ],
+
+  agent: [
+    { name: 'station',        label: 'Station / Base',   type: 'text',   placeholder: 'Bonanjo Station',       required: true },
+    { name: 'city',           label: 'City',             type: 'text',   placeholder: 'Douala',                required: true },
+    { name: 'id_number',      label: 'National ID Number', type: 'text', placeholder: '',                      required: true,
+      hint: 'Used for identity verification only' },
+  ],
+
+  creator: [
+    { name: 'username',       label: 'Creator Username', type: 'text',   placeholder: '@yourhandle',           required: true },
+    { name: 'platform',       label: 'Main Platform',    type: 'select', options: ['Instagram','TikTok','YouTube','Facebook','Twitter','Other'], required: true },
+    { name: 'audience_size',  label: 'Audience Size',    type: 'select', options: ['Under 1K','1K–10K','10K–100K','100K+'], required: false },
+    { name: 'referral_code',  label: 'Referral Code (optional)', type: 'text', placeholder: 'EARN20', required: false,
+      hint: 'Leave blank to auto-generate one' },
+  ],
+
+  handyman: [
+    { name: 'services',       label: 'Services Offered', type: 'select', options: ['Plumbing','Electrical','Carpentry','Painting','Cleaning','AC Repair','Security','General'], required: true,
+      hint: 'Select your primary service' },
+    { name: 'experience_yrs', label: 'Years of Experience', type: 'number', placeholder: '3',               required: true },
+    { name: 'rate_per_hour',  label: 'Rate per Hour (XAF)', type: 'number', placeholder: '5000',            required: true },
+    { name: 'city',           label: 'Operating City',   type: 'text',   placeholder: 'Douala',              required: true },
+  ],
+
+  dispatch: [
+    { name: 'employee_id',    label: 'Employee ID',      type: 'text',   placeholder: 'EAT-DISP-001',         required: false,
+      hint: 'Provided by EataLyft operations team' },
+    { name: 'department',     label: 'Department',       type: 'select', options: ['Logistics','Customer Ops','Fleet','Support'], required: true },
+  ],
+
+  ledger: [
+    { name: 'employee_id',    label: 'Employee ID',      type: 'text',   placeholder: 'EAT-FIN-001',          required: false,
+      hint: 'Provided by EataLyft finance team' },
+    { name: 'department',     label: 'Department',       type: 'select', options: ['Accounts Payable','Accounts Receivable','Payroll','Audit'], required: true },
+  ],
+
+  admin: [
+    { name: 'admin_code',     label: 'Admin Access Code', type: 'password', placeholder: '••••••••',         required: true,
+      hint: 'Provided by platform owner' },
+    { name: 'department',     label: 'Department',        type: 'select', options: ['Engineering','Operations','Finance','Support','Marketing'], required: true },
+  ],
+};
+```
+
+---
+
+## PART 4 — SUPABASE TABLES TO WRITE
+
+On successful signup, write to these tables. Use `SUPABASE_SERVICE_ROLE_KEY` for all writes.
+
+### Step 1 — Always: Supabase Auth signup
+```typescript
+const { data: authData, error: authError } = await supabase.auth.signUp({
+  email,
+  password,
+  options: {
+    data: {
+      full_name,
+      phone,
+      role,           // store role in user_metadata
+    },
+  },
+});
+const userId = authData.user?.id;
+```
+
+### Step 2 — Always: upsert into `profiles`
+```typescript
+await supabaseAdmin.from('profiles').upsert({
+  id:           userId,
+  display_name: full_name,
+  phone:        phone,           // E.164
+  email:        email,
+  role:         role,
+  status:       'pending',       // pending until approved for sensitive roles
+  created_at:   new Date().toISOString(),
+});
+```
+
+### Step 3 — Role extension table insert
+
+| Role | Table | Fields to insert |
+|---|---|---|
+| `user` | *(profiles only)* | set status: 'active' |
+| `vendor` | `vendors` | `id, name (business_name), type (business_type), address, city, description, is_open: false, rating: 0` |
+| `driver` | `driver_profiles` | `id, vehicle_type, vehicle_plate, vehicle_make, id_number, city, is_available: false, is_verified: false, rating: 0, total_rides: 0` |
+| `agent` | `agent_profiles` | `id, station, city, id_number, is_available: false, rating: 0` |
+| `creator` | `influencer_profiles` | `id, referral_code (auto-gen if blank), platform, audience_size, tier: 'bronze', total_referrals: 0` |
+| `handyman` | `handyman_profiles` | `id, services: [services], experience_yrs, rate_per_hour, city, is_available: false, rating: 0` |
+| `dispatch` | `dispatcher_profiles` | `id, employee_id, department` |
+| `ledger` | `accountant_profiles` | `id, employee_id, department` |
+| `admin` | `admin_profiles` | `id, department, permissions: [], is_super: false` — also verify admin_code matches `process.env.ADMIN_SIGNUP_CODE` |
+
+### Step 4 — Always: create wallet
+```typescript
+await supabaseAdmin.from('wallets').insert({
+  user_id: userId,
+  balance: 0,
+  points:  0,
+  currency: 'XAF',
+});
+```
+
+---
+
+## PART 5 — SIGNUP API ROUTE
+
+Create `src/app/api/auth/signup/route.ts`:
+
+```typescript
+// POST /api/auth/signup
+// Body: { role, full_name, email, phone, password, ...roleFields }
+
+// 1. Validate role is in VALID_ROLES — return 400 if not
+// 2. For admin: verify admin_code === process.env.ADMIN_SIGNUP_CODE — return 403 if wrong
+// 3. Create Supabase Auth user (supabase.auth.signUp)
+// 4. On auth error: return { error: authError.message }
+// 5. Upsert profiles row (use service role client)
+// 6. Insert role extension table row
+// 7. Create wallet row
+// 8. Return { success: true, role, redirectTo: `/${role}/dashboard` }
+
+// Error handling:
+// - "User already registered" → return { error: 'An account with this email already exists. Please log in.' }
+// - Any DB error → log server-side, return { error: 'Account created but profile setup failed. Contact support.' }
+// - Always return { success, error, redirectTo } shape
+```
+
+---
+
+## PART 6 — SIGNUP PAGE COMPONENT
+
+### `src/app/[role]/signup/page.tsx`
+
+```typescript
+import { redirect } from 'next/navigation';
+import { VALID_ROLES } from '@/lib/auth/roles';
+import RoleSignupForm from '@/components/auth/RoleSignupForm';
+
+export default function SignupPage({ params }: { params: { role: string } }) {
+  const role = params.role;
+  if (!VALID_ROLES.includes(role as Role)) redirect('/');
+  return <RoleSignupForm role={role as Role} />;
+}
+
+export function generateStaticParams() {
+  return VALID_ROLES.map(role => ({ role }));
+}
+```
+
+---
+
+## PART 7 — SIGNUP FORM COMPONENT
+
+### `src/components/auth/RoleSignupForm.tsx`
+
+**Design rules — must match the login page exactly:**
+- Same card width, border-radius, shadow, background
+- Same input height (44px), border, focus ring (blue)
+- Same primary button style (role accent color, 44px height, pill radius)
+- Same logo/brand header at top of card
+- Same font (SF Pro / system-ui)
+- ONLY difference: more fields stacked below the base fields
+
+**Layout:**
+```
+┌─────────────────────────────────┐
+│  [Logo]  EataLyft               │
+│  [Role Icon] [Role Label] Portal│
+│                                 │
+│  Create your [Role] account     │
+│  Already have one? → Log in     │
+│                                 │
+│  Full Name        [________]    │
+│  Email            [________]    │
+│  Phone            [________]    │
+│  Password         [____] 👁     │
+│  Confirm Password [____] 👁     │
+│                                 │
+│  ── Role-specific fields ──     │
+│  [field 1]        [________]    │
+│  [field 2]        [________]    │
+│  ...                            │
+│                                 │
+│  [Terms checkbox]               │
+│                                 │
+│  [  Create Account  ] (accent)  │
+│                                 │
+│  Already have an account?       │
+│  → Log in to your [Role] portal │
+└─────────────────────────────────┘
+```
+
+**Behavior:**
+- Use `react-hook-form` + `zod` for validation
+- Show inline field errors below each input
+- Password field: toggle visibility with eye icon
+- Phone field: format hint "+237XXXXXXXXX"
+- On submit: POST to `/api/auth/signup` with all fields + role
+- Loading state: disable button + show spinner inside button
+- On success: `router.push(redirectTo)` — goes to `/{role}/dashboard`
+- On error: show red error banner at top of form (non-dismissible until next submit)
+- Admin signup: show extra warning banner "Admin accounts require approval"
+
+**Zod schema per role:**
+```typescript
+const baseSchema = z.object({
+  full_name:        z.string().min(2, 'Name must be at least 2 characters'),
+  email:            z.string().email('Enter a valid email address'),
+  phone:            z.string().regex(/^\+?[1-9]\d{7,14}$/, 'Enter a valid phone number'),
+  password:         z.string().min(8, 'Password must be at least 8 characters'),
+  confirm_password: z.string(),
+  terms:            z.boolean().refine(v => v === true, 'You must accept the terms'),
+}).refine(d => d.password === d.confirm_password, {
+  message: 'Passwords do not match',
+  path: ['confirm_password'],
+});
+
+// Extend baseSchema per role using .merge() or .extend()
+const vendorSchema = baseSchema.extend({
+  business_name: z.string().min(2),
+  business_type: z.string().min(1),
+  address:       z.string().min(5),
+  city:          z.string().min(2),
+  description:   z.string().optional(),
+});
+// ... etc for each role
+```
+
+---
+
+## PART 8 — UPDATE LOGIN PAGES
+
+In the existing `src/app/[role]/login/page.tsx` (or its form component), add this link:
+
+```tsx
+{/* At the bottom of the login card, below the submit button */}
+<p style={{ textAlign: 'center', marginTop: 16, fontSize: 14, color: '#6E6E73' }}>
+  Don't have an account?{' '}
+  <Link
+    href={`/${role}/signup`}
+    style={{ color: ROLE_META[role].accent, fontWeight: 600, textDecoration: 'none' }}
+  >
+    Create a {ROLE_META[role].label} account
+  </Link>
+</p>
+```
+
+This must appear on ALL role login pages. If the login page uses a shared component,
+add it once there. If each role has its own file, add it to each.
+
+---
+
+## PART 9 — POST-SIGNUP FLOWS PER ROLE
+
+After successful signup, redirect to these pages:
+
+| Role | Redirect | Status set | Notes |
+|---|---|---|---|
+| `user` | `/user/dashboard` | `active` | Immediate access |
+| `vendor` | `/vendor/onboarding` | `pending` | Must complete menu setup |
+| `driver` | `/driver/onboarding` | `pending` | Must upload documents |
+| `agent` | `/agent/onboarding` | `pending` | Awaiting assignment |
+| `creator` | `/creator/dashboard` | `active` | Immediate access |
+| `handyman` | `/handyman/onboarding` | `pending` | Profile review needed |
+| `dispatch` | `/dispatch/dashboard` | `pending` | Awaiting admin approval |
+| `ledger` | `/ledger/dashboard` | `pending` | Awaiting admin approval |
+| `admin` | `/admin/dashboard` | `pending` | Requires platform owner verification |
+
+If the `/{role}/onboarding` or `/{role}/dashboard` page doesn't exist yet,
+redirect to `/` with a success toast: "Account created! We'll contact you at {email} once verified."
+
+---
+
+## PART 10 — REFERRAL CODE AUTO-GENERATION
+
+For creator signups with blank `referral_code`:
+
+```typescript
+function generateReferralCode(name: string): string {
+  const base = name.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${base}${suffix}`;
+}
+// e.g. "Jean-Paul Mbe" → "JEAN7K2X"
+```
+
+---
+
+## PART 11 — ADMIN SIGNUP CODE
+
+Add to `.env.local`:
+```env
+ADMIN_SIGNUP_CODE=your_secret_admin_code_here
+```
+
+In the signup API, for role === 'admin':
+```typescript
+if (role === 'admin' && body.admin_code !== process.env.ADMIN_SIGNUP_CODE) {
+  return NextResponse.json({ error: 'Invalid admin access code.' }, { status: 403 });
+}
+```
+
+---
+
+## PART 12 — FORM HELPER COMPONENT
+
+Build `src/components/auth/FormField.tsx` — a reusable field wrapper:
+
+```tsx
+// Props: name, label, type, placeholder, register, error, hint, options (for select)
+// Renders:
+//   <label> {label} {required && <span>*</span>}
+//   <input|select|textarea> with 44px height, 8px border-radius, focus ring
+//   {hint && <span className="hint">{hint}</span>}
+//   {error && <span className="error">{error.message}</span>}
+```
+
+---
+
+## PART 13 — QUALITY CHECKLIST
+
+Before marking this done, verify every item:
+
+```
+[ ] /user/signup     — base fields only, saves to profiles (status: active) + wallet
+[ ] /vendor/signup   — saves to profiles + vendors table + wallet
+[ ] /driver/signup   — saves to profiles + driver_profiles + wallet
+[ ] /agent/signup    — saves to profiles + agent_profiles + wallet
+[ ] /creator/signup  — saves to profiles + influencer_profiles + wallet, auto-gen referral code
+[ ] /handyman/signup — saves to profiles + handyman_profiles + wallet
+[ ] /dispatch/signup — saves to profiles + dispatcher_profiles + wallet
+[ ] /ledger/signup   — saves to profiles + accountant_profiles + wallet
+[ ] /admin/signup    — verifies admin_code, saves to profiles + admin_profiles + wallet
+
+[ ] Every login page has a "Create account" link pointing to /{role}/signup
+[ ] Every signup page has a "Log in" link pointing to /{role}/login
+[ ] Signup card design is identical to login card (same width, spacing, shadow, font)
+[ ] Role accent color used on submit button (not generic blue on all)
+[ ] Role icon + label shown in card header
+[ ] Password show/hide toggle works
+[ ] Passwords must match validation works
+[ ] Phone stored in E.164 format
+[ ] Terms checkbox required — form blocked until checked
+[ ] Loading spinner shown on submit button during API call
+[ ] Error banner shown for API errors (email taken, wrong admin code, etc.)
+[ ] On success: redirect to correct page per role table above
+[ ] /[unknownrole]/signup → redirects to /
+[ ] Admin signup shows access code field + warning banner
+[ ] Creator signup auto-generates referral code if left blank
+[ ] All fields validated with Zod before API call — no server round-trip for obvious errors
+[ ] TypeScript: no implicit any, no ts-ignore
+[ ] Mobile responsive: single column, 100% width inputs, no horizontal scroll
+```
+
+---
+
+## PART 14 — MOBILE RESPONSIVE RULES
+
+```css
+/* Card */
+max-width: 440px;
+width: 100%;
+padding: 40px 48px;   /* desktop */
+padding: 32px 24px;   /* mobile ≤ 480px */
+
+/* Inputs */
+height: 44px;
+width: 100%;
+
+/* Two-column fields (e.g. city + vehicle_type side by side on desktop) */
+@media (max-width: 480px) {
+  grid-template-columns: 1fr;   /* stack on mobile */
+}
+
+/* Submit button */
+width: 100%;
+height: 44px;
+border-radius: 50px;  /* pill */
+```
+
+---
+
+## IMPLEMENTATION ORDER
+
+1. Create `src/lib/auth/roles.ts` with ROLE_META + ROLE_FIELDS + VALID_ROLES
+2. Create `src/components/auth/FormField.tsx`
+3. Create `src/app/api/auth/signup/route.ts`
+4. Create `src/components/auth/RoleSignupForm.tsx`
+5. Create `src/app/[role]/signup/page.tsx`
+6. Update `src/app/[role]/login/page.tsx` (or shared login component) to add signup link
+7. Test each role end-to-end: fill form → submit → check Supabase tables → verify redirect

@@ -21,7 +21,7 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
-    const isAuthPage = pathname === '/dispatch/login';
+    const isAuthPage = pathname === '/dispatch/login' || pathname === '/dispatch/signup';
 
     useEffect(() => {
         if (isUserLoading) return;

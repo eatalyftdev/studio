@@ -1,19 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import LoadingSpinner from '@/components/loading-spinner';
+import RoleSignupForm from '@/components/auth/RoleSignupForm';
 
-/**
- * Ledger/Accountant registration is disabled.
- * Accounts are created exclusively by Super Admins.
- */
-export default function LedgerSignupRedirect() {
-    const router = useRouter();
-
-    useEffect(() => {
-        router.replace('/ledger/login');
-    }, [router]);
-
-    return <LoadingSpinner />;
+export default function LedgerSignupPage() {
+  return <RoleSignupForm role="ledger" />;
 }
