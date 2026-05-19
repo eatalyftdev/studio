@@ -508,7 +508,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const isPublicPage = publicAdminPages.includes(pathname);
   
   if (isPublicPage) {
-    return <>{children}</>;
+    return (
+      <div style={{ minHeight: '100vh', background: '#0A0E1A' }}>
+        {children}
+      </div>
+    );
   }
 
   return (

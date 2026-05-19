@@ -64,12 +64,12 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
     }, [user, isUserLoading, firestore, router, isAuthPage]);
 
 
-    if (isUserLoading || isCheckingRole) {
-        return <LoadingSpinner />;
-    }
-
     if (isAuthPage) {
         return <main className="bg-background min-h-dvh">{children}</main>;
+    }
+
+    if (isUserLoading || isCheckingRole) {
+        return <LoadingSpinner />;
     }
 
     if (!isAuthorized) {

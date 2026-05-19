@@ -60,9 +60,9 @@ export default function HandymanLayout({ children }: { children: ReactNode }) {
         checkRole();
     }, [user, isUserLoading, firestore, router, isAuthPage]);
 
-    if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
-
     if (isAuthPage) return <main className="min-h-screen bg-background">{children}</main>;
+
+    if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
 
     if (!isAuthorized) return null;
 

@@ -61,9 +61,9 @@ export default function LedgerLayout({ children }: { children: ReactNode }) {
         checkRole();
     }, [user, isUserLoading, firestore, router, isAuthPage]);
 
+    if (isAuthPage) return <div style={{ minHeight: '100vh', background: '#0D1611' }}>{children}</div>;
+
     if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
-    
-    if (isAuthPage) return <main className="min-h-screen bg-background">{children}</main>;
 
     if (!isAuthorized) return null;
 

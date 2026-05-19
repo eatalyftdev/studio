@@ -145,12 +145,12 @@ export default function AgentLayout({
         }
     };
 
-    if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
-    if (!isAuthPage && !isAgent) return notFound();
-    
     if (isAuthPage || isPendingPage) {
         return <main>{children}</main>;
     }
+
+    if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
+    if (!isAuthPage && !isAgent) return notFound();
 
     const showNav = !isMissionPage;
 

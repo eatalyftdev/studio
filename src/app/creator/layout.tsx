@@ -57,16 +57,16 @@ export default function CreatorLayout({ children }: { children: ReactNode }) {
         checkRole();
     }, [user, isUserLoading, firestore, router, isAuthPage]);
 
+    if (isAuthPage) {
+        return <CreatorThemeProvider><main className="bg-background min-h-dvh">{children}</main></CreatorThemeProvider>;
+    }
+
     if (isUserLoading || isCheckingRole) {
         return (
             <div className="flex h-screen w-full items-center justify-center bg-background">
                 <LoadingSpinner />
             </div>
         );
-    }
-
-    if (isAuthPage) {
-        return <CreatorThemeProvider><main className="bg-background min-h-dvh">{children}</main></CreatorThemeProvider>;
     }
 
     if (!isAuthorized) return null;

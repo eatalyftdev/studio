@@ -66,16 +66,16 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
 
 
+    if (isAuthPage) {
+        return <main className="bg-background min-h-dvh">{children}</main>;
+    }
+
     if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;
     }
 
     if (!isAuthPage && !isVendor) {
         return notFound();
-    }
-    
-    if (isAuthPage) {
-        return <main className="bg-background min-h-dvh">{children}</main>;
     }
     
     if (isMobile) {

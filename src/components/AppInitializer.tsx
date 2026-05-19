@@ -249,7 +249,9 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     pathname.startsWith('/nanny/signup') ||
     pathname.startsWith('/station/login') ||
     pathname.startsWith('/station/signup') ||
-    pathname.startsWith('/ledger/login');
+    pathname.startsWith('/ledger/login') ||
+    pathname.startsWith('/ledger/signup') ||
+    pathname.startsWith('/admin/signup');
 
   const isLoading = (!maintenanceLoaded || !launchLoaded || !themeLoaded) && !isPublicUnblockedPath;
 

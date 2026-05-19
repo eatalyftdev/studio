@@ -151,16 +151,16 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
 
     const handleLogout = () => { if (auth) performLogout(auth, '/driver/login'); };
 
+    if (isAuthPage || isPendingPage) {
+        return <main>{children}</main>;
+    }
+
     if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;
     }
     
     if (!isAuthPage && !isDriver) {
         return notFound();
-    }
-    
-    if (isAuthPage || isPendingPage) {
-        return <main>{children}</main>;
     }
     
     const showNav = !isMissionPage;
