@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { VALID_ROLES, generateReferralCode } from '@/lib/auth/roles';
 import type { Role } from '@/lib/auth/roles';
 
@@ -11,15 +13,110 @@ function anonClient() {
   );
 }
 
+/** Resolve a referral code to the creator who owns it.
+ *  Checks Firestore promo_codes first, then Supabase influencer_profiles. */
+async function resolveReferralCode(
+  code: string,
+): Promise<{ creatorId: string; creatorName: string } | null> {
+  if (!code || code.length < 3) return null;
+  const upper = code.toUpperCase();
+  try {
+    const db = getAdminFirestore();
+    if (db) {
+      const snap = await db.collection('promo_codes').doc(upper).get();
+      if (snap.exists) {
+        const d = snap.data()!;
+        if (d.isActive && d.type === 'creator_referral' && d.creatorId) {
+          const cs = await db.collection('influencers').doc(d.creatorId).get();
+          const cd = cs.data();
+          return { creatorId: d.creatorId, creatorName: cd?.name || cd?.handle || 'creator' };
+        }
+      }
+    }
+    const admin = getAdminClient();
+    if (admin) {
+      const { data } = await admin
+        .from('influencer_profiles')
+        .select('id')
+        .eq('referral_code', upper)
+        .single();
+      if (data) return { creatorId: data.id, creatorName: 'creator' };
+    }
+  } catch (_) {}
+  return null;
+}
+
+/** Record a new referral in Firestore + Supabase and bump total_referrals. */
+async function recordReferral(opts: {
+  creatorId: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  code: string;
+  admin: ReturnType<typeof getAdminClient>;
+}) {
+  const { creatorId, userId, userName, userEmail, code, admin } = opts;
+  const now = new Date().toISOString();
+
+  // Firestore: creator_referrals/{creatorId}/list/{userId}
+  try {
+    const db = getAdminFirestore();
+    if (db) {
+      await db.collection(`creator_referrals/${creatorId}/list`).doc(userId).set({
+        name:         userName,
+        email:        userEmail,
+        signedUpAt:   FieldValue.serverTimestamp(),
+        firstBooking: false,
+        earnings:     0,
+        code,
+      });
+      await db.collection('influencers').doc(creatorId).set(
+        { totalReferrals: FieldValue.increment(1) },
+        { merge: true },
+      );
+    }
+  } catch (e) {
+    console.error('[signup] referral Firestore write failed:', e);
+  }
+
+  // Supabase: creator_referrals row + influencer_profiles total_referrals
+  if (admin) {
+    try {
+      await admin.from('creator_referrals').insert({
+        referrer_id: creatorId,
+        referred_id: userId,
+        code,
+        status:      'signed_up',
+        created_at:  now,
+      });
+      // Increment total_referrals directly (read-modify-write fallback)
+      const { data: ipRow } = await admin
+        .from('influencer_profiles')
+        .select('total_referrals')
+        .eq('id', creatorId)
+        .single();
+      if (ipRow) {
+        await admin
+          .from('influencer_profiles')
+          .update({ total_referrals: (ipRow.total_referrals ?? 0) + 1 })
+          .eq('id', creatorId);
+      }
+    } catch (e) {
+      console.error('[signup] referral Supabase write failed:', e);
+    }
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { role, full_name, email, phone, password, ...roleFields } = body as {
+    const { role, full_name, email, phone, password, referred_by_code, ...roleFields } = body as {
       role: Role;
       full_name: string;
       email: string;
       phone: string;
       password: string;
+      referred_by_code?: string;
       [key: string]: unknown;
     };
 
@@ -70,6 +167,11 @@ export async function POST(req: NextRequest) {
     const immediateRoles: Role[] = ['user', 'creator'];
     const status = immediateRoles.includes(role) ? 'active' : 'pending';
 
+    // Resolve referral code (non-blocking — failure is silent)
+    const referral = referred_by_code
+      ? await resolveReferralCode(referred_by_code)
+      : null;
+
     // 4. Upsert profiles row
     await admin.from('profiles').upsert({
       id:           userId,
@@ -78,6 +180,7 @@ export async function POST(req: NextRequest) {
       email,
       role,
       status,
+      referred_by:  referral?.creatorId ?? null,
       created_at:   new Date().toISOString(),
     });
 
@@ -199,6 +302,18 @@ export async function POST(req: NextRequest) {
       });
     } catch (_) {
       // Non-fatal
+    }
+
+    // 7. Record referral (fire-and-forget — never blocks the signup response)
+    if (referral) {
+      recordReferral({
+        creatorId:  referral.creatorId,
+        userId,
+        userName:   full_name,
+        userEmail:  email,
+        code:       (referred_by_code ?? '').toUpperCase(),
+        admin,
+      }).catch(e => console.error('[signup] referral record failed:', e));
     }
 
     // 7. Determine redirect

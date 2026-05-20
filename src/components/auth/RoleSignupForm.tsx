@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ROLE_META, ROLE_FIELDS } from '@/lib/auth/roles';
 import type { Role } from '@/lib/auth/roles';
@@ -86,15 +86,67 @@ interface Props {
   role: Role;
 }
 
-export default function RoleSignupForm({ role }: Props) {
-  const meta        = ROLE_META[role];
-  const extraFields = ROLE_FIELDS[role];
-  const router      = useRouter();
+type RefStatus = 'idle' | 'checking' | 'valid' | 'invalid';
 
-  const [apiError,   setApiError]   = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [showPw,     setShowPw]     = useState(false);
-  const [showCPw,    setShowCPw]    = useState(false);
+export default function RoleSignupForm({ role }: Props) {
+  const meta         = ROLE_META[role];
+  const extraFields  = ROLE_FIELDS[role];
+  const router       = useRouter();
+  const searchParams = useSearchParams();
+
+  const [apiError,         setApiError]         = useState('');
+  const [submitting,       setSubmitting]       = useState(false);
+  const [showPw,           setShowPw]           = useState(false);
+  const [showCPw,          setShowCPw]          = useState(false);
+  const [referralCode,     setReferralCode]     = useState('');
+  const [refStatus,        setRefStatus]        = useState<RefStatus>('idle');
+  const [refCreatorName,   setRefCreatorName]   = useState('');
+  const [refCreatorId,     setRefCreatorId]     = useState('');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Auto-fill referral code from ?ref= URL param on mount
+  useEffect(() => {
+    const ref = searchParams.get('ref');
+    if (ref) {
+      setReferralCode(ref.toUpperCase());
+      validateReferralCode(ref.toUpperCase());
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function validateReferralCode(code: string) {
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed || trimmed.length < 3) {
+      setRefStatus('idle');
+      setRefCreatorName('');
+      setRefCreatorId('');
+      return;
+    }
+    setRefStatus('checking');
+    try {
+      const res  = await fetch(`/api/auth/validate-referral?code=${encodeURIComponent(trimmed)}`);
+      const json = await res.json();
+      if (json.valid) {
+        setRefStatus('valid');
+        setRefCreatorName(json.creatorName || 'a creator');
+        setRefCreatorId(json.creatorId || '');
+      } else {
+        setRefStatus('invalid');
+        setRefCreatorName('');
+        setRefCreatorId('');
+      }
+    } catch {
+      setRefStatus('idle');
+    }
+  }
+
+  function handleReferralChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const val = e.target.value.toUpperCase();
+    setReferralCode(val);
+    setRefStatus('idle');
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => validateReferralCode(val), 600);
+  }
 
   const schema = buildSchema(role);
   type FormData = z.infer<typeof schema>;
@@ -107,10 +159,14 @@ export default function RoleSignupForm({ role }: Props) {
     setSubmitting(true);
     setApiError('');
     try {
+      const payload: Record<string, unknown> = { ...data, role };
+      if (refStatus === 'valid' && referralCode) {
+        payload.referred_by_code = referralCode.trim().toUpperCase();
+      }
       const res = await fetch('/api/auth/signup', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ ...data, role }),
+        body:    JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok || json.error) {
@@ -238,6 +294,57 @@ export default function RoleSignupForm({ role }: Props) {
               <button type="button" onClick={() => setShowCPw(v => !v)} tabIndex={-1} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', cursor: 'pointer', fontSize: '1rem', padding: 0 }}>{showCPw ? '🙈' : '👁'}</button>
             </div>
             {errors.confirm_password && <p style={errorStyle}>{errors.confirm_password.message as string}</p>}
+
+            {/* ── Referral code ─────────────────────────────────────────────── */}
+            <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              <label style={labelStyle}>
+                Referral Code{' '}
+                <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.35)', textTransform: 'none', letterSpacing: 0 }}>(optional)</span>
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="text"
+                  value={referralCode}
+                  onChange={handleReferralChange}
+                  placeholder="e.g. EARNJEAN4A2B"
+                  maxLength={24}
+                  autoComplete="off"
+                  spellCheck={false}
+                  style={{
+                    ...inputStyle,
+                    borderColor: refStatus === 'valid'
+                      ? '#22c55e'
+                      : refStatus === 'invalid'
+                        ? '#ef4444'
+                        : 'rgba(255,255,255,0.12)',
+                    paddingRight: 36,
+                    fontFamily: 'monospace',
+                    letterSpacing: '0.05em',
+                  }}
+                />
+                {refStatus === 'checking' && (
+                  <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)' }}>
+                    …
+                  </span>
+                )}
+                {refStatus === 'valid' && (
+                  <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', fontSize: '1rem' }}>✅</span>
+                )}
+                {refStatus === 'invalid' && (
+                  <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', fontSize: '1rem' }}>❌</span>
+                )}
+              </div>
+              {refStatus === 'valid' && (
+                <p style={{ fontSize: '0.78rem', color: '#4ade80', marginTop: '0.3rem' }}>
+                  Referred by <strong>{refCreatorName}</strong> — you both earn rewards on your first booking!
+                </p>
+              )}
+              {refStatus === 'invalid' && (
+                <p style={{ fontSize: '0.78rem', color: '#f87171', marginTop: '0.3rem' }}>
+                  Code not found. Leave blank to continue without a referral.
+                </p>
+              )}
+            </div>
 
             {/* ── Role-specific fields ─────────────────────────────────────── */}
             {extraFields.length > 0 && (
