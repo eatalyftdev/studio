@@ -215,29 +215,29 @@ export default function RoleSignupForm({ role }: Props) {
             {/* ── Base fields ──────────────────────────────────────────────── */}
             <label style={labelStyle}>Full Name <span style={{ color: meta.accent }}>*</span></label>
             <input {...register('full_name')} type="text" placeholder="Jean-Paul Mbe" style={{ ...inputStyle, borderColor: errors.full_name ? '#ef4444' : 'rgba(255,255,255,0.12)' }} autoComplete="name" />
-            {errors.full_name && <p style={errorStyle}>{errors.full_name.message}</p>}
+            {errors.full_name && <p style={errorStyle}>{errors.full_name.message as string}</p>}
 
             <label style={labelStyle}>Email Address <span style={{ color: meta.accent }}>*</span></label>
             <input {...register('email')} type="email" placeholder="name@example.com" style={{ ...inputStyle, borderColor: errors.email ? '#ef4444' : 'rgba(255,255,255,0.12)' }} autoComplete="email" />
-            {errors.email && <p style={errorStyle}>{errors.email.message}</p>}
+            {errors.email && <p style={errorStyle}>{errors.email.message as string}</p>}
 
             <label style={labelStyle}>Phone Number <span style={{ color: meta.accent }}>*</span></label>
             <input {...register('phone')} type="tel" placeholder="+237XXXXXXXXX" style={{ ...inputStyle, borderColor: errors.phone ? '#ef4444' : 'rgba(255,255,255,0.12)' }} autoComplete="tel" />
-            {errors.phone && <p style={errorStyle}>{errors.phone.message}</p>}
+            {errors.phone && <p style={errorStyle}>{errors.phone.message as string}</p>}
 
             <label style={labelStyle}>Password <span style={{ color: meta.accent }}>*</span></label>
             <div style={{ position: 'relative' }}>
               <input {...register('password')} type={showPw ? 'text' : 'password'} placeholder="••••••••" style={{ ...inputStyle, borderColor: errors.password ? '#ef4444' : 'rgba(255,255,255,0.12)' }} autoComplete="new-password" />
               <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', cursor: 'pointer', fontSize: '1rem', padding: 0 }}>{showPw ? '🙈' : '👁'}</button>
             </div>
-            {errors.password && <p style={errorStyle}>{errors.password.message}</p>}
+            {errors.password && <p style={errorStyle}>{errors.password.message as string}</p>}
 
             <label style={labelStyle}>Confirm Password <span style={{ color: meta.accent }}>*</span></label>
             <div style={{ position: 'relative' }}>
               <input {...register('confirm_password')} type={showCPw ? 'text' : 'password'} placeholder="••••••••" style={{ ...inputStyle, borderColor: errors.confirm_password ? '#ef4444' : 'rgba(255,255,255,0.12)' }} autoComplete="new-password" />
               <button type="button" onClick={() => setShowCPw(v => !v)} tabIndex={-1} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', cursor: 'pointer', fontSize: '1rem', padding: 0 }}>{showCPw ? '🙈' : '👁'}</button>
             </div>
-            {errors.confirm_password && <p style={errorStyle}>{errors.confirm_password.message}</p>}
+            {errors.confirm_password && <p style={errorStyle}>{errors.confirm_password.message as string}</p>}
 
             {/* ── Role-specific fields ─────────────────────────────────────── */}
             {extraFields.length > 0 && (
@@ -269,7 +269,7 @@ export default function RoleSignupForm({ role }: Props) {
                 <Link href="/privacy" style={{ color: meta.accent, textDecoration: 'none' }}>Privacy Policy</Link>
               </label>
             </div>
-            {errors.terms && <p style={errorStyle}>{errors.terms.message}</p>}
+            {errors.terms && <p style={errorStyle}>{errors.terms.message as string}</p>}
 
             {/* ── Submit ───────────────────────────────────────────────────── */}
             <button
