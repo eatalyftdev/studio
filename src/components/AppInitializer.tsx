@@ -251,7 +251,12 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     pathname.startsWith('/station/signup') ||
     pathname.startsWith('/ledger/login') ||
     pathname.startsWith('/ledger/signup') ||
-    pathname.startsWith('/admin/signup');
+    pathname.startsWith('/admin/signup') ||
+    pathname.startsWith('/auth/bootstrap') ||
+    pathname.startsWith('/auth/reset-password') ||
+    pathname.startsWith('/auth/confirm') ||
+    pathname.startsWith('/auth/callback') ||
+    pathname.startsWith('/admin/setup');
 
   const isLoading = (!maintenanceLoaded || !launchLoaded || !themeLoaded) && !isPublicUnblockedPath;
 
