@@ -252,6 +252,31 @@ export async function POST(req: NextRequest) {
           });
           break;
 
+        case 'nanny':
+          await admin.from('nanny_profiles').insert({
+            id:            userId,
+            service_type:  roleFields.service_type ?? 'nanny',
+            rate_per_hour: Number(roleFields.rate_per_hour) || 0,
+            city:          roleFields.city,
+            is_available:  false,
+            rating:        0,
+            is_verified:   false,
+          });
+          break;
+
+        case 'hotel':
+          await admin.from('hotel_profiles').insert({
+            id:             userId,
+            hotel_name:     roleFields.hotel_name,
+            hotel_category: roleFields.hotel_category ?? '3_star',
+            total_rooms:    Number(roleFields.total_rooms) || 0,
+            address:        roleFields.address ?? '',
+            city:           roleFields.city,
+            is_active:      false,
+            rating:         0,
+          });
+          break;
+
         case 'dispatch':
           await admin.from('dispatcher_profiles').insert({
             id:          userId,
@@ -316,7 +341,24 @@ export async function POST(req: NextRequest) {
       }).catch(e => console.error('[signup] referral record failed:', e));
     }
 
-    // 7. Determine redirect
+    // 8. Send welcome email (fire-and-forget)
+    try {
+      const { sendEmail }        = await import('@/lib/mail/mailgun');
+      const { welcomeTemplate }  = await import('@/lib/mail/templates');
+      const firstName = full_name.split(' ')[0] || full_name;
+      await sendEmail({
+        to:           email,
+        subject:      `Welcome to EataLyft, ${firstName}!`,
+        html:         welcomeTemplate({ name: firstName, role }),
+        templateName: 'welcome',
+        from:         'noreply',
+        variables:    { name: firstName, role },
+      });
+    } catch (mailErr) {
+      console.warn('[signup] welcome email failed (non-fatal):', mailErr);
+    }
+
+    // 9. Determine redirect
     const redirectMap: Record<Role, string> = {
       user:     '/user/dashboard',
       vendor:   '/vendor/onboarding',
@@ -324,6 +366,8 @@ export async function POST(req: NextRequest) {
       agent:    '/agent/onboarding',
       creator:  '/creator/dashboard',
       handyman: '/handyman/onboarding',
+      nanny:    '/nanny/dashboard',
+      hotel:    '/hotel/dashboard',
       dispatch: '/dispatch/dashboard',
       ledger:   '/ledger/dashboard',
       admin:    '/admin/dashboard',

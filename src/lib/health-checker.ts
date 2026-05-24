@@ -94,8 +94,52 @@ function aggregateOverallStatus(results: Record<string, ServiceResult>): 'health
   return 'degraded';
 }
 
+async function checkMailgun(): Promise<ServiceResult> {
+  const t0 = Date.now();
+  const apiKey = process.env.MAILGUN_API_KEY;
+  const domain = process.env.MAILGUN_DOMAIN;
+  if (!apiKey || !domain) {
+    return { status: 'down', latencyMs: 0, message: 'MAILGUN_API_KEY or MAILGUN_DOMAIN not set' };
+  }
+  try {
+    const res = await fetch(`https://api.mailgun.net/v4/domains/${domain}`, {
+      headers: { Authorization: `Basic ${Buffer.from(`api:${apiKey}`).toString('base64')}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    const latencyMs = Date.now() - t0;
+    if (res.status === 200) return { status: 'up', latencyMs };
+    if (res.status === 401) return { status: 'down', latencyMs, message: 'Invalid Mailgun API key' };
+    if (res.status === 404) return { status: 'down', latencyMs, message: `Domain '${domain}' not found in Mailgun` };
+    return { status: 'down', latencyMs, message: `HTTP ${res.status}` };
+  } catch (e: any) {
+    return { status: 'down', latencyMs: Date.now() - t0, message: e.message };
+  }
+}
+
+function checkS3(): ServiceResult {
+  const configured = !!(
+    process.env.AWS_ACCESS_KEY_ID &&
+    process.env.AWS_SECRET_ACCESS_KEY &&
+    process.env.S3_BUCKET_NAME
+  );
+  return configured
+    ? { status: 'up', latencyMs: 0, message: `Bucket: ${process.env.S3_BUCKET_NAME}` }
+    : { status: 'down', latencyMs: 0, message: 'AWS credentials or S3_BUCKET_NAME missing' };
+}
+
+function checkMeSomb(): ServiceResult {
+  const configured = !!(
+    process.env.MESOMB_APPLICATION_KEY &&
+    process.env.MESOMB_ACCESS_KEY &&
+    process.env.MESOMB_SECRET_KEY
+  );
+  return configured
+    ? { status: 'up', latencyMs: 0, message: 'MeSomb keys configured' }
+    : { status: 'down', latencyMs: 0, message: 'One or more MESOMB_* keys missing' };
+}
+
 export async function runFullHealthCheck(): Promise<HealthReport> {
-  const [website, firebase, payments, ridesApi, foodApi, parcelApi, mapsApi, wallet, bus] =
+  const [website, firebase, payments, ridesApi, foodApi, parcelApi, mapsApi, wallet, bus, mailgun] =
     await Promise.all([
       pingUrl(process.env.WEBSITE_URL || '', 'website'),
       checkFirebase(),
@@ -109,18 +153,25 @@ export async function runFullHealthCheck(): Promise<HealthReport> {
       ),
       checkFirestoreCollection('wallets', 'wallet'),
       checkFirestoreCollection('bus', 'bus'),
+      checkMailgun(),
     ]);
+
+  const s3     = checkS3();
+  const mesomb = checkMeSomb();
 
   const services: Record<string, ServiceResult> = {
     website,
     firebase,
-    payment_api: payments,
-    rides_api: ridesApi,
-    food_api: foodApi,
-    parcel_api: parcelApi,
-    maps_api: mapsApi,
+    payment_api:  payments,
+    rides_api:    ridesApi,
+    food_api:     foodApi,
+    parcel_api:   parcelApi,
+    maps_api:     mapsApi,
     wallet,
     bus,
+    mailgun,
+    s3,
+    mesomb,
   };
 
   return {

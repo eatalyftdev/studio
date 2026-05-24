@@ -77,6 +77,11 @@ const baseLayout = (content: string, previewText = '') => `
 </html>
 `;
 
+/** Standalone wrapper used by signup API for welcome emails */
+export function welcomeTemplate({ name, role }: { name: string; role: string }): string {
+  return templates.welcome(name);
+}
+
 export const templates = {
   // ─── TRANSACTIONAL ───────────────────────────────────────────────────────
 

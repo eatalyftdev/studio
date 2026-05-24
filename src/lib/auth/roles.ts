@@ -100,6 +100,30 @@ export const ROLE_META: Record<Role, {
     redirectAfterSignup: '/handyman/onboarding',
     defaultStatus: 'pending',
   },
+  nanny: {
+    label: 'Caregiver',
+    description: 'Offer nanny & home care services',
+    accent: '#ec4899',
+    accentHover: '#db2777',
+    bg: '#1a0f14',
+    icon: '👶',
+    tagline: 'Connect with families who need you.',
+    features: ['Safe Booking System', 'Profile Verification', 'Flexible Hours'],
+    redirectAfterSignup: '/nanny/dashboard',
+    defaultStatus: 'pending',
+  },
+  hotel: {
+    label: 'Hotel',
+    description: 'Manage your hotel or guesthouse',
+    accent: '#a855f7',
+    accentHover: '#9333ea',
+    bg: '#0f0a1a',
+    icon: '🏨',
+    tagline: 'Manage rooms and grow your business.',
+    features: ['Booking Management', 'Revenue Dashboard', 'Guest Insights'],
+    redirectAfterSignup: '/hotel/dashboard',
+    defaultStatus: 'pending',
+  },
   dispatch: {
     label: 'Dispatcher',
     description: 'Manage operations & routing',
@@ -185,6 +209,20 @@ export const ROLE_FIELDS: Record<Role, FieldDef[]> = {
     { name: 'experience_yrs',label: 'Years of Experience',  type: 'number', placeholder: '3',    required: true },
     { name: 'rate_per_hour', label: 'Rate per Hour (XAF)',  type: 'number', placeholder: '5000', required: true },
     { name: 'city',          label: 'Operating City',       type: 'text',   placeholder: 'Douala', required: true },
+  ],
+
+  nanny: [
+    { name: 'service_type',  label: 'Service Type',         type: 'select', options: ['Nanny / Childcare','Housemaid / Cleaner','Personal Cook','Elderly Care','Babysitter'], required: true },
+    { name: 'rate_per_hour', label: 'Hourly Rate (XAF)',     type: 'number', placeholder: '1500', required: true },
+    { name: 'city',          label: 'City',                  type: 'text',   placeholder: 'Douala', required: true },
+  ],
+
+  hotel: [
+    { name: 'hotel_name',     label: 'Hotel / Property Name', type: 'text',   placeholder: 'Grand Hotel Douala', required: true },
+    { name: 'hotel_category', label: 'Category',              type: 'select', options: ['Budget (1★)','Economy (2★)','Standard (3★)','Superior (4★)','Luxury (5★)','Guesthouse','Serviced Apartment'], required: true },
+    { name: 'total_rooms',    label: 'Total Rooms',           type: 'number', placeholder: '10', required: true },
+    { name: 'address',        label: 'Address',               type: 'text',   placeholder: 'Street, Neighborhood', required: true },
+    { name: 'city',           label: 'City',                  type: 'text',   placeholder: 'Douala', required: true },
   ],
 
   dispatch: [

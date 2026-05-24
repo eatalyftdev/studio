@@ -112,7 +112,7 @@ export default function HandymanSignupPage() {
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Specialty</label>
-            <AuthSelect icon={Wrench} error={errors.specialty?.message} {...register('specialty')}>
+            <AuthSelect error={errors.specialty?.message} {...register('specialty')}>
               <option value="">Select specialty...</option>
               {SPECIALTIES.map(s => <option key={s} value={s}>{s}</option>)}
             </AuthSelect>
