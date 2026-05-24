@@ -45,6 +45,8 @@ const PUBLIC_AUTH = new Set([
   '/station/login','/creator/login','/ledger/login','/dispatch/login',
   '/user/login','/user/register','/login','/register',
   '/forgot-password','/auth/pending','/auth/callback','/auth/login',
+  '/auth/confirm','/auth/reset-password',
+  '/admin/magic-link','/admin/setup',
 ]);
 
 // Always-public path prefixes (no auth check at all)
