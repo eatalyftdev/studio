@@ -1,16 +1,18 @@
+/**
+ * POST /api/s3/delete
+ * Securely deletes an S3 asset after verifying ownership via Supabase.
+ *
+ * Body: { assetId }
+ * Auth: Supabase JWT (Bearer) or Firebase ID token
+ */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { s3Client, BUCKET_NAME } from '@/lib/aws';
 import { DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { getDb } from '@/ai/firebase';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { verifyToken } from '@/lib/api-auth';
 
-/**
- * @fileOverview Secure Asset Termination Node.
- * Enforces ownership audit before purging objects from S3.
- */
-
-export const runtime = "nodejs";
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
@@ -22,38 +24,55 @@ export async function POST(request: NextRequest) {
     const { assetId } = await request.json();
 
     if (!assetId) {
-      return NextResponse.json({ error: 'MISSING_ASSET_ID', message: 'assetId is required.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'MISSING_ASSET_ID', message: 'assetId is required.' },
+        { status: 400 }
+      );
     }
 
-    const db = getDb();
-    const assetRef = db.collection('system_assets').doc(assetId);
-    const assetSnap = await assetRef.get();
+    if (assetId.startsWith('local_')) {
+      return NextResponse.json({ success: true, message: 'Local asset cleared.' });
+    }
 
-    if (!assetSnap.exists) {
+    const admin = getAdminClient();
+    if (!admin) {
+      return NextResponse.json({ error: 'DATABASE_UNAVAILABLE' }, { status: 503 });
+    }
+
+    // Fetch asset and verify ownership
+    const { data: asset, error } = await admin
+      .from('system_assets')
+      .select('id, owner_id, object_key')
+      .eq('id', assetId)
+      .single();
+
+    if (error || !asset) {
       return NextResponse.json({ error: 'NOT_FOUND', message: 'Asset not found.' }, { status: 404 });
     }
 
-    const assetData = assetSnap.data()!;
-
-    // Security: Enforce ownership — token uid must match stored ownerId
-    if (assetData.ownerId !== userId) {
-      return NextResponse.json({ error: 'FORBIDDEN', message: 'You do not own this asset.' }, { status: 403 });
+    if (asset.owner_id !== userId) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN', message: 'You do not own this asset.' },
+        { status: 403 }
+      );
     }
 
-    // 1. Purge from S3
-    const deleteCommand = new DeleteObjectCommand({
-      Bucket: BUCKET_NAME,
-      Key: assetData.objectKey,
-    });
+    // Delete from S3
+    if (BUCKET_NAME && asset.object_key) {
+      await s3Client.send(new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: asset.object_key }));
+    }
 
-    await s3Client.send(deleteCommand);
+    // Remove from Supabase
+    await admin.from('system_assets').delete().eq('id', assetId);
+    await admin.from('user_documents').delete().eq('asset_id', assetId);
 
-    // 2. Erase Metadata
-    await assetRef.delete();
+    return NextResponse.json({ success: true, message: 'Asset deleted successfully.' });
 
-    return NextResponse.json({ success: true, message: "Asset node purged from cluster." });
-
-  } catch {
-    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
+  } catch (err: any) {
+    console.error('[s3/delete] error:', err?.message);
+    return NextResponse.json(
+      { error: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' },
+      { status: 500 }
+    );
   }
 }

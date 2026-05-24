@@ -1,21 +1,27 @@
+/**
+ * POST /api/s3/upload-url
+ * Generates a presigned S3 PUT URL for direct client-side uploads.
+ * Tracks asset metadata in Supabase `system_assets` table.
+ *
+ * Body: { fileName, fileType, folder, docType?, role?, fileSize? }
+ * Auth: Supabase JWT (Bearer) or Firebase ID token
+ */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { s3Client, BUCKET_NAME } from '@/lib/aws';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { getDb } from '@/ai/firebase';
-import { Timestamp } from 'firebase-admin/firestore';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { verifyToken } from '@/lib/api-auth';
 
-/**
- * @fileOverview Presigned URL Generator for Secure Direct-to-S3 Uploads.
- * Synchronized with af-south-1 regional host taxonomy.
- */
+export const runtime  = 'nodejs';
+export const dynamic  = 'force-dynamic';
 
-export const runtime = "nodejs";
-export const dynamic = 'force-dynamic';
-
-const VALID_FOLDERS = ['users', 'drivers', 'agents', 'vendors', 'handyman', 'nannies', 'hotels', 'blog', 'system', 'temp', 'partners', 'travel', 'menu', 'agencies', 'chat'];
+const VALID_FOLDERS = [
+  'users', 'drivers', 'agents', 'vendors', 'handyman', 'nannies',
+  'hotels', 'blog', 'system', 'temp', 'partners', 'travel',
+  'menu', 'agencies', 'chat', 'sub_agents',
+];
 
 export async function POST(request: NextRequest) {
   const authResult = await verifyToken(request);
@@ -23,61 +29,83 @@ export async function POST(request: NextRequest) {
   const userId = authResult.decoded.uid;
 
   try {
-    const { fileName, fileType, folder } = await request.json();
+    const body = await request.json();
+    const { fileName, fileType, folder, docType, role, fileSize } = body;
 
     if (!fileName || !fileType || !folder) {
-      return NextResponse.json({ error: 'MISSING_PARAMS', message: 'fileName, fileType and folder are required.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'MISSING_PARAMS', message: 'fileName, fileType and folder are required.' },
+        { status: 400 }
+      );
     }
 
     if (!VALID_FOLDERS.includes(folder)) {
-      return NextResponse.json({ error: `Invalid folder vertical: ${folder}` }, { status: 400 });
+      return NextResponse.json({ error: `Invalid folder: ${folder}` }, { status: 400 });
     }
 
-    // CRITICAL: Prevent malformed URL generation if BUCKET_NAME is missing
     if (!BUCKET_NAME || BUCKET_NAME.trim() === '' || BUCKET_NAME === 'undefined') {
-        return NextResponse.json({ error: 'S3_CONFIG_MISSING', message: 'Cloud storage is not configured.' }, { status: 503 });
+      return NextResponse.json(
+        { error: 'S3_CONFIG_MISSING', message: 'Cloud storage is not configured.' },
+        { status: 503 }
+      );
     }
 
-    // 1. Enforce Folder-Level Security
-    const timestamp = Date.now();
-    const safeFileName = fileName.replace(/[^a-z0-9.]/gi, '_').toLowerCase();
-    const objectKey = `${folder}/${userId}/${timestamp}-${safeFileName}`;
+    // Build scoped S3 key
+    const timestamp    = Date.now();
+    const safeFileName = fileName.replace(/[^a-z0-9._-]/gi, '_').toLowerCase();
+    const objectKey    = `${folder}/${userId}/${timestamp}-${safeFileName}`;
 
-    // 2. Generate Signed URL
+    // Determine if the file should be publicly readable (profile photos) or private (documents)
+    const isDocument   = !!docType;
+    const isPublic     = !isDocument && (fileType.startsWith('image/'));
+
+    // Generate presigned PUT URL (5-minute window)
     const command = new PutObjectCommand({
-      Bucket: BUCKET_NAME,
-      Key: objectKey,
+      Bucket:      BUCKET_NAME,
+      Key:         objectKey,
       ContentType: fileType,
+      // NOTE: ACL is only applied if bucket allows it; public-read for profile media
+      ...(isPublic ? { ACL: 'public-read' as const } : {}),
     });
 
-    // Signed URL expires in 5 minutes
     const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
-    
-    // Virtual-hosted style URL for af-south-1 (mandatory for modern S3 regions)
-    const publicUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION || 'af-south-1'}.amazonaws.com/${objectKey}`;
 
-    // 3. Record Metadata in Firestore via Admin SDK
-    const db = getDb();
-    const assetRef = db.collection('system_assets').doc();
-    await assetRef.set({
-        id: assetRef.id,
-        ownerId: userId,
-        objectKey,
-        fileUrl: publicUrl,
-        mimeType: fileType,
+    const region    = process.env.AWS_REGION || 'af-south-1';
+    const publicUrl = isPublic
+      ? `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/${objectKey}`
+      : `s3://${BUCKET_NAME}/${objectKey}`;  // private — use presign endpoint to access
+
+    // Record metadata in Supabase system_assets
+    const admin    = getAdminClient();
+    let   assetId  = `local_${timestamp}`;
+
+    if (admin) {
+      const { data: asset, error } = await admin.from('system_assets').insert({
+        owner_id:      userId,
+        owner_role:    role || null,
+        object_key:    objectKey,
+        file_url:      publicUrl,
+        mime_type:     fileType,
         folder,
-        uploadedAt: Timestamp.now(),
-        status: 'pending' 
-    });
+        doc_type:      docType || null,
+        is_public:     isPublic,
+        status:        'pending',
+        file_size:     fileSize || null,
+        original_name: fileName,
+      }).select('id').single();
 
-    return NextResponse.json({ 
-        signedUrl, 
-        publicUrl, 
-        objectKey,
-        assetId: assetRef.id 
-    });
+      if (!error && asset) {
+        assetId = asset.id;
+      }
+    }
 
-  } catch {
-    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
+    return NextResponse.json({ signedUrl, publicUrl, objectKey, assetId, isPublic });
+
+  } catch (err: any) {
+    console.error('[upload-url] error:', err?.message);
+    return NextResponse.json(
+      { error: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' },
+      { status: 500 }
+    );
   }
 }

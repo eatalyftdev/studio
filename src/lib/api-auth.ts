@@ -149,16 +149,48 @@ export async function verifyToken(request: NextRequest): Promise<{ decoded: Deco
     };
   }
 
+  // ── 1. Try Firebase ID token ──────────────────────────────────────────────
   try {
     const { getAuth } = await import('@/ai/firebase');
     const auth = getAuth();
     const decoded = await auth.verifyIdToken(token);
     return { decoded };
   } catch {
-    return {
-      error: NextResponse.json({ error: 'AUTH_FAILED', message: 'Invalid or expired token.' }, { status: 401 }),
-    };
+    // Firebase verify failed — fall through to Supabase
   }
+
+  // ── 2. Try Supabase JWT ───────────────────────────────────────────────────
+  try {
+    const { getAdminClient } = await import('@/lib/supabase/admin');
+    const admin = getAdminClient();
+    if (admin) {
+      const { data: { user }, error } = await admin.auth.getUser(token);
+      if (!error && user) {
+        const meta = (user.user_metadata || {}) as Record<string, any>;
+        const now  = Math.floor(Date.now() / 1000);
+        return {
+          decoded: {
+            uid:        user.id,
+            sub:        user.id,
+            email:      user.email ?? '',
+            role:       meta.role ?? 'user',
+            aud:        'supabase',
+            iss:        'supabase',
+            auth_time:  now,
+            iat:        now,
+            exp:        now + 3600,
+            firebase:   { identities: {}, sign_in_provider: 'supabase' },
+          } as DecodedIdToken,
+        };
+      }
+    }
+  } catch {
+    // Supabase verify also failed
+  }
+
+  return {
+    error: NextResponse.json({ error: 'AUTH_FAILED', message: 'Invalid or expired token.' }, { status: 401 }),
+  };
 }
 
 /* ── Admin Guard ───────────────────────────────────────────────────────────── */
