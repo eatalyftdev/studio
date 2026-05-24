@@ -1,0 +1,400 @@
+# EataLyft — Supabase Auth Integration Guide
+> Generated: May 2026 | Project: `mwrqparialiqdfgxiave` | Region: `eu-west-2`
+
+---
+
+## ✅ What Was Fixed (Applied to Supabase)
+
+| # | Fix | Status |
+|---|-----|--------|
+| 1 | `display_name` synced from Firebase metadata → profiles | ✅ Done |
+| 2 | Vendor accounts: role fixed `customer` → `vendor` | ✅ Done |
+| 3 | Admin accounts: role fixed `customer` → `admin` | ✅ Done |
+| 4 | JWT `app_meta_data.role` synced for all 21 users | ✅ Done |
+| 5 | `handle_new_user()` trigger created (signup → auto profile) | ✅ Done |
+| 6 | `sync_profile_role_to_auth()` trigger (role changes → JWT) | ✅ Done |
+| 7 | `firebase_uid` column added + backfilled on profiles | ✅ Done |
+| 8 | Wallet auto-create trigger on signup | ✅ Done |
+
+---
+
+## 🔑 Step 1 — Supabase Dashboard Settings
+
+### 1.1 Set Site URL + Redirect URLs
+Go to: **Supabase Dashboard → Authentication → URL Configuration**
+
+```
+Site URL:
+  https://eatalyft.cm
+
+Redirect URLs (add ALL of these):
+  https://eatalyft.cm/**
+  https://eatalyft.cm/auth/callback
+  https://eatalyft.cm/auth/confirm
+  https://www.eatalyft.cm/**
+  https://www.eatalyft.cm/auth/callback
+```
+
+### 1.2 Email Templates
+Go to: **Authentication → Email Templates**
+
+#### Confirm Signup
+```html
+<h2>Welcome to EataLyft 🍽</h2>
+<p>Hi {{ .Email }},</p>
+<p>Thanks for signing up! Please confirm your email address to activate your account.</p>
+<p>
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/dashboard"
+     style="background:#4CAF50;color:white;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block">
+    Verify My Email
+  </a>
+</p>
+<p>Or copy this link: {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email</p>
+<p>This link expires in 24 hours.</p>
+<p>— The EataLyft Team</p>
+```
+
+#### Password Reset
+```html
+<h2>Reset Your EataLyft Password</h2>
+<p>Hi {{ .Email }},</p>
+<p>Click below to set a new password:</p>
+<p>
+  <a href="{{ .SiteURL }}/auth/reset-password?token_hash={{ .TokenHash }}&type=recovery"
+     style="background:#4CAF50;color:white;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block">
+    Reset Password
+  </a>
+</p>
+<p>If you didn't request this, ignore this email.</p>
+<p>— The EataLyft Team</p>
+```
+
+---
+
+## 🚨 Step 2 — Send Password Resets to All Migrated Users
+
+All 20 migrated users have no usable password. Send reset emails from your app:
+
+```typescript
+// scripts/send-password-resets.ts
+import { createClient } from '@supabase/supabase-js'
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!   // service role — server only
+)
+
+const migratedEmails = [
+  'garden@eatalyft.cm', 'njeiforbi@eatalyft.cm', 'nation@eatalyft.cm',
+  'vivi@eatalyft.cm', 'rose@eatalyft.cm', 'eatalyftcmr@gmail.com',
+  'hotel@eatalyft.cm', 'admin@eatalyft.cm', 'eatalyft.dev@gmail.com',
+  'ndangawilton21@gmail.com', 'rawlingsmandela1@gmail.com',
+  'ndangamarina08@gmail.com', 'dakid2de@gmail.com', 'frufarad88@gmail.com',
+  'adumohammed2002@gmail.com', 'shalomndumbi247@gmail.com',
+  'ngwaboy88@gmail.com', 'ndumbipraises25@gmail.com',
+  'nkwatewaltersnchinda@gmail.com', 'superadmin@eatalyft.com'
+]
+
+for (const email of migratedEmails) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: 'https://eatalyft.cm/auth/reset-password'
+  })
+  if (error) console.error(`Failed: ${email}`, error)
+  else console.log(`✓ Reset sent: ${email}`)
+  await new Promise(r => setTimeout(r, 300)) // rate limit buffer
+}
+```
+
+---
+
+## 💻 Step 3 — App Code
+
+### 3.1 Supabase Client Setup
+```typescript
+// lib/supabase/client.ts
+import { createBrowserClient } from '@supabase/ssr'
+
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+}
+```
+
+```typescript
+// lib/supabase/server.ts
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+
+export async function createClient() {
+  const cookieStore = await cookies()
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() { return cookieStore.getAll() },
+        setAll(cookiesToSet) {
+          try { cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options))
+          } catch {}
+        }
+      }
+    }
+  )
+}
+```
+
+### 3.2 Sign Up
+```typescript
+// Sign up new user — profile auto-created by trigger
+export async function signUp(email: string, password: string, displayName: string) {
+  const supabase = createClient()
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        display_name: displayName,
+        role: 'customer'          // trigger reads this
+      },
+      emailRedirectTo: 'https://eatalyft.cm/auth/confirm'
+    }
+  })
+  return { data, error }
+}
+```
+
+### 3.3 Sign In
+```typescript
+export async function signIn(email: string, password: string) {
+  const supabase = createClient()
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  
+  if (data.session) {
+    // Role is in JWT — no extra DB call needed
+    const role = data.session.user.app_metadata?.role
+    return { session: data.session, role, error: null }
+  }
+  return { session: null, role: null, error }
+}
+```
+
+### 3.4 Auth Callback Route
+```typescript
+// app/auth/callback/route.ts
+import { createClient } from '@/lib/supabase/server'
+import { NextResponse } from 'next/server'
+
+export async function GET(request: Request) {
+  const { searchParams, origin } = new URL(request.url)
+  const code  = searchParams.get('code')
+  const next  = searchParams.get('next') ?? '/dashboard'
+
+  if (code) {
+    const supabase = await createClient()
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    if (!error) return NextResponse.redirect(`${origin}${next}`)
+  }
+  return NextResponse.redirect(`${origin}/auth/error`)
+}
+```
+
+### 3.5 Email Confirm Route
+```typescript
+// app/auth/confirm/route.ts
+import { createClient } from '@/lib/supabase/server'
+import { NextResponse } from 'next/server'
+import { type EmailOtpType } from '@supabase/supabase-js'
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url)
+  const token_hash = searchParams.get('token_hash')
+  const type       = searchParams.get('type') as EmailOtpType | null
+  const next       = searchParams.get('next') ?? '/dashboard'
+
+  if (token_hash && type) {
+    const supabase = await createClient()
+    const { error } = await supabase.auth.verifyOtp({ type, token_hash })
+    if (!error) {
+      return NextResponse.redirect(`https://eatalyft.cm${next}`)
+    }
+  }
+  return NextResponse.redirect('https://eatalyft.cm/auth/error?reason=invalid-token')
+}
+```
+
+### 3.6 Password Reset Route
+```typescript
+// app/auth/reset-password/page.tsx  (client component)
+'use client'
+import { useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { useRouter } from 'next/navigation'
+
+export default function ResetPassword() {
+  const [password, setPassword] = useState('')
+  const [loading, setLoading]   = useState(false)
+  const router = useRouter()
+  const supabase = createClient()
+
+  async function handleReset(e: React.FormEvent) {
+    e.preventDefault()
+    setLoading(true)
+    const { error } = await supabase.auth.updateUser({ password })
+    if (!error) {
+      router.push('/dashboard?welcome=1')
+    } else {
+      alert(error.message)
+    }
+    setLoading(false)
+  }
+
+  return (
+    <form onSubmit={handleReset}>
+      <h1>Set Your Password</h1>
+      <input
+        type="password" minLength={8} required
+        placeholder="New password (min 8 characters)"
+        value={password} onChange={e => setPassword(e.target.value)}
+      />
+      <button type="submit" disabled={loading}>
+        {loading ? 'Saving...' : 'Set Password & Sign In'}
+      </button>
+    </form>
+  )
+}
+```
+
+### 3.7 Auth Middleware (protect routes)
+```typescript
+// middleware.ts
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from 'next/server'
+
+export async function middleware(request: NextRequest) {
+  let response = NextResponse.next({ request })
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() { return request.cookies.getAll() },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options))
+        }
+      }
+    }
+  )
+
+  const { data: { user } } = await supabase.auth.getUser()
+  const path  = request.nextUrl.pathname
+  const role  = user?.app_metadata?.role as string | undefined
+
+  // Public routes
+  const publicRoutes = ['/', '/auth', '/menu', '/restaurants']
+  if (publicRoutes.some(r => path.startsWith(r))) return response
+
+  // Auth guard
+  if (!user) {
+    return NextResponse.redirect(new URL('/auth/login', request.url))
+  }
+
+  // Role-based routing
+  if (path.startsWith('/admin') && !['admin','superadmin'].includes(role ?? '')) {
+    return NextResponse.redirect(new URL('/dashboard', request.url))
+  }
+  if (path.startsWith('/vendor') && !['vendor','admin','superadmin'].includes(role ?? '')) {
+    return NextResponse.redirect(new URL('/dashboard', request.url))
+  }
+
+  return response
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)']
+}
+```
+
+### 3.8 Get current user + role hook
+```typescript
+// hooks/useUser.ts
+import { useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import type { User } from '@supabase/supabase-js'
+
+interface EatalyftUser extends User {
+  role: string
+  display_name: string
+}
+
+export function useUser() {
+  const [user, setUser]       = useState<EatalyftUser | null>(null)
+  const [loading, setLoading] = useState(true)
+  const supabase = createClient()
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        setUser({
+          ...session.user,
+          role:         session.user.app_metadata?.role ?? 'customer',
+          display_name: session.user.user_metadata?.display_name ?? ''
+        })
+      }
+      setLoading(false)
+    })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_, session) => {
+        setUser(session?.user ? {
+          ...session.user,
+          role:         session.user.app_metadata?.role ?? 'customer',
+          display_name: session.user.user_metadata?.display_name ?? ''
+        } : null)
+      }
+    )
+    return () => subscription.unsubscribe()
+  }, [])
+
+  return { user, loading, isAdmin: ['admin','superadmin'].includes(user?.role ?? '') }
+}
+```
+
+---
+
+## 🌐 Step 4 — DNS / Domain (eatalyft.cm)
+
+Add these DNS records to point `eatalyft.cm` to Vercel / your host:
+
+| Type | Name | Value |
+|------|------|-------|
+| A | `@` | Your server IP or Vercel IP |
+| CNAME | `www` | `cname.vercel-dns.com` |
+
+Then in Vercel → Project Settings → Domains → add `eatalyft.cm`
+
+---
+
+## 🔐 .env.local
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://mwrqparialiqdfgxiave.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-anon-key>
+SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>  # server only, never expose
+```
+
+---
+
+## 📊 Current Auth State (Post-Migration)
+
+| Role | Count | Status |
+|------|-------|--------|
+| superadmin | 2 | ✅ Ready |
+| admin | 2 | ✅ Fixed |
+| vendor | 7 | ✅ Fixed |
+| customer | 10 | ✅ Ready |
+| **Total** | **21** | **All confirmed, JWT synced** |
+
+**Action required:** Run the password-reset script above to email all 20 migrated users so they can set their own password and sign in.
