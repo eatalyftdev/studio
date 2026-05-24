@@ -94,9 +94,27 @@ export async function middleware(request: NextRequest) {
   // refreshed session cookie is written back to the browser.
   let supabaseResponse = NextResponse.next({ request });
 
+  const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL  || '';
+  const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+
+  // If Supabase is not configured, allow all public routes and login pages through
+  // Protected routes without Supabase will redirect to the portal login page
+  if (!supabaseUrl || !supabaseAnon) {
+    const match = PROTECTED.find(({ prefix }) => pathname.startsWith(prefix));
+    if (match) {
+      const sub = pathname.slice(match.prefix.length);
+      if (sub === '/login' || sub === '/register' || sub === '/signup' || sub === '' ||
+          sub.startsWith('/signup/')) return supabaseResponse;
+      const loginUrl = new URL(`${match.prefix}/login`, request.url);
+      loginUrl.searchParams.set('next', pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    return supabaseResponse;
+  }
+
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl,
+    supabaseAnon,
     {
       cookies: {
         getAll() {
