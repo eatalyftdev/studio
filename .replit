@@ -88,6 +88,8 @@ ELYFT_MAX_TOKENS = "1000"
 NEXT_PUBLIC_SUPABASE_URL = "https://mwrqparialiqdfgxiave.supabase.co"
 WEBSOCKET_SECRET = "eatalyft-ws-secret-dev-2024"
 ADMIN_SECRET = "eatalyft-admin-secret-dev-2024"
+SESSION_JWT_SECRET = "9cTU0r8ZegVg/S9tie2tZyJZ+8283NOdEJZNGYNnzwCnjSkKavBpuJnapypzwhWO"
+AUTH_TOKEN_SECRET = "fuVqG9RlWn8th8UzMsMCKiWl9WnMxOh32eIbwu2EEUwVjOdO2XGJbSw9BKPBN5uC"
 
 [[ports]]
 localPort = 3001
