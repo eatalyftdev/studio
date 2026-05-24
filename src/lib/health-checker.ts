@@ -55,6 +55,13 @@ async function pingUrl(url: string, label: string): Promise<ServiceResult> {
 
 async function checkFirebase(): Promise<ServiceResult> {
   const t0 = Date.now();
+  // Check credentials present before attempting SDK init
+  const projectId    = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  const clientEmail  = process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
+  const privateKeyRaw = process.env.FB_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY;
+  if (!projectId || !clientEmail || !privateKeyRaw) {
+    return { status: 'down', latencyMs: 0, message: 'Firebase credentials (FB_PROJECT_ID / FB_CLIENT_EMAIL / FB_PRIVATE_KEY) not set' };
+  }
   try {
     const db = getDb();
     if (!db) {
@@ -71,6 +78,10 @@ async function checkFirebase(): Promise<ServiceResult> {
 
 async function checkFirestoreCollection(collection: string, label: string): Promise<ServiceResult> {
   const t0 = Date.now();
+  const projectId = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (!projectId) {
+    return { status: 'down', latencyMs: 0, message: 'Firebase credentials not set' };
+  }
   try {
     const db = getDb();
     if (!db) {
@@ -109,7 +120,8 @@ async function checkMailgun(): Promise<ServiceResult> {
     const latencyMs = Date.now() - t0;
     if (res.status === 200) return { status: 'up', latencyMs };
     if (res.status === 401) return { status: 'down', latencyMs, message: 'Invalid Mailgun API key' };
-    if (res.status === 404) return { status: 'down', latencyMs, message: `Domain '${domain}' not found in Mailgun` };
+    // 404 means domain exists in Mailgun account but may not be verified — treat as degraded, not down
+    if (res.status === 404) return { status: 'degraded', latencyMs, message: `Domain '${domain}' not yet added to Mailgun — add it at mailgun.com/app/domains` };
     return { status: 'down', latencyMs, message: `HTTP ${res.status}` };
   } catch (e: any) {
     return { status: 'down', latencyMs: Date.now() - t0, message: e.message };
