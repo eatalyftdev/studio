@@ -1,13 +1,14 @@
 /**
- * @fileOverview Email Campaign Dispatch Node.
+ * Email Campaign Dispatch — Supabase-backed
  * Sends mass email campaigns to segmented audiences via Mailgun.
- * Records delivery manifests in Firestore for analytics tracking.
- * Requires:  Authorization: Bearer <admin-id-token>
+ * Reads campaigns from Supabase `email_campaigns` table.
+ * Reads templates from Supabase `email_templates` table.
+ * Reads recipients from Supabase `profiles` table.
+ * Requires: Authorization: Bearer <admin-id-token>
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/ai/firebase';
-import { Timestamp } from 'firebase-admin/firestore';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { requireAdmin } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
@@ -15,11 +16,10 @@ import { logger } from '@/lib/server-logger';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-
-function extractName(data: any): string {
-  if (data.displayName) return data.displayName;
-  if (data.firstName || data.lastName) return `${data.firstName || ''} ${data.lastName || ''}`.trim();
-  if (data.name) return data.name;
+function extractName(p: any): string {
+  if (p.full_name)  return p.full_name;
+  if (p.first_name || p.last_name) return `${p.first_name || ''} ${p.last_name || ''}`.trim();
+  if (p.name)       return p.name;
   return 'Valued Customer';
 }
 
@@ -32,56 +32,73 @@ export async function POST(req: NextRequest) {
     const { campaignId } = body;
     if (!campaignId) return NextResponse.json({ error: 'campaignId required' }, { status: 400 });
 
-    const db = getDb();
-    if (!db) return NextResponse.json({ error: 'DB unavailable' }, { status: 500 });
+    const admin = getAdminClient();
+    if (!admin) return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
 
-    const campaignRef = db.collection('email_campaigns').doc(campaignId);
-    const campaignSnap = await campaignRef.get();
-    if (!campaignSnap.exists) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+    // ── Load campaign ────────────────────────────────────────────────────────
+    const { data: campaign, error: campErr } = await admin
+      .from('email_campaigns')
+      .select('*')
+      .eq('id', campaignId)
+      .single();
 
-    const campaign = campaignSnap.data() as any;
-    if (campaign.status === 'SENT') return NextResponse.json({ error: 'Campaign already sent' }, { status: 400 });
+    if (campErr || !campaign) {
+      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+    }
+    if (campaign.status === 'SENT') {
+      return NextResponse.json({ error: 'Campaign already sent' }, { status: 400 });
+    }
 
-    await campaignRef.update({ status: 'SENDING', startedAt: Timestamp.now() });
+    await admin
+      .from('email_campaigns')
+      .update({ status: 'SENDING', started_at: new Date().toISOString() })
+      .eq('id', campaignId);
 
-    // ── Load template HTML if templateId is set but htmlContent is empty ────
-    let htmlContent = campaign.htmlContent || '';
-    let subject = campaign.subject || '(No Subject)';
+    // ── Load template if needed ──────────────────────────────────────────────
+    let htmlContent = campaign.html_content || '';
+    let subject     = campaign.subject      || '(No Subject)';
 
-    if (campaign.templateId && !htmlContent) {
-      const tSnap = await db.doc(`system/settings/email_templates/${campaign.templateId}`).get();
-      if (tSnap.exists) {
-        htmlContent = tSnap.data()!.htmlContent || '';
-        subject = campaign.subject || tSnap.data()!.subject || subject;
+    if (campaign.template_id && !htmlContent) {
+      const { data: tpl } = await admin
+        .from('email_templates')
+        .select('html_content, subject')
+        .eq('id', campaign.template_id)
+        .single();
+      if (tpl) {
+        htmlContent = tpl.html_content || '';
+        subject     = campaign.subject || tpl.subject || subject;
       }
     }
 
     if (!htmlContent) {
-      await campaignRef.update({ status: 'FAILED' });
+      await admin.from('email_campaigns').update({ status: 'FAILED' }).eq('id', campaignId);
       return NextResponse.json({ error: 'No HTML content for campaign' }, { status: 400 });
     }
 
-    // ── Collect recipients ─────────────────────────────────────────────────
-    let usersQuery: any = db.collection('users');
+    // ── Collect recipients from Supabase profiles ────────────────────────────
+    let profilesQuery = admin
+      .from('profiles')
+      .select('id, full_name, first_name, last_name, email, role')
+      .eq('status', 'active')
+      .not('email', 'is', null)
+      .limit(1000);
+
     if (campaign.audience && campaign.audience !== 'all') {
-      usersQuery = usersQuery.where('role', '==', campaign.audience);
+      profilesQuery = profilesQuery.eq('role', campaign.audience);
     }
 
-    const usersSnap = await usersQuery.limit(1000).get();
+    const { data: profiles } = await profilesQuery;
 
-    interface Recipient { email: string; name: string; }
-    const recipients: Recipient[] = [];
-    for (const d of usersSnap.docs) {
-      if (d.id === '_init') continue;
-      const data = d.data();
-      if (!data.email) continue;
-      const name = extractName(data);
-      if (!recipients.find(r => r.email === data.email)) {
-        recipients.push({ email: data.email, name });
-      }
+    const recipients: { email: string; name: string }[] = [];
+    const seen = new Set<string>();
+    for (const p of profiles || []) {
+      if (!p.email || seen.has(p.email)) continue;
+      seen.add(p.email);
+      recipients.push({ email: p.email, name: extractName(p) });
     }
 
-    let sent = 0;
+    // ── Send loop ────────────────────────────────────────────────────────────
+    let sent   = 0;
     let failed = 0;
 
     for (const recipient of recipients) {
@@ -94,33 +111,39 @@ export async function POST(req: NextRequest) {
         date:      new Date().toLocaleDateString('en-GB'),
       };
 
-      const personalSubject = subject.replace(/\{\{(\w+)\}\}/g, (_: string, k: string) => vars[k] || `{{${k}}}`);
+      const personalSubject = subject.replace(
+        /\{\{(\w+)\}\}/g,
+        (_: string, k: string) => vars[k] || `{{${k}}}`
+      );
 
       const result = await sendEmail({
         to:           recipient.email,
         subject:      personalSubject,
         html:         htmlContent,
-        templateName: campaign.name,
-        from:         campaign.fromSender || 'promotions',
+        templateName: campaign.name || campaignId,
+        from:         campaign.from_sender || 'promotions',
         variables:    vars,
         metadata:     { campaignId },
       });
+
       if (result.success) sent++;
       else failed++;
       await new Promise(r => setTimeout(r, 100));
     }
 
-    await campaignRef.update({
-      status: 'SENT',
-      sentAt: Timestamp.now(),
-      recipientCount: sent + failed,
-      sentCount: sent,
-      failedCount: failed,
-    });
+    await admin.from('email_campaigns').update({
+      status:          'SENT',
+      sent_at:         new Date().toISOString(),
+      recipient_count: sent + failed,
+      sent_count:      sent,
+      failed_count:    failed,
+    }).eq('id', campaignId);
 
     return NextResponse.json({ success: true, sent, failed, total: recipients.length });
-  } catch {
-    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
+
+  } catch (err: any) {
+    logger.error('[Campaign] dispatch failed', { route: '/api/email/campaign', extra: { error: err.message } });
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' }, { status: 500 });
   }
 }
 

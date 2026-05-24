@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/ai/firebase';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { DEFAULT_SENDERS, type EmailSender } from '@/lib/mail/types';
 import { requireAdmin } from '@/lib/api-auth';

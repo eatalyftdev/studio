@@ -1,9 +1,9 @@
 /**
  * EataLyft Health Checker
  * Central module for checking all platform services including Railway microservices.
+ * Primary data layer: Supabase. Firebase checks are optional (degraded, not down, when unconfigured).
  */
 
-import { getDb } from '@/ai/firebase';
 import { RIDE_API_URL, PARCEL_API_URL, FOOD_API_URL } from '@/lib/api-config';
 
 export type ServiceStatus = 'up' | 'down' | 'degraded';
@@ -55,42 +55,44 @@ async function pingUrl(url: string, label: string): Promise<ServiceResult> {
 
 async function checkFirebase(): Promise<ServiceResult> {
   const t0 = Date.now();
-  // Check credentials present before attempting SDK init
   const projectId    = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   const clientEmail  = process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
   const privateKeyRaw = process.env.FB_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY;
+  // Firebase is optional — platform primary layer is now Supabase
   if (!projectId || !clientEmail || !privateKeyRaw) {
-    return { status: 'down', latencyMs: 0, message: 'Firebase credentials (FB_PROJECT_ID / FB_CLIENT_EMAIL / FB_PRIVATE_KEY) not set' };
+    return { status: 'degraded', latencyMs: 0, message: 'Firebase not configured (optional — platform uses Supabase)' };
   }
   try {
+    const { getDb } = await import('@/ai/firebase');
     const db = getDb();
     if (!db) {
-      return { status: 'down', latencyMs: Date.now() - t0, message: 'Admin SDK not initialized' };
+      return { status: 'degraded', latencyMs: Date.now() - t0, message: 'Firebase Admin SDK not initialized' };
     }
     await db.doc('system/settings').get();
     return { status: 'up', latencyMs: Date.now() - t0 };
   } catch (err: any) {
     const msg = err?.message || 'Firestore unreachable';
-    console.error(`[MONITOR] firebase DOWN — ${msg}`);
-    return { status: 'down', latencyMs: Date.now() - t0, message: msg };
+    console.warn(`[MONITOR] firebase DEGRADED — ${msg}`);
+    return { status: 'degraded', latencyMs: Date.now() - t0, message: msg };
   }
 }
 
-async function checkFirestoreCollection(collection: string, label: string): Promise<ServiceResult> {
+async function checkSupabaseTable(table: string, label: string): Promise<ServiceResult> {
   const t0 = Date.now();
-  const projectId = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  if (!projectId) {
-    return { status: 'down', latencyMs: 0, message: 'Firebase credentials not set' };
+  const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRole  = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRole) {
+    return { status: 'degraded', latencyMs: 0, message: 'Supabase credentials not configured' };
   }
   try {
-    const db = getDb();
-    if (!db) {
-      return { status: 'down', latencyMs: Date.now() - t0, message: 'Admin SDK not initialized' };
-    }
-    await db.collection(collection).limit(1).get();
-    return { status: 'up', latencyMs: Date.now() - t0 };
+    const { getAdminClient } = await import('@/lib/supabase/admin');
+    const admin = getAdminClient();
+    if (!admin) return { status: 'down', latencyMs: Date.now() - t0, message: 'Supabase admin client failed to init' };
+    const { error } = await admin.from(table).select('id').limit(1);
+    if (error) throw error;
+    return { status: 'up', latencyMs: Date.now() - t0, message: `${label} OK` };
   } catch (err: any) {
-    const msg = err?.message || `${collection} unreachable`;
+    const msg = err?.message || `${table} unreachable`;
     console.error(`[MONITOR] ${label} DOWN — ${msg}`);
     return { status: 'down', latencyMs: Date.now() - t0, message: msg };
   }
@@ -163,8 +165,8 @@ export async function runFullHealthCheck(): Promise<HealthReport> {
         `https://maps.googleapis.com/maps/api/geocode/json?address=Yaounde&key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`,
         'maps_api'
       ),
-      checkFirestoreCollection('wallets', 'wallet'),
-      checkFirestoreCollection('bus', 'bus'),
+      checkSupabaseTable('wallets', 'wallet'),
+      checkSupabaseTable('bus_schedules', 'bus'),
       checkMailgun(),
     ]);
 
@@ -204,17 +206,17 @@ export async function checkDispatch(): Promise<ServiceResult> {
 }
 
 export async function checkDatabase(): Promise<ServiceResult> {
-  return checkFirebase();
+  return checkSupabaseTable('profiles', 'supabase_db');
 }
 
 /** Pings the Railway rides microservice for live health status */
 export async function checkRides(): Promise<ServiceResult> {
   const [api, db] = await Promise.all([
     pingUrl(`${RIDE_API_URL}/health`, 'rides_api'),
-    checkFirestoreCollection('rides', 'rides_db'),
+    checkSupabaseTable('rides', 'rides_db'),
   ]);
   if (api.status === 'up') return api;
-  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Firestore OK' };
+  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Supabase OK' };
   return api;
 }
 
@@ -222,10 +224,10 @@ export async function checkRides(): Promise<ServiceResult> {
 export async function checkFood(): Promise<ServiceResult> {
   const [api, db] = await Promise.all([
     pingUrl(`${FOOD_API_URL}/health`, 'food_api'),
-    checkFirestoreCollection('food_orders', 'food_db'),
+    checkSupabaseTable('food_orders', 'food_db'),
   ]);
   if (api.status === 'up') return api;
-  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Firestore OK' };
+  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Supabase OK' };
   return api;
 }
 
@@ -233,17 +235,17 @@ export async function checkFood(): Promise<ServiceResult> {
 export async function checkParcels(): Promise<ServiceResult> {
   const [api, db] = await Promise.all([
     pingUrl(`${PARCEL_API_URL}/health`, 'parcel_api'),
-    checkFirestoreCollection('parcels', 'parcel_db'),
+    checkSupabaseTable('parcel_bookings', 'parcel_db'),
   ]);
   if (api.status === 'up') return api;
-  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Firestore OK' };
+  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Supabase OK' };
   return api;
 }
 
 export async function checkWallet(): Promise<ServiceResult> {
-  return checkFirestoreCollection('wallets', 'wallet');
+  return checkSupabaseTable('wallets', 'wallet');
 }
 
 export async function checkBus(): Promise<ServiceResult> {
-  return checkFirestoreCollection('bus', 'bus');
+  return checkSupabaseTable('bus_schedules', 'bus');
 }
