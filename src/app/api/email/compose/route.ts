@@ -1,59 +1,59 @@
 /**
- * Email Compose API — Firestore-aware personalised send
+ * Email Compose API — Supabase-backed personalised send
  *
- * Looks up recipient(s) from Firestore, extracts name/email/role data,
- * injects it as {{variables}} into the chosen template, then dispatches
- * via Mailgun.  Supports:
+ * Looks up recipient(s) from Supabase profiles table, extracts name/email/role,
+ * injects it as {{variables}} into the chosen template, then dispatches via Mailgun.
+ * Supports:
  *   • single user by UID
  *   • multiple UIDs
  *   • audience segment (all | users | drivers | vendors | agents | handymen | nannies)
  *   • raw recipient (manual email + name, no UID required)
  *   • invoice mode (extra structured fields merged into variables)
  *
- * Requires:  Authorization: Bearer <admin-id-token>
+ * Requires: session cookie or Authorization: Bearer <token>
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/ai/firebase';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { sendEmail } from '@/lib/mail/mailgun';
-import { type EmailSender } from '@/lib/mail/types';
+import type { EmailSender } from '@/lib/mail/types';
 import { requireAdmin } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// ─── Audience → Firestore collection mapping ──────────────────────────────────
-const AUDIENCE_COLLECTIONS: Record<string, string[]> = {
-  all:       ['users'],
-  users:     ['users'],
-  drivers:   ['drivers'],
-  vendors:   ['vendors'],
-  agents:    ['agents'],
-  handymen:  ['handymen'],
-  nannies:   ['nannies'],
+// ─── Audience → profile role mapping ─────────────────────────────────────────
+const AUDIENCE_ROLES: Record<string, string[]> = {
+  all:       ['user', 'rider'],
+  users:     ['user', 'rider'],
+  drivers:   ['driver'],
+  vendors:   ['vendor'],
+  agents:    ['agent', 'delivery_agent'],
+  handymen:  ['handyman'],
+  nannies:   ['nanny'],
 };
 
-// ─── Extract a display name from any user/partner doc ─────────────────────────
-function extractName(doc: any): string {
-  if (doc.displayName) return doc.displayName;
-  if (doc.firstName || doc.lastName) return `${doc.firstName || ''} ${doc.lastName || ''}`.trim();
-  if (doc.name) return doc.name;
+// ─── Extract display name from profile row ────────────────────────────────────
+function extractName(p: any): string {
+  if (p.full_name)  return p.full_name;
+  if (p.first_name || p.last_name) return `${p.first_name || ''} ${p.last_name || ''}`.trim();
+  if (p.email) return p.email.split('@')[0];
   return 'Valued Customer';
 }
 
-// ─── Build the base variable map from a user document ────────────────────────
-function buildVarsFromUser(data: any, extra: Record<string, string> = {}): Record<string, string> {
-  const name = extractName(data);
-  const now = new Date();
+// ─── Build variable map from profile row ─────────────────────────────────────
+function buildVarsFromProfile(p: any, extra: Record<string, string> = {}): Record<string, string> {
+  const name = extractName(p);
+  const now  = new Date();
   return {
     name,
-    firstName:   data.firstName   || name.split(' ')[0] || '',
-    lastName:    data.lastName    || name.split(' ').slice(1).join(' ') || '',
-    email:       data.email       || '',
-    phone:       data.phoneNumber || '',
-    role:        data.role        || '',
-    city:        data.city        || data.location?.city || '',
-    year:        String(now.getFullYear()),
-    date:        now.toLocaleDateString('en-GB'),
+    firstName: p.first_name  || name.split(' ')[0] || '',
+    lastName:  p.last_name   || name.split(' ').slice(1).join(' ') || '',
+    email:     p.email       || '',
+    phone:     p.phone       || '',
+    role:      p.role        || '',
+    city:      p.city        || '',
+    year:      String(now.getFullYear()),
+    date:      now.toLocaleDateString('en-GB'),
     ...extra,
   };
 }
@@ -64,69 +64,74 @@ export async function POST(request: NextRequest) {
   const decoded = authResult.decoded;
 
   try {
-    // ── Body ────────────────────────────────────────────────────────────────
     const body = await request.json();
     const {
-      // recipient targeting
       uids,           // string[] — specific user UIDs
       audience,       // string   — 'all' | 'users' | 'drivers' | 'vendors' etc.
       rawRecipients,  // { email, name }[] — manual recipients without UID
-      // content
-      templateId,     // Firestore template doc ID
+      templateId,     // Supabase email_templates UUID
       subject,        // override subject
       html,           // raw HTML (if no templateId)
       from,           // EmailSender key or full email
-      // extra variables merged into each send
       extraVars,      // Record<string,string>
-      // invoice fields (merged into vars automatically)
       invoice,        // { reference, service, amount, items, address, dueDate, notes }
     } = body;
 
-    const db = getDb();
-
-    // ── Load template ───────────────────────────────────────────────────────
-    let templateHtml = html || '';
-    let templateSubject = subject || '';
-    let templateName = templateId || 'custom';
-
-    if (templateId) {
-      const tSnap = await db.doc(`system/settings/email_templates/${templateId}`).get();
-      if (!tSnap.exists) return NextResponse.json({ error: `Template "${templateId}" not found` }, { status: 404 });
-      const t = tSnap.data()!;
-      templateHtml    = t.htmlContent || '';
-      templateSubject = subject || t.subject || '(No Subject)';
-      templateName    = t.name || templateId;
-      // Use template's preferred sender if not overridden
-      body.from = from || t.fromSender || 'noreply';
+    const admin = getAdminClient();
+    if (!admin) {
+      return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
     }
 
-    if (!templateHtml) return NextResponse.json({ error: 'No HTML content. Provide templateId or html.' }, { status: 400 });
+    // ── Load template ──────────────────────────────────────────────────────────
+    let templateHtml    = html || '';
+    let templateSubject = subject || '';
+    let templateName    = templateId || 'custom';
+    let resolvedFrom    = from || 'noreply';
 
-    // ── Build invoice variable fragment ─────────────────────────────────────
+    if (templateId) {
+      const { data: tpl, error: tplErr } = await admin
+        .from('email_templates')
+        .select('name, subject, html_content, from_sender')
+        .eq('id', templateId)
+        .single();
+
+      if (tplErr || !tpl) {
+        return NextResponse.json({ error: `Template "${templateId}" not found` }, { status: 404 });
+      }
+      templateHtml    = tpl.html_content || '';
+      templateSubject = subject || tpl.subject || '(No Subject)';
+      templateName    = tpl.name || templateId;
+      resolvedFrom    = from || tpl.from_sender || 'noreply';
+    }
+
+    if (!templateHtml) {
+      return NextResponse.json({ error: 'No HTML content. Provide templateId or html.' }, { status: 400 });
+    }
+
+    // ── Invoice variable fragment ───────────────────────────────────────────────
     const invoiceVars: Record<string, string> = {};
     if (invoice) {
       const now = new Date();
-      invoiceVars.invoiceReference  = invoice.reference  || `INV-${Date.now().toString(36).toUpperCase()}`;
-      invoiceVars.invoiceService    = invoice.service    || '';
-      invoiceVars.invoiceAmount     = invoice.amount     || '0';
-      invoiceVars.invoiceAddress    = invoice.address    || '';
-      invoiceVars.invoiceDueDate    = invoice.dueDate    || '';
-      invoiceVars.invoiceNotes      = invoice.notes      || '';
-      invoiceVars.invoiceDate       = now.toLocaleDateString('en-GB');
-      // items = array of { description, qty, unitPrice }
-      if (invoice.items && Array.isArray(invoice.items)) {
+      invoiceVars.invoiceReference = invoice.reference || `INV-${Date.now().toString(36).toUpperCase()}`;
+      invoiceVars.invoiceService   = invoice.service   || '';
+      invoiceVars.invoiceAmount    = invoice.amount    || '0';
+      invoiceVars.invoiceAddress   = invoice.address   || '';
+      invoiceVars.invoiceDueDate   = invoice.dueDate   || '';
+      invoiceVars.invoiceNotes     = invoice.notes     || '';
+      invoiceVars.invoiceDate      = now.toLocaleDateString('en-GB');
+      if (Array.isArray(invoice.items)) {
         invoiceVars.invoiceItems = invoice.items
-          .map((item: any) => `${item.description} × ${item.qty} @ ₣${item.unitPrice}`)
+          .map((it: any) => `${it.description} × ${it.qty} @ ₣${it.unitPrice}`)
           .join(' | ');
       }
     }
 
-    // ── Collect recipients ───────────────────────────────────────────────────
+    // ── Collect recipients ─────────────────────────────────────────────────────
     type Recipient = { email: string; vars: Record<string, string> };
     const recipients: Recipient[] = [];
 
-    // 1) Raw / manually specified recipients (includes derived @eatalyft.cm addresses from search mode)
-    if (rawRecipients && Array.isArray(rawRecipients)) {
+    // 1) Raw / manually specified recipients
+    if (Array.isArray(rawRecipients)) {
       for (const r of rawRecipients) {
         if (!r.email) continue;
         const rName = r.name || 'Customer';
@@ -146,35 +151,41 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2) Specific UIDs
-    if (uids && Array.isArray(uids) && uids.length > 0) {
+    // 2) Specific UIDs — batch-fetch from profiles
+    if (Array.isArray(uids) && uids.length > 0) {
       const chunks: string[][] = [];
-      for (let i = 0; i < uids.length; i += 10) chunks.push(uids.slice(i, i + 10));
+      for (let i = 0; i < uids.length; i += 50) chunks.push(uids.slice(i, i + 50));
       for (const chunk of chunks) {
-        const snaps = await Promise.all(chunk.map(uid => db.doc(`users/${uid}`).get()));
-        for (const snap of snaps) {
-          if (!snap.exists) continue;
-          const data = snap.data()!;
-          if (!data.email) continue;
-          recipients.push({ email: data.email, vars: buildVarsFromUser(data, { ...invoiceVars, ...(extraVars || {}) }) });
+        const { data: profiles } = await admin
+          .from('profiles')
+          .select('id, full_name, first_name, last_name, email, phone, role, city')
+          .in('id', chunk);
+        for (const p of profiles || []) {
+          if (!p.email) continue;
+          recipients.push({
+            email: p.email,
+            vars: buildVarsFromProfile(p, { ...invoiceVars, ...(extraVars || {}) }),
+          });
         }
       }
     }
 
-    // 3) Audience segment
-    if (audience && AUDIENCE_COLLECTIONS[audience]) {
-      const colls = AUDIENCE_COLLECTIONS[audience];
-      for (const coll of colls) {
-        let q: any = db.collection(coll).limit(500);
-        // For 'users' audience, filter to role === 'user' to exclude drivers etc.
-        if (audience === 'users') q = q.where('role', '==', 'user');
-        const snap = await q.get();
-        for (const d of snap.docs) {
-          const data = d.data();
-          if (!data.email) continue;
-          if (!recipients.find(r => r.email === data.email)) {
-            recipients.push({ email: data.email, vars: buildVarsFromUser(data, { ...invoiceVars, ...(extraVars || {}) }) });
-          }
+    // 3) Audience segment — query profiles by role
+    if (audience && AUDIENCE_ROLES[audience]) {
+      const roles = AUDIENCE_ROLES[audience];
+      const { data: profiles } = await admin
+        .from('profiles')
+        .select('id, full_name, first_name, last_name, email, phone, role, city')
+        .in('role', roles)
+        .eq('status', 'active')
+        .limit(500);
+      for (const p of profiles || []) {
+        if (!p.email) continue;
+        if (!recipients.find(r => r.email === p.email)) {
+          recipients.push({
+            email: p.email,
+            vars: buildVarsFromProfile(p, { ...invoiceVars, ...(extraVars || {}) }),
+          });
         }
       }
     }
@@ -183,41 +194,43 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No valid recipients found.' }, { status: 400 });
     }
 
-    // ── Send loop ────────────────────────────────────────────────────────────
-    let sent = 0;
+    // ── Send loop ──────────────────────────────────────────────────────────────
+    let sent   = 0;
     let failed = 0;
     const errors: string[] = [];
 
     for (const recipient of recipients) {
-      // Personalise subject (replace {{name}} etc.)
-      const personalSubject = templateSubject.replace(/\{\{(\w+)\}\}/g, (_: string, k: string) => recipient.vars[k] || `{{${k}}}`);
+      const personalSubject = templateSubject.replace(
+        /\{\{(\w+)\}\}/g,
+        (_: string, k: string) => recipient.vars[k] || `{{${k}}}`
+      );
 
       const result = await sendEmail({
         to:           recipient.email,
         subject:      personalSubject,
         html:         templateHtml,
-        templateName: templateName,
-        from:         (body.from || 'noreply') as EmailSender | string,
+        templateName,
+        from:         resolvedFrom as EmailSender | string,
         variables:    recipient.vars,
-        metadata:     { sentBy: decoded.email, audience: audience || 'targeted', recipientCount: recipients.length },
+        metadata:     {
+          sentBy:         decoded.email,
+          audience:       audience || 'targeted',
+          recipientCount: recipients.length,
+        },
       });
 
       if (result.success) sent++;
-      else { failed++; errors.push(`${recipient.email}: ${(result as { error?: string }).error}`); }
+      else {
+        failed++;
+        errors.push(`${recipient.email}: ${(result as any).error}`);
+      }
 
-      // Small delay between sends to respect rate limits
       if (recipients.length > 1) await new Promise(r => setTimeout(r, 80));
     }
 
-    return NextResponse.json({
-      success: true,
-      sent,
-      failed,
-      total: recipients.length,
-      errors: errors.length > 0 ? errors : undefined,
-    });
+    return NextResponse.json({ success: true, sent, failed, total: recipients.length, errors: errors.length > 0 ? errors : undefined });
 
   } catch {
-    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
+    return NextResponse.json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' }, { status: 500 });
   }
 }

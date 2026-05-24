@@ -1,23 +1,19 @@
 /**
- * Mailgun API Integration — Multi-Sender + Variable Substitution
+ * Mailgun API Integration — Supabase-backed Config + Logs
  *
- * Supports multiple sending addresses mapped to purpose:
- *   verify@domain      → account verification
- *   promotions@domain  → marketing / campaigns
- *   support@domain     → support replies
- *   eatapay@domain     → wallet / payment emails
- *   noreply@domain     → general transactional
+ * Config priority: Supabase `email_config` table → Environment variables
+ * Logs: Written to Supabase `email_logs` table (no Firebase dependency)
  *
- * Sender display names are configurable via Admin > Email Control > Sender Addresses.
- * Persisted in Firestore at: system/settings/email/senders
- * Variable substitution: {{variableName}} patterns — HTML-escaped before insertion.
- * Priority for credentials: Firestore config → Environment variables.
+ * Sender keys:
+ *   verify      → account verification
+ *   promotions  → marketing / campaigns
+ *   support     → support replies
+ *   eatapay     → wallet / payment emails
+ *   noreply     → general transactional
  */
 
 import Mailgun from 'mailgun.js';
 import FormData from 'form-data';
-import { getDb } from '@/ai/firebase';
-import { Timestamp } from 'firebase-admin/firestore';
 import {
   type EmailSender,
   type SenderRecord,
@@ -29,16 +25,14 @@ import {
 export type { EmailSender, SenderRecord, SendersMap, CustomSenderEntry };
 export { DEFAULT_SENDERS };
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 export type EmailPayload = {
   to: string;
   subject: string;
   html: string;
   templateName: string;
-  /** Override from-address. Can be a full "Name <email>" string or an EmailSender key. */
   from?: string | EmailSender;
-  /** Handlebars-style {{variable}} substitution map */
   variables?: Record<string, string>;
   metadata?: any;
 };
@@ -52,38 +46,44 @@ type ResolvedConfig = {
   customSenders: CustomSenderEntry[];
 };
 
-// ─── Config resolution ───────────────────────────────────────────────────────
+// ─── Config resolution (Supabase-first, env-var fallback) ─────────────────────
 
 async function resolveConfig(): Promise<ResolvedConfig> {
-  const db = getDb();
-  let firestoreMailgun: any = null;
-  let firestoreSenders: Partial<SendersMap> = {};
+  let supabaseCfg: Record<string, string> = {};
+  let supabaseSenders: Partial<SendersMap> = {};
   let customSenders: CustomSenderEntry[] = [];
 
   try {
-    const [configSnap, sendersSnap, customSnap] = await Promise.all([
-      db.doc('system/settings/email/config').get(),
-      db.doc('system/settings/email/senders').get(),
-      db.doc('system/settings/email/custom_senders').get(),
-    ]);
-    firestoreMailgun = configSnap.data()?.mailgun || null;
-    if (sendersSnap.exists) {
-      firestoreSenders = sendersSnap.data() as Partial<SendersMap>;
-    }
-    if (customSnap.exists) {
-      customSenders = (customSnap.data()?.entries || []) as CustomSenderEntry[];
+    const { getAdminClient } = await import('@/lib/supabase/admin');
+    const admin = getAdminClient();
+    if (admin) {
+      const { data: rows } = await admin
+        .from('email_config')
+        .select('key, value');
+      if (rows) {
+        for (const row of rows) {
+          supabaseCfg[row.key] = row.value;
+        }
+        // Parse senders JSON blobs if present
+        if (supabaseCfg['mailgun_senders_json']) {
+          try { supabaseSenders = JSON.parse(supabaseCfg['mailgun_senders_json']); } catch {}
+        }
+        if (supabaseCfg['mailgun_custom_senders_json']) {
+          try { customSenders = JSON.parse(supabaseCfg['mailgun_custom_senders_json']); } catch {}
+        }
+      }
     }
   } catch (err: any) {
-    console.warn('[Mailgun] Could not read Firestore config, falling back to env vars:', err.message);
+    console.warn('[Mailgun] Could not read Supabase email_config, using env vars:', err.message);
   }
 
-  const apiKey = firestoreMailgun?.apiKey || process.env.MAILGUN_API_KEY || '';
-  const domain = firestoreMailgun?.domain || process.env.MAILGUN_DOMAIN || '';
-  const region = firestoreMailgun?.region || process.env.MAILGUN_REGION || 'us';
+  const apiKey = supabaseCfg['mailgun_api_key'] || process.env.MAILGUN_API_KEY || '';
+  const domain = supabaseCfg['mailgun_domain']  || process.env.MAILGUN_DOMAIN  || '';
+  const region = supabaseCfg['mailgun_region']  || process.env.MAILGUN_REGION  || 'us';
 
   let url: string;
-  if (firestoreMailgun?.baseUrl) {
-    url = firestoreMailgun.baseUrl;
+  if (supabaseCfg['mailgun_base_url']) {
+    url = supabaseCfg['mailgun_base_url'];
   } else if (region.toLowerCase() === 'eu') {
     url = 'https://api.eu.mailgun.net';
   } else {
@@ -91,29 +91,22 @@ async function resolveConfig(): Promise<ResolvedConfig> {
   }
 
   const defaultFrom =
-    firestoreMailgun?.fromEmail ||
+    supabaseCfg['mailgun_from_email'] ||
     process.env.MAILGUN_FROM_EMAIL ||
     `EataLyft <noreply@${domain}>`;
 
-  // Merge defaults with any Firestore overrides
   const senders: SendersMap = { ...DEFAULT_SENDERS };
   (Object.keys(DEFAULT_SENDERS) as EmailSender[]).forEach(key => {
-    if (firestoreSenders[key]) {
-      senders[key] = { ...DEFAULT_SENDERS[key], ...firestoreSenders[key] };
+    if (supabaseSenders[key]) {
+      senders[key] = { ...DEFAULT_SENDERS[key], ...supabaseSenders[key] };
     }
   });
 
   return { apiKey, domain, url, defaultFrom, senders, customSenders };
 }
 
-// ─── Sender address resolution ───────────────────────────────────────────────
+// ─── Sender address resolution ────────────────────────────────────────────────
 
-/**
- * Resolves the "from" address using the loaded sender configs.
- * - Full email address (contains @) → looks up custom sender for display name, then uses as-is
- * - EmailSender key → expanded to "DisplayName <key@domain>" from config
- * - undefined → defaultFrom from mailgun config
- */
 export function resolveSender(
   from: string | EmailSender | undefined,
   domain: string,
@@ -123,7 +116,6 @@ export function resolveSender(
 ): string {
   if (!from) return defaultFrom;
 
-  // If it's a full email address, check custom senders for display name
   if (from.includes('@')) {
     const custom = customSenders.find(s => s.email === from && s.active);
     if (custom) return `${custom.displayName} <${from}>`;
@@ -133,11 +125,12 @@ export function resolveSender(
   const key = from as EmailSender;
   const record = senders[key];
   if (!record) return defaultFrom;
+  if (!record.active) return defaultFrom;
 
   return `${record.displayName} <${key}@${domain}>`;
 }
 
-// ─── Variable substitution ───────────────────────────────────────────────────
+// ─── Variable substitution ────────────────────────────────────────────────────
 
 function escapeHtml(str: string): string {
   return str
@@ -148,26 +141,52 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Replaces {{variableName}} patterns in the template with HTML-escaped values.
- * Unknown variables are left as-is.
- */
-export function applyVariables(
-  html: string,
-  variables?: Record<string, string>
-): string {
+export function applyVariables(html: string, variables?: Record<string, string>): string {
   if (!variables || Object.keys(variables).length === 0) return html;
   return html.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     return key in variables ? escapeHtml(String(variables[key])) : `{{${key}}}`;
   });
 }
 
-/**
- * Extracts all {{variable}} names from an HTML template string.
- */
 export function extractVariables(html: string): string[] {
   const matches = html.match(/\{\{(\w+)\}\}/g) || [];
   return [...new Set(matches.map(m => m.replace(/[{}]/g, '')))];
+}
+
+// ─── Log to Supabase ──────────────────────────────────────────────────────────
+
+async function logEmail(entry: {
+  recipient: string;
+  subject: string;
+  template: string;
+  from?: string;
+  status: 'SENT' | 'FAILED';
+  message_id?: string;
+  variables?: Record<string, string>;
+  metadata?: any;
+  error?: string;
+  http_status?: number | null;
+}) {
+  try {
+    const { getAdminClient } = await import('@/lib/supabase/admin');
+    const admin = getAdminClient();
+    if (!admin) return;
+    await admin.from('email_logs').insert({
+      recipient:   entry.recipient,
+      subject:     entry.subject,
+      template:    entry.template,
+      from_addr:   entry.from ?? null,
+      status:      entry.status,
+      message_id:  entry.message_id ?? null,
+      variables:   entry.variables ?? {},
+      metadata:    entry.metadata ?? {},
+      error:       entry.error ?? null,
+      http_status: entry.http_status ?? null,
+      created_at:  new Date().toISOString(),
+    });
+  } catch (logErr: any) {
+    console.warn('[Mailgun] Failed to write email log to Supabase:', logErr.message);
+  }
 }
 
 // ─── Core send function ───────────────────────────────────────────────────────
@@ -181,32 +200,28 @@ export async function sendEmail({
   variables,
   metadata,
 }: EmailPayload) {
-  const db = getDb();
-
   try {
     const { apiKey, domain, url, defaultFrom, senders, customSenders } = await resolveConfig();
 
     if (!apiKey) {
-      console.error('[Mailgun] MISSING API KEY — configure via Admin > Email Control or set MAILGUN_API_KEY');
+      console.error('[Mailgun] MISSING API KEY — set MAILGUN_API_KEY or configure via Admin > Email Control');
       return { success: false, error: 'MAILGUN_API_KEY_MISSING' };
     }
     if (!domain) {
-      console.error('[Mailgun] MISSING DOMAIN — configure via Admin > Email Control or set MAILGUN_DOMAIN');
+      console.error('[Mailgun] MISSING DOMAIN — set MAILGUN_DOMAIN or configure via Admin > Email Control');
       return { success: false, error: 'MAILGUN_DOMAIN_MISSING' };
     }
 
-    // Check sender is active (if it's a sender key, not a raw address)
-    if (from && !from.includes('@')) {
+    // Disable inactive senders
+    if (from && !String(from).includes('@')) {
       const senderKey = from as EmailSender;
       const senderRecord = senders[senderKey];
       if (senderRecord && !senderRecord.active) {
-        console.warn(`[Mailgun] Sender "${from}" is disabled in Admin > Email Control. Using default.`);
+        console.warn(`[Mailgun] Sender "${from}" is disabled. Using default.`);
         from = undefined;
       }
     }
-
-    // Check custom sender is active
-    if (from && from.includes('@')) {
+    if (from && String(from).includes('@')) {
       const customSender = customSenders.find(s => s.email === from);
       if (customSender && !customSender.active) {
         console.warn(`[Mailgun] Custom sender "${from}" is inactive. Using default.`);
@@ -214,33 +229,32 @@ export async function sendEmail({
       }
     }
 
-    const fromAddress = resolveSender(from, domain, defaultFrom, senders, customSenders);
-    const processedHtml = applyVariables(html, variables);
+    const fromAddress    = resolveSender(from, domain, defaultFrom, senders, customSenders);
+    const processedHtml  = applyVariables(html, variables);
 
     const mailgun = new Mailgun(FormData);
-    const mg = mailgun.client({ username: 'api', key: apiKey, url });
+    const mg      = mailgun.client({ username: 'api', key: apiKey, url });
 
-    console.log(`[Mailgun] Sending "${subject}" → ${to} from ${fromAddress} via ${url}`);
+    console.log(`[Mailgun] Sending "${subject}" → ${to} from ${fromAddress}`);
 
     const response = await mg.messages.create(domain, {
       from: fromAddress,
-      to: [to],
+      to:   [to],
       subject,
       html: processedHtml,
     });
 
     console.log(`[Mailgun] OK — message ID: ${response.id}`);
 
-    await db.collection('email_logs').add({
-      recipient: to,
+    await logEmail({
+      recipient:  to,
       subject,
-      template: templateName,
-      from: fromAddress,
-      status: 'SENT',
-      messageId: response.id,
-      variables: variables || {},
-      metadata: metadata || {},
-      timestamp: Timestamp.now(),
+      template:   templateName,
+      from:       fromAddress,
+      status:     'SENT',
+      message_id: response.id,
+      variables:  variables || {},
+      metadata:   metadata  || {},
     });
 
     return { success: true, id: response.id };
@@ -251,27 +265,21 @@ export async function sendEmail({
     const body = err?.details || err?.response?.data || err?.message || 'Unknown';
 
     if (status === 401) {
-      console.error(
-        '[Mailgun] 401 UNAUTHORIZED — Possible causes:\n' +
-        '  • API key is wrong or revoked\n' +
-        '  • Domain was created in EU but region is set to US\n' +
-        `  Response: ${JSON.stringify(body)}`
-      );
+      console.error('[Mailgun] 401 UNAUTHORIZED — Check API key and region (EU vs US):', JSON.stringify(body));
     } else if (status === 403) {
-      console.error(`[Mailgun] 403 FORBIDDEN — Domain not verified (check SPF/DKIM/MX). Response: ${JSON.stringify(body)}`);
+      console.error(`[Mailgun] 403 FORBIDDEN — Domain not verified (check SPF/DKIM/MX):`, JSON.stringify(body));
     } else {
       console.error(`[Mailgun] Send failed (HTTP ${status || 'N/A'}):`, body);
     }
 
-    await db.collection('email_logs').add({
-      recipient: to,
+    await logEmail({
+      recipient:   to,
       subject,
-      template: templateName,
-      status: 'FAILED',
-      error: err.message ?? 'Unknown',
-      httpStatus: status || null,
-      timestamp: Timestamp.now(),
-    }).catch(() => {});
+      template:    templateName,
+      status:      'FAILED',
+      error:       err.message ?? 'Unknown',
+      http_status: status || null,
+    });
 
     return { success: false, error: err.message ?? 'Unknown', status };
   }

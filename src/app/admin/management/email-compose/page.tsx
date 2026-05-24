@@ -4,9 +4,9 @@
  * Email Compose — Admin personalised email sender
  *
  * Features:
- *  • Search & select users from Firestore (extracts real name + email)
+ *  • Search & select users from Supabase profiles (name + email)
  *  • OR target a whole audience segment (All Users, Drivers, Vendors…)
- *  • Pick any saved Firestore template → variables auto-populated from user data
+ *  • Pick any saved Supabase email template → variables auto-populated from user data
  *  • Full {{variable}} override panel before sending
  *  • Invoice mode with structured line-item fields
  *  • Live sandboxed HTML preview
@@ -23,12 +23,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
-import {
-  useFirestore, useCollection, useMemoFirebase, useUser, useDoc,
-} from '@/firebase';
-import {
-  collection, query, doc, getDocs, where, orderBy, limit, startAt, endAt,
-} from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import {
   Mail, Send, Users, User, Search, X, ChevronDown, Eye, Code2, Variable,
@@ -39,51 +33,55 @@ import {
 import { cn } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
 import { DEFAULT_SENDERS, type EmailSender, type CustomSenderEntry } from '@/lib/mail/types';
+import { supabase } from '@/lib/supabase/client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type UserResult = {
-  uid: string;
-  email: string; // real registered email address — used for display and sending
-  name: string;
-  role: string;
+  uid:      string;
+  email:    string;
+  name:     string;
+  role:     string;
   photoURL?: string;
 };
 
 type InvoiceItem = { description: string; qty: string; unitPrice: string };
 
 type AudienceSegment = {
-  key: string;
+  key:   string;
   label: string;
-  icon: React.ElementType;
+  icon:  React.ElementType;
   color: string;
 };
 
 type EmailTemplate = {
-  id: string;
-  name?: string;
-  subject: string;
-  category?: string;
+  id:          string;
+  name?:       string;
+  subject:     string;
+  category?:   string;
   fromSender?: string;
   htmlContent: string;
-  updatedAt?: any;
+  updatedAt?:  any;
 };
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const AUDIENCE_SEGMENTS: AudienceSegment[] = [
-  { key: 'users',    label: 'All Users',    icon: Users,   color: 'bg-blue-500/10 text-blue-600 border-blue-500/20' },
-  { key: 'drivers',  label: 'All Drivers',  icon: Car,     color: 'bg-primary/10 text-primary border-primary/20' },
-  { key: 'vendors',  label: 'All Vendors',  icon: Utensils,color: 'bg-green-500/10 text-green-600 border-green-500/20' },
-  { key: 'agents',   label: 'All Agents',   icon: Truck,   color: 'bg-orange-500/10 text-orange-600 border-orange-500/20' },
-  { key: 'handymen', label: 'Technicians',  icon: Wrench,  color: 'bg-slate-500/10 text-slate-600 border-slate-500/20' },
-  { key: 'nannies',  label: 'Caregivers',   icon: Baby,    color: 'bg-pink-500/10 text-pink-600 border-pink-500/20' },
+  { key: 'users',    label: 'All Users',    icon: Users,    color: 'bg-blue-500/10 text-blue-600 border-blue-500/20' },
+  { key: 'drivers',  label: 'All Drivers',  icon: Car,      color: 'bg-primary/10 text-primary border-primary/20' },
+  { key: 'vendors',  label: 'All Vendors',  icon: Utensils, color: 'bg-green-500/10 text-green-600 border-green-500/20' },
+  { key: 'agents',   label: 'All Agents',   icon: Truck,    color: 'bg-orange-500/10 text-orange-600 border-orange-500/20' },
+  { key: 'handymen', label: 'Technicians',  icon: Wrench,   color: 'bg-slate-500/10 text-slate-600 border-slate-500/20' },
+  { key: 'nannies',  label: 'Caregivers',   icon: Baby,     color: 'bg-pink-500/10 text-pink-600 border-pink-500/20' },
 ];
 
 const SENDER_OPTIONS = Object.entries(DEFAULT_SENDERS).map(([key, val]) => ({
-  value: key,
-  label: `${key}@eatalyft.cm`,
+  value:       key,
+  label:       `${key}@eatalyft.cm`,
+  displayName: val.displayName,
   description: val.description,
+  active:      val.active,
+  isCustom:    false,
 }));
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -100,15 +98,14 @@ function applyPreview(html: string, vars: Record<string, string>): string {
   );
 }
 
-// Role icon badge
 function RoleBadge({ role }: { role: string }) {
   const map: Record<string, { icon: React.ElementType; color: string }> = {
-    user:     { icon: User,    color: 'text-blue-500 bg-blue-500/10' },
-    driver:   { icon: Car,     color: 'text-primary bg-primary/10' },
-    vendor:   { icon: Utensils,color: 'text-green-500 bg-green-500/10' },
-    agent:    { icon: Truck,   color: 'text-orange-500 bg-orange-500/10' },
-    handyman: { icon: Wrench,  color: 'text-slate-500 bg-slate-500/10' },
-    nanny:    { icon: Baby,    color: 'text-pink-500 bg-pink-500/10' },
+    user:     { icon: User,     color: 'text-blue-500 bg-blue-500/10' },
+    driver:   { icon: Car,      color: 'text-primary bg-primary/10' },
+    vendor:   { icon: Utensils, color: 'text-green-500 bg-green-500/10' },
+    agent:    { icon: Truck,    color: 'text-orange-500 bg-orange-500/10' },
+    handyman: { icon: Wrench,   color: 'text-slate-500 bg-slate-500/10' },
+    nanny:    { icon: Baby,     color: 'text-pink-500 bg-pink-500/10' },
   };
   const meta = map[role] || { icon: User, color: 'text-muted-foreground bg-secondary' };
   const Icon = meta.icon;
@@ -119,17 +116,7 @@ function RoleBadge({ role }: { role: string }) {
   );
 }
 
-// ─── User search component ─────────────────────────────────────────────────────
-
-// All Firestore collections that hold sendable users
-const SEARCHABLE_COLLECTIONS: { col: string; role: string }[] = [
-  { col: 'users',     role: 'user' },
-  { col: 'drivers',   role: 'driver' },
-  { col: 'vendors',   role: 'vendor' },
-  { col: 'agencies',  role: 'agent' },
-  { col: 'handymen',  role: 'handyman' },
-  { col: 'nannies',   role: 'nanny' },
-];
+// ─── User search (Supabase-backed) ────────────────────────────────────────────
 
 function UserSearch({
   onSelect,
@@ -138,66 +125,27 @@ function UserSearch({
   onSelect: (u: UserResult) => void;
   selected: UserResult[];
 }) {
-  const firestore = useFirestore();
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<UserResult[]>([]);
+  const [q, setQ]               = useState('');
+  const [results, setResults]   = useState<UserResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const timeoutRef = useRef<any>(null);
+  const timeoutRef              = useRef<any>(null);
 
   const search = useCallback(async (term: string) => {
-    if (!firestore || term.length < 2) { setResults([]); return; }
+    if (term.length < 2) { setResults([]); return; }
     setSearching(true);
     try {
-      const termLc = term.toLowerCase();
-
-      // Build queries across ALL role collections — 2 per collection (email + name)
-      const allQueries = SEARCHABLE_COLLECTIONS.flatMap(({ col }) => [
-        getDocs(query(
-          collection(firestore, col),
-          orderBy('email'), startAt(termLc), endAt(termLc + '\uf8ff'), limit(6)
-        )),
-        getDocs(query(
-          collection(firestore, col),
-          orderBy('displayName'), startAt(term), endAt(term + '\uf8ff'), limit(6)
-        )),
-      ]);
-
-      const snaps = await Promise.all(allQueries);
-
-      const map = new Map<string, UserResult>();
-      snaps.forEach((snap, idx) => {
-        const colIdx = Math.floor(idx / 2);
-        const { role } = SEARCHABLE_COLLECTIONS[colIdx];
-        snap.docs.forEach(d => {
-          if (map.has(d.id)) return;
-          const data = d.data();
-          const email = data.email || '';
-          const name = data.displayName ||
-            `${data.firstName || ''} ${data.lastName || ''}`.trim() ||
-            email.split('@')[0] ||
-            d.id.slice(0, 8);
-          const resolvedRole = data.role || role;
-          map.set(d.id, {
-            uid: d.id,
-            email,
-            name,
-            role: resolvedRole,
-            photoURL: data.photoURL,
-          });
-        });
-      });
-
-      setResults(
-        [...map.values()]
-          .filter(u => !selected.find(s => s.uid === u.uid))
-          .slice(0, 12)
+      const res  = await fetch(`/api/admin/users/search?q=${encodeURIComponent(term)}&limit=12`);
+      const data = await res.json();
+      const users: UserResult[] = (data.users || []).filter(
+        (u: UserResult) => !selected.find(s => s.uid === u.uid)
       );
-    } catch (err) {
+      setResults(users);
+    } catch {
       setResults([]);
     } finally {
       setSearching(false);
     }
-  }, [firestore, selected]);
+  }, [selected]);
 
   const handleInput = (val: string) => {
     setQ(val);
@@ -208,8 +156,9 @@ function UserSearch({
   return (
     <div className="relative">
       <div className="flex items-center h-12 bg-secondary/50 rounded-xl px-4 gap-2">
-        {searching ? <Loader2 size={14} className="text-muted-foreground animate-spin shrink-0" />
-                   : <Search size={14} className="text-muted-foreground shrink-0" />}
+        {searching
+          ? <Loader2 size={14} className="text-muted-foreground animate-spin shrink-0" />
+          : <Search size={14} className="text-muted-foreground shrink-0" />}
         <input
           className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground"
           placeholder="Search by name or email — all roles…"
@@ -244,20 +193,14 @@ function UserSearch({
 
 // ─── Invoice builder ──────────────────────────────────────────────────────────
 
-function InvoiceBuilder({
-  invoice,
-  onChange,
-}: {
-  invoice: any;
-  onChange: (v: any) => void;
-}) {
-  const set = (k: string, v: string) => onChange({ ...invoice, [k]: v });
+function InvoiceBuilder({ invoice, onChange }: { invoice: any; onChange: (v: any) => void }) {
+  const set     = (k: string, v: string) => onChange({ ...invoice, [k]: v });
   const setItem = (i: number, k: keyof InvoiceItem, v: string) => {
     const items = [...(invoice.items || [])];
     items[i] = { ...items[i], [k]: v };
     onChange({ ...invoice, items });
   };
-  const addItem = () => onChange({ ...invoice, items: [...(invoice.items || []), { description: '', qty: '1', unitPrice: '' }] });
+  const addItem    = () => onChange({ ...invoice, items: [...(invoice.items || []), { description: '', qty: '1', unitPrice: '' }] });
   const removeItem = (i: number) => onChange({ ...invoice, items: invoice.items.filter((_: any, idx: number) => idx !== i) });
 
   const total = (invoice.items || []).reduce((sum: number, item: InvoiceItem) => {
@@ -270,7 +213,6 @@ function InvoiceBuilder({
         <ReceiptText size={14} className="text-primary" />
         <span className="text-[10px] font-black uppercase tracking-widest text-primary">Invoice Fields</span>
       </div>
-
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-1 block">Reference #</label>
@@ -298,8 +240,6 @@ function InvoiceBuilder({
             placeholder="123 Main St, Yaoundé, Cameroon" className="h-10 rounded-xl bg-secondary/50 border-none text-xs font-bold" />
         </div>
       </div>
-
-      {/* Line items */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <label className="text-[9px] font-black uppercase tracking-widest opacity-60">Line Items</label>
@@ -332,7 +272,6 @@ function InvoiceBuilder({
           </div>
         )}
       </div>
-
       <div>
         <label className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-1 block">Notes</label>
         <Textarea value={invoice.notes || ''} onChange={e => set('notes', e.target.value)}
@@ -347,77 +286,52 @@ function InvoiceBuilder({
 
 export default function EmailComposePage() {
   const { toast } = useToast();
-  const firestore = useFirestore();
-  const { user } = useUser();
 
   // ── Recipients ────────────────────────────────────────────────────────────
   const [recipientMode, setRecipientMode] = useState<'search' | 'audience'>('search');
   const [selectedUsers, setSelectedUsers] = useState<UserResult[]>([]);
-  const [audience, setAudience] = useState<string>('');
+  const [audience, setAudience]           = useState<string>('');
+
+  // ── Templates (loaded from Supabase via API) ───────────────────────────────
+  const [templates, setTemplates]       = useState<EmailTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setTemplatesLoading(true);
+    fetch('/api/admin/email-templates')
+      .then(r => r.json())
+      .then(d => { if (!cancelled) setTemplates(d.templates || []); })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setTemplatesLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   // ── Content ───────────────────────────────────────────────────────────────
-  const [templateId, setTemplateId] = useState('');
-  const [subject, setSubject] = useState('');
-  const [fromSender, setFromSender] = useState<string>('noreply');
-  const [extraVars, setExtraVars] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<'vars' | 'preview'>('vars');
+  const [templateId, setTemplateId]   = useState('');
+  const [subject, setSubject]         = useState('');
+  const [fromSender, setFromSender]   = useState<string>('noreply');
+  const [extraVars, setExtraVars]     = useState<Record<string, string>>({});
+  const [activeTab, setActiveTab]     = useState<'vars' | 'preview'>('vars');
 
   // ── Invoice ───────────────────────────────────────────────────────────────
   const [invoiceMode, setInvoiceMode] = useState(false);
-  const [invoice, setInvoice] = useState<any>({ items: [] });
+  const [invoice, setInvoice]         = useState<any>({ items: [] });
 
   // ── State ─────────────────────────────────────────────────────────────────
-  const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<{ sent: number; failed: number; total: number } | null>(null);
+  const [sending, setSending]   = useState(false);
+  const [result, setResult]     = useState<{ sent: number; failed: number; total: number } | null>(null);
 
-  // ── Load templates ────────────────────────────────────────────────────────
-  const tplQuery = useMemoFirebase(
-    () => firestore ? query(collection(firestore, 'system/settings/email_templates')) : null,
-    [firestore]
+  // ── Senders (defaults only — config can be extended via email_config) ──────
+  const allSenders = React.useMemo(() =>
+    SENDER_OPTIONS.filter(s => s.active),
+    []
   );
-  const { data: templates } = useCollection<EmailTemplate>(tplQuery);
-  const filteredTemplates = templates?.filter(t => t.id !== '_init') || [];
 
-  // ── Load senders config ───────────────────────────────────────────────────
-  const sendersRef = useMemoFirebase(
-    () => firestore ? doc(firestore, 'system/settings/email', 'senders') : null,
-    [firestore]
-  );
-  const customSendersRef = useMemoFirebase(
-    () => firestore ? doc(firestore, 'system/settings/email', 'custom_senders') : null,
-    [firestore]
-  );
-  const { data: storedSenders } = useDoc<any>(sendersRef);
-  const { data: storedCustomSenders } = useDoc<any>(customSendersRef);
-
-  // Build final senders list (defaults merged with Firestore overrides + custom)
-  const allSenders = React.useMemo(() => {
-    const builtIn = Object.entries(DEFAULT_SENDERS).map(([key, def]) => ({
-      value: key,
-      label: `${key}@eatalyft.cm`,
-      displayName: storedSenders?.[key]?.displayName || def.displayName,
-      active: storedSenders?.[key]?.active ?? def.active,
-      isCustom: false,
-    })).filter(s => s.active);
-
-    const custom: typeof builtIn = ((storedCustomSenders?.entries || []) as CustomSenderEntry[])
-      .filter(s => s.active)
-      .map(s => ({
-        value: s.email,
-        label: s.email,
-        displayName: s.displayName,
-        active: true,
-        isCustom: true,
-      }));
-
-    return [...builtIn, ...custom];
-  }, [storedSenders, storedCustomSenders]);
-
-  // ── Active template HTML ──────────────────────────────────────────────────
-  const activeTemplate = filteredTemplates.find(t => t.id === templateId) || null;
+  // ── Active template ────────────────────────────────────────────────────────
+  const activeTemplate = templates.find(t => t.id === templateId) || null;
   const templateHtml   = activeTemplate?.htmlContent || '';
 
-  // Auto-set from sender and subject from template
   useEffect(() => {
     if (activeTemplate) {
       if (activeTemplate.fromSender) setFromSender(activeTemplate.fromSender);
@@ -428,25 +342,23 @@ export default function EmailComposePage() {
   // ── Variables ─────────────────────────────────────────────────────────────
   const detectedVars = React.useMemo(() => extractVariables(templateHtml), [templateHtml]);
 
-  // Build a preview variable map (uses first selected user's data, or placeholders)
   const previewVars: Record<string, string> = React.useMemo(() => {
     const now = new Date();
-    const base: Record<string, string> = {
-      name:      selectedUsers[0]?.name      || 'Jean-Pierre Fotso',
-      firstName: selectedUsers[0]?.name?.split(' ')[0] || 'Jean-Pierre',
-      email:     selectedUsers[0]?.email || 'user@example.com',
-      year:      String(now.getFullYear()),
-      date:      now.toLocaleDateString('en-GB'),
-      // invoice defaults for preview
+    return {
+      name:             selectedUsers[0]?.name       || 'Jean-Pierre Fotso',
+      firstName:        selectedUsers[0]?.name?.split(' ')[0] || 'Jean-Pierre',
+      email:            selectedUsers[0]?.email      || 'user@example.com',
+      year:             String(now.getFullYear()),
+      date:             now.toLocaleDateString('en-GB'),
       invoiceReference: invoice.reference || 'INV-2026-001',
       invoiceService:   invoice.service   || 'Ride Booking',
       invoiceAmount:    invoice.amount    || '5000',
       invoiceAddress:   invoice.address   || '123 Main St, Yaoundé',
       invoiceDueDate:   invoice.dueDate   || '',
       invoiceNotes:     invoice.notes     || '',
-      invoiceItems:     (invoice.items||[]).map((it: any) => `${it.description} × ${it.qty}`).join(' | ') || 'Sample item × 1',
+      invoiceItems:     (invoice.items || []).map((it: any) => `${it.description} × ${it.qty}`).join(' | ') || 'Sample item × 1',
+      ...extraVars,
     };
-    return { ...base, ...extraVars };
   }, [selectedUsers, invoice, extraVars]);
 
   const recipientCount = recipientMode === 'audience'
@@ -455,9 +367,8 @@ export default function EmailComposePage() {
 
   // ── Send handler ──────────────────────────────────────────────────────────
   const handleSend = async () => {
-    if (!user) return;
     if (!templateId) { toast({ title: 'Select a Template', variant: 'destructive' }); return; }
-    if (!subject)    { toast({ title: 'Enter a Subject', variant: 'destructive' }); return; }
+    if (!subject)    { toast({ title: 'Enter a Subject',   variant: 'destructive' }); return; }
     if (recipientMode === 'search' && selectedUsers.length === 0) {
       toast({ title: 'Select at least one recipient', variant: 'destructive' }); return;
     }
@@ -469,37 +380,29 @@ export default function EmailComposePage() {
     setResult(null);
 
     try {
-      const token = await (user as any).getIdToken();
-      const body: any = {
-        templateId,
-        subject,
-        from: fromSender,
-        extraVars,
-      };
+      // Get Supabase session token
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token || '';
+
+      const body: any = { templateId, subject, from: fromSender, extraVars };
       if (recipientMode === 'search') {
-        // Pass name + registered email directly — users can be from any collection
-        body.rawRecipients = selectedUsers.map(u => ({
-          email: u.email,
-          name:  u.name,
-        }));
+        body.rawRecipients = selectedUsers.map(u => ({ email: u.email, name: u.name }));
       } else {
         body.audience = audience;
       }
-      if (invoiceMode) {
-        body.invoice = invoice;
-      }
+      if (invoiceMode) body.invoice = invoice;
 
-      const res = await apiClient('/api/email/compose', {
-        method: 'POST',
+      const res  = await apiClient('/api/email/compose', {
+        method:  'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body),
+        body:    JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Send failed');
 
       setResult(data);
       toast({
-        title: `Sent ${data.sent} of ${data.total}`,
+        title:       `Sent ${data.sent} of ${data.total}`,
         description: data.failed > 0 ? `${data.failed} failed — check Email Registry` : 'All delivered successfully.',
       });
     } catch (err: any) {
@@ -519,7 +422,7 @@ export default function EmailComposePage() {
         </div>
         <div>
           <h2 className="text-3xl font-black uppercase tracking-tighter">Email Composer</h2>
-          <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">Send personalised emails with real user data from Firestore</p>
+          <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">Send personalised emails with real user data from Supabase</p>
         </div>
       </div>
 
@@ -579,7 +482,7 @@ export default function EmailComposePage() {
                   )}
                   {selectedUsers.length === 0 && (
                     <p className="text-[10px] text-muted-foreground opacity-50 font-bold uppercase text-center py-2">
-                      Search above — names and emails pulled live from Firestore
+                      Search above — names and emails from Supabase profiles
                     </p>
                   )}
                 </>
@@ -613,10 +516,13 @@ export default function EmailComposePage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-6 space-y-4">
-              {/* Template selector */}
               <div>
                 <label className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-2 block">Choose Template</label>
-                {filteredTemplates.length === 0 ? (
+                {templatesLoading ? (
+                  <div className="py-8 flex items-center justify-center">
+                    <Loader2 size={20} className="animate-spin text-muted-foreground" />
+                  </div>
+                ) : templates.length === 0 ? (
                   <div className="rounded-xl bg-secondary/30 border border-dashed border-border p-5 text-center">
                     <LayoutTemplate size={20} className="mx-auto opacity-20 mb-2" />
                     <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-60">No templates yet.</p>
@@ -626,7 +532,7 @@ export default function EmailComposePage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-1">
-                    {filteredTemplates.map(t => (
+                    {templates.map(t => (
                       <button
                         key={t.id}
                         onClick={() => setTemplateId(prev => prev === t.id ? '' : t.id)}
@@ -655,7 +561,6 @@ export default function EmailComposePage() {
                 )}
               </div>
 
-              {/* Subject */}
               <div>
                 <label className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-1.5 block">Email Subject</label>
                 <Input
@@ -667,7 +572,6 @@ export default function EmailComposePage() {
                 <p className="text-[9px] opacity-50 mt-1">{'{{name}}'}, {'{{firstName}}'} etc. will be replaced with the user's real data</p>
               </div>
 
-              {/* From sender */}
               <div>
                 <label className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-1.5 block">Send From</label>
                 <Select value={fromSender} onValueChange={setFromSender}>
@@ -675,25 +579,12 @@ export default function EmailComposePage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {allSenders.filter(s => !s.isCustom).length > 0 && (
-                      <div className="px-2 py-1.5">
-                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-50">System Aliases</p>
-                      </div>
-                    )}
-                    {allSenders.filter(s => !s.isCustom).map(s => (
+                    <div className="px-2 py-1.5">
+                      <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-50">System Aliases</p>
+                    </div>
+                    {allSenders.map(s => (
                       <SelectItem key={s.value} value={s.value}>
                         <span className="font-bold">{s.label}</span>
-                        <span className="text-muted-foreground ml-2 text-xs">— {s.displayName}</span>
-                      </SelectItem>
-                    ))}
-                    {allSenders.filter(s => s.isCustom).length > 0 && (
-                      <div className="px-2 py-1.5 mt-1 border-t border-border/30">
-                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-50">Custom Addresses</p>
-                      </div>
-                    )}
-                    {allSenders.filter(s => s.isCustom).map(s => (
-                      <SelectItem key={s.value} value={s.value}>
-                        <span className="font-mono font-bold text-xs">{s.label}</span>
                         <span className="text-muted-foreground ml-2 text-xs">— {s.displayName}</span>
                       </SelectItem>
                     ))}
@@ -732,7 +623,6 @@ export default function EmailComposePage() {
         {/* ── RIGHT: Variables + Preview + Send ──────────────────────────── */}
         <div className="xl:col-span-5 space-y-5 xl:sticky xl:top-24">
 
-          {/* Variables & preview */}
           <Card className="border-none shadow-sm bg-card rounded-[2rem] overflow-hidden">
             <CardHeader className="bg-secondary/30 border-b border-border/10 px-6 py-5">
               <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
@@ -764,7 +654,6 @@ export default function EmailComposePage() {
                   ) : (
                     <div className="space-y-4">
                       <div className="grid grid-cols-2 gap-3">
-                        {/* Auto-populated system vars — read-only */}
                         {['name','firstName','lastName','email','phone','role','year','date'].filter(v => detectedVars.includes(v)).map(v => (
                           <div key={v} className="space-y-1">
                             <label className="text-[8px] font-black uppercase tracking-widest flex items-center gap-1">
@@ -776,7 +665,6 @@ export default function EmailComposePage() {
                             </div>
                           </div>
                         ))}
-                        {/* Custom vars — editable */}
                         {detectedVars.filter(v => !['name','firstName','lastName','email','phone','role','year','date',
                           'invoiceReference','invoiceService','invoiceAmount','invoiceAddress','invoiceDueDate','invoiceNotes','invoiceItems'].includes(v)).map(v => (
                           <div key={v} className="space-y-1">
@@ -793,7 +681,7 @@ export default function EmailComposePage() {
                       <div className="rounded-xl bg-green-500/5 border border-green-500/20 p-3">
                         <p className="text-[8px] font-black uppercase text-green-700">
                           <span className="size-3 rounded bg-green-500/30 inline-flex items-center justify-center text-[6px] mr-1">A</span>
-                          Auto-filled from Firestore — unique per recipient
+                          Auto-filled from Supabase — unique per recipient
                         </p>
                       </div>
                     </div>
@@ -820,17 +708,15 @@ export default function EmailComposePage() {
             </CardContent>
           </Card>
 
-          {/* Send summary + button */}
           <Card className="border-none shadow-sm bg-card rounded-[2rem] overflow-hidden">
             <CardContent className="p-6 space-y-4">
-              {/* Summary */}
               <div className="rounded-2xl bg-secondary/30 border border-border/50 divide-y divide-border/30">
                 {[
                   { label: 'Recipients', value: recipientCount },
-                  { label: 'Template', value: activeTemplate?.name || activeTemplate?.id || '—' },
-                  { label: 'Subject', value: subject || '—' },
-                  { label: 'From', value: allSenders.find(s => s.value === fromSender)?.label || `${fromSender}@eatalyft.cm` },
-                  { label: 'Invoice', value: invoiceMode ? `₣${invoice.amount || '0'}` : 'Off' },
+                  { label: 'Template',   value: activeTemplate?.name || activeTemplate?.id || '—' },
+                  { label: 'Subject',    value: subject || '—' },
+                  { label: 'From',       value: allSenders.find(s => s.value === fromSender)?.label || `${fromSender}@eatalyft.cm` },
+                  { label: 'Invoice',    value: invoiceMode ? `₣${invoice.amount || '0'}` : 'Off' },
                 ].map(row => (
                   <div key={row.label} className="flex items-center justify-between px-4 py-2.5">
                     <span className="text-[9px] font-black uppercase tracking-widest opacity-50">{row.label}</span>
@@ -844,7 +730,9 @@ export default function EmailComposePage() {
                   'rounded-2xl p-4 flex items-center gap-3',
                   result.failed > 0 ? 'bg-yellow-500/10 border border-yellow-500/20' : 'bg-green-500/10 border border-green-500/20'
                 )}>
-                  {result.failed > 0 ? <AlertCircle size={18} className="text-yellow-600 shrink-0" /> : <CheckCircle2 size={18} className="text-green-600 shrink-0" />}
+                  {result.failed > 0
+                    ? <AlertCircle size={18} className="text-yellow-600 shrink-0" />
+                    : <CheckCircle2 size={18} className="text-green-600 shrink-0" />}
                   <div>
                     <p className="font-black text-sm">{result.sent} sent, {result.failed} failed</p>
                     <p className="text-[9px] opacity-60 font-bold uppercase">of {result.total} total recipients</p>

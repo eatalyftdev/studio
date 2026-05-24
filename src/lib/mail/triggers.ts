@@ -5,7 +5,7 @@
  *   1. Validates required fields (booking confirmed, email present, etc.)
  *   2. Generates dynamic content (incl. QR for bus tickets)
  *   3. Sends via the Mailgun integration with proper from-address mapping
- *   4. Logs success/failure to Firestore (`email_logs`) — handled by sendEmail
+ *   4. Logs success/failure to Supabase (`email_logs` table) — handled by sendEmail
  *
  * Public API:
  *   triggerRideBooked(payload)
