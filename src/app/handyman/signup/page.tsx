@@ -1,290 +1,150 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase/client';
-import { loginV2 } from '@/lib/auth-v2-client';
 import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { AuthForm } from '@/components/auth-form';
-import { User, Wrench, Phone, Mail, Lock, ArrowRight, MapPin, LocateFixed, ShieldCheck, Camera, Loader2, UploadCloud, FileText } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
-import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
-import LoadingSpinner from '@/components/loading-spinner';
-import { createHandymanAction } from '@/app/admin/admin-actions';
-import { useS3Upload } from '@/hooks/use-s3-upload';
-import { Badge } from '@/components/ui/badge';
-import { Label } from '@/components/ui/label';
-import Image from 'next/image';
+import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/auth/RoleAuthShell';
+import { User, Mail, Phone, Lock, MapPin, Eye, EyeOff, Wrench } from 'lucide-react';
+import Link from 'next/link';
 
-const libraries: never[] = [];
-
-const mapContainerStyle = {
-  width: '100%',
-  height: '250px',
-  borderRadius: '1.5rem',
-};
-
-const defaultCenter = {
-  lat: 4.04827,
-  lng: 9.70428,
-};
-
-const mapOptions = {
-    disableDefaultUI: true,
-    zoomControl: true,
-    styles: [
-        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
-        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
-    ],
-};
-
-const formSchema = z.object({
-  firstName: z.string().min(1, 'First name required'),
-  lastName: z.string().min(1, 'Last name required'),
-  email: z.string().email('Invalid email'),
-  phoneNumber: z.string().min(9, 'Valid phone required'),
-  specialty: z.string().min(1, 'Specialty required'),
-  ratePerHour: z.coerce.number().min(500, 'Min ₣500/hr'),
-  password: z.string()
-    .min(8, 'Password must be at least 8 characters.')
-    .regex(/[a-z]/, 'Include a lowercase letter.')
-    .regex(/[A-Z]/, 'Include an uppercase letter.')
-    .regex(/[0-9]/, 'Include a number.'),
-  address: z.string().min(5, 'Operational address required'),
-  latitude: z.number(),
-  longitude: z.number(),
+const schema = z.object({
+  firstName:    z.string().min(1, 'First name required'),
+  lastName:     z.string().min(1, 'Last name required'),
+  email:        z.string().email('Valid email required'),
+  phoneNumber:  z.string().min(9, 'Valid phone required'),
+  city:         z.string().min(2, 'City required'),
+  specialty:    z.string().min(1, 'Select a specialty'),
+  ratePerHour:  z.coerce.number().min(500, 'Min ₣500/hr'),
+  password:     z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include uppercase').regex(/[0-9]/, 'Include a number'),
 });
 
-type HandymanFormValue = z.infer<typeof formSchema>;
+type FormValues = z.infer<typeof schema>;
+
+const SPECIALTIES = [
+  'Plumbing', 'Electrical Work', 'Painting', 'Carpentry', 'Tiling',
+  'AC Repair', 'General Repairs', 'Welding', 'Masonry', 'Cleaning',
+];
 
 export default function HandymanSignupPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { uploadFile, isUploading } = useS3Upload();
-  
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [syncedAvatarUrl, setSyncedAvatarUrl] = useState<string | null>(null);
-  const [syncedDocs, setSyncedDocs] = useState<string[]>([]);
+  const [showPw,  setShowPw]  = useState(false);
 
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-    libraries,
+  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { city: 'Douala', ratePerHour: 2000 },
   });
 
-  const form = useForm<HandymanFormValue>({
-    resolver: zodResolver(formSchema),
-    defaultValues: { 
-        firstName: '', 
-        lastName: '', 
-        email: '', 
-        phoneNumber: '', 
-        specialty: 'repair', 
-        ratePerHour: 2000, 
-        password: '',
-        address: '',
-        latitude: defaultCenter.lat,
-        longitude: defaultCenter.lng
-    },
-  });
-
-  const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const result = await uploadFile(file, 'handyman');
-      if (result) {
-          setSyncedAvatarUrl(result.publicUrl);
-          toast({ title: "Visual Node Synced" });
-      }
-  };
-
-  const handleDocSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const result = await uploadFile(file, 'handyman');
-      if (result) {
-          setSyncedDocs(prev => [...prev, result.publicUrl]);
-          toast({ title: "Credential Logged" });
-      }
-  };
-
-  const onSubmit = async (data: HandymanFormValue) => {
+  const onSubmit = async (data: FormValues) => {
     setLoading(true);
     try {
-      const result = await createHandymanAction({
-          ...data,
-          profileImageUrl: syncedAvatarUrl ?? undefined,
-          documents: syncedDocs
+      const res = await fetch('/api/auth/signup', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role:           'handyman',
+          full_name:      `${data.firstName} ${data.lastName}`,
+          email:          data.email,
+          phone:          data.phoneNumber,
+          password:       data.password,
+          services:       data.specialty,
+          experience_yrs: 0,
+          rate_per_hour:  data.ratePerHour,
+          city:           data.city,
+        }),
       });
-      
-      if (result.success) {
-          await supabase.auth.signInWithPassword({ email: data.email, password: data.password });
-          loginV2(data.email, data.password, 'handyman').catch(() => {});
-          toast({ title: 'Application Registered', description: "Professional node initialized. Welcome to FixHub." });
-          router.push('/handyman/dashboard');
-      } else {
-          throw new Error((result as { error?: string }).error);
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Signup failed');
+
+      const { data: authData, error: signInErr } = await supabase.auth.signInWithPassword({
+        email: data.email, password: data.password,
+      });
+      if (!signInErr && authData.session) {
+        const sessionRes = await fetch('/api/auth/session', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: authData.session.access_token, intendedRole: 'handyman' }),
+        });
+        if (sessionRes.ok) {
+          toast({ title: 'Welcome!', description: 'Your handyman profile is ready.' });
+          window.location.href = '/handyman/dashboard';
+          return;
+        }
       }
-    } catch (error) {
-toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
+      toast({ title: 'Account Created!', description: 'Please confirm your email then sign in.' });
+      router.push('/handyman/login');
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
     } finally {
       setLoading(false);
     }
   };
 
-  if (!isLoaded) return <LoadingSpinner />;
-
-  const signupFormFields = (
-    <div className="space-y-5">
-        <section className="flex flex-col items-center py-8 bg-secondary/30 rounded-[2.5rem] border border-border/50 shadow-inner relative group">
-            <div className="size-28 rounded-[2rem] overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background flex items-center justify-center">
-                {syncedAvatarUrl ? (
-                    <Image src={syncedAvatarUrl} alt="Avatar" fill className="object-cover" unoptimized={syncedAvatarUrl.startsWith('blob:')} />
-                ) : (
-                    <User size={32} className="text-muted-foreground opacity-20" />
-                )}
-                {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20"><Loader2 className="animate-spin text-white" /></div>}
-            </div>
-            <input type="file" id="handyman-avatar-sync" className="sr-only" onChange={handleAvatarSync} accept="image/*" disabled={isUploading} />
-            <Label htmlFor="handyman-avatar-sync" className="mt-4 px-5 h-10 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-[0.2em] cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
-                <Camera size={14} /> {isUploading ? 'SYNCING...' : 'SYNC PORTRAIT'}
-            </Label>
-        </section>
-
-        <div className="grid grid-cols-2 gap-4">
-            <FormField control={form.control} name="firstName" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel><FormControl><Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="lastName" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel><FormControl><Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-        </div>
-
-        <section className="space-y-4">
-            <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                    <FileText size={14} className="text-primary" />
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Professional Manifest</h3>
-                </div>
-                <Badge variant="outline" className="text-[8px] font-black">{syncedDocs.length} NODES</Badge>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-                {syncedDocs.map((url, i) => (
-                    <div key={i} className="aspect-square rounded-2xl relative overflow-hidden border border-border">
-                        <Image src={url} alt="" fill className="object-cover" unoptimized={url.startsWith('blob:')} />
-                    </div>
-                ))}
-                <label className="aspect-square rounded-2xl border-2 border-dashed border-border/50 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-secondary transition-all">
-                    <input type="file" className="sr-only" onChange={handleDocSync} accept="image/*" disabled={isUploading} />
-                    <UploadCloud size={20} className="text-muted-foreground" />
-                    <span className="text-[7px] font-black uppercase">Add Proof</span>
-                </label>
-            </div>
-        </section>
-
-        <section className="space-y-4 p-5 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner">
-            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">Node Hub Location</h3>
-            <div className="relative mb-4 group">
-                <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
-                <InAppPlaceAutocomplete
-                    showIcon={false}
-                    inputClassName="pl-10"
-                    placeholder="Search service address..."
-                    defaultValue={form.watch('address') || ''}
-                    onPlaceSelect={(place) => {
-                        if (place?.formatted_address) form.setValue('address', place.formatted_address);
-                        if (place?.geometry?.location) {
-                            form.setValue('latitude', place.geometry.location.lat());
-                            form.setValue('longitude', place.geometry.location.lng());
-                        }
-                    }}
-                />
-            </div>
-            <div className="relative overflow-hidden rounded-2xl border border-border/50 h-[200px]">
-                <GoogleMap mapContainerStyle={mapContainerStyle} center={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} zoom={15} options={mapOptions}>
-                    <MarkerF position={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} draggable={true} onDragEnd={(e) => { if(e.latLng) { form.setValue('latitude', e.latLng.lat()); form.setValue('longitude', e.latLng.lng()); }}} />
-                </GoogleMap>
-            </div>
-        </section>
-
-        <div className="grid grid-cols-2 gap-4">
-            <FormField control={form.control} name="specialty" render={({ field }) => (
-                <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Technical Vertical</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl><SelectTrigger className="h-14 rounded-xl bg-card border-border font-bold shadow-inner"><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent className="rounded-2xl shadow-2xl">
-                            <SelectItem value="plumbing">Plumbing</SelectItem>
-                            <SelectItem value="electrical">Electrical</SelectItem>
-                            <SelectItem value="carpentry">Carpentry</SelectItem>
-                            <SelectItem value="repair">General Repair</SelectItem>
-                            <SelectItem value="painting">Painting</SelectItem>
-                            <SelectItem value="barber">Barber</SelectItem>
-                            <SelectItem value="nailtech">Nail Tech</SelectItem>
-                            <SelectItem value="hairstylist">Hair Stylist</SelectItem>
-                            <SelectItem value="tailor">Tailor</SelectItem>
-                            <SelectItem value="mechanic">Mechanic</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormItem>
-            )} />
-            <FormField control={form.control} name="ratePerHour" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Rate (₣/hr)</FormLabel><FormControl><Input type="number" className="h-14 pl-6 rounded-xl border-border bg-card font-black shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Mobile Contact</FormLabel><FormControl><Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" placeholder="+237..." type="tel" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="email" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Professional Email</FormLabel><FormControl><Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" type="email" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-        </div>
-
-        <FormField control={form.control} name="password" render={({ field }) => (
-            <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Security Key</FormLabel><FormControl><Input type="password" className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        
-        <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4 mt-4">
-            <ShieldCheck className="size-5 text-primary shrink-0 mt-0.5" />
-            <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
-                End-to-end mission encryption active. Identity nodes are synchronized with the national professional grid.
-            </p>
-        </div>
-
-        <Button onClick={form.handleSubmit(onSubmit)} disabled={loading || isUploading} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden mt-4">
-             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-             <div className="flex items-center gap-4 relative z-10">
-                {loading ? <Loader2 className="animate-spin size-6" /> : <Wrench className="size-6" />}
-                <span className="tracking-[0.2em] uppercase">{loading ? 'SYNCHRONIZING...' : 'INITIALIZE PRO NODE'}</span>
-             </div>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform h-6 w-6 relative z-10"/>
-        </Button>
-    </div>
-  );
-
   return (
-    <AuthForm
-      form={form}
-      activeTab="signup"
-      formFields={signupFormFields}
-      loading={loading}
-      title="Pro Onboarding"
-      subtitle="Join Cameroon's elite technical service network."
-      heroTitle="FIXHUB PRO"
-      heroSubtitle="Technical Precision Center"
-      loginUrl="/handyman/login" signupUrl="/handyman/signup"
-    />
+    <RoleAuthShell role="handyman" type="signup">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">First Name</label>
+            <AuthInput icon={User} placeholder="First name" error={errors.firstName?.message} {...register('firstName')} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Last Name</label>
+            <AuthInput placeholder="Last name" error={errors.lastName?.message} {...register('lastName')} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email</label>
+            <AuthInput icon={Mail} type="email" placeholder="name@email.com" error={errors.email?.message} {...register('email')} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Phone</label>
+            <AuthInput icon={Phone} type="tel" placeholder="+237 6XX XXX XXX" error={errors.phoneNumber?.message} {...register('phoneNumber')} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Specialty</label>
+            <AuthSelect icon={Wrench} error={errors.specialty?.message} {...register('specialty')}>
+              <option value="">Select specialty...</option>
+              {SPECIALTIES.map(s => <option key={s} value={s}>{s}</option>)}
+            </AuthSelect>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">City</label>
+            <AuthInput icon={MapPin} placeholder="Douala" error={errors.city?.message} {...register('city')} />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Hourly Rate (XAF)</label>
+          <AuthInput type="number" placeholder="e.g. 2000" error={errors.ratePerHour?.message} {...register('ratePerHour')} />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password</label>
+          <div className="relative">
+            <AuthInput icon={Lock} type={showPw ? 'text' : 'password'} placeholder="Min 8 characters" error={errors.password?.message} {...register('password')} />
+            <button type="button" onClick={() => setShowPw(v => !v)} className="absolute right-3.5 top-3 text-gray-500">
+              {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        <AuthButton loading={loading} color="#eab308" type="submit" className="text-gray-950">Create Handyman Account</AuthButton>
+
+        <p className="text-center text-gray-500 text-xs">
+          Already registered?{' '}
+          <Link href="/handyman/login" className="text-yellow-400 hover:underline">Sign in →</Link>
+        </p>
+      </form>
+    </RoleAuthShell>
   );
 }
-
-

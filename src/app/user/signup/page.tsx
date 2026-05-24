@@ -1,322 +1,130 @@
 'use client';
 
-import { apiClient } from '@/lib/api-client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase/client';
-import { doc, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
-import { useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { AuthForm } from '@/components/auth-form';
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { ArrowRight, Mail, User as UserIcon, Phone, Lock } from 'lucide-react';
+import { RoleAuthShell, AuthInput, AuthButton } from '@/components/auth/RoleAuthShell';
+import { User, Mail, Phone, Lock, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
-import { generatePublicIdClient } from '@/lib/public-id-client';
 
-const formSchema = z
-  .object({
-    firstName: z.string().min(1, 'First name is required'),
-    lastName: z.string().min(1, 'Last name is required'),
-    email: z.string().email({ message: 'Please enter a valid email.' }),
-    phoneNumber: z.string().min(1, 'Phone number is required'),
-    password: z.string()
-      .min(8, 'Password must be at least 8 characters.')
-      .regex(/[a-z]/, 'Include a lowercase letter.')
-      .regex(/[A-Z]/, 'Include an uppercase letter.')
-      .regex(/[0-9]/, 'Include a number.'),
-    confirmPassword: z.string(),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
-    path: ['confirmPassword'],
-  });
+const schema = z.object({
+  firstName:    z.string().min(1, 'First name is required'),
+  lastName:     z.string().min(1, 'Last name is required'),
+  email:        z.string().email('Please enter a valid email.'),
+  phoneNumber:  z.string().min(9, 'Enter a valid phone number'),
+  password:     z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include an uppercase letter').regex(/[0-9]/, 'Include a number'),
+  confirmPassword: z.string(),
+}).refine(d => d.password === d.confirmPassword, { message: "Passwords don't match", path: ['confirmPassword'] });
 
-type UserFormValue = z.infer<typeof formSchema>;
+type FormValues = z.infer<typeof schema>;
 
-export default function SignupPage() {
+export default function UserSignupPage() {
   const router = useRouter();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showPw,  setShowPw]  = useState(false);
 
-  const { user: currentUser, isUserLoading } = useUser();
-
-  const form = useForm<UserFormValue>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      firstName: '',
-      lastName: '',
-      email: '',
-      phoneNumber: '',
-      password: '',
-      confirmPassword: '',
-    }
+  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+    resolver: zodResolver(schema),
   });
 
-  const handleLoginSuccess = async (user: any) => {
-    if (!firestore) return;
-
-    try {
-        const userDocRef = doc(firestore, 'users', user?.uid || user?.id || '');
-        const userDocSnap = await getDoc(userDocRef);
-
-        if (userDocSnap.exists()) {
-            const userData = userDocSnap.data();
-            const role = userData.role || 'user';
-
-            switch (role) {
-                case 'admin':
-                    router.replace('/admin/dashboard');
-                    break;
-                case 'dispatch':
-                    router.replace('/dispatch/dashboard');
-                    break;
-                case 'driver':
-                    router.replace('/driver/dashboard');
-                    break;
-                case 'agent':
-                    router.replace('/agent/dashboard');
-                    break;
-                case 'vendor':
-                    router.replace('/vendor/dashboard');
-                    break;
-                case 'handyman':
-                    router.replace('/handyman/dashboard');
-                    break;
-                case 'nanny':
-                    router.replace('/nanny/dashboard');
-                    break;
-                case 'hotel_manager':
-                    router.replace('/hotel/dashboard');
-                    break;
-                case 'agency_manager':
-                case 'sub_agent':
-                    router.replace('/agency/dashboard');
-                    break;
-                default:
-                    router.replace('/user/dashboard');
-            }
-        } else {
-            router.replace('/user/dashboard');
-        }
-    } catch (error) {
-        console.error("Redirection logic failed:", error);
-        router.replace('/user/dashboard');
-    }
-  };
-
-  useEffect(() => {
-    if (!isUserLoading && currentUser && !loading) {
-        handleLoginSuccess(currentUser);
-    }
-  }, [currentUser, isUserLoading, loading]);
-
-  const handleGoogleSignIn = async () => {
-    if (!firestore) return;
-    setGoogleLoading(true);
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/user/dashboard` } });
-      if (error) throw error;
-      return; // redirect handled by Supabase
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Google Sign-In Failed', description: (error as Error).message });
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
-
-
-  const onSubmit = async (data: UserFormValue) => {
+  const onSubmit = async (data: FormValues) => {
     setLoading(true);
-    if (!firestore) {
-        toast({ variant: 'destructive', title: 'Connection Error', description: 'Firestore is not available.' });
-        setLoading(false);
-        return;
-    }
-
     try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: `${data.firstName} ${data.lastName}` } } });
-      if (authError || !authData.user) throw new Error(authError?.message || 'Signup failed');
-      const userId = authData.user.id;
-
-      if (userId) {
-
-        const [userPub, walletPub] = await Promise.all([
-            generatePublicIdClient(firestore, 'user'),
-            generatePublicIdClient(firestore, 'wallet'),
-        ]);
-
-        const batch = writeBatch(firestore);
-        const userRef = doc(firestore, 'users', userId);
-        batch.set(userRef, {
-          id: userId,
-          uid: userId,
-          publicId: userPub,
-          role: "user",
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email,
-          phoneNumber: data.phoneNumber,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-
-        const walletRef = doc(firestore, 'wallets', userId);
-        batch.set(walletRef, {
-            id: userId,
-            uid: userId,
-            publicId: walletPub,
-            role: "user",
-            balance: 0,
-            points: 0,
-            currency: "₣",
-            status: "active",
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-        });
-        
-        await batch.commit();
-        
-        // Protocol Sync: Welcome Email Dispatch
-        await apiClient('/api/email/register', {
-            method: 'POST',
-            body: JSON.stringify({ email: data.email, name: data.firstName })
-        }).catch(console.error);
-
-        toast({ 
-            title: 'Account Initialized', 
-            description: 'Identity nodes synchronized. Welcome briefing dispatched to your email.' 
-        });
-
-        router.push('/verify-email');
-      }
-    } catch (error) {
-      await supabase.auth.signOut().catch(() => {});
-      toast({
-        variant: 'destructive',
-        title: 'Signup Failed',
-        description: (error as Error).message,
+      const res = await fetch('/api/auth/signup', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role:      'user',
+          full_name: `${data.firstName} ${data.lastName}`,
+          email:     data.email,
+          phone:     data.phoneNumber,
+          password:  data.password,
+        }),
       });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Signup failed');
+
+      const { data: authData, error: signInErr } = await supabase.auth.signInWithPassword({
+        email: data.email, password: data.password,
+      });
+
+      if (!signInErr && authData.session) {
+        const sessionRes = await fetch('/api/auth/session', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: authData.session.access_token, intendedRole: 'user' }),
+        });
+        if (sessionRes.ok) {
+          const sd = await sessionRes.json();
+          toast({ title: 'Welcome to EataLyft!', description: 'Your account is ready.' });
+          window.location.href = sd.redirect || '/user/dashboard';
+          return;
+        }
+      }
+
+      toast({ title: 'Account Created!', description: 'Please check your email to confirm your account.' });
+      router.push('/auth/pending');
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
+    } finally {
       setLoading(false);
     }
   };
 
-   const signupFormFields = (
-    <div className="space-y-5">
-        <div className="grid grid-cols-2 gap-4">
-             <FormField
-                control={form.control}
-                name="firstName"
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel>
-                        <FormControl>
-                            <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="John" {...field} />
-                                <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            </div>
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="lastName"
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel>
-                        <FormControl>
-                            <div className="relative group">
-                                <Input className="h-14 rounded-xl border-border bg-card transition-all focus:border-primary px-6" placeholder="Doe" {...field} />
-                            </div>
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
+  return (
+    <RoleAuthShell role="user" type="signup">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">First Name</label>
+            <AuthInput icon={User} placeholder="John" error={errors.firstName?.message} {...register('firstName')} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Last Name</label>
+            <AuthInput placeholder="Doe" error={errors.lastName?.message} {...register('lastName')} />
+          </div>
         </div>
 
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Email Terminal</FormLabel>
-              <FormControl>
-                <div className="relative group">
-                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="name@example.com" {...field} />
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email</label>
+          <AuthInput icon={Mail} type="email" placeholder="name@example.com" error={errors.email?.message} {...register('email')} />
+        </div>
 
-        <FormField
-          control={form.control}
-          name="phoneNumber"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Mobile Contact</FormLabel>
-              <FormControl>
-                <div className="relative group">
-                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="+237 6XX XXX XXX" {...field} />
-                    <Phone className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Phone Number</label>
+          <AuthInput icon={Phone} type="tel" placeholder="+237 6XX XXX XXX" error={errors.phoneNumber?.message} {...register('phoneNumber')} />
+        </div>
 
-        <FormField
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Secure Key</FormLabel>
-              <FormControl>
-                 <div className="relative group">
-                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
-                        <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
-                    </button>
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password</label>
+          <div className="relative">
+            <AuthInput icon={Lock} type={showPw ? 'text' : 'password'} placeholder="Min 8 characters" error={errors.password?.message} {...register('password')} />
+            <button type="button" onClick={() => setShowPw(v => !v)} className="absolute right-3.5 top-3 text-gray-500 hover:text-gray-300">
+              {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
 
-        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'INITIALIZING...' : 'CREATE IDENTITY'}</span>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
-        </Button>
-    </div>
-  );
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Confirm Password</label>
+          <AuthInput icon={Lock} type="password" placeholder="Repeat password" error={errors.confirmPassword?.message} {...register('confirmPassword')} />
+        </div>
 
-  return (
-    <AuthForm
-      form={form}
-      activeTab="signup"
-      formFields={signupFormFields}
-      loading={loading}
-      googleLoading={googleLoading}
-      handleGoogleSignIn={handleGoogleSignIn}
-      title="Join Horizon"
-      subtitle="Register your unique node in the smart ecosystem."
-    />
+        <div className="pt-1">
+          <AuthButton loading={loading} color="#ef4444" type="submit">Create Customer Account</AuthButton>
+        </div>
+
+        <p className="text-center text-gray-500 text-xs pt-1">
+          By signing up you agree to our{' '}
+          <Link href="/terms" className="text-gray-400 hover:text-white transition-colors">Terms of Service</Link>
+          {' '}and{' '}
+          <Link href="/privacy" className="text-gray-400 hover:text-white transition-colors">Privacy Policy</Link>.
+        </p>
+      </form>
+    </RoleAuthShell>
   );
 }

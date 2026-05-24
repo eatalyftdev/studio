@@ -5,13 +5,15 @@ export type Role =
   | 'agent'
   | 'creator'
   | 'handyman'
+  | 'nanny'
+  | 'hotel'
   | 'dispatch'
   | 'ledger'
   | 'admin';
 
 export const VALID_ROLES: Role[] = [
   'user', 'vendor', 'driver', 'agent', 'creator',
-  'handyman', 'dispatch', 'ledger', 'admin',
+  'handyman', 'nanny', 'hotel', 'dispatch', 'ledger', 'admin',
 ];
 
 export const ROLE_META: Record<Role, {

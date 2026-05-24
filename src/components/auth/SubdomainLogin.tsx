@@ -2,29 +2,30 @@
 
 import React, { useState } from 'react';
 import { useRole } from '@/lib/subdomainContext';
-import { ROLE_REGISTRY } from '@/config/roles';
-import { useUser } from '@/firebase';
 import { supabase } from '@/lib/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
-import '@/styles/auth.css';
+import { RoleAuthShell, ROLE_AUTH_CONFIG, AuthInput, AuthButton } from './RoleAuthShell';
+import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import Link from 'next/link';
 
 export function SubdomainLogin() {
-  const role = useRole();
-  const { user } = useUser();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const next = searchParams.get('next');
+  const roleCtx  = useRole();
+  const router   = useRouter();
+  const params   = useSearchParams();
+  const next     = params.get('next');
 
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword]     = useState('');
-  const [error, setError]           = useState('');
-  const [loading, setLoading]       = useState(false);
+  const roleKey  = roleCtx?.key ?? 'user';
+  const config   = ROLE_AUTH_CONFIG[roleKey] ?? ROLE_AUTH_CONFIG['user'];
 
-  // If user is already logged in, we could redirect them
-  // but AppInitializer usually handles this.
+  const [identifier,   setIdentifier]   = useState('');
+  const [password,     setPassword]     = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error,        setError]        = useState('');
+  const [loading,      setLoading]      = useState(false);
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!identifier || !password) { setError('Please fill in all fields.'); return; }
     setLoading(true);
     setError('');
 
@@ -36,17 +37,15 @@ export function SubdomainLogin() {
       if (authError) throw authError;
 
       const idToken = authData.session?.access_token ?? '';
-
       const res = await fetch('/api/auth/session', {
-        method: 'POST',
+        method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken, intendedRole: role.key }),
+        body:    JSON.stringify({ idToken, intendedRole: roleKey }),
       });
 
       const resData = await res.json();
-
       if (!res.ok) {
-        setError(resData.detail || resData.error || 'Login failed');
+        setError(resData.detail || resData.error || 'Login failed. Please check your credentials.');
         await supabase.auth.signOut();
         return;
       }
@@ -54,114 +53,76 @@ export function SubdomainLogin() {
       const redirectUrl = next ? decodeURIComponent(next) : resData.redirect;
       window.location.href = redirectUrl;
     } catch (err: any) {
-      console.error('Login error:', err);
-      setError(err.message || 'Invalid email or password');
+      setError(err.message?.includes('Invalid login') ? 'Invalid email or password.' : (err.message || 'Login failed.'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="auth-screen">
-      {/* Left panel — role branding */}
-      <div className="auth-left">
-        <div className="role-icon">{role.logo_icon}</div>
-        <h1 className="role-title">EataLyft<br/><span>{role.label}</span></h1>
-        <p className="role-tagline">{getRoleTagline(role.key)}</p>
-        <ul className="role-features">
-          {getRoleFeatures(role.key).map(f => <li key={f}>{f}</li>)}
-        </ul>
-      </div>
+    <RoleAuthShell role={roleKey} type="login">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email Address</label>
+          <AuthInput
+            type="email"
+            icon={Mail}
+            placeholder="name@example.com"
+            value={identifier}
+            onChange={e => setIdentifier(e.target.value)}
+            required
+            autoComplete="email"
+          />
+        </div>
 
-      {/* Right panel — login form */}
-      <div className="auth-right">
-        <div className="auth-card">
-          <h2>Sign in to {role.label} Portal</h2>
-          <p className="auth-sub">Enter your email and password</p>
-
-          <form onSubmit={handleSubmit}>
-            <label>Email Address</label>
-            <input
-              type="email"
-              placeholder="name@example.com"
-              value={identifier}
-              onChange={e => setIdentifier(e.target.value)}
-              className={error ? 'input-error' : ''}
-              required
-              autoComplete="username"
-            />
-
-            <label>Password</label>
-            <input
-              type="password"
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password</label>
+            <Link href="/forgot-password" className="text-xs text-gray-500 hover:text-gray-300 transition-colors">
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <AuthInput
+              type={showPassword ? 'text' : 'password'}
+              icon={Lock}
               placeholder="••••••••"
               value={password}
               onChange={e => setPassword(e.target.value)}
-              className={error ? 'input-error' : ''}
               required
               autoComplete="current-password"
             />
-
-            {error && <div className="auth-error">{error}</div>}
-
             <button
-              type="submit"
-              className="auth-btn"
-              disabled={loading}
+              type="button"
+              onClick={() => setShowPassword(v => !v)}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
             >
-              {loading ? 'Signing in...' : `Sign in`}
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
-          </form>
-
-          {role.signup_enabled && (
-            <p className="auth-switch">
-              Don't have an account?{' '}
-              <a href={`/${role.key}/signup`}>
-                Create one →
-              </a>
-            </p>
-          )}
-
-          <a className="auth-forgot" href="/forgot-password">
-            Forgot password?
-          </a>
+          </div>
         </div>
-      </div>
-    </div>
+
+        {error && (
+          <div className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3">
+            <p className="text-red-400 text-sm">{error}</p>
+          </div>
+        )}
+
+        <div className="pt-1">
+          <AuthButton loading={loading} color={config.color}>
+            Sign in to {config.label}
+          </AuthButton>
+        </div>
+
+        {config.signupEnabled && (
+          <p className="text-center text-gray-500 text-sm pt-2">
+            Don&apos;t have an account?{' '}
+            <Link href={config.signupPath} className="font-semibold hover:underline transition-colors" style={{ color: config.color }}>
+              Create one →
+            </Link>
+          </p>
+        )}
+      </form>
+    </RoleAuthShell>
   );
 }
-
-function getRoleTagline(key: string): string {
-  const taglines: Record<string, string> = {
-    admin:    'Full system control at your command.',
-    vendor:   'Manage your menu, orders, and revenue.',
-    driver:   'Accept ride requests and transport passengers.',
-    dispatch: 'Oversee logistics and rider fleet.',
-    agent:    'Deliver food orders and handle high-priority parcels.',
-    ledger:   'Full financial visibility and reporting.',
-    user:     'Order food, services, and more.',
-    creator:  'Create content and grow your audience.',
-    handyman: 'Find jobs, manage bookings, get paid.',
-    nanny:    'Manage your schedule and client bookings.',
-    cleaner:  'Find cleaning jobs near you.',
-    hotel:    'Manage rooms, bookings, and guests.',
-  };
-  return taglines[key] ?? '';
-}
-
-function getRoleFeatures(key: string): string[] {
-  const features: Record<string, string[]> = {
-    admin:    ['System Analytics', 'User Management', 'Revenue Control'],
-    vendor:   ['Menu Editor', 'Order Management', 'Earnings Dashboard'],
-    driver:   ['Passenger Navigation', 'Instant Payouts', 'Flexible Hours'],
-    agent:    ['Food & Parcel Delivery', 'Route Optimization', 'Earnings Tracker'],
-    ledger:   ['Tax Reporting', 'Payroll Processing', 'Audit Logs'],
-    user:     ['Fast Delivery', 'Trusted Partners', 'Secure Payments'],
-  };
-  return features[key] ?? ['Dashboard Access', 'Profile Settings', 'Support 24/7'];
-}
-
-function buildRoleUrl(role: any): string {
-  return `/${role.key}/login`;
-}
-
