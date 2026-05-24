@@ -181,7 +181,7 @@ export default function AgentProfilePage() {
         const file = e.target.files?.[0];
         if (!file || !agentRef || !user) return;
 
-        const result = await uploadFile(file, 'agents');
+        const result = await uploadFile(file, 'agents', { docType: 'profile_photo', role: 'agent' });
         if (result) {
             await updateDoc(agentRef, {
                 photoUrl: result.publicUrl,
@@ -189,7 +189,11 @@ export default function AgentProfilePage() {
             });
             const userRef = doc(firestore!, 'users', user.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
-            await supabase.from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
+            await supabase.from('profiles').update({
+                photo_url: result.publicUrl,
+                avatar_url: result.publicUrl,
+                ...(result.objectKey ? { avatar_object_key: result.objectKey } : {}),
+            }).eq('id', user.uid);
             toast({ title: "Avatar Synchronized" });
         }
     };
@@ -198,7 +202,7 @@ export default function AgentProfilePage() {
         const file = e.target.files?.[0];
         if (!file || !agentRef) return;
 
-        const result = await uploadFile(file, 'agents');
+        const result = await uploadFile(file, 'agents', { docType: 'id_front', role: 'agent' });
         if (result) {
             await updateDoc(agentRef, {
                 documents: arrayUnion(result.publicUrl),

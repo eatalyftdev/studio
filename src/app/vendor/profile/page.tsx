@@ -120,12 +120,16 @@ export default function VendorProfilePage() {
     const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file || !vendorRef || !user) return;
-        const result = await uploadFile(file, 'vendors');
+        const result = await uploadFile(file, 'vendors', { docType: 'profile_photo', role: 'vendor' });
         if (result) {
             await updateDoc(vendorRef, { photoUrl: result.publicUrl, updatedAt: serverTimestamp() });
             const userRef = doc(firestore!, 'users', user.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
-            await supabase.from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
+            await supabase.from('profiles').update({
+                photo_url: result.publicUrl,
+                avatar_url: result.publicUrl,
+                ...(result.objectKey ? { avatar_object_key: result.objectKey } : {}),
+            }).eq('id', user.uid);
             toast({ title: 'Hero Image Synchronized', description: 'Business visual manifest updated.' });
         }
     };

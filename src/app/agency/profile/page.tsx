@@ -223,7 +223,7 @@ export default function AgencyProfilePage() {
     const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file || !agencyRef) return;
-        const result = await uploadFile(file, 'agencies');
+        const result = await uploadFile(file, 'agencies', { docType: 'logo', role: 'agency' });
         if (result) {
             await updateDoc(agencyRef, { logoUrl: result.publicUrl, updatedAt: serverTimestamp() });
             toast({ title: "Identity Synchronized", description: "Agency brand logo has been updated." });

@@ -199,7 +199,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         const file = e.target.files?.[0];
         if (!file || !proRef || !user) return;
 
-        const result = await uploadFile(file, 'nannies');
+        const result = await uploadFile(file, 'nannies', { docType: 'profile_photo', role: 'nanny' });
         if (result) {
             await updateDoc(proRef, {
                 profileImageUrl: result.publicUrl,
@@ -216,7 +216,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         const file = e.target.files?.[0];
         if (!file || !proRef) return;
 
-        const result = await uploadFile(file, 'nannies');
+        const result = await uploadFile(file, 'nannies', { docType: 'health_cert', role: 'nanny' });
         if (result) {
             await updateDoc(proRef, {
                 portfolioImages: arrayUnion(result.publicUrl),

@@ -139,7 +139,7 @@ export default function DriverProfilePage() {
         const file = e.target.files?.[0];
         if (!file || !driverRef) return;
 
-        const result = await uploadFile(file, 'drivers');
+        const result = await uploadFile(file, 'drivers', { docType: 'profile_photo', role: 'driver' });
         if (result) {
             await updateDoc(driverRef, {
                 photoUrl: result.publicUrl,
@@ -147,7 +147,11 @@ export default function DriverProfilePage() {
             });
             const userRef = doc(firestore!, 'users', user!.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
-            await supabase.from('profiles').update({ photo_url: result.publicUrl }).eq('id', user!.uid);
+            await supabase.from('profiles').update({
+                photo_url: result.publicUrl,
+                avatar_url: result.publicUrl,
+                ...(result.objectKey ? { avatar_object_key: result.objectKey } : {}),
+            }).eq('id', user!.uid);
             
             toast({ title: "Pilot Identity Synced", description: "Your professional visual node has been updated." });
         }
@@ -157,7 +161,7 @@ export default function DriverProfilePage() {
         const file = e.target.files?.[0];
         if (!file || !driverRef) return;
 
-        const result = await uploadFile(file, 'drivers');
+        const result = await uploadFile(file, 'drivers', { docType: 'id_front', role: 'driver' });
         if (result) {
             await updateDoc(driverRef, {
                 documents: arrayUnion(result.publicUrl),

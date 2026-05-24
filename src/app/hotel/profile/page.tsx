@@ -157,7 +157,7 @@ export default function HotelProfilePage() {
         const file = e.target.files?.[0];
         if (!file || !hotelRef) return;
 
-        const result = await uploadFile(file, 'hotels');
+        const result = await uploadFile(file, 'hotels', { docType: 'hero_photo', role: 'hotel' });
         if (result) {
             await updateDoc(hotelRef, {
                 photoUrl: result.publicUrl,

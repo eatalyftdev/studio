@@ -95,6 +95,26 @@ export function useS3Upload() {
       }
 
       console.log(`[EataSync] Uploaded → ${objectKey}`);
+
+      // Auto-register in Supabase user_documents when docType + role provided
+      if (options?.docType && options?.role) {
+        try {
+          await apiClient('/api/upload/documents', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({
+              objectKey,
+              fileUrl:  publicUrl,
+              docType:  options.docType,
+              role:     options.role,
+              assetId,
+            }),
+          });
+        } catch (e) {
+          console.warn('[EataSync] Supabase register failed (non-fatal):', e);
+        }
+      }
+
       return { publicUrl, objectKey, assetId, isPublic };
 
     } catch (err: any) {
