@@ -193,12 +193,17 @@ export default function Header() {
     <header
       className={cn(
         "fixed top-0 left-0 right-0 z-50 w-full transition-all duration-500",
-        isScrolled 
-          ? "bg-background/80 backdrop-blur-lg border-b border-border shadow-sm py-2" 
-          : "bg-transparent py-4"
+        isScrolled
+          ? "bg-background/80 backdrop-blur-lg border-b border-border shadow-sm"
+          : "bg-transparent"
       )}
+      style={{
+        paddingTop: 'var(--safe-top)',
+        paddingLeft: 'var(--safe-left)',
+        paddingRight: 'var(--safe-right)',
+      }}
     >
-      <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
+      <div className={cn("container mx-auto flex items-center justify-between px-4 md:px-6 transition-all duration-500", isScrolled ? "h-14 py-2" : "h-16 py-4")}>
         <Link href="/#home" className="flex items-center gap-2 group min-w-0 shrink" prefetch={false}>
           {seoConfig?.logoUrl ? (
               <div className="relative h-10 w-32 shrink-0 transition-transform duration-300 group-hover:scale-105">
