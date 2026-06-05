@@ -26,6 +26,30 @@ export interface AuthUser {
   session:            Session;
 }
 
+// ── Role classification ───────────────────────────────────────────────────────
+
+/**
+ * Staff roles can log in regardless of status (pending = setup incomplete,
+ * not "awaiting external approval"). They see a banner until activated.
+ */
+export const STAFF_ROLES: UserRole[] = [
+  'superadmin', 'admin', 'accountant', 'dispatch',
+  'agency_owner', 'sub_agent',
+];
+
+/**
+ * External / partner roles must have status=active to log in.
+ * pending = awaiting admin approval → block with a friendly message.
+ */
+export const REQUIRES_ACTIVE_ROLES: UserRole[] = [
+  'driver', 'agent', 'handyman', 'nanny', 'maid',
+  'hotel', 'vendor', 'influencer', 'creator', 'customer',
+];
+
+export function isStaffRole(role: UserRole): boolean {
+  return STAFF_ROLES.includes(role);
+}
+
 // ── Role → home route map (mirrors middleware ROLE_DASHBOARD) ────────────────
 
 export const ROLE_HOME_ROUTES: Record<UserRole, string> = {
@@ -81,7 +105,7 @@ export function clearLocalAuth(): void {
 
 /**
  * Extract role/status from JWT app_metadata (populated by the custom hook).
- * Falls back to a direct profiles query if the hook hasn't been registered yet.
+ * Falls back to a direct profiles query if the hook hasn't fired yet.
  */
 async function resolveProfile(user: User): Promise<{
   role: UserRole | null;
@@ -97,7 +121,7 @@ async function resolveProfile(user: User): Promise<{
     return { role, status, mustChangePassword: mustChangePassword ?? false };
   }
 
-  // Slow path — hook not yet registered, fetch from profiles table
+  // Slow path — hook not yet registered; fetch from profiles table
   try {
     const { data: profile } = await supabase
       .from('profiles')
@@ -131,6 +155,7 @@ export async function signIn(
 
   const { role, status, mustChangePassword } = await resolveProfile(data.user);
 
+  // Always block suspended accounts
   if (status === 'suspended') {
     await supabase.auth.signOut({ scope: 'local' });
     clearLocalAuth();
@@ -143,6 +168,19 @@ export async function signIn(
     return { user: null, error: 'Account has no role assigned. Contact support.' };
   }
 
+  // External/partner roles need active status
+  if (!isStaffRole(role) && status !== 'active') {
+    await supabase.auth.signOut({ scope: 'local' });
+    clearLocalAuth();
+    return {
+      user: null,
+      error: status === 'pending'
+        ? 'Your account is pending approval. You will be notified once activated.'
+        : 'Your account is incomplete. Please complete your profile first.',
+    };
+  }
+
+  // Staff with pending status: let them in — dashboard will show a setup banner
   return {
     user: {
       id:                 data.user.id,
@@ -154,6 +192,20 @@ export async function signIn(
     },
     error: null,
   };
+}
+
+// ── Send password reset ───────────────────────────────────────────────────────
+
+export async function sendPasswordReset(
+  email: string,
+): Promise<{ error: string | null }> {
+  const redirectTo =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/auth/reset-password`
+      : '/auth/reset-password';
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  return { error: error?.message ?? null };
 }
 
 // ── Sign out ─────────────────────────────────────────────────────────────────
@@ -171,16 +223,12 @@ export async function signOut(): Promise<void> {
 // ── Get current session ───────────────────────────────────────────────────────
 
 export async function getCurrentSession(): Promise<AuthUser | null> {
-  // getSession() is cached — fast
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-
   if (sessionError || !session) return null;
 
-  // getUser() validates the JWT against the server — catches stale sessions
+  // Validates JWT against server — catches stale / purged sessions
   const { data: { user }, error: userError } = await supabase.auth.getUser();
-
   if (userError || !user) {
-    // Server-side session was purged — clear stale local tokens
     clearLocalAuth();
     return null;
   }
@@ -188,36 +236,75 @@ export async function getCurrentSession(): Promise<AuthUser | null> {
   const { role, status, mustChangePassword } = await resolveProfile(user);
   if (!role) return null;
 
-  return {
-    id:                 user.id,
-    email:              user.email ?? null,
-    role,
-    status,
-    mustChangePassword,
-    session,
-  };
+  return { id: user.id, email: user.email ?? null, role, status, mustChangePassword, session };
 }
 
-// ── Startup guard — call before rendering any protected route ─────────────────
+// ── Startup guard ─────────────────────────────────────────────────────────────
 
 /**
- * Validates the locally stored session against the server.
- * If the session is stale (server purged it), clears local storage
- * so the user lands on the login page rather than a broken auth loop.
+ * Call on app startup before rendering any protected route.
+ * Aggressively clears stale tokens so users land on login
+ * instead of a broken auth loop.
  */
 export async function validateOrClearSession(): Promise<AuthUser | null> {
+  // Nothing stored locally — skip the round trip
+  if (typeof window !== 'undefined') {
+    const stored = localStorage.getItem('eatalyft_auth_session');
+    if (!stored) return null;
+  }
+
   try {
-    return await getCurrentSession();
-  } catch (err: any) {
-    if (
-      err?.status === 403 ||
-      err?.message?.includes('session_not_found') ||
-      err?.message?.includes('JWT expired') ||
-      err?.message?.includes('Invalid JWT') ||
-      err?.message?.includes('does not exist')
-    ) {
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !session) {
       clearLocalAuth();
+      return null;
     }
+
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError) {
+      // Any error (session_not_found, JWT expired, 403) → clear and restart
+      clearLocalAuth();
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      return null;
+    }
+    if (!user) {
+      clearLocalAuth();
+      return null;
+    }
+
+    const role   = user.app_metadata?.role as UserRole | undefined;
+    const status = user.app_metadata?.status as AccountStatus | undefined;
+
+    if (!role) {
+      // Hook may not have run yet — fetch from profiles
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, status, must_change_password')
+        .eq('id', user.id)
+        .single();
+
+      if (!profile) { clearLocalAuth(); return null; }
+
+      return {
+        id:                 user.id,
+        email:              user.email ?? null,
+        role:               profile.role as UserRole,
+        status:             profile.status as AccountStatus,
+        mustChangePassword: profile.must_change_password ?? false,
+        session,
+      };
+    }
+
+    return {
+      id:                 user.id,
+      email:              user.email ?? null,
+      role,
+      status:             status ?? 'active',
+      mustChangePassword: user.app_metadata?.must_change_password ?? false,
+      session,
+    };
+  } catch {
+    clearLocalAuth();
     return null;
   }
 }
@@ -242,7 +329,6 @@ export function onAuthStateChange(
       if (!session?.user) { callback(null); return; }
 
       const { role, status, mustChangePassword } = await resolveProfile(session.user);
-
       if (!role) { callback(null); return; }
 
       callback({

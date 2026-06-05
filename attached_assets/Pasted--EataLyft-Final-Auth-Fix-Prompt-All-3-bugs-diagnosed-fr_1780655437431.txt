@@ -1,0 +1,328 @@
+# EataLyft — Final Auth Fix Prompt
+> All 3 bugs diagnosed from live DB + logs. Paste into Claude Code.
+
+---
+
+## 🎯 Active Skills
+> TypeScript Pro · Secure Code Guardian · Debugging Wizard · Fullstack Guardian
+
+---
+
+## ✅ ALREADY FIXED (done directly in Supabase)
+
+- `admin@eatalyft.cm` → status updated to `active` ✅
+- `eatalyft.dev@gmail.com` → status updated to `active` ✅
+- Custom JWT hook is deployed and running successfully ✅
+- JWT role claims are working (hook logs show success) ✅
+
+---
+
+## 🔴 3 BUGS STILL TO FIX IN CODE
+
+### BUG 1 — AuthService blocks ALL pending accounts (wrong for staff roles)
+The `signIn()` function returns an error for any `status = 'pending'` account.
+BUT pending means different things per role:
+- For `customer`, `vendor`, `hotel`, etc. → pending = awaiting approval → BLOCK ✅
+- For `admin`, `superadmin`, `accountant`, `dispatch`, `agency_owner` → pending = just not activated yet → ALLOW IN, redirect to dashboard
+
+Right now ALL 17 non-superadmin accounts are `pending`.
+Admins are blocked at the door. This is the primary login failure.
+
+### BUG 2 — Deprecated GoTrue env vars causing auth service restarts
+Live logs show:
+  `GOTRUE_JWT_ADMIN_GROUP_NAME not supported by Supabase's GoTrue`
+  `GOTRUE_JWT_DEFAULT_GROUP_NAME not supported by Supabase's GoTrue`
+  `"reloading api with new configuration"`
+
+When GoTrue reloads, active sessions get dropped. This causes the
+`session_not_found` loop. These vars must be removed from the dashboard.
+
+→ FIX: Go to Supabase Dashboard → Settings → Auth → scroll to "JWT Settings"
+  or "Auth Config". Remove or clear:
+    GOTRUE_JWT_ADMIN_GROUP_NAME
+    GOTRUE_JWT_DEFAULT_GROUP_NAME
+  Save. This stops the restart cycle.
+
+### BUG 3 — New accounts created without password → `invalid_credentials`
+19 accounts were bulk-seeded (all created at `2026-05-18 00:05:XX`).
+They have `encrypted_password` set but users don't know what it is.
+These users will always get `invalid_credentials` until they reset password.
+
+→ FIX: Send password reset email to all non-superadmin accounts, OR
+  give admins a way to set/reset passwords from the admin panel.
+
+---
+
+## THE PROMPT
+
+```
+You are a TypeScript Pro + Secure Code Guardian working on the EataLyft project.
+
+Fix auth.service.ts based on the diagnosed bugs below.
+Do NOT rewrite the whole service. Apply targeted fixes only.
+
+─────────────────────────────────────────
+FIX 1 — Update signIn() role-based status check
+─────────────────────────────────────────
+
+Replace the status check block in signIn() with this logic:
+
+// Staff roles bypass status check — they can always log in
+const STAFF_ROLES: UserRole[] = [
+  'superadmin', 'admin', 'accountant', 'dispatch',
+  'agency_owner', 'sub_agent'
+]
+
+// External/partner roles require active status to log in
+const REQUIRES_ACTIVE: UserRole[] = [
+  'driver', 'agent', 'handyman', 'nanny', 'maid',
+  'hotel', 'vendor', 'influencer', 'creator', 'customer'
+]
+
+const isStaff = STAFF_ROLES.includes(role)
+
+// Block suspended accounts always
+if (status === 'suspended') {
+  await supabase.auth.signOut()
+  return { user: null, error: 'Your account has been suspended. Contact support.' }
+}
+
+// Block external roles that aren't active yet
+if (!isStaff && status !== 'active') {
+  await supabase.auth.signOut()
+  return {
+    user: null,
+    error: status === 'pending'
+      ? 'Your account is pending approval. You will be notified once activated.'
+      : 'Your account is incomplete. Please complete your profile.'
+  }
+}
+
+// Staff with pending status: allow in but flag it
+// They'll see a banner in the dashboard to complete setup
+const authUser: AuthUser = {
+  id:                 data.user.id,
+  email:              data.user.email ?? null,
+  role,
+  status:             status ?? 'pending',
+  mustChangePassword: mustChangePassword ?? false,
+  session:            data.session,
+}
+
+return { user: authUser, error: null }
+
+
+─────────────────────────────────────────
+FIX 2 — Handle stale session without crashing
+─────────────────────────────────────────
+
+Update validateOrClearSession() to be more aggressive:
+
+export async function validateOrClearSession(): Promise<AuthUser | null> {
+  // First check if there's anything stored locally
+  const stored = localStorage.getItem('eatalyft_auth_session')
+  if (!stored) return null
+
+  try {
+    // Try to get the session
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+
+    if (sessionError || !session) {
+      clearLocalAuth()
+      return null
+    }
+
+    // Verify session is still valid server-side
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
+
+    if (userError) {
+      // Any error here (including session_not_found) = clear and restart
+      clearLocalAuth()
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+      return null
+    }
+
+    if (!user) {
+      clearLocalAuth()
+      return null
+    }
+
+    const role   = user.app_metadata?.role as UserRole | undefined
+    const status = user.app_metadata?.status as AccountStatus | undefined
+
+    if (!role) {
+      // Hook may not have run yet — fetch from profiles
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, status, must_change_password')
+        .eq('id', user.id)
+        .single()
+
+      if (!profile) {
+        clearLocalAuth()
+        return null
+      }
+
+      return {
+        id:                 user.id,
+        email:              user.email ?? null,
+        role:               profile.role,
+        status:             profile.status,
+        mustChangePassword: profile.must_change_password ?? false,
+        session,
+      }
+    }
+
+    return {
+      id:                 user.id,
+      email:              user.email ?? null,
+      role,
+      status:             status ?? 'active',
+      mustChangePassword: user.app_metadata?.must_change_password ?? false,
+      session,
+    }
+
+  } catch (err: any) {
+    clearLocalAuth()
+    return null
+  }
+}
+
+
+─────────────────────────────────────────
+FIX 3 — Add password reset to login page
+─────────────────────────────────────────
+
+Add a "Forgot password" handler that works for ALL roles:
+
+// In auth.service.ts — add this function:
+export async function sendPasswordReset(email: string): Promise<{ error: string | null }> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/auth/reset-password`,
+  })
+  return { error: error?.message ?? null }
+}
+
+// In the login page component:
+const [showReset, setShowReset] = useState(false)
+const [resetSent, setResetSent] = useState(false)
+
+async function handlePasswordReset(email: string) {
+  const { error } = await sendPasswordReset(email)
+  if (!error) {
+    setResetSent(true)
+  }
+}
+
+// Show this below the login form:
+{!showReset ? (
+  <button onClick={() => setShowReset(true)}>
+    Forgot password?
+  </button>
+) : resetSent ? (
+  <p>Password reset email sent. Check your inbox.</p>
+) : (
+  <form onSubmit={...}>
+    <input type="email" placeholder="Your email" />
+    <button type="submit">Send reset link</button>
+  </form>
+)}
+
+
+─────────────────────────────────────────
+FIX 4 — Add a "Pending Setup" banner for staff
+─────────────────────────────────────────
+
+Staff accounts with status='pending' are now allowed in. Show them a
+dismissible banner in the dashboard:
+
+// In your dashboard layout:
+{authUser?.status === 'pending' && isStaffRole(authUser.role) && (
+  <div className="pending-setup-banner">
+    ⚠️ Your account setup is incomplete.
+    Some features may be restricted until an admin activates your account.
+  </div>
+)}
+
+function isStaffRole(role: UserRole): boolean {
+  return ['superadmin', 'admin', 'accountant', 'dispatch',
+          'agency_owner', 'sub_agent'].includes(role)
+}
+
+
+─────────────────────────────────────────
+FIX 5 — Admin panel: Reset password for any user
+─────────────────────────────────────────
+
+In the admin panel (user management page), add a "Send password reset" button:
+
+// Admin action — triggers Supabase to email the user a reset link
+async function adminResetUserPassword(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/auth/reset-password`,
+  })
+
+  if (error) {
+    toast.error(`Failed: ${error.message}`)
+  } else {
+    toast.success(`Password reset email sent to ${email}`)
+  }
+}
+
+// In user table row:
+<button onClick={() => adminResetUserPassword(user.email)}>
+  Reset Password
+</button>
+
+─────────────────────────────────────────
+EXECUTION ORDER
+─────────────────────────────────────────
+
+1. Apply Fix 1 to auth.service.ts (role-based status check)
+2. Apply Fix 2 to auth.service.ts (stale session handling)
+3. Apply Fix 3 to login page (forgot password flow)
+4. Apply Fix 4 to dashboard layout (pending banner)
+5. Apply Fix 5 to admin user management (reset password button)
+6. Go to Supabase Dashboard → Settings → Auth → remove:
+     GOTRUE_JWT_ADMIN_GROUP_NAME
+     GOTRUE_JWT_DEFAULT_GROUP_NAME
+
+─────────────────────────────────────────
+TEST THESE EXACT ACCOUNTS NOW
+─────────────────────────────────────────
+
+admin@eatalyft.cm → status just set to active → try password reset if needed
+eatalyft.dev@gmail.com → status just set to active → try password reset
+superadmin@eatalyft.cm → should already work (was working)
+superadmin@eatalyft.com → should work (active status)
+
+For vendors/customers → they stay blocked (status: pending) until approved
+by an admin through the approval flow. That is correct behaviour.
+
+Do NOT change: database schema, RLS policies, edge functions,
+JWT hook function, or any non-auth business logic.
+```
+
+---
+
+## What was discovered from the live DB
+
+| Account | Role | Status | Can login? | Reason |
+|---|---|---|---|---|
+| superadmin@eatalyft.cm | superadmin | active ✅ | YES | Working |
+| superadmin@eatalyft.com | superadmin | active ✅ | YES | Working |
+| admin@eatalyft.cm | admin | **now active** ✅ | YES | Just fixed in DB |
+| eatalyft.dev@gmail.com | admin | **now active** ✅ | YES | Just fixed in DB |
+| 10 customers | customer | pending | NO | Awaiting approval — correct |
+| 7 vendors | vendor | pending | NO | Awaiting approval — correct |
+
+**The session_not_found errors** are caused by deprecated GoTrue env vars
+(`GOTRUE_JWT_ADMIN_GROUP_NAME` / `GOTRUE_JWT_DEFAULT_GROUP_NAME`) triggering
+GoTrue config reloads and dropping sessions. Remove them from the dashboard.
+
+**The invalid_credentials errors** are users who don't know their seeded
+passwords — they need to use the password reset flow.
+
+**Do NOT switch auth providers.** Supabase auth is working correctly.
+The hook runs, JWTs are issued, roles are embedded. The issues are all
+in application config and code logic.

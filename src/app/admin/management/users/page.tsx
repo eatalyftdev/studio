@@ -29,6 +29,7 @@ import {
     suspendUserAction,
     activateUserAction,
 } from '../../admin-actions';
+import { sendPasswordReset } from '@/services/auth.service';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Users, UserPlus, Lock, Mail, ShieldCheck, Phone, Car, Wrench, Baby, Building, Zap } from 'lucide-react';
 
@@ -384,13 +385,22 @@ export default function UsersPage() {
         }
     }, [toast]);
 
+    const handleResetPassword = useCallback(async (email: string) => {
+        const { error } = await sendPasswordReset(email);
+        if (error) {
+            toast({ title: 'Reset Failed', description: error, variant: 'destructive' });
+        } else {
+            toast({ title: 'Reset Sent', description: `Password reset email sent to ${email}.` });
+        }
+    }, [toast]);
+
     const openDeleteDialog = useCallback((id: string, name: string) => {
         setUserToDelete({ id, name });
     }, []);
 
     const tableColumns = useMemo(
-        () => columns(openDeleteDialog, handleSuspendUser, handleActivateUser),
-        [openDeleteDialog, handleSuspendUser, handleActivateUser]
+        () => columns(openDeleteDialog, handleSuspendUser, handleActivateUser, handleResetPassword),
+        [openDeleteDialog, handleSuspendUser, handleActivateUser, handleResetPassword]
     );
     const filteredUsers = users?.filter(u => u.id !== '_init') || [];
 

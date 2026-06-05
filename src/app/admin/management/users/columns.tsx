@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Star, Edit, Wallet, Trash, User as UserIcon, ShieldOff, ShieldCheck } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Star, Edit, Wallet, Trash, User as UserIcon, ShieldOff, ShieldCheck, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -47,9 +47,10 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 export const columns = (
-    deleteUser:   (userId: string, userName: string) => void,
-    suspendUser:  (userId: string, userName: string) => void,
-    activateUser: (userId: string, userName: string) => void,
+    deleteUser:    (userId: string, userName: string) => void,
+    suspendUser:   (userId: string, userName: string) => void,
+    activateUser:  (userId: string, userName: string) => void,
+    resetPassword: (email: string) => void,
 ): ColumnDef<User>[] => [
   {
     id: 'select',
@@ -139,6 +140,12 @@ export const columns = (
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => navigator.clipboard.writeText(user.id)} className="gap-2">
                     <UserIcon className="size-4" /> Copy User ID
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    className="text-blue-600 font-bold gap-2"
+                    onSelect={() => resetPassword(user.email)}
+                >
+                    <KeyRound className="size-4" /> Send Password Reset
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {isSuspended ? (

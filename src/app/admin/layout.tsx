@@ -93,6 +93,8 @@ import { useAdminActivities } from '@/hooks/use-admin-activities';
 import { formatDistanceToNow } from 'date-fns';
 import { playNotificationSound } from '@/lib/sound';
 import { doc } from 'firebase/firestore';
+import { PendingSetupBanner } from '@/components/auth/PendingSetupBanner';
+import type { UserRole } from '@/services/auth.service';
 
 interface NavItem {
   href: string;
@@ -474,7 +476,7 @@ const AdminTopHeader = () => {
 };
 
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
-  const { isAdmin, isLoading } = useAdmin();
+  const { isAdmin, isLoading, role, adminProfile } = useAdmin();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -497,7 +499,14 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
 
   if (!isAdmin) return null;
 
-  return <>{children}</>;
+  const profileStatus: string = (adminProfile as any)?.status ?? 'active';
+
+  return (
+    <>
+      <PendingSetupBanner role={role as UserRole} status={profileStatus} />
+      {children}
+    </>
+  );
 };
 
 
