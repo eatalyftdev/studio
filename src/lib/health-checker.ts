@@ -166,7 +166,7 @@ export async function runFullHealthCheck(): Promise<HealthReport> {
         'maps_api'
       ),
       checkSupabaseTable('wallets', 'wallet'),
-      checkSupabaseTable('bus_schedules', 'bus'),
+      checkSupabaseTable('bus_trips', 'bus'),
       checkMailgun(),
     ]);
 
@@ -247,5 +247,5 @@ export async function checkWallet(): Promise<ServiceResult> {
 }
 
 export async function checkBus(): Promise<ServiceResult> {
-  return checkSupabaseTable('bus_schedules', 'bus');
+  return checkSupabaseTable('bus_trips', 'bus');
 }
