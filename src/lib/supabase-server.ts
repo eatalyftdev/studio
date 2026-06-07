@@ -11,7 +11,6 @@
 
 import { Pool, type PoolClient } from 'pg';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
-import ws from 'ws';
 
 // Use Replit PostgreSQL (DATABASE_URL) with fallback to SUPABASE_DB_URL
 const DB_URL = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '';
@@ -25,7 +24,6 @@ export function getSupabaseAdmin() {
   if (!SUPABASE_URL || !key) return null;
   return createSupabaseClient(SUPABASE_URL, key, {
     auth: { persistSession: false, autoRefreshToken: false },
-    realtime: { transport: ws },
   });
 }
 

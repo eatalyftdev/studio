@@ -18,7 +18,6 @@ export function AuthListener() {
             break
 
           case 'SIGNED_OUT':
-          case 'USER_DELETED':
             router.push('/auth/login')
             break
 

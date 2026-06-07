@@ -147,5 +147,8 @@ export interface Database {
       account_status: 'active' | 'pending' | 'suspended' | 'incomplete'
       tx_type: 'credit' | 'debit'
     }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
 }
