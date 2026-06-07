@@ -1,0 +1,103 @@
+I can see exactly what's happening from the new logs. The pattern is undeniable:
+
+- **05:35:09** → Login succeeds, session `1b7cdf65-...` created from IP `85.203.39.234`
+- **05:35:11** → Logout fires (204) from `85.203.39.234`
+- **05:35:11/12** → `13.246.233.110` (a **different device/tab**) immediately fires `GET /user` with that same now-deleted session — 403
+
+The `session_not_found` cannot be fixed in the database — GoTrue is working correctly. Sessions ARE created on login and deleted on logout. The problem is **two different clients sharing the same session token**, and the second client (mobile app or another tab) keeps using it after logout. The fix is entirely in your frontend code.
+
+For the env vars — those are set in the Auth config, not a file you can browse to. Here's exactly where to find them and how to fix everything in one place:
+
+---
+
+### Fix 1 — Env vars (GOTRUE deprecation warnings)
+
+Go directly to this URL and blank out those two fields:
+
+```
+https://supabase.com/dashboard/project/mwrqparialiqdfgxiave/settings/auth
+```
+
+Scroll to the **"JWT Settings"** section. You'll see fields for `JWT Admin Group Name` and `JWT Default Group Name`. Clear both values and save. That stops the warnings immediately.
+
+---
+
+### Fix 2 — Session not found (the real fix, in your frontend)
+
+This is the code change you need. Wherever you initialize your Supabase client, add a global `onAuthStateChange` listener that clears stale tokens on any device when the session is gone:
+
+```js
+// lib/supabase.js  (or wherever you create your client)
+import { createClient } from '@supabase/supabase-js'
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  }
+})
+
+// Add this — it catches stale sessions on ALL clients/tabs/devices
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_OUT' || event === 'USER_DELETED') {
+    // Wipe any lingering token from storage on this device
+    supabase.auth.signOut()
+  }
+})
+```
+
+Then, wherever you make authenticated requests (the thing calling `/user`), wrap it with session checking:
+
+```js
+async function getUser() {
+  // Check session first — don't fire /user blind
+  const { data: { session } } = await supabase.auth.getSession()
+  
+  if (!session) {
+    // No valid session on this device — stop here, redirect to login
+    redirectToLogin()
+    return
+  }
+
+  const { data, error } = await supabase.auth.getUser()
+  
+  if (error?.status === 403 || error?.message?.includes('session')) {
+    // Session was deleted server-side (logout from another device)
+    await supabase.auth.signOut()  // Clear local storage
+    redirectToLogin()
+    return
+  }
+
+  return data.user
+}
+```
+
+And add a global response interceptor if you're using the Supabase client for data fetching:
+
+```js
+// Intercept 403 session errors globally
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'TOKEN_REFRESHED') {
+    // Token was refreshed successfully — continue normally
+  }
+  if (event === 'SIGNED_OUT') {
+    // Clear any cached user data in your app state
+    clearAppState()
+    router.push('/auth/login')
+  }
+})
+```
+
+---
+
+### Why this keeps happening (the full picture)
+
+| Time | What happened |
+|------|--------------|
+| 05:27:31 | GoTrue restarted (our migration triggered a reload) — all active sessions wiped |
+| 05:35:09 | `superadmin@eatalyft.cm` logged in again from `85.203.39.234` → new session created |
+| 05:35:11 | Same user logged out — session deleted |
+| 05:35:11–12 | `13.246.233.110` (mobile app or another tab) fires `/user` with the dead token repeatedly |
+
+The second IP has no logout logic — it just blindly retries. Once you add the `onAuthStateChange` handler above, any signed-out event broadcast via Supabase Realtime will also clear the token on the second device, stopping the 403 storm.

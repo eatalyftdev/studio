@@ -6,20 +6,43 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL  || '';
 const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
-// ── Singleton browser client ────────────────────────────────────────────────
+// ── Local-storage clearing (no auth.service import — avoids circular dep) ───
+function clearAllLocalAuthKeys(): void {
+  if (typeof window === 'undefined') return;
+
+  const toRemove: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (
+      key && (
+        key.startsWith('eatalyft_auth') ||
+        key.startsWith('sb-') ||
+        key.startsWith('supabase.auth')
+      )
+    ) toRemove.push(key);
+  }
+  toRemove.forEach(k => localStorage.removeItem(k));
+
+  // Also clear IndexedDB-backed store if available
+  try {
+    const { openDB } = require('idb');
+    openDB('eatalyft_auth', 1).then((db: any) => {
+      db.clear('session').catch(() => {});
+    });
+  } catch { /* ignore */ }
+}
+
+// ── Singleton browser client ──────────────────────────────────────────────────
 let _client: SupabaseClient | null = null;
+let _listenerAttached = false;
 
 function buildClient(): SupabaseClient {
-  // Defer pwaStorage import so it only loads in the browser
-  // (avoids SSR issues with IndexedDB)
+  // Defer pwaStorage import — IndexedDB is browser-only
   let storage: any =
     typeof window !== 'undefined' ? window.localStorage : undefined;
 
-  // Attempt to use IndexedDB-backed storage for PWA reliability.
-  // We import lazily; if it fails we fall back to localStorage above.
   if (typeof window !== 'undefined') {
     try {
-      // Dynamic require so Next.js doesn't try to SSR it
       const { pwaStorage } = require('./pwa-storage');
       storage = pwaStorage;
     } catch {
@@ -27,7 +50,7 @@ function buildClient(): SupabaseClient {
     }
   }
 
-  return createSupabaseClient(supabaseUrl, supabaseAnon, {
+  const client = createSupabaseClient(supabaseUrl, supabaseAnon, {
     auth: {
       storage,
       persistSession:     true,
@@ -42,6 +65,31 @@ function buildClient(): SupabaseClient {
       },
     },
   });
+
+  // ── Global auth state listener ─────────────────────────────────────────
+  // Runs on every tab / device that has the client open.
+  // When Supabase broadcasts SIGNED_OUT (logout from ANY device via Realtime),
+  // this clears the stale local token so the second client stops firing 403s.
+  if (typeof window !== 'undefined' && !_listenerAttached) {
+    _listenerAttached = true;
+
+    client.auth.onAuthStateChange((event, _session) => {
+      if (event === 'SIGNED_OUT') {
+        // Wipe stale token from this tab/device immediately
+        clearAllLocalAuthKeys();
+
+        // Dispatch a custom DOM event so React components can react
+        // (e.g. redirect to login) without a hard dependency on this file
+        window.dispatchEvent(new CustomEvent('eatalyft:signed-out'));
+      }
+
+      if (event === 'TOKEN_REFRESHED') {
+        // Supabase rotated the token — nothing to do, storage is updated automatically
+      }
+    });
+  }
+
+  return client;
 }
 
 export function createClient(): SupabaseClient {
@@ -50,7 +98,7 @@ export function createClient(): SupabaseClient {
   return _client;
 }
 
-// ── Named singleton for convenience ────────────────────────────────────────
+// ── Named singleton ───────────────────────────────────────────────────────────
 export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
   get(_target, prop: string) {
     const client = createClient();
@@ -61,7 +109,7 @@ export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnon);
 
-// ── Stub client (no env vars configured) ────────────────────────────────────
+// ── Stub client (no env vars) ─────────────────────────────────────────────────
 const noopSubscription = { unsubscribe: () => {} };
 
 function buildStubClient(): SupabaseClient {
