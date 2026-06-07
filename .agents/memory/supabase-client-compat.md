@@ -6,6 +6,9 @@ description: Required exports and directives when replacing src/lib/supabase/cli
 ## Rule
 When replacing `src/lib/supabase/client.ts` always export BOTH `createClient` (function) AND `supabase` (singleton). 30+ files across the codebase do `import { supabase } from '@/lib/supabase/client'` and cannot all be updated individually.
 
+**Critical: `createClient` must have an explicit non-null return type.**
+`createClient(): SupabaseClient<Database>` with `return _client!`. Without this, TypeScript infers `SupabaseClient<Database> | null`, which flows into the proxy type (`ReturnType<typeof createClient>`), causing every `.from().select().single()` call to produce `data: never` — leading to `Property 'x' does not exist on type 'never'` build errors.
+
 ## Correct pattern
 ```ts
 // Lazy singleton proxy — defers createBrowserClient() until first property access
