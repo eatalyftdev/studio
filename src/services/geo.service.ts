@@ -200,6 +200,44 @@ export async function assignFoodOrder(
   return data as boolean;
 }
 
+// ─── Dispatcher / God's Eye fleet query (server-side safe) ───────────────────
+
+export interface FleetSnapshot {
+  user_id:      string;
+  role:         string;
+  latitude:     number;
+  longitude:    number;
+  heading:      number | null;
+  speed_kmh:    number | null;
+  is_available: boolean;
+  display_name: string | null;
+  photo_url:    string | null;
+  vehicle_type: string | null;
+  vehicle_model: string | null;
+  updated_at:   string;
+}
+
+/**
+ * Returns all online fleet members within a bounding box.
+ * Used for the initial snapshot on the dispatcher radar / heat map.
+ * Pass no arguments to get the entire world.
+ */
+export async function getOnlineFleet(bounds?: {
+  latMin: number;
+  latMax: number;
+  lngMin: number;
+  lngMax: number;
+}): Promise<FleetSnapshot[]> {
+  const { data, error } = await db.rpc('find_all_online_fleet', {
+    bounding_lat_min: bounds?.latMin ?? -90,
+    bounding_lat_max: bounds?.latMax ??  90,
+    bounding_lng_min: bounds?.lngMin ?? -180,
+    bounding_lng_max: bounds?.lngMax ??  180,
+  });
+  if (error) throw error;
+  return (data ?? []) as FleetSnapshot[];
+}
+
 // ─── Realtime Subscriptions ───────────────────────────────────────────────────
 
 /**
