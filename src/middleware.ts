@@ -93,45 +93,65 @@ function isPassthrough(pathname: string): boolean {
 
 /* ── Core middleware ───────────────────────────────────────────────────────── */
 
+const LEGACY_COOKIE_NAMES = [
+  'supabase-auth-token',
+  'sb-access-token',
+  'sb-refresh-token',
+  '__session',
+];
+
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
+
+  // ── One-time legacy cookie migration ──────────────────────────────────────
+  // Users who logged in before the sb-mwrqparialiqdfgxiave-auth-token cookie
+  // rename have stale cookies that cause middleware to loop. Clear them now.
+  const hasLegacyCookies = LEGACY_COOKIE_NAMES.some(n => request.cookies.has(n));
 
 
   /* 1. Always pass through non-rewritable infra paths early */
   if (isPassthrough(pathname)) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    if (hasLegacyCookies) clearLegacyCookies(res);
+    return res;
   }
 
   /* 2. If session system is not configured, let the app handle auth itself */
   if (!isSessionConfigured()) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    if (hasLegacyCookies) clearLegacyCookies(res);
+    return res;
   }
 
   /* 3. Protected path enforcement */
   if (!isProtectedPath(pathname)) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    if (hasLegacyCookies) clearLegacyCookies(res);
+    return res;
   }
 
   const cookieValue = request.cookies.get(SESSION_COOKIE)?.value;
   const session = await verifySession(cookieValue);
 
   if (session) {
-    // Gate: if the session JWT carries mustChangePassword, only allow the
-    // change-password path through — redirect everything else.
-    if (session.mustChangePassword && pathname !== CHANGE_PASSWORD_PATH) {
+    // Gate: if the session JWT carries mustChangePassword === true, only
+    // allow the change-password path through — redirect everything else.
+    // Treat null/undefined as false — a missing flag is not a lock.
+    if (session.mustChangePassword === true && pathname !== CHANGE_PASSWORD_PATH) {
       const url = request.nextUrl.clone();
       url.pathname = CHANGE_PASSWORD_PATH;
       url.search = '';
       const res = NextResponse.redirect(url);
       addNoCacheHeaders(res);
+      if (hasLegacyCookies) clearLegacyCookies(res);
       return res;
     }
 
     const res = NextResponse.next();
     addNoCacheHeaders(res);
+    if (hasLegacyCookies) clearLegacyCookies(res);
     return res;
   }
-
 
   /* 5. No valid session on a protected path */
   const cookieExists = !!cookieValue;
@@ -145,8 +165,9 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     url.pathname = loginPath;
     url.search = '';
     const res = NextResponse.redirect(url);
-    /* Clear the stale cookie so the redirect loop can't repeat */
+    /* Clear the stale session cookie so the redirect loop can't repeat */
     res.cookies.set(SESSION_COOKIE, '', { maxAge: 0, path: '/' });
+    if (hasLegacyCookies) clearLegacyCookies(res);
     return res;
   }
 
@@ -155,10 +176,18 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const url = request.nextUrl.clone();
   url.pathname = loginPath;
   url.search = '';
-  return NextResponse.redirect(url);
+  const loginRes = NextResponse.redirect(url);
+  if (hasLegacyCookies) clearLegacyCookies(loginRes);
+  return loginRes;
 }
 
 /* ── Helpers ───────────────────────────────────────────────────────────────── */
+
+function clearLegacyCookies(res: NextResponse): void {
+  for (const name of LEGACY_COOKIE_NAMES) {
+    res.cookies.set(name, '', { maxAge: 0, path: '/' });
+  }
+}
 
 function addNoCacheHeaders(res: NextResponse): void {
   res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
