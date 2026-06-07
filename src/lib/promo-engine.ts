@@ -2,7 +2,7 @@
 'use client';
 
 import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
-import type { Firestore } from 'firebase/firestore';
+import type { Firestore } from '@firebase/firestore';
 
 export type PromoValidationResult = {
     isValid: boolean;

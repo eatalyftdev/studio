@@ -4,7 +4,7 @@
  * and ensure fleet state integrity.
  */
 
-import type { Firestore, DocumentReference, Transaction } from 'firebase/firestore';
+import type { Firestore, DocumentReference, Transaction } from '@firebase/firestore';
 
 /**
  * Executes an atomic handshake between a mission manifest and a partner node.

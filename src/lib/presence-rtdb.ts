@@ -11,9 +11,9 @@
  */
 
 import { ref, onDisconnect, serverTimestamp as rtdbServerTimestamp, set as rtdbSet } from 'firebase/database';
-import type { Database } from 'firebase/database';
+import type { Database } from '@firebase/database';
 import { doc, serverTimestamp as firestoreServerTimestamp, updateDoc } from 'firebase/firestore';
-import type { Firestore } from 'firebase/firestore';
+import type { Firestore } from '@firebase/firestore';
 
 type Opts = {
   rtdb: Database;

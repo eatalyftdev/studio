@@ -7,7 +7,8 @@
  * write (ride, order, etc.) on this — publicId is purely a tracking enhancement.
  */
 
-import { Firestore, doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import type { Firestore } from '@firebase/firestore';
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { PublicIdEntity, prefixFor, formatPublicId, counterDocPath } from './public-id-prefixes';
 
 export async function generatePublicIdClient(

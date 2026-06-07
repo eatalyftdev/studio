@@ -10,7 +10,7 @@ import React, {
   useEffect,
   useCallback,
 } from 'react';
-import type { Firestore } from 'firebase/firestore';
+import type { Firestore } from '@firebase/firestore';
 import { supabase } from '@/lib/supabase/client';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { setSessionFromIdToken, clearSessionCookie } from '@/lib/session-client';

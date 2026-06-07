@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase/firestore';
+import type { Timestamp } from '@firebase/firestore';
 
 export type TripStatus = 'scheduled' | 'boarding' | 'departed' | 'completed' | 'cancelled';
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'refunded';

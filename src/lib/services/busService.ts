@@ -11,10 +11,8 @@ import {
   runTransaction,
   serverTimestamp,
   onSnapshot,
-  Unsubscribe,
-  Timestamp,
-  Firestore,
 } from 'firebase/firestore';
+import type { Unsubscribe, Timestamp, Firestore } from '@firebase/firestore';
 import { BusTrip, BusBooking, PaymentMethod } from '@/lib/types/bus';
 import { nanoid } from 'nanoid';
 

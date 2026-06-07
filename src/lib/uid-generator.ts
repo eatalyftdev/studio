@@ -20,7 +20,7 @@
  */
 
 import { runTransaction, doc, getDoc } from 'firebase/firestore';
-import type { Firestore } from 'firebase/firestore';
+import type { Firestore } from '@firebase/firestore';
 
 // ─── Role → prefix mapping ────────────────────────────────────────────────────
 

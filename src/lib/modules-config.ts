@@ -1,5 +1,5 @@
 import { Car, Truck, Utensils, Package, Wrench, Baby, Wallet, Bus, Send } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+type LucideIcon = typeof Car;
 
 export type ModuleSlug =
   | 'lyftgo'

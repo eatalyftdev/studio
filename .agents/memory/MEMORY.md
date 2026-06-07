@@ -1,4 +1,1 @@
-
-- [EataLyft Replit migration](replit-migration.md) — SWC corrupt binary fix, npm flags, DB schema adaptation, JWT auth retained.
-- [Supabase client.ts compat pattern](supabase-client-compat.md) — When replacing client.ts, always re-export a `supabase` named singleton or the whole codebase breaks.
-- [Supabase SSR type mismatch](supabase-ssr-type-mismatch.md) — @supabase/ssr@0.6.1 vs supabase-js@2.107.0 breaks all update()/single() types; ignoreBuildErrors: true required
+- [TS2709 Firebase types with moduleResolution bundler](ts2709-firebase-bundler.md) — import types from @firebase/* not firebase/* to avoid TS2709 in TS 5.9+ bundler mode.
