@@ -1,20 +1,16 @@
 /**
- * @fileOverview Universal EataSync Service Worker v6.
- * Network-first for navigation and API, cache-first for static assets.
- * Supports push notifications (with vibration + action buttons),
- * background sync, and update flow.
+ * @fileOverview Universal EataSync Service Worker v7.
  *
- * v6 changes:
- *  - Removed auto-skipWaiting from install (prevents mid-form page takeovers).
- *    New SW waits until all tabs are closed before activating.
- *    skipWaiting is still available on demand via postMessage('SKIP_WAITING').
- *  - Removed the dangerous offline fallback that served cached '/' for
- *    failed navigation requests (was redirecting users away from /login).
- *  - Next.js _next/static/ chunks are NOT cached (content-hashed in prod,
- *    changes break things in dev). All other static assets remain cached.
+ * v7 changes vs v6:
+ *  - flushPendingLocations: reads from IndexedDB `eatalyft-location-queue`
+ *    (not Cache API), uses correct endpoint /api/location/update, reads auth
+ *    token from IndexedDB `eatalyft-auth`.
+ *  - Added `periodicsync` event handler for Chrome Android background location.
+ *  - Background location queue stored in IndexedDB for reliability.
+ *  - GPS-active notification management (show/clear from SW context).
  */
 
-const CACHE_NAME = 'eatalyft-hub-v6';
+const CACHE_NAME = 'eatalyft-hub-v7';
 const ASSETS_TO_CACHE = [
   '/favicon.png',
   '/car-icon.svg',
@@ -25,21 +21,19 @@ const ASSETS_TO_CACHE = [
   '/icons/icon-512x512.png',
 ];
 
-// Install: pre-cache critical static assets only.
-// NO skipWaiting here — the new SW waits until old SW is no longer needed.
-// This prevents the new SW from claiming mid-form sessions and causing reloads.
+// ─── Install ──────────────────────────────────────────────────────────────────
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(ASSETS_TO_CACHE.map(url => new Request(url, { cache: 'reload' })));
-    }).catch(() => {
-      // Non-fatal: some assets may not exist yet
-    })
+    }).catch(() => { /* non-fatal */ })
   );
   // No self.skipWaiting() — wait for all tabs to close before activating.
 });
 
-// Activate: purge all old caches and claim clients.
+// ─── Activate ─────────────────────────────────────────────────────────────────
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) =>
@@ -52,14 +46,13 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Message: handle skipWaiting (triggered by the app after user confirms update),
-// cache clear, and background location sync.
+// ─── Messages ─────────────────────────────────────────────────────────────────
+
 self.addEventListener('message', async (event) => {
   if (event.data === 'SKIP_WAITING') {
     self.skipWaiting();
     return;
   }
-
   if (event.data === 'CLEAR_CACHE') {
     const cacheNames = await caches.keys();
     await Promise.all(cacheNames.map((name) => caches.delete(name)));
@@ -67,19 +60,15 @@ self.addEventListener('message', async (event) => {
   }
 });
 
-// Fetch: routing strategy per request type.
+// ─── Fetch ────────────────────────────────────────────────────────────────────
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Only handle GET — let POST/DELETE/etc pass through untouched.
   if (event.request.method !== 'GET') return;
-
-  // Only handle same-origin requests (+ googleapis for reCAPTCHA scripts).
   if (url.origin !== self.location.origin && !url.hostname.includes('googleapis')) return;
 
-  // Next.js internal chunks: always network-first, never cache.
-  // In dev mode these URLs reuse the same path for updated code;
-  // caching them would serve stale JS after every code change.
+  // Next.js chunks: always network-first, never cache.
   if (url.pathname.startsWith('/_next/')) {
     event.respondWith(
       fetch(event.request).catch(() => new Response('', { status: 503 }))
@@ -87,7 +76,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // API routes: always network-first, never cache.
+  // API routes: always network-first.
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(event.request).catch(() => new Response('', { status: 503 }))
@@ -95,9 +84,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation (HTML pages): always network-first.
-  // On failure we return a minimal offline response — NOT the cached '/'
-  // (which would redirect users away from /login, /signup, etc.).
+  // Navigation: always network-first with minimal offline fallback.
   if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
       fetch(event.request).catch(() =>
@@ -110,7 +97,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets (images, fonts, audio, manifests): cache-first.
+  // Static assets: cache-first.
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
@@ -125,7 +112,8 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Background Sync — bookings queue + location updates
+// ─── Background Sync ──────────────────────────────────────────────────────────
+
 self.addEventListener('sync', (event) => {
   if (event.tag === 'location-sync') {
     event.waitUntil(flushPendingLocations());
@@ -135,42 +123,154 @@ self.addEventListener('sync', (event) => {
   }
 });
 
+// ─── Periodic Sync (Chrome Android installed PWA) ─────────────────────────────
+// Fires every ~15 s while the device has network, even when the tab is not active.
+
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'location-sync') {
+    event.waitUntil(flushPendingLocations());
+  }
+});
+
+// ─── IndexedDB helpers (SW context) ──────────────────────────────────────────
+
+function idbOpen(name, version, stores) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(name, version);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      for (const store of stores) {
+        if (!db.objectStoreNames.contains(store)) {
+          db.createObjectStore(store, { autoIncrement: true });
+        }
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror   = () => reject(req.error);
+  });
+}
+
+function idbGetAll(db, storeName) {
+  return new Promise((resolve) => {
+    const tx  = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror   = () => resolve([]);
+  });
+}
+
+function idbGetAllKeys(db, storeName) {
+  return new Promise((resolve) => {
+    const tx  = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAllKeys();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror   = () => resolve([]);
+  });
+}
+
+function idbDelete(db, storeName, key) {
+  return new Promise((resolve) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(key);
+    tx.oncomplete = resolve;
+    tx.onerror    = resolve;
+  });
+}
+
+function idbGet(db, storeName, key) {
+  return new Promise((resolve) => {
+    const tx  = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror   = () => resolve(null);
+  });
+}
+
+// ─── Location Flush ───────────────────────────────────────────────────────────
+
 /**
- * Flush the IndexedDB offline-booking queue from the Service Worker context.
- * Processes queued/failed actions sequentially. Auth tokens are not available
- * in the SW, so requests without auth will 401 gracefully; the client-side
- * syncQueue (triggered via postMessage) handles authenticated retries.
- * The SW pass is a best-effort attempt for non-auth-gated idempotent routes.
+ * Read queued locations from IndexedDB and POST them to /api/location/update.
+ * Auth token is read from IndexedDB `eatalyft-auth` (persisted by the hook).
+ * Only processes up to 20 items per flush to avoid blocking the SW.
  */
+async function flushPendingLocations() {
+  try {
+    // Read auth credentials
+    const authDb    = await idbOpen('eatalyft-auth', 1, ['tokens']);
+    const authEntry = await idbGet(authDb, 'tokens', 'current');
+    authDb.close();
+
+    if (!authEntry || !authEntry.token) return; // No token — can't authenticate
+
+    const { token } = authEntry;
+
+    // Read queued locations
+    const locDb  = await idbOpen('eatalyft-location-queue', 1, ['locations']);
+    const items  = await idbGetAll(locDb, 'locations');
+    const keys   = await idbGetAllKeys(locDb, 'locations');
+
+    // Process newest-first and cap at 20 to keep SW alive
+    const toProcess = items.slice(-20);
+    const toKeys    = keys.slice(-20);
+
+    for (let i = 0; i < toProcess.length; i++) {
+      const item = toProcess[i];
+      const key  = toKeys[i];
+
+      try {
+        const res = await fetch('/api/location/update', {
+          method:  'POST',
+          headers: {
+            'Content-Type':  'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            latitude:  item.latitude,
+            longitude: item.longitude,
+            heading:   item.heading  ?? null,
+            speed:     item.speed    != null ? item.speed * 3.6 : null,
+            isOnline:  true,
+          }),
+        });
+
+        if (res.ok || res.status === 401 || res.status === 403) {
+          // Success or auth error (can't fix here) — remove from queue
+          await idbDelete(locDb, 'locations', key);
+        }
+        // On 5xx / network error: leave in queue for next sync
+      } catch {
+        // Network error — leave for retry
+      }
+    }
+
+    locDb.close();
+
+    // Notify open clients that the sync completed
+    const clients = await self.clients.matchAll({ type: 'window' });
+    clients.forEach(c => c.postMessage({ type: 'LOCATION_SYNC_COMPLETE' }));
+  } catch (err) {
+    console.warn('[SW] flushPendingLocations failed:', err);
+  }
+}
+
+// ─── Booking Flush ────────────────────────────────────────────────────────────
+
 async function flushPendingBookings() {
   try {
-    const db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open('eatalyft-offline-queue', 1);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror  = () => reject(req.error);
-      req.onupgradeneeded = (e) => {
-        const d = e.target.result;
-        if (!d.objectStoreNames.contains('actions')) {
-          d.createObjectStore('actions', { keyPath: 'id' });
-        }
-      };
-    });
+    const db = await idbOpen('eatalyft-offline-queue', 1, ['actions']);
 
-    const items = await new Promise((resolve) => {
-      const tx  = db.transaction('actions', 'readonly');
-      const req = tx.objectStore('actions').getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror   = () => resolve([]);
-    });
+    const items = await idbGetAll(db, 'actions');
+    const keys  = await idbGetAllKeys(db, 'actions');
 
     const pending = items
+      .map((a, i) => ({ ...a, _key: keys[i] }))
       .filter(a => a.status === 'queued' || a.status === 'failed')
       .sort((a, b) => a.createdAt - b.createdAt);
 
     for (const action of pending) {
       try {
         const res = await fetch(action.endpoint, {
-          method: 'POST',
+          method:  'POST',
           headers: {
             'Content-Type':       'application/json',
             'X-Client-Reference': action.clientRef || '',
@@ -179,89 +279,56 @@ async function flushPendingBookings() {
         });
 
         if (res.ok) {
-          await new Promise((resolve) => {
-            const tx = db.transaction('actions', 'readwrite');
-            tx.objectStore('actions').delete(action.id);
-            tx.oncomplete = resolve;
-            tx.onerror    = resolve;
-          });
+          await idbDelete(db, 'actions', action._key);
         } else if (res.status !== 401 && res.status !== 403) {
-          const retries = (action.retries || 0) + 1;
-          await new Promise((resolve) => {
-            const tx = db.transaction('actions', 'readwrite');
-            tx.objectStore('actions').put({
-              ...action,
-              status:  retries >= 3 ? 'failed' : 'queued',
-              retries,
-            });
-            tx.oncomplete = resolve;
-            tx.onerror    = resolve;
-          });
+          // Retry with backoff counter (max 3 retries then mark failed)
+          const tx = db.transaction('actions', 'readwrite');
+          tx.objectStore('actions').put({
+            ...action,
+            status:  (action.retries || 0) >= 2 ? 'failed' : 'queued',
+            retries: (action.retries || 0) + 1,
+          }, action._key);
         }
-      } catch {
-        // Network error — leave as queued for client retry
-      }
+      } catch { /* leave as queued */ }
     }
+
+    db.close();
 
     const clients = await self.clients.matchAll({ type: 'window' });
     clients.forEach(c => c.postMessage({ type: 'SYNC_QUEUE_COMPLETE' }));
     clients.forEach(c => c.postMessage({ type: 'SYNC_QUEUE' }));
-  } catch {
-    // Non-fatal: SW IndexedDB access failed
-  }
+  } catch { /* non-fatal */ }
 }
 
-async function flushPendingLocations() {
-  try {
-    const cache = await caches.open('eatalyft-location-queue');
-    const keys = await cache.keys();
-    for (const req of keys) {
-      const resp = await cache.match(req);
-      const body = await resp.json();
-      try {
-        await fetch('/api/driver/location', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        await cache.delete(req);
-      } catch {
-        // Will retry on next sync
-      }
-    }
-  } catch {
-    // Non-fatal
-  }
-}
+// ─── Push Notifications ───────────────────────────────────────────────────────
 
-// Push Notifications — with vibration pattern and action buttons
 self.addEventListener('push', (event) => {
   if (!event.data) return;
 
   const show = async () => {
-    let title = 'EataLyft';
+    let title   = 'EataLyft';
     let options = {
-      body: 'You have a new update.',
-      icon: '/icons/icon-192x192.png',
-      badge: '/icons/icon-192x192.png',
-      tag: 'eatalyft-notification',
-      data: {},
+      body:               'You have a new update.',
+      icon:               '/icons/icon-192x192.png',
+      badge:              '/icons/icon-192x192.png',
+      tag:                'eatalyft-notification',
+      data:               {},
       requireInteraction: false,
-      vibrate: [120, 60, 120],
-      actions: [],
+      vibrate:            [120, 60, 120],
+      actions:            [],
     };
 
     try {
-      const data = event.data.json();
-      title = data.notification?.title || data.title || title;
-      const body = data.notification?.body || data.body || options.body;
+      const data     = event.data.json();
+      title          = data.notification?.title || data.title || title;
+      const body     = data.notification?.body  || data.body  || options.body;
       const notifData = data.data || {};
       const notifType = notifData.type || '';
 
       let actions = [];
       if (notifType.includes('ride_request') || notifType.includes('delivery_request') || notifType.includes('job')) {
         actions = [
-          { action: 'accept', title: '✅ Accept' },
+          { action: 'accept',  title: '✅ Accept'  },
           { action: 'decline', title: '❌ Decline' },
         ];
       } else if (notifType.includes('ride') || notifType.includes('order') || notifType.includes('parcel')) {
@@ -271,10 +338,8 @@ self.addEventListener('push', (event) => {
       }
 
       options = {
-        body,
-        icon: '/icons/icon-192x192.png',
-        badge: '/icons/icon-192x192.png',
-        tag: data.tag || `eatalyft-${notifType || Date.now()}`,
+        body, icon: '/icons/icon-192x192.png', badge: '/icons/icon-192x192.png',
+        tag:  data.tag || `eatalyft-${notifType || Date.now()}`,
         data: notifData,
         requireInteraction: notifType.includes('request') || notifType.includes('job'),
         vibrate: [120, 60, 120],
@@ -290,20 +355,23 @@ self.addEventListener('push', (event) => {
   event.waitUntil(show());
 });
 
-// Notification click: focus/open the correct page, handle action buttons
+// ─── Notification Click ───────────────────────────────────────────────────────
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   const notifData = event.notification.data || {};
-  const action = event.action;
+  const action    = event.action;
+
+  // Don't navigate if the user dismissed the persistent GPS notification
+  if (event.notification.tag === 'gps-active') return;
 
   let url = notifData.url || '/dashboard';
-
-  if (action === 'accept' && notifData.rideId) url = `/driver/dashboard`;
-  if (action === 'accept' && notifData.jobId) url = `/handyman/dashboard`;
-  if (action === 'reply' && notifData.chatId) url = `/chat/${notifData.chatId}`;
-  if (action === 'view' && notifData.rideId) url = `/ride/${notifData.rideId}`;
-  if (action === 'view' && notifData.orderId) url = `/orders/${notifData.orderId}`;
+  if (action === 'accept'  && notifData.rideId)  url = `/driver/dashboard`;
+  if (action === 'accept'  && notifData.jobId)   url = `/handyman/dashboard`;
+  if (action === 'reply'   && notifData.chatId)  url = `/chat/${notifData.chatId}`;
+  if (action === 'view'    && notifData.rideId)  url = `/ride/${notifData.rideId}`;
+  if (action === 'view'    && notifData.orderId) url = `/orders/${notifData.orderId}`;
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
@@ -319,7 +387,6 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-// Notification close tracking (optional analytics hook)
 self.addEventListener('notificationclose', () => {
   // Future: log dismissed notifications for engagement analytics
 });

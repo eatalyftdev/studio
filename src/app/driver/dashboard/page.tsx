@@ -34,6 +34,8 @@ import Link from 'next/link';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { playNotificationSound } from '@/lib/sound';
 import { useDriverActions } from '@/hooks/use-driver-actions';
+import { useBackgroundLocation } from '@/hooks/use-background-location';
+import { LocationPermissionBanner } from '@/components/location/LocationPermissionBanner';
 import { cn } from '@/lib/utils';
 
 type DriverProfile = {
@@ -169,6 +171,16 @@ export default function DriverDashboardPage() {
     }
   };
 
+  // Background GPS tracking — also POSTs to /api/location/update → Supabase Realtime
+  useBackgroundLocation({
+    enabled:          !!(driver?.isOnline && user?.uid),
+    userId:           user?.uid || '',
+    role:             'driver',
+    accessToken:      authV2.v2User ? (typeof window !== 'undefined' ? localStorage.getItem('eal_access_token') ?? undefined : undefined) : undefined,
+    minDistanceMetres: 10,
+    maxIntervalMs:    8_000,
+  });
+
   const averageRating = useMemo(() => {
     const valid = (reviews ?? []).filter(r => r.id !== '_init');
     if (valid.length === 0) return driver?.rating || 5.0;
@@ -232,6 +244,11 @@ export default function DriverDashboardPage() {
           </Button>
         </div>
       </header>
+
+      {/* GPS permission prompt — shows only when permission is missing or blocked */}
+      <div className="px-6 pt-4">
+        <LocationPermissionBanner role="driver" />
+      </div>
 
       <main className="p-6 md:p-10 lg:p-12 space-y-12">
         <section className="sm:hidden bg-secondary/30 rounded-[2.5rem] p-8 border border-border/50 shadow-inner flex items-center justify-between group">

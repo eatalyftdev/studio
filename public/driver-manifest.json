@@ -1,21 +1,38 @@
 {
   "name": "Eatalyft Driver",
   "short_name": "Driver",
+  "description": "The portal for Eatalyft driver partners. GPS location sharing required for dispatch.",
   "start_url": "/driver/login",
+  "scope": "/driver/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#1a0c0c",
   "theme_color": "#f20d0d",
-  "description": "The portal for Eatalyft driver partners.",
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["transportation", "navigation"],
+  "shortcuts": [
+    {
+      "name": "Go Online",
+      "url": "/driver/dashboard",
+      "description": "Open the driver dispatch hub"
+    },
+    {
+      "name": "My Earnings",
+      "url": "/driver/wallet",
+      "description": "View your earnings and payouts"
     }
   ]
 }

@@ -24,6 +24,7 @@ import { useRouter } from 'next/navigation';
 import { playNotificationSound } from '@/lib/sound';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useBackgroundLocation } from '@/hooks/use-background-location';
+import { LocationPermissionBanner } from '@/components/location/LocationPermissionBanner';
 import { haversineDistance, cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -127,11 +128,12 @@ export default function AgentDashboardPage() {
     useFireDoc<AgentProfile>('/api/profile/me', { dataKey: 'profile', pollInterval: 15000 });
 
   useBackgroundLocation({
-    enabled: !!(agent?.isOnline && user?.uid),
-    userId: user?.uid || '',
-    role: 'agent',
+    enabled:           !!(agent?.isOnline && user?.uid),
+    userId:            user?.uid || '',
+    role:              'agent',
+    accessToken:       authV2.v2User ? (typeof window !== 'undefined' ? localStorage.getItem('eal_access_token') ?? undefined : undefined) : undefined,
     minDistanceMetres: 10,
-    maxIntervalMs: 5000,
+    maxIntervalMs:     8_000,
   });
 
   const { data: foodOrders } = useFireCollection<any>('/api/data/orders', { dataKey: 'orders' });
@@ -389,6 +391,11 @@ export default function AgentDashboardPage() {
           </Button>
         </div>
       </header>
+
+      {/* GPS permission prompt — shows only when permission is missing or blocked */}
+      <div className="px-6 pt-4">
+        <LocationPermissionBanner role="agent" />
+      </div>
 
       {/* ── Main ── */}
       <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 pb-40">
