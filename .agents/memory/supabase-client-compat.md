@@ -9,6 +9,13 @@ When replacing `src/lib/supabase/client.ts` always export BOTH `createClient` (f
 **Critical: `createClient` must have an explicit non-null return type.**
 `createClient(): SupabaseClient<Database>` with `return _client!`. Without this, TypeScript infers `SupabaseClient<Database> | null`, which flows into the proxy type (`ReturnType<typeof createClient>`), causing every `.from().select().single()` call to produce `data: never` — leading to `Property 'x' does not exist on type 'never'` build errors.
 
+**Critical: `src/types/database.types.ts` must NOT use self-referential types.**
+Never write `Insert: Omit<Database['public']['Tables']['profiles']['Row'], ...>` — this creates circular type resolution that makes TypeScript produce `never` for ALL query results across the entire codebase. Define flat, non-circular row interfaces first, then reference those interfaces in the `Database` shape:
+```ts
+interface ProfileRow { id: string; must_change_password: boolean; ... }
+profiles: { Row: ProfileRow; Insert: Omit<ProfileRow, 'created_at'>; ... }
+```
+
 ## Correct pattern
 ```ts
 // Lazy singleton proxy — defers createBrowserClient() until first property access
