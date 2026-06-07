@@ -1,7 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import type { Database } from '@/types/database.types'
-import type { SupabaseClient } from '@supabase/supabase-js'
 
 const isProd = process.env.NODE_ENV === 'production'
 
@@ -14,7 +13,7 @@ const COOKIE_OPTIONS = {
   maxAge: 60 * 60 * 24 * 7,
 }
 
-export async function createServerSupabaseClient(): Promise<SupabaseClient<Database>> {
+export async function createServerSupabaseClient() {
   const cookieStore = await cookies()
 
   return createServerClient<Database>(
@@ -26,10 +25,10 @@ export async function createServerSupabaseClient(): Promise<SupabaseClient<Datab
         getAll() {
           return cookieStore.getAll()
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
+              cookieStore.set(name, value, options as Parameters<typeof cookieStore.set>[2])
             )
           } catch {
             // Called from Server Component — middleware handles cookie refresh
