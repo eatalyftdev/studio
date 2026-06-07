@@ -3,6 +3,7 @@ import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { collectPayment } from '@/lib/mesomb-client';
 import { withAuth } from '@/lib/api-auth';
+import { syncPaymentPending } from '@/lib/payment-sync';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -114,6 +115,18 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       reference: paymentRequestId,
       status: 'PROCESSING',
       updatedAt: Timestamp.now(),
+    });
+
+    // ── 3b. Mirror PENDING state to Supabase (fire-and-forget) ───────────────
+    syncPaymentPending({
+      firebaseRef:  paymentRequestId,
+      userId:       paymentData.userId,
+      serviceType,
+      serviceId:    paymentData.missionMetadata?.id ?? null,
+      amountXaf:    netAmount,
+      provider:     service,
+      providerRef:  null,
+      initiatedAt:  new Date().toISOString(),
     });
 
     // ── 4. Dispatch to MeSomb microservice ───────────────────────────────────

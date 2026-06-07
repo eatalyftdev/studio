@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { triggerWalletFunded } from '@/lib/mail/triggers';
 import { notifyUser, fetchUserForNotification, NotificationEvent } from '@/lib/notifications';
+import { syncPaymentFinal } from '@/lib/payment-sync';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -220,6 +221,23 @@ async function processWebhook(rawBody: string) {
     });
 
     console.log('[MeSomb Webhook] Processed:', reference, '→', newStatus);
+
+    // ── POST-COMMIT: SUPABASE SYNC ───────────────────────────────────────────
+    // Mirror the final payment status to Supabase and update the related
+    // service row (ride / food_order / parcel) with payment_status: 'paid'.
+    // Fire-and-forget — never blocks or fails the webhook response.
+    syncPaymentFinal({
+      firebaseRef:  reference,
+      userId:       txData.userId,
+      serviceType:  txData.serviceType,
+      serviceId:    (prData as any)?.missionMetadata?.id ?? null,
+      amountXaf:    txData.amount,
+      provider:     event.service || txData.method,
+      providerRef:  event.fin_trx_id || event.pk || null,
+      status:       newStatus,
+      metadata:     { webhookEvent: event },
+      completedAt:  new Date().toISOString(),
+    });
 
     // ── POST-COMMIT: NOTIFICATIONS ───────────────────────────────────────────
     // Fire notifications after the DB transaction commits so failures here
