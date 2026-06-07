@@ -1,5 +1,3 @@
-'use client'
-
 import { createBrowserClient } from '@supabase/ssr'
 import type { Database } from '@/types/database.types'
 
@@ -44,3 +42,18 @@ export function createClient() {
 export const isSupabaseConfigured = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 )
+
+/**
+ * Backward-compatible singleton.
+ * All existing code that does `import { supabase } from '@/lib/supabase/client'`
+ * continues to work unchanged. The proxy defers createClient() until first
+ * property access so it is safe in SSR/edge contexts (no window at module load).
+ */
+export const supabase = new Proxy({} as ReturnType<typeof createClient>, {
+  get(_target, prop, receiver) {
+    return Reflect.get(createClient(), prop, receiver)
+  },
+  set(_target, prop, value) {
+    return Reflect.set(createClient(), prop, value)
+  },
+})

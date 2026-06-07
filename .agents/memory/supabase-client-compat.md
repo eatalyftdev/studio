@@ -1,0 +1,21 @@
+---
+name: Supabase client.ts compat pattern
+description: Required exports and directives when replacing src/lib/supabase/client.ts in this project
+---
+
+## Rule
+When replacing `src/lib/supabase/client.ts` always export BOTH `createClient` (function) AND `supabase` (singleton). 30+ files across the codebase do `import { supabase } from '@/lib/supabase/client'` and cannot all be updated individually.
+
+## Correct pattern
+```ts
+// Lazy singleton proxy — defers createBrowserClient() until first property access
+export const supabase = new Proxy({} as ReturnType<typeof createClient>, {
+  get(_target, prop, receiver) { return Reflect.get(createClient(), prop, receiver) },
+  set(_target, prop, value)    { return Reflect.set(createClient(), prop, value) },
+})
+```
+
+## Do NOT add 'use client' directive
+The file must NOT have `'use client'` at the top. Files like `src/lib/api-client.ts`, `src/services/auth.service.ts`, and API routes (`route.ts`) import from this module server-side. Adding `'use client'` breaks those imports. `createBrowserClient` from `@supabase/ssr` is SSR-safe and doesn't need the directive.
+
+**Why:** Build failed on Vercel with `Type error: Module has no exported member 'supabase'` across 30+ files because the new client.ts only exported `createClient`. The proxy pattern restores backward-compat without touching any consuming files.
