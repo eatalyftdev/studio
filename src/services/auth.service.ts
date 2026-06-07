@@ -130,10 +130,11 @@ async function resolveProfile(user: User): Promise<{
       .single();
 
     if (profile) {
+      const p = profile as any;
       return {
-        role:               profile.role as UserRole,
-        status:             (profile.status ?? 'pending') as AccountStatus,
-        mustChangePassword: profile.must_change_password ?? false,
+        role:               p.role as UserRole,
+        status:             (p.status ?? 'pending') as AccountStatus,
+        mustChangePassword: p.must_change_password ?? false,
       };
     }
   } catch { /* network error — handled below */ }
@@ -285,12 +286,13 @@ export async function validateOrClearSession(): Promise<AuthUser | null> {
 
       if (!profile) { clearLocalAuth(); return null; }
 
+      const p2 = profile as any;
       return {
         id:                 user.id,
         email:              user.email ?? null,
-        role:               profile.role as UserRole,
-        status:             profile.status as AccountStatus,
-        mustChangePassword: profile.must_change_password ?? false,
+        role:               p2.role as UserRole,
+        status:             p2.status as AccountStatus,
+        mustChangePassword: p2.must_change_password ?? false,
         session,
       };
     }

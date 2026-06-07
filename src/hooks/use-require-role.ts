@@ -74,7 +74,7 @@ export function useRequireRole(allowedRoles: string[]): RequireRoleResult {
           .eq('id', user.uid)
           .single();
 
-        const role = data?.role ?? 'user';
+        const role = (data as any)?.role ?? 'user';
 
         if (rolesKey.split(',').includes(role)) {
           setRoleConfirmed(true);

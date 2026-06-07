@@ -13,9 +13,9 @@ export async function POST() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { error: updateError } = await supabase
+    const { error: updateError } = await (supabase as any)
       .from('profiles')
-      .update({ must_change_password: false } as any)
+      .update({ must_change_password: false })
       .eq('id', user.id);
 
     if (updateError) {

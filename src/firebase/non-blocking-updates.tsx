@@ -5,6 +5,8 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
+} from 'firebase/firestore';
+import type {
   CollectionReference,
   DocumentReference,
   SetOptions,

@@ -12,7 +12,7 @@ import type { Message } from 'firebase-admin/messaging';
  * Lazily initializes the Firebase Admin app instance.
  * Prevents top-level crashes if environment variables are missing during build time.
  */
-function getAdminApp(): admin.app.App | null {
+function getAdminApp(): any {
   try {
     if (admin.apps.length > 0) {
       return admin.apps[0]!;

@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
           .select('role')
           .eq('id', user.id)
           .single();
-        if (profile && ['admin', 'superadmin'].includes(profile.role)) {
+        if (profile && ['admin', 'superadmin'].includes((profile as any).role)) {
           authorized = true;
         }
       }

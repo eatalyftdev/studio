@@ -69,7 +69,7 @@ export default function StationProfilePage() {
                 phoneNumber: form.phoneNumber.trim(),
             });
             if (auth?.currentUser) {
-                await supabase.from('profiles').update({ display_name: form.name.trim() }).eq('id', user?.uid ?? '');
+                await (supabase as any).from('profiles').update({ display_name: form.name.trim() }).eq('id', user?.uid ?? '');
             }
             setProfile(prev => prev ? { ...prev, name: form.name.trim(), phoneNumber: form.phoneNumber.trim() } : prev);
             setIsEditing(false);

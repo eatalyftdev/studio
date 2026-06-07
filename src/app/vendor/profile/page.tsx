@@ -125,7 +125,7 @@ export default function VendorProfilePage() {
             await updateDoc(vendorRef, { photoUrl: result.publicUrl, updatedAt: serverTimestamp() });
             const userRef = doc(firestore!, 'users', user.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
-            await supabase.from('profiles').update({
+            await (supabase as any).from('profiles').update({
                 photo_url: result.publicUrl,
                 avatar_url: result.publicUrl,
                 ...(result.objectKey ? { avatar_object_key: result.objectKey } : {}),

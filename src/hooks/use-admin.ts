@@ -2,7 +2,8 @@
 
 import { useUser, useFirestore } from '@/firebase';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { doc, getDoc, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import type { Unsubscribe } from 'firebase/firestore';
 import { checkPermission } from '@/lib/permissions';
 
 // Superadmin identity is determined server-side by the is_superadmin() DB function.

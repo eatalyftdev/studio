@@ -102,9 +102,9 @@ export default function ChangePasswordPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { setError('Session lost. Please log in again.'); setLoading(false); return; }
 
-      await supabase
+      await (supabase as any)
         .from('profiles')
-        .update({ must_change_password: false } as any)
+        .update({ must_change_password: false })
         .eq('id', user.id);
 
       const { data: profile } = await supabase

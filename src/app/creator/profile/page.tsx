@@ -88,7 +88,7 @@ export default function CreatorProfilePage() {
         if (!file || !user || !profileRef) return;
         const result = await uploadFile(file, 'system');
         if (result) {
-            await supabase.from('profiles').update({ photo_url: result.publicUrl } as any).eq('id', user.uid);
+            await (supabase as any).from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
             await setDoc(profileRef, { photoUrl: result.publicUrl, updatedAt: serverTimestamp() }, { merge: true });
             toast({ title: 'Photo updated ✓' });
         }
@@ -99,7 +99,7 @@ export default function CreatorProfilePage() {
         if (!profileRef || !user) return;
         setIsSaving(true);
         try {
-            await supabase.from('profiles').update({ display_name: form.name } as any).eq('id', user.uid);
+            await (supabase as any).from('profiles').update({ display_name: form.name }).eq('id', user.uid);
             
             // Generate promo code if missing
             let currentPromo = profile?.promoCode;

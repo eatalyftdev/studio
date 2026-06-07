@@ -806,7 +806,7 @@ export async function adminUpdateDocument(collection: string, id: string, data: 
 
 export async function adminUpdateUserAuth(uid: string, data: UpdateRequest) {
     const auth = getAuth(); if (!auth) return { success: false };
-    await auth.updateUser(uid, data);
+    await auth.updateUser(uid, data as any);
     return { success: true };
 }
 

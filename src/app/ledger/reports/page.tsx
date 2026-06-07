@@ -40,7 +40,7 @@ export default function AccountingReportsHub() {
 
   // Last 6 monthly cycles
   const reportCycles = useMemo(() => {
-    const cycles = [];
+    const cycles: { id: string; label: string; start: Date; end: Date; days: number }[] = [];
     for (let i = 0; i < 6; i++) {
       const date = subMonths(new Date(), i);
       cycles.push({

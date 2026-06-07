@@ -83,7 +83,7 @@ export default function EditProfilePage() {
 
       const result = await uploadFile(file, 'users');
       if (result) {
-          await supabase.from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
+          await (supabase as any).from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
           await updateDoc(userRef, { 
               photoURL: result.publicUrl,
               updatedAt: serverTimestamp() 
@@ -100,7 +100,7 @@ export default function EditProfilePage() {
     setLoading(true);
     try {
       if (user.displayName !== `${data.firstName} ${data.lastName}`) {
-        await supabase.from('profiles').update({ display_name: `${data.firstName} ${data.lastName}` }).eq('id', user.uid);
+        await (supabase as any).from('profiles').update({ display_name: `${data.firstName} ${data.lastName}` }).eq('id', user.uid);
         await supabase.auth.updateUser({ data: { display_name: `${data.firstName} ${data.lastName}` } });
       }
 

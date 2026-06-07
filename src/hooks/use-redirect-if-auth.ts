@@ -51,7 +51,7 @@ export function useRedirectIfAuth(): RedirectIfAuthResult {
             .select('role')
             .eq('id', user.uid)
             .single();
-          role = data?.role ?? 'user';
+          role = (data as any)?.role ?? 'user';
         } catch {}
       }
 

@@ -55,7 +55,7 @@ export async function sendToMultipleTokens(input: MultiNotificationInput) {
   }));
 
   try {
-    const response = await messaging.sendEach(messages);
+    const response = await (messaging as any).sendEach(messages);
     console.log(`[EataNotify] Batch results: ${response.successCount} success, ${response.failureCount} failure.`);
     
     return { 

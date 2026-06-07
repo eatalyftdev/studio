@@ -167,7 +167,7 @@ export default function HandymanWalletPage() {
         const totalDuration = validJobs.reduce((acc, job) => acc + (job.duration || 2), 0); // Fallback to 2hr if node missing
         
         // Generate Earnings Velocity Chart (Last 7 Days)
-        const chartDataPoints = [];
+        const chartDataPoints: { name: string; yield: number }[] = [];
         for (let i = 6; i >= 0; i--) {
             const day = subDays(startOfDay(new Date()), i);
             const dailyYield = validJobs

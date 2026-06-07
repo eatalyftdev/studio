@@ -153,7 +153,7 @@ export async function verifyToken(request: NextRequest): Promise<{ decoded: Deco
   try {
     const { getAuth } = await import('@/ai/firebase');
     const auth = getAuth();
-    const decoded = await auth.verifyIdToken(token);
+    const decoded = await auth.verifyIdToken(token) as unknown as DecodedIdToken;
     return { decoded };
   } catch {
     // Firebase verify failed — fall through to Supabase

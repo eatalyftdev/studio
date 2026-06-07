@@ -26,7 +26,7 @@ export default function VerifyEmailPage() {
         .select('role')
         .eq('id', user.uid)
         .single();
-      return getDashboardForRole(data?.role);
+      return getDashboardForRole((data as any)?.role);
     } catch {
       return '/user/dashboard';
     }

@@ -56,7 +56,7 @@ function RoleGuard() {
             router.replace(getLoginPathForRoute(pathname));
             return;
           }
-          role = data.role ?? 'user';
+          role = (data as any)?.role ?? 'user';
         }
         if (!requiredRoles.includes(role)) {
           await auth.signOut();
@@ -102,7 +102,7 @@ function PwaRedirect() {
             .select('role')
             .eq('id', user.uid)
             .single();
-          role = data?.role ?? 'user';
+          role = (data as any)?.role ?? 'user';
         } catch {}
       }
       router.replace(getDashboardForRole(role));
