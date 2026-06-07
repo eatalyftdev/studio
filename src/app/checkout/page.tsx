@@ -28,6 +28,7 @@ import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
 import { initiateRailwayPayment, PaymentError, PAYMENT_ERROR_MESSAGES } from '@/lib/payment';
 import { generatePublicIdClient } from '@/lib/public-id-client';
+import { validateCheckoutForm, type FieldErrors } from '@/lib/payment-validation';
 
 const allPaymentMethods = [
     { id: 'wallet', name: 'EataPay', icon: Wallet, sub: 'Digital Balance' },
@@ -59,6 +60,9 @@ function CheckoutFlow() {
   // Bus-specific passenger fields
   const [passengerName, setPassengerName] = useState('');
   const [passengerPhone, setPassengerPhone] = useState('');
+
+  // Inline field validation errors shown before any API call
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   // Filter out cash for bus bookings
   const paymentMethods = useMemo(
@@ -146,6 +150,27 @@ function CheckoutFlow() {
 
   const handleProcessTotal = async () => {
       if (!user || !firestore || isProcessing) return;
+
+      // ── Client-side validation (runs before any Firestore write or API call) ──
+      const validation = validateCheckoutForm({
+          paymentMethod,
+          momoNumber,
+          finalPayable,
+          walletBalance: walletData?.balance ?? 0,
+          netPayable,
+          serviceType,
+          passengerName,
+          passengerPhone,
+      });
+
+      if (!validation.valid) {
+          if (validation.summary) {
+              toast({ variant: 'destructive', title: 'Check your details', description: validation.summary });
+          }
+          setFieldErrors(validation.errors);
+          return;
+      }
+      setFieldErrors({});
       setIsProcessing(true);
 
       let missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || searchParams.get('bookingId');
@@ -285,7 +310,7 @@ function CheckoutFlow() {
               missionId = jobRef.id;
           }
       } catch (e: any) {
-          toast({ variant: 'destructive', title: "Manifest Sync Failure", description: e.message });
+          toast({ variant: 'destructive', title: "Booking failed", description: e.message });
           setIsProcessing(false);
           return;
       }
@@ -376,7 +401,7 @@ function CheckoutFlow() {
           setPaymentStatus('finalizing');
           try {
               await finalizeMissionRedirection(missionId, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
-              toast({ title: "Cash Manifest Synchronized" });
+              toast({ title: "Order placed – pay on delivery" });
           } catch (error) {
 toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
               setPaymentStatus('idle');
@@ -615,21 +640,27 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Full Name *</Label>
                                     <Input
                                         value={passengerName}
-                                        onChange={(e) => setPassengerName(e.target.value)}
+                                        onChange={(e) => { setPassengerName(e.target.value); if (fieldErrors.passengerName) setFieldErrors(prev => ({ ...prev, passengerName: '' })); }}
                                         placeholder="Passenger full name"
                                         required
-                                        className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner"
+                                        className={cn("h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner", fieldErrors.passengerName && "ring-2 ring-destructive/60")}
                                     />
+                                    {fieldErrors.passengerName && (
+                                        <p className="text-[11px] font-bold text-destructive px-1 animate-in slide-in-from-top-1 duration-200">{fieldErrors.passengerName}</p>
+                                    )}
                                 </div>
                                 <div className="space-y-2">
                                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Phone Number *</Label>
                                     <Input
                                         value={passengerPhone}
-                                        onChange={(e) => setPassengerPhone(e.target.value)}
+                                        onChange={(e) => { setPassengerPhone(e.target.value); if (fieldErrors.passengerPhone) setFieldErrors(prev => ({ ...prev, passengerPhone: '' })); }}
                                         placeholder="+237 6XX XXX XXX"
                                         required
-                                        className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner"
+                                        className={cn("h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner", fieldErrors.passengerPhone && "ring-2 ring-destructive/60")}
                                     />
+                                    {fieldErrors.passengerPhone && (
+                                        <p className="text-[11px] font-bold text-destructive px-1 animate-in slide-in-from-top-1 duration-200">{fieldErrors.passengerPhone}</p>
+                                    )}
                                 </div>
                             </div>
                         </section>
@@ -674,8 +705,16 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Terminal Number</Label>
                                     <div className="relative group">
                                         <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                        <Input className="h-16 pl-12 rounded-2xl bg-background border-border/50 font-black text-2xl tracking-[0.3em]" placeholder="6XX XXX XXX" value={momoNumber} onChange={(e) => setMomoNumber(e.target.value)} />
+                                        <Input
+                                            className={cn("h-16 pl-12 rounded-2xl bg-background border-border/50 font-black text-2xl tracking-[0.3em]", fieldErrors.momoNumber && "ring-2 ring-destructive/60")}
+                                            placeholder="6XX XXX XXX"
+                                            value={momoNumber}
+                                            onChange={(e) => { setMomoNumber(e.target.value); if (fieldErrors.momoNumber) setFieldErrors(prev => ({ ...prev, momoNumber: '' })); }}
+                                        />
                                     </div>
+                                    {fieldErrors.momoNumber && (
+                                        <p className="text-[11px] font-bold text-destructive px-1 animate-in slide-in-from-top-1 duration-200">{fieldErrors.momoNumber}</p>
+                                    )}
                                 </div>
                             </div>
                         )}

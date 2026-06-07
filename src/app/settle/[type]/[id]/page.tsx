@@ -32,7 +32,8 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
-import { initiateRailwayPayment } from '@/lib/payment';
+import { initiateRailwayPayment, PAYMENT_ERROR_MESSAGES } from '@/lib/payment';
+import { validateSettleForm, mapServerError } from '@/lib/payment-validation';
 
 function SettleContent() {
     const params = useParams();
@@ -50,6 +51,7 @@ function SettleContent() {
     const [momoNumber, setMomoNumber] = useState('');
     const [momoService, setMomoService] = useState<'MTN' | 'ORANGE'>('MTN');
     const [paymentStatus, setPaymentStatus] = useState<'idle' | 'waiting_ussd' | 'success'>('idle');
+    const [momoError, setMomoError] = useState('');
 
     useEffect(() => {
         if (!firestore || !missionId || !missionType) return;
@@ -76,12 +78,20 @@ function SettleContent() {
 
     const handleSettle = async () => {
         if (!user || !firestore || !missionData) return;
+
+        // ── Client-side validation ──
+        const amount = Number(missionData.fare || missionData.price || missionData.totalAmount || 0);
+        const validation = validateSettleForm({ momoNumber, amount });
+        if (!validation.valid) {
+            setMomoError(validation.errors.momoNumber ?? validation.summary ?? 'Please check your details.');
+            return;
+        }
+        setMomoError('');
+
         setIsProcessing(true);
         setPaymentStatus('waiting_ussd');
 
         try {
-            const amount = Number(missionData.fare || missionData.price || missionData.totalAmount || 0);
-            
             const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
                 userId: user.uid,
                 amount,
@@ -118,7 +128,8 @@ function SettleContent() {
             });
 
         } catch (e: any) {
-            toast({ variant: 'destructive', title: "Network Error", description: e.message });
+            const msg = mapServerError(e?.code) ?? PAYMENT_ERROR_MESSAGES.NETWORK_ERROR;
+            toast({ variant: 'destructive', title: "Payment failed", description: msg });
             setPaymentStatus('idle');
             setIsProcessing(false);
         }
@@ -227,12 +238,15 @@ function SettleContent() {
                                         <div className="relative group">
                                             <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                             <Input 
-                                                className="h-16 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-2xl tracking-[0.3em] shadow-inner focus:ring-1 focus:ring-primary/20" 
+                                                className={cn("h-16 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-2xl tracking-[0.3em] shadow-inner focus:ring-1 focus:ring-primary/20", momoError && "ring-2 ring-destructive/60")}
                                                 placeholder="6XX XXX XXX" 
                                                 value={momoNumber} 
-                                                onChange={(e) => setMomoNumber(e.target.value)} 
+                                                onChange={(e) => { setMomoNumber(e.target.value); if (momoError) setMomoError(''); }} 
                                             />
                                         </div>
+                                        {momoError && (
+                                            <p className="text-[11px] font-bold text-destructive px-1 animate-in slide-in-from-top-1 duration-200">{momoError}</p>
+                                        )}
                                     </div>
 
                                     <Button 
