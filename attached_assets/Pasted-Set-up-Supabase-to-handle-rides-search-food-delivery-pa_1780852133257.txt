@@ -1,0 +1,948 @@
+Set up Supabase to handle rides search, food delivery, parcel 
+delivery, and agent assignment using PostGIS for geolocation.
+Payment stays on Firebase but syncs records to Supabase.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — SUPABASE MIGRATIONS (run in order)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create file: supabase/migrations/20260607_geo_services.sql
+
+── MIGRATION START ─────────────────────────────────
+
+-- Enable PostGIS for geolocation
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS postgis_topology;
+
+-- ─────────────────────────────────────────
+-- DRIVER / AGENT LIVE LOCATION TABLE
+-- Single table for all moving actors
+-- ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.live_locations (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role            text NOT NULL CHECK (role IN (
+                    'driver', 'delivery_agent', 'dispatch', 'agent'
+                  )),
+  location        geography(POINT, 4326) NOT NULL,
+  heading         numeric(5,2),          -- degrees 0-360
+  speed_kmh       numeric(6,2),
+  is_online       boolean DEFAULT true,
+  is_available    boolean DEFAULT true,  -- not on a trip
+  vehicle_type    text,                  -- 'bike','car','van','truck'
+  last_seen_at    timestamptz DEFAULT NOW(),
+  created_at      timestamptz DEFAULT NOW(),
+  UNIQUE(user_id)
+);
+
+-- Spatial index for fast nearest-neighbor queries
+CREATE INDEX idx_live_locations_geography
+  ON public.live_locations USING GIST(location);
+
+CREATE INDEX idx_live_locations_available
+  ON public.live_locations(is_online, is_available, role);
+
+-- ─────────────────────────────────────────
+-- RIDES TABLE
+-- ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.rides (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id         uuid NOT NULL REFERENCES auth.users(id),
+  driver_id           uuid REFERENCES auth.users(id),
+  
+  pickup_location     geography(POINT, 4326) NOT NULL,
+  pickup_address      text NOT NULL,
+  dropoff_location    geography(POINT, 4326) NOT NULL,
+  dropoff_address     text NOT NULL,
+  
+  status              text NOT NULL DEFAULT 'searching'
+                      CHECK (status IN (
+                        'searching','accepted','en_route_pickup',
+                        'arrived_pickup','in_progress','completed',
+                        'cancelled'
+                      )),
+  vehicle_type        text DEFAULT 'car',
+  
+  distance_km         numeric(8,2),
+  duration_minutes    integer,
+  fare_xaf            numeric(12,2),
+  
+  requested_at        timestamptz DEFAULT NOW(),
+  accepted_at         timestamptz,
+  picked_up_at        timestamptz,
+  completed_at        timestamptz,
+  cancelled_at        timestamptz,
+  cancel_reason       text,
+  
+  payment_status      text DEFAULT 'pending'
+                      CHECK (payment_status IN (
+                        'pending','paid','failed','refunded'
+                      )),
+  payment_ref         text,   -- Firebase payment reference synced here
+  
+  created_at          timestamptz DEFAULT NOW(),
+  updated_at          timestamptz DEFAULT NOW()
+);
+
+CREATE INDEX idx_rides_customer ON public.rides(customer_id, status);
+CREATE INDEX idx_rides_driver ON public.rides(driver_id, status);
+CREATE INDEX idx_rides_status ON public.rides(status, requested_at DESC);
+
+-- ─────────────────────────────────────────
+-- FOOD ORDERS TABLE
+-- ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.food_orders (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id         uuid NOT NULL REFERENCES auth.users(id),
+  vendor_id           uuid NOT NULL REFERENCES auth.users(id),
+  delivery_agent_id   uuid REFERENCES auth.users(id),
+  
+  delivery_location   geography(POINT, 4326) NOT NULL,
+  delivery_address    text NOT NULL,
+  vendor_location     geography(POINT, 4326),  -- for distance calc
+  
+  status              text NOT NULL DEFAULT 'placed'
+                      CHECK (status IN (
+                        'placed','confirmed','preparing','ready_for_pickup',
+                        'picked_up','en_route','delivered','cancelled'
+                      )),
+  
+  items               jsonb NOT NULL DEFAULT '[]',
+  subtotal_xaf        numeric(12,2) NOT NULL,
+  delivery_fee_xaf    numeric(12,2) DEFAULT 0,
+  total_xaf           numeric(12,2) NOT NULL,
+  
+  payment_status      text DEFAULT 'pending',
+  payment_ref         text,   -- Firebase payment reference
+  
+  special_instructions text,
+  estimated_delivery_minutes integer,
+  
+  placed_at           timestamptz DEFAULT NOW(),
+  confirmed_at        timestamptz,
+  delivered_at        timestamptz,
+  updated_at          timestamptz DEFAULT NOW()
+);
+
+CREATE INDEX idx_food_orders_customer ON public.food_orders(customer_id, status);
+CREATE INDEX idx_food_orders_agent ON public.food_orders(delivery_agent_id, status);
+CREATE INDEX idx_food_orders_vendor ON public.food_orders(vendor_id, status);
+
+-- ─────────────────────────────────────────
+-- PARCEL DELIVERIES TABLE
+-- ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.parcels (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sender_id           uuid NOT NULL REFERENCES auth.users(id),
+  recipient_name      text NOT NULL,
+  recipient_phone     text NOT NULL,
+  delivery_agent_id   uuid REFERENCES auth.users(id),
+  agent_id            uuid REFERENCES auth.users(id),  -- assigned agent
+  
+  pickup_location     geography(POINT, 4326) NOT NULL,
+  pickup_address      text NOT NULL,
+  dropoff_location    geography(POINT, 4326) NOT NULL,
+  dropoff_address     text NOT NULL,
+  
+  status              text NOT NULL DEFAULT 'pending'
+                      CHECK (status IN (
+                        'pending','assigned','picked_up',
+                        'in_transit','delivered','failed','cancelled'
+                      )),
+  
+  weight_kg           numeric(6,2),
+  size                text CHECK (size IN ('small','medium','large','extra_large')),
+  fragile             boolean DEFAULT false,
+  description         text,
+  
+  delivery_fee_xaf    numeric(12,2),
+  payment_status      text DEFAULT 'pending',
+  payment_ref         text,   -- Firebase payment reference
+  
+  pickup_code         text,   -- OTP for pickup confirmation
+  delivery_code       text,   -- OTP for delivery confirmation
+  
+  created_at          timestamptz DEFAULT NOW(),
+  assigned_at         timestamptz,
+  delivered_at        timestamptz,
+  updated_at          timestamptz DEFAULT NOW()
+);
+
+-- ─────────────────────────────────────────
+-- PAYMENT RECORDS (synced from Firebase)
+-- ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.payments (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  firebase_ref        text UNIQUE NOT NULL,  -- Firebase document ID
+  user_id             uuid REFERENCES auth.users(id),
+  
+  service_type        text NOT NULL CHECK (service_type IN (
+                        'ride','food','parcel','subscription','topup'
+                      )),
+  service_id          uuid,   -- ride_id, food_order_id, parcel_id etc.
+  
+  amount_xaf          numeric(12,2) NOT NULL,
+  currency            text DEFAULT 'XAF',
+  provider            text,   -- 'notchpay','mtn_momo','orange_money','card'
+  provider_ref        text,   -- payment provider transaction ID
+  
+  status              text NOT NULL DEFAULT 'pending'
+                      CHECK (status IN (
+                        'pending','processing','completed','failed','refunded'
+                      )),
+  
+  metadata            jsonb DEFAULT '{}',
+  
+  initiated_at        timestamptz DEFAULT NOW(),
+  completed_at        timestamptz,
+  created_at          timestamptz DEFAULT NOW()
+);
+
+CREATE INDEX idx_payments_user ON public.payments(user_id, status);
+CREATE INDEX idx_payments_firebase ON public.payments(firebase_ref);
+CREATE INDEX idx_payments_service ON public.payments(service_type, service_id);
+
+-- ─────────────────────────────────────────
+-- AGENT ASSIGNMENTS TABLE
+-- tracks which agent is assigned to which zone
+-- ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.agent_zones (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  agent_id    uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  zone_name   text NOT NULL,
+  zone_area   geography(POLYGON, 4326),  -- optional polygon for zone
+  center      geography(POINT, 4326),
+  radius_km   numeric(6,2) DEFAULT 5,
+  is_active   boolean DEFAULT true,
+  created_at  timestamptz DEFAULT NOW(),
+  UNIQUE(agent_id)
+);
+
+── MIGRATION END ────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — DATABASE FUNCTIONS (nearest actor queries)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create: supabase/migrations/20260607_geo_functions.sql
+
+── MIGRATION START ─────────────────────────────────
+
+-- ─────────────────────────────────────────
+-- FIND NEAREST AVAILABLE DRIVER (for rides)
+-- ─────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.find_nearest_driver(
+  customer_lat    double precision,
+  customer_lng    double precision,
+  vehicle_type    text DEFAULT 'car',
+  search_radius_km numeric DEFAULT 10
+)
+RETURNS TABLE (
+  user_id         uuid,
+  distance_meters double precision,
+  latitude        double precision,
+  longitude       double precision,
+  heading         numeric,
+  speed_kmh       numeric,
+  vehicle_type    text,
+  last_seen_at    timestamptz
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+  SELECT
+    ll.user_id,
+    ST_Distance(
+      ll.location,
+      ST_SetSRID(ST_MakePoint(customer_lng, customer_lat), 4326)::geography
+    )                                           AS distance_meters,
+    ST_Y(ll.location::geometry)                 AS latitude,
+    ST_X(ll.location::geometry)                 AS longitude,
+    ll.heading,
+    ll.speed_kmh,
+    ll.vehicle_type,
+    ll.last_seen_at
+  FROM public.live_locations ll
+  WHERE ll.role = 'driver'
+    AND ll.is_online = true
+    AND ll.is_available = true
+    AND (vehicle_type IS NULL OR ll.vehicle_type = find_nearest_driver.vehicle_type)
+    AND ST_DWithin(
+      ll.location,
+      ST_SetSRID(ST_MakePoint(customer_lng, customer_lat), 4326)::geography,
+      search_radius_km * 1000   -- convert km to meters
+    )
+    AND ll.last_seen_at > NOW() - INTERVAL '3 minutes'  -- stale if >3min
+  ORDER BY distance_meters ASC
+  LIMIT 10;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.find_nearest_driver TO authenticated, anon;
+
+
+-- ─────────────────────────────────────────
+-- FIND NEAREST DELIVERY AGENT (food/parcel)
+-- ─────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.find_nearest_delivery_agent(
+  delivery_lat      double precision,
+  delivery_lng      double precision,
+  search_radius_km  numeric DEFAULT 8
+)
+RETURNS TABLE (
+  user_id         uuid,
+  distance_meters double precision,
+  latitude        double precision,
+  longitude       double precision,
+  last_seen_at    timestamptz
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+  SELECT
+    ll.user_id,
+    ST_Distance(
+      ll.location,
+      ST_SetSRID(ST_MakePoint(delivery_lng, delivery_lat), 4326)::geography
+    ) AS distance_meters,
+    ST_Y(ll.location::geometry) AS latitude,
+    ST_X(ll.location::geometry) AS longitude,
+    ll.last_seen_at
+  FROM public.live_locations ll
+  WHERE ll.role = 'delivery_agent'
+    AND ll.is_online = true
+    AND ll.is_available = true
+    AND ST_DWithin(
+      ll.location,
+      ST_SetSRID(ST_MakePoint(delivery_lng, delivery_lat), 4326)::geography,
+      search_radius_km * 1000
+    )
+    AND ll.last_seen_at > NOW() - INTERVAL '3 minutes'
+  ORDER BY distance_meters ASC
+  LIMIT 5;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.find_nearest_delivery_agent TO authenticated;
+
+
+-- ─────────────────────────────────────────
+-- FIND NEAREST AGENT (for parcel assignment)
+-- ─────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.find_nearest_agent(
+  pickup_lat       double precision,
+  pickup_lng       double precision,
+  search_radius_km numeric DEFAULT 15
+)
+RETURNS TABLE (
+  user_id         uuid,
+  distance_meters double precision,
+  latitude        double precision,
+  longitude       double precision
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+  SELECT
+    ll.user_id,
+    ST_Distance(
+      ll.location,
+      ST_SetSRID(ST_MakePoint(pickup_lng, pickup_lat), 4326)::geography
+    ) AS distance_meters,
+    ST_Y(ll.location::geometry) AS latitude,
+    ST_X(ll.location::geometry) AS longitude
+  FROM public.live_locations ll
+  WHERE ll.role = 'agent'
+    AND ll.is_online = true
+    AND ll.is_available = true
+    AND ST_DWithin(
+      ll.location,
+      ST_SetSRID(ST_MakePoint(pickup_lng, pickup_lat), 4326)::geography,
+      search_radius_km * 1000
+    )
+    AND ll.last_seen_at > NOW() - INTERVAL '5 minutes'
+  ORDER BY distance_meters ASC
+  LIMIT 5;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.find_nearest_agent TO authenticated;
+
+
+-- ─────────────────────────────────────────
+-- UPDATE DRIVER LOCATION (called from mobile app)
+-- ─────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.update_my_location(
+  lat         double precision,
+  lng         double precision,
+  heading     numeric DEFAULT NULL,
+  speed_kmh   numeric DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  INSERT INTO public.live_locations (
+    user_id, role, location, heading, speed_kmh, last_seen_at
+  )
+  SELECT
+    auth.uid(),
+    COALESCE(
+      (SELECT raw_app_meta_data->>'role' FROM auth.users WHERE id = auth.uid()),
+      'driver'
+    ),
+    ST_SetSRID(ST_MakePoint(lng, lat), 4326)::geography,
+    update_my_location.heading,
+    update_my_location.speed_kmh,
+    NOW()
+  ON CONFLICT (user_id) DO UPDATE SET
+    location     = ST_SetSRID(ST_MakePoint(lng, lat), 4326)::geography,
+    heading      = update_my_location.heading,
+    speed_kmh    = update_my_location.speed_kmh,
+    last_seen_at = NOW();
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.update_my_location TO authenticated;
+
+
+-- ─────────────────────────────────────────
+-- ASSIGN RIDE TO DRIVER (atomic)
+-- ─────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.assign_ride_to_driver(
+  ride_id   uuid,
+  driver_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  updated_count integer;
+BEGIN
+  -- Only assign if ride is still searching and driver is available
+  UPDATE public.rides r
+  SET
+    driver_id   = assign_ride_to_driver.driver_id,
+    status      = 'accepted',
+    accepted_at = NOW(),
+    updated_at  = NOW()
+  WHERE r.id = ride_id
+    AND r.status = 'searching'
+    AND r.driver_id IS NULL;
+
+  GET DIAGNOSTICS updated_count = ROW_COUNT;
+
+  IF updated_count = 0 THEN
+    RETURN false;  -- ride already taken
+  END IF;
+
+  -- Mark driver as unavailable
+  UPDATE public.live_locations
+  SET is_available = false
+  WHERE user_id = assign_ride_to_driver.driver_id;
+
+  RETURN true;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.assign_ride_to_driver TO authenticated;
+
+
+-- ─────────────────────────────────────────
+-- ASSIGN FOOD ORDER TO DELIVERY AGENT (atomic)
+-- ─────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.assign_food_order(
+  order_id          uuid,
+  delivery_agent_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  updated_count integer;
+BEGIN
+  UPDATE public.food_orders
+  SET
+    delivery_agent_id = assign_food_order.delivery_agent_id,
+    status            = 'picked_up',
+    updated_at        = NOW()
+  WHERE id = order_id
+    AND status = 'ready_for_pickup'
+    AND delivery_agent_id IS NULL;
+
+  GET DIAGNOSTICS updated_count = ROW_COUNT;
+
+  IF updated_count = 0 THEN
+    RETURN false;
+  END IF;
+
+  UPDATE public.live_locations
+  SET is_available = false
+  WHERE user_id = assign_food_order.delivery_agent_id;
+
+  RETURN true;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.assign_food_order TO authenticated;
+
+── MIGRATION END ────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — RLS POLICIES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create: supabase/migrations/20260607_rls_policies.sql
+
+── MIGRATION START ─────────────────────────────────
+
+-- live_locations
+ALTER TABLE public.live_locations ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "actors can update own location"
+  ON public.live_locations FOR ALL
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
+
+CREATE POLICY "customers can see nearby drivers"
+  ON public.live_locations FOR SELECT
+  USING (
+    is_online = true
+    AND is_available = true
+    AND auth.uid() IS NOT NULL
+  );
+
+-- rides
+ALTER TABLE public.rides ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "customers see own rides"
+  ON public.rides FOR SELECT
+  USING (customer_id = auth.uid());
+
+CREATE POLICY "drivers see assigned rides"
+  ON public.rides FOR SELECT
+  USING (driver_id = auth.uid());
+
+CREATE POLICY "customers create rides"
+  ON public.rides FOR INSERT
+  WITH CHECK (customer_id = auth.uid());
+
+CREATE POLICY "driver updates own ride"
+  ON public.rides FOR UPDATE
+  USING (driver_id = auth.uid());
+
+CREATE POLICY "admins see all rides"
+  ON public.rides FOR ALL
+  USING (
+    auth.jwt()->'app_metadata'->>'role' IN ('superadmin','admin','dispatch')
+  );
+
+-- food_orders
+ALTER TABLE public.food_orders ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "customers see own food orders"
+  ON public.food_orders FOR SELECT
+  USING (customer_id = auth.uid());
+
+CREATE POLICY "vendors see their orders"
+  ON public.food_orders FOR SELECT
+  USING (vendor_id = auth.uid());
+
+CREATE POLICY "agents see assigned food orders"
+  ON public.food_orders FOR SELECT
+  USING (delivery_agent_id = auth.uid());
+
+CREATE POLICY "customers create food orders"
+  ON public.food_orders FOR INSERT
+  WITH CHECK (customer_id = auth.uid());
+
+CREATE POLICY "admins manage food orders"
+  ON public.food_orders FOR ALL
+  USING (
+    auth.jwt()->'app_metadata'->>'role' IN ('superadmin','admin','dispatch')
+  );
+
+-- parcels
+ALTER TABLE public.parcels ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "senders see own parcels"
+  ON public.parcels FOR SELECT
+  USING (sender_id = auth.uid());
+
+CREATE POLICY "agents see assigned parcels"
+  ON public.parcels FOR SELECT
+  USING (
+    delivery_agent_id = auth.uid()
+    OR agent_id = auth.uid()
+  );
+
+CREATE POLICY "senders create parcels"
+  ON public.parcels FOR INSERT
+  WITH CHECK (sender_id = auth.uid());
+
+CREATE POLICY "admins manage parcels"
+  ON public.parcels FOR ALL
+  USING (
+    auth.jwt()->'app_metadata'->>'role' IN ('superadmin','admin','dispatch')
+  );
+
+-- payments (read-only from client — writes come from Firebase sync)
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "users see own payments"
+  ON public.payments FOR SELECT
+  USING (user_id = auth.uid());
+
+CREATE POLICY "admins see all payments"
+  ON public.payments FOR ALL
+  USING (
+    auth.jwt()->'app_metadata'->>'role' IN ('superadmin','admin','accountant')
+  );
+
+── MIGRATION END ────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 4 — FIREBASE → SUPABASE PAYMENT SYNC
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Keep Firebase for payment processing. Add this to your Firebase 
+Cloud Functions to write payment results to Supabase:
+
+── functions/src/syncPaymentToSupabase.ts ──────────
+
+import * as functions from 'firebase-functions'
+import { createClient } from '@supabase/supabase-js'
+
+const supabase = createClient(
+  process.env.SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!  // service role — bypasses RLS
+)
+
+// Trigger: whenever a payment document is updated in Firebase
+export const syncPaymentToSupabase = functions.firestore
+  .document('payments/{paymentId}')
+  .onWrite(async (change, context) => {
+    const paymentId = context.params.paymentId
+    const data = change.after.exists ? change.after.data() : null
+
+    if (!data) return  // document deleted — ignore
+
+    const { error } = await supabase
+      .from('payments')
+      .upsert({
+        firebase_ref:   paymentId,
+        user_id:        data.userId ?? null,
+        service_type:   data.serviceType,
+        service_id:     data.serviceId ?? null,
+        amount_xaf:     data.amount,
+        provider:       data.provider,
+        provider_ref:   data.providerRef ?? null,
+        status:         data.status,
+        metadata:       data.metadata ?? {},
+        initiated_at:   data.initiatedAt?.toDate()?.toISOString(),
+        completed_at:   data.completedAt?.toDate()?.toISOString() ?? null,
+      }, {
+        onConflict: 'firebase_ref'  // upsert on Firebase ref
+      })
+
+    if (error) {
+      console.error('Supabase payment sync error:', error)
+      throw new Error(error.message)
+    }
+
+    // Also update the service record's payment_status
+    if (data.status === 'completed' && data.serviceId) {
+      const table = {
+        ride: 'rides',
+        food: 'food_orders',
+        parcel: 'parcels',
+      }[data.serviceType as string]
+
+      if (table) {
+        await supabase
+          .from(table)
+          .update({
+            payment_status: 'paid',
+            payment_ref:    paymentId,
+          })
+          .eq('id', data.serviceId)
+      }
+    }
+
+    console.log(`Payment ${paymentId} synced to Supabase`)
+  })
+
+────────────────────────────────────────────────────
+
+Add to Firebase functions .env:
+  SUPABASE_URL=https://mwrqparialiqdfgxiave.supabase.co
+  SUPABASE_SERVICE_ROLE_KEY=<your service role key>
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 5 — CLIENT SERVICE FILES (Next.js)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create: src/services/geo.service.ts
+
+import { createClient } from '@/lib/supabase/client'
+
+const supabase = createClient()
+
+// ─── LOCATION TRACKING ───────────────────────────
+
+// Call this every 5-10 seconds from driver/agent mobile app
+export async function updateMyLocation(
+  lat: number,
+  lng: number,
+  heading?: number,
+  speedKmh?: number
+) {
+  const { error } = await supabase.rpc('update_my_location', {
+    lat,
+    lng,
+    heading: heading ?? null,
+    speed_kmh: speedKmh ?? null,
+  })
+  if (error) throw error
+}
+
+export async function setAvailability(isAvailable: boolean) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+
+  const { error } = await supabase
+    .from('live_locations')
+    .update({ is_available: isAvailable })
+    .eq('user_id', user.id)
+  if (error) throw error
+}
+
+export async function goOffline() {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+
+  await supabase
+    .from('live_locations')
+    .update({ is_online: false })
+    .eq('user_id', user.id)
+}
+
+
+// ─── RIDE SEARCH ─────────────────────────────────
+
+export async function findNearestDrivers(
+  lat: number,
+  lng: number,
+  vehicleType = 'car',
+  radiusKm = 10
+) {
+  const { data, error } = await supabase.rpc('find_nearest_driver', {
+    customer_lat:     lat,
+    customer_lng:     lng,
+    vehicle_type:     vehicleType,
+    search_radius_km: radiusKm,
+  })
+  if (error) throw error
+  return data  // [{user_id, distance_meters, latitude, longitude, ...}]
+}
+
+export async function requestRide(params: {
+  pickupLat: number
+  pickupLng: number
+  pickupAddress: string
+  dropoffLat: number
+  dropoffLng: number
+  dropoffAddress: string
+  vehicleType?: string
+  fareXaf: number
+}) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+
+  const { data, error } = await supabase
+    .from('rides')
+    .insert({
+      customer_id:      user.id,
+      pickup_location:  `POINT(${params.pickupLng} ${params.pickupLat})`,
+      pickup_address:   params.pickupAddress,
+      dropoff_location: `POINT(${params.dropoffLng} ${params.dropoffLat})`,
+      dropoff_address:  params.dropoffAddress,
+      vehicle_type:     params.vehicleType ?? 'car',
+      fare_xaf:         params.fareXaf,
+      status:           'searching',
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function assignRideToDriver(
+  rideId: string,
+  driverId: string
+) {
+  const { data, error } = await supabase.rpc('assign_ride_to_driver', {
+    ride_id:   rideId,
+    driver_id: driverId,
+  })
+  if (error) throw error
+  return data as boolean  // true = assigned, false = already taken
+}
+
+
+// ─── FOOD DELIVERY SEARCH ────────────────────────
+
+export async function findNearestDeliveryAgent(
+  lat: number,
+  lng: number,
+  radiusKm = 8
+) {
+  const { data, error } = await supabase.rpc('find_nearest_delivery_agent', {
+    delivery_lat:     lat,
+    delivery_lng:     lng,
+    search_radius_km: radiusKm,
+  })
+  if (error) throw error
+  return data
+}
+
+
+// ─── REALTIME SUBSCRIPTIONS ──────────────────────
+
+// Subscribe to a ride's status changes (customer watches their ride)
+export function subscribeToRide(
+  rideId: string,
+  onUpdate: (ride: Record<string, unknown>) => void
+) {
+  return supabase
+    .channel(`ride:${rideId}`)
+    .on(
+      'postgres_changes',
+      {
+        event:  'UPDATE',
+        schema: 'public',
+        table:  'rides',
+        filter: `id=eq.${rideId}`,
+      },
+      (payload) => onUpdate(payload.new)
+    )
+    .subscribe()
+}
+
+// Subscribe to nearby driver locations (customer's map view)
+export function subscribeToNearbyDrivers(
+  onUpdate: (location: Record<string, unknown>) => void
+) {
+  return supabase
+    .channel('nearby-drivers')
+    .on(
+      'postgres_changes',
+      {
+        event:  '*',
+        schema: 'public',
+        table:  'live_locations',
+        filter: `role=eq.driver`,
+      },
+      (payload) => onUpdate(payload.new)
+    )
+    .subscribe()
+}
+
+// Driver watches for ride assignments
+export function subscribeToRideAssignments(
+  driverId: string,
+  onAssigned: (ride: Record<string, unknown>) => void
+) {
+  return supabase
+    .channel(`driver-rides:${driverId}`)
+    .on(
+      'postgres_changes',
+      {
+        event:  'UPDATE',
+        schema: 'public',
+        table:  'rides',
+        filter: `driver_id=eq.${driverId}`,
+      },
+      (payload) => {
+        if (payload.new.status === 'accepted') {
+          onAssigned(payload.new)
+        }
+      }
+    )
+    .subscribe()
+}
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 6 — ENABLE REALTIME ON THESE TABLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+In Supabase Dashboard → Database → Replication,
+enable realtime for these tables:
+
+  ✅ public.live_locations
+  ✅ public.rides
+  ✅ public.food_orders
+  ✅ public.parcels
+  ✅ public.payments
+
+Or via SQL:
+  ALTER PUBLICATION supabase_realtime 
+    ADD TABLE public.live_locations,
+              public.rides,
+              public.food_orders,
+              public.parcels,
+              public.payments;
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 7 — MOBILE APP LOCATION LOOP (React Native)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+In your driver/delivery agent mobile app, replace the Firebase 
+location write with this Supabase call:
+
+import * as Location from 'expo-location'
+import { updateMyLocation, goOffline } from '@/services/geo.service'
+
+export function useLocationTracking(isOnline: boolean) {
+  useEffect(() => {
+    if (!isOnline) { goOffline(); return }
+
+    let subscription: Location.LocationSubscription
+
+    Location.watchPositionAsync(
+      {
+        accuracy: Location.Accuracy.High,
+        timeInterval: 5000,    // every 5 seconds
+        distanceInterval: 20,  // or every 20 meters
+      },
+      async (loc) => {
+        await updateMyLocation(
+          loc.coords.latitude,
+          loc.coords.longitude,
+          loc.coords.heading ?? undefined,
+          (loc.coords.speed ?? 0) * 3.6  // m/s to km/h
+        )
+      }
+    ).then((sub) => { subscription = sub })
+
+    return () => {
+      subscription?.remove()
+      goOffline()
+    }
+  }, [isOnline])
+}
