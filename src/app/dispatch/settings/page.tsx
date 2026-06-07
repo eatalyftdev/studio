@@ -89,7 +89,7 @@ export default function DispatchSettingsPage() {
 
         const result = await uploadFile(file, 'system');
         if (result) {
-            await supabase.from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
+            await supabase.from('profiles').update({ photo_url: result.publicUrl } as any).eq('id', user.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl, updatedAt: serverTimestamp() });
             toast({ title: "Visual Node Synced", description: "Terminal portrait updated in the cloud registry." });
         }
@@ -100,7 +100,7 @@ export default function DispatchSettingsPage() {
         if (!userRef || !user) return;
         setIsSaving(true);
         try {
-            await supabase.from('profiles').update({ display_name: `${formData.firstName} ${formData.lastName}` }).eq('id', user.uid);
+            await supabase.from('profiles').update({ display_name: `${formData.firstName} ${formData.lastName}` } as any).eq('id', user.uid);
             await updateDoc(userRef, {
                 ...formData,
                 updatedAt: serverTimestamp()

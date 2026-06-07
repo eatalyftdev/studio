@@ -1,7 +1,7 @@
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { User } from "firebase/auth";
+import type { User } from "firebase/auth";
 import { Bell, MapPin } from "lucide-react";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { useEffect, useState, useMemo } from "react";

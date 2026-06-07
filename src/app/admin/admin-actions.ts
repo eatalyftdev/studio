@@ -7,6 +7,7 @@ import { ApiResponse } from '@/types/api';
  */
 
 import * as admin from 'firebase-admin';
+import type { UpdateRequest } from 'firebase-admin/auth';
 import { Timestamp, FieldValue, Transaction, QueryDocumentSnapshot, QuerySnapshot, DocumentSnapshot, Query } from 'firebase-admin/firestore';
 import { getAuth, getDb } from '@/ai/firebase';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
@@ -803,7 +804,7 @@ export async function adminUpdateDocument(collection: string, id: string, data: 
     return { success: true };
 }
 
-export async function adminUpdateUserAuth(uid: string, data: admin.auth.UpdateRequest) {
+export async function adminUpdateUserAuth(uid: string, data: UpdateRequest) {
     const auth = getAuth(); if (!auth) return { success: false };
     await auth.updateUser(uid, data);
     return { success: true };

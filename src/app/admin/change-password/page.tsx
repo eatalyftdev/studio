@@ -104,7 +104,7 @@ export default function ChangePasswordPage() {
 
       await supabase
         .from('profiles')
-        .update({ must_change_password: false })
+        .update({ must_change_password: false } as any)
         .eq('id', user.id);
 
       const { data: profile } = await supabase

@@ -5,16 +5,14 @@
  */
 
 import * as admin from 'firebase-admin';
-import type { App } from 'firebase-admin/app';
-import type { Auth } from 'firebase-admin/auth';
-import type { Messaging } from 'firebase-admin/messaging';
-import type { Database } from 'firebase-admin/database';
+import type { UpdateRequest } from 'firebase-admin/auth';
+import type { Message } from 'firebase-admin/messaging';
 
 /**
  * Lazily initializes the Firebase Admin app instance.
  * Prevents top-level crashes if environment variables are missing during build time.
  */
-function getAdminApp(): App | null {
+function getAdminApp(): admin.app.App | null {
   try {
     if (admin.apps.length > 0) {
       return admin.apps[0]!;
@@ -64,20 +62,22 @@ export function getDb(): FirebaseFirestore.Firestore {
     return admin.firestore(app); 
 }
 
-export function getAuth(): Auth { 
+export function getAuth() { 
     const app = getAdminApp();
     if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
     return admin.auth(app); 
 }
 
-export function getMessaging(): Messaging { 
+export function getMessaging() { 
     const app = getAdminApp();
     if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
     return admin.messaging(app); 
 }
 
-export function getRtdb(): Database { 
+export function getRtdb() { 
     const app = getAdminApp();
     if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
     return admin.database(app); 
 }
+
+export type { UpdateRequest, Message };

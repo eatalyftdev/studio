@@ -15,7 +15,7 @@ export async function POST() {
 
     const { error: updateError } = await supabase
       .from('profiles')
-      .update({ must_change_password: false })
+      .update({ must_change_password: false } as any)
       .eq('id', user.id);
 
     if (updateError) {

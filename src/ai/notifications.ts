@@ -1,5 +1,5 @@
 import { getMessaging } from './firebase';
-import * as admin from 'firebase-admin';
+import type { Message } from 'firebase-admin/messaging';
 
 /**
  * @fileOverview Core Notification Dispatcher.
@@ -30,7 +30,7 @@ export async function sendToMultipleTokens(input: MultiNotificationInput) {
 
   const messaging = getMessaging();
   
-  const messages: admin.messaging.Message[] = validTokens.map(token => ({
+  const messages: Message[] = validTokens.map(token => ({
     token,
     notification: {
       title,

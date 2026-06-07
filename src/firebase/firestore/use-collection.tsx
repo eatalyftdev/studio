@@ -2,9 +2,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import {
+import { onSnapshot } from 'firebase/firestore';
+import type {
   Query,
-  onSnapshot,
   DocumentData,
   FirestoreError,
   QuerySnapshot,
