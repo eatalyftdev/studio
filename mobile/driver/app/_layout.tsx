@@ -6,6 +6,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthListener, useNotifications } from '../../shared/hooks';
 import { useAuthStore } from '../../shared/store';
 
+// Register the background location task BEFORE any navigation renders.
+// The module-level TaskManager.defineTask call inside this import is what
+// registers it — it must run at app startup, not inside a component.
+import '../../shared/backgroundLocation';
+
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {

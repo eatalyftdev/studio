@@ -5,10 +5,10 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { doc, updateDoc, serverTimestamp, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
-import { db } from '../../../shared/firebase';
+import { db, auth } from '../../../shared/firebase';
 import { useAuthStore, useAgentStore } from '../../../shared/store';
 import { useSocket, useLocationTracking } from '../../../shared/hooks';
-import { startBackgroundLocation, stopBackgroundLocation } from '../../../shared/backgroundLocation';
+import { startBackgroundLocation, stopBackgroundLocation, storeAuthToken } from '../../../shared/backgroundLocation';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency, formatDate } from '../../../shared/utils';
 import { FoodOrder, Parcel } from '../../../shared/types';
@@ -128,11 +128,21 @@ export default function AgentDashboard() {
     });
     if (value) {
       startTracking();
-      const ok = await startBackgroundLocation({ userId: user.uid, role: 'agent' });
+      // Get Firebase ID token for authenticated HTTP POSTs in the background task
+      const accessToken = await auth.currentUser?.getIdToken().catch(() => undefined);
+      if (accessToken) await storeAuthToken(accessToken);
+      const ok = await startBackgroundLocation({
+        userId: user.uid,
+        role: 'agent',
+        accessToken,
+        distanceInterval: 10,
+        timeInterval: 5_000,
+      });
       if (!ok) {
         Alert.alert(
-          'Background location off',
-          'You will only receive deliveries while the app is open. Enable "Always" location in Settings to stay online in the background.',
+          'Background location limited',
+          'You will receive deliveries while the app is open. For full background tracking, go to Settings → EataLyft → Location → "Always".',
+          [{ text: 'OK' }],
         );
       }
       emit('agent_online', { agentId: user.uid });

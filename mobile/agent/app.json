@@ -16,9 +16,11 @@
       "supportsTablet": true,
       "bundleIdentifier": "cm.eatalyft.agent",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "EataLyft Agent needs your location to monitor operations.",
+        "NSLocationWhenInUseUsageDescription": "EataLyft Agent needs your location to receive nearby delivery assignments.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "EataLyft Agent needs your background location so dispatch can assign you deliveries even when the app is not open.",
         "NSCameraUsageDescription": "EataLyft Agent uses the camera for document verification.",
-        "NSPhotoLibraryUsageDescription": "EataLyft Agent needs access to photos for verification."
+        "NSPhotoLibraryUsageDescription": "EataLyft Agent needs access to photos for verification.",
+        "UIBackgroundModes": ["location", "fetch", "remote-notification"]
       }
     },
     "android": {
@@ -30,6 +32,9 @@
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE",
@@ -53,7 +58,10 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "EataLyft Agent needs your location to manage operations."
+          "locationWhenInUsePermission": "EataLyft Agent needs your location to receive nearby delivery assignments.",
+          "locationAlwaysAndWhenInUsePermission": "EataLyft Agent needs your background location so dispatch can assign you deliveries even when the app is not open.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ]
     ],

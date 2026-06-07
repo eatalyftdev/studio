@@ -17,7 +17,7 @@
       "bundleIdentifier": "cm.eatalyft.driver",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "EataLyft Driver needs your location to receive ride requests.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "EataLyft Driver needs your background location to stay online.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "EataLyft Driver needs your background location to stay online and receive jobs even when the app is in the background.",
         "UIBackgroundModes": ["location", "fetch", "remote-notification"]
       }
     },
@@ -32,6 +32,7 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
         "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
         "VIBRATE",
         "RECEIVE_BOOT_COMPLETED",
         "CAMERA"
@@ -50,8 +51,10 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "EataLyft Driver needs your location to receive and navigate to ride requests.",
-          "isAndroidBackgroundLocationEnabled": true
+          "locationWhenInUsePermission": "EataLyft Driver needs your location to receive ride requests.",
+          "locationAlwaysAndWhenInUsePermission": "EataLyft Driver needs your background location to stay online and receive jobs even when the app is in the background.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ]
     ],
