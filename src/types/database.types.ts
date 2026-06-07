@@ -17,6 +17,8 @@ interface ProfileRow {
   last_name: string | null
   phone: string | null
   photo_url: string | null
+  avatar_url: string | null
+  avatar_object_key: string | null
   status: string
   created_by_admin: boolean | null
   firebase_uid: string | null
@@ -88,31 +90,37 @@ export interface Database {
         Row: ProfileRow
         Insert: Omit<ProfileRow, 'created_at' | 'updated_at'>
         Update: Partial<Omit<ProfileRow, 'id' | 'created_at' | 'updated_at'>>
+        Relationships: []
       }
       wallets: {
         Row: WalletRow
         Insert: Omit<WalletRow, 'updated_at'>
         Update: Partial<Omit<WalletRow, 'id' | 'updated_at'>>
+        Relationships: []
       }
       wallet_transactions: {
         Row: WalletTransactionRow
         Insert: Omit<WalletTransactionRow, 'id' | 'created_at'>
-        Update: never
+        Update: Record<string, never>
+        Relationships: []
       }
       app_settings: {
         Row: AppSettingRow
         Insert: Omit<AppSettingRow, 'updated_at'>
         Update: Partial<Omit<AppSettingRow, 'key' | 'updated_at'>>
+        Relationships: []
       }
       audit_logs: {
         Row: AuditLogRow
         Insert: Omit<AuditLogRow, 'id' | 'created_at'>
-        Update: never
+        Update: Record<string, never>
+        Relationships: []
       }
       notifications: {
         Row: NotificationRow
         Insert: Omit<NotificationRow, 'id' | 'created_at'>
         Update: Partial<Omit<NotificationRow, 'id' | 'created_at'>>
+        Relationships: []
       }
     }
     Views: Record<string, never>
