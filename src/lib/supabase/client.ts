@@ -1,4 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 
 const isProd = process.env.NODE_ENV === 'production'
@@ -12,9 +13,9 @@ const COOKIE_OPTIONS = {
   maxAge: 60 * 60 * 24 * 7,
 }
 
-let _client: ReturnType<typeof createBrowserClient<Database>> | null = null
+let _client: SupabaseClient<Database> | null = null
 
-export function createClient() {
+export function createClient(): SupabaseClient<Database> {
   if (!_client) {
     _client = createBrowserClient<Database>(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -36,7 +37,7 @@ export function createClient() {
       }
     )
   }
-  return _client
+  return _client!
 }
 
 export const isSupabaseConfigured = Boolean(
