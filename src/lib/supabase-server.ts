@@ -10,6 +10,8 @@
  */
 
 import { Pool, type PoolClient } from 'pg';
+import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import ws from 'ws';
 
 // Use Replit PostgreSQL (DATABASE_URL) with fallback to SUPABASE_DB_URL
 const DB_URL = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '';
@@ -21,11 +23,7 @@ export function getSupabaseAdmin() {
   const SUPABASE_ANON         = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
   const key = SUPABASE_SERVICE_ROLE || SUPABASE_ANON;
   if (!SUPABASE_URL || !key) return null;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { createClient } = require('@supabase/supabase-js');
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const ws = require('ws');
-  return createClient(SUPABASE_URL, key, {
+  return createSupabaseClient(SUPABASE_URL, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     realtime: { transport: ws },
   });

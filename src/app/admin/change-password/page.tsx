@@ -4,6 +4,13 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 
+type ProfileRow = {
+  id: string;
+  role: string;
+  status: string;
+  must_change_password: boolean | null;
+};
+
 const ROLE_DASHBOARD: Record<string, string> = {
   superadmin: '/admin',
   admin:      '/admin',
@@ -53,14 +60,20 @@ export default function ChangePasswordPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.replace('/admin/login'); return; }
 
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .select('role, must_change_password')
+        .select('id, role, status, must_change_password')
         .eq('id', user.id)
-        .single();
+        .single<ProfileRow>();
 
-      if (!profile?.must_change_password) {
-        const dest = ROLE_DASHBOARD[profile?.role ?? ''] ?? '/admin';
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        router.replace('/admin/login');
+        return;
+      }
+
+      if (!profile.must_change_password) {
+        const dest = ROLE_DASHBOARD[profile.role ?? ''] ?? '/admin';
         router.replace(dest);
         return;
       }
@@ -96,9 +109,9 @@ export default function ChangePasswordPage() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('role')
+        .select('id, role, status, must_change_password')
         .eq('id', user.id)
-        .single();
+        .single<ProfileRow>();
 
       const dest = ROLE_DASHBOARD[profile?.role ?? ''] ?? '/admin';
 

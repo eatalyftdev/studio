@@ -1,0 +1,168 @@
+Fix the TypeScript build error in src/app/admin/change-password/page.tsx.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+THE ERROR
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ./src/app/admin/change-password/page.tsx:62:21
+  Type error: Property 'must_change_password' does not exist on type 'never'.
+
+    60 |         .single();
+    61 |
+  > 62 |       if (!profile?.must_change_password) {
+       |                     ^
+    63 |         const dest = ROLE_DASHBOARD[profile?.role ?? ''] ?? '/admin';
+    64 |         router.replace(dest);
+    65 |         return;
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ROOT CAUSE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The Supabase query result is being typed as 'never' because TypeScript 
+cannot match the query's return shape against the generated database types.
+This happens when:
+  (a) The generated types in src/types/database.types.ts are stale and 
+      don't include must_change_password on the profiles table, OR
+  (b) The .select() call uses a string that TypeScript can't parse 
+      into a known shape, collapsing it to 'never', OR
+  (c) There is an error branch that TypeScript treats as the only 
+      possible path, making data unreachable (typed as never)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — DEFINE AN EXPLICIT PROFILE TYPE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+At the top of src/app/admin/change-password/page.tsx (or in a shared 
+types file), add this explicit type so TypeScript never has to infer 
+from the generated DB types for this query:
+
+  type ProfileRow = {
+    id: string
+    role: string
+    status: string
+    must_change_password: boolean | null
+  }
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — FIX THE QUERY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Find the Supabase query block (around line 58–65) and replace it 
+with this pattern:
+
+  BEFORE (broken):
+  ─────────────────────────────────────────────────
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select(...)   // whatever was here
+    .eq('id', user.id)
+    .single();
+
+  if (!profile?.must_change_password) {
+    const dest = ROLE_DASHBOARD[profile?.role ?? ''] ?? '/admin';
+    router.replace(dest);
+    return;
+  }
+  ─────────────────────────────────────────────────
+
+  AFTER (fixed):
+  ─────────────────────────────────────────────────
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('id, role, status, must_change_password')
+    .eq('id', user.id)
+    .single<ProfileRow>();           // ← explicit generic fixes 'never'
+
+  if (profileError || !profile) {
+    // Profile missing — sign out and go to login
+    await supabase.auth.signOut();
+    router.replace('/auth/login');
+    return;
+  }
+
+  if (!profile.must_change_password) {
+    const dest = ROLE_DASHBOARD[profile.role ?? ''] ?? '/admin';
+    router.replace(dest);
+    return;
+  }
+  ─────────────────────────────────────────────────
+
+  Key changes:
+  - .single<ProfileRow>()  gives TypeScript an explicit type — no more 'never'
+  - Explicit error guard before accessing profile fields
+  - Removed optional chaining (?.) after the guard — profile is known non-null
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — FIX THE SAME PATTERN EVERYWHERE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Search the ENTIRE project for any .from('profiles').select(...).single()
+calls that are missing an explicit generic type argument. Apply the same 
+fix to every one of them:
+
+  Pattern to find:
+    .from('profiles')
+    .select(...)
+    .single()         ← no generic
+
+  Replace with:
+    .from('profiles')
+    .select('id, role, status, must_change_password')
+    .single<ProfileRow>()
+
+  Also apply to any other tables where this error might silently exist:
+    - .from('wallets').select(...).single()  → .single<WalletRow>()
+    - .from('profiles').select(...).maybeSingle() → .maybeSingle<ProfileRow>()
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 4 — ALSO FIX THE SECONDARY WARNING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The build also showed this warning:
+
+  ./node_modules/@supabase/supabase-js/dist/index.cjs
+  Critical dependency: the request of a dependency is an expression
+  Import trace: ./src/lib/supabase-server.ts → ./src/app/api/settings/route.ts
+
+This means src/lib/supabase-server.ts still uses the OLD import style 
+(createClient from @supabase/supabase-js directly), not the new 
+@supabase/ssr server client.
+
+Open src/lib/supabase-server.ts and replace its entire content with:
+
+  ─────────────────────────────────────────────────
+  // src/lib/supabase-server.ts
+  // Re-export from the canonical server client so all existing imports 
+  // keep working without needing changes across the codebase
+  export { createServerSupabaseClient as createClient } from '@/lib/supabase/server'
+  ─────────────────────────────────────────────────
+
+  Then open src/app/api/settings/route.ts and update any usage of the 
+  client to await it (since createServerSupabaseClient is now async):
+
+  BEFORE:
+    const supabase = createClient()
+
+  AFTER:
+    const supabase = await createClient()
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 5 — VERIFY LOCALLY BEFORE PUSHING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Run this locally and confirm zero errors before pushing to Vercel:
+
+  npm run build
+
+Expected output:
+  ✓ Compiled successfully
+  ✓ Linting and checking validity of types
+  (no red type errors, only possible minor warnings)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DO NOT:
+  - Add // @ts-ignore or // @ts-expect-error to suppress the error
+  - Cast to (profile as any) — that hides real bugs
+  - Change the database schema or migrations for this fix
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
