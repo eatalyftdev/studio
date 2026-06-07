@@ -1,1 +1,6 @@
 - [TS2709 Firebase types with moduleResolution bundler](ts2709-firebase-bundler.md) — import types from @firebase/* not firebase/* to avoid TS2709 in TS 5.9+ bundler mode.
+- [Supabase SSR type mismatch](supabase-ssr-type-mismatch.md) — supabaseAdmin cast to `any` for tables not in database.types.ts.
+- [Supabase client compat](supabase-client-compat.md) — NEXT_PUBLIC_SUPABASE_* env vars needed for browser client; admin uses service role key.
+- [Replit migration notes](replit-migration.md) — Firebase UIDs are strings, not UUIDs; Supabase tables storing Firebase UIDs must use TEXT not uuid FK.
+- [Background location architecture](background-location-arch.md) — three-layer GPS: Socket.IO + HTTP POST /api/location/update + IndexedDB queue with SW flush. Auth token stored in IDB eatalyft-auth for SW access.
+- [Expo mobile TS exclusion](expo-mobile-ts.md) — src/lib/mobile must be in tsconfig exclude; expo packages have no types in Next.js workspace.
