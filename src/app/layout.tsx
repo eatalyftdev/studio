@@ -13,7 +13,8 @@ import OfflineDetector from '@/components/OfflineDetector';
 import OfflineQueueBanner from '@/components/OfflineQueueBanner';
 import LogoutSyncListener from '@/components/LogoutSyncListener';
 import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
-import { createClient } from '@supabase/supabase-js';
+import { getAdminClient } from '@/lib/supabase/admin';
+import { AuthListener } from '@/components/auth/AuthListener';
 
 const notoSans = Noto_Sans({
   subsets: ['latin'],
@@ -44,12 +45,8 @@ export async function generateMetadata(): Promise<Metadata> {
   let seoData: any = {};
 
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { persistSession: false } }
-    );
-    const { data } = await supabase
+    const supabase = getAdminClient();
+    const { data } = await supabase!
       .from('app_settings')
       .select('key, value')
       .like('key', 'seo.%');
@@ -207,6 +204,7 @@ export default function RootLayout({
         <StructuredData />
       </head>
       <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" suppressHydrationWarning>
+        <AuthListener />
         <SubdomainProvider>
           <LayoutMonitorProvider>
             <FirebaseClientProvider>
