@@ -11,6 +11,14 @@ import React, {
   useCallback,
 } from 'react';
 import type { Firestore } from '@firebase/firestore';
+import {
+  onAuthStateChanged,
+  signOut as fbSignOut,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { supabase } from '@/lib/supabase/client';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { setSessionFromIdToken, clearSessionCookie } from '@/lib/session-client';
@@ -78,39 +86,75 @@ interface FirebaseProviderProps {
   auth?: any;
 }
 
-// ─── Build a CompatUser from a Supabase session ───────────────────────────────
-async function buildCompatUser(
-  supabaseUser: any,
-  accessToken: string,
-): Promise<CompatUser> {
-  const meta = supabaseUser.user_metadata || {};
+// ─── Build a CompatUser from a Firebase User ─────────────────────────────────
+async function buildCompatUser(fbUser: FirebaseUser): Promise<CompatUser> {
+  let role: string | undefined;
+  let status = 'active';
+  let displayName  = fbUser.displayName;
+  let phoneNumber  = fbUser.phoneNumber;
+  let photoURL     = fbUser.photoURL;
+  let extraMeta: Record<string, any> = {};
 
-  // Try fetching profile data (role, status, displayName, phone, photoURL)
-  let profile: any = {};
+  // Fast path: custom claims in token
   try {
-    const { data } = await supabase
-      .from('profiles')
-      .select('role, status, display_name, phone, photo_url')
-      .eq('id', supabaseUser.id)
-      .single();
-    if (data) profile = data;
+    const tokenResult = await fbUser.getIdTokenResult();
+    const claims = tokenResult.claims ?? {};
+    role     = claims.role as string | undefined;
+    status   = (claims.status as string) ?? 'active';
+    extraMeta = { ...claims };
   } catch {}
 
+  // Fallback: /api/auth/me (reads session cookie)
+  if (!role) {
+    try {
+      const res = await fetch('/api/auth/me');
+      if (res.ok) {
+        const { user: p } = await res.json();
+        if (p) {
+          role        = p.role;
+          status      = p.status ?? 'active';
+          displayName = displayName ?? p.displayName;
+          phoneNumber = phoneNumber ?? p.phoneNumber;
+          photoURL    = photoURL ?? p.photoURL;
+        }
+      }
+    } catch {}
+  }
+
+  // Last resort: Supabase profiles table (legacy migration data)
+  if (!role) {
+    try {
+      const { data } = await supabase
+        .from('profiles')
+        .select('role, status, display_name, phone, photo_url')
+        .or(`id.eq.${fbUser.uid},firebase_uid.eq.${fbUser.uid}`)
+        .single();
+      if (data) {
+        const p = data as any;
+        role        = p.role;
+        status      = p.status ?? 'active';
+        displayName = displayName ?? p.display_name;
+        phoneNumber = phoneNumber ?? p.phone;
+        photoURL    = photoURL ?? p.photo_url;
+      }
+    } catch {}
+  }
+
   return {
-    uid: supabaseUser.id,
-    id: supabaseUser.id,
-    email: supabaseUser.email ?? null,
-    displayName: profile.display_name ?? meta.display_name ?? meta.full_name ?? null,
-    phoneNumber: profile.phone ?? meta.phone ?? supabaseUser.phone ?? null,
-    emailVerified: !!supabaseUser.email_confirmed_at,
-    photoURL: profile.photo_url ?? meta.avatar_url ?? null,
-    role: profile.role ?? meta.role,
-    status: profile.status ?? 'active',
-    user_metadata: meta,
-    app_metadata: supabaseUser.app_metadata || {},
-    providerData: [{ providerId: 'supabase', uid: supabaseUser.id }],
-    tenantId: null,
-    getIdToken: async () => accessToken,
+    uid:           fbUser.uid,
+    id:            fbUser.uid,
+    email:         fbUser.email ?? null,
+    displayName:   displayName ?? null,
+    phoneNumber:   phoneNumber ?? null,
+    emailVerified: fbUser.emailVerified,
+    photoURL:      photoURL ?? null,
+    role,
+    status,
+    user_metadata: { display_name: displayName, phone: phoneNumber, avatar_url: photoURL, ...extraMeta },
+    app_metadata:  { role, status, ...extraMeta },
+    providerData:  fbUser.providerData.map(p => ({ providerId: p.providerId, uid: p.uid })),
+    tenantId:      fbUser.tenantId,
+    getIdToken:    () => fbUser.getIdToken(),
   };
 }
 
@@ -127,29 +171,27 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   const [userError, setError]       = useState<Error | null>(null);
 
   const reauthenticate = useCallback(async (password: string) => {
-    if (!user?.email) throw new Error('User not logged in or email not available.');
-    const { error } = await supabase.auth.signInWithPassword({
-      email: user.email,
-      password,
-    });
-    if (error) throw error;
-  }, [user]);
+    const fbUser = firebaseAuth.currentUser;
+    if (!fbUser?.email) throw new Error('User not logged in or email not available.');
+    const credential = EmailAuthProvider.credential(fbUser.email, password);
+    await reauthenticateWithCredential(fbUser, credential);
+  }, []);
 
   // ── Auth state listener ────────────────────────────────────────────────────
   useEffect(() => {
     setLoading(true);
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
       try {
-        if (session?.user) {
-          const compat = await buildCompatUser(session.user, session.access_token);
+        if (fbUser) {
+          const compat = await buildCompatUser(fbUser);
           setUser(compat);
           setError(null);
-          // Sync session cookie (best-effort: pass Supabase JWT as the token)
+
+          // Sync session cookie with Firebase ID token
           try {
-            await setSessionFromIdToken(session.access_token);
+            const idToken = await fbUser.getIdToken();
+            await setSessionFromIdToken(idToken);
           } catch {}
         } else {
           setUser(null);
@@ -163,18 +205,15 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       }
     });
 
-    // Restore existing session on mount
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) setLoading(false);
-      // onAuthStateChange fires INITIAL_SESSION which already handles the session case
-    });
-
-    return () => subscription.unsubscribe();
+    return () => unsubscribe();
   }, []);
 
   const compatAuth = useMemo<CompatAuth>(() => ({
     currentUser: user,
-    signOut: () => supabase.auth.signOut().then(() => {}),
+    signOut: async () => {
+      await fbSignOut(firebaseAuth);
+      await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
+    },
   }), [user]);
 
   const contextValue = useMemo((): FirebaseContextState => ({
