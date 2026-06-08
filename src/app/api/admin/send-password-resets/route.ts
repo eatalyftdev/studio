@@ -61,10 +61,10 @@ export async function POST(req: NextRequest) {
 
   for (const email of MIGRATED_EMAILS) {
     try {
-      const link = await adminAuth.generatePasswordResetLink(email, {
+      const link = await (adminAuth as any).generatePasswordResetLink(email, {
         url: redirectTo,
         handleCodeInApp: false,
-      } as any);
+      });
       results.push({ email, status: 'sent', link });
     } catch (err: any) {
       const msg = err?.message ?? 'Unknown error';
