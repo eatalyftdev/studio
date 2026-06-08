@@ -31,6 +31,8 @@ import {
   updateDoc,
   getDoc,
   writeBatch,
+  type DocumentReference,
+  type DocumentData,
 } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -185,7 +187,7 @@ export default function UnifiedChatPage() {
   useEffect(() => {
     if (!chat || !firestore) return;
     const fetchMission = async () => {
-      let ref = null;
+      let ref: DocumentReference<DocumentData> | null = null;
       if (chat.handymanJobId) ref = doc(firestore, 'handyman_jobs', chat.handymanJobId);
       else if (chat.nannyJobId) ref = doc(firestore, 'nanny_jobs', chat.nannyJobId);
       else if (chat.rideId) ref = doc(firestore, 'rides', chat.rideId);
