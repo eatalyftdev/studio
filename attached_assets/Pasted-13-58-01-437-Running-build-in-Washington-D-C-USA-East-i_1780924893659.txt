@@ -1,0 +1,41 @@
+13:58:01.437 Running build in Washington, D.C., USA (East) – iad1
+13:58:01.438 Build machine configuration: 2 cores, 8 GB
+13:58:01.583 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: 9554e3b)
+13:58:04.344 Warning: Failed to fetch one or more git submodules
+13:58:04.346 Cloning completed: 2.761s
+13:58:05.343 Restored build cache from previous deployment (B3LKyvjfaAhdSeXFy6vQSX5oy9BT)
+13:58:05.569 Running "vercel build"
+13:58:05.586 Vercel CLI 54.9.0
+13:58:06.510 Installing dependencies...
+13:58:08.033 
+13:58:08.033 removed 2 packages in 1s
+13:58:08.034 
+13:58:08.034 153 packages are looking for funding
+13:58:08.034   run `npm fund` for details
+13:58:08.065 Detected Next.js version: 15.5.19
+13:58:08.072 Running "npm run build"
+13:58:08.173 
+13:58:08.174 > nextn@0.1.0 build
+13:58:08.174 > NODE_ENV=production next build
+13:58:08.174 
+13:58:08.942    ▲ Next.js 15.5.19
+13:58:08.943 
+13:58:09.046  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+13:58:09.145    Creating an optimized production build ...
+13:58:09.978  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+13:59:09.402  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+13:59:12.028  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+13:59:32.419  ✓ Compiled successfully in 79s
+13:59:32.453    Linting and checking validity of types ...
+14:00:18.525 Failed to compile.
+14:00:18.526 
+14:00:18.526 ./lib/supabase/server.ts:1:10
+14:00:18.526 Type error: Import declaration conflicts with local declaration of 'createClient'.
+14:00:18.526 
+14:00:18.527 > 1 | import { createClient } from '@supabase/supabase-js'
+14:00:18.527     |          ^
+14:00:18.527   2 |
+14:00:18.527   3 | export async function createClient() {
+14:00:18.527   4 |   return createClient(
+14:00:18.638 Next.js build worker exited with code: 1 and signal: null
+14:00:18.677 Error: Command "npm run build" exited with 1
