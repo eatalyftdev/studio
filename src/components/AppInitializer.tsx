@@ -52,14 +52,15 @@ function RoleGuard() {
             .eq('id', user.uid)
             .single();
           if (!data) {
-            await auth.signOut();
-            router.replace(getLoginPathForRoute(pathname));
+            // No profile found — middleware handles auth redirects.
+            // Never call signOut() here; it would trigger an auth loop.
             return;
           }
           role = (data as any)?.role ?? 'user';
         }
         if (!requiredRoles.includes(role)) {
-          await auth.signOut();
+          // Role mismatch — redirect without signing out.
+          // The user may have a valid Supabase session for a different portal.
           router.replace(getLoginPathForRoute(pathname));
         }
       } catch {}

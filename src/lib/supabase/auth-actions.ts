@@ -2,25 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-
-const ROLE_DASHBOARD: Record<string, string> = {
-  superadmin:   '/admin/dashboard',
-  admin:        '/admin/dashboard',
-  accountant:   '/ledger/dashboard',
-  dispatch:     '/dispatch/dashboard',
-  agency_owner: '/agency/dashboard',
-  sub_agent:    '/station/dashboard',
-  influencer:   '/creator/dashboard',
-  creator:      '/creator/dashboard',
-  driver:       '/driver/dashboard',
-  agent:        '/agent/dashboard',
-  handyman:     '/handyman/dashboard',
-  nanny:        '/nanny/dashboard',
-  maid:         '/nanny/dashboard',
-  hotel:        '/hotel/dashboard',
-  vendor:       '/vendor/dashboard',
-  customer:     '/user/dashboard',
-}
+import { getDashboardForRole, getLoginForRole } from '@/lib/auth/roles'
 
 export async function signInWithEmail(email: string, password: string) {
   const supabase = await createServerSupabaseClient()
@@ -51,7 +33,7 @@ export async function signInWithEmail(email: string, password: string) {
     redirect('/auth/pending')
   }
 
-  redirect(ROLE_DASHBOARD[role ?? ''] ?? '/user/dashboard')
+  redirect(getDashboardForRole(role ?? 'customer'))
 }
 
 export async function signUpWithEmail(
@@ -80,10 +62,10 @@ export async function signUpWithEmail(
   return { success: true, message: 'Check your email to confirm your account.' }
 }
 
-export async function signOut() {
+export async function signOut(currentPath?: string) {
   const supabase = await createServerSupabaseClient()
   await supabase.auth.signOut()
-  redirect('/auth/login')
+  redirect(getLoginForRole('customer'))
 }
 
 export async function getServerUser() {

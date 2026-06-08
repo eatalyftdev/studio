@@ -3,40 +3,34 @@ import type { Database } from '@/types/database.types'
 
 const isProd = process.env.NODE_ENV === 'production'
 
-const COOKIE_OPTIONS = {
-  name: 'sb-mwrqparialiqdfgxiave-auth-token',
-  domain: isProd ? 'eatalyft.cm' : undefined,
-  path: '/' as const,
-  sameSite: 'lax' as const,
-  secure: isProd,
-  maxAge: 60 * 60 * 24 * 7,
-}
-
 let _client: ReturnType<typeof createBrowserClient<Database>> | null = null
 
 export function createClient() {
-  if (!_client) {
-    _client = createBrowserClient<Database>(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookieOptions: COOKIE_OPTIONS,
-        auth: {
-          flowType: 'pkce',
-          autoRefreshToken: true,
-          persistSession: true,
-          detectSessionInUrl: true,
-          storageKey: 'eatalyft_auth_session',
-        },
-        global: {
-          headers: {
-            'x-app-version': process.env.NEXT_PUBLIC_APP_VERSION ?? '1.0.0',
-          },
-        },
-      }
-    )
-  }
-  return _client!
+  if (_client) return _client
+
+  _client = createBrowserClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookieOptions: {
+        name:     'sb-mwrqparialiqdfgxiave-auth-token',
+        domain:   isProd ? 'eatalyft.cm' : undefined,
+        path:     '/',
+        sameSite: 'lax',
+        secure:   isProd,
+        maxAge:   60 * 60 * 24 * 7,
+      },
+      auth: {
+        flowType:           'pkce',
+        autoRefreshToken:   true,
+        persistSession:     true,
+        detectSessionInUrl: true,
+        storageKey:         'sb-mwrqparialiqdfgxiave-auth-token',
+      },
+    }
+  )
+
+  return _client
 }
 
 export const isSupabaseConfigured = Boolean(
@@ -47,7 +41,7 @@ export const isSupabaseConfigured = Boolean(
  * Backward-compatible singleton.
  * All existing code that does `import { supabase } from '@/lib/supabase/client'`
  * continues to work unchanged. The proxy defers createClient() until first
- * property access so it is safe in SSR/edge contexts (no window at module load).
+ * property access so it is safe in SSR/edge contexts.
  */
 export const supabase = new Proxy({} as ReturnType<typeof createClient>, {
   get(_target, prop, receiver) {

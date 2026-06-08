@@ -246,3 +246,65 @@ export function generateReferralCode(name: string): string {
   const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `${base}${suffix}`;
 }
+
+// ── Auth routing — single source of truth for middleware + login hooks ────────
+
+export type AppRole =
+  | 'superadmin' | 'admin' | 'dispatch' | 'accountant'
+  | 'vendor' | 'driver' | 'agent' | 'influencer' | 'customer'
+
+// Where each role lands after login
+export const ROLE_DASHBOARD: Record<AppRole | string, string> = {
+  superadmin:  '/admin/dashboard',
+  admin:       '/admin/dashboard',
+  dispatch:    '/admin/dispatch/dashboard',
+  accountant:  '/admin/dashboard',
+  vendor:      '/vendor/dashboard',
+  driver:      '/driver/dashboard',
+  agent:       '/agent/dashboard',
+  influencer:  '/influencer/dashboard',
+  customer:    '/user/dashboard',
+}
+
+// Which login page each role uses
+export const ROLE_LOGIN: Record<AppRole | string, string> = {
+  superadmin:  '/admin/login',
+  admin:       '/admin/login',
+  dispatch:    '/admin/dispatch/login',
+  accountant:  '/admin/login',
+  vendor:      '/vendor/login',
+  driver:      '/driver/login',
+  agent:       '/agent/login',
+  influencer:  '/influencer/login',
+  customer:    '/login',
+}
+
+// Route prefixes that require authentication
+export const AUTH_PROTECTED_PREFIXES = [
+  '/admin', '/vendor', '/driver', '/agent', '/influencer', '/user',
+]
+
+// All login pages (used by middleware)
+export const ALL_LOGIN_PAGES: string[] = Object.values(ROLE_LOGIN)
+
+export const ADMIN_ROLES: AppRole[] = [
+  'superadmin', 'admin', 'dispatch', 'accountant',
+]
+
+export function getDashboardForRole(role: string): string {
+  return ROLE_DASHBOARD[role] ?? '/user/dashboard'
+}
+
+export function getLoginForRole(role: string): string {
+  return ROLE_LOGIN[role] ?? '/login'
+}
+
+export function getLoginForPath(path: string): string {
+  if (path.startsWith('/admin/dispatch')) return '/admin/dispatch/login'
+  if (path.startsWith('/admin'))          return '/admin/login'
+  if (path.startsWith('/vendor'))         return '/vendor/login'
+  if (path.startsWith('/driver'))         return '/driver/login'
+  if (path.startsWith('/agent'))          return '/agent/login'
+  if (path.startsWith('/influencer'))     return '/influencer/login'
+  return '/login'
+}

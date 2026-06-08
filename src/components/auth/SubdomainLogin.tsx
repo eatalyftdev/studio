@@ -4,61 +4,41 @@ import React, { useState, useEffect } from 'react';
 import { useRole } from '@/lib/subdomainContext';
 import { supabase } from '@/lib/supabase/client';
 import { sendPasswordReset } from '@/services/auth.service';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useLogin } from '@/hooks/useLogin';
 import { RoleAuthShell, ROLE_AUTH_CONFIG, AuthInput, AuthButton } from './RoleAuthShell';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, CheckCircle } from 'lucide-react';
 
-// Role → dashboard (must match middleware.ts)
-const ROLE_DASHBOARD: Record<string, string> = {
-  superadmin:   '/admin/dashboard',
-  admin:        '/admin/dashboard',
-  accountant:   '/ledger/dashboard',
-  dispatch:     '/dispatch/dashboard',
-  agency_owner: '/agency/dashboard',
-  sub_agent:    '/station/dashboard',
-  influencer:   '/creator/dashboard',
-  creator:      '/creator/dashboard',
-  driver:       '/driver/dashboard',
-  agent:        '/agent/dashboard',
-  handyman:     '/handyman/dashboard',
-  nanny:        '/nanny/dashboard',
-  maid:         '/nanny/dashboard',
-  hotel:        '/hotel/dashboard',
-  vendor:       '/vendor/dashboard',
-  customer:     '/user/dashboard',
-}
-
-// Portal key → which roles are allowed to sign in here
+// Maps portal roleKey → which Supabase roles are allowed to sign in here
 const PORTAL_ALLOWED_ROLES: Record<string, string[]> = {
-  admin:    ['admin', 'superadmin', 'accountant', 'dispatch'],
-  ledger:   ['accountant', 'admin', 'superadmin'],
-  dispatch: ['dispatch', 'admin', 'superadmin'],
-  driver:   ['driver'],
-  agent:    ['agent'],
-  vendor:   ['vendor'],
-  hotel:    ['hotel'],
-  handyman: ['handyman'],
-  nanny:    ['nanny', 'maid'],
-  agency:   ['agency_owner', 'sub_agent'],
-  station:  ['sub_agent', 'agency_owner'],
-  creator:  ['creator', 'influencer'],
-  user:     ['customer'],
+  admin:       ['superadmin', 'admin', 'accountant'],
+  dispatch:    ['dispatch', 'superadmin'],
+  vendor:      ['vendor'],
+  driver:      ['driver'],
+  agent:       ['agent'],
+  influencer:  ['influencer'],
+  user:        ['customer'],
+  customer:    ['customer'],
 }
 
 export function SubdomainLogin() {
-  const roleCtx  = useRole();
-  const router   = useRouter();
-  const params   = useSearchParams();
+  const roleCtx = useRole();
 
-  const roleKey  = roleCtx?.key ?? 'user';
-  const config   = ROLE_AUTH_CONFIG[roleKey] ?? ROLE_AUTH_CONFIG['user'];
+  const roleKey = roleCtx?.key ?? 'user';
+  const config  = ROLE_AUTH_CONFIG[roleKey] ?? ROLE_AUTH_CONFIG['user'];
 
-  // Login form state
+  const allowedRoles = PORTAL_ALLOWED_ROLES[roleKey] ?? [];
+  const { login, loading, error: loginError, setError: setLoginError } = useLogin({ allowedRoles });
+
+  // Local form state
   const [identifier,   setIdentifier]   = useState('');
   const [password,     setPassword]     = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error,        setError]        = useState('');
-  const [loading,      setLoading]      = useState(false);
+
+  // Keep shared hook error in sync with local error display
+  useEffect(() => {
+    if (loginError) setError(loginError);
+  }, [loginError]);
 
   // Forgot-password state
   const [showReset,    setShowReset]    = useState(false);
@@ -69,11 +49,7 @@ export function SubdomainLogin() {
 
   // Fix 6: clear legacy / mismatched Supabase tokens on load
   useEffect(() => {
-    const legacyKeys = [
-      'supabase.auth.token',
-      'sb-access-token',
-      'sb-refresh-token',
-    ]
+    const legacyKeys = ['supabase.auth.token', 'sb-access-token', 'sb-refresh-token']
     legacyKeys.forEach(key => {
       try { localStorage.removeItem(key) } catch {}
       try { sessionStorage.removeItem(key) } catch {}
@@ -82,94 +58,14 @@ export function SubdomainLogin() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!identifier || !password) { setError('Please fill in all fields.'); return; }
-    setLoading(true)
-    setError('')
-
-    try {
-      // Step 1 — Sign in with Supabase.
-      // createBrowserClient (from @supabase/ssr) writes the session to
-      // the sb-mwrqparialiqdfgxiave-auth-token cookie automatically.
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: identifier,
-        password,
-      })
-
-      if (authError) {
-        setError(
-          authError.message.includes('Invalid login')
-            ? 'Invalid email or password.'
-            : authError.message
-        )
-        setLoading(false)
-        return
-      }
-
-      if (!authData.session) {
-        setError('Login failed — no session returned. Please try again.')
-        setLoading(false)
-        return
-      }
-
-      // Step 2 — Read role from the JWT app_metadata (no DB round-trip).
-      const role          = (authData.session.user.app_metadata?.role as string | undefined) ?? 'customer'
-      const mustChangePw  = authData.session.user.app_metadata?.must_change_password === true
-      const accountStatus = (authData.session.user.app_metadata?.status as string | undefined) ?? 'active'
-
-      // Step 3 — Portal role gate (prevent wrong-role login).
-      const allowed = PORTAL_ALLOWED_ROLES[roleKey] ?? []
-      if (allowed.length > 0 && !allowed.includes(role)) {
-        setError(
-          `This account is for ${role}s. Please sign in at the correct portal.`
-        )
-        await supabase.auth.signOut()
-        setLoading(false)
-        return
-      }
-
-      // Step 4 — Account status gates.
-      if (accountStatus === 'suspended') {
-        setError('Your account has been suspended. Please contact support.')
-        await supabase.auth.signOut()
-        setLoading(false)
-        return
-      }
-
-      if (accountStatus === 'pending' && !['admin', 'superadmin'].includes(role)) {
-        // Full reload so middleware picks up the cookie and routes to /auth/pending
-        window.location.href = '/auth/pending'
-        return
-      }
-
-      // Step 5 — must_change_password gate.
-      if (mustChangePw) {
-        window.location.href = '/admin/change-password'
-        return
-      }
-
-      // Step 6 — Determine destination.
-      // Fix 4: validate the ?next= param to prevent open-redirect loops.
-      const rawNext = params.get('next') ?? ''
-      const safeNext =
-        rawNext.startsWith('/') &&
-        !rawNext.startsWith('/auth') &&
-        !rawNext.includes('/login') &&
-        !rawNext.includes('/signup')
-          ? rawNext
-          : null
-
-      const dest = safeNext ?? ROLE_DASHBOARD[role] ?? '/user/dashboard'
-
-      // Step 7 — Hard navigate so the server middleware sees the new cookie.
-      // window.location.href triggers a full page load; the Supabase cookie
-      // (already written by createBrowserClient) is sent with the request,
-      // and the middleware validates it correctly. No redirect loop.
-      window.location.href = dest
-
-    } catch (err: any) {
-      setError(err.message || 'Login failed. Please try again.')
-      setLoading(false)
+    if (!identifier || !password) {
+      setError('Please fill in all fields.')
+      return
     }
+    setError('')
+    setLoginError(null)
+    // useLogin handles all auth logic, role gates, and navigation
+    await login(identifier, password)
   }
 
   const handlePasswordReset = async (e: React.FormEvent) => {

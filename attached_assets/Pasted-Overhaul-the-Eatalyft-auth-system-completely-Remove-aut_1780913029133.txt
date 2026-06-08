@@ -1,0 +1,649 @@
+Overhaul the Eatalyft auth system completely.
+Remove /auth/login, fix all role login pages, replace the 
+session-based middleware with JWT-only validation.
+Work through every step exactly as written.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+THE PROBLEM (read before touching any code)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. /auth/login exists but should not — it redirects users 
+   back to itself causing infinite loops
+2. Each role has its OWN login page — use those exclusively
+3. The middleware calls supabase.auth.getUser() which hits the 
+   auth.sessions DB table → 0 rows → always fails → redirect loop
+4. Fix: Switch middleware to getSession() — validates JWT 
+   cryptographically (no DB call, no session_not_found errors)
+
+Role → Login page → Dashboard mapping:
+  superadmin  →  /admin/login         →  /admin/dashboard
+  admin       →  /admin/login         →  /admin/dashboard
+  dispatch    →  /admin/dispatch/login →  /admin/dispatch/dashboard
+  accountant  →  /admin/login         →  /admin/dashboard
+  vendor      →  /vendor/login        →  /vendor/dashboard
+  driver      →  /driver/login        →  /driver/dashboard
+  agent       →  /agent/login         →  /agent/dashboard
+  influencer  →  /influencer/login    →  /influencer/dashboard
+  customer    →  /login               →  /user/dashboard
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — DELETE /auth/login ENTIRELY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Delete this folder and everything inside it:
+  src/app/auth/
+
+If src/app/auth/ contains other things you need (callback route,
+reset-password, etc.) then KEEP those and only delete:
+  src/app/auth/login/           ← delete entire folder
+  src/app/auth/login/page.tsx   ← and this file
+
+Then create a permanent redirect in its place:
+
+── src/app/auth/login/page.tsx (REPLACE with redirect) ──
+import { redirect } from 'next/navigation'
+
+// /auth/login no longer exists — send to the customer login page
+// Admins bookmark /admin/login directly
+export default function AuthLoginRedirect() {
+  redirect('/login')
+}
+─────────────────────────────────────────────────────────
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — SHARED AUTH UTILITIES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create src/lib/auth/roles.ts — single source of truth
+for all role routing. Import this everywhere, never hardcode paths.
+
+── src/lib/auth/roles.ts ───────────────────────────
+export type AppRole =
+  | 'superadmin'
+  | 'admin'
+  | 'dispatch'
+  | 'accountant'
+  | 'vendor'
+  | 'driver'
+  | 'agent'
+  | 'influencer'
+  | 'customer'
+
+// Where each role lands after login
+export const ROLE_DASHBOARD: Record<AppRole | string, string> = {
+  superadmin:  '/admin/dashboard',
+  admin:       '/admin/dashboard',
+  dispatch:    '/admin/dispatch/dashboard',
+  accountant:  '/admin/dashboard',
+  vendor:      '/vendor/dashboard',
+  driver:      '/driver/dashboard',
+  agent:       '/agent/dashboard',
+  influencer:  '/influencer/dashboard',
+  customer:    '/user/dashboard',
+}
+
+// Which login page each role uses
+export const ROLE_LOGIN: Record<AppRole | string, string> = {
+  superadmin:  '/admin/login',
+  admin:       '/admin/login',
+  dispatch:    '/admin/dispatch/login',
+  accountant:  '/admin/login',
+  vendor:      '/vendor/login',
+  driver:      '/driver/login',
+  agent:       '/agent/login',
+  influencer:  '/influencer/login',
+  customer:    '/login',
+}
+
+// Route prefixes that require authentication
+export const PROTECTED_PREFIXES = [
+  '/admin',
+  '/vendor',
+  '/driver',
+  '/agent',
+  '/influencer',
+  '/accountant',
+  '/user',
+]
+
+// All login pages (middleware won't redirect away from these 
+// if already logged in — the page itself handles that)
+export const LOGIN_PAGES = Object.values(ROLE_LOGIN)
+
+export function getDashboardForRole(role: string): string {
+  return ROLE_DASHBOARD[role] ?? '/user/dashboard'
+}
+
+export function getLoginForRole(role: string): string {
+  return ROLE_LOGIN[role] ?? '/login'
+}
+
+// Given a path like /admin/*, returns which role is required
+export function getRequiredRoleForPath(path: string): AppRole | null {
+  if (path.startsWith('/admin/dispatch')) return 'dispatch'
+  if (path.startsWith('/admin'))          return 'admin'
+  if (path.startsWith('/vendor'))         return 'vendor'
+  if (path.startsWith('/driver'))         return 'driver'
+  if (path.startsWith('/agent'))          return 'agent'
+  if (path.startsWith('/influencer'))     return 'influencer'
+  if (path.startsWith('/user'))           return 'customer'
+  return null
+}
+
+export const ADMIN_ROLES: AppRole[] = [
+  'superadmin', 'admin', 'dispatch', 'accountant'
+]
+────────────────────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — REWRITE middleware.ts (JWT-only, no session DB)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Replace middleware.ts entirely. This version uses getSession()
+(JWT validation only — no DB call, no session_not_found errors).
+
+── middleware.ts ────────────────────────────────────
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from 'next/server'
+import {
+  PROTECTED_PREFIXES,
+  LOGIN_PAGES,
+  ROLE_DASHBOARD,
+  ROLE_LOGIN,
+  ADMIN_ROLES,
+} from '@/lib/auth/roles'
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  // ── Skip completely ───────────────────────────────────────────
+  if (
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/auth/callback') ||
+    /\.(.*)$/.test(pathname)
+  ) {
+    return NextResponse.next()
+  }
+
+  // ── Build Supabase client ─────────────────────────────────────
+  let response = NextResponse.next({ request })
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookieOptions: {
+        name:     'sb-mwrqparialiqdfgxiave-auth-token',
+        domain:   process.env.NODE_ENV === 'production'
+                    ? 'eatalyft.cm'
+                    : 'localhost',
+        path:     '/',
+        sameSite: 'lax',
+        secure:   process.env.NODE_ENV === 'production',
+        maxAge:   60 * 60 * 24 * 7,
+      },
+      cookies: {
+        getAll() {
+          return request.cookies.getAll()
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          )
+          response = NextResponse.next({ request })
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          )
+        },
+      },
+    }
+  )
+
+  // ── Read session (JWT only — no DB lookup, no 403 errors) ─────
+  // getSession() validates the JWT signature cryptographically.
+  // We use this instead of getUser() to avoid auth.sessions DB hits
+  // which were causing session_not_found 403 loops.
+  const { data: { session } } = await supabase.auth.getSession()
+
+  const user        = session?.user ?? null
+  const role        = user?.app_metadata?.role ?? null
+  const isLoggedIn  = !!user && !!session
+
+  const isProtected = PROTECTED_PREFIXES.some(p => pathname.startsWith(p))
+  const isLoginPage = LOGIN_PAGES.some(p => pathname.startsWith(p))
+
+  // ── Not logged in + protected route ──────────────────────────
+  if (!isLoggedIn && isProtected) {
+    // Send to the correct login page for this section
+    let loginDest = '/login'  // default customer login
+    if (pathname.startsWith('/admin'))      loginDest = '/admin/login'
+    if (pathname.startsWith('/admin/dispatch')) loginDest = '/admin/dispatch/login'
+    if (pathname.startsWith('/vendor'))     loginDest = '/vendor/login'
+    if (pathname.startsWith('/driver'))     loginDest = '/driver/login'
+    if (pathname.startsWith('/agent'))      loginDest = '/agent/login'
+    if (pathname.startsWith('/influencer')) loginDest = '/influencer/login'
+
+    return NextResponse.redirect(new URL(loginDest, request.url))
+  }
+
+  // ── Logged in + on a login page → go to dashboard ────────────
+  if (isLoggedIn && isLoginPage && role) {
+    const dest = ROLE_DASHBOARD[role] ?? '/user/dashboard'
+    return NextResponse.redirect(new URL(dest, request.url))
+  }
+
+  // ── Role mismatch guard ───────────────────────────────────────
+  // e.g. a customer trying to access /admin/*
+  if (isLoggedIn && role) {
+    if (pathname.startsWith('/admin') && !ADMIN_ROLES.includes(role as any)) {
+      return NextResponse.redirect(
+        new URL(ROLE_DASHBOARD[role] ?? '/user/dashboard', request.url)
+      )
+    }
+  }
+
+  // ── Root path → redirect to correct dashboard or login ────────
+  if (pathname === '/') {
+    if (isLoggedIn && role) {
+      return NextResponse.redirect(
+        new URL(ROLE_DASHBOARD[role] ?? '/user/dashboard', request.url)
+      )
+    }
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  return response
+}
+
+export const config = {
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+  ],
+}
+────────────────────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 4 — SHARED LOGIN HOOK (used by every login page)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create src/hooks/useLogin.ts — import this in every login page
+so the auth logic is written ONCE not repeated 8 times.
+
+── src/hooks/useLogin.ts ───────────────────────────
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
+import { getDashboardForRole } from '@/lib/auth/roles'
+
+interface UseLoginOptions {
+  // Which roles are allowed to log in through this page
+  // If user's role is not in this list, they get sent to the 
+  // correct login page for their actual role
+  allowedRoles?: string[]
+}
+
+export function useLogin(options: UseLoginOptions = {}) {
+  const router   = useRouter()
+  const supabase = createClient()
+
+  const [loading, setLoading] = useState(false)
+  const [error,   setError]   = useState<string | null>(null)
+
+  const login = async (email: string, password: string) => {
+    setLoading(true)
+    setError(null)
+
+    try {
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email:    email.trim().toLowerCase(),
+        password,
+      })
+
+      if (signInError) {
+        setError(
+          signInError.message === 'Invalid login credentials'
+            ? 'Incorrect email or password'
+            : signInError.message
+        )
+        return
+      }
+
+      if (!data.session || !data.user) {
+        setError('Login failed — please try again')
+        return
+      }
+
+      const role   = data.user.app_metadata?.role   ?? 'customer'
+      const status = data.user.app_metadata?.status ?? 'pending'
+
+      // Block pending/suspended accounts
+      if (status === 'suspended') {
+        await supabase.auth.signOut()
+        setError('Your account has been suspended. Contact support.')
+        return
+      }
+
+      // If this login page has role restrictions, enforce them
+      if (options.allowedRoles && !options.allowedRoles.includes(role)) {
+        await supabase.auth.signOut()
+        setError('You do not have access to this portal.')
+        return
+      }
+
+      // ── Critical: refresh server state so middleware
+      // sees the new cookie before we navigate ──────────────────
+      await router.refresh()
+
+      // Navigate to role dashboard — replace so back button
+      // doesn't return to login page
+      const destination = getDashboardForRole(role)
+      router.replace(destination)
+
+    } catch (err) {
+      setError('An unexpected error occurred. Please try again.')
+      console.error('Login error:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const logout = async () => {
+    await supabase.auth.signOut()
+    router.refresh()
+    router.replace('/login')
+  }
+
+  return { login, logout, loading, error, setError }
+}
+────────────────────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 5 — UPDATE EVERY LOGIN PAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For EACH of the following login pages, update the sign-in 
+handler to use the shared useLogin hook with the correct
+allowedRoles restriction. The page UI stays the same — only 
+the submit handler changes.
+
+── /admin/login ─────────────────────────────────────
+  const { login, loading, error } = useLogin({
+    allowedRoles: ['superadmin', 'admin', 'accountant'],
+  })
+  // In the form submit: await login(email, password)
+  // On success → auto-navigates to /admin/dashboard
+
+── /admin/dispatch/login ────────────────────────────
+  const { login, loading, error } = useLogin({
+    allowedRoles: ['dispatch', 'superadmin'],
+  })
+  // On success → auto-navigates to /admin/dispatch/dashboard
+
+── /vendor/login ────────────────────────────────────
+  const { login, loading, error } = useLogin({
+    allowedRoles: ['vendor'],
+  })
+  // On success → auto-navigates to /vendor/dashboard
+
+── /driver/login ────────────────────────────────────
+  const { login, loading, error } = useLogin({
+    allowedRoles: ['driver'],
+  })
+  // On success → auto-navigates to /driver/dashboard
+
+── /agent/login ─────────────────────────────────────
+  const { login, loading, error } = useLogin({
+    allowedRoles: ['agent'],
+  })
+  // On success → auto-navigates to /agent/dashboard
+
+── /influencer/login ────────────────────────────────
+  const { login, loading, error } = useLogin({
+    allowedRoles: ['influencer'],
+  })
+  // On success → auto-navigates to /influencer/dashboard
+
+── /login (customer) ────────────────────────────────
+  const { login, loading, error } = useLogin({
+    allowedRoles: ['customer'],
+  })
+  // On success → auto-navigates to /user/dashboard
+
+For EVERY login page, the form submit should look like this:
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    await login(email, password)
+    // That's it — useLogin handles everything else
+  }
+
+Do NOT put router.push or router.replace in the login forms.
+useLogin handles all navigation internally.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 6 — SUPABASE CLIENT (verify cookies are written)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Replace src/lib/supabase/client.ts fully:
+
+── src/lib/supabase/client.ts ──────────────────────
+import { createBrowserClient } from '@supabase/ssr'
+
+let client: ReturnType<typeof createBrowserClient> | null = null
+
+export function createClient() {
+  // Singleton — reuse same client instance in browser
+  if (client) return client
+
+  client = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookieOptions: {
+        name:     'sb-mwrqparialiqdfgxiave-auth-token',
+        domain:   process.env.NODE_ENV === 'production'
+                    ? 'eatalyft.cm'
+                    : 'localhost',
+        path:     '/',
+        sameSite: 'lax',
+        secure:   process.env.NODE_ENV === 'production',
+        maxAge:   60 * 60 * 24 * 7,
+      },
+      auth: {
+        flowType:          'pkce',
+        autoRefreshToken:  true,
+        persistSession:    true,
+        detectSessionInUrl: true,
+        storageKey:        'sb-mwrqparialiqdfgxiave-auth-token',
+      },
+    }
+  )
+
+  return client
+}
+────────────────────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 7 — AUTH LISTENER (root layout)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Replace src/components/auth/AuthListener.tsx:
+
+── src/components/auth/AuthListener.tsx ────────────
+'use client'
+
+import { useEffect } from 'react'
+import { useRouter, usePathname } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
+import { getDashboardForRole, getLoginForRole } from '@/lib/auth/roles'
+
+export function AuthListener() {
+  const router   = useRouter()
+  const pathname = usePathname()
+
+  useEffect(() => {
+    const supabase = createClient()
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (event === 'SIGNED_IN' && session) {
+          const role = session.user.app_metadata?.role ?? 'customer'
+          await router.refresh()
+          // Only auto-redirect if on a login page
+          const loginPages = [
+            '/login', '/admin/login', '/admin/dispatch/login',
+            '/vendor/login', '/driver/login', '/agent/login',
+            '/influencer/login', '/auth/login',
+          ]
+          if (loginPages.some(p => pathname.startsWith(p))) {
+            router.replace(getDashboardForRole(role))
+          }
+        }
+
+        if (event === 'SIGNED_OUT') {
+          router.refresh()
+          // Send to login page appropriate for the current path
+          if (pathname.startsWith('/admin/dispatch')) {
+            router.replace('/admin/dispatch/login')
+          } else if (pathname.startsWith('/admin')) {
+            router.replace('/admin/login')
+          } else if (pathname.startsWith('/vendor')) {
+            router.replace('/vendor/login')
+          } else if (pathname.startsWith('/driver')) {
+            router.replace('/driver/login')
+          } else if (pathname.startsWith('/agent')) {
+            router.replace('/agent/login')
+          } else if (pathname.startsWith('/influencer')) {
+            router.replace('/influencer/login')
+          } else {
+            router.replace('/login')
+          }
+        }
+
+        if (event === 'TOKEN_REFRESHED') {
+          // Silently refresh server cache
+          router.refresh()
+        }
+      }
+    )
+
+    return () => subscription.unsubscribe()
+  }, [pathname])
+
+  return null
+}
+────────────────────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 8 — FIND AND KILL ALL /auth/login REFERENCES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Search the ENTIRE project for the string '/auth/login' and 
+replace every occurrence based on context:
+
+  In admin components/pages:
+    '/auth/login'  →  '/admin/login'
+
+  In customer components/pages:
+    '/auth/login'  →  '/login'
+
+  In vendor pages:
+    '/auth/login'  →  '/vendor/login'
+
+  In middleware or shared auth utilities:
+    '/auth/login'  →  getLoginForRole(role)  
+                      (import from @/lib/auth/roles)
+
+  In signOut calls that redirect to '/auth/login':
+    router.push('/auth/login')   →  router.replace(getLoginForRole(role))
+    router.replace('/auth/login') →  router.replace(getLoginForRole(role))
+    redirect('/auth/login')       →  redirect('/login')
+
+Also search for these and remove/replace them:
+    /auth/signup   →  keep if you use it, else delete
+    /auth/callback →  keep (needed for OAuth)
+    /auth/reset-password  →  keep if used
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 9 — REMOVE AppInitializer session checks
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Find AppInitializer.tsx (or AppInitializer component).
+This component likely has a useEffect that:
+  - Checks for a session on mount
+  - Calls signOut() if it doesn't find one
+  - Redirects to /auth/login
+
+This is causing the loop. Replace its session check with this:
+
+  REMOVE any code that looks like:
+    useEffect(() => {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session) {
+          supabase.auth.signOut()
+          router.push('/auth/login')  ← THIS IS THE LOOP SOURCE
+        }
+      })
+    }, [])
+
+  REPLACE with:
+    useEffect(() => {
+      const supabase = createClient()
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session) {
+          // No session — middleware already handles redirecting
+          // to login. Don't call signOut() here, just do nothing.
+          return
+        }
+        // Session exists — set up any app-level state here
+      })
+    }, [])
+
+The rule: NEVER call signOut() just because getSession() returns null.
+Only call signOut() when the user explicitly clicks logout.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 10 — VERIFY BUILD AND TEST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  npm run build    →  must pass with zero type errors
+  npm run dev      →  test locally first
+
+Test flow for each role:
+  1. Open browser DevTools → Application → Cookies → Clear all
+  2. Go to /admin/login
+  3. Enter superadmin@eatalyft.cm credentials
+  4. Should land on /admin/dashboard with NO redirects
+  5. Refresh page → should stay on /admin/dashboard
+  6. Click logout → should go to /admin/login
+  7. No /auth/login should appear anywhere
+
+  Same test for customer:
+  1. Go to /login
+  2. Enter ndanga@eatalyft.cm credentials  
+  3. Should land on /user/dashboard
+  4. Refresh → stays there
+  5. Back button → does NOT return to /login
+
+After confirming locally → git push → Vercel deploys.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DO NOT:
+  - Call signOut() on session not found
+  - Use router.push() after login (use router.replace())
+  - Put any navigation logic inside login form components
+    (useLogin hook handles all of it)
+  - Reference /auth/login anywhere in the codebase
+  - Use getUser() in middleware (use getSession() only)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
