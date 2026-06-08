@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { supabase } from '@/lib/supabase/client';
+import { signInWithEmailAndPassword, getIdToken } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/auth/RoleAuthShell';
 import { User, Mail, Phone, Lock, Car, Hash, MapPin, Eye, EyeOff } from 'lucide-react';
@@ -56,22 +57,21 @@ export default function DriverSignupPage() {
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || 'Signup failed');
 
-      const { data: authData, error: signInErr } = await supabase.auth.signInWithPassword({
-        email: data.email, password: data.password,
+      try {
+      const fbCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
+      const idToken = await getIdToken(fbCred.user, true);
+      const sessionRes = await fetch('/api/auth/session', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
       });
-      if (!signInErr && authData.session) {
-        const sessionRes = await fetch('/api/auth/session', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken: authData.session.access_token, intendedRole: 'driver' }),
-        });
-        if (sessionRes.ok) {
-          toast({ title: 'Application Submitted!', description: 'Your driver profile is under review.' });
-          window.location.href = '/driver/pending';
-          return;
-        }
+      if (sessionRes.ok) {
+        toast({ title: 'Application Submitted!', description: 'Your driver profile is under review.' });
+        window.location.href = '/driver/pending';
+        return;
       }
-      toast({ title: 'Account Created!', description: 'Check your email, then sign in.' });
-      router.push('/driver/login');
+    } catch {}
+    toast({ title: 'Account Created!', description: 'Check your email, then sign in.' });
+    router.push('/driver/login');
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
     } finally {

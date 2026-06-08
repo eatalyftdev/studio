@@ -5,7 +5,6 @@ import { Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, Si
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser } from '@/firebase';
 import { performLogout } from '@/lib/logout';
-import { supabase } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { LayoutDashboard, Receipt, Utensils, Star, Wallet, DollarSign, Power, User as UserIcon, Settings, Activity, ShieldCheck } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -18,8 +17,7 @@ export default function VendorSidebar() {
     const router = useRouter();
 
     const handleLogout = async () => {
-      await supabase.auth.signOut();
-      router.push('/vendor/login');
+      await performLogout(null, '/vendor/login');
     };
   
     const menuItems = [

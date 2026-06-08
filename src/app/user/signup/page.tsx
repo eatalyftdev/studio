@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { supabase } from '@/lib/supabase/client';
+import { signInWithEmailAndPassword, getIdToken } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { RoleAuthShell, AuthInput, AuthButton } from '@/components/auth/RoleAuthShell';
 import { User, Mail, Phone, Lock, Eye, EyeOff } from 'lucide-react';
@@ -49,25 +50,21 @@ export default function UserSignupPage() {
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || 'Signup failed');
 
-      const { data: authData, error: signInErr } = await supabase.auth.signInWithPassword({
-        email: data.email, password: data.password,
+      try {
+      const fbCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
+      const idToken = await getIdToken(fbCred.user, true);
+      const sessionRes = await fetch('/api/auth/session', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
       });
-
-      if (!signInErr && authData.session) {
-        const sessionRes = await fetch('/api/auth/session', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken: authData.session.access_token, intendedRole: 'user' }),
-        });
-        if (sessionRes.ok) {
-          const sd = await sessionRes.json();
-          toast({ title: 'Welcome to EataLyft!', description: 'Your account is ready.' });
-          window.location.href = sd.redirect || '/user/dashboard';
-          return;
-        }
+      if (sessionRes.ok) {
+        toast({ title: 'Welcome to EataLyft!', description: 'Your account is ready.' });
+        window.location.href = '/login';
+        return;
       }
-
-      toast({ title: 'Account Created!', description: 'Please check your email to confirm your account.' });
-      router.push('/auth/pending');
+    } catch {}
+    toast({ title: 'Account Created!', description: 'Please check your email to confirm your account.' });
+    router.push('/auth/pending');
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
     } finally {

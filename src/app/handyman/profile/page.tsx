@@ -232,10 +232,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
     };
 
     const handleLogout = async () => {
-        if (auth) {
-            await supabase.auth.signOut();
-            router.push('/');
-        }
+        const { performLogout } = await import('@/lib/logout');
+        await performLogout(null, '/handyman/login');
     };
 
     if (isUserLoading || isProLoading || isReviewsLoading) return <LoadingSpinner />;

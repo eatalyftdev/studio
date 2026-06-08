@@ -1,17 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { adminAuth } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { VALID_ROLES, generateReferralCode } from '@/lib/auth/roles';
 import type { Role } from '@/lib/auth/roles';
-
-function anonClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  );
-}
 
 /** Resolve a referral code to the creator who owns it.
  *  Checks Firestore promo_codes first, then Supabase influencer_profiles. */
@@ -138,26 +131,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Server configuration error.' }, { status: 500 });
     }
 
-    // 3. Create Supabase Auth user
-    const supabase = anonClient();
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name, phone, role },
-      },
-    });
-
-    if (authError) {
-      const msg = authError.message.toLowerCase().includes('already registered')
+    // 3. Create Firebase Auth user
+    let userId: string;
+    try {
+      const fbUser = await adminAuth.createUser({ email, password, displayName: full_name });
+      userId = fbUser.uid;
+      await adminAuth.setCustomUserClaims(userId, { role });
+    } catch (authErr: any) {
+      const msg = authErr.code === 'auth/email-already-exists'
         ? 'An account with this email already exists. Please log in.'
-        : authError.message;
+        : (authErr.message || 'Account creation failed.');
       return NextResponse.json({ error: msg }, { status: 400 });
-    }
-
-    const userId = authData.user?.id;
-    if (!userId) {
-      return NextResponse.json({ error: 'Signup failed. Please try again.' }, { status: 500 });
     }
 
     // Normalised E.164 phone

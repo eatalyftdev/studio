@@ -168,10 +168,8 @@ export default function HotelProfilePage() {
     };
 
     const handleLogout = async () => {
-        if (auth) {
-            await supabase.auth.signOut();
-            router.push('/login/hotel');
-        }
+        const { performLogout } = await import('@/lib/logout');
+        await performLogout(null, '/hotel/login');
     };
 
     const onSubmit = async (data: ProfileValues) => {

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { supabase } from '@/lib/supabase/client';
+import { signInWithEmailAndPassword, getIdToken } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/auth/RoleAuthShell';
 import { User, Building, Mail, Phone, Lock, MapPin, Eye, EyeOff, BedDouble } from 'lucide-react';
@@ -58,22 +59,21 @@ export default function HotelSignupPage() {
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || 'Signup failed');
 
-      const { data: authData, error: signInErr } = await supabase.auth.signInWithPassword({
-        email: data.email, password: data.password,
+      try {
+      const fbCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
+      const idToken = await getIdToken(fbCred.user, true);
+      const sessionRes = await fetch('/api/auth/session', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
       });
-      if (!signInErr && authData.session) {
-        const sessionRes = await fetch('/api/auth/session', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken: authData.session.access_token, intendedRole: 'hotel' }),
-        });
-        if (sessionRes.ok) {
-          toast({ title: 'Hotel Registered!', description: 'Welcome to EataLyft Hospitality.' });
-          window.location.href = '/hotel/dashboard';
-          return;
-        }
+      if (sessionRes.ok) {
+        toast({ title: 'Hotel Registered!', description: 'Welcome to EataLyft Hospitality.' });
+        window.location.href = '/hotel/dashboard';
+        return;
       }
-      toast({ title: 'Account Created!', description: 'Please confirm your email then sign in.' });
-      router.push('/hotel/login');
+    } catch {}
+    toast({ title: 'Account Created!', description: 'Please confirm your email then sign in.' });
+    router.push('/hotel/login');
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
     } finally {

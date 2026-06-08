@@ -172,10 +172,8 @@ export default function DriverProfilePage() {
     };
 
     const handleLogout = async () => {
-        if (auth) {
-            await supabase.auth.signOut();
-            router.replace('/driver/login');
-        }
+        const { performLogout } = await import('@/lib/logout');
+        await performLogout(null, '/driver/login');
     };
 
     if (isUserLoading || isDriverLoading || areReviewsLoading || areRidesLoading) return <LoadingSpinner />;
