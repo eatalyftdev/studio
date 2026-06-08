@@ -1,77 +1,39 @@
 'use server'
 
+/**
+ * Auth server actions — Firebase Auth only.
+ * Supabase is used for data only; never call supabase.auth.* from here.
+ */
 import { redirect } from 'next/navigation'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { getDashboardForRole, getLoginForRole } from '@/lib/auth/roles'
+import { getDashboardForRole, getLoginForRole } from '@/lib/auth/config'
 
-export async function signInWithEmail(email: string, password: string) {
-  const supabase = await createServerSupabaseClient()
-
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  })
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  const role       = data.user?.app_metadata?.role as string | undefined
-  const mustChange = data.user?.app_metadata?.must_change_password as boolean | undefined
-  const status     = data.user?.app_metadata?.status as string | undefined
-
-  if (mustChange) {
-    redirect('/admin/change-password')
-  }
-
-  if (status === 'suspended') {
-    await supabase.auth.signOut()
-    return { error: 'Your account has been suspended. Please contact support.' }
-  }
-
-  if (status === 'pending') {
-    redirect('/auth/pending')
-  }
-
-  redirect(getDashboardForRole(role ?? 'customer'))
+/**
+ * signInWithEmail is now handled client-side via useLogin hook.
+ * This stub exists for backward compatibility with any server-action callers.
+ */
+export async function signInWithEmail(_email: string, _password: string) {
+  return { error: 'Use the useLogin() hook for client-side sign-in.' }
 }
 
+/**
+ * signUpWithEmail is now handled client-side via useSignup hook.
+ * This stub exists for backward compatibility.
+ */
 export async function signUpWithEmail(
-  email: string,
-  password: string,
-  displayName: string,
-  role: string = 'customer'
+  _email: string,
+  _password: string,
+  _displayName: string,
+  _role: string = 'customer'
 ) {
-  const supabase = await createServerSupabaseClient()
-
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        display_name: displayName,
-        role,
-      },
-    },
-  })
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  return { success: true, message: 'Check your email to confirm your account.' }
+  return { error: 'Use the useSignup() hook for client-side sign-up.' }
 }
 
 export async function signOut(currentPath?: string) {
-  const supabase = await createServerSupabaseClient()
-  await supabase.auth.signOut()
   redirect(getLoginForRole('customer'))
 }
 
-export async function getServerUser() {
-  const supabase = await createServerSupabaseClient()
-  const { data: { user }, error } = await supabase.auth.getUser()
-
-  if (error || !user) return null
-  return user
-}
+/**
+ * getServerUser is now in src/lib/auth/getServerUser.ts
+ * Re-export here for backward compatibility.
+ */
+export { getServerUser } from '@/lib/auth/getServerUser'

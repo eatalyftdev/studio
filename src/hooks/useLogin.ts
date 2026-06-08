@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation'
 import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
+  getIdToken,
 } from 'firebase/auth'
-import { firebaseAuth } from '@/lib/firebase/client'
-import { getDashboardForRole, getLoginForRole } from '@/lib/auth/roles'
+import { firebaseAuth, getFirebaseMessaging }   from '@/lib/firebase/client'
+import { getDashboardForRole, getLoginForRole }  from '@/lib/auth/config'
 
 interface UseLoginOptions {
   /** Roles permitted on this portal. Empty = any role allowed. */
@@ -31,13 +32,27 @@ export function useLogin(options: UseLoginOptions = {}) {
         password
       )
 
-      // 2 — Exchange Firebase ID token for HS256 session cookie
-      const idToken = await credential.user.getIdToken()
+      // 2 — Force token refresh to get latest custom claims (role)
+      const idToken = await getIdToken(credential.user, true)
+
+      // 3 — Get FCM token for push notifications (non-blocking)
+      let fcmToken: string | null = null
+      try {
+        const { getToken } = await import('firebase/messaging')
+        const messaging = await getFirebaseMessaging()
+        if (messaging) {
+          fcmToken = await getToken(messaging, {
+            vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
+          })
+        }
+      } catch {
+        // FCM not available — login still proceeds
+      }
 
       const res = await fetch('/api/auth/session', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ idToken }),
+        body:    JSON.stringify({ idToken, fcmToken }),
       })
 
       if (!res.ok) {

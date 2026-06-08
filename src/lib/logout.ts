@@ -14,7 +14,8 @@
  * Supabase is a singleton so no instance reference is needed.
  */
 
-import { supabase } from '@/lib/supabase/client';
+import { signOut as firebaseSignOut } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { destroySocket } from '@/lib/socket';
 import { clearSessionCookie } from '@/lib/session-client';
 
@@ -72,7 +73,7 @@ export async function performLogout(_auth?: any, loginPath?: string): Promise<vo
 
   const clearCookiePromise = clearSessionCookie().catch(() => false);
 
-  try { await supabase.auth.signOut(); } catch {}
+  try { await firebaseSignOut(firebaseAuth); } catch {}
 
   await clearCookiePromise;
 

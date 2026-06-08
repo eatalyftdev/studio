@@ -1,5 +1,5 @@
 /**
- * Read the current user from the Firebase-issued session cookie.
+ * Read the current user from the Firebase-backed session cookie.
  * Works in Server Components, Route Handlers, and Server Actions.
  * Edge-compatible (uses jose for JWT verification).
  */
@@ -9,7 +9,9 @@ import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt'
 export type ServerUser = {
   uid:               string
   email:             string | null
+  name:              string | null
   role:              string
+  fcmToken:          string | null
   mustChangePassword: boolean
 }
 
@@ -24,7 +26,9 @@ export async function getServerUser(): Promise<ServerUser | null> {
     return {
       uid:               session.uid,
       email:             session.email ?? null,
+      name:              (session as any).name ?? null,
       role:              session.role,
+      fcmToken:          (session as any).fcmToken ?? null,
       mustChangePassword: session.mustChangePassword ?? false,
     }
   } catch {

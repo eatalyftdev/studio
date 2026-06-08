@@ -27,14 +27,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  let body: { idToken?: string; rememberMe?: boolean }
+  let body: { idToken?: string; rememberMe?: boolean; fcmToken?: string }
   try {
     body = await request.json()
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   }
 
-  const { idToken, rememberMe = false } = body
+  const { idToken, rememberMe = false, fcmToken } = body
 
   if (!idToken || typeof idToken !== 'string') {
     return NextResponse.json({ error: 'missing_id_token' }, { status: 400 })
@@ -42,6 +42,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   let uid: string
   let email: string | null
+  let name: string | null
   let role: string
   let mustChangePassword: boolean
 
@@ -49,6 +50,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const decoded = await adminAuth.verifyIdToken(idToken)
     uid   = decoded.uid
     email = decoded.email ?? null
+    name  = (decoded.name as string | undefined) ?? null
     role  = (decoded.role as string | undefined) ?? 'customer'
     mustChangePassword = decoded.must_change_password === true
   } catch (err: any) {
@@ -59,12 +61,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
+  // Persist FCM token in Firebase custom claims for push notifications
+  if (fcmToken && typeof fcmToken === 'string') {
+    try {
+      const existing = (await adminAuth.getUser(uid)).customClaims ?? {}
+      await adminAuth.setCustomUserClaims(uid, { ...existing, role, fcmToken })
+    } catch {
+      // Non-fatal — FCM claim failure doesn't block session
+    }
+  }
+
   const jwt    = await signSession({ uid, role, email, rememberMe, mustChangePassword })
   const cookie = buildCookieAttributes({ rememberMe })
 
   const response = NextResponse.json({
     success: true,
+    ok: true,
     role,
+    uid,
+    name,
     mustChangePassword,
   })
 

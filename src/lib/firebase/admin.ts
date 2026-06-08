@@ -1,10 +1,7 @@
 /**
- * Thin façade over src/lib/firebase-admin.ts.
- * Exposes a named `adminAuth` object so callers can write
- *   `adminAuth.verifyIdToken(token)`
- * without needing to call getAdminAuth() and null-check everywhere.
- *
+ * Firebase Admin Auth facade.
  * Node.js runtime only — never import from middleware or edge handlers.
+ * Middleware uses jose (edge-compatible HS256) to verify the session cookie.
  */
 import { getAdminAuth, isAdminConfigured } from '@/lib/firebase-admin'
 
@@ -28,5 +25,26 @@ export const adminAuth = {
   },
   getUser(uid: string) {
     return requireAuth().getUser(uid)
+  },
+  createUser(props: {
+    email: string
+    password: string
+    displayName?: string
+    phoneNumber?: string
+    disabled?: boolean
+  }) {
+    return requireAuth().createUser(props)
+  },
+  updateUser(uid: string, props: Record<string, unknown>) {
+    return requireAuth().updateUser(uid, props)
+  },
+  deleteUser(uid: string) {
+    return requireAuth().deleteUser(uid)
+  },
+  listUsers(maxResults?: number) {
+    return requireAuth().listUsers(maxResults)
+  },
+  generatePasswordResetLink(email: string) {
+    return requireAuth().generatePasswordResetLink(email)
   },
 }
