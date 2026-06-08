@@ -30,7 +30,7 @@ export async function getWhatsAppContact(phoneNumber: string): Promise<WhatsAppC
   try {
     const snap = await db.collection(COL).where('phoneNumber', '==', phoneNumber).limit(1).get();
     if (snap.empty) return null;
-    return { id: snap.docs[0].id, ...snap.docs[0].data() } as WhatsAppContact;
+    return { id: snap.docs[0].id, ...(snap.docs[0].data() as WhatsAppContact) };
   } catch {
     return null;
   }
