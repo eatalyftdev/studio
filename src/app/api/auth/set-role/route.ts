@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
       const supabase = createServerSupabaseClient()
       const fbUser   = await adminAuth.getUser(uid)
 
-      await supabase
+      await (supabase as any)
         .from('profiles')
         .upsert({
           firebase_uid: uid,
