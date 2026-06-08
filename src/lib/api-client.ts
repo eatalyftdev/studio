@@ -1,30 +1,31 @@
-import { supabase } from '@/lib/supabase/client';
+import { firebaseAuth } from '@/lib/firebase/client';
 
-/**
- * Redirect to session-expired page with the current login path.
- * Only fires in a browser context, never on the server.
- */
 function handlePermanent401(currentPath?: string): void {
   if (typeof window === 'undefined') return;
   const pathname = currentPath ?? window.location.pathname;
   let login = '/login';
-  if (pathname.startsWith('/admin'))     login = '/admin/login';
-  else if (pathname.startsWith('/driver')) login = '/driver/login';
-  else if (pathname.startsWith('/agent'))  login = '/agent/login';
-  else if (pathname.startsWith('/vendor')) login = '/vendor/login';
-  else if (pathname.startsWith('/dispatch')) login = '/login/dispatch';
-  else if (pathname.startsWith('/agency'))   login = '/signup/agency/login';
-  else if (pathname.startsWith('/hotel'))    login = '/login/hotel';
-  else if (pathname.startsWith('/handyman')) login = '/login/handyman';
-  else if (pathname.startsWith('/nanny'))    login = '/login/nanny';
-  else if (pathname.startsWith('/creators')) login = '/creators/login';
+  if (pathname.startsWith('/admin'))      login = '/admin/login';
+  else if (pathname.startsWith('/driver'))    login = '/driver/login';
+  else if (pathname.startsWith('/agent'))     login = '/agent/login';
+  else if (pathname.startsWith('/vendor'))    login = '/vendor/login';
+  else if (pathname.startsWith('/dispatch'))  login = '/admin/dispatch/login';
+  else if (pathname.startsWith('/agency'))    login = '/agency/login';
+  else if (pathname.startsWith('/influencer')) login = '/influencer/login';
   window.location.replace(login);
 }
 
 export async function apiClient(url: string, options: any = {}) {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    const token = session?.access_token ?? null;
+    const fbUser = firebaseAuth.currentUser;
+    let token: string | null = null;
+
+    if (fbUser) {
+      try {
+        token = await fbUser.getIdToken();
+      } catch {
+        token = null;
+      }
+    }
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -42,11 +43,10 @@ export async function apiClient(url: string, options: any = {}) {
 
     let response = await fetch(url, { ...options, headers, credentials: 'include' });
 
-    if (response.status === 401 && session) {
-      console.warn('[apiClient] 401 — refreshing token for', url);
+    if (response.status === 401 && fbUser) {
+      console.warn('[apiClient] 401 — refreshing Firebase token for', url);
       try {
-        const { data: { session: newSession } } = await supabase.auth.refreshSession();
-        const newToken = newSession?.access_token;
+        const newToken = await fbUser.getIdToken(true);
         if (!newToken) throw new Error('No token after refresh');
         const retryHeaders = { ...headers, Authorization: `Bearer ${newToken}` };
         response = await fetch(url, { ...options, headers: retryHeaders, credentials: 'include' });

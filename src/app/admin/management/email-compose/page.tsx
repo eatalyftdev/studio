@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
 import { DEFAULT_SENDERS, type EmailSender, type CustomSenderEntry } from '@/lib/mail/types';
 import { supabase } from '@/lib/supabase/client';
+import { firebaseAuth } from '@/lib/firebase/client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -380,9 +381,8 @@ export default function EmailComposePage() {
     setResult(null);
 
     try {
-      // Get Supabase session token
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token || '';
+      const fbUser = firebaseAuth.currentUser;
+      const token  = fbUser ? await fbUser.getIdToken() : '';
 
       const body: any = { templateId, subject, from: fromSender, extraVars };
       if (recipientMode === 'search') {

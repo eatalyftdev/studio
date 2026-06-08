@@ -13,7 +13,8 @@ import { ShieldCheck, Clock, Activity, LogOut, ArrowRight, ShieldAlert } from 'l
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
-import { supabase } from '@/lib/supabase/client';
+import { signOut } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 
@@ -30,7 +31,8 @@ export default function PilotPendingPage() {
     const { data: driver, isLoading: isDriverLoading } = useDoc<any>(driverRef);
 
     const handleLogout = async () => {
-        await supabase.auth.signOut();
+        await signOut(firebaseAuth);
+        await fetch('/api/auth/session', { method: 'DELETE' });
         router.replace('/driver/login');
     };
 

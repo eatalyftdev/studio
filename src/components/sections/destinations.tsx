@@ -80,7 +80,7 @@ export default function DestinationsSection() {
                 </CarouselItem>
              )) : filteredDests.map((dest) => {
                 // Ensure imageUrl is valid or provide a high-fidelity fallback
-                const isValidImage = dest.imageUrl && dest.imageUrl.startsWith('http') && !dest.imageUrl.includes('.s3.amazonaws.com/');
+                const isValidImage = dest.imageUrl && dest.imageUrl.startsWith('http');
                 const finalImageUrl = isValidImage ? dest.imageUrl : `https://picsum.photos/seed/${dest.id}/600/800`;
 
                 return (

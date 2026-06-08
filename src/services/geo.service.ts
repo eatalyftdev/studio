@@ -1,6 +1,7 @@
 'use client';
 
 import { supabase } from '@/lib/supabase/client';
+import { firebaseAuth } from '@/lib/firebase/client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -63,13 +64,13 @@ export async function updateMyLocation(
  * Toggle the caller's availability flag without going fully offline.
  */
 export async function setAvailability(isAvailable: boolean): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = firebaseAuth.currentUser;
   if (!user) throw new Error('Not authenticated');
 
   const { error } = await db
     .from('live_locations')
     .update({ is_available: isAvailable })
-    .eq('user_id', user.id);
+    .eq('user_id', user.uid);
   if (error) throw error;
 }
 
@@ -77,13 +78,13 @@ export async function setAvailability(isAvailable: boolean): Promise<void> {
  * Mark the caller as offline (e.g. when they close the app).
  */
 export async function goOffline(): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = firebaseAuth.currentUser;
   if (!user) return;
 
   await db
     .from('live_locations')
     .update({ is_online: false })
-    .eq('user_id', user.id);
+    .eq('user_id', user.uid);
 }
 
 // ─── Ride Search ──────────────────────────────────────────────────────────────
@@ -111,13 +112,13 @@ export async function findNearestDrivers(
  * Creates a new ride row with status 'searching'. Returns the ride id.
  */
 export async function requestRide(params: RequestRideParams): Promise<{ id: string }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = firebaseAuth.currentUser;
   if (!user) throw new Error('Not authenticated');
 
   const { data, error } = await db
     .from('rides')
     .insert({
-      customer_id:      user.id,
+      customer_id:      user.uid,
       pickup_location:  `POINT(${params.pickupLng} ${params.pickupLat})`,
       pickup_address:   params.pickupAddress,
       dropoff_location: `POINT(${params.dropoffLng} ${params.dropoffLat})`,

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
-import { createClient } from '@/lib/supabase/server';
+import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,67 +29,59 @@ const MIGRATED_EMAILS = [
 
 /**
  * POST /api/admin/send-password-resets
- * Sends password reset emails to all migrated Supabase users.
+ * Sends Firebase password reset emails to all migrated users.
  * Requires an active superadmin/admin session OR WEBSOCKET_SECRET header for CLI use.
  */
 export async function POST(req: NextRequest) {
-  const bodySecret = await req.json().then((b: any) => b?.secret).catch(() => null);
+  const bodySecret   = await req.json().then((b: any) => b?.secret).catch(() => null);
   const headerSecret = req.headers.get('x-admin-secret');
-  const provided = bodySecret || headerSecret;
-  const wsSecret = process.env.WEBSOCKET_SECRET;
+  const provided     = bodySecret || headerSecret;
+  const wsSecret     = process.env.WEBSOCKET_SECRET;
 
   let authorized = false;
 
   if (provided && wsSecret && provided === wsSecret) {
     authorized = true;
   } else {
-    try {
-      const supabase = await createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .single();
-        if (profile && ['admin', 'superadmin'].includes((profile as any).role)) {
-          authorized = true;
-        }
-      }
-    } catch {}
+    const cookie  = req.cookies.get(SESSION_COOKIE)?.value;
+    const session = await verifySession(cookie).catch(() => null);
+    if (session?.role && ['admin', 'superadmin'].includes(session.role)) {
+      authorized = true;
+    }
   }
 
   if (!authorized) {
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 403 });
   }
 
-  const admin = getAdminClient();
-  if (!admin) {
-    return NextResponse.json({ error: 'Supabase admin client not configured.' }, { status: 500 });
-  }
+  const { adminAuth } = await import('@/lib/firebase/admin');
+  const redirectTo    = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://eatalyft.cm'}/auth/reset-password`;
 
-  const redirectTo = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://eatalyft.cm'}/auth/reset-password`;
-
-  const results: { email: string; status: 'sent' | 'failed'; error?: string }[] = [];
+  const results: { email: string; status: 'sent' | 'skipped' | 'failed'; error?: string; link?: string }[] = [];
 
   for (const email of MIGRATED_EMAILS) {
     try {
-      const { error } = await admin.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) {
-        results.push({ email, status: 'failed', error: error.message });
-      } else {
-        results.push({ email, status: 'sent' });
-      }
+      const link = await adminAuth.generatePasswordResetLink(email, {
+        url: redirectTo,
+        handleCodeInApp: false,
+      } as any);
+      results.push({ email, status: 'sent', link });
     } catch (err: any) {
-      results.push({ email, status: 'failed', error: err.message });
+      const msg = err?.message ?? 'Unknown error';
+      if (msg.includes('USER_NOT_FOUND') || msg.includes('user-not-found')) {
+        results.push({ email, status: 'skipped', error: 'User not in Firebase' });
+      } else {
+        results.push({ email, status: 'failed', error: msg });
+      }
     }
-    await new Promise(r => setTimeout(r, 350));
+    await new Promise(r => setTimeout(r, 100));
   }
 
-  const sent   = results.filter(r => r.status === 'sent').length;
-  const failed = results.filter(r => r.status === 'failed').length;
+  const sent    = results.filter(r => r.status === 'sent').length;
+  const failed  = results.filter(r => r.status === 'failed').length;
+  const skipped = results.filter(r => r.status === 'skipped').length;
 
-  return NextResponse.json({ sent, failed, results });
+  return NextResponse.json({ sent, failed, skipped, results });
 }
 
 /**

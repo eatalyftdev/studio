@@ -575,7 +575,7 @@ function TravelPageContent() {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
                     {topCities?.filter(c => c.id !== '_init').map((city) => {
-                        const isValidImage = city.imageUrl && city.imageUrl.startsWith('http') && !city.imageUrl.includes('.s3.amazonaws.com/');
+                        const isValidImage = city.imageUrl && city.imageUrl.startsWith('http');
                         const finalImageUrl = isValidImage ? city.imageUrl : `https://picsum.photos/seed/${city.id}/600/600`;
 
                         return (
@@ -618,7 +618,7 @@ function TravelPageContent() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
                         {hotels.map(hotel => {
-                            const isValidPhoto = hotel.photoUrl && hotel.photoUrl.startsWith('http') && !hotel.photoUrl.includes('.s3.amazonaws.com/');
+                            const isValidPhoto = hotel.photoUrl && hotel.photoUrl.startsWith('http');
                             const finalPhotoUrl = (isValidPhoto ? hotel.photoUrl : undefined) || ("https://picsum.photos/seed/" + hotel.id + "/600/800");
 
                             return (

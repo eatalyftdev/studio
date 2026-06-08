@@ -2,80 +2,52 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase/client';
-
-const ROLE_DASHBOARD: Record<string, string> = {
-  superadmin:   '/admin/dashboard',
-  admin:        '/admin/dashboard',
-  accountant:   '/ledger/dashboard',
-  dispatch:     '/dispatch/dashboard',
-  agency_owner: '/agency/dashboard',
-  sub_agent:    '/station/dashboard',
-  influencer:   '/creator/dashboard',
-  creator:      '/creator/dashboard',
-  driver:       '/driver/dashboard',
-  agent:        '/agent/dashboard',
-  handyman:     '/handyman/dashboard',
-  nanny:        '/nanny/dashboard',
-  maid:         '/nanny/dashboard',
-  hotel:        '/hotel/dashboard',
-  vendor:       '/vendor/dashboard',
-  customer:     '/user/dashboard',
-};
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
+import { getDashboard } from '@/lib/auth/config';
 
 export default function PendingPage() {
-  const router    = useRouter();
+  const router            = useRouter();
   const [email, setEmail] = useState('');
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) { router.replace('/user/login'); return; }
-      setEmail(user.email ?? '');
-    });
+    const unsubscribeAuth = onAuthStateChanged(firebaseAuth, async (fbUser) => {
+      if (!fbUser) {
+        router.replace('/login');
+        return;
+      }
+      setEmail(fbUser.email ?? '');
 
-    // Listen for profile status changes via Supabase Realtime
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return;
-
-      channel = supabase
-        .channel(`pending-profile-${user.id}`)
-        .on(
-          'postgres_changes',
-          {
-            event:  'UPDATE',
-            schema: 'public',
-            table:  'profiles',
-            filter: `id=eq.${user.id}`,
-          },
-          async (payload) => {
-            const newStatus = payload.new?.status as string | undefined;
-            const role      = payload.new?.role  as string | undefined;
-            if (newStatus === 'active' && role) {
-              const dest = ROLE_DASHBOARD[role] ?? '/user/dashboard';
-              router.replace(dest);
-            } else if (newStatus === 'suspended') {
-              await supabase.auth.signOut();
-              router.replace('/user/login?error=suspended');
-            }
+      const checkStatus = async () => {
+        try {
+          await fbUser.reload();
+          const token = await fbUser.getIdToken(true);
+          const meRes = await fetch('/api/auth/me', {
+            headers: { Cookie: document.cookie },
+          });
+          const { user } = await meRes.json();
+          if (user?.role && user.role !== 'pending') {
+            router.replace(getDashboard(user.role));
           }
-        )
-        .subscribe();
+        } catch {}
+      };
+
+      const interval = setInterval(checkStatus, 8000);
+      return () => clearInterval(interval);
     });
 
-    return () => { if (channel) supabase.removeChannel(channel); };
+    return () => unsubscribeAuth();
   }, [router]);
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    router.replace('/user/login');
+    await signOut(firebaseAuth);
+    await fetch('/api/auth/session', { method: 'DELETE' });
+    router.replace('/login');
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-lg p-8 text-center space-y-6">
-        {/* Animated clock icon */}
         <div className="mx-auto w-20 h-20 rounded-full bg-amber-50 flex items-center justify-center">
           <svg className="w-10 h-10 text-amber-500 animate-spin" style={{ animationDuration: '3s' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
             <circle cx="12" cy="12" r="10" />

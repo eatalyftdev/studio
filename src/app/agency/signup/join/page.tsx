@@ -7,7 +7,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
-import { supabase } from '@/lib/supabase/client';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -93,9 +94,9 @@ function JoinFlow() {
         if (!invite || !firestore) return;
         setIsLoading(true);
         try {
-            const { data: authData, error: authError } = await supabase.auth.signUp({ email: invite.email, password: values.password, options: { data: { display_name: values.name } } });
-            if (authError || !authData.user) throw new Error(authError?.message || 'Signup failed');
-            const userId = authData.user.id;
+            const cred = await createUserWithEmailAndPassword(firebaseAuth, invite.email, values.password);
+            await updateProfile(cred.user, { displayName: values.name });
+            const userId = cred.user.uid;
 
             const batch = writeBatch(firestore);
 

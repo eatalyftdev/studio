@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { generatePublicIdClient } from '@/lib/public-id-client';
 import { useFirestore } from '@/firebase';
-import { supabase } from '@/lib/supabase/client';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -92,9 +93,9 @@ export default function AgencySignupPage() {
     }
 
     try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: data.managerName } } });
-      if (authError || !authData.user) throw new Error(authError?.message || 'Signup failed');
-      const userId = authData.user.id;
+      const cred = await createUserWithEmailAndPassword(firebaseAuth, data.email, data.password);
+      await updateProfile(cred.user, { displayName: data.managerName });
+      const userId = cred.user.uid;
 
       const [firstName = 'Agency', ...lastNameParts] = data.managerName.split(' ');
       const lastName = lastNameParts.join(' ') || 'Manager';

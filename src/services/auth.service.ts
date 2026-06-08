@@ -1,11 +1,19 @@
 /**
  * Centralized auth service for all 15 EataLyft user roles.
- * Handles stale-session detection, role extraction from JWT,
- * profile fallback, and PWA resume validation.
+ * All auth operations use Firebase Auth — Supabase is data-only.
+ * Handles stale-session detection, role extraction, profile fallback,
+ * and PWA resume validation.
  */
 
+import {
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail as fbSendPasswordResetEmail,
+  signOut as fbSignOut,
+  onAuthStateChanged as fbOnAuthStateChanged,
+  type User as FBUser,
+} from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { supabase } from '@/lib/supabase/client';
-import type { Session, User } from '@supabase/supabase-js';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -23,24 +31,16 @@ export interface AuthUser {
   role:               UserRole;
   status:             AccountStatus;
   mustChangePassword: boolean;
-  session:            Session;
+  session:            { access_token: string };
 }
 
 // ── Role classification ───────────────────────────────────────────────────────
 
-/**
- * Staff roles can log in regardless of status (pending = setup incomplete,
- * not "awaiting external approval"). They see a banner until activated.
- */
 export const STAFF_ROLES: UserRole[] = [
   'superadmin', 'admin', 'accountant', 'dispatch',
   'agency_owner', 'sub_agent',
 ];
 
-/**
- * External / partner roles must have status=active to log in.
- * pending = awaiting admin approval → block with a friendly message.
- */
 export const REQUIRES_ACTIVE_ROLES: UserRole[] = [
   'driver', 'agent', 'handyman', 'nanny', 'maid',
   'hotel', 'vendor', 'influencer', 'creator', 'customer',
@@ -50,7 +50,7 @@ export function isStaffRole(role: UserRole): boolean {
   return STAFF_ROLES.includes(role);
 }
 
-// ── Role → home route map (mirrors middleware ROLE_DASHBOARD) ────────────────
+// ── Role → home route map ────────────────────────────────────────────────────
 
 export const ROLE_HOME_ROUTES: Record<UserRole, string> = {
   superadmin:   '/admin',
@@ -77,24 +77,23 @@ export function getHomeRoute(role: UserRole): string {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/** Clear all Supabase / EataLyft auth keys from localStorage + IndexedDB. */
+/** Clear all auth keys from localStorage + IndexedDB. */
 export function clearLocalAuth(): void {
   if (typeof window === 'undefined') return;
 
   const keysToRemove: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (
-      key && (
-        key.startsWith('eatalyft_auth') ||
-        key.startsWith('sb-') ||
-        key.startsWith('supabase.auth')
-      )
-    ) keysToRemove.push(key);
+    if (key && (
+      key.startsWith('eatalyft_auth') ||
+      key.startsWith('sb-') ||
+      key.startsWith('supabase.auth') ||
+      key.startsWith('eal_') ||
+      key.startsWith('firebase:')
+    )) keysToRemove.push(key);
   }
   keysToRemove.forEach(k => localStorage.removeItem(k));
 
-  // Also wipe IndexedDB store if available
   try {
     const { openDB } = require('idb');
     openDB('eatalyft_auth', 1).then((db: any) => {
@@ -104,29 +103,51 @@ export function clearLocalAuth(): void {
 }
 
 /**
- * Extract role/status from JWT app_metadata (populated by the custom hook).
- * Falls back to a direct profiles query if the hook hasn't fired yet.
+ * Resolve role/status for a Firebase user.
+ * Fast path: Firebase custom claims (set by /api/auth/set-role).
+ * Fallback: /api/auth/me endpoint (reads session cookie).
+ * Last resort: Supabase profiles table (legacy data during migration).
  */
-async function resolveProfile(user: User): Promise<{
+async function resolveProfile(fbUser: FBUser): Promise<{
   role: UserRole | null;
   status: AccountStatus;
   mustChangePassword: boolean;
 }> {
-  // Fast path — hook has already injected claims into JWT
-  const role               = user.app_metadata?.role as UserRole | undefined;
-  const status             = user.app_metadata?.status as AccountStatus | undefined;
-  const mustChangePassword = user.app_metadata?.must_change_password as boolean | undefined;
+  // Fast path: custom claims already in token
+  const tokenResult = await fbUser.getIdTokenResult().catch(() => null);
+  const claims = tokenResult?.claims;
+  const claimRole   = claims?.role as UserRole | undefined;
+  const claimStatus = claims?.status as AccountStatus | undefined;
 
-  if (role && status) {
-    return { role, status, mustChangePassword: mustChangePassword ?? false };
+  if (claimRole && claimStatus) {
+    return {
+      role:               claimRole,
+      status:             claimStatus,
+      mustChangePassword: (claims?.must_change_password as boolean) ?? false,
+    };
   }
 
-  // Slow path — hook not yet registered; fetch from profiles table
+  // Fallback: session endpoint
+  try {
+    const res = await fetch('/api/auth/me');
+    if (res.ok) {
+      const { user: p } = await res.json();
+      if (p?.role) {
+        return {
+          role:               p.role as UserRole,
+          status:             (p.status ?? 'active') as AccountStatus,
+          mustChangePassword: p.mustChangePassword ?? false,
+        };
+      }
+    }
+  } catch { /* network error */ }
+
+  // Last resort: Supabase profiles table (legacy migration path)
   try {
     const { data: profile } = await supabase
       .from('profiles')
       .select('role, status, must_change_password')
-      .eq('id', user.id)
+      .or(`id.eq.${fbUser.uid},firebase_uid.eq.${fbUser.uid}`)
       .single();
 
     if (profile) {
@@ -137,7 +158,7 @@ async function resolveProfile(user: User): Promise<{
         mustChangePassword: p.must_change_password ?? false,
       };
     }
-  } catch { /* network error — handled below */ }
+  } catch { /* Supabase not available */ }
 
   return { role: null, status: 'pending', mustChangePassword: false };
 }
@@ -148,51 +169,63 @@ export async function signIn(
   email: string,
   password: string,
 ): Promise<{ user: AuthUser; error: null } | { user: null; error: string }> {
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  try {
+    const cred = await signInWithEmailAndPassword(
+      firebaseAuth,
+      email.trim().toLowerCase(),
+      password
+    );
 
-  if (error || !data.session || !data.user) {
-    return { user: null, error: error?.message ?? 'Sign in failed' };
-  }
+    const fbUser = cred.user;
+    const { role, status, mustChangePassword } = await resolveProfile(fbUser);
 
-  const { role, status, mustChangePassword } = await resolveProfile(data.user);
+    if (status === 'suspended') {
+      await fbSignOut(firebaseAuth);
+      clearLocalAuth();
+      return { user: null, error: 'Your account has been suspended. Contact support.' };
+    }
 
-  // Always block suspended accounts
-  if (status === 'suspended') {
-    await supabase.auth.signOut({ scope: 'local' });
-    clearLocalAuth();
-    return { user: null, error: 'Your account has been suspended. Contact support.' };
-  }
+    if (!role) {
+      await fbSignOut(firebaseAuth);
+      clearLocalAuth();
+      return { user: null, error: 'Account has no role assigned. Contact support.' };
+    }
 
-  if (!role) {
-    await supabase.auth.signOut({ scope: 'local' });
-    clearLocalAuth();
-    return { user: null, error: 'Account has no role assigned. Contact support.' };
-  }
+    if (!isStaffRole(role) && status !== 'active') {
+      await fbSignOut(firebaseAuth);
+      clearLocalAuth();
+      return {
+        user: null,
+        error: status === 'pending'
+          ? 'Your account is pending approval. You will be notified once activated.'
+          : 'Your account is incomplete. Please complete your profile first.',
+      };
+    }
 
-  // External/partner roles need active status
-  if (!isStaffRole(role) && status !== 'active') {
-    await supabase.auth.signOut({ scope: 'local' });
-    clearLocalAuth();
+    const idToken = await fbUser.getIdToken(true);
+
     return {
-      user: null,
-      error: status === 'pending'
-        ? 'Your account is pending approval. You will be notified once activated.'
-        : 'Your account is incomplete. Please complete your profile first.',
+      user: {
+        id:                 fbUser.uid,
+        email:              fbUser.email ?? null,
+        role,
+        status,
+        mustChangePassword,
+        session:            { access_token: idToken },
+      },
+      error: null,
     };
+  } catch (err: any) {
+    const code = err?.code ?? '';
+    const message =
+      code === 'auth/user-not-found'      ? 'No account found with this email.' :
+      code === 'auth/wrong-password'       ? 'Incorrect password.' :
+      code === 'auth/invalid-credential'   ? 'Invalid email or password.' :
+      code === 'auth/too-many-requests'    ? 'Too many attempts. Please try again later.' :
+      code === 'auth/user-disabled'        ? 'This account has been disabled.' :
+      err?.message || 'Sign in failed';
+    return { user: null, error: message };
   }
-
-  // Staff with pending status: let them in — dashboard will show a setup banner
-  return {
-    user: {
-      id:                 data.user.id,
-      email:              data.user.email ?? null,
-      role,
-      status,
-      mustChangePassword,
-      session:            data.session,
-    },
-    error: null,
-  };
 }
 
 // ── Send password reset ───────────────────────────────────────────────────────
@@ -203,107 +236,79 @@ export async function sendPasswordReset(
   const redirectTo =
     typeof window !== 'undefined'
       ? `${window.location.origin}/auth/reset-password`
-      : '/auth/reset-password';
+      : `${process.env.NEXT_PUBLIC_SITE_URL || 'https://eatalyft.cm'}/auth/reset-password`;
 
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-  return { error: error?.message ?? null };
+  try {
+    await fbSendPasswordResetEmail(firebaseAuth, email.trim().toLowerCase(), {
+      url: redirectTo,
+      handleCodeInApp: false,
+    });
+    return { error: null };
+  } catch (err: any) {
+    return { error: err?.message ?? 'Failed to send reset email' };
+  }
 }
 
 // ── Sign out ─────────────────────────────────────────────────────────────────
 
 export async function signOut(): Promise<void> {
   try {
-    await supabase.auth.signOut({ scope: 'local' });
+    await fbSignOut(firebaseAuth);
   } catch {
-    // Session may already be gone on the server — clear local state anyway
-  } finally {
-    clearLocalAuth();
+    // Firebase sign-out failed — continue clearing local state
+  }
+  clearLocalAuth();
+  if (typeof window !== 'undefined') {
+    fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
   }
 }
 
 // ── Get current session ───────────────────────────────────────────────────────
 
 export async function getCurrentSession(): Promise<AuthUser | null> {
-  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !session) return null;
+  const fbUser = firebaseAuth.currentUser;
+  if (!fbUser) return null;
 
-  // Validates JWT against server — catches stale / purged sessions
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
-  if (userError || !user) {
-    clearLocalAuth();
-    return null;
-  }
-
-  const { role, status, mustChangePassword } = await resolveProfile(user);
+  const { role, status, mustChangePassword } = await resolveProfile(fbUser);
   if (!role) return null;
 
-  return { id: user.id, email: user.email ?? null, role, status, mustChangePassword, session };
+  const idToken = await fbUser.getIdToken().catch(() => null);
+  if (!idToken) return null;
+
+  return {
+    id:                 fbUser.uid,
+    email:              fbUser.email ?? null,
+    role,
+    status,
+    mustChangePassword,
+    session:            { access_token: idToken },
+  };
 }
 
 // ── Startup guard ─────────────────────────────────────────────────────────────
 
 /**
  * Call on app startup before rendering any protected route.
- * Aggressively clears stale tokens so users land on login
- * instead of a broken auth loop.
+ * Returns the current Firebase user's AuthUser, or null if not signed in.
  */
 export async function validateOrClearSession(): Promise<AuthUser | null> {
-  // Nothing stored locally — skip the round trip
-  if (typeof window !== 'undefined') {
-    const stored = localStorage.getItem('eatalyft_auth_session');
-    if (!stored) return null;
-  }
+  const fbUser = firebaseAuth.currentUser;
+  if (!fbUser) return null;
 
   try {
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session) {
-      clearLocalAuth();
-      return null;
-    }
+    const { role, status, mustChangePassword } = await resolveProfile(fbUser);
+    if (!role) { clearLocalAuth(); return null; }
 
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError) {
-      // Any error (session_not_found, JWT expired, 403) → clear and restart
-      clearLocalAuth();
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-      return null;
-    }
-    if (!user) {
-      clearLocalAuth();
-      return null;
-    }
-
-    const role   = user.app_metadata?.role as UserRole | undefined;
-    const status = user.app_metadata?.status as AccountStatus | undefined;
-
-    if (!role) {
-      // Hook may not have run yet — fetch from profiles
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role, status, must_change_password')
-        .eq('id', user.id)
-        .single();
-
-      if (!profile) { clearLocalAuth(); return null; }
-
-      const p2 = profile as any;
-      return {
-        id:                 user.id,
-        email:              user.email ?? null,
-        role:               p2.role as UserRole,
-        status:             p2.status as AccountStatus,
-        mustChangePassword: p2.must_change_password ?? false,
-        session,
-      };
-    }
+    const idToken = await fbUser.getIdToken(true).catch(() => null);
+    if (!idToken) { clearLocalAuth(); return null; }
 
     return {
-      id:                 user.id,
-      email:              user.email ?? null,
+      id:                 fbUser.uid,
+      email:              fbUser.email ?? null,
       role,
       status:             status ?? 'active',
-      mustChangePassword: user.app_metadata?.must_change_password ?? false,
-      session,
+      mustChangePassword,
+      session:            { access_token: idToken },
     };
   } catch {
     clearLocalAuth();
@@ -316,31 +321,32 @@ export async function validateOrClearSession(): Promise<AuthUser | null> {
 export function onAuthStateChange(
   callback: (user: AuthUser | null) => void,
 ) {
-  return supabase.auth.onAuthStateChange(async (event, session) => {
-    if (event === 'SIGNED_OUT') {
+  const unsubscribe = fbOnAuthStateChanged(firebaseAuth, async (fbUser) => {
+    if (!fbUser) {
       clearLocalAuth();
       callback(null);
       return;
     }
 
-    if (
-      event === 'TOKEN_REFRESHED' ||
-      event === 'SIGNED_IN'       ||
-      event === 'USER_UPDATED'
-    ) {
-      if (!session?.user) { callback(null); return; }
-
-      const { role, status, mustChangePassword } = await resolveProfile(session.user);
+    try {
+      const { role, status, mustChangePassword } = await resolveProfile(fbUser);
       if (!role) { callback(null); return; }
 
+      const idToken = await fbUser.getIdToken().catch(() => null);
+      if (!idToken) { callback(null); return; }
+
       callback({
-        id:                 session.user.id,
-        email:              session.user.email ?? null,
+        id:                 fbUser.uid,
+        email:              fbUser.email ?? null,
         role,
         status,
         mustChangePassword,
-        session,
+        session:            { access_token: idToken },
       });
+    } catch {
+      callback(null);
     }
   });
+
+  return { data: { subscription: { unsubscribe } } };
 }

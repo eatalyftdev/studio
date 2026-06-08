@@ -1,26 +1,24 @@
-import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST() {
+export async function POST(req: NextRequest) {
   try {
-    const supabase = await createServerSupabaseClient();
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    const cookie  = req.cookies.get(SESSION_COOKIE)?.value;
+    const session = await verifySession(cookie);
 
-    if (userError || !user) {
+    if (!session?.uid) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { error: updateError } = await (supabase as any)
-      .from('profiles')
-      .update({ must_change_password: false })
-      .eq('id', user.id);
-
-    if (updateError) {
-      return NextResponse.json({ error: updateError.message }, { status: 500 });
-    }
+    const { adminAuth } = await import('@/lib/firebase/admin');
+    const existing = (await adminAuth.getUser(session.uid)).customClaims ?? {};
+    await adminAuth.setCustomUserClaims(session.uid, {
+      ...existing,
+      must_change_password: false,
+    });
 
     return NextResponse.json({ success: true });
   } catch (err: any) {

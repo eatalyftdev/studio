@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
-import { supabase } from '@/lib/supabase/client';
-import { getDashboardForRole } from '@/lib/role-routes';
+import { reload, sendEmailVerification } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
+import { getDashboard } from '@/lib/auth/config';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
@@ -15,29 +16,27 @@ export default function VerifyEmailPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
-  const [resendLoading, setResendLoading] = useState(false);
+  const [resendLoading,   setResendLoading]   = useState(false);
   const [continueLoading, setContinueLoading] = useState(false);
 
   const getRoleDashboard = async (): Promise<string> => {
     if (!user) return '/user/dashboard';
     try {
-      const { data } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.uid)
-        .single();
-      return getDashboardForRole((data as any)?.role);
+      const res  = await fetch('/api/auth/me');
+      const body = await res.json();
+      return getDashboard(body?.user?.role ?? 'customer');
     } catch {
       return '/user/dashboard';
     }
   };
 
   const checkVerified = async (): Promise<boolean> => {
-    const { data } = await supabase.auth.refreshSession();
-    return !!data.session?.user?.email_confirmed_at;
+    const fbUser = firebaseAuth.currentUser;
+    if (!fbUser) return false;
+    await reload(fbUser);
+    return fbUser.emailVerified;
   };
 
-  // Poll every 5 seconds to detect verification
   useEffect(() => {
     if (!user || user.emailVerified) return;
     const interval = setInterval(async () => {
@@ -52,7 +51,6 @@ export default function VerifyEmailPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, router]);
 
-  // If already verified, redirect immediately
   useEffect(() => {
     if (user?.emailVerified) {
       getRoleDashboard().then(dest => router.push(dest));
@@ -80,14 +78,14 @@ export default function VerifyEmailPage() {
   };
 
   const handleResendVerification = async () => {
-    if (!user?.email) {
+    const fbUser = firebaseAuth.currentUser;
+    if (!fbUser) {
       toast({ variant: 'destructive', title: 'Not Logged In', description: 'You need to be logged in to resend a verification email.' });
       return;
     }
     setResendLoading(true);
     try {
-      const { error } = await supabase.auth.resend({ type: 'signup', email: user.email });
-      if (error) throw error;
+      await sendEmailVerification(fbUser);
       toast({ title: 'Email Sent!', description: 'A new verification email has been sent to your address.' });
     } catch (error) {
       toast({ variant: 'destructive', title: 'Error Sending Email', description: (error as Error).message || 'Could not resend verification email.' });
@@ -114,7 +112,7 @@ export default function VerifyEmailPage() {
             <span className="font-semibold text-foreground">
               {isUserLoading ? 'your email' : user?.email}
             </span>.
-            Click the link in the email, then click "Continue" below.
+            Click the link in the email, then click &quot;Continue&quot; below.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -125,7 +123,7 @@ export default function VerifyEmailPage() {
             {resendLoading ? 'Sending...' : 'Resend Verification Email'}
           </Button>
           <Button variant="outline" className="w-full" asChild>
-            <Link href="/user/login">Back to Login</Link>
+            <Link href="/login">Back to Login</Link>
           </Button>
         </CardContent>
       </Card>

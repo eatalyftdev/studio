@@ -101,7 +101,6 @@ export default function EditProfilePage() {
     try {
       if (user.displayName !== `${data.firstName} ${data.lastName}`) {
         await (supabase as any).from('profiles').update({ display_name: `${data.firstName} ${data.lastName}` }).eq('id', user.uid);
-        await supabase.auth.updateUser({ data: { display_name: `${data.firstName} ${data.lastName}` } });
       }
 
       if (!userRef) return;

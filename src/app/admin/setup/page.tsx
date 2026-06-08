@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { supabase } from '@/lib/supabase/client';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { firebaseAuth } from '@/lib/firebase/client';
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
@@ -58,9 +59,9 @@ export default function AdminSetupPage() {
     }
 
     try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({ email: data.email, password: data.password, options: { data: { display_name: data.displayName } } });
-      if (authError || !authData.user) throw new Error(authError?.message || 'Account creation failed');
-      const user = { uid: authData.user.id };
+      const cred = await createUserWithEmailAndPassword(firebaseAuth, data.email, data.password);
+      await updateProfile(cred.user, { displayName: data.displayName });
+      const user = { uid: cred.user.uid };
       
       const batch = writeBatch(firestore);
 
