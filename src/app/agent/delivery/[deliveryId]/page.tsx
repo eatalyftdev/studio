@@ -238,7 +238,7 @@ function DeliveryTerminalContent() {
         
         const unsubscribe = onSnapshot(deliveryRef, async (deliverySnap) => {
             if (deliverySnap.exists()) {
-                const deliveryData = { ...(deliverySnap.data() as Omit<Delivery, 'id'>), id: deliverySnap.id, orderType: type || 'parcel' };
+                const deliveryData = { ...(deliverySnap.data() as Omit<Delivery, 'id'>), id: deliverySnap.id, orderType: (type || 'parcel') as 'food' | 'parcel' };
                 setDelivery(deliveryData);
 
                 if (deliveryData.userId) {
