@@ -1,16 +1,5 @@
 declare module 'lucide-react';
 
-declare module 'firebase/app';
-declare module 'firebase/auth';
-declare module 'firebase/firestore';
-declare module 'firebase/storage';
-declare module 'firebase/messaging';
-declare module 'firebase/database';
-declare module 'firebase/analytics';
-declare module 'firebase/functions';
-declare module 'firebase/remote-config';
-declare module 'firebase/performance';
-
 declare module 'date-fns';
 
 declare module 'firebase-admin' {

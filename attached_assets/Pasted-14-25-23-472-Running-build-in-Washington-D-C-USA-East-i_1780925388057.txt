@@ -1,0 +1,43 @@
+14:25:23.472 Running build in Washington, D.C., USA (East) – iad1
+14:25:23.473 Build machine configuration: 2 cores, 8 GB
+14:25:23.672 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: e25441e)
+14:25:26.277 Warning: Failed to fetch one or more git submodules
+14:25:26.278 Cloning completed: 2.604s
+14:25:27.772 Restored build cache from previous deployment (B3LKyvjfaAhdSeXFy6vQSX5oy9BT)
+14:25:27.992 Running "vercel build"
+14:25:28.016 Vercel CLI 54.9.0
+14:25:28.415 Installing dependencies...
+14:25:29.905 
+14:25:29.906 removed 2 packages in 1s
+14:25:29.906 
+14:25:29.907 153 packages are looking for funding
+14:25:29.907   run `npm fund` for details
+14:25:29.937 Detected Next.js version: 15.5.19
+14:25:29.943 Running "npm run build"
+14:25:30.043 
+14:25:30.043 > nextn@0.1.0 build
+14:25:30.044 > NODE_ENV=production next build
+14:25:30.044 
+14:25:30.808    ▲ Next.js 15.5.19
+14:25:30.809 
+14:25:30.912  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+14:25:31.015    Creating an optimized production build ...
+14:25:31.899  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+14:26:32.788  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+14:26:35.439  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+14:26:55.595  ✓ Compiled successfully in 81s
+14:26:55.601    Linting and checking validity of types ...
+14:27:39.293 Failed to compile.
+14:27:39.293 
+14:27:39.293 ./src/hooks/useAuth.ts:26:9
+14:27:39.294 Type error: Cannot use namespace 'User' as a type.
+14:27:39.294 
+14:27:39.294   24 |
+14:27:39.294   25 | interface AuthState {
+14:27:39.294 > 26 |   user: User | null
+14:27:39.294      |         ^
+14:27:39.295   27 |   /** Kept for interface compatibility — always null (Firebase has no session object). */
+14:27:39.295   28 |   session: null
+14:27:39.295   29 |   role: AppRole | null
+14:27:39.402 Next.js build worker exited with code: 1 and signal: null
+14:27:39.437 Error: Command "npm run build" exited with 1
