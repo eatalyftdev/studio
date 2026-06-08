@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import type { User, Session } from '@supabase/supabase-js'
-import { createClient } from '@/lib/supabase/client'
+import { onAuthStateChanged, type User } from 'firebase/auth'
+import { firebaseAuth } from '@/lib/firebase/client'
 
 export type AppRole =
   | 'superadmin'
@@ -24,7 +24,8 @@ export type AppRole =
 
 interface AuthState {
   user: User | null
-  session: Session | null
+  /** Kept for interface compatibility — always null (Firebase has no session object). */
+  session: null
   role: AppRole | null
   status: string | null
   mustChangePassword: boolean
@@ -32,49 +33,47 @@ interface AuthState {
   isAuthenticated: boolean
 }
 
+const INITIAL: AuthState = {
+  user: null,
+  session: null,
+  role: null,
+  status: null,
+  mustChangePassword: false,
+  isLoading: true,
+  isAuthenticated: false,
+}
+
 export function useAuth(): AuthState {
-  const [state, setState] = useState<AuthState>({
-    user: null,
-    session: null,
-    role: null,
-    status: null,
-    mustChangePassword: false,
-    isLoading: true,
-    isAuthenticated: false,
-  })
+  const [state, setState] = useState<AuthState>(INITIAL)
 
   useEffect(() => {
-    const supabase = createClient()
+    const unsub = onAuthStateChanged(firebaseAuth, async (user) => {
+      if (!user) {
+        setState({ ...INITIAL, isLoading: false })
+        return
+      }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const user = session?.user ?? null
-      setState({
-        user,
-        session,
-        role: (user?.app_metadata?.role as AppRole) ?? null,
-        status: user?.app_metadata?.status ?? null,
-        mustChangePassword: user?.app_metadata?.must_change_password ?? false,
-        isLoading: false,
-        isAuthenticated: !!user,
-      })
-    })
+      try {
+        // Custom claims live in the ID token result
+        const result = await user.getIdTokenResult()
+        const claims = result.claims as Record<string, unknown>
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        const user = session?.user ?? null
         setState({
           user,
-          session,
-          role: (user?.app_metadata?.role as AppRole) ?? null,
-          status: user?.app_metadata?.status ?? null,
-          mustChangePassword: user?.app_metadata?.must_change_password ?? false,
+          session: null,
+          role: (claims.role as AppRole) ?? null,
+          status: (claims.status as string) ?? null,
+          mustChangePassword: claims.must_change_password === true,
           isLoading: false,
-          isAuthenticated: !!user,
+          isAuthenticated: true,
         })
+      } catch {
+        // Token fetch failed — treat as unauthenticated
+        setState({ ...INITIAL, isLoading: false })
       }
-    )
+    })
 
-    return () => subscription.unsubscribe()
+    return unsub
   }, [])
 
   return state
