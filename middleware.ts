@@ -1,7 +1,9 @@
+import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { createMiddlewareClient } from '@/lib/supabase/middleware-client'
 
-// ── Role → dashboard ─────────────────────────────────────────
+const isProd = process.env.NODE_ENV === 'production'
+
+// ── Role → dashboard (all 14 portals) ────────────────────────────────────────
 const ROLE_DASHBOARD: Record<string, string> = {
   superadmin:   '/admin/dashboard',
   admin:        '/admin/dashboard',
@@ -21,183 +23,161 @@ const ROLE_DASHBOARD: Record<string, string> = {
   customer:     '/user/dashboard',
 }
 
-// ── Prefix → allowed roles ────────────────────────────────────
-const PROTECTED: Array<{ prefix: string; roles: string[] }> = [
-  { prefix: '/admin',    roles: ['admin','superadmin','accountant','dispatch'] },
-  { prefix: '/ledger',   roles: ['accountant','superadmin','admin'] },
-  { prefix: '/dispatch', roles: ['dispatch','superadmin','admin'] },
-  { prefix: '/driver',   roles: ['driver','superadmin','admin'] },
-  { prefix: '/agent',    roles: ['agent','superadmin','admin'] },
-  { prefix: '/vendor',   roles: ['vendor','superadmin','admin'] },
-  { prefix: '/hotel',    roles: ['hotel','superadmin','admin'] },
-  { prefix: '/handyman', roles: ['handyman','superadmin','admin'] },
-  { prefix: '/nanny',    roles: ['nanny','maid','superadmin','admin'] },
-  { prefix: '/agency',   roles: ['agency_owner','sub_agent','superadmin','admin'] },
-  { prefix: '/station',  roles: ['sub_agent','agency_owner','superadmin','admin'] },
-  { prefix: '/creator',  roles: ['creator','influencer','superadmin','admin'] },
-  { prefix: '/user',     roles: ['customer','superadmin','admin'] },
+// ── Protected prefixes — require a valid Supabase session ─────────────────────
+const PROTECTED_PREFIXES = [
+  '/admin', '/ledger', '/dispatch', '/agency', '/station',
+  '/creator', '/driver', '/agent', '/handyman', '/nanny',
+  '/hotel', '/vendor', '/user', '/dashboard',
 ]
 
-// Public auth paths — no session required
-const PUBLIC_AUTH = new Set([
-  '/admin/login','/driver/login','/agent/login','/vendor/login',
-  '/hotel/login','/handyman/login','/nanny/login','/agency/login',
-  '/station/login','/creator/login','/ledger/login','/dispatch/login',
-  '/user/login','/user/register','/login','/register',
-  '/forgot-password','/auth/pending','/auth/callback','/auth/login',
-  '/auth/confirm','/auth/reset-password','/auth/bootstrap','/auth/signup',
-  '/auth/update-password','/admin/setup',
-])
-
-// Always-public path prefixes (no auth check at all)
-const ALWAYS_PUBLIC_PREFIXES = [
-  '/_next/','/_vercel/','/static/','/api/','/favicon','/robots',
-  '/sitemap','/manifest','/sw.js','/icons/','/images/','/og/',
+// ── Auth-only paths — logged-in users are bounced to their dashboard ──────────
+const AUTH_ONLY_PATHS = [
+  '/auth/login', '/auth/signup', '/auth/reset-password',
+  '/admin/login', '/driver/login', '/agent/login', '/vendor/login',
+  '/hotel/login', '/handyman/login', '/nanny/login', '/agency/login',
+  '/station/login', '/creator/login', '/ledger/login', '/dispatch/login',
+  '/user/login', '/user/register', '/login', '/register',
 ]
 
-// Always-public exact/prefix routes (marketing pages)
-const ALWAYS_PUBLIC_ROUTES = [
-  '/','  /about','/contact','/faq','/blog',
-  '/food','/bus','/rides','/parcels','/terms','/privacy','/cookie',
+// ── Always-public paths (marketing pages, no auth check) ─────────────────────
+const PUBLIC_PREFIXES = [
+  '/_next/', '/api/', '/static/', '/icons/', '/images/', '/og/',
+  '/splash/', '/fonts/', '/sw.js', '/favicon', '/robots',
+  '/sitemap', '/manifest',
+]
+
+const PUBLIC_EXACT = ['/', '/about', '/contact', '/faq', '/blog',
+  '/food', '/bus', '/rides', '/parcels', '/terms', '/privacy', '/cookie',
+  '/auth/pending', '/auth/callback', '/auth/confirm', '/auth/update-password',
+  '/auth/bootstrap', '/admin/setup', '/admin/change-password',
 ]
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // 1. Always-public prefixes — skip auth entirely
-  if (ALWAYS_PUBLIC_PREFIXES.some(p => pathname.startsWith(p))) {
+  // 1. Skip static assets and internal Next.js routes
+  if (PUBLIC_PREFIXES.some(p => pathname.startsWith(p)) || pathname.includes('.')) {
     return NextResponse.next()
   }
 
-  // 2. Marketing pages — skip auth entirely
-  if (ALWAYS_PUBLIC_ROUTES.some(r => pathname === r || pathname.startsWith(r + '/'))) {
+  // 2. Always-public routes — no auth check
+  if (PUBLIC_EXACT.some(r => pathname === r || pathname.startsWith(r + '/'))) {
     return NextResponse.next()
   }
 
-  // 3. Subdomain → apex redirect (production only)
-  const host       = request.headers.get('host') || ''
-  const apexDomain = process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm'
-  if (
-    process.env.NODE_ENV === 'production' &&
-    !host.startsWith('www.') &&
-    host !== apexDomain &&
-    host.endsWith(`.${apexDomain}`)
-  ) {
-    const sub = host.split('.')[0]
-    if (sub) {
-      return NextResponse.redirect(
-        new URL(`https://${apexDomain}/${sub}${pathname}`, request.url), 301
-      )
-    }
-  }
-
-  // ── Build SSR Supabase client (refreshes session cookie automatically) ──
-  // IMPORTANT: Must return `response` on pass-throughs so refreshed cookie
-  // is written back to the browser.
+  // 3. Supabase env not configured — let page handle its own auth
   const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL  || ''
   const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-
-  // If Supabase is not configured, allow public routes and login pages through
   if (!supabaseUrl || !supabaseAnon) {
-    const match = PROTECTED.find(({ prefix }) => pathname.startsWith(prefix))
-    if (match) {
-      const sub = pathname.slice(match.prefix.length)
-      if (sub === '/login' || sub === '/register' || sub === '/signup' || sub === '' ||
-          sub.startsWith('/signup/')) return NextResponse.next()
-      const loginUrl = new URL(`${match.prefix}/login`, request.url)
-      loginUrl.searchParams.set('next', pathname)
-      return NextResponse.redirect(loginUrl)
-    }
     return NextResponse.next()
   }
 
-  const { supabase, response } = createMiddlewareClient(request)
+  // 4. Build Supabase client that reads AND writes the session cookie
+  //    IMPORTANT: Do NOT add any logic between here and getUser() —
+  //    the cookie must be refreshed on every matched request.
+  let supabaseResponse = NextResponse.next({ request })
 
-  // IMPORTANT: Do NOT insert any logic between createMiddlewareClient and getUser().
-  // Any early return before getUser() breaks token refresh.
-  const { data: { user } } = await supabase.auth.getUser()
+  const supabase = createServerClient(
+    supabaseUrl,
+    supabaseAnon,
+    {
+      cookieOptions: {
+        name:     'sb-mwrqparialiqdfgxiave-auth-token',
+        domain:   isProd ? 'eatalyft.cm' : undefined,
+        path:     '/',
+        sameSite: 'lax' as const,
+        secure:   isProd,
+        maxAge:   60 * 60 * 24 * 7,
+      },
+      cookies: {
+        getAll() {
+          return request.cookies.getAll()
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          )
+          supabaseResponse = NextResponse.next({ request })
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, options)
+          )
+        },
+      },
+    }
+  )
 
-  // Read role/status from app_metadata (set by custom_access_token_hook in DB).
-  // This avoids a DB round-trip on every request — the JWT carries these claims.
-  const role         = user?.app_metadata?.role        as string | null ?? null
-  const status       = user?.app_metadata?.status      as string | null ?? null
-  const mustChangePw = user?.app_metadata?.must_change_password as boolean ?? false
+  // 5. Validate the session — getUser() verifies with auth server,
+  //    getSession() only trusts the cookie without server check.
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
 
-  // Helper: redirect while preserving the refreshed session cookie
-  function redirect(url: string, statusCode = 302): NextResponse {
+  const isProtected = PROTECTED_PREFIXES.some(p => pathname.startsWith(p))
+  const isAuthRoute = AUTH_ONLY_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'))
+
+  // Helper: build redirect while preserving refreshed cookie
+  function redirectTo(url: string, statusCode = 302): NextResponse {
     const res = NextResponse.redirect(new URL(url, request.url), statusCode)
-    response.cookies.getAll().forEach(({ name, value }) => res.cookies.set(name, value))
+    // Copy refreshed cookie so it survives the redirect
+    supabaseResponse.cookies.getAll().forEach(({ name, value }) =>
+      res.cookies.set(name, value)
+    )
     return res
   }
 
-  // 4. /auth/pending is always passable
-  if (pathname === '/auth/pending') return response
-
-  // 5. Public auth pages — allow unauthenticated; redirect authenticated → their dashboard
-  if (PUBLIC_AUTH.has(pathname)) {
-    if (user && role) {
-      return redirect(ROLE_DASHBOARD[role] ?? '/user/dashboard')
-    }
-    return response
-  }
-
-  // 6. /admin/change-password — requires session
-  if (pathname === '/admin/change-password') {
-    if (!user) return redirect('/admin/login')
-    return response
-  }
-
-  // 7. /dashboard bare → role dashboard
-  if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
-    if (!user || !role) return redirect('/user/login')
-    return redirect(ROLE_DASHBOARD[role] ?? '/user/dashboard')
-  }
-
-  // 8. Protected prefix matching
-  const match = PROTECTED.find(({ prefix }) => pathname.startsWith(prefix))
-  if (match) {
-    // Login / register / signup sub-paths within a prefix are always public
-    const sub = pathname.slice(match.prefix.length)
-    if (sub === '/login' || sub === '/register' || sub === '/signup' || sub === '' ||
-        sub.startsWith('/signup/')) return response
-
-    // No session → send to the portal's login page
-    if (!user || !role) {
-      const loginUrl = new URL(`${match.prefix}/login`, request.url)
-      loginUrl.searchParams.set('next', pathname)
-      const res = NextResponse.redirect(loginUrl)
-      response.cookies.getAll().forEach(({ name, value }) => res.cookies.set(name, value))
-      return res
+  // 6. No session + protected route
+  if (!user && isProtected) {
+    if (authError) {
+      // 403 / session_not_found = truly invalid token → redirect + clear stale cookie
+      if (authError.status === 403 || authError.message?.includes('session')) {
+        const dest = pathname.startsWith('/admin') ? '/admin/login' : '/auth/login'
+        const loginUrl = new URL(dest, request.url)
+        loginUrl.searchParams.set('next', pathname)
+        const res = NextResponse.redirect(loginUrl)
+        res.cookies.delete('sb-mwrqparialiqdfgxiave-auth-token')
+        return res
+      }
+      // Network/timeout — let the page handle it rather than force a false logout
+      return supabaseResponse
     }
 
-    // must_change_password gate
-    if (mustChangePw) return redirect('/admin/change-password')
+    // No session at all (not an error, just unauthenticated)
+    const dest = pathname.startsWith('/admin') ? '/admin/login' : '/auth/login'
+    const loginUrl = new URL(dest, request.url)
+    loginUrl.searchParams.set('next', pathname)
+    return redirectTo(loginUrl.toString())
+  }
 
-    // Suspended account gate
+  // 7. Has session + on an auth-only page → redirect to role dashboard
+  if (user && isAuthRoute) {
+    const role = (user.app_metadata?.role as string | undefined) ?? 'customer'
+    return redirectTo(ROLE_DASHBOARD[role] ?? '/user/dashboard')
+  }
+
+  // 8. must_change_password gate
+  if (user && isProtected) {
+    const mustChangePw = user.app_metadata?.must_change_password === true
+    if (mustChangePw && pathname !== '/admin/change-password') {
+      return redirectTo('/admin/change-password')
+    }
+
+    const status = (user.app_metadata?.status as string | undefined) ?? 'active'
     if (status === 'suspended') {
-      const res = redirect('/auth/login?error=suspended')
+      const res = redirectTo('/auth/login?error=suspended')
       res.cookies.delete('sb-mwrqparialiqdfgxiave-auth-token')
       return res
     }
 
-    // Pending approval gate (non-admin roles)
-    if (status === 'pending' && !['admin','superadmin'].includes(role)) {
-      return redirect('/auth/pending')
-    }
-
-    // Wrong-role access → redirect to own dashboard
-    if (!match.roles.includes(role)) {
-      return redirect(ROLE_DASHBOARD[role] ?? '/user/dashboard')
+    if (status === 'pending') {
+      return redirectTo('/auth/pending')
     }
   }
 
-  // IMPORTANT: always return response for pass-throughs — it carries
-  // the refreshed session cookie that keeps the user logged in.
-  return response
+  // 9. Pass through — MUST return supabaseResponse so the refreshed cookie
+  //    is written back to the browser.
+  return supabaseResponse
 }
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest\\.json|sw\\.js|icons|images).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest\\.json|sw\\.js|icons|images|splash|og).*)',
   ],
 }
