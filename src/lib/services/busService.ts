@@ -34,7 +34,7 @@ export async function getUpcomingTrips(
     orderBy('departureTime', 'asc')
   );
   const snap = await getDocs(q);
-  let trips = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BusTrip));
+  let trips = snap.docs.map((d) => ({ id: d.id, ...(d.data() as BusTrip) }));
 
   if (from) {
     trips = trips.filter((t) =>
@@ -56,7 +56,7 @@ export function subscribeTripSeats(
 ): Unsubscribe {
   return onSnapshot(doc(db, 'busTrips', tripId), (snap) => {
     if (snap.exists()) {
-      callback({ id: snap.id, ...snap.data() } as BusTrip);
+      callback({ id: snap.id, ...(snap.data() as BusTrip) });
     }
   });
 }
@@ -67,7 +67,7 @@ export async function getTripById(
 ): Promise<BusTrip | null> {
   const snap = await getDoc(doc(db, 'busTrips', tripId));
   if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() } as BusTrip;
+  return { id: snap.id, ...(snap.data() as BusTrip) };
 }
 
 export async function getBookingById(
@@ -76,7 +76,7 @@ export async function getBookingById(
 ): Promise<BusBooking | null> {
   const snap = await getDoc(doc(db, 'busBookings', bookingId));
   if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() } as BusBooking;
+  return { id: snap.id, ...(snap.data() as BusBooking) };
 }
 
 export async function getUserBookings(
@@ -97,7 +97,7 @@ export async function getUserBookings(
     );
   }
   const snap = await getDocs(q);
-  const results = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BusBooking));
+  const results = snap.docs.map((d) => ({ id: d.id, ...(d.data() as BusBooking) }));
   if (role === 'customer') {
     results.sort((a, b) => {
       const getMs = (val: any): number => {
@@ -124,7 +124,7 @@ export async function getTripBookings(
     orderBy('bookedAt', 'desc')
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as BusBooking));
+  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as BusBooking) }));
 }
 
 export interface BookSeatsParams {
