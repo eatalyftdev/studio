@@ -1,5 +1,8 @@
-import { createServerClient } from '@supabase/ssr'
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import {
+  verifySession,
+  SESSION_COOKIE,
+} from '@/lib/session-jwt'
 import {
   AUTH_PROTECTED_PREFIXES,
   ALL_LOGIN_PAGES,
@@ -8,90 +11,64 @@ import {
   getLoginForPath,
 } from '@/lib/auth/roles'
 
-const isProd = process.env.NODE_ENV === 'production'
+// Edge-compatible — verifySession uses jose (Web Crypto), no Node.js APIs needed.
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // ── Skip static files and Next.js internals ───────────────────
+  // ── Always pass through ───────────────────────────────────────
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/') ||
     pathname.startsWith('/auth/callback') ||
     pathname.startsWith('/auth/confirm') ||
     pathname === '/manifest.webmanifest' ||
-    pathname === '/manifest.json' ||
-    pathname === '/robots.txt' ||
-    pathname === '/sitemap.xml' ||
+    pathname === '/manifest.json'        ||
+    pathname === '/robots.txt'           ||
+    pathname === '/sitemap.xml'          ||
     /\.(.+)$/.test(pathname)
   ) {
     return NextResponse.next()
   }
 
-  // ── Supabase env guard ────────────────────────────────────────
-  const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL  || ''
-  const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-  if (!supabaseUrl || !supabaseAnon) {
-    return NextResponse.next()
-  }
+  // ── Read + verify session cookie (HS256 JWT via jose — edge-safe) ─
+  const token   = request.cookies.get(SESSION_COOKIE)?.value
+  const session = await verifySession(token)
 
-  // ── Build Supabase client (reads + refreshes session cookie) ──
-  let response = NextResponse.next({ request })
-
-  const supabase = createServerClient(supabaseUrl, supabaseAnon, {
-    cookieOptions: {
-      name:     'sb-mwrqparialiqdfgxiave-auth-token',
-      domain:   isProd ? 'eatalyft.cm' : undefined,
-      path:     '/',
-      sameSite: 'lax' as const,
-      secure:   isProd,
-      maxAge:   60 * 60 * 24 * 7,
-    },
-    cookies: {
-      getAll() {
-        return request.cookies.getAll()
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        )
-        response = NextResponse.next({ request })
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
-        )
-      },
-    },
-  })
-
-  // ── Read session — JWT validation only (no auth.sessions DB hit) ──
-  // getSession() validates the JWT cryptographically without querying the
-  // auth.sessions table. This prevents the "session_not_found 403" loop
-  // that getUser() causes when sessions are not stored server-side.
-  const { data: { session } } = await supabase.auth.getSession()
-
-  const user       = session?.user ?? null
-  const role       = (user?.app_metadata?.role as string | undefined) ?? null
-  const isLoggedIn = !!user && !!session
+  const role      = session?.role ?? null
+  const uid       = session?.uid  ?? null
+  const isLoggedIn = !!uid && !!role
 
   const isProtected = AUTH_PROTECTED_PREFIXES.some(p => pathname.startsWith(p))
   const isLoginPage = ALL_LOGIN_PAGES.some(p =>
     pathname === p || pathname.startsWith(p + '/')
   )
 
-  // ── Not logged in + protected route → send to correct login ───
+  // ── Invalid / expired cookie on a protected route ─────────────
+  // Clear the stale cookie and send to the correct login page.
+  if (token && !session && isProtected) {
+    const response = NextResponse.redirect(
+      new URL(getLoginForPath(pathname), request.url)
+    )
+    response.cookies.delete(SESSION_COOKIE)
+    return response
+  }
+
+  // ── Not logged in + protected route ───────────────────────────
   if (!isLoggedIn && isProtected) {
-    const loginDest = getLoginForPath(pathname)
-    return NextResponse.redirect(new URL(loginDest, request.url))
+    return NextResponse.redirect(
+      new URL(getLoginForPath(pathname), request.url)
+    )
   }
 
   // ── Logged in + on a login page → bounce to dashboard ─────────
-  if (isLoggedIn && isLoginPage && role) {
-    const dest = ROLE_DASHBOARD[role] ?? '/user/dashboard'
-    return NextResponse.redirect(new URL(dest, request.url))
+  if (isLoggedIn && isLoginPage) {
+    return NextResponse.redirect(
+      new URL(ROLE_DASHBOARD[role!] ?? '/user/dashboard', request.url)
+    )
   }
 
-  // ── Role mismatch guard ────────────────────────────────────────
-  // e.g. a customer trying to access /admin/*
+  // ── Role mismatch: customer / driver / etc. trying /admin/* ───
   if (isLoggedIn && role && pathname.startsWith('/admin')) {
     if (!ADMIN_ROLES.includes(role as any)) {
       return NextResponse.redirect(
@@ -100,22 +77,28 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // ── Root → dashboard or login ──────────────────────────────────
-  if (pathname === '/') {
-    if (isLoggedIn && role) {
-      return NextResponse.redirect(
-        new URL(ROLE_DASHBOARD[role] ?? '/user/dashboard', request.url)
-      )
-    }
-    return NextResponse.redirect(new URL('/login', request.url))
+  // ── must_change_password gate ─────────────────────────────────
+  if (isLoggedIn && session?.mustChangePassword && pathname !== '/admin/change-password') {
+    return NextResponse.redirect(
+      new URL('/admin/change-password', request.url)
+    )
   }
 
-  // ── Pass through — return response with refreshed cookie ──────
-  return response
+  // ── Root → dashboard or login ──────────────────────────────────
+  if (pathname === '/') {
+    return NextResponse.redirect(
+      new URL(
+        isLoggedIn && role ? (ROLE_DASHBOARD[role] ?? '/user/dashboard') : '/login',
+        request.url
+      )
+    )
+  }
+
+  return NextResponse.next()
 }
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest|manifest\\.json|robots\\.txt|sitemap\\.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|json|webmanifest|txt|xml)$).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest|manifest\\.json|robots\\.txt|sitemap\\.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest|txt|xml)$).*)',
   ],
 }

@@ -1,75 +1,29 @@
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+/**
+ * Supabase server client — DATA ONLY.
+ * Auth is handled by Firebase. Never call supabase.auth.* from here.
+ */
+import { createClient as _createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 
-const isProd = process.env.NODE_ENV === 'production'
+type SupabaseClient = ReturnType<typeof _createClient<Database>>
+let _serviceClient: SupabaseClient | null = null
 
-const COOKIE_OPTIONS = {
-  name: 'sb-mwrqparialiqdfgxiave-auth-token',
-  domain: isProd ? 'eatalyft.cm' : undefined,
-  path: '/' as const,
-  sameSite: 'lax' as const,
-  secure: isProd,
-  maxAge: 60 * 60 * 24 * 7,
-}
-
-export async function createServerSupabaseClient() {
-  const cookieStore = await cookies()
-
-  return createServerClient<Database>(
+/** Server-side client using the service-role key — bypasses RLS. */
+export function createServerSupabaseClient() {
+  if (_serviceClient) return _serviceClient
+  _serviceClient = _createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
-      cookieOptions: COOKIE_OPTIONS,
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options as Parameters<typeof cookieStore.set>[2])
-            )
-          } catch {
-            // Called from Server Component — middleware handles cookie refresh
-          }
-        },
+      auth: {
+        autoRefreshToken:   false,
+        persistSession:     false,
+        detectSessionInUrl: false,
       },
     }
   )
+  return _serviceClient
 }
 
-/** Convenience alias kept for backward compatibility */
-export const createClient = createServerSupabaseClient
-
-export async function getServerUser() {
-  try {
-    const supabase = await createServerSupabaseClient()
-    const { data: { user }, error } = await supabase.auth.getUser()
-    if (error || !user) return null
-    return user
-  } catch {
-    return null
-  }
-}
-
-export async function getServerProfile() {
-  try {
-    const user = await getServerUser()
-    if (!user) return null
-
-    const { getAdminClient } = await import('@/lib/supabase/admin')
-    const admin = getAdminClient()
-    if (!admin) return null
-
-    const { data } = await admin
-      .from('profiles')
-      .select('id, email, role, status, must_change_password, display_name, photo_url')
-      .eq('id', user.id)
-      .single()
-
-    return data ?? null
-  } catch {
-    return null
-  }
-}
+/** Backward-compatible alias — keeps `import { createClient }` calls working. */
+export { createServerSupabaseClient as createClient }

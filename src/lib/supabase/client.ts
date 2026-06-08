@@ -1,35 +1,30 @@
-import { createBrowserClient } from '@supabase/ssr'
+/**
+ * Supabase browser client — DATA ONLY.
+ * Auth is handled by Firebase. This client never manages sessions.
+ *
+ * All existing code that does:
+ *   import { supabase } from '@/lib/supabase/client'
+ *   import { createClient } from '@/lib/supabase/client'
+ * continues to work unchanged — only the underlying auth config changes.
+ */
+import { createClient as _createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 
-const isProd = process.env.NODE_ENV === 'production'
-
-let _client: ReturnType<typeof createBrowserClient<Database>> | null = null
+let _client: ReturnType<typeof _createClient<Database>> | null = null
 
 export function createClient() {
   if (_client) return _client
-
-  _client = createBrowserClient<Database>(
+  _client = _createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      cookieOptions: {
-        name:     'sb-mwrqparialiqdfgxiave-auth-token',
-        domain:   isProd ? 'eatalyft.cm' : undefined,
-        path:     '/',
-        sameSite: 'lax',
-        secure:   isProd,
-        maxAge:   60 * 60 * 24 * 7,
-      },
       auth: {
-        flowType:           'pkce',
-        autoRefreshToken:   true,
-        persistSession:     true,
-        detectSessionInUrl: true,
-        storageKey:         'sb-mwrqparialiqdfgxiave-auth-token',
+        autoRefreshToken:   false,
+        persistSession:     false,
+        detectSessionInUrl: false,
       },
     }
   )
-
   return _client
 }
 
@@ -39,9 +34,8 @@ export const isSupabaseConfigured = Boolean(
 
 /**
  * Backward-compatible singleton.
- * All existing code that does `import { supabase } from '@/lib/supabase/client'`
- * continues to work unchanged. The proxy defers createClient() until first
- * property access so it is safe in SSR/edge contexts.
+ * All existing `import { supabase } from '@/lib/supabase/client'` calls work.
+ * Note: supabase.auth.* methods are not used for session management.
  */
 export const supabase = new Proxy({} as ReturnType<typeof createClient>, {
   get(_target, prop, receiver) {
