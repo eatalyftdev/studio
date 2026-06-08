@@ -68,7 +68,7 @@ export default function DriverRideCompletePage() {
                     return;
                 }
                 
-                const rideData = { id: rideSnap.id, ...(rideSnap.data() as Ride) };
+                const rideData = { ...(rideSnap.data() as Omit<Ride, 'id'>), id: rideSnap.id };
                 setRide(rideData);
 
                 if (rideData.userId) {

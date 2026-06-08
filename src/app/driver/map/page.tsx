@@ -148,7 +148,7 @@ function DriverGridMapContent() {
 
         const unsubscribe = onSnapshot(q, async (snapshot) => {
             if (!snapshot.empty) {
-                const reqData = { id: snapshot.docs[0].id, ...(snapshot.docs[0].data() as RideRequestNode) };
+                const reqData = { ...(snapshot.docs[0].data() as Omit<RideRequestNode, 'id'>), id: snapshot.docs[0].id };
                 setActiveRequestNode(reqData);
                 
                 try {

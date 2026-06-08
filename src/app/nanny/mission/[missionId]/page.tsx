@@ -98,13 +98,13 @@ export default function NannyActiveMissionPage() {
         const missionRef = doc(firestore, 'nanny_jobs', missionId);
         const unsub = onSnapshot(missionRef, async (snap) => {
             if (snap.exists()) {
-                const data = { id: snap.id, ...(snap.data() as Mission) };
+                const data = { ...(snap.data() as Omit<Mission, 'id'>), id: snap.id };
                 setMission(data);
 
                 // Fetch Customer Data
                 if (data.userId) {
                     const cSnap = await getDoc(doc(firestore, 'users', data.userId));
-                    if (cSnap.exists()) setCustomer({ id: cSnap.id, ...(cSnap.data() as Customer) });
+                    if (cSnap.exists()) setCustomer({ ...(cSnap.data() as Omit<Customer, 'id'>), id: cSnap.id });
                 }
                 setIsLoading(false);
             } else {

@@ -173,7 +173,7 @@ export default function RideStatusPage() {
                 if (rideData.driverId && (!driver || driver.id !== rideData.driverId)) {
                     onSnapshot(doc(firestore, 'drivers', rideData.driverId), (dSnap) => {
                         if (dSnap.exists()) {
-                            setDriver({ id: dSnap.id, ...(dSnap.data() as Driver) });
+                            setDriver({ ...(dSnap.data() as Omit<Driver, 'id'>), id: dSnap.id });
                         }
                     });
                 } else if (!rideData.driverId) {

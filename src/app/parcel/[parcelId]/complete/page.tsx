@@ -82,13 +82,13 @@ export default function ParcelCompletePage() {
                 const parcelSnap = await getDoc(parcelRef);
 
                 if (parcelSnap.exists()) {
-                    const data = { id: parcelSnap.id, ...(parcelSnap.data() as Parcel) };
+                    const data = { ...(parcelSnap.data() as Omit<Parcel, 'id'>), id: parcelSnap.id };
                     setParcel(data);
 
                     if (data.agentId) {
                         const agentSnap = await getDoc(doc(firestore, 'agents', data.agentId));
                         if (agentSnap.exists()) {
-                            setAgent({ id: agentSnap.id, ...(agentSnap.data() as Agent) });
+                            setAgent({ ...(agentSnap.data() as Omit<Agent, 'id'>), id: agentSnap.id });
                         }
                     }
                 }

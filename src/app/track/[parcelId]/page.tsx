@@ -126,12 +126,12 @@ function ParcelTrackingContent() {
 
         const unsubParcel = onSnapshot(doc(firestore, 'parcels', parcelId), (snap) => {
             if (snap.exists()) {
-                const data = { id: snap.id, ...(snap.data() as Parcel) };
+                const data = { ...(snap.data() as Omit<Parcel, 'id'>), id: snap.id };
                 setParcel(data);
                 if (data.status === 'delivered') router.push(`/parcel/${parcelId}/complete`);
                 if (data.agentId) {
                     onSnapshot(doc(firestore, 'agents', data.agentId), (aSnap) => {
-                        if (aSnap.exists()) setAgent({ id: aSnap.id, ...(aSnap.data() as Agent) });
+                        if (aSnap.exists()) setAgent({ ...(aSnap.data() as Omit<Agent, 'id'>), id: aSnap.id });
                     });
                 }
                 setIsLoading(false);

@@ -119,11 +119,11 @@ export default function AgencyTicketsPage() {
 
                 // Load stations
                 const stSnap = await getDocs(query(collection(firestore, 'agencies', aid, 'stations')));
-                setStations(stSnap.docs.map(d => ({ id: d.id, ...(d.data() as StationDoc) })));
+                setStations(stSnap.docs.map(d => ({ ...(d.data() as Omit<StationDoc, 'id'>), id: d.id })));
 
                 // Load trips
                 const trSnap = await getDocs(query(collection(firestore, 'trips'), where('agencyId', '==', aid), orderBy('departureAt', 'desc')));
-                setTrips(trSnap.docs.map(d => ({ id: d.id, ...(d.data() as BusTrip) })));
+                setTrips(trSnap.docs.map(d => ({ ...(d.data() as Omit<BusTrip, 'id'>), id: d.id })));
             }
             setIsReady(true);
         })();
@@ -275,7 +275,7 @@ export default function AgencyTicketsPage() {
                 orderBy('timestamp', 'desc')
             );
             const snap = await getDocs(q);
-            setAuditLogs(snap.docs.map(d => ({ id: d.id, ...(d.data() as AuditLog) })));
+            setAuditLogs(snap.docs.map(d => ({ ...(d.data() as Omit<AuditLog, 'id'>), id: d.id })));
         } catch {
             setAuditLogs([]);
         } finally {
@@ -293,7 +293,7 @@ export default function AgencyTicketsPage() {
                 orderBy('timestamp', 'desc')
             );
             const snap = await getDocs(q);
-            setGlobalAuditLogs(snap.docs.map(d => ({ id: d.id, ...(d.data() as AuditLog) })));
+            setGlobalAuditLogs(snap.docs.map(d => ({ ...(d.data() as Omit<AuditLog, 'id'>), id: d.id })));
         } catch {
             setGlobalAuditLogs([]);
         } finally {

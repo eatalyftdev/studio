@@ -148,7 +148,7 @@ export default function ParcelStatusPage() {
         
         const unsubscribe = onSnapshot(parcelRef, async (parcelSnap) => {
             if (parcelSnap.exists()) {
-                const parcelData = { id: parcelSnap.id, ...(parcelSnap.data() as Parcel) };
+                const parcelData = { ...(parcelSnap.data() as Omit<Parcel, 'id'>), id: parcelSnap.id };
                 setParcel(parcelData);
 
                 if (parcelData.status === 'cancelled') {
@@ -171,7 +171,7 @@ export default function ParcelStatusPage() {
                 if (parcelData.agentId && (!agent || agent.id !== parcelData.agentId)) {
                     onSnapshot(doc(firestore, 'agents', parcelData.agentId), (aSnap) => {
                         if (aSnap.exists()) {
-                            setAgent({ id: aSnap.id, ...(aSnap.data() as Agent) });
+                            setAgent({ ...(aSnap.data() as Omit<Agent, 'id'>), id: aSnap.id });
                         }
                     });
                 } else if (!parcelData.agentId) {

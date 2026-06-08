@@ -203,7 +203,7 @@ function FoodTrackingContent() {
 
         const unsubOrder = onSnapshot(doc(firestore, 'food_orders', orderId), async (snap) => {
             if (snap.exists()) {
-                const data = { id: snap.id, ...(snap.data() as Order) };
+                const data = { ...(snap.data() as Omit<Order, 'id'>), id: snap.id };
                 setOrder(data);
 
                 if (data.status === 'cancelled') {
@@ -217,12 +217,12 @@ function FoodTrackingContent() {
 
                 if (data.vendorId) {
                     const vSnap = await getDoc(doc(firestore, 'vendors', data.vendorId));
-                    if (vSnap.exists()) setRestaurant({ id: vSnap.id, ...(vSnap.data() as Restaurant) });
+                    if (vSnap.exists()) setRestaurant({ ...(vSnap.data() as Omit<Restaurant, 'id'>), id: vSnap.id });
                 }
 
                 if (data.agentId) {
                     onSnapshot(doc(firestore, 'agents', data.agentId), (aSnap) => {
-                        if (aSnap.exists()) setAgent({ id: aSnap.id, ...(aSnap.data() as Agent) });
+                        if (aSnap.exists()) setAgent({ ...(aSnap.data() as Omit<Agent, 'id'>), id: aSnap.id });
                     });
                 }
                 setIsLoading(false);

@@ -136,7 +136,7 @@ function JobCard({
             const execRef = collection(firestore, `system/settings/cron_jobs/${job.id}/executions`);
             const q = query(execRef, orderBy('startedAt', 'desc'), limit(5));
             const snap = await getDocs(q);
-            setExecutions(snap.docs.map(d => ({ id: d.id, ...(d.data() as Execution) })));
+            setExecutions(snap.docs.map(d => ({ ...(d.data() as Omit<Execution, 'id'>), id: d.id })));
         } catch (e) {
             console.error('Failed to load execution history:', e);
         } finally {

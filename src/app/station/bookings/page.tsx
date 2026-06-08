@@ -202,7 +202,7 @@ export default function StationBookingsPage() {
                 fsOrderBy('timestamp', 'desc')
             );
             const snap = await getDocs(q);
-            setAuditLogs(snap.docs.map(d => ({ id: d.id, ...(d.data() as AuditLog) })));
+            setAuditLogs(snap.docs.map(d => ({ ...(d.data() as Omit<AuditLog, 'id'>), id: d.id })));
         } catch {
             setAuditLogs([]);
         } finally {
