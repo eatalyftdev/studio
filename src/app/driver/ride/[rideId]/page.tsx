@@ -219,7 +219,7 @@ function DriverRideTerminalContent() {
         const rideRef = doc(firestore, 'rides', rideId);
         const unsubscribe = onSnapshot(rideRef, async (snap) => {
             if (snap.exists()) {
-                const data = { id: snap.id, ...snap.data() } as Ride;
+                const data = { id: snap.id, ...(snap.data() as Ride) };
                 setRide(data);
                 setLoadError(null);
 
@@ -241,7 +241,7 @@ function DriverRideTerminalContent() {
 
                 if (data.userId) {
                     const uSnap = await getDoc(doc(firestore, 'users', data.userId));
-                    if (uSnap.exists()) setCustomer({ id: uSnap.id, ...uSnap.data() } as Customer);
+                    if (uSnap.exists()) setCustomer({ id: uSnap.id, ...(uSnap.data() as Customer) });
                 }
                 setIsLoading(false);
             } else {

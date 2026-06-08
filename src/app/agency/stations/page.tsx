@@ -88,7 +88,7 @@ export default function AgencyStationsPage() {
                 if (d.role !== 'agency_manager') { router.push('/agency/dashboard'); return; }
                 setResolvedAgencyId(user.uid);
                 const aSnap = await getDoc(doc(firestore, 'agencies', user.uid));
-                if (aSnap.exists()) setAgency({ id: user.uid, ...aSnap.data() } as AgencyProfile);
+                if (aSnap.exists()) setAgency({ id: user.uid, ...(aSnap.data() as AgencyProfile) });
             }
         };
         resolve();

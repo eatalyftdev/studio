@@ -103,7 +103,7 @@ export default function TicketScannerPage() {
                 return;
             }
 
-            const data = { id: snap.id, ...snap.data() } as ScannedTicket;
+            const data = { id: snap.id, ...(snap.data() as ScannedTicket) };
 
             if (data.status === 'cancelled' || data.status === 'refunded') {
                 setScannedTicket(data);

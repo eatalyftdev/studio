@@ -238,7 +238,7 @@ function DeliveryTerminalContent() {
         
         const unsubscribe = onSnapshot(deliveryRef, async (deliverySnap) => {
             if (deliverySnap.exists()) {
-                const deliveryData = { id: deliverySnap.id, orderType: type || 'parcel', ...deliverySnap.data() } as Delivery;
+                const deliveryData = { id: deliverySnap.id, orderType: type || 'parcel', ...(deliverySnap.data() as Delivery) };
                 setDelivery(deliveryData);
 
                 if (deliveryData.userId) {
@@ -254,7 +254,7 @@ function DeliveryTerminalContent() {
                 const otherRef = doc(firestore, otherCol, deliveryId);
                 const otherSnap = await getDoc(otherRef);
                 if (otherSnap.exists()) {
-                    const otherData = { id: otherSnap.id, orderType: otherCol === 'food_orders' ? 'food' : 'parcel', ...otherSnap.data() } as any;
+                    const otherData = { id: otherSnap.id, orderType: otherCol === 'food_orders' ? 'food' : 'parcel', ...(otherSnap.data() as any) };
                     setDelivery(otherData);
                     setIsLoading(false);
                 } else {

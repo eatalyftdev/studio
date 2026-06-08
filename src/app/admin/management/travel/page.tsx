@@ -85,7 +85,7 @@ export default function AdminTravelPage() {
     useEffect(() => {
         if (!firestore) return;
         getDocs(collection(firestore, 'agencies')).then(snap => {
-            setAgencies(snap.docs.map(d => ({ id: d.id, ...d.data() } as Agency)));
+            setAgencies(snap.docs.map(d => ({ id: d.id, ...(d.data() as Agency) })));
             setIsLoadingAgencies(false);
         });
     }, [firestore]);

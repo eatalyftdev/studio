@@ -91,13 +91,13 @@ export default function RideCompletePage() {
                 const rideSnap = await getDoc(rideRef);
 
                 if (rideSnap.exists()) {
-                    const data = { id: rideSnap.id, ...rideSnap.data() } as Ride;
+                    const data = { id: rideSnap.id, ...(rideSnap.data() as Ride) };
                     setRide(data);
 
                     if (data.driverId) {
                         const driverSnap = await getDoc(doc(firestore, 'drivers', data.driverId));
                         if (driverSnap.exists()) {
-                            setDriver({ id: driverSnap.id, ...driverSnap.data() } as Driver);
+                            setDriver({ id: driverSnap.id, ...(driverSnap.data() as Driver) });
                         }
                     }
                 }

@@ -153,7 +153,7 @@ const AviatorBadge = ({ aviatorId }: { aviatorId: string }) => {
     useEffect(() => {
         if (!firestore || !aviatorId) return;
         getDoc(doc(firestore, 'aviators', aviatorId)).then(snap => {
-            if (snap.exists()) setAviator({ id: snap.id, ...snap.data() } as Aviator);
+            if (snap.exists()) setAviator({ id: snap.id, ...(snap.data() as Aviator) });
         });
     }, [firestore, aviatorId]);
 

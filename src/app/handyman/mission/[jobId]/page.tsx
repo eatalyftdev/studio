@@ -102,12 +102,12 @@ export default function HandymanActiveMissionPage() {
         const jobRef = doc(firestore, 'handyman_jobs', jobId);
         const unsub = onSnapshot(jobRef, async (snap) => {
             if (snap.exists()) {
-                const data = { id: snap.id, ...snap.data() } as HandymanJob;
+                const data = { id: snap.id, ...(snap.data() as HandymanJob) };
                 setJob(data);
 
                 if (data.userId) {
                     const cSnap = await getDoc(doc(firestore, 'users', data.userId));
-                    if (cSnap.exists()) setClient({ id: cSnap.id, ...cSnap.data() } as Client);
+                    if (cSnap.exists()) setClient({ id: cSnap.id, ...(cSnap.data() as Client) });
                 }
                 setIsLoading(false);
             } else {

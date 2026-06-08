@@ -71,7 +71,7 @@ const validatePromoFlow = ai.defineFlow(
             }
 
             const promoDoc = promoSnap.docs[0];
-            const promo = { id: promoDoc.id, ...promoDoc.data() } as any;
+            const promo = { id: promoDoc.id, ...(promoDoc.data() as any) };
 
             // 2. Lifecycle Audit
             const now = Timestamp.now();

@@ -370,7 +370,7 @@ export default function BusTicketsPage() {
     if (!firestore || !ticket.tripId) return;
     const snap = await getDoc(doc(firestore, 'trips', ticket.tripId));
     if (snap.exists()) {
-      setManifestTrip({ id: snap.id, ...snap.data() } as AgencyTrip);
+      setManifestTrip({ id: snap.id, ...(snap.data() as AgencyTrip) });
       setIsManifestOpen(true);
     }
   };

@@ -32,7 +32,7 @@ export async function validatePromoCode(
     }
 
     const promoDoc = promoSnap.docs[0];
-    const promo = { id: promoDoc.id, ...promoDoc.data() } as any;
+    const promo = { id: promoDoc.id, ...(promoDoc.data() as any) };
 
     // 2. Check Dates
     const now = new Date();

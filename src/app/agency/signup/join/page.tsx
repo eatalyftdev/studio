@@ -73,7 +73,7 @@ function JoinFlow() {
                 if (!snap.exists()) {
                     setInviteError('This invite link is invalid or has expired.');
                 } else {
-                    const data = { id: snap.id, ...snap.data() } as InviteData;
+                    const data = { id: snap.id, ...(snap.data() as InviteData) };
                     if (data.status === 'accepted') {
                         setInviteError('This invite has already been used.');
                     } else {

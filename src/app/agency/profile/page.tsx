@@ -159,7 +159,7 @@ export default function AgencyProfilePage() {
             try {
                 // Load stations
                 const stSnap = await getDocs(query(collection(firestore, 'agencies', resolvedAgencyId, 'stations')));
-                const stationList = stSnap.docs.map(d => ({ id: d.id, ...d.data() } as any));
+                const stationList = stSnap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
                 setStations(stationList);
 
                 // Load tickets and count by station

@@ -70,7 +70,7 @@ export default function DriverRideCompletePage() {
                 const rideSnap = await getDoc(rideRef);
 
                 if (rideSnap.exists()) {
-                    const data = { id: rideSnap.id, ...rideSnap.data() } as Ride;
+                    const data = { id: rideSnap.id, ...(rideSnap.data() as Ride) };
                     setRide(data);
 
                     if (data.userId) {

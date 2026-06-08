@@ -103,7 +103,7 @@ export default function TicketVerifyPage() {
         setLoading(false);
         return;
       }
-      const data = { id: snap.id, ...snap.data() } as BusTicket;
+      const data = { id: snap.id, ...(snap.data() as BusTicket) };
       setTicket(data);
       setLoading(false);
 

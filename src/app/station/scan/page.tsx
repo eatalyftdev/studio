@@ -95,7 +95,7 @@ export default function StationScanPage() {
                 setErrorMsg('Ticket not found. This may be a counterfeit.');
                 return;
             }
-            const data = { id: snap.id, ...snap.data() } as ScannedTicket;
+            const data = { id: snap.id, ...(snap.data() as ScannedTicket) };
 
             // Client-side station check (fast feedback, also enforced server-side)
             if (data.stationId && scannerStationId && data.stationId !== scannerStationId) {
