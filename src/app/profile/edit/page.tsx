@@ -8,7 +8,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { supabase } from '@/lib/supabase/client';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -83,7 +82,6 @@ export default function EditProfilePage() {
 
       const result = await uploadFile(file, 'users');
       if (result) {
-          await (supabase as any).from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
           await updateDoc(userRef, { 
               photoURL: result.publicUrl,
               updatedAt: serverTimestamp() 
@@ -99,10 +97,6 @@ export default function EditProfilePage() {
   const onSubmit = async (data: ProfileFormValue) => {
     setLoading(true);
     try {
-      if (user.displayName !== `${data.firstName} ${data.lastName}`) {
-        await (supabase as any).from('profiles').update({ display_name: `${data.firstName} ${data.lastName}` }).eq('id', user.uid);
-      }
-
       if (!userRef) return;
 
       const userDataToUpdate = {

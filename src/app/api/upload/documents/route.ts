@@ -1,24 +1,21 @@
 /**
  * /api/upload/documents
  *
- * Unified document management endpoint for all roles:
- * driver, agent, hotel, agency, sub_agent, vendor, handyman, nanny, user
+ * Unified document management endpoint for all roles.
+ * Backed by Firestore (Firebase Admin SDK).
  *
- * POST — register/update a document record after a successful S3 upload
- * GET  — list documents for the authenticated user (optionally filtered by role/docType)
+ * POST   — register/update a document record after a successful upload
+ * GET    — list documents for the authenticated user
  * DELETE — soft-delete (status=removed) a document record
- *
- * Auth: Supabase JWT (Bearer) or Firebase ID token
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { verifyToken } from '@/lib/api-auth';
 
 export const runtime  = 'nodejs';
 export const dynamic  = 'force-dynamic';
 
-// Allowed document types per role
 const ROLE_DOC_TYPES: Record<string, string[]> = {
   driver:    ['id_front', 'id_back', 'license_front', 'license_back', 'insurance', 'vehicle_registration', 'vehicle_photo', 'profile_photo'],
   agent:     ['id_front', 'id_back', 'permit', 'profile_photo', 'certificate'],
@@ -32,10 +29,9 @@ const ROLE_DOC_TYPES: Record<string, string[]> = {
   admin:     ['profile_photo'],
 };
 
-// All doc types across all roles (for cross-role validation)
 const ALL_DOC_TYPES = new Set(Object.values(ROLE_DOC_TYPES).flat());
 
-/* ── POST — register a document ─────────────────────────────────────────── */
+/* ── POST — register / upsert a document ──────────────────────────────── */
 export async function POST(request: NextRequest) {
   const authResult = await verifyToken(request);
   if ('error' in authResult) return authResult.error;
@@ -60,75 +56,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const admin = getAdminClient();
-    if (!admin) {
+    const db = getAdminFirestore();
+    if (!db) {
       return NextResponse.json({ error: 'DATABASE_UNAVAILABLE' }, { status: 503 });
     }
 
-    // Upsert: replace any existing document of the same type for this user+role
-    const { data: existing } = await admin
-      .from('user_documents')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('role', role)
-      .eq('doc_type', docType)
-      .maybeSingle();
+    const docId  = `${userId}_${role}_${docType}`;
+    const docRef = db.collection('user_documents').doc(docId);
+    const now    = new Date();
 
-    let docRecord;
-    if (existing) {
-      const { data } = await admin
-        .from('user_documents')
-        .update({
-          object_key:  objectKey,
-          file_url:    fileUrl,
-          asset_id:    assetId || null,
-          status:      'pending',
-          expires_at:  expiresAt || null,
-          updated_at:  new Date().toISOString(),
-        })
-        .eq('id', existing.id)
-        .select()
-        .single();
-      docRecord = data;
-    } else {
-      const { data } = await admin
-        .from('user_documents')
-        .insert({
-          user_id:     userId,
-          role,
-          doc_type:    docType,
-          object_key:  objectKey,
-          file_url:    fileUrl,
-          asset_id:    assetId || null,
-          status:      'pending',
-          expires_at:  expiresAt || null,
-        })
-        .select()
-        .single();
-      docRecord = data;
-    }
+    const existing = await docRef.get();
+    const record = {
+      user_id:     userId,
+      role,
+      doc_type:    docType,
+      object_key:  objectKey,
+      file_url:    fileUrl,
+      asset_id:    assetId || null,
+      status:      'pending',
+      expires_at:  expiresAt || null,
+      updated_at:  now,
+      ...(existing.exists ? {} : { uploaded_at: now }),
+    };
 
-    // Confirm the asset in system_assets
-    if (assetId && !assetId.startsWith('local_')) {
-      await admin
-        .from('system_assets')
-        .update({ status: 'confirmed', confirmed_at: new Date().toISOString() })
-        .eq('id', assetId);
-    }
+    await docRef.set(record, { merge: true });
 
-    // Sync profile photo to profiles table
-    if (docType === 'profile_photo') {
-      await admin
-        .from('profiles')
-        .update({
-          avatar_url:        fileUrl,
-          avatar_object_key: objectKey,
-          updated_at:        new Date().toISOString(),
-        })
-        .eq('id', userId);
-    }
-
-    return NextResponse.json({ success: true, document: docRecord });
+    return NextResponse.json({
+      success:  true,
+      document: { id: docId, ...record },
+    });
 
   } catch (err: any) {
     console.error('[upload/documents] POST error:', err?.message);
@@ -147,28 +103,31 @@ export async function GET(request: NextRequest) {
     const role    = searchParams.get('role')    || undefined;
     const docType = searchParams.get('docType') || undefined;
 
-    const admin = getAdminClient();
-    if (!admin) {
-      return NextResponse.json({ error: 'DATABASE_UNAVAILABLE' }, { status: 503 });
+    const db = getAdminFirestore();
+    if (!db) {
+      return NextResponse.json({ documents: [], docTypes: [] });
     }
 
-    let query = admin
-      .from('user_documents')
-      .select('*')
-      .eq('user_id', userId)
-      .neq('status', 'removed')
-      .order('uploaded_at', { ascending: false });
+    let query: FirebaseFirestore.Query = db
+      .collection('user_documents')
+      .where('user_id', '==', userId);
 
-    if (role)    query = query.eq('role', role);
-    if (docType) query = query.eq('doc_type', docType);
+    if (role)    query = query.where('role',     '==', role);
+    if (docType) query = query.where('doc_type', '==', docType);
 
-    const { data: documents, error } = await query;
-    if (error) throw error;
+    const snapshot  = await query.get();
+    const documents = snapshot.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter((d: any) => d.status !== 'removed')
+      .sort((a: any, b: any) => {
+        const aTime = a.updated_at?.toDate?.()?.getTime() ?? 0;
+        const bTime = b.updated_at?.toDate?.()?.getTime() ?? 0;
+        return bTime - aTime;
+      });
 
-    // For private documents, return the object_key so client can generate presigned GET URLs
     return NextResponse.json({
-      documents: documents || [],
-      docTypes:  role ? (ROLE_DOC_TYPES[role] ?? []) : [],
+      documents,
+      docTypes: role ? (ROLE_DOC_TYPES[role] ?? []) : [],
     });
 
   } catch (err: any) {
@@ -177,7 +136,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/* ── DELETE — remove a document record ─────────────────────────────────── */
+/* ── DELETE — soft-delete a document ───────────────────────────────────── */
 export async function DELETE(request: NextRequest) {
   const authResult = await verifyToken(request);
   if ('error' in authResult) return authResult.error;
@@ -189,22 +148,22 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'documentId required' }, { status: 400 });
     }
 
-    const admin = getAdminClient();
-    if (!admin) {
+    const db = getAdminFirestore();
+    if (!db) {
       return NextResponse.json({ error: 'DATABASE_UNAVAILABLE' }, { status: 503 });
     }
 
-    const { data: doc } = await admin
-      .from('user_documents')
-      .select('user_id')
-      .eq('id', documentId)
-      .single();
+    const docRef = db.collection('user_documents').doc(documentId);
+    const snap   = await docRef.get();
 
-    if (!doc || doc.user_id !== userId) {
+    if (!snap.exists) {
+      return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+    }
+    if ((snap.data() as any)?.user_id !== userId) {
       return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
     }
 
-    await admin.from('user_documents').update({ status: 'removed' }).eq('id', documentId);
+    await docRef.update({ status: 'removed', updated_at: new Date() });
 
     return NextResponse.json({ success: true });
 
@@ -214,7 +173,6 @@ export async function DELETE(request: NextRequest) {
   }
 }
 
-/* ── GET /api/upload/documents/types ───────────────────────────────────── */
 export async function HEAD() {
   return NextResponse.json(ROLE_DOC_TYPES);
 }

@@ -68,5 +68,3 @@ export function isAdminConfigured(): boolean {
   return hasIndividual || !!process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 }
 
-// ─── Supabase Admin re-export for convenience ─────────────────────────────────
-export { supabaseAdmin } from '@/lib/supabase/admin';

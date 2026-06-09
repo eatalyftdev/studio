@@ -1,30 +1,35 @@
 'use client';
 
 /**
- * useS3Upload — EataSync direct-to-S3 upload hook.
+ * useS3Upload — EataSync Firebase Storage upload hook.
  *
- * Works with Supabase auth (apiClient handles token injection automatically).
- * For profile photos: returns a permanent public URL.
- * For documents: returns an s3:// URI; use usePresignedUrl to display.
+ * Replaces the old S3 presigned-URL flow with direct Firebase Storage uploads.
+ * Same external interface as before so every page that imports { useS3Upload }
+ * or { getPresignedViewUrl } continues to work without changes.
+ *
+ * Upload path: {folder}/{uid}/{timestamp}_{filename}
+ * Firebase Storage download URLs are permanent HTTPS URLs — no expiry.
  */
 
-import { apiClient } from '@/lib/api-client';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useState, useCallback } from 'react';
+import { firebaseStorage, firestore, firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from './use-toast';
 
 const MAX_FILE_SIZE_MB = 10;
 const ALLOWED_TYPES    = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 export interface UploadResult {
-  publicUrl:  string;
-  objectKey:  string;
-  assetId:    string;
-  isPublic:   boolean;
+  publicUrl:   string;
+  objectKey:   string;
+  assetId:     string;
+  isPublic:    boolean;
   isFallback?: boolean;
 }
 
 export function useS3Upload() {
-  const { toast }                 = useToast();
+  const { toast }                   = useToast();
   const [isUploading, setUploading] = useState(false);
 
   const uploadFile = useCallback(async (
@@ -32,117 +37,71 @@ export function useS3Upload() {
     folder:   string,
     options?: { docType?: string; role?: string }
   ): Promise<UploadResult | null> => {
-    const fileSizeMB = file.size / (1024 * 1024);
-    if (fileSizeMB > MAX_FILE_SIZE_MB) {
-      toast({
-        variant:     'destructive',
-        title:       'File Too Large',
-        description: `Max file size is ${MAX_FILE_SIZE_MB}MB.`,
-      });
+    // ── Validation ──────────────────────────────────────────────────────
+    if (file.size / (1024 * 1024) > MAX_FILE_SIZE_MB) {
+      toast({ variant: 'destructive', title: 'File Too Large', description: `Max ${MAX_FILE_SIZE_MB}MB.` });
       return null;
     }
-
     if (!ALLOWED_TYPES.includes(file.type)) {
-      toast({
-        variant:     'destructive',
-        title:       'Invalid Format',
-        description: 'Allowed formats: JPEG, PNG, WEBP, PDF.',
-      });
+      toast({ variant: 'destructive', title: 'Invalid Format', description: 'Allowed: JPEG, PNG, WEBP, PDF.' });
       return null;
     }
 
     setUploading(true);
     try {
-      // 1. Request presigned PUT URL
-      const res = await apiClient('/api/s3/upload-url', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          fileName: file.name,
-          fileType: file.type,
-          folder,
-          fileSize: file.size,
-          docType:  options?.docType,
-          role:     options?.role,
-        }),
-      });
+      const uid       = firebaseAuth.currentUser?.uid || 'anonymous';
+      const timestamp = Date.now();
+      const safe      = file.name.replace(/[^a-z0-9._-]/gi, '_').toLowerCase();
+      const objectKey = `${folder}/${uid}/${timestamp}_${safe}`;
 
-      const data = await res.json();
+      // ── Upload to Firebase Storage ────────────────────────────────────
+      const storageRef = ref(firebaseStorage, objectKey);
+      const snapshot   = await uploadBytes(storageRef, file, { contentType: file.type });
+      const publicUrl  = await getDownloadURL(snapshot.ref);
+      const assetId    = `fs_${timestamp}`;
 
-      if (!res.ok) {
-        // Graceful fallback when S3 isn't configured yet
-        if (data.error === 'S3_CONFIG_MISSING') {
-          const fallbackUrl = URL.createObjectURL(file);
-          toast({ title: 'Preview Mode', description: 'S3 not configured — using local preview.' });
-          return { publicUrl: fallbackUrl, objectKey: '', assetId: `local_${Date.now()}`, isPublic: false, isFallback: true };
-        }
-        throw new Error(data.message || data.error || 'Upload URL request failed.');
-      }
-
-      const { signedUrl, publicUrl, objectKey, assetId, isPublic } = data;
-
-      // 2. PUT file directly to S3
-      const uploadRes = await fetch(signedUrl, {
-        method:      'PUT',
-        body:        file,
-        mode:        'cors',
-        credentials: 'omit',
-        headers:     { 'Content-Type': file.type },
-      });
-
-      if (!uploadRes.ok) {
-        throw new Error(`S3 rejected upload: ${uploadRes.status}`);
+      // ── Persist document metadata in Firestore when docType + role set ─
+      if (options?.docType && options?.role && firestore && uid !== 'anonymous') {
+        const docId = `${uid}_${options.role}_${options.docType}`;
+        await setDoc(
+          doc(firestore, 'user_documents', docId),
+          {
+            user_id:    uid,
+            role:       options.role,
+            doc_type:   options.docType,
+            object_key: objectKey,
+            file_url:   publicUrl,
+            asset_id:   assetId,
+            status:     'pending',
+            updated_at: serverTimestamp(),
+          },
+          { merge: true }
+        ).catch(e => console.warn('[EataSync] doc register warn:', e));
       }
 
       console.log(`[EataSync] Uploaded → ${objectKey}`);
-
-      // Auto-register in Supabase user_documents when docType + role provided
-      if (options?.docType && options?.role) {
-        try {
-          await apiClient('/api/upload/documents', {
-            method:  'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body:    JSON.stringify({
-              objectKey,
-              fileUrl:  publicUrl,
-              docType:  options.docType,
-              role:     options.role,
-              assetId,
-            }),
-          });
-        } catch (e) {
-          console.warn('[EataSync] Supabase register failed (non-fatal):', e);
-        }
-      }
-
-      return { publicUrl, objectKey, assetId, isPublic };
+      return { publicUrl, objectKey, assetId, isPublic: true };
 
     } catch (err: any) {
-      console.error('[EataSync] Upload failed:', err.message);
-
-      // Fallback to blob URL so UI stays functional
+      console.error('[EataSync] Firebase Storage upload failed:', err.message);
+      // Fallback: blob URL keeps the UI functional but won't persist
       const fallbackUrl = URL.createObjectURL(file);
-      toast({ title: 'Preview Mode', description: 'Upload failed — using local preview.' });
+      toast({ title: 'Preview Only', description: 'Upload failed — local preview only. Check Firebase Storage rules.' });
       return { publicUrl: fallbackUrl, objectKey: '', assetId: `local_${Date.now()}`, isPublic: false, isFallback: true };
-
     } finally {
       setUploading(false);
     }
   }, [toast]);
 
-  const deleteFile = useCallback(async (assetId: string): Promise<boolean> => {
-    if (!assetId || assetId.startsWith('local_')) return true;
+  const deleteFile = useCallback(async (objectKeyOrId: string): Promise<boolean> => {
+    if (!objectKeyOrId || objectKeyOrId.startsWith('local_') || objectKeyOrId.startsWith('fs_')) return true;
+    if (!objectKeyOrId.includes('/')) return true; // not a storage path
     try {
-      const res = await apiClient('/api/s3/delete', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ assetId }),
-      });
-      if (!res.ok) throw new Error('Delete request failed.');
+      await deleteObject(ref(firebaseStorage, objectKeyOrId));
       toast({ title: 'File Deleted' });
       return true;
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
+      console.warn('[EataSync] delete warn:', err.message);
       return false;
     }
   }, [toast]);
@@ -151,21 +110,16 @@ export function useS3Upload() {
 }
 
 /**
- * Generate a presigned GET URL for a private S3 object.
- * Call this when displaying documents (ID, license, etc.)
+ * Returns a viewable URL for a stored object.
+ * With Firebase Storage, download URLs are permanent HTTPS URLs — no presign needed.
+ * Falls back to fetching the Firebase download URL for raw storage paths.
  */
-export async function getPresignedViewUrl(objectKey: string, expiresIn = 3600): Promise<string | null> {
-  if (!objectKey || objectKey.startsWith('blob:') || objectKey === '') return null;
+export async function getPresignedViewUrl(objectKey: string): Promise<string | null> {
+  if (!objectKey || objectKey === '') return null;
+  if (objectKey.startsWith('http') || objectKey.startsWith('blob:')) return objectKey;
   try {
-    const res = await fetch('/api/s3/presign', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ objectKey, expiresIn }),
-      credentials: 'include',
-    });
-    if (!res.ok) return null;
-    const { url } = await res.json();
-    return url as string;
+    const storageRef = ref(firebaseStorage, objectKey);
+    return await getDownloadURL(storageRef);
   } catch {
     return null;
   }

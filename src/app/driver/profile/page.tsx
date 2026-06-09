@@ -11,7 +11,6 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, arrayUnion, arrayRemove } from 'firebase/firestore';
-import { supabase } from '@/lib/supabase/client';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -147,12 +146,6 @@ export default function DriverProfilePage() {
             });
             const userRef = doc(firestore!, 'users', user!.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
-            await (supabase as any).from('profiles').update({
-                photo_url: result.publicUrl,
-                avatar_url: result.publicUrl,
-                ...(result.objectKey ? { avatar_object_key: result.objectKey } : {}),
-            }).eq('id', user!.uid);
-            
             toast({ title: "Pilot Identity Synced", description: "Your professional visual node has been updated." });
         }
     };
