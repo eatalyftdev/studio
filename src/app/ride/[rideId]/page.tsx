@@ -235,7 +235,7 @@ Please synchronize a pilot to this node immediately.`;
             const waLink = `https://wa.me/${supportNumber}?text=${encodeURIComponent(message)}`;
             window.open(waLink, '_blank');
             toast({ title: "Protocol Forwarded", description: "Mission intelligence dispatched to support proxy.", variant: "success" });
-            router.push('/dashboard');
+            router.push('/user/dashboard');
         } catch (e: any) {
             toast({ variant: 'destructive', title: "Forwarding Error", description: e.message });
         }
@@ -251,7 +251,7 @@ Please synchronize a pilot to this node immediately.`;
             
             {/* Top Navigation */}
             <header className="absolute top-4 left-4 right-4 z-50 flex items-center justify-between pointer-events-none">
-                <Button variant="ghost" size="sm" className="pointer-events-auto rounded-xl bg-background/80 dark:bg-surface/80 backdrop-blur-md border border-white/5 shadow-xl px-3 h-10 flex items-center gap-2 active:scale-95 transition-all" onClick={() => router.push('/dashboard')}>
+                <Button variant="ghost" size="sm" className="pointer-events-auto rounded-xl bg-background/80 dark:bg-surface/80 backdrop-blur-md border border-white/5 shadow-xl px-3 h-10 flex items-center gap-2 active:scale-95 transition-all" onClick={() => router.push('/user/dashboard')}>
                     <ArrowLeft size={16} />
                     <span className="text-[11px] font-black uppercase tracking-widest hidden sm:inline">Abort Tracking</span>
                 </Button>

@@ -152,7 +152,7 @@ export default function RideCompletePage() {
             }
 
             await batch.commit();
-            router.push('/dashboard');
+            router.push('/user/dashboard');
         } catch (error) {
             toast({ variant: 'destructive', title: "Sync Failure", description: (error as Error).message });
         } finally {
@@ -184,7 +184,7 @@ export default function RideCompletePage() {
                     <Activity size={40} />
                 </div>
                 <h2 className="text-xl font-black uppercase tracking-tighter">Record Not Found</h2>
-                <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={() => router.push('/dashboard')}>Return to Hub</Button>
+                <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={() => router.push('/user/dashboard')}>Return to Hub</Button>
             </div>
         );
     }
@@ -196,7 +196,7 @@ export default function RideCompletePage() {
     return (
         <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.push('/dashboard')}>
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.push('/user/dashboard')}>
                     <X className="size-5" />
                 </Button>
                 <div className="flex flex-col items-center">

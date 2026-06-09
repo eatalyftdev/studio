@@ -187,7 +187,7 @@ function FoodHubContent() {
       >
         <div className="px-5 pt-3 pb-3 max-w-xl mx-auto space-y-3">
           <div className="flex items-center justify-between">
-            <Link href="/dashboard" className="flex items-center gap-2 active:scale-95 transition-transform">
+            <Link href="/user/dashboard" className="flex items-center gap-2 active:scale-95 transition-transform">
               <span className="text-primary text-2xl font-black tracking-tighter">EATZ</span>
               <div className="flex flex-col leading-none">
                 <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Delivering to you</span>

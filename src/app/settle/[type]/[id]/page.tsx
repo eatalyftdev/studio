@@ -168,7 +168,7 @@ function SettleContent() {
                                 Your mission manifest is now fully authorized and synchronized with the grid.
                             </p>
                         </div>
-                        <Button className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs" onClick={() => router.push('/dashboard')}>
+                        <Button className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs" onClick={() => router.push('/user/dashboard')}>
                             Return to Hub
                         </Button>
                     </div>

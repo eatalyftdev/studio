@@ -102,7 +102,7 @@ export default function CanceledMissionPage() {
         <XCircle className="size-12 text-muted-foreground mb-4" />
         <h1 className="text-xl font-black uppercase tracking-tighter">Unknown Service</h1>
         <p className="text-xs font-medium text-muted-foreground mt-2 max-w-sm">We couldn't recognise this booking type.</p>
-        <Button asChild className="mt-6"><Link href="/dashboard">Back to dashboard</Link></Button>
+        <Button asChild className="mt-6"><Link href="/user/dashboard">Back to dashboard</Link></Button>
       </div>
     );
   }
@@ -113,7 +113,7 @@ export default function CanceledMissionPage() {
     <div className={cn("min-h-screen bg-background flex flex-col")}>
       {/* Header */}
       <header className="px-4 py-3 border-b border-border/40 flex items-center justify-between sticky top-0 bg-background/85 backdrop-blur z-20">
-        <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard')} className="size-9">
+        <Button variant="ghost" size="icon" onClick={() => router.push('/user/dashboard')} className="size-9">
           <ArrowLeft className="size-4" />
         </Button>
         <div className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Cancellation Receipt</div>

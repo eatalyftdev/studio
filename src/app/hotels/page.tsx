@@ -193,7 +193,7 @@ function HotelDiscoveryContent() {
                 <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="flex items-center justify-between w-full md:w-auto gap-6">
                         <div className="flex items-center gap-4">
-                            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-95 transition-all" onClick={() => router.push('/dashboard')}>
+                            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-95 transition-all" onClick={() => router.push('/user/dashboard')}>
                                 <ArrowLeft size={20} />
                             </Button>
                             <div className="flex flex-col">

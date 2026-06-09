@@ -389,7 +389,7 @@ function FoodTrackingContent() {
                     
                     <div className="p-6 lg:p-8 bg-background/95 border-t border-border/50 shrink-0 lg:mb-0 space-y-3">
                         <Button className="w-full h-16 bg-secondary hover:bg-secondary/80 text-foreground font-black rounded-2xl text-xs uppercase tracking-widest active:scale-[0.98] transition-all" asChild>
-                            <Link href="/dashboard">Back to Hub</Link>
+                            <Link href="/user/dashboard">Back to Hub</Link>
                         </Button>
                         {(order.status === 'pending' || order.status === 'preparing') && (
                             <AlertDialog>
