@@ -39,7 +39,6 @@ const MAP_LIBRARIES: never[] = [];
 const mapContainerStyle = { width: '100%', height: '100%' };
 const mapOptions: google.maps.MapOptions = {
   disableDefaultUI: true,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
   zoomControl: true,
   clickableIcons: false,
   gestureHandling: 'cooperative',

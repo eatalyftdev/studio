@@ -197,7 +197,6 @@ function DriverGridMapContent() {
 
     const mapOptions = useMemo(() => ({
         disableDefaultUI: true,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
         zoomControl: false,
         styles: isDark ? darkMapStyle : [],
     }), [isDark]);

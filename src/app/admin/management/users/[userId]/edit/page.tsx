@@ -58,7 +58,6 @@ const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '1.5re
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 const mapOptions = {
     disableDefaultUI: true,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
     zoomControl: true,
     styles: [{ elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }],
 };

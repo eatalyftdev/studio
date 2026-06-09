@@ -287,8 +287,7 @@ export default function RadarTerminal() {
                         mapContainerStyle={mapContainerStyle}
                         center={dispatcherLocation ? { lat: dispatcherLocation.latitude, lng: dispatcherLocation.longitude } : defaultCenter}
                         zoom={zoom}
-                        options={{ disableDefaultUI: true,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID', styles: isDark ? darkMapStyle : [] }}
+                        options={{ disableDefaultUI: true, styles: isDark ? darkMapStyle : [] }}
                     >
                         {/* DISPATCHER HQ NODE */}
                         {dispatcherLocation && (

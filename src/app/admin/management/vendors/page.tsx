@@ -58,7 +58,6 @@ const defaultCenter = {
 
 const mapOptions = {
     disableDefaultUI: true,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
     zoomControl: true,
     styles: [
         { elementType: "geometry", stylers: [{ color: "#242f3e" }] },

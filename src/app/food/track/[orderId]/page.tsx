@@ -143,8 +143,7 @@ function FoodTrackingMap({ order, restaurant, agent, isDark, onRouteInfo }: {
             mapContainerStyle={mapContainerStyle} 
             center={restaurantCoords || { lat: 4.04, lng: 9.7 }} 
             zoom={14} 
-            options={{ disableDefaultUI: true,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID', styles: isDark ? darkMapStyle : [] }}
+            options={{ disableDefaultUI: true, styles: isDark ? darkMapStyle : [] }}
         >
             {directions && <DirectionsRenderer directions={directions} options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 6 } }} />}
             {agent?.currentLocation && <AdvancedMarker position={{ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude }} icon={{ url: '/car-icon.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 20) }} />}

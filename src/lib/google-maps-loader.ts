@@ -16,21 +16,15 @@
  * ── Libraries loaded ─────────────────────────────────────────────────────
  * places    — autocomplete, place details
  * geometry  — polyline encoding, spherical math
- * marker    — AdvancedMarkerElement (required; replaces deprecated Marker)
  *
- * ── Map ID ───────────────────────────────────────────────────────────────
- * AdvancedMarkerElement requires a Map ID on the GoogleMap instance.
- * Set NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID in your environment variables.
- * The fallback 'DEMO_MAP_ID' is accepted by Google for development only.
+ * ── Requirements ─────────────────────────────────────────────────────────
+ * Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in your environment variables.
+ * No Map ID is required — uses the standard raster map renderer.
  */
 
 let loadPromise: Promise<void> | null = null;
 
 const SCRIPT_SELECTOR = 'script[src*="maps.googleapis.com/maps/api/js"]';
-
-/** The Map ID to use on every GoogleMap instance. */
-export const GOOGLE_MAPS_MAP_ID =
-  process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID';
 
 /**
  * Load the Google Maps JavaScript API exactly once.
@@ -61,11 +55,9 @@ export function loadGoogleMapsApi(): Promise<void> {
     }
 
     // ── Case B: inject a fresh script tag ─────────────────────────────
-    const key   = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
-    const mapId = GOOGLE_MAPS_MAP_ID;
+    const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
 
     // The callback must be on `window` before the script executes.
-    // Use a timestamp-suffixed name so it survives module hot-reload.
     const cbName = `__eatalyft_gm_init`;
     (window as any)[cbName] = () => {
       delete (window as any)[cbName];
@@ -73,11 +65,11 @@ export function loadGoogleMapsApi(): Promise<void> {
     };
 
     const script   = document.createElement('script');
-    script.src     = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places,geometry,marker&callback=${cbName}&loading=async&v=weekly`;
+    script.src     = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places,geometry&callback=${cbName}&loading=async&v=weekly`;
     script.async   = true;
     script.defer   = true;
     script.onerror = () => {
-      loadPromise = null; // allow retry
+      loadPromise = null; // allow retry on next mount
       delete (window as any)[cbName];
       reject(new Error('[Maps] Failed to load Google Maps API script'));
     };

@@ -48,7 +48,6 @@ type Ride = {
 const mapContainerStyle = { width: '100%', height: '250px', borderRadius: '0.5rem' };
 const mapOptions = {
   disableDefaultUI: true,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
   styles: [{ elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }],
 };
 

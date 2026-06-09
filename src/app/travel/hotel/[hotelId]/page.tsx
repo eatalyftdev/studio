@@ -247,8 +247,7 @@ export default function HotelDetailPage() {
                                 mapContainerStyle={mapContainerStyle}
                                 center={hotel.location ? { lat: hotel.location.latitude, lng: hotel.location.longitude } : defaultCenter}
                                 zoom={15}
-                                options={{ disableDefaultUI: true,
-    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID', styles: isDark ? darkMapStyle : [] }}
+                                options={{ disableDefaultUI: true, styles: isDark ? darkMapStyle : [] }}
                             >
                                 {hotel.location && (
                                     <AdvancedMarker 
