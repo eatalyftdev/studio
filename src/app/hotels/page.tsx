@@ -45,9 +45,8 @@ import Head from 'next/head';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { haversineDistance } from '@/lib/utils';
-import { useLoadScript } from '@react-google-maps/api';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 
-const libraries: ('places')[] = ['places'];
 
 type Hotel = {
   id: string;
@@ -430,7 +429,7 @@ function HotelDiscoveryContent() {
 
 export default function HotelsDiscoveryPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const { isLoaded, loadError } = useLoadScript({ googleMapsApiKey: apiKey || '', libraries });
+  const { isLoaded, loadError } = useGoogleMaps();
   if (loadError) return <div className="flex h-screen items-center justify-center p-12 text-center uppercase font-black text-primary animate-pulse bg-background">Map Protocol Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
   return <HotelDiscoveryContent />;

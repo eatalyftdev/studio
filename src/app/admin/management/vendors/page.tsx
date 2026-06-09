@@ -36,7 +36,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { cn } from '@/lib/utils';
 import { createVendorAction } from './vendor-actions';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
-import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { GoogleMap } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
@@ -56,6 +58,7 @@ const defaultCenter = {
 
 const mapOptions = {
     disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
     zoomControl: true,
     styles: [
         { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
@@ -256,7 +259,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                 options={mapOptions}
                                 onClick={onMapClick}
                             >
-                                <MarkerF 
+                                <AdvancedMarker 
                                     position={{ lat: form.watch('latitude'), lng: form.watch('longitude') }}
                                 />
                             </GoogleMap>
@@ -423,10 +426,7 @@ export default function VendorsPage() {
   const [vendorToDelete, setVendorToDelete] = React.useState<{id: string, name: string} | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
 
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-    libraries,
-  });
+  const { isLoaded, loadError } = useGoogleMaps();
 
   const vendorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;

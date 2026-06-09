@@ -24,7 +24,8 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { GoogleMap, DirectionsRenderer, MarkerF, PolylineF } from '@react-google-maps/api';
+import { GoogleMap, DirectionsRenderer, PolylineF } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
 import type { LivePosition } from '@/hooks/use-live-partner-location';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -194,6 +195,7 @@ export function LiveRouteMap({
   const mapOptions = useMemo<google.maps.MapOptions>(
     () => ({
       disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
       zoomControl: false,
       clickableIcons: false,
       gestureHandling: 'greedy',
@@ -259,7 +261,7 @@ export function LiveRouteMap({
 
       {/* ── Pickup pin (only when partner not yet visible) ── */}
       {pickup && !partnerPosition && (
-        <MarkerF
+        <AdvancedMarker
           position={pickup}
           icon={{
             url: '/home-pin.svg',
@@ -271,7 +273,7 @@ export function LiveRouteMap({
 
       {/* ── Dropoff pin ── */}
       {dropoff && (
-        <MarkerF
+        <AdvancedMarker
           position={dropoff}
           icon={{
             url: '/location-pin.svg',
@@ -283,7 +285,7 @@ export function LiveRouteMap({
 
       {/* ── Live partner marker ── */}
       {partnerPosition && (
-        <MarkerF
+        <AdvancedMarker
           position={{ lat: partnerPosition.lat, lng: partnerPosition.lng }}
           icon={{
             url: '/car-icon.svg',

@@ -45,7 +45,7 @@ import { updateMissionStatusAction } from '@/app/admin/admin-actions';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
-import { useLoadScript } from '@react-google-maps/api';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { format } from 'date-fns';
 import { LiveRouteMap } from '@/components/live-route-map';
 import { useLivePartnerLocation } from '@/hooks/use-live-partner-location';
@@ -91,7 +91,6 @@ const darkMapStyle = [
 ];
 
 // `geometry` is required so <LiveRouteMap /> can decode the stored polyline.
-const libraries: ('places' | 'geometry')[] = ['places', 'geometry'];
 
 export default function ParcelStatusPage() {
     const { user, isUserLoading } = useUser();
@@ -109,10 +108,7 @@ export default function ParcelStatusPage() {
     const [isDark, setIsDark] = useState(false);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
 
-    const { isLoaded, loadError } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
         setRouteInfo(info);

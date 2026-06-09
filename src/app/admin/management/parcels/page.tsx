@@ -25,7 +25,8 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, doc, getDoc, query, orderBy, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
-import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
+import { GoogleMap, DirectionsRenderer } from '@react-google-maps/api';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 import { updateMissionStatusAction, collectCashPaymentAction, refundMissionAction } from '../../admin-actions';
 
@@ -48,11 +49,12 @@ type Parcel = {
 const mapContainerStyle = { width: '100%', height: '250px', borderRadius: '0.5rem' };
 const mapOptions = {
   disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
   styles: [{ elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }],
 };
 
 function ParcelRouteMap({ parcel }: { parcel: Parcel }) {
-    const { isLoaded } = useLoadScript({ googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '', libraries: ['places'] });
+    const { isLoaded, loadError } = useGoogleMaps();
     const [directions, setDirections] = React.useState<google.maps.DirectionsResult | null>(null);
 
     React.useEffect(() => {

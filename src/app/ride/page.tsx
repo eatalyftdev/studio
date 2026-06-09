@@ -12,7 +12,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { GoogleMap } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { ArrowRight, Bike, Car, ChevronRight, Grid3X3, MapPin, Navigation, Search } from 'lucide-react';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -22,7 +24,6 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 
-const libraries: ('places')[] = ['places'];
 
 const lightMapStyle = [
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
@@ -132,6 +133,7 @@ function RideOnboardingContent() {
           zoom={15}
           options={{
             disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
             zoomControl: false,
             styles: isDark ? darkMapStyle : lightMapStyle,
             gestureHandling: 'none',
@@ -139,7 +141,7 @@ function RideOnboardingContent() {
           }}
         >
           {location && (
-            <MarkerF
+            <AdvancedMarker
               position={{ lat: location.latitude, lng: location.longitude }}
               icon={{ url: '/user-location-marker.svg', scaledSize: new window.google.maps.Size(36, 36) }}
             />
@@ -293,10 +295,7 @@ export default function RideOnboardingPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
-  const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: isKeyValid ? apiKey : '',
-    libraries,
-  });
+  const { isLoaded, loadError } = useGoogleMaps();
 
   if (!isKeyValid) {
     return (

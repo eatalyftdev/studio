@@ -65,7 +65,9 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
+import { GoogleMap, InfoWindowF } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { Badge } from '@/components/ui/badge';
 import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import { haversineDistance } from '@/lib/utils';
@@ -75,7 +77,6 @@ import { DateRange } from "react-day-picker";
 import { format, addDays } from "date-fns";
 import { useToast } from '@/hooks/use-toast';
 
-const TRAVEL_LIBRARIES: never[] = [];
 
 type Flight = {
     id: string;
@@ -655,7 +656,7 @@ function TravelPageContent() {
 
 export default function TravelPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const { isLoaded, loadError } = useLoadScript({ googleMapsApiKey: apiKey || '', libraries: TRAVEL_LIBRARIES });
+  const { isLoaded, loadError } = useGoogleMaps();
   if (loadError) return <div className="flex h-screen items-center justify-center p-12 text-center uppercase font-black text-primary animate-pulse bg-background">Map Protocol Sync Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
   return <Suspense fallback={<LoadingSpinner />}><TravelPageContent /></Suspense>;

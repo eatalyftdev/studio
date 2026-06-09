@@ -12,8 +12,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useLoadScript } from '@react-google-maps/api';
-import type { Libraries } from '@react-google-maps/api';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { useToast } from '@/hooks/use-toast';
 import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
@@ -735,10 +734,7 @@ export default function ParcelPage() {
   const apiKey     = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
-  const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: isKeyValid ? apiKey : '',
-    libraries,
-  });
+  const { isLoaded, loadError } = useGoogleMaps();
 
   if (loadError) return (
     <div className="flex h-svh items-center justify-center text-primary font-black text-sm uppercase animate-pulse">

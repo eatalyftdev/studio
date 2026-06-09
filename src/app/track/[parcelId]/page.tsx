@@ -28,7 +28,7 @@ import {
     Minus,
     LocateFixed
 } from 'lucide-react';
-import { useLoadScript } from '@react-google-maps/api';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { LiveRouteMap } from '@/components/live-route-map';
 import { useLivePartnerLocation } from '@/hooks/use-live-partner-location';
 import { cn } from '@/lib/utils';
@@ -73,7 +73,6 @@ type Agent = {
 };
 
 // `geometry` is required so <LiveRouteMap /> can decode the stored polyline.
-const libraries: ('places' | 'geometry')[] = ['places', 'geometry'];
 const darkMapStyle: google.maps.MapTypeStyle[] = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
@@ -95,10 +94,7 @@ function ParcelTrackingContent() {
     const [isDark, setIsDark] = useState(false);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '' });
 
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     const handleRouteInfo = useCallback((info: { distance: string, duration: string }) => {
         setRouteInfo({ distance: info.distance, duration: info.duration });

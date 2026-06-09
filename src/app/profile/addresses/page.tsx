@@ -15,7 +15,9 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { ProfileSubHeader } from '@/components/profile-sub-header';
-import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { GoogleMap } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 
 type Address = {
   id: string;
@@ -37,6 +39,7 @@ const MAP_LIBRARIES: never[] = [];
 const mapContainerStyle = { width: '100%', height: '100%' };
 const mapOptions: google.maps.MapOptions = {
   disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
   zoomControl: true,
   clickableIcons: false,
   gestureHandling: 'cooperative',
@@ -60,10 +63,7 @@ export default function AddressesPage() {
 
   const isEditing = editingId !== null;
 
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-    libraries: MAP_LIBRARIES,
-  });
+  const { isLoaded, loadError } = useGoogleMaps();
 
   const addressesQ = useMemoFirebase(
     () => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'addresses')) : null,
@@ -379,7 +379,7 @@ export default function AddressesPage() {
                     zoom={17}
                     options={mapOptions}
                   >
-                    <MarkerF
+                    <AdvancedMarker
                       position={mapCenter}
                       draggable
                       onDragStart={() => setIsDragging(true)}

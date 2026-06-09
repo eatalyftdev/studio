@@ -44,7 +44,7 @@ import { updateMissionStatusAction } from '@/app/admin/admin-actions';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
-import { useLoadScript } from '@react-google-maps/api';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { format } from 'date-fns';
 import EatalyftCarLoader from '@/components/eatalyft-car-loader';
 import { LiveRouteMap } from '@/components/live-route-map';
@@ -94,7 +94,6 @@ const darkMapStyle: google.maps.MapTypeStyle[] = [
 ];
 
 // `geometry` is required so <LiveRouteMap /> can decode the stored polyline.
-const libraries: ('places' | 'geometry')[] = ['places', 'geometry'];
 
 export default function RideStatusPage() {
     const { user, isUserLoading } = useUser();
@@ -112,10 +111,7 @@ export default function RideStatusPage() {
     const [isDark, setIsDark] = useState(false);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
 
-    const { isLoaded, loadError } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
         setRouteInfo(info);

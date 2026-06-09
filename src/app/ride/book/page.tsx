@@ -43,7 +43,9 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, DirectionsRenderer } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { Input } from '@/components/ui/input';
 import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
@@ -82,7 +84,6 @@ const darkMapStyle = [
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a0303' }] },
 ];
 
-const libraries: ('places' | 'geometry')[] = ['places', 'geometry'];
 
 function tierIcon(tierId: string) {
   const id = tierId?.toLowerCase() || '';
@@ -139,6 +140,7 @@ function RideBookContent() {
 
   const mapOptions = useMemo(() => ({
     disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
     zoomControl: false,
     gestureHandling: 'greedy' as const,
     clickableIcons: false,
@@ -385,13 +387,13 @@ function RideBookContent() {
             />
           )}
           {pickupPosition && (window as any).google && (
-            <MarkerF
+            <AdvancedMarker
               position={{ lat: pickupPosition.latitude, lng: pickupPosition.longitude }}
               icon={{ url: '/user-location-marker.svg', scaledSize: new google.maps.Size(32, 32) }}
             />
           )}
           {dropoffPosition && (window as any).google && (
-            <MarkerF
+            <AdvancedMarker
               position={{ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude }}
               icon={{ url: '/home-pin.svg', scaledSize: new google.maps.Size(32, 32) }}
             />
@@ -695,10 +697,7 @@ export default function RideBookPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
-  const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: isKeyValid ? apiKey : '',
-    libraries,
-  });
+  const { isLoaded, loadError } = useGoogleMaps();
 
   if (!isKeyValid) {
     return (

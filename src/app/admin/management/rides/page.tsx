@@ -23,7 +23,8 @@ import { collection, doc, getDoc, query, orderBy, where } from 'firebase/firesto
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
+import { GoogleMap, DirectionsRenderer } from '@react-google-maps/api';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { updateMissionStatusAction, collectCashPaymentAction, refundMissionAction } from '../../admin-actions';
@@ -47,11 +48,12 @@ type Ride = {
 const mapContainerStyle = { width: '100%', height: '250px', borderRadius: '0.5rem' };
 const mapOptions = {
   disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
   styles: [{ elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }],
 };
 
 function RideRouteMap({ ride }: { ride: Ride }) {
-    const { isLoaded } = useLoadScript({ googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '', libraries: ['places'] });
+    const { isLoaded, loadError } = useGoogleMaps();
     const [directions, setDirections] = React.useState<google.maps.DirectionsResult | null>(null);
 
     React.useEffect(() => {

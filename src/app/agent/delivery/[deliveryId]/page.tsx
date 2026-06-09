@@ -46,7 +46,9 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, DirectionsRenderer } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { format } from 'date-fns';
 import { useAgentActions } from '@/hooks/use-agent-actions';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -78,7 +80,6 @@ type DeliveryUser = {
     phoneNumber?: string;
 };
 
-const libraries: ('places')[] = ['places'];
 const mapContainerStyle = { width: '100%', height: '100%' };
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
@@ -98,6 +99,7 @@ function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: {
 
     const mapOptions = useMemo(() => ({
         disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
         zoomControl: false,
         styles: isDark ? darkMapStyle : [],
     }), [isDark]);
@@ -148,7 +150,7 @@ function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: {
                 />
             )}
             {agent?.location && (
-                <MarkerF 
+                <AdvancedMarker 
                     position={{ lat: agent.location.latitude, lng: agent.location.longitude }} 
                     icon={{ 
                         url: '/car-icon.svg', 
@@ -158,13 +160,13 @@ function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: {
                 />
             )}
             {delivery.pickupCoords && (
-                <MarkerF 
+                <AdvancedMarker 
                     position={delivery.pickupCoords} 
                     icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
                 />
             )}
             {delivery.dropoffCoords && (
-                <MarkerF 
+                <AdvancedMarker 
                     position={delivery.dropoffCoords} 
                     icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 40) }} 
                 />
@@ -207,10 +209,7 @@ function DeliveryTerminalContent() {
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '' });
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
 
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     const handleRouteInfo = useCallback((info: { distance: string, duration: string }) => {
         setRouteInfo(info);

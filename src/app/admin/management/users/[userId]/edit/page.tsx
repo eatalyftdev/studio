@@ -46,17 +46,19 @@ import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, Autocomplete } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { adminUpdateDocument, adminUpdateUserAuth } from '@/app/admin/admin-actions';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
 
-const libraries: ("places")[] = ["places"];
 
 const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '1.5rem' };
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 const mapOptions = {
     disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
     zoomControl: true,
     styles: [{ elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }],
 };
@@ -69,10 +71,7 @@ export default function EditUserPage() {
     const userId = params.userId as string;
     const { uploadFile, isUploading } = useS3Upload();
 
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', userId) : null, [firestore, userId]);
     const { data: userProfile, isLoading } = useDoc(userRef);

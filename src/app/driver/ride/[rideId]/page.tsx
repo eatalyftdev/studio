@@ -44,7 +44,9 @@ import { useDriverActions } from '@/hooks/use-driver-actions';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, DirectionsRenderer } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { format } from 'date-fns';
 
 type Ride = {
@@ -80,7 +82,6 @@ const darkMapStyle = [
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
 
-const libraries: ('places')[] = ['places'];
 
 // Step indicator
 const STEPS = [
@@ -110,6 +111,7 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
 
     const mapOptions = useMemo(() => ({
         disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
         zoomControl: false,
         styles: isDark ? darkMapStyle : [],
     }), [isDark]);
@@ -161,7 +163,7 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
                 />
             )}
             {driver?.location && (
-                <MarkerF 
+                <AdvancedMarker 
                     position={{ lat: driver.location.latitude, lng: driver.location.longitude }} 
                     icon={{ 
                         url: '/car-icon.svg', 
@@ -635,10 +637,7 @@ export default function DriverRidePage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
-    const { isLoaded, loadError } = useLoadScript({
-        googleMapsApiKey: isKeyValid ? apiKey : '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     if (!isKeyValid) {
         return <DriverRideTerminalContent />;

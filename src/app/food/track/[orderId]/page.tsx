@@ -38,7 +38,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, DirectionsRenderer } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -79,7 +81,6 @@ type Agent = {
     currentLocation?: { latitude: number; longitude: number };
 };
 
-const libraries: ('places')[] = ['places'];
 const mapContainerStyle = { width: '100%', height: '100%' };
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
@@ -142,12 +143,13 @@ function FoodTrackingMap({ order, restaurant, agent, isDark, onRouteInfo }: {
             mapContainerStyle={mapContainerStyle} 
             center={restaurantCoords || { lat: 4.04, lng: 9.7 }} 
             zoom={14} 
-            options={{ disableDefaultUI: true, styles: isDark ? darkMapStyle : [] }}
+            options={{ disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID', styles: isDark ? darkMapStyle : [] }}
         >
             {directions && <DirectionsRenderer directions={directions} options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 6 } }} />}
-            {agent?.currentLocation && <MarkerF position={{ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude }} icon={{ url: '/car-icon.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 20) }} />}
-            {restaurantCoords && <MarkerF position={restaurantCoords} icon={{ url: '/restaurant-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
-            {deliveryCoords && <MarkerF position={deliveryCoords} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 40) }} />}
+            {agent?.currentLocation && <AdvancedMarker position={{ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude }} icon={{ url: '/car-icon.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 20) }} />}
+            {restaurantCoords && <AdvancedMarker position={restaurantCoords} icon={{ url: '/restaurant-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
+            {deliveryCoords && <AdvancedMarker position={deliveryCoords} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 40) }} />}
         </GoogleMap>
     );
 }
@@ -186,10 +188,7 @@ function FoodTrackingContent() {
         }
     };
 
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     const handleRouteInfo = useCallback((info: { distance: string, duration: string }) => {
         setRouteInfo(info);

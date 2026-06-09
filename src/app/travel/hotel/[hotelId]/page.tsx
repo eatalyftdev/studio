@@ -49,7 +49,9 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
-import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, DirectionsRenderer } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 
@@ -104,7 +106,6 @@ const AMENITY_OPTIONS = [
     { id: 'nonsmoking', label: 'Non-Smoking', icon: CigaretteOff },
 ];
 
-const libraries: ('places')[] = ['places'];
 const mapContainerStyle = { width: '100%', height: '100%' };
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
@@ -124,10 +125,7 @@ export default function HotelDetailPage() {
     
     const [isDark, setIsDark] = useState(false);
 
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     useEffect(() => {
         setIsDark(document.documentElement.classList.contains('dark'));
@@ -249,10 +247,11 @@ export default function HotelDetailPage() {
                                 mapContainerStyle={mapContainerStyle}
                                 center={hotel.location ? { lat: hotel.location.latitude, lng: hotel.location.longitude } : defaultCenter}
                                 zoom={15}
-                                options={{ disableDefaultUI: true, styles: isDark ? darkMapStyle : [] }}
+                                options={{ disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID', styles: isDark ? darkMapStyle : [] }}
                             >
                                 {hotel.location && (
-                                    <MarkerF 
+                                    <AdvancedMarker 
                                         position={{ lat: hotel.location.latitude, lng: hotel.location.longitude }} 
                                         icon={{ url: '/hotel-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
                                     />

@@ -28,7 +28,9 @@ import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { adminAssignMissionAction } from '@/app/admin/admin-actions';
 import { playNotificationSound } from '@/lib/sound';
-import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
+import { GoogleMap, InfoWindowF } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import LoadingSpinner from '@/components/loading-spinner';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -60,7 +62,6 @@ type Mission = {
     timestamp: any;
 };
 
-const libraries: ('places')[] = ['places'];
 const mapContainerStyle = { width: '100%', height: '100%' };
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 
@@ -202,10 +203,7 @@ export default function DispatchDashboard() {
     }, []);
     const prevMissionCountRef = useRef(0);
 
-    const { isLoaded: mapLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     // --- WORKFORCE STREAMS ---
     const driversQ = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers')) : null, [firestore]);
@@ -427,7 +425,7 @@ export default function DispatchDashboard() {
                         >
                             {/* Dispatcher HQ node */}
                             {dispatcherLocation && (
-                                <MarkerF
+                                <AdvancedMarker
                                     position={{ lat: dispatcherLocation.latitude, lng: dispatcherLocation.longitude }}
                                     icon={{
                                         path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
@@ -446,7 +444,7 @@ export default function DispatchDashboard() {
                             {mapNodes.map(p => {
                                 const isOnline = presence[p.role]?.[p.id]?.state === 'online' || (p as any).isOnline;
                                 return (
-                                    <MarkerF
+                                    <AdvancedMarker
                                         key={p.id}
                                         position={{ lat: p.location!.latitude, lng: p.location!.longitude }}
                                         opacity={isOnline ? 1 : 0.3}

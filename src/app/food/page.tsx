@@ -30,14 +30,13 @@ import {
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useLoadScript } from '@react-google-maps/api';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { haversineDistance, cn } from '@/lib/utils';
 import { useCart } from '@/context/cart-context';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
 import BottomNav from '@/components/bottom-nav';
 
-const libraries: ('places')[] = ['places'];
 
 type Restaurant = {
   id: string;
@@ -474,10 +473,7 @@ function ExpressBanner() {
 }
 
 export default function FoodPage() {
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-    libraries,
-  });
+  const { isLoaded, loadError } = useGoogleMaps();
   if (!isLoaded) return <LoadingSpinner />;
   return (
     <Suspense fallback={<LoadingSpinner />}>

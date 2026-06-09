@@ -7,7 +7,9 @@
  */
 
 import React, { useMemo } from 'react';
-import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
+import { GoogleMap, InfoWindowF } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
@@ -38,7 +40,6 @@ const darkMapStyle = [
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
 
-const libraries: ('places')[] = ['places'];
 
 type Partner = {
     id: string;
@@ -66,10 +67,7 @@ export default function DriverMap() {
   const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const isKeyValid = googleMapsApiKey && googleMapsApiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
-  const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: isKeyValid ? googleMapsApiKey : '',
-    libraries,
-  });
+  const { isLoaded, loadError } = useGoogleMaps();
 
   const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('isOnline', '==', true)) : null, [firestore]);
   const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents'), where('isOnline', '==', true)) : null, [firestore]);
@@ -95,6 +93,7 @@ export default function DriverMap() {
 
   const mapOptions = useMemo(() => ({
     disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
     zoomControl: true,
     styles: isDark ? darkMapStyle : [],
   }), [isDark]);
@@ -127,7 +126,7 @@ export default function DriverMap() {
         options={mapOptions}
       >
         {adminLocation && (
-             <MarkerF
+             <AdvancedMarker
                 position={{ lat: adminLocation.latitude, lng: adminLocation.longitude }}
                 icon={{
                     path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
@@ -151,7 +150,7 @@ export default function DriverMap() {
             const rtdbOnline = presence[partner.role]?.[partner.id]?.state === 'online';
 
             return (
-                <MarkerF
+                <AdvancedMarker
                   key={`${partner.role}-${partner.id}`}
                   position={{ lat, lng }}
                   onClick={() => setSelectedPartner(partner)}

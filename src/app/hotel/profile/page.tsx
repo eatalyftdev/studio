@@ -49,7 +49,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
-import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { GoogleMap } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { InAppPlaceAutocomplete } from '@/components/in-app-place-autocomplete';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -65,7 +67,8 @@ const libraries: never[] = [];
 const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '2rem' };
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 const mapOptions = {
-    disableDefaultUI: true, 
+    disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID', 
     zoomControl: true,
     styles: [
         { elementType: "geometry", stylers: [{ color: "#242f3e" }] }, 
@@ -121,10 +124,7 @@ export default function HotelProfilePage() {
     
     const [isSaving, setIsSaving] = useState(false);
 
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     const hotelRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -323,7 +323,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         )} />
                                         <div className="h-[300px] rounded-[2rem] overflow-hidden border border-border/50 relative shadow-inner">
                                             <GoogleMap mapContainerStyle={mapContainerStyle} center={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} zoom={15} options={mapOptions}>
-                                                <MarkerF position={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} icon={{ url: '/hotel-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />
+                                                <AdvancedMarker position={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} icon={{ url: '/hotel-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />
                                             </GoogleMap>
                                         </div>
                                     </CardContent>

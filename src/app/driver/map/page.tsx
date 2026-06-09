@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
+import { GoogleMap, InfoWindowF } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { Button } from '@/components/ui/button';
 import LoadingSpinner from '@/components/loading-spinner';
 import {
@@ -60,7 +62,6 @@ const darkMapStyle = [
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
 ];
 
-const libraries: ('places')[] = ['places'];
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 
 type DriverProfile = {
@@ -196,6 +197,7 @@ function DriverGridMapContent() {
 
     const mapOptions = useMemo(() => ({
         disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID',
         zoomControl: false,
         styles: isDark ? darkMapStyle : [],
     }), [isDark]);
@@ -216,7 +218,7 @@ function DriverGridMapContent() {
                     options={mapOptions}
                 >
                     {driverLocation && (
-                         <MarkerF 
+                         <AdvancedMarker 
                             position={{ lat: driverLocation.latitude, lng: driverLocation.longitude }}
                             icon={{
                                 url: '/car-icon.svg',
@@ -385,10 +387,7 @@ export default function DriverMapPage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
-    const { isLoaded, loadError } = useLoadScript({
-        googleMapsApiKey: isKeyValid ? apiKey : '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     if (!isKeyValid) {
         return (

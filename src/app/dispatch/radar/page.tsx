@@ -39,7 +39,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
+import { GoogleMap, InfoWindowF } from '@react-google-maps/api';
+import { AdvancedMarker } from '@/components/advanced-marker';
+import { useGoogleMaps } from '@/hooks/use-google-maps';
 import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 import { formatDistanceToNow } from 'date-fns';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -58,7 +60,6 @@ type Partner = {
     vehicleDetails?: { model?: string };
 };
 
-const libraries: ('places')[] = ['places'];
 const mapContainerStyle = { width: '100%', height: '100%' };
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
@@ -99,10 +100,7 @@ export default function RadarTerminal() {
 
     const isDark = typeof window !== 'undefined' && document.documentElement.classList.contains('dark');
 
-    const { isLoaded, loadError } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        libraries,
-    });
+    const { isLoaded, loadError } = useGoogleMaps();
 
     // ── Supabase Realtime fleet positions ─────────────────────────────────────
     const { fleet: supaFleet, onlineCount: supaOnlineCount, isConnected: supaConnected, isReady: supaReady } = useLiveFleet();
@@ -289,11 +287,12 @@ export default function RadarTerminal() {
                         mapContainerStyle={mapContainerStyle}
                         center={dispatcherLocation ? { lat: dispatcherLocation.latitude, lng: dispatcherLocation.longitude } : defaultCenter}
                         zoom={zoom}
-                        options={{ disableDefaultUI: true, styles: isDark ? darkMapStyle : [] }}
+                        options={{ disableDefaultUI: true,
+    mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? 'DEMO_MAP_ID', styles: isDark ? darkMapStyle : [] }}
                     >
                         {/* DISPATCHER HQ NODE */}
                         {dispatcherLocation && (
-                            <MarkerF
+                            <AdvancedMarker
                                 position={{ lat: dispatcherLocation.latitude, lng: dispatcherLocation.longitude }}
                                 icon={{
                                     path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
@@ -320,7 +319,7 @@ export default function RadarTerminal() {
                             const iconUrl    = ROLE_ICONS[p.role] || '/user-icon.svg';
 
                             return (
-                                <MarkerF
+                                <AdvancedMarker
                                     key={p.id}
                                     position={{ lat, lng }}
                                     opacity={isOnline ? 1 : 0.35}
