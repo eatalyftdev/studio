@@ -251,44 +251,81 @@ export function generateReferralCode(name: string): string {
 
 export type AppRole =
   | 'superadmin' | 'admin' | 'dispatch' | 'accountant'
-  | 'vendor' | 'driver' | 'agent' | 'influencer' | 'customer'
+  | 'vendor' | 'driver' | 'agent'
+  | 'influencer' | 'creator'
+  | 'handyman' | 'nanny' | 'hotel' | 'hotel_manager'
+  | 'agency' | 'agency_manager' | 'sub_agent'
+  | 'ledger' | 'customer'
 
 // Where each role lands after login
 export const ROLE_DASHBOARD: Record<AppRole | string, string> = {
-  superadmin:  '/admin/dashboard',
-  admin:       '/admin/dashboard',
-  dispatch:    '/admin/dispatch/dashboard',
-  accountant:  '/admin/dashboard',
-  vendor:      '/vendor/dashboard',
-  driver:      '/driver/dashboard',
-  agent:       '/agent/dashboard',
-  influencer:  '/influencer/dashboard',
-  customer:    '/user/dashboard',
+  superadmin:     '/admin/dashboard',
+  admin:          '/admin/dashboard',
+  dispatch:       '/dispatch/dashboard',
+  accountant:     '/ledger/dashboard',
+  vendor:         '/vendor/dashboard',
+  driver:         '/driver/dashboard',
+  agent:          '/agent/dashboard',
+  influencer:     '/creator/dashboard',
+  creator:        '/creator/dashboard',
+  handyman:       '/handyman/dashboard',
+  nanny:          '/nanny/dashboard',
+  hotel:          '/hotel/dashboard',
+  hotel_manager:  '/hotel/dashboard',
+  agency:         '/agency/dashboard',
+  agency_manager: '/agency/dashboard',
+  sub_agent:      '/station/dashboard',
+  ledger:         '/ledger/dashboard',
+  customer:       '/user/dashboard',
 }
 
 // Which login page each role uses
 export const ROLE_LOGIN: Record<AppRole | string, string> = {
-  superadmin:  '/admin/login',
-  admin:       '/admin/login',
-  dispatch:    '/admin/dispatch/login',
-  accountant:  '/admin/login',
-  vendor:      '/vendor/login',
-  driver:      '/driver/login',
-  agent:       '/agent/login',
-  influencer:  '/influencer/login',
-  customer:    '/login',
+  superadmin:     '/admin/login',
+  admin:          '/admin/login',
+  dispatch:       '/dispatch/login',
+  accountant:     '/ledger/login',
+  vendor:         '/vendor/login',
+  driver:         '/driver/login',
+  agent:          '/agent/login',
+  influencer:     '/influencer/login',
+  creator:        '/creator/login',
+  handyman:       '/handyman/login',
+  nanny:          '/nanny/login',
+  hotel:          '/hotel/login',
+  hotel_manager:  '/hotel/login',
+  agency:         '/agency/login',
+  agency_manager: '/agency/login',
+  sub_agent:      '/station/login',
+  ledger:         '/ledger/login',
+  customer:       '/login',
 }
 
 // Route prefixes that require authentication
 export const AUTH_PROTECTED_PREFIXES = [
-  '/admin', '/vendor', '/driver', '/agent', '/influencer', '/user',
+  '/admin',
+  '/vendor',
+  '/driver',
+  '/agent',
+  '/influencer',
+  '/user',
+  '/creator',
+  '/handyman',
+  '/nanny',
+  '/hotel',
+  '/agency',
+  '/station',
+  '/ledger',
+  '/dispatch',
 ]
 
 // All login pages (used by middleware)
-export const ALL_LOGIN_PAGES: string[] = Object.values(ROLE_LOGIN)
+export const ALL_LOGIN_PAGES: string[] = [
+  ...new Set(Object.values(ROLE_LOGIN)),
+]
 
 export const ADMIN_ROLES: AppRole[] = [
-  'superadmin', 'admin', 'dispatch', 'accountant',
+  'superadmin', 'admin',
 ]
 
 export function getDashboardForRole(role: string): string {
@@ -300,12 +337,19 @@ export function getLoginForRole(role: string): string {
 }
 
 export function getLoginForPath(path: string): string {
-  if (path.startsWith('/admin/dispatch')) return '/admin/dispatch/login'
-  if (path.startsWith('/admin'))          return '/admin/login'
-  if (path.startsWith('/vendor'))         return '/vendor/login'
-  if (path.startsWith('/driver'))         return '/driver/login'
-  if (path.startsWith('/agent'))          return '/agent/login'
-  if (path.startsWith('/influencer'))     return '/influencer/login'
+  if (path.startsWith('/admin'))     return '/admin/login'
+  if (path.startsWith('/vendor'))    return '/vendor/login'
+  if (path.startsWith('/driver'))    return '/driver/login'
+  if (path.startsWith('/agent'))     return '/agent/login'
+  if (path.startsWith('/influencer')) return '/influencer/login'
+  if (path.startsWith('/creator'))   return '/creator/login'
+  if (path.startsWith('/handyman'))  return '/handyman/login'
+  if (path.startsWith('/nanny'))     return '/nanny/login'
+  if (path.startsWith('/hotel'))     return '/hotel/login'
+  if (path.startsWith('/agency'))    return '/agency/login'
+  if (path.startsWith('/station'))   return '/station/login'
+  if (path.startsWith('/ledger'))    return '/ledger/login'
+  if (path.startsWith('/dispatch'))  return '/dispatch/login'
   return '/login'
 }
 

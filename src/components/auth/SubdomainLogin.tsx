@@ -8,16 +8,23 @@ import { useLogin } from '@/hooks/useLogin';
 import { RoleAuthShell, ROLE_AUTH_CONFIG, AuthInput, AuthButton } from './RoleAuthShell';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, CheckCircle } from 'lucide-react';
 
-// Maps portal roleKey → which Supabase roles are allowed to sign in here
+// Maps portal roleKey → which Firebase roles are allowed to sign in here
 const PORTAL_ALLOWED_ROLES: Record<string, string[]> = {
-  admin:       ['superadmin', 'admin', 'accountant'],
-  dispatch:    ['dispatch', 'superadmin'],
-  vendor:      ['vendor'],
-  driver:      ['driver'],
-  agent:       ['agent'],
-  influencer:  ['influencer'],
-  user:        ['customer'],
-  customer:    ['customer'],
+  admin:          ['superadmin', 'admin', 'accountant'],
+  dispatch:       ['dispatch', 'superadmin'],
+  vendor:         ['vendor'],
+  driver:         ['driver'],
+  agent:          ['agent'],
+  influencer:     ['influencer', 'creator'],
+  creator:        ['creator', 'influencer'],
+  handyman:       ['handyman'],
+  nanny:          ['nanny'],
+  hotel:          ['hotel', 'hotel_manager'],
+  agency:         ['agency', 'agency_manager'],
+  station:        ['sub_agent'],
+  ledger:         ['ledger', 'accountant'],
+  user:           ['customer'],
+  customer:       ['customer'],
 }
 
 export function SubdomainLogin() {
