@@ -7,6 +7,15 @@
  *   2. POST here with idToken → verify with Firebase Admin → mint HS256 JWT
  *   3. HS256 JWT set as HTTP-only cookie (__eatalyft_session)
  *   4. Middleware reads + verifies cookie using jose (edge-compatible, no DB)
+ *
+ * Role resolution order (most-specific first):
+ *   a. Firebase custom claim `role` on the token                 (fast, no DB)
+ *   b. Firestore `admins/{uid}`  → role field or 'admin'         (fallback)
+ *   c. Firestore `users/{uid}`   → role field                    (fallback)
+ *   d. Implicit Firestore checks for driver/vendor/agent/etc.    (fallback)
+ *
+ * When a role is resolved from Firestore the custom claim is auto-stamped so
+ * subsequent logins skip the DB round-trip.
  */
 import { adminAuth } from '@/lib/firebase/admin'
 import {
@@ -18,6 +27,71 @@ import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+/** Firestore collection → role value mapping for implicit role detection */
+const COLLECTION_ROLES: Array<{ collection: string; role: string }> = [
+  { collection: 'admins',           role: 'admin'     },
+  { collection: 'drivers',          role: 'driver'    },
+  { collection: 'vendors',          role: 'vendor'    },
+  { collection: 'agents',           role: 'agent'     },
+  { collection: 'delivery_agents',  role: 'agent'     },
+  { collection: 'handymen',         role: 'handyman'  },
+]
+
+/**
+ * When the Firebase token has no role claim (or defaults to 'customer'),
+ * look the user up in role-specific Firestore collections to find their
+ * actual role. Auto-stamps the custom claim on the first successful lookup.
+ */
+async function resolveRoleFromFirestore(uid: string): Promise<string | null> {
+  try {
+    const { getAdminFirestore } = await import('@/lib/firebase-admin')
+    const db = getAdminFirestore()
+    if (!db) return null
+
+    // 1. Check admins collection first — admins have a role field that may
+    //    be 'superadmin', 'admin', 'accountant', 'dispatch', etc.
+    const adminSnap = await db.collection('admins').doc(uid).get()
+    if (adminSnap.exists) {
+      const data = adminSnap.data()!
+      const resolvedRole: string = data.role || 'admin'
+      adminAuth.setCustomUserClaims(uid, { role: resolvedRole }).catch(() => {})
+      console.log(`[session] Resolved role '${resolvedRole}' from admins collection for uid=${uid}`)
+      return resolvedRole
+    }
+
+    // 2. Check users collection — custom role field (vendors, agents, etc. often
+    //    mirror their role here)
+    const userSnap = await db.collection('users').doc(uid).get()
+    if (userSnap.exists) {
+      const data  = userSnap.data()!
+      const uRole = data.role as string | undefined
+      if (uRole && uRole !== 'customer') {
+        adminAuth.setCustomUserClaims(uid, { role: uRole }).catch(() => {})
+        console.log(`[session] Resolved role '${uRole}' from users collection for uid=${uid}`)
+        return uRole
+      }
+    }
+
+    // 3. Implicit collection membership — if the user doc exists in a role
+    //    collection, infer the role from the collection name
+    for (const entry of COLLECTION_ROLES.slice(1)) {  // admins already checked
+      const snap = await db.collection(entry.collection).doc(uid).get()
+      if (snap.exists) {
+        const data      = snap.data()!
+        const dataRole  = (data.role as string | undefined) || entry.role
+        adminAuth.setCustomUserClaims(uid, { role: dataRole }).catch(() => {})
+        console.log(`[session] Resolved role '${dataRole}' from ${entry.collection} for uid=${uid}`)
+        return dataRole
+      }
+    }
+
+    return null
+  } catch (err: any) {
+    console.warn('[session] Firestore role-fallback failed (non-fatal):', err?.message)
+    return null
+  }
+}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isSessionConfigured()) {
@@ -42,8 +116,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   let uid: string
   let email: string | null
-  let name: string | null
-  let role: string
+  let name:  string | null
+  let role:  string
   let mustChangePassword: boolean
 
   try {
@@ -51,7 +125,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     uid   = decoded.uid
     email = decoded.email ?? null
     name  = (decoded.name as string | undefined) ?? null
-    role  = (decoded.role as string | undefined) ?? 'customer'
+    role  = (decoded.role as string | undefined) ?? ''
     mustChangePassword = decoded.must_change_password === true
   } catch (err: any) {
     console.error('[/api/auth/session] verifyIdToken failed:', err?.message)
@@ -61,13 +135,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  // Persist FCM token in Firebase custom claims for push notifications
+  // ── Role resolution fallback ───────────────────────────────────────────────
+  // If the Firebase token has no role claim (or an empty one), the user was
+  // created before custom claims were stamped.  Fall back to Firestore so that
+  // admin@eatalyft.cm and other pre-claim users can still log in, and stamp
+  // the claim so the next login is instantaneous.
+  if (!role || role === 'customer') {
+    const firestoreRole = await resolveRoleFromFirestore(uid)
+    if (firestoreRole) {
+      role = firestoreRole
+    } else {
+      // Genuine customer — keep the default
+      role = 'customer'
+    }
+  }
+
+  // ── FCM token — persist in custom claims alongside role ───────────────────
   if (fcmToken && typeof fcmToken === 'string') {
     try {
       const existing = (await adminAuth.getUser(uid)).customClaims ?? {}
       await adminAuth.setCustomUserClaims(uid, { ...existing, role, fcmToken })
     } catch {
-      // Non-fatal — FCM claim failure doesn't block session
+      // Non-fatal
     }
   }
 
