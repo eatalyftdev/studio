@@ -135,6 +135,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
+  // ── ADMIN_UID hard-wire ────────────────────────────────────────────────────
+  // The designated super-admin UID (set via ADMIN_UID env var) always receives
+  // the 'superadmin' role regardless of custom claims.  This mirrors the same
+  // check in resolveAdminContext() and ensures the console owner can always log
+  // in even before custom claims are stamped.
+  const designatedAdminUid =
+    process.env.ADMIN_UID || process.env.NEXT_PUBLIC_ADMIN_UID || ''
+  if (designatedAdminUid && uid === designatedAdminUid) {
+    role = 'superadmin'
+    // Non-blocking: stamp the claim so future token decodes carry the role.
+    adminAuth.setCustomUserClaims(uid, { role: 'superadmin', isSuperAdmin: true }).catch(() => {})
+    console.log(`[session] ADMIN_UID match — granted 'superadmin' to uid=${uid}`)
+  }
+
   // ── Role resolution fallback ───────────────────────────────────────────────
   // If the Firebase token has no role claim (or an empty one), the user was
   // created before custom claims were stamped.  Fall back to Firestore so that
