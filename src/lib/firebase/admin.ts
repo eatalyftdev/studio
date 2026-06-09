@@ -47,4 +47,13 @@ export const adminAuth = {
   generatePasswordResetLink(email: string) {
     return requireAuth().generatePasswordResetLink(email)
   },
+  createSessionCookie(idToken: string, options: { expiresIn: number }) {
+    return requireAuth().createSessionCookie(idToken, options)
+  },
+  verifySessionCookie(cookie: string, checkRevoked = false) {
+    return requireAuth().verifySessionCookie(cookie, checkRevoked)
+  },
+  revokeRefreshTokens(uid: string) {
+    return requireAuth().revokeRefreshTokens(uid)
+  },
 }

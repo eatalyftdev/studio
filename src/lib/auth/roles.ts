@@ -308,3 +308,15 @@ export function getLoginForPath(path: string): string {
   if (path.startsWith('/influencer'))     return '/influencer/login'
   return '/login'
 }
+
+// ── Aliases for instruction-spec compatibility ────────────────────────────────
+export const PROTECTED_PREFIXES = AUTH_PROTECTED_PREFIXES
+export const LOGIN_PAGES        = ALL_LOGIN_PAGES
+
+export function getDashboard(role: string): string {
+  return getDashboardForRole(role)
+}
+
+export function getLoginPage(role: string): string {
+  return getLoginForRole(role)
+}
