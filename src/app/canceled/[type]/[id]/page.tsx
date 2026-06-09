@@ -230,7 +230,7 @@ export default function CanceledMissionPage() {
             </Link>
           </Button>
           <Button asChild variant="outline" className="w-full h-12 font-black uppercase tracking-wider text-xs">
-            <Link href="/dashboard">
+            <Link href="/user/dashboard">
               <Home className="size-4 mr-2" /> Back to Dashboard
             </Link>
           </Button>
