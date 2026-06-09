@@ -1,77 +1,87 @@
 /**
  * @fileOverview EataLyft — Google Maps API Singleton Loader
  *
- * Guarantees the Maps JS API is loaded **exactly once** per page session,
- * no matter how many components call `useGoogleMaps()`.
+ * Guarantees the Maps JS API is loaded exactly once per page session,
+ * regardless of how many components call useGoogleMaps() simultaneously or
+ * how many times React StrictMode double-invokes effects.
  *
- * ── How it works ─────────────────────────────────────────────────────────
- * 1. The first caller creates a Promise and appends a single <script> tag
- *    using the async/callback pattern (Google's recommended approach).
- * 2. All subsequent callers receive the same in-flight Promise.
- * 3. If `window.google.maps` is already present (e.g. hot-reload or the
- *    script was injected externally), the Promise resolves immediately.
- * 4. If a Maps <script> tag already exists in the DOM (duplicate render),
- *    we attach to its load event instead of appending another one.
+ * ── Safety layers ────────────────────────────────────────────────────────
+ * 1. Module-level Promise singleton — only the first caller creates the
+ *    Promise; every subsequent caller receives the same in-flight Promise.
+ * 2. window.google.maps guard — if the API is already present (SPA back-nav,
+ *    HMR) the Promise resolves immediately without touching the DOM.
+ * 3. Existing <script> guard — if another process already appended the tag,
+ *    we attach to its load/error events instead of adding a second tag.
+ * 4. Error recovery — on load failure the failed <script> tag is removed
+ *    and loadPromise is reset so the next mount can retry cleanly.
+ * 5. StrictMode safe — the callback name is stable; the singleton means
+ *    the second StrictMode effect invocation just receives the same Promise.
  *
  * ── Libraries loaded ─────────────────────────────────────────────────────
- * places    — autocomplete, place details
- * geometry  — polyline encoding, spherical math
+ * places   — autocomplete, place details
+ * geometry — polyline encoding / spherical math
  *
- * ── Requirements ─────────────────────────────────────────────────────────
- * Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in your environment variables.
- * No Map ID is required — uses the standard raster map renderer.
+ * No Map ID required. Works with the standard raster renderer.
  */
+
+const SCRIPT_SELECTOR = 'script[src*="maps.googleapis.com/maps/api/js"]';
+const CB_NAME         = '__eatalyft_gm_cb';
 
 let loadPromise: Promise<void> | null = null;
 
-const SCRIPT_SELECTOR = 'script[src*="maps.googleapis.com/maps/api/js"]';
-
-/**
- * Load the Google Maps JavaScript API exactly once.
- * Safe to call from multiple components simultaneously — only one
- * <script> tag will ever be appended.
- */
 export function loadGoogleMapsApi(): Promise<void> {
-  // SSR guard
+  // ── SSR guard ──────────────────────────────────────────────────────────
   if (typeof window === 'undefined') return Promise.resolve();
 
-  // Already fully loaded
+  // ── Already fully loaded (SPA back-navigation, HMR) ───────────────────
   if ((window as any).google?.maps?.Map) return Promise.resolve();
 
-  // Already loading (another component called us first)
+  // ── Already loading — return the shared in-flight Promise ─────────────
   if (loadPromise) return loadPromise;
 
   loadPromise = new Promise<void>((resolve, reject) => {
-    // ── Case A: script tag already in DOM (externally injected or HMR) ──
+    // ── Case A: <script> already in DOM (external injection / double-render)
     const existing = document.querySelector(SCRIPT_SELECTOR) as HTMLScriptElement | null;
     if (existing) {
-      if ((window as any).google?.maps?.Map) {
-        resolve();
-        return;
-      }
+      // Might already be done (readyState = 'complete' on cached scripts)
+      if ((window as any).google?.maps?.Map) { resolve(); return; }
       existing.addEventListener('load',  () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error('[Maps] Existing script failed to load')), { once: true });
+      existing.addEventListener('error', () => {
+        loadPromise = null;
+        reject(new Error('[Maps] Existing script tag failed to load'));
+      }, { once: true });
       return;
     }
 
-    // ── Case B: inject a fresh script tag ─────────────────────────────
+    // ── Case B: inject a fresh <script> tag ───────────────────────────
     const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
 
-    // The callback must be on `window` before the script executes.
-    const cbName = `__eatalyft_gm_init`;
-    (window as any)[cbName] = () => {
-      delete (window as any)[cbName];
+    // Register the global callback before appending the script so it is
+    // guaranteed to be present when the async script executes.
+    (window as any)[CB_NAME] = () => {
+      delete (window as any)[CB_NAME];
       resolve();
     };
 
-    const script   = document.createElement('script');
-    script.src     = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places,geometry&callback=${cbName}&loading=async&v=weekly`;
-    script.async   = true;
-    script.defer   = true;
+    const script = document.createElement('script');
+    script.id    = 'google-maps-api';
+    script.src   = [
+      'https://maps.googleapis.com/maps/api/js',
+      `?key=${key}`,
+      '&libraries=places,geometry',
+      `&callback=${CB_NAME}`,
+      '&loading=async',
+      '&v=weekly',
+    ].join('');
+    script.async = true;
+    script.defer = true;
+
     script.onerror = () => {
-      loadPromise = null; // allow retry on next mount
-      delete (window as any)[cbName];
-      reject(new Error('[Maps] Failed to load Google Maps API script'));
+      // Clean up so the next component mount can retry.
+      script.remove();
+      delete (window as any)[CB_NAME];
+      loadPromise = null;
+      reject(new Error('[Maps] Failed to load Google Maps API — check NEXT_PUBLIC_GOOGLE_MAPS_API_KEY'));
     };
 
     document.head.appendChild(script);
@@ -81,9 +91,14 @@ export function loadGoogleMapsApi(): Promise<void> {
 }
 
 /**
- * Reset the singleton (test / HMR only). Never call in production.
- * @internal
+ * Returns true synchronously when the Maps API is already available.
+ * Useful for initialising useState without waiting for an effect.
  */
-export function _resetGoogleMapsLoader() {
+export function isMapsApiLoaded(): boolean {
+  return typeof window !== 'undefined' && !!(window as any).google?.maps?.Map;
+}
+
+/** Reset the singleton — for tests / HMR only. Never call in production. */
+export function _resetGoogleMapsLoader(): void {
   loadPromise = null;
 }

@@ -1,65 +1,34 @@
 'use client';
 
 /**
- * @fileOverview EataLyft — useGoogleMaps hook
+ * useGoogleMaps — drop-in replacement for useLoadScript from @react-google-maps/api.
  *
- * Drop-in replacement for `useLoadScript` from @react-google-maps/api.
+ * Returns { isLoaded, loadError }. Calling it from 100 components at once
+ * still injects exactly one <script> tag — the singleton in
+ * src/lib/google-maps-loader.ts handles deduplication.
  *
- * Returns the same { isLoaded, loadError } shape so every component that
- * previously called `useLoadScript({ googleMapsApiKey, libraries })` can
- * be migrated with a one-line change:
- *
- *   // Before
- *   const { isLoaded, loadError } = useLoadScript({ googleMapsApiKey: key, libraries });
- *
- *   // After
- *   const { isLoaded, loadError } = useGoogleMaps();
- *
- * The underlying singleton (src/lib/google-maps-loader.ts) guarantees the
- * Maps JS API is loaded exactly once per session, eliminating the
- * "Element with name gmp-* already defined" custom-elements error that
- * occurs when multiple components each call useLoadScript independently.
+ * React StrictMode safe: the module-level loadPromise means the second
+ * StrictMode effect invocation just receives the same in-flight Promise.
  */
 
 import { useEffect, useState } from 'react';
-import { loadGoogleMapsApi } from '@/lib/google-maps-loader';
+import { isMapsApiLoaded, loadGoogleMapsApi } from '@/lib/google-maps-loader';
 
-interface UseGoogleMapsResult {
-  isLoaded: boolean;
-  loadError: Error | undefined;
-}
-
-/**
- * Loads the Google Maps JS API once (singleton) and returns a reactive
- * `{ isLoaded, loadError }` pair. Idempotent: calling from 100 components
- * at the same time still only injects one <script> tag.
- */
-export function useGoogleMaps(): UseGoogleMapsResult {
-  // Initialise synchronously if the API is already present (e.g. navigating
-  // back to a page that already loaded it this session).
-  const [isLoaded, setIsLoaded] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return !!(window as any).google?.maps?.Map;
-  });
-  const [loadError, setLoadError] = useState<Error | undefined>(undefined);
+export function useGoogleMaps(): { isLoaded: boolean; loadError: Error | undefined } {
+  // Initialise synchronously so pages that already have the API loaded
+  // (SPA back-navigation) never flash a loading spinner.
+  const [isLoaded,  setIsLoaded]  = useState<boolean>(isMapsApiLoaded);
+  const [loadError, setLoadError] = useState<Error | undefined>();
 
   useEffect(() => {
-    // Already loaded — nothing to do.
-    if (isLoaded) return;
-
+    if (isLoaded) return;          // already ready — nothing to do
     let cancelled = false;
 
     loadGoogleMapsApi()
-      .then(() => {
-        if (!cancelled) setIsLoaded(true);
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setLoadError(err);
-      });
+      .then(() => { if (!cancelled) setIsLoaded(true); })
+      .catch((err: Error) => { if (!cancelled) setLoadError(err); });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { isLoaded, loadError };
