@@ -60,20 +60,13 @@ async function resolveRoleFromFirestore(uid: string): Promise<string | null> {
       return resolvedRole
     }
 
-    // 2. Check users collection — custom role field (vendors, agents, etc. often
-    //    mirror their role here)
-    const userSnap = await db.collection('users').doc(uid).get()
-    if (userSnap.exists) {
-      const data  = userSnap.data()!
-      const uRole = data.role as string | undefined
-      if (uRole && uRole !== 'customer') {
-        adminAuth.setCustomUserClaims(uid, { role: uRole }).catch(() => {})
-        console.log(`[session] Resolved role '${uRole}' from users collection for uid=${uid}`)
-        return uRole
-      }
-    }
+    // NOTE: we deliberately do NOT fall back to the `users` collection here.
+    // Admins are only ever stored in the `admins` collection.  Reading a role
+    // from `users` would let a regular customer account masquerade as a
+    // non-customer role if their `users` doc happens to carry a stale `role`
+    // field from a previous session.
 
-    // 3. Implicit collection membership — if the user doc exists in a role
+    // 2. Implicit collection membership — if the user doc exists in a role
     //    collection, infer the role from the collection name
     for (const entry of COLLECTION_ROLES.slice(1)) {  // admins already checked
       const snap = await db.collection(entry.collection).doc(uid).get()

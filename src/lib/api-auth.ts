@@ -211,21 +211,12 @@ export async function requireAdmin(
   }
 
   // Fall back to Firestore-based admin context — admins created via the UI
-  // typically don't have custom-claims set on their tokens, so we must look
-  // them up in /admins or check role inside /users.
+  // may not have custom-claims set on their tokens yet.  We look ONLY in the
+  // `admins` collection.  The `users` collection is for customers and must
+  // never be used to grant admin access.
   try {
     const ctx = await resolveAdminContext(uid);
     if (ctx) return { decoded, uid };
-
-    const { getDb } = await import('@/ai/firebase');
-    const db = getDb();
-    if (db) {
-      const userSnap = await db.collection('users').doc(uid).get();
-      const userRole = userSnap.exists ? (userSnap.data()?.role as string | undefined) : undefined;
-      if (ADMIN_ROLES.has(userRole ?? '')) {
-        return { decoded, uid };
-      }
-    }
   } catch (err: any) {
     logger.warn('[RBAC] Admin Firestore fallback check failed', {
       route: request.nextUrl.pathname,

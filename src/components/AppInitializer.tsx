@@ -46,9 +46,19 @@ function RoleGuard() {
 
     const verify = async () => {
       try {
-        // Use cached role from CompatUser first
-        let role = user.role ?? 'user';
-        if (!user.role) {
+        // ── Admin paths: trust the session JWT / Firebase custom claim only ──
+        // Admins are stored in the `admins` Firestore collection, NOT in
+        // Supabase `profiles`. Querying `profiles` for an admin would return
+        // no row (or a customer row) and incorrectly kick them out.
+        if (pathname.startsWith('/admin/')) {
+          // The middleware already verified the __eatalyft_session cookie, so
+          // if we reach here the session is valid. Trust it — do not redirect.
+          return;
+        }
+
+        // ── All other portals: verify against Supabase profiles ─────────────
+        let role = user.role ?? '';
+        if (!role) {
           const { data } = await supabase
             .from('profiles')
             .select('role')
@@ -59,11 +69,11 @@ function RoleGuard() {
             // Never call signOut() here; it would trigger an auth loop.
             return;
           }
-          role = (data as any)?.role ?? 'user';
+          role = (data as any)?.role ?? '';
         }
-        if (!requiredRoles.includes(role)) {
+
+        if (role && !requiredRoles.includes(role)) {
           // Role mismatch — redirect without signing out.
-          // The user may have a valid Supabase session for a different portal.
           router.replace(getLoginPathForRoute(pathname));
         }
       } catch {}
