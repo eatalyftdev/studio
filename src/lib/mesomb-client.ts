@@ -14,7 +14,9 @@
  */
 
 const MICROSERVICE_URL =
-  process.env.MESOMB_MICROSERVICE_URL || 'https://mesomb.eatalyft.cm';
+  process.env.PAYMENT_SERVICE_URL ||
+  process.env.MESOMB_MICROSERVICE_URL ||
+  'https://mesomb.eatalyft.cm';
 
 const MESOMB_SERVICE_KEY = process.env.MESOMB_SERVICE_KEY || '';
 
@@ -32,13 +34,22 @@ export type PaymentType =
   | 'Bus'
   | 'Logistics';
 
+export interface CollectPaymentCustomer {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+}
+
 export interface CollectPaymentInput {
   phone: string;
   amount: number;
   service: PaymentService;
   type: PaymentType | string;
   userId: string;
+  /** Prefixed reconciliation key — e.g. "EATALYFT-RIDE-<id>". REQUIRED for webhook reconciliation. */
+  trxID?: string;
   mode?: 'synchronous' | 'asynchronous';
+  customer?: CollectPaymentCustomer;
 }
 
 export interface DepositPaymentInput {
@@ -185,14 +196,17 @@ export async function collectPayment(
 ): Promise<MicroservicePaymentResult> {
   if (IS_SIMULATION) return simulatePaymentSuccess(input);
 
-  return callMicroservice('/api/payments/collect', 'POST', {
-    phone: input.phone,
-    amount: input.amount,
+  const body: Record<string, any> = {
+    phone:   input.phone,
+    amount:  input.amount,
     service: input.service,
-    type: input.type,
-    userId: input.userId,
-    mode: input.mode || 'synchronous',
-  });
+    type:    input.type,
+    userId:  input.userId,
+    mode:    input.mode || 'asynchronous',
+  };
+  if (input.trxID)    body.trxID    = input.trxID;
+  if (input.customer) body.customer = input.customer;
+  return callMicroservice('/api/payments/collect', 'POST', body);
 }
 
 /**

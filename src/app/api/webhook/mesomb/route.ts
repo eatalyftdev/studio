@@ -132,10 +132,23 @@ async function processWebhook(rawBody: string) {
         status: newStatus,
         gatewayTrxId: event.fin_trx_id || event.pk || null,
         mesombPk: event.pk || null,
-        // Store full webhook payload for audit
         webhookPayload: event,
         updatedAt: FieldValue.serverTimestamp(),
       });
+
+      // 1b. Write to payments/{reference} — this is the Firestore doc the
+      //     microservice contract specifies for client-side realtime listeners.
+      //     Keeps the checkout listener working whether the event arrives via
+      //     the main app's webhook or the microservice's direct Firestore write.
+      tx.set(db.collection('payments').doc(reference), {
+        status:    newStatus === 'success' ? 'SUCCESS' : 'FAILED',
+        trxID:     reference,
+        finTrxId:  event.fin_trx_id || null,
+        mesombPk:  event.pk || null,
+        amount:    txData.amount,
+        service:   event.service || null,
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
 
       // Everything below only applies to successful payments
       if (newStatus !== 'success') return;
@@ -156,7 +169,10 @@ async function processWebhook(rawBody: string) {
       }
 
       // 3. Load payment request and activate mission if present
-      const prRef = db.collection('payment_requests').doc(reference);
+      //    txData.paymentRequestId is the Firestore auto-ID of the payment_requests doc.
+      //    reference is the prefixed trxID (EATALYFT-*), which is now the transactions doc ID.
+      const prDocId = txData.paymentRequestId || reference;
+      const prRef = db.collection('payment_requests').doc(prDocId);
       const prSnap = await tx.get(prRef);
       prData = prSnap.exists ? (prSnap.data() ?? null) : null;
 

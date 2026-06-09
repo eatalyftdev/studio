@@ -16,6 +16,14 @@ export type PaymentInitiationData = {
   token?: string;
 };
 
+export type PaymentInitiationResult = {
+  success: true;
+  /** Prefixed reconciliation key — e.g. "EATALYFT-RIDE-<id>".
+   *  Listen on Firestore `payments/{trxID}` for the final status. */
+  trxID: string;
+  data: Record<string, any>;
+};
+
 export type PaymentErrorReason =
   | 'INSUFFICIENT_FUNDS'
   | 'USER_CANCELLED'
@@ -125,5 +133,9 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
     throw new PaymentError(reason, rawError);
   }
 
-  return { success: true, data: result };
+  return {
+    success: true,
+    trxID: (result?.trxID || result?.reference || '') as string,
+    data: result,
+  } satisfies PaymentInitiationResult;
 }

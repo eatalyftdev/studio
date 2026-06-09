@@ -27,12 +27,46 @@ export const dynamic = 'force-dynamic';
  *    - Activates missions
  *    - Sends notifications
  *
- * Why: MeSomb's synchronous response reflects whether the USSD prompt was
- * SENT, not whether the user CONFIRMED payment. The webhook carries the final
- * authoritative status. Relying on the sync response causes double-credits and
- * missed failures.
+ * trxID contract:
+ *    All trxIDs are prefixed for microservice reconciliation:
+ *      EATALYFT-RIDE-<id>    EATALYFT-FOOD-<id>   EATALYFT-PARCEL-<id>
+ *      EATALYFT-BUS-<id>     EATALYFT-HOTEL-<id>  EATALYFT-WALLET-<uid>-<ts>
+ *    The trxID becomes the `reference` field in ALL webhook events.
+ *    The `transactions` Firestore doc uses trxID as its document ID.
  * ──────────────────────────────────────────────────────────────────────────────
  */
+
+/** Maps serviceType to the trxID prefix segment */
+const TRX_PREFIX_MAP: Record<string, string> = {
+  Ride:      'RIDE',
+  ride:      'RIDE',
+  Food:      'FOOD',
+  food:      'FOOD',
+  Parcel:    'PARCEL',
+  parcel:    'PARCEL',
+  Bus:       'BUS',
+  bus:       'BUS',
+  Hotel:     'HOTEL',
+  hotel:     'HOTEL',
+  Wallet:    'WALLET',
+  wallet:    'WALLET',
+  'Top-Up':  'WALLET',
+  topup:     'WALLET',
+  TOPUP:     'WALLET',
+  Handyman:  'WALLET',
+  Nanny:     'WALLET',
+  Logistics: 'WALLET',
+  SERVICE:   'WALLET',
+};
+
+function buildTrxID(serviceType: string, missionId: string | undefined, userId: string): string {
+  const segment = TRX_PREFIX_MAP[serviceType] || 'WALLET';
+  if (missionId) {
+    return `EATALYFT-${segment}-${missionId}`;
+  }
+  return `EATALYFT-${segment}-${userId}-${Date.now()}`;
+}
+
 export const POST = withAuth(async (request: NextRequest, decoded) => {
   const callerUid = decoded.uid;
 
@@ -84,120 +118,139 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
 
     // ── 2. Calculate amounts ─────────────────────────────────────────────────
     const netAmount = Number(paymentData.amount || 0);
-    const protocolFee = Math.ceil(netAmount * 0.02);   // 2% fee
+    const protocolFee = Math.ceil(netAmount * 0.02);   // 2% protocol fee
     const totalToCharge = netAmount + protocolFee;
 
-    // ── 3. Persist transaction as PENDING before any external call ───────────
-    const transactionRef = db.collection('transactions').doc(paymentRequestId);
-    const serviceType: string = paymentData.missionMetadata?.type || 'Wallet';
+    // ── 3. Build prefixed trxID for microservice reconciliation ──────────────
+    const serviceType: string = paymentData.missionMetadata?.type || paymentData.type || 'Wallet';
+    const missionId: string | undefined = paymentData.missionMetadata?.id;
+    const trxID = buildTrxID(serviceType, missionId, paymentData.userId);
+
+    // ── 4. Fetch customer info for MeSomb (best-effort) ──────────────────────
+    let customer: { firstName?: string; lastName?: string; email?: string } = {};
+    try {
+      const riderSnap = await db.collection('riders').doc(callerUid).get();
+      if (riderSnap.exists) {
+        const rd = riderSnap.data()!;
+        customer = {
+          firstName: rd.firstName || rd.first_name || undefined,
+          lastName:  rd.lastName  || rd.last_name  || undefined,
+          email:     rd.email                       || undefined,
+        };
+      }
+    } catch {
+      // non-fatal — customer info is optional in the contract
+    }
+
+    // ── 5. Persist transaction as PENDING before any external call ───────────
+    //    Doc key = trxID (the prefixed reference). This lets the webhook
+    //    handler look it up directly via `transactions.doc(reference)`.
+    const transactionRef = db.collection('transactions').doc(trxID);
 
     await transactionRef.set({
-      id: paymentRequestId,
-      userId: paymentData.userId,
-      amount: netAmount,
-      fee: protocolFee,
-      totalAmount: totalToCharge,
-      type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
-      // ALWAYS start as "pending" — only the webhook will set "success"/"failed"
-      status: 'pending',
-      details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
+      id:               trxID,
+      paymentRequestId, // reverse-lookup key for payment_requests doc
+      userId:           paymentData.userId,
+      amount:           netAmount,
+      fee:              protocolFee,
+      totalAmount:      totalToCharge,
+      type:             paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+      status:           'pending',
+      details:          paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
       serviceType,
-      method: service === 'MTN' ? 'MTN Mobile Money' : 'Orange Money',
-      phone: rawPhone,
-      reference: paymentRequestId,
-      transactionDate: Timestamp.now(),
-      updatedAt: Timestamp.now(),
+      method:           service === 'MTN' ? 'MTN Mobile Money' : 'Orange Money',
+      phone:            rawPhone,
+      reference:        trxID,
+      transactionDate:  Timestamp.now(),
+      updatedAt:        Timestamp.now(),
     }, { merge: true });
 
     await paymentRef.update({
-      fee: protocolFee,
+      fee:          protocolFee,
       totalToCharge,
-      reference: paymentRequestId,
-      status: 'PROCESSING',
-      updatedAt: Timestamp.now(),
+      trxID,
+      reference:    trxID,
+      status:       'PROCESSING',
+      updatedAt:    Timestamp.now(),
     });
 
-    // ── 3b. Mirror PENDING state to Supabase (fire-and-forget) ───────────────
+    // ── 5b. Mirror PENDING state to Supabase (fire-and-forget) ───────────────
     syncPaymentPending({
-      firebaseRef:  paymentRequestId,
+      firebaseRef:  trxID,
       userId:       paymentData.userId,
       serviceType,
-      serviceId:    paymentData.missionMetadata?.id ?? null,
+      serviceId:    missionId ?? null,
       amountXaf:    netAmount,
       provider:     service,
       providerRef:  null,
       initiatedAt:  new Date().toISOString(),
     });
 
-    // ── 4. Dispatch to MeSomb microservice ───────────────────────────────────
+    // ── 6. Dispatch to MeSomb microservice ───────────────────────────────────
     const msResult = await collectPayment({
-      phone: rawPhone,
-      amount: totalToCharge,
-      service: service as 'MTN' | 'ORANGE',
-      type: serviceType,
-      userId: paymentData.userId,
-      mode: 'synchronous',
+      phone:    rawPhone,
+      amount:   totalToCharge,
+      service:  service as 'MTN' | 'ORANGE',
+      type:     serviceType,
+      userId:   paymentData.userId,
+      trxID,
+      mode:     'asynchronous',
+      customer: Object.keys(customer).length > 0 ? customer : undefined,
     });
 
-    // ── 5. Handle microservice DISPATCH result ───────────────────────────────
-    //
-    // We only check whether the microservice ACCEPTED the call (not whether
-    // the end user confirmed). A false here means the request never left our
-    // server (network error, gateway blocked, invalid credentials), so it is
-    // safe to immediately mark as failed — the user was never charged.
-    //
-    // If msResult.success === true, it means MeSomb received the request and
-    // sent the USSD prompt. We leave status as "processing" and wait for the
-    // webhook to determine the final outcome.
+    // ── 7. Handle microservice DISPATCH result ───────────────────────────────
     if (!msResult.success) {
       const errorCode = msResult.error || 'MICROSERVICE_ERROR';
       console.error('[EataPay] Microservice dispatch failed:', errorCode);
 
       const batch = db.batch();
       batch.update(paymentRef, {
-        status: 'FAILED',
+        status:      'FAILED',
         failureCode: errorCode,
-        updatedAt: Timestamp.now(),
+        updatedAt:   Timestamp.now(),
       });
       batch.update(transactionRef, {
-        status: 'failed',
+        status:    'failed',
         errorCode,
         updatedAt: Timestamp.now(),
       });
       await batch.commit();
 
-      // Return a structured error code — the frontend maps this to a
-      // user-friendly message via PAYMENT_ERROR_MESSAGES in payment.ts
       return NextResponse.json(
         { error: errorCode, status: 'failed' },
         { status: 502 }
       );
     }
 
-    // ── 6. Mark transaction as PROCESSING — webhook will finalize ────────────
-    const gatewayRef = msResult.reference || msResult.transactionId || paymentRequestId;
+    // ── 8. Mark transaction as PROCESSING — webhook will finalize ─────────────
+    const gatewayRef = msResult.reference || msResult.transactionId || trxID;
 
-    await transactionRef.update({
-      status: 'processing',
+    const batch = db.batch();
+    batch.update(transactionRef, {
+      status:     'processing',
       gatewayRef,
-      updatedAt: Timestamp.now(),
+      paymentId:  msResult.paymentId || null,
+      updatedAt:  Timestamp.now(),
     });
-
-    await paymentRef.update({
-      status: 'PROCESSING',
+    batch.update(paymentRef, {
+      status:     'PROCESSING',
       gatewayRef,
-      updatedAt: Timestamp.now(),
+      paymentId:  msResult.paymentId || null,
+      updatedAt:  Timestamp.now(),
     });
+    await batch.commit();
 
-    // ── 7. Return "dispatched/processing" to client ──────────────────────────
-    // The frontend must POLL or LISTEN (Firestore onSnapshot) for the final
-    // status. It will be updated by the webhook when MeSomb confirms outcome.
+    // ── 9. Return "dispatched/processing" + trxID to client ──────────────────
+    // Client must listen on Firestore `payments/{trxID}` (microservice writes
+    // here on webhook receipt) or fall back to `payment_requests/{id}`.
     return NextResponse.json({
-      success: true,
-      status: 'processing',
-      reference: paymentRequestId,
+      success:     true,
+      status:      'processing',
+      trxID,
+      reference:   trxID,
+      paymentId:   msResult.paymentId || null,
       gatewayRef,
-      message: 'Payment dispatched. Confirm the USSD prompt on your handset.',
+      message:     'Payment dispatched. Confirm the USSD prompt on your handset.',
     });
 
   } catch (error) {

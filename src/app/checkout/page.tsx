@@ -366,7 +366,7 @@ function CheckoutFlow() {
               });
 
               const token = await user.getIdToken();
-              await initiateRailwayPayment({
+              const payResult = await initiateRailwayPayment({
                   paymentRequestId: requestRef.id,
                   userId: user.uid,
                   amount: netPayable,
@@ -377,17 +377,45 @@ function CheckoutFlow() {
                   token: token
               });
 
-              const unsub = onSnapshot(requestRef, (snap) => {
+              // Track whether either listener already resolved to avoid double-finalize
+              let resolved = false;
+              const onSuccess = () => {
+                  if (resolved) return;
+                  resolved = true;
+                  unsubPrimary();
+                  unsubFallback();
+                  void finalizeMissionRedirection(missionId!, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
+              };
+              const onFailed = (reason?: string) => {
+                  if (resolved) return;
+                  resolved = true;
+                  unsubPrimary();
+                  unsubFallback();
+                  toast({ variant: 'destructive', title: "Settlement Failed", description: reason || "Payment could not be completed." });
+                  setPaymentStatus('idle');
+                  setIsProcessing(false);
+              };
+
+              // ── Primary: listen on payments/{trxID} (microservice writes here) ──
+              // The microservice writes { status: 'SUCCESS' | 'FAILED' } to this
+              // Firestore path when it receives the MeSomb webhook.
+              let unsubPrimary: () => void = () => {};
+              if (payResult.trxID) {
+                  const paymentsDoc = fsDoc(firestore, 'payments', payResult.trxID);
+                  unsubPrimary = onSnapshot(paymentsDoc, (snap) => {
+                      if (!snap.exists()) return;
+                      const s = snap.data()?.status;
+                      if (s === 'SUCCESS')       onSuccess();
+                      else if (s === 'FAILED')   onFailed();
+                  });
+              }
+
+              // ── Fallback: listen on payment_requests/{id} (main-app webhook writes) ──
+              let unsubFallback: () => void = () => {};
+              unsubFallback = onSnapshot(requestRef, (snap) => {
                   const state = snap.data();
-                  if (state?.status === 'SUCCESS') {
-                      unsub();
-                      void finalizeMissionRedirection(missionId!, busTripId ? { tripId: busTripId, seats: busSeats } : undefined);
-                  } else if (state?.status === 'FAILED') {
-                      toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason });
-                      setPaymentStatus('idle');
-                      setIsProcessing(false);
-                      unsub();
-                  }
+                  if (state?.status === 'SUCCESS')      onSuccess();
+                  else if (state?.status === 'FAILED')  onFailed(state.failureReason);
               });
           } catch (e: any) {
               const userMessage = e instanceof PaymentError
