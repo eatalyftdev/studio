@@ -1,11 +1,25 @@
 /**
- * Supabase admin client — stub (package not installed).
- * getAdminClient() always returns null.
- * Use getAdminFirestore() from @/lib/firebase-admin for server-side data access.
+ * Supabase admin client — service-role client for server-side use.
+ * Returns null when NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY are absent
+ * so callers can return a 503 rather than crashing.
  */
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-export function getAdminClient(): null {
-  return null;
+let _adminClient: SupabaseClient | null = null;
+
+export function getAdminClient(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) return null;
+  if (_adminClient) return _adminClient;
+  _adminClient = createClient(url, key, {
+    auth: {
+      autoRefreshToken:   false,
+      persistSession:     false,
+      detectSessionInUrl: false,
+    },
+  });
+  return _adminClient;
 }
 
 function noopAdmin(): any {
