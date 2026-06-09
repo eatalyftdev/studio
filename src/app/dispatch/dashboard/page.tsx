@@ -415,7 +415,7 @@ export default function DispatchDashboard() {
 
                 {/* CENTER: Tactical Map */}
                 <section className="relative bg-secondary/5 overflow-hidden">
-                    {mapLoaded ? (
+                    {isLoaded ? (
                         <GoogleMap
                             onLoad={m => { mapRef.current = m; }}
                             mapContainerStyle={mapContainerStyle}

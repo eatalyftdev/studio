@@ -66,7 +66,13 @@ export interface AdvancedMarkerProps {
   position: google.maps.LatLngLiteral;
   title?: string;
   zIndex?: number;
+  /** 0–1 opacity applied to the content element. */
+  opacity?: number;
+  /** Makes the marker draggable. */
+  draggable?: boolean;
   onClick?: () => void;
+  onDragStart?: (e: google.maps.MapMouseEvent) => void;
+  onDragEnd?: (e: google.maps.MapMouseEvent) => void;
   /**
    * Icon in the same format as the old `MarkerF` `icon` prop.
    * Accepts: URL string, { url, scaledSize?, anchor? }, or
@@ -181,12 +187,18 @@ export function AdvancedMarker({
   position,
   title,
   zIndex,
+  opacity,
+  draggable,
   onClick,
+  onDragStart,
+  onDragEnd,
   icon,
 }: AdvancedMarkerProps) {
-  const map         = useGoogleMap();
-  const markerRef   = useRef<any>(null);
-  const listenerRef = useRef<any>(null);
+  const map              = useGoogleMap();
+  const markerRef        = useRef<any>(null);
+  const listenerRef      = useRef<any>(null);
+  const dragStartRef     = useRef<any>(null);
+  const dragEndRef       = useRef<any>(null);
 
   // ── Create/destroy the AdvancedMarkerElement ──────────────────────────
   useEffect(() => {
@@ -194,7 +206,6 @@ export function AdvancedMarker({
 
     const AMe = (window as any).google?.maps?.marker?.AdvancedMarkerElement;
     if (!AMe) {
-      // Library not loaded yet — log once and bail
       if (process.env.NODE_ENV !== 'production') {
         console.warn(
           '[AdvancedMarker] google.maps.marker.AdvancedMarkerElement is not available. ' +
@@ -220,58 +231,86 @@ export function AdvancedMarker({
       }
     }
 
+    // Apply initial opacity to the content element
+    if (finalContent && opacity !== undefined) {
+      (finalContent as HTMLElement).style.opacity = String(opacity);
+    }
+
     const marker = new AMe({
       map,
       position,
       title,
       zIndex,
-      content: finalContent,
+      content:   finalContent,
+      gmpDraggable: draggable ?? false,
     });
 
     if (onClick) {
       listenerRef.current = marker.addListener('click', onClick);
     }
+    if (onDragStart) {
+      dragStartRef.current = marker.addListener('dragstart', onDragStart);
+    }
+    if (onDragEnd) {
+      dragEndRef.current = marker.addListener('dragend', onDragEnd);
+    }
 
     markerRef.current = marker;
 
     return () => {
-      if (listenerRef.current) {
-        listenerRef.current.remove();
-        listenerRef.current = null;
-      }
+      listenerRef.current?.remove();  listenerRef.current  = null;
+      dragStartRef.current?.remove(); dragStartRef.current = null;
+      dragEndRef.current?.remove();   dragEndRef.current   = null;
       if (markerRef.current) {
         markerRef.current.map = null;
         markerRef.current = null;
       }
     };
-    // We intentionally exclude `position`, `icon`, etc. from deps here —
-    // those are updated by the effects below to avoid recreating the DOM element.
+    // position/icon/opacity/draggable are updated by fine-grained effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
 
-  // ── Live position update (no DOM recreation) ──────────────────────────
+  // ── Live position update ───────────────────────────────────────────────
   useEffect(() => {
     if (markerRef.current) markerRef.current.position = position;
   }, [position]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── zIndex update ─────────────────────────────────────────────────────
   useEffect(() => {
-    if (markerRef.current && zIndex !== undefined) {
-      markerRef.current.zIndex = zIndex;
-    }
+    if (markerRef.current && zIndex !== undefined) markerRef.current.zIndex = zIndex;
   }, [zIndex]);
+
+  // ── opacity update ────────────────────────────────────────────────────
+  useEffect(() => {
+    const el = markerRef.current?.content as HTMLElement | null;
+    if (el && opacity !== undefined) el.style.opacity = String(opacity);
+  }, [opacity]);
+
+  // ── draggable update ──────────────────────────────────────────────────
+  useEffect(() => {
+    if (markerRef.current) markerRef.current.gmpDraggable = draggable ?? false;
+  }, [draggable]);
 
   // ── onClick update ────────────────────────────────────────────────────
   useEffect(() => {
     if (!markerRef.current) return;
-    if (listenerRef.current) {
-      listenerRef.current.remove();
-      listenerRef.current = null;
-    }
-    if (onClick) {
-      listenerRef.current = markerRef.current.addListener('click', onClick);
-    }
+    listenerRef.current?.remove();
+    listenerRef.current = onClick ? markerRef.current.addListener('click', onClick) : null;
   }, [onClick]);
+
+  // ── onDragStart update ────────────────────────────────────────────────
+  useEffect(() => {
+    if (!markerRef.current) return;
+    dragStartRef.current?.remove();
+    dragStartRef.current = onDragStart ? markerRef.current.addListener('dragstart', onDragStart) : null;
+  }, [onDragStart]);
+
+  // ── onDragEnd update ──────────────────────────────────────────────────
+  useEffect(() => {
+    if (!markerRef.current) return;
+    dragEndRef.current?.remove();
+    dragEndRef.current = onDragEnd ? markerRef.current.addListener('dragend', onDragEnd) : null;
+  }, [onDragEnd]);
 
   return null;
 }

@@ -56,7 +56,6 @@ const whyFeatures = [
   { icon: Clock,       label: '24/7',         sub: 'Support'   },
 ];
 
-const libraries: Libraries = ['places'];
 
 type RecentParcel = {
   id: string;
