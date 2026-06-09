@@ -74,7 +74,7 @@ const StatCard = ({
 );
 
 export default function AccountingDashboard() {
-  const { isChecking } = useRequireRole(['accountant', 'admin', 'super_admin', 'superAdmin']);
+  const { isChecking } = useRequireRole(['ledger', 'accountant', 'admin', 'super_admin', 'superAdmin']);
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isExporting, setIsExporting] = useState(false);

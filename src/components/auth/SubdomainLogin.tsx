@@ -17,6 +17,7 @@ const PORTAL_ALLOWED_ROLES: Record<string, string[]> = {
   agent:          ['agent'],
   influencer:     ['influencer', 'creator'],
   creator:        ['creator', 'influencer'],
+  sub_agent:      ['sub_agent'],
   handyman:       ['handyman'],
   nanny:          ['nanny'],
   hotel:          ['hotel', 'hotel_manager'],

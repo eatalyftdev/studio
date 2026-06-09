@@ -179,7 +179,7 @@ export default function ParcelStatusPage() {
                 }
                 setIsLoading(false);
             } else {
-                router.replace('/dashboard');
+                router.replace('/user/dashboard');
             }
         }, () => setIsLoading(false));
 

@@ -228,7 +228,7 @@ function FoodTrackingContent() {
                 setIsLoading(false);
             } else {
                 setIsLoading(false);
-                router.replace('/dashboard');
+                router.replace('/user/dashboard');
             }
         });
 

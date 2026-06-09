@@ -18,8 +18,14 @@ export function detectCurrentRole(): RoleTheme {
     return ROLE_REGISTRY[urlRole];
   }
   
+  // station URL → sub_agent registry, but keep key as 'station' for auth shell lookups
   if (urlRole === 'station') {
-    return ROLE_REGISTRY['sub_agent'];
+    return { ...ROLE_REGISTRY['sub_agent'], key: 'station' };
+  }
+
+  // influencer URL → creator registry (influencer is an alias for creator)
+  if (urlRole === 'influencer') {
+    return { ...ROLE_REGISTRY['creator'], key: 'influencer' };
   }
   
   return DEFAULT_ROLE;

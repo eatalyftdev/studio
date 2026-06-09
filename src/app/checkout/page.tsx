@@ -471,7 +471,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
           case 'Handyman': router.push(`/history/Handyman/${missionId}`); break;
           case 'Nanny': router.push(`/history/Nanny/${missionId}`); break;
           case 'Hotel': router.push(`/history/Hotel/${missionId}`); break;
-          default: router.push('/dashboard'); break;
+          default: router.push('/user/dashboard'); break;
       }
   };
 

@@ -181,7 +181,7 @@ export default function RideStatusPage() {
                 }
                 setIsLoading(false);
             } else {
-                router.replace('/dashboard');
+                router.replace('/user/dashboard');
             }
         }, () => setIsLoading(false));
 
