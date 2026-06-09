@@ -14,17 +14,20 @@ import SplashScreen from '@/components/SplashScreen';
 import { supabase } from '@/lib/supabase/client';
 
 const ROLE_ROUTE_MAP: Record<string, string[]> = {
-  '/user/':       ['user'],
+  '/user/':       ['user', 'customer'],
   '/driver/':     ['driver'],
   '/vendor/':     ['vendor'],
   '/agent/':      ['agent'],
-  '/dispatch/':   ['dispatch'],
+  '/dispatch/':   ['dispatch', 'dispatcher'],
   '/handyman/':   ['handyman'],
   '/nanny/':      ['nanny'],
-  '/hotel/':      ['hotel_manager'],
-  '/agency/':     ['agency_manager', 'sub_agent'],
-  '/influencer/': ['influencer'],
-  '/admin/':      ['admin'],
+  '/hotel/':      ['hotel', 'hotel_manager'],
+  '/agency/':     ['agency', 'agency_manager'],
+  '/station/':    ['sub_agent'],
+  '/influencer/': ['influencer', 'creator'],
+  '/creator/':    ['creator', 'influencer'],
+  '/ledger/':     ['ledger', 'accountant'],
+  '/admin/':      ['admin', 'superadmin', 'super_admin', 'superAdmin'],
 };
 
 function RoleGuard() {

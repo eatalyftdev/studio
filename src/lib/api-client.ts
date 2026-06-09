@@ -4,13 +4,19 @@ function handlePermanent401(currentPath?: string): void {
   if (typeof window === 'undefined') return;
   const pathname = currentPath ?? window.location.pathname;
   let login = '/login';
-  if (pathname.startsWith('/admin'))      login = '/admin/login';
-  else if (pathname.startsWith('/driver'))    login = '/driver/login';
-  else if (pathname.startsWith('/agent'))     login = '/agent/login';
-  else if (pathname.startsWith('/vendor'))    login = '/vendor/login';
-  else if (pathname.startsWith('/dispatch'))  login = '/admin/dispatch/login';
-  else if (pathname.startsWith('/agency'))    login = '/agency/login';
+  if      (pathname.startsWith('/admin'))      login = '/admin/login';
+  else if (pathname.startsWith('/driver'))     login = '/driver/login';
+  else if (pathname.startsWith('/agent'))      login = '/agent/login';
+  else if (pathname.startsWith('/vendor'))     login = '/vendor/login';
+  else if (pathname.startsWith('/dispatch'))   login = '/dispatch/login';
+  else if (pathname.startsWith('/agency'))     login = '/agency/login';
   else if (pathname.startsWith('/influencer')) login = '/influencer/login';
+  else if (pathname.startsWith('/creator'))    login = '/creator/login';
+  else if (pathname.startsWith('/handyman'))   login = '/handyman/login';
+  else if (pathname.startsWith('/nanny'))      login = '/nanny/login';
+  else if (pathname.startsWith('/hotel'))      login = '/hotel/login';
+  else if (pathname.startsWith('/station'))    login = '/station/login';
+  else if (pathname.startsWith('/ledger'))     login = '/ledger/login';
   window.location.replace(login);
 }
 

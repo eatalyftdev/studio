@@ -4,3 +4,4 @@
 - [Replit migration notes](replit-migration.md) — Firebase UIDs are strings, not UUIDs; Supabase tables storing Firebase UIDs must use TEXT not uuid FK.
 - [Background location architecture](background-location-arch.md) — three-layer GPS: Socket.IO + HTTP POST /api/location/update + IndexedDB queue with SW flush. Auth token stored in IDB eatalyft-auth for SW access.
 - [Expo mobile TS exclusion](expo-mobile-ts.md) — src/lib/mobile must be in tsconfig exclude; expo packages have no types in Next.js workspace.
+- [Multi-panel role routing](multi-panel-routing.md) — 5 files define role→dashboard/login routing; all must stay in sync when adding panels.
