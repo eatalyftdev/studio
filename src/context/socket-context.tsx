@@ -159,8 +159,12 @@ const MISSION_EVENTS: Record<AppRole, string[]> = {
   nanny:    ['new_nanny_job', 'nanny_job_update'],
   user:     ['ride_accept', 'ride_start', 'ride_complete', 'order_ready', 'order_picked_up', 'order_delivered', 'parcel_pickup', 'parcel_delivered'],
   admin:    ['admin_event'],
-  agency:   ['service_assigned'],
-  dispatch: ['ride_request', 'new_delivery_request', 'admin_event'],
+  agency:         ['service_assigned'],
+  dispatch:       ['ride_request', 'new_delivery_request', 'admin_event'],
+  creator:        [],
+  hotel_manager:  ['hotel_booking_new', 'hotel_booking_update'],
+  agency_manager: ['service_assigned', 'admin_event'],
+  sub_agent:      ['service_assigned'],
 };
 
 const ALL_MISSION_EVENTS = [...new Set(Object.values(MISSION_EVENTS).flat())];
