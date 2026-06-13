@@ -103,13 +103,18 @@ async function recordReferral(opts: {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { role, full_name, email, phone, password, referred_by_code, ...roleFields } = body as {
+    const {
+      role, full_name, email, phone, password, referred_by_code,
+      firebase_id_token, // present when signing up via Phone OTP (already authed)
+      ...roleFields
+    } = body as {
       role: Role;
       full_name: string;
       email: string;
       phone: string;
       password: string;
       referred_by_code?: string;
+      firebase_id_token?: string; // Phone OTP pre-verified token
       [key: string]: unknown;
     };
 
@@ -131,17 +136,53 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Server configuration error.' }, { status: 500 });
     }
 
-    // 3. Create Firebase Auth user
+    // 3. Resolve Firebase Auth user
+    //    - Phone OTP path: firebase_id_token already verified client-side — just decode it.
+    //      We link the email+password to that existing UID so the user can also log in by email.
+    //    - Email/password path: create a new Firebase Auth user as before.
     let userId: string;
-    try {
-      const fbUser = await adminAuth.createUser({ email, password, displayName: full_name });
-      userId = fbUser.uid;
-      await adminAuth.setCustomUserClaims(userId, { role });
-    } catch (authErr: any) {
-      const msg = authErr.code === 'auth/email-already-exists'
-        ? 'An account with this email already exists. Please log in.'
-        : (authErr.message || 'Account creation failed.');
-      return NextResponse.json({ error: msg }, { status: 400 });
+
+    if (firebase_id_token) {
+      // ── OTP pre-verified path ─────────────────────────────────────────────
+      try {
+        const decoded = await adminAuth.verifyIdToken(firebase_id_token);
+        userId = decoded.uid;
+
+        // Link email + password to the phone-auth UID so the user can log in either way
+        try {
+          await adminAuth.updateUser(userId, {
+            email,
+            password,
+            displayName: full_name,
+          });
+        } catch (updateErr: any) {
+          // email-already-exists on a different UID → genuine duplicate
+          if (updateErr.code === 'auth/email-already-exists') {
+            return NextResponse.json(
+              { error: 'An account with this email already exists. Please log in.' },
+              { status: 400 },
+            );
+          }
+          // Otherwise non-fatal — phone UID is valid, email link can be retried later
+          console.warn('[signup] email link failed (non-fatal):', updateErr.message);
+        }
+
+        await adminAuth.setCustomUserClaims(userId, { role });
+      } catch (verifyErr: any) {
+        return NextResponse.json({ error: 'Phone verification token is invalid or expired.' }, { status: 401 });
+      }
+    } else {
+      // ── Standard email/password path ──────────────────────────────────────
+      try {
+        const fbUser = await adminAuth.createUser({ email, password, displayName: full_name });
+        userId = fbUser.uid;
+        await adminAuth.setCustomUserClaims(userId, { role });
+      } catch (authErr: any) {
+        const msg = authErr.code === 'auth/email-already-exists'
+          ? 'An account with this email already exists. Please log in.'
+          : (authErr.message || 'Account creation failed.');
+        return NextResponse.json({ error: msg }, { status: 400 });
+      }
     }
 
     // Normalised E.164 phone

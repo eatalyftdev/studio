@@ -1,0 +1,390 @@
+You are working on the Eatalyft super-app — a multi-vertical delivery and mobility 
+platform (food, rides, parcels, bus, hotels, services) built for Bamenda, Cameroon.
+
+STACK:
+- Frontend: Next.js 15 App Router (PWA + Web)
+- Auth: Firebase Auth (session cookie: __eatalyft_session, verified via Firebase Admin SDK)
+- Database: Supabase (service role, persistSession: false) — data layer only
+- Storage: Supabase Storage Buckets (NEW — replace any existing file upload logic)
+- Payments: EataPay microservice (MeSomb / MTN + Orange Money, XAF)
+- Deployment: Vercel
+- Mobile: React Native (Android + iOS)
+
+Before touching any file, activate the relevant jeffallan/claude-skills expert personas:
+Backend (Node/Supabase), Frontend/Mobile (Next.js/RN), Security, API/Architecture, 
+Data/ML (PostGIS), Infrastructure (Vercel/Render), Platform (Firebase).
+
+---
+
+## 1. FIREBASE OTP AUTHENTICATION (SIGN UP FLOW)
+
+- Replace current email/password sign-up with Firebase Phone Auth OTP.
+- Use `signInWithPhoneNumber()` with a reCAPTCHA verifier (invisible preferred).
+- On OTP verification success, create the user in Firestore `users` collection with 
+  uid, phone, createdAt, status: 'active', role: 'user', kycStatus: 'unverified'.
+- Also upsert a matching row in Supabase `users` table (uid as PK).
+- Before sending OTP, query Firestore `users` where phone == inputPhone — if exists, 
+  block registration and show "This number is already registered."
+- This number uniqueness check must also run server-side in a Next.js API route 
+  `/api/auth/check-phone` using Firebase Admin SDK before the OTP is dispatched.
+- Session cookie flow remains the same post-verification (__eatalyft_session, 14-day).
+
+---
+
+## 2. SUPABASE STORAGE BUCKETS — UNIFIED FILE MANAGEMENT
+
+Create and configure the following Storage buckets in Supabase with Row Level Security:
+
+  - `avatars`         → user profile photos (uid-prefixed: avatars/{uid}/photo.jpg)
+  - `driver-docs`     → driver KYC docs (driver-docs/{uid}/{docType}.pdf|jpg)
+  - `kyc-docs`        → general user KYC (kyc-docs/{uid}/{docType})
+  - `agency-docs`     → bus agency verification docs (agency-docs/{agencyId}/{doc})
+  - `food-images`     → restaurant/menu item images (food-images/{restaurantId}/{item})
+  - `product-images`  → general service product images
+
+Rules per bucket:
+  - INSERT/UPDATE: authenticated user can only write to their own uid-prefixed path.
+  - SELECT: public read for avatars, food-images, product-images. 
+    Authenticated-only read for driver-docs, kyc-docs, agency-docs.
+  - DELETE: user can delete own files; admin service role can delete any.
+
+Upload utility (lib/storage.ts):
+  - `uploadFile(bucket, path, file): Promise<string>` — returns public URL.
+  - `deleteFile(bucket, path): Promise<void>`
+  - `getFileUrl(bucket, path): string`
+  - All profile loaders must call getFileUrl() to build image src from stored path, 
+    NOT store full URLs in Firestore/Supabase — store relative paths only.
+
+Update ALL existing upload forms (user profile, driver profile, agency profile, 
+restaurant images, menu item images) to use these buckets.
+
+---
+
+## 3. KYC VERIFICATION SYSTEM
+
+### 3a. Firestore Collection: `kyc`
+Schema per document (docId = uid):
+{
+  uid: string,
+  fullName: string,
+  dob: string,           // date of birth
+  idType: 'national_id' | 'passport' | 'drivers_license',
+  idNumber: string,
+  idFrontPath: string,   // Supabase storage path in kyc-docs bucket
+  idBackPath: string,
+  selfieWithIdPath: string,
+  submittedAt: Timestamp,
+  status: 'pending' | 'approved' | 'rejected',
+  reviewedBy: string | null,  // admin uid
+  reviewedAt: Timestamp | null,
+  rejectionReason: string | null
+}
+
+### 3b. User Profile KYC Submission Page
+- Route: /profile/verify (PWA + web responsive)
+- Step-by-step form: personal info → ID type selection → upload front/back of ID 
+  → selfie with ID → review & submit.
+- Upload files to Supabase `kyc-docs` bucket via uploadFile() util.
+- Store paths (not URLs) in Firestore `kyc/{uid}`.
+- Update Firestore `users/{uid}.kycStatus` to 'pending' on submission.
+- Show current KYC status banner on profile page: 
+    unverified → yellow "Verify Account" CTA
+    pending    → blue "Verification Under Review"
+    approved   → green verified badge (blue checkmark ✓)
+    rejected   → red "Rejected: [reason]" + re-submit option
+
+### 3c. Verified Blue Tick
+- In Firestore `users/{uid}`, when admin sets kycStatus = 'approved', also set 
+  isVerified: true.
+- Display a blue filled checkmark icon (✓) after the user's display name wherever 
+  it appears: profile page, order cards, service booking confirmations, chat headers.
+- Component: <VerifiedBadge /> — reusable, accepts size prop.
+
+### 3d. Admin KYC Management Page
+- Route: /admin/kyc
+- Table: list all KYC submissions with columns: Name, Phone, ID Type, Submitted, Status, Actions.
+- Filter tabs: All | Pending | Approved | Rejected.
+- Clicking a row opens a <KYCReviewModal />:
+    - Shows user info, ID images (from Supabase signed URLs), selfie.
+    - Approve button → sets kyc/{uid}.status = 'approved', 
+      users/{uid}.kycStatus = 'approved', users/{uid}.isVerified = true.
+    - Reject button → prompts for reason, sets kyc/{uid}.status = 'rejected', 
+      users/{uid}.kycStatus = 'rejected', stores rejectionReason.
+- Admin user management page must show kycStatus column and link to KYC modal.
+
+---
+
+## 4. LIVE TRACKING MAP — ADMIN PANEL + USER PWA + MOBILE
+
+### 4a. Firestore Collection: `driver_locations`
+Schema: { uid, lat, lng, heading, speed, status: 'online'|'on_trip'|'offline', 
+          updatedAt: Timestamp, vehicleType, plateNumber }
+Drivers update this collection every 5 seconds from their app when online.
+
+### 4b. Admin Live Map Page (/admin/tracking)
+- Full-screen map (Google Maps JS API, AdvancedMarkerElement — no deprecated Marker).
+- Render all online/on_trip drivers as moving vehicle icons (color by status).
+- Real-time listener: onSnapshot on `driver_locations` where status != 'offline'.
+- Sidebar: driver list with status badges, click to pan map to that driver.
+- Filter by vehicle type (car, bike, truck).
+
+### 4c. User Ride Booking — Live Tracking
+- When a ride is accepted, show live map with:
+    - User's pickup pin.
+    - Driver's real-time moving icon (subscribe to driver_locations/{driverUid}).
+    - Route polyline from driver current location → pickup → dropoff using 
+      Google Directions API.
+    - ETA badge updated every location refresh.
+- Responsive: full-screen map on mobile PWA, split-panel on desktop.
+
+### 4d. Mobile App (React Native)
+- Same live tracking screen with react-native-maps.
+- Driver app: background location updates to Firestore using expo-location or 
+  react-native-background-geolocation every 5s when on shift.
+- Request foreground + background location permissions on driver onboarding.
+
+---
+
+## 5. DRIVER PROFILE SIGN-UP — FULL DATA COLLECTION
+
+Driver sign-up form must collect and store in Firestore `drivers/{uid}`:
+{
+  uid, fullName, phone, email,
+  dob, gender,
+  nationalIdNumber,
+  nationalIdFrontPath,     // Supabase driver-docs bucket
+  nationalIdBackPath,
+  driverLicenseNumber,
+  driverLicensePath,
+  vehicleType: 'car'|'bike'|'truck'|'van',
+  vehicleMake, vehicleModel, vehicleYear,
+  vehiclePlateNumber,
+  vehicleInsurancePath,
+  vehicleRegistrationPath,
+  profilePhotoPath,        // Supabase avatars bucket
+  vehiclePhotoPath,
+  bankName, accountName, accountNumber,
+  emergencyContactName, emergencyContactPhone,
+  gpsConsent: boolean,     // explicit GPS tracking consent
+  status: 'pending',
+  kycStatus: 'unverified',
+  isVerified: false,
+  createdAt
+}
+- Multi-step form: Personal Info → Vehicle Info → Documents → Banking → Review.
+- All uploads go to Supabase storage; store paths, not URLs.
+- On submit, create matching Supabase `drivers` row with uid as FK to `users`.
+
+---
+
+## 6. FOOD SECTION — CATEGORIES IN ADMIN + MATCHING ON USER SIDE
+
+### 6a. Firestore Collection: `food_categories`
+{ id, name, icon (emoji or imageUrl), sortOrder, isActive, createdAt }
+Seed with: Burgers, Pizza, Chicken, Rice Dishes, Snacks, Drinks, Desserts, Local Food, 
+           Groceries, Bakery — add more via admin.
+
+### 6b. Admin Panel — Food Categories Page (/admin/food/categories)
+- CRUD: Add / Edit / Delete / Reorder categories.
+- Toggle isActive to show/hide category from user app.
+- Category icon upload → Supabase food-images bucket.
+
+### 6c. Admin Panel — Menu Item Form Update
+- When adding/editing a menu item, `category` field is a dropdown populated from 
+  active `food_categories`.
+- Store categoryId + categoryName on menu item document.
+
+### 6d. User Food Browsing
+- Category chips/pills on food home screen filter by selected categoryId.
+- When user taps a category, show restaurants/items matching that categoryId.
+- Category icons load from Supabase storage URL via getFileUrl().
+
+---
+
+## 7. BUS AGENCY PROFILES — VERIFIED PARTNERS + ADMIN APPROVAL
+
+### 7a. Firestore Collection: `agencies`
+{ id (agencyId), ownerUid, agencyName, registrationNumber, 
+  registrationDocPath,     // Supabase agency-docs bucket
+  logoPath, 
+  routes: [],              // array of route objects
+  fleetSize, contactPhone, contactEmail,
+  status: 'pending'|'active'|'suspended',
+  isVerified: false,
+  approvedBy: null, approvedAt: null,
+  createdAt }
+
+### 7b. Agency Onboarding
+- Agency sign-up → creates Firebase Auth account + Firestore `agencies` doc.
+- Upload: registration cert, logo → agency-docs bucket.
+- Status starts as 'pending'. Panel access restricted until approved.
+
+### 7c. Admin Agency Management (/admin/agencies)
+- List all agencies with status filters.
+- Approve → sets status: 'active', isVerified: true, approvedBy, approvedAt.
+- Suspend → sets status: 'suspended'.
+- Blue checkmark ✓ displayed next to agency name when isVerified = true 
+  (reuse <VerifiedBadge /> component).
+
+### 7d. Agency Panel Sync
+- Agency dashboard reads live from Firestore (onSnapshot).
+- Can manage: routes, schedules, seat inventory, bookings.
+- All booking writes go through Supabase `bus_bookings` table too (dual-write).
+- Admin changes to agency status reflect immediately on agency panel via 
+  Firestore real-time listener on agencies/{agencyId}.
+
+---
+
+## 8. MODULES SYSTEM — ADMIN TOGGLE → USER DASHBOARD VISIBILITY
+
+### 8a. Firestore Collection: `modules`
+Documents (one per service):
+{ id: 'food'|'rides'|'parcels'|'bus'|'hotels'|'services',
+  label: string, icon: string,
+  isActive: boolean,
+  updatedAt: Timestamp, updatedBy: string }
+
+### 8b. Admin Modules Page (/admin/modules)
+- Card grid showing each module with toggle switch.
+- Toggle → updates modules/{id}.isActive in Firestore.
+- Visual: active = green, inactive = gray.
+
+### 8c. User Dashboard
+- On load, fetch all `modules` documents (or subscribe via onSnapshot).
+- Only render service cards where isActive = true.
+- If a module is toggled off while user is active, their dashboard updates in real-time.
+- No navigation entry, no API call route should be accessible for inactive modules 
+  (middleware guard: check modules collection before serving module routes).
+
+---
+
+## 9. USER SAVED ADDRESSES & PREFERENCES COLLECTION
+
+### 9a. Firestore Collection: `user_preferences`
+Document per user (docId = uid):
+{
+  uid,
+  savedAddresses: [
+    { id, label: 'Home'|'Work'|'Other', address: string, 
+      lat: number, lng: number, isDefault: boolean }
+  ],
+  defaultPaymentMethod: 'mtn_momo'|'orange_money'|'cash',
+  notificationsEnabled: boolean,
+  language: 'en'|'fr',
+  darkMode: boolean,
+  dietaryPreferences: string[],    // e.g. ['halal', 'vegetarian']
+  createdAt, updatedAt
+}
+
+### 9b. Profile Page Integration
+- "My Addresses" section: list, add (map picker), edit, delete saved addresses.
+- "Preferences" section: payment default, notifications, language, dark mode, 
+  dietary filters.
+- All reads/writes go to `user_preferences/{uid}` in Firestore.
+- Pre-fill address fields across Food, Rides, Parcel order flows from 
+  user_preferences.savedAddresses where isDefault = true.
+
+---
+
+## 10. ACCOUNT DELETION — FULL DATA REMOVAL
+
+- Route/button: Profile page → "Delete My Account" → confirmation dialog 
+  ("Type DELETE to confirm").
+- Deletion API: POST /api/auth/delete-account (Firebase Admin protected).
+- Server-side steps in order:
+  1. Verify __eatalyft_session cookie → get uid.
+  2. Delete from Firestore: users/{uid}, kyc/{uid}, user_preferences/{uid}, 
+     drivers/{uid} (if driver), agencies/* where ownerUid==uid.
+  3. Delete all Supabase rows matching uid across: users, drivers, orders, 
+     ride_bookings, bus_bookings, parcel_orders, payments.
+  4. Delete Supabase Storage files: avatars/{uid}/*, kyc-docs/{uid}/*, 
+     driver-docs/{uid}/*, agency-docs/{uid}/*.
+  5. Delete Firebase Auth user: admin.auth().deleteUser(uid).
+  6. Clear __eatalyft_session cookie and redirect to /auth/signup.
+- If user has an active order/booking/ride, block deletion with error message.
+
+---
+
+## 11. RESPONSIVE DESIGN — PWA (MOBILE + DESKTOP) LAYOUTS
+
+All PWA pages must be responsive with two distinct layouts:
+
+MOBILE (< 768px):
+- Bottom navigation bar (5 icons max).
+- Full-width single-column content.
+- Maps: full screen with floating action cards.
+- Modals: bottom sheet style.
+
+DESKTOP (≥ 768px):
+- Left sidebar navigation (collapsed to icons at md, expanded at lg).
+- Two or three-column content grid.
+- Maps: split-panel (map 60%, detail panel 40%).
+- Modals: centered dialog.
+- Max content width: 1280px centered.
+
+Apply responsive layout to ALL existing pages that currently only have mobile view:
+- Home/Dashboard, Food Browsing, Ride Booking, Parcel, Bus Booking, 
+  Profile, KYC, Order History, Live Tracking, Admin Panel pages.
+- Use Tailwind CSS breakpoints: sm:, md:, lg:, xl:.
+- Admin panel: already sidebar-based — ensure lg:sidebar-expanded, 
+  md:sidebar-collapsed (icon only), sm:bottom-drawer.
+
+---
+
+## 12. MOBILE APP (REACT NATIVE) — FIXES & UPDATES
+
+- Safe Area: wrap all screens with SafeAreaView from react-native-safe-area-context.
+- Screen sizes: use Dimensions + useWindowDimensions() for flexible layouts; 
+  no hardcoded pixel values.
+- iOS: handle notch, Dynamic Island, home indicator spacing.
+- Android: handle status bar height, gesture navigation bar.
+- Update all API calls to use the correct base URL from env 
+  (EXPO_PUBLIC_API_URL or equivalent) — no hardcoded localhost.
+- Auth: read Firebase session from SecureStore; refresh on 401.
+- Maps (React Native): use react-native-maps with AdvancedMarker equivalent; 
+  request location permission before mounting map.
+- Push Notifications: update FCM token on login, store in users/{uid}.fcmToken.
+- Food categories: fetch from Firestore `food_categories`; render horizontal 
+  scroll chips above restaurant list.
+- Modules: fetch `modules` collection on app load; gate tab visibility by isActive.
+- Live tracking: subscribe to driver_locations/{driverUid} during active ride.
+- KYC: add profile verification flow screens matching web flow.
+- Account deletion: add in Settings screen with same server-side API call.
+- Test on: iPhone SE (375px), iPhone 14 Pro (393px), iPhone 14 Pro Max (430px), 
+  Pixel 5 (393px), Samsung Galaxy S21 (360px).
+
+---
+
+## GLOBAL RULES FOR THIS UPDATE
+
+1. Never store full Supabase Storage URLs in any database — always store relative 
+   paths and build URLs on the client via getFileUrl() from lib/storage.ts.
+
+2. All Firestore security rules must:
+   - Allow users to read/write only their own documents.
+   - Allow admins (custom claim role='admin') full read/write.
+   - Deny unauthenticated access to all collections except public modules check.
+
+3. All new Supabase tables need RLS policies matching Firestore rules above.
+
+4. Environment variables needed (add to Vercel + .env.local):
+   NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+   NEXT_PUBLIC_FIREBASE_CONFIG (JSON), FIREBASE_ADMIN_SDK (JSON),
+   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+
+5. TypeScript types: update /types/ for all new collections 
+   (KYC, DriverProfile, Agency, Module, UserPreferences, DriverLocation).
+
+6. All new pages must have loading skeletons, empty states, and error boundaries.
+
+7. Use the existing design system tokens (colors, spacing, typography) for all 
+   new UI — new components must match the existing Eatalyft visual language.
+
+8. Do not break existing auth flow — the Firebase session cookie mechanism and 
+   Supabase service-role data access pattern must remain unchanged.
+
+9. After every major feature section, run a TypeScript type check and fix errors 
+   before proceeding to the next section.
+
+10. Commit message convention: feat(scope): description 
+    e.g. feat(kyc): add KYC submission form and admin review modal
