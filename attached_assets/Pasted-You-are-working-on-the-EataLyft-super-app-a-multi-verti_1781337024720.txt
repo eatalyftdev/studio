@@ -1,0 +1,364 @@
+You are working on the EataLyft super-app — a multi-vertical delivery and mobility
+platform (food, rides, parcels, bus, hotels, services) built for Bamenda, Cameroon.
+
+STACK:
+- Frontend: Next.js 15 App Router (PWA + Web)
+- Auth: Firebase Auth (session cookie: __eatalyft_session, Firebase Admin SDK)
+- Database: Firestore (primary) + Supabase (payments sync, dual-write only)
+- Storage: Supabase Storage Buckets (avatars, kyc-docs, driver-docs, agency-docs,
+           food-images, product-images)
+- Payments: EataPay microservice (MeSomb / MTN + Orange Money, XAF)
+- Real-time: Socket.IO standalone server (server/websocket.js)
+- Mobile: React Native / Expo (Customer, Driver, Vendor, Agent apps)
+- Deployment: Vercel (web) + EAS (mobile)
+
+────────────────────────────────────────────────────────────────────────────────────
+## 1. FIREBASE PHONE OTP SIGNUP — USER FLOW
+────────────────────────────────────────────────────────────────────────────────────
+
+### 1a. Client-Side OTP Flow (src/components/auth/UserOtpSignupForm.tsx)
+- Step 1 — Details: collect fullName, phone (+237 prefix enforced), email, password.
+- Step 2 — OTP: render 6-box OTP input. Use signInWithPhoneNumber() with invisible
+  RecaptchaVerifier mounted on a hidden div (#recaptcha-container).
+- Step 3 — Creating: spinner while POST /api/auth/signup is called with firebase_id_token.
+- On OTP confirm, call confirmationResult.confirm(otp) → get UserCredential → getIdToken().
+- Pass firebase_id_token to signup API. API calls adminAuth.verifyIdToken(), then
+  adminAuth.updateUser(uid, { email, password, displayName }) to link email+password
+  to the phone-verified UID.
+- On success exchange for __eatalyft_session cookie via POST /api/auth/session.
+- Redirect to /user/dashboard.
+
+### 1b. Server-Side Phone Uniqueness Check (src/app/api/auth/check-phone/route.ts)
+- POST { phone } → query Firestore users collection where phone == input.
+- If found: return { exists: true, message: "This number is already registered." }
+- If not found: return { exists: false }
+- Run this check BEFORE dispatching OTP (client calls it first, then sends OTP).
+- Also run it inside POST /api/auth/signup as a double-check before creating user doc.
+
+### 1c. Firestore User Document
+On successful signup create users/{uid}:
+{
+  uid, fullName, phone, email,
+  photoURL: null,
+  role: 'user',
+  status: 'active',
+  kycStatus: 'unverified',
+  isVerified: false,
+  createdAt: serverTimestamp()
+}
+
+────────────────────────────────────────────────────────────────────────────────────
+## 2. VERIFIED BLUE TICK — USER & AGENCY
+────────────────────────────────────────────────────────────────────────────────────
+
+### 2a. VerifiedBadge Component (src/components/shared/VerifiedBadge.tsx)
+- Props: size?: 'sm' | 'md' | 'lg' (default 'sm')
+- Renders a filled blue circle with a white checkmark (✓) using Tailwind.
+- sm = w-4 h-4, md = w-5 h-5, lg = w-6 h-6
+- Reusable: import and place after any display name text.
+
+### 2b. User Verified Tick
+- When admin sets users/{uid}.kycStatus = 'approved' also set isVerified: true.
+- Show <VerifiedBadge /> inline after user's name on:
+  → /profile page (next to avatar and name)
+  → Order cards (ride, food, parcel booking confirmations)
+  → Chat headers
+  → Service booking pages
+- Condition: render badge only if users/{uid}.isVerified === true.
+
+### 2c. Agency Verified Tick
+- When admin approves an agency set agencies/{agencyId}.isVerified = true.
+- Show <VerifiedBadge /> after agency name on:
+  → Agency panel header
+  → Admin /admin/agencies table row
+  → Bus booking page where agency name is shown
+  → Public route listings
+
+────────────────────────────────────────────────────────────────────────────────────
+## 3. KYC VERIFICATION SYSTEM
+────────────────────────────────────────────────────────────────────────────────────
+
+### 3a. Firestore Collection: kyc (docId = uid)
+{
+  uid, fullName, dob, idType: 'national_id'|'passport'|'drivers_license',
+  idNumber, idFrontPath, idBackPath, selfieWithIdPath,
+  submittedAt: Timestamp,
+  status: 'pending'|'approved'|'rejected',
+  reviewedBy: string|null, reviewedAt: Timestamp|null,
+  rejectionReason: string|null
+}
+
+### 3b. User KYC Submission Page (src/app/profile/verify/page.tsx)
+- 4-step form: Personal Info → ID Type & Number → Upload Documents → Review & Submit.
+- Upload idFront, idBack, selfieWithId to Supabase kyc-docs/{uid}/ bucket.
+- Store relative paths (NOT full URLs) in Firestore kyc/{uid}.
+- On submit: set kyc/{uid}.status = 'pending', users/{uid}.kycStatus = 'pending'.
+- Block re-submission if status is 'pending' or 'approved'.
+
+### 3c. KYC Status Banner (src/components/kyc/KycStatusBanner.tsx)
+- Read users/{uid}.kycStatus and render:
+  unverified → yellow warning CTA "Verify your account →" linking to /profile/verify
+  pending    → blue info "Verification under review — we'll notify you."
+  approved   → green "Account verified" + <VerifiedBadge size="sm" />
+  rejected   → red "Verification rejected: [rejectionReason]" + re-submit link
+- Show this banner at the top of /profile and /user/dashboard.
+
+### 3d. Admin KYC Page (src/app/admin/kyc/page.tsx)
+- Table columns: Name | Phone | ID Type | Submitted Date | Status | Actions.
+- Filter tabs: All | Pending | Approved | Rejected.
+- Row click opens <KYCReviewModal />:
+  → Loads user info + Supabase signed URLs for idFront, idBack, selfie images.
+  → Approve button: kyc/{uid}.status='approved', users/{uid}.kycStatus='approved',
+    users/{uid}.isVerified=true.
+  → Reject button: prompt for reason, kyc/{uid}.status='rejected',
+    users/{uid}.kycStatus='rejected', kyc/{uid}.rejectionReason=reason.
+
+────────────────────────────────────────────────────────────────────────────────────
+## 4. LIVE TRACKING MAP
+────────────────────────────────────────────────────────────────────────────────────
+
+### 4a. Firestore Collection: driver_locations (docId = driverUid)
+{
+  uid, lat, lng, heading, speed,
+  status: 'online'|'on_trip'|'offline',
+  updatedAt: Timestamp,
+  vehicleType: 'car'|'bike'|'truck'|'van',
+  plateNumber, driverName, photoURL
+}
+Drivers update this every 5 seconds when active.
+
+### 4b. Admin Live Map (/admin/tracking)
+- Full-screen Google Maps JS API v3 using AdvancedMarkerElement (NOT deprecated Marker).
+- onSnapshot on driver_locations where status != 'offline'.
+- Each driver rendered as custom SVG vehicle pin colored by status:
+    online   → green vehicle icon
+    on_trip  → blue vehicle icon
+- Sidebar: scrollable driver list with name, plate, status badge, vehicle type.
+  Click driver → panTo their coordinates on map.
+- Filter bar: All | Cars | Bikes | Trucks | Vans.
+- Auto-rotate marker heading based on driver's heading field.
+
+### 4c. User Ride Booking — Live Tracking View
+- When ride status becomes 'accepted' show full-screen tracking panel:
+  → Blue pin: user's pickup location.
+  → Animated vehicle icon: driver's real-time position from driver_locations/{driverUid}.
+  → Route polyline: Google Directions API from driver location → pickup → dropoff.
+  → ETA badge: recalculate every location update using distance/speed.
+- Subscribe to driver_locations/{driverUid} with onSnapshot.
+- Responsive: full-screen on mobile PWA, split-panel (map left, details right) on desktop.
+- Show driver info card: name, photo, plate, vehicle, phone (masked).
+
+### 4d. React Native Mobile App — Live Tracking Screen
+- Use react-native-maps with PROVIDER_GOOGLE.
+- Same onSnapshot subscription to driver_locations/{driverUid}.
+- Animate marker with Animated.timing on coordinate changes.
+- Driver app: use expo-location with startLocationUpdatesAsync (background task) to
+  write to driver_locations/{uid} every 5 seconds when on shift.
+- Request foreground + background location permissions at driver onboarding.
+- Background task: defined with TaskManager.defineTask, writes lat/lng/heading/speed
+  to Firestore + Socket.IO event 'driver:location:update'.
+
+────────────────────────────────────────────────────────────────────────────────────
+## 5. AGENCY PROFILES — VERIFIED PARTNERS + BUS BOOKING SYNC
+────────────────────────────────────────────────────────────────────────────────────
+
+### 5a. Firestore Collection: agencies (docId = agencyId)
+{
+  id, ownerUid, agencyName, registrationNumber,
+  registrationDocPath,   // agency-docs bucket
+  logoPath,              // agency-docs bucket
+  routes: [],
+  fleetSize, contactPhone, contactEmail,
+  status: 'pending'|'active'|'suspended',
+  isVerified: false,
+  approvedBy: null, approvedAt: null,
+  createdAt
+}
+
+### 5b. Agency Onboarding (/agency/signup)
+- Collect: agency name, registration number, contact phone/email, fleet size.
+- Upload: registration certificate + logo → Supabase agency-docs/{agencyId}/ bucket.
+- Create Firebase Auth account + Firestore agencies/{agencyId} doc.
+- Status starts as 'pending'. Agency panel access blocked until status = 'active'.
+
+### 5c. Agency Panel Real-time Sync
+- Agency dashboard uses onSnapshot on agencies/{agencyId} for live status updates.
+- If admin suspends agency, panel immediately shows "Account Suspended" overlay.
+- If admin approves, panel unlocks instantly without page refresh.
+- Booking writes go to both Firestore bus_bookings/{bookingId} AND a sync to the
+  bus_bookings Supabase table (dual-write via /api/bus/bookings POST handler).
+
+### 5d. Admin Agency Management (/admin/agencies)
+- Table: Agency Name | Owner | Registration # | Status | Verified | Actions.
+- Filter tabs: All | Pending | Active | Suspended.
+- Approve → agencies/{agencyId}: status='active', isVerified=true, approvedBy, approvedAt.
+- Suspend → agencies/{agencyId}: status='suspended'.
+- <VerifiedBadge /> shown in table row and agency panel when isVerified=true.
+- Agency documents viewable via Supabase signed URLs in a review modal.
+
+### 5e. Bus Booking System Integration
+- Bus booking page reads active agencies (status='active', isVerified=true) only.
+- Route listings show agency logo + <VerifiedBadge /> for verified agencies.
+- Seat map component reads from agencies/{agencyId}/routes/{routeId}/schedules.
+- On booking confirmation: write to bus_bookings Firestore + Supabase dual-write.
+- Agency panel shows real-time booking list via onSnapshot on bus_bookings where
+  agencyId == thisAgency.
+- Seat conflict validation: check existing bookings before confirming seat selection.
+
+────────────────────────────────────────────────────────────────────────────────────
+## 6. MODULES SYSTEM — ADMIN TOGGLE → LIVE DASHBOARD UPDATE
+────────────────────────────────────────────────────────────────────────────────────
+
+### 6a. Firestore Collection: modules
+One doc per service (id = 'food'|'rides'|'parcels'|'bus'|'hotels'|'services'):
+{ id, label, icon, isActive: boolean, updatedAt, updatedBy }
+Seed all 6 docs with isActive: true on first run.
+
+### 6b. Admin Modules Page (/admin/modules)
+- Card grid: service icon + label + toggle switch.
+- Toggle → PATCH /api/admin/modules/{id} → updates modules/{id}.isActive.
+- Active = green glow card. Inactive = gray muted card.
+
+### 6c. User Dashboard Real-time Module Gating
+- Subscribe to modules collection with onSnapshot on dashboard load.
+- Only render service cards where module.isActive === true.
+- If a module toggles off while user is on the page, that card disappears instantly.
+- Middleware (middleware.ts): before serving /food/*, /rides/*, /parcels/*, /bus/*,
+  /hotels/*, /services/* — check the modules collection. If isActive=false return
+  a 403 page with "This service is temporarily unavailable."
+
+────────────────────────────────────────────────────────────────────────────────────
+## 7. ACCOUNT DELETION — FULL DATA REMOVAL
+────────────────────────────────────────────────────────────────────────────────────
+
+### 7a. UI — Profile Page Delete Section
+- "Danger Zone" section at bottom of /profile.
+- "Delete My Account" button → confirmation dialog.
+- Dialog: text input where user must type "DELETE" to enable confirm button.
+- On confirm: POST /api/auth/delete-account.
+
+### 7b. API Route: POST /api/auth/delete-account
+Verify __eatalyft_session cookie → get uid. Then in order:
+
+1. Delete Firestore documents:
+   - users/{uid}
+   - kyc/{uid}
+   - user_preferences/{uid}
+   - drivers/{uid} (if exists)
+   - All docs in agencies where ownerUid == uid (query + batch delete)
+   - All docs in bus_bookings where userId == uid
+   - All docs in orders where userId == uid
+   - All docs in ride_bookings where userId == uid
+
+2. Delete Supabase Storage files:
+   - avatars/{uid}/  (list and delete all)
+   - kyc-docs/{uid}/
+   - driver-docs/{uid}/
+
+3. Delete Supabase rows (service role):
+   - DELETE FROM users WHERE uid = $1
+   - DELETE FROM drivers WHERE uid = $1
+   - DELETE FROM orders WHERE user_id = $1
+   - DELETE FROM ride_bookings WHERE user_id = $1
+   - DELETE FROM bus_bookings WHERE user_id = $1
+
+4. Delete Firebase Auth account: adminAuth.deleteUser(uid)
+5. Clear __eatalyft_session cookie.
+6. Return { success: true } — client redirects to /.
+
+────────────────────────────────────────────────────────────────────────────────────
+## 8. MOBILE APP — API UPDATES & FIXES
+────────────────────────────────────────────────────────────────────────────────────
+
+### 8a. Auth Flow (all 4 apps)
+- Replace any remaining email/password-only login with the current session API.
+- POST /api/auth/session with Firebase idToken → receive session token stored in
+  SecureStore (not AsyncStorage).
+- Auto-refresh: on app foreground, check token expiry and re-exchange if needed.
+- Role-guard navigation: if token role doesn't match app role, show error + logout.
+
+### 8b. Driver App — Location & Tracking
+- expo-location: requestForegroundPermissionsAsync + requestBackgroundPermissionsAsync
+  during onboarding, block shift-start if either denied.
+- Background task DRIVER_LOCATION_TASK: updates Firestore driver_locations/{uid}
+  every 5s with { lat, lng, heading, speed, status, updatedAt }.
+- Also emit Socket.IO event: socket.emit('driver:location:update', payload).
+- When driver ends shift: set driver_locations/{uid}.status = 'offline'.
+
+### 8c. Customer App — Ride Tracking Screen
+- Subscribe to Firestore driver_locations/{driverUid} via onSnapshot.
+- Animate driver marker using Animated.timing interpolation between GPS points.
+- Show Google Maps route polyline: pickup → dropoff (via Directions API).
+- ETA calculation displayed in a floating card above map.
+- Integrate <VerifiedBadge /> on driver name in the booking confirmation card.
+
+### 8d. All Apps — Push Notification Updates
+- FCM token registered on login and refreshed on each app open.
+- Token stored in Firestore users/{uid}.fcmTokens (array, support multi-device).
+- Notifications for: ride accepted/completed, order status changes, KYC result,
+  account verification approved.
+
+### 8e. API Compatibility
+- All mobile API calls include Authorization: Bearer <sessionToken> header.
+- /api/auth/me returns: { uid, role, fullName, phone, email, isVerified, kycStatus,
+  photoURL, balance }.
+- /api/driver/location — POST { lat, lng, heading, speed, status } — writes to
+  driver_locations/{uid} using Firebase Admin SDK. Rate-limited to 1 req/3s per uid.
+- /api/ride/tracking/{rideId} — GET — returns current driver location + ETA for
+  a given active ride booking.
+
+────────────────────────────────────────────────────────────────────────────────────
+## 9. FOOD CATEGORIES SYSTEM
+────────────────────────────────────────────────────────────────────────────────────
+
+### 9a. Firestore: food_categories
+{ id, name, icon (emoji or supabase path), sortOrder, isActive, createdAt }
+Seed: Burgers 🍔, Pizza 🍕, Chicken 🍗, Rice Dishes 🍛, Snacks 🍿, Drinks 🥤,
+      Desserts 🍰, Local Food 🥘, Groceries 🛒, Bakery 🥖
+
+### 9b. Admin Food Categories Page (/admin/food/categories)
+- Drag-to-reorder list (react-beautiful-dnd or @dnd-kit/core).
+- Add / Edit / Delete category with icon upload to food-images bucket.
+- Toggle isActive to show/hide from user app.
+- PATCH /api/admin/food/categories/{id} for updates.
+
+### 9c. Menu Item Form Update
+- Category dropdown populated from active food_categories (ordered by sortOrder).
+- Store { categoryId, categoryName } on each menu item Firestore document.
+
+### 9d. User Food Browsing
+- Horizontal scrollable category pill row on food home screen.
+- Tap category → filters restaurant/item list by categoryId.
+- Category icons loaded via getFileUrl() from Supabase (or rendered as emoji fallback).
+
+────────────────────────────────────────────────────────────────────────────────────
+## IMPLEMENTATION RULES
+────────────────────────────────────────────────────────────────────────────────────
+
+1. NEVER store full Supabase URLs in Firestore — always store relative paths and
+   call getFileUrl(bucket, path) at render time.
+
+2. All Supabase Storage operations use the service role key server-side
+   (SUPABASE_SERVICE_ROLE_KEY). Client-side uploads use signed upload URLs
+   fetched from /api/storage/sign.
+
+3. VerifiedBadge must be used consistently everywhere a user or agency name appears.
+   Never duplicate the badge logic — import the shared component.
+
+4. All real-time features (tracking map, module gating, agency panel sync) use
+   Firestore onSnapshot — NOT polling.
+
+5. Bus booking seat conflict check is mandatory before any booking confirmation.
+   Run it server-side in /api/bus/book and return 409 if seat already taken.
+
+6. Mobile background location tracking requires explicit user consent at onboarding.
+   Store gpsConsent: true in Firestore drivers/{uid} before starting background task.
+
+7. Account deletion must be atomic — if any step fails, log the error but continue
+   with remaining steps. Return partial success with details of what was/wasn't deleted.
+
+8. All new API routes must validate the __eatalyft_session cookie using Firebase
+   Admin SDK before processing. Unauthenticated requests get 401.
+
+9. Middleware module guard: read modules collection server-side (Admin SDK) before
+   routing. Cache results for 30 seconds to avoid Firestore read overhead per request.

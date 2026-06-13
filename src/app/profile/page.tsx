@@ -50,6 +50,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { performLogout } from '@/lib/logout';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { KycStatusBanner } from '@/components/kyc/KycStatusBanner';
+import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
+import { Trash2, AlertTriangle } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 type Preferences = {
   defaultRideType?: string;
