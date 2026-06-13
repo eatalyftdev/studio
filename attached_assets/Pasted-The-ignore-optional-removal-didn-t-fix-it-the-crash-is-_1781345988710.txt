@@ -1,0 +1,158 @@
+The `--ignore-optional` removal didn't fix it — the crash is happening at the same point every time (~80 seconds in). This is **not a flag issue**. The real problem is one of two things clearly visible in the logs:
+
+**Problem A** — The git submodule warning is causing a postinstall script to hang and kill npm
+**Problem B** — A package is running a native compile step that OOMs the build machine
+
+---
+
+## Fix 1 — Kill the broken submodule (most likely cause)
+
+```bash
+# In your repo locally
+cat .gitmodules
+```
+
+Then remove it cleanly:
+```bash
+# Replace <submodule-path> with what .gitmodules shows
+git submodule deinit -f <submodule-path>
+git rm -f <submodule-path>
+rm -rf .git/modules/<submodule-path>
+git commit -m "fix: remove broken git submodule blocking Vercel build"
+git push origin main
+```
+
+If `.gitmodules` doesn't exist or is empty, skip to Fix 2.
+
+---
+
+## Fix 2 — Skip postinstall scripts (stops native compile crashes)
+
+In Vercel → **Settings → Build & Development Settings**, set Install Command to:
+
+```bash
+npm install --no-audit --no-fund --legacy-peer-deps --ignore-scripts
+```
+
+`--ignore-scripts` prevents any `postinstall`, `prepare`, or native build scripts from running during install. This is the single most common fix for this exact npm crash pattern on Vercel.
+
+---
+
+## Fix 3 — Switch to yarn (bypasses the npm bug entirely)
+
+In Vercel → **Settings → Build & Development Settings**:
+
+- **Install Command:** `yarn install --frozen-lockfile --ignore-optional`
+- Also add a `yarn.lock` to the repo:
+
+```bash
+# Locally
+rm package-lock.json
+yarn install
+git add yarn.lock
+git commit -m "fix: switch to yarn, add lockfile"
+git push origin main
+```
+
+---
+
+## Fix 4 — Find the exact crashing package
+
+Add this to your repo root as `.npmrc`:
+
+```
+fetch-retry-maxtimeout=120000
+fetch-timeout=120000
+loglevel=verbose
+```
+
+Then check the full crash log Vercel mentions:
+```
+/vercel/.npm/_logs/2026-06-13T10_11_39_856Z-debug-0.log
+```
+
+You can access it by adding this to your build command temporarily:
+```bash
+npm install --no-audit --no-fund --legacy-peer-deps 2>&1 || cat /vercel/.npm/_logs/*.log | tail -100
+```
+
+---
+
+## Claude Code Prompt — Full Diagnosis & Fix
+
+Paste this into Claude Code from your `studio` repo root:
+
+```
+# TASK: Fix Vercel build crash — "npm error Exit handler never called!"
+
+## SYMPTOMS
+- npm install crashes after ~80 seconds on Vercel (2 cores, 8GB)
+- Error: "Exit handler never called!" — npm process killed mid-install
+- Warning: "Failed to fetch one or more git submodules" appears before install
+- Happens consistently regardless of flags used
+
+## STEP 1 — Audit the submodule
+Run: cat .gitmodules
+If any submodule exists, check if its remote URL is reachable:
+  git submodule status
+If status shows a "-" prefix (not initialized) or "+" (out of date), the submodule
+is broken. Remove it:
+  git submodule deinit -f <path>
+  git rm -f <path>
+  rm -rf .git/modules/<path>
+  git add -A
+  git commit -m "fix: remove broken submodule causing Vercel install crash"
+
+## STEP 2 — Audit package.json for crash-prone packages
+Look for packages known to run heavy postinstall scripts or native compiles:
+  - sharp, canvas, @img/sharp-*, better-sqlite3, bcrypt, node-gyp deps
+  - Any package with "install" or "postinstall" script in its own package.json
+
+Run: cat package.json | python3 -c "import sys,json; p=json.load(sys.stdin); print(json.dumps({**p.get('dependencies',{}), **p.get('devDependencies',{})}, indent=2))"
+
+Flag any of: sharp, canvas, bcrypt, argon2, sqlite3, puppeteer, playwright,
+node-sass, fibers, grpc, @tensorflow/*, opencv4nodejs
+
+## STEP 3 — Add .npmrc to control install behaviour
+Create .npmrc in repo root with:
+  legacy-peer-deps=true
+  fetch-retry-maxtimeout=120000
+  fetch-timeout=120000
+  optional=false
+
+## STEP 4 — Update vercel.json or package.json build config
+Check if vercel.json exists. If not, create it:
+{
+  "installCommand": "npm install --no-audit --no-fund --legacy-peer-deps --ignore-scripts",
+  "buildCommand": "npm run build",
+  "framework": "nextjs"
+}
+
+## STEP 5 — If a native package is found (e.g. sharp)
+For sharp (used for image optimisation in Next.js):
+  Add to package.json under "optionalDependencies" instead of "dependencies":
+    "@img/sharp-linux-x64": "latest"
+  And install the linux-specific version explicitly in .npmrc:
+    sharp_binary_host=https://npm.taobao.org/mirrors/sharp
+
+For Next.js specifically, sharp is optional — add to next.config.js:
+  const nextConfig = { images: { unoptimized: true } }
+  This removes the sharp dependency entirely for the build.
+
+## STEP 6 — Commit and verify
+git add .npmrc vercel.json
+git commit -m "fix: add .npmrc and vercel.json to resolve npm install crash on Vercel"
+git push origin main
+
+Then monitor the Vercel build log — the install should now proceed past
+the 80-second mark without crashing.
+
+## WHAT SUCCESS LOOKS LIKE
+- No "Warning: Failed to fetch one or more git submodules"
+- npm install completes (no "Exit handler never called!")
+- Build proceeds to "Running build command"
+```
+
+---
+
+Start with **Fix 1** (submodule) — that warning appearing right before the crash is too suspicious to ignore. If `.gitmodules` is empty, go straight to **Fix 2** (`--ignore-scripts`). One of those two will unblock the build.
