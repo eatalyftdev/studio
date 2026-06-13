@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "installCommand": "npm install --no-audit --no-fund --legacy-peer-deps --ignore-scripts",
-  "buildCommand": "NODE_ENV=production next build",
+  "installCommand": "npm ci --ignore-scripts",
+  "buildCommand": "NODE_OPTIONS=--max-old-space-size=4096 NODE_ENV=production next build",
   "outputDirectory": ".next"
 }

@@ -1,0 +1,23 @@
+This error, **"Exit handler never called!"**, is a known, albeit frustrating, issue with npm that often occurs in containerized build environments like Vercel when the process is abruptly terminated or runs out of memory/time. Given that your installation step took over **80 seconds** and then crashed, this is almost certainly related to resource constraints or a network-related timeout during the dependency resolution phase.
+Here are the steps to resolve this:
+### 1. Clear the Build Cache
+Since the build log indicates it is restoring a cache from a previous deployment, the cache might be corrupted or holding onto conflicting node modules.
+ * **Action:** In your Vercel Dashboard, go to **Settings > General > Ignored Build Step**, or simply redeploy by clicking the **"Redeploy"** button, but ensure you select **"Redeploy with existing Build Cache"** is unchecked (or use the CLI command vercel --force to trigger a fresh build).
+### 2. Switch to npm ci
+The npm install command is non-deterministic and can be slow/unstable in CI environments. It is recommended to use npm ci (Clean Install), which is faster and specifically designed for automated environments like Vercel.
+ * **Action:** Update your **Build Command** in the Vercel dashboard:
+   * Navigate to **Settings > Build & Development Settings**.
+   * Change the **Install Command** from npm install ... to npm ci.
+### 3. Review package-lock.json
+If your package-lock.json is missing or out of sync with your package.json, npm install may hang while attempting to resolve the dependency tree.
+ * **Action:** Ensure your package-lock.json is committed to your repository. If you are having issues, try deleting the local node_modules and package-lock.json, running npm install locally to generate a fresh, clean lockfile, and then pushing those changes to GitHub.
+### 4. Check for Memory Limits
+Vercel's build machines (2 cores, 8GB RAM) are usually sufficient for most projects, but if you have a massive node_modules folder or a heavy build process, it may be hitting a hard limit.
+ * **Action:** If the error persists after switching to npm ci, try setting the following environment variable in the Vercel Dashboard (**Settings > Environment Variables**):
+   * Key: NODE_OPTIONS
+   * Value: --max-old-space-size=4096
+   * *This gives the Node.js process more headroom for memory-intensive tasks.*
+### 5. Consider pnpm
+pnpm is significantly more efficient at handling node_modules and is often faster and more stable in Vercel's environment than npm.
+ * **Action:** If your project allows, convert to pnpm by running corepack enable and pnpm install. Vercel automatically detects pnpm-lock.yaml and uses it as the preferred package manager.
+**Recommendation:** Start by **clearing the build cache** and switching your install command to **npm ci**. These two steps resolve the vast majority of "Exit handler never called" errors in Vercel.
