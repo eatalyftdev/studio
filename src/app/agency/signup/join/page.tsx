@@ -100,7 +100,8 @@ function JoinFlow() {
 
             const batch = writeBatch(firestore);
 
-            batch.set(doc(firestore, 'users', userId), {
+            batch.set(doc(firestore, 'sub_agents', userId), {
+                uid: userId,
                 name: values.name,
                 email: invite.email,
                 phoneNumber: invite.phoneNumber || '',

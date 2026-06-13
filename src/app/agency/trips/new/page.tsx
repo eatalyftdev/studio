@@ -88,10 +88,9 @@ export default function ScheduleTripPage() {
     useEffect(() => {
         if (!user || !firestore) return;
         const resolveId = async () => {
-            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
-            if (userDocSnap.exists()) {
-                const userData = userDocSnap.data();
-                const aid = userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid;
+            const subSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
+            {
+                const aid = subSnap.exists() ? (subSnap.data().managedAgencyId || user.uid) : user.uid;
                 setResolvedAgencyId(aid);
                 // Load stations for this agency
                 const { getDocs, collection: col } = await import('firebase/firestore');

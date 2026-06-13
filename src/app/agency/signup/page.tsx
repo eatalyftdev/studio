@@ -108,8 +108,8 @@ export default function AgencySignupPage() {
 
       const batch = writeBatch(firestore);
       
-      // 1. User Identity Node
-      const userRef = doc(firestore, 'users', userId);
+      // 1. Agency Manager Identity Node (role-specific collection — no `users` write)
+      const userRef = doc(firestore, 'agency_managers', userId);
       batch.set(userRef, {
           uid: userId,
           id: userId,

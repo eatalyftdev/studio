@@ -18,9 +18,9 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore } from '@/firebase';
 import { getDashboardForRole } from '@/lib/role-routes';
+import { resolveUserRole } from '@/lib/resolve-user-role';
 
 type Phase = 'checking' | 'redirecting' | 'error';
 
@@ -48,14 +48,7 @@ export default function AppEntryPage() {
 
       setStatusText('Loading your dashboard…');
 
-      let role: string | null = null;
-
-      try {
-        const snap = await getDoc(doc(firestore, 'users', user.uid));
-        role = snap.exists() ? (snap.data()?.role as string | undefined) ?? null : null;
-      } catch {
-        role = null;
-      }
+      const role = await resolveUserRole(user, firestore).catch(() => null);
 
       const destination = getDashboardForRole(role);
 

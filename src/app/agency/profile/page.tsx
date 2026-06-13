@@ -141,10 +141,9 @@ export default function AgencyProfilePage() {
     useEffect(() => {
         if (!user || !firestore) return;
         const resolveId = async () => {
-            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
-            if (userDocSnap.exists()) {
-                const userData = userDocSnap.data();
-                setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
+            const subSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
+            if (subSnap.exists()) {
+                setResolvedAgencyId(subSnap.data().managedAgencyId || user.uid);
             } else {
                 setResolvedAgencyId(user.uid);
             }

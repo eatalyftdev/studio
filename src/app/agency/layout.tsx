@@ -5,6 +5,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useUser, useFirestore } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
+import { resolveUserRole } from '@/lib/resolve-user-role';
 import AgencySidebar from '@/components/agency/agency-sidebar';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { usePathname } from 'next/navigation';
@@ -31,21 +32,9 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
         }
 
         const checkAgencyRole = async () => {
-            if (!firestore) return;
-
             try {
-                const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-                if (userSnap.exists()) {
-                    const role = userSnap.data().role;
-                    if (role === 'agency_manager' || role === 'sub_agent' || role === 'agency') {
-                        setIsAuthorized(true);
-                        setIsCheckingRole(false);
-                        return;
-                    }
-                }
-
-                const agencySnap = await getDoc(doc(firestore, 'agencies', user.uid));
-                if (agencySnap.exists()) {
+                const role = await resolveUserRole(user, firestore);
+                if (['agency_manager', 'sub_agent', 'agency', 'admin', 'super_admin'].includes(role)) {
                     setIsAuthorized(true);
                 } else {
                     if (!isAuthPage) {

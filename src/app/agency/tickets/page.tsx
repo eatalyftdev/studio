@@ -111,10 +111,9 @@ export default function AgencyTicketsPage() {
     useEffect(() => {
         if (!user || !firestore) return;
         (async () => {
-            const snap = await getDoc(doc(firestore, 'users', user.uid));
-            if (snap.exists()) {
-                const d = snap.data();
-                const aid = d.role === 'agency_manager' ? (d.managedAgencyId || user.uid) : user.uid;
+            const subSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
+            {
+                const aid = subSnap.exists() ? (subSnap.data().managedAgencyId || user.uid) : user.uid;
                 setAgencyId(aid);
 
                 // Load stations

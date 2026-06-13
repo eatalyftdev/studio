@@ -6,6 +6,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useUser, useFirestore } from '@/firebase';
 import { useRouter, usePathname, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
+import { resolveUserRole } from '@/lib/resolve-user-role';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import LedgerSidebar from '@/components/ledger/ledger-sidebar';
 import LedgerNav from '@/components/ledger/ledger-nav';
@@ -39,14 +40,9 @@ export default function LedgerLayout({ children }: { children: ReactNode }) {
         const checkRole = async () => {
             if (!firestore) return;
             try {
-                const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-                if (userSnap.exists()) {
-                    const role = userSnap.data().role;
-                    if (role === 'accountant' || role === 'admin' || role === 'super_admin') {
-                        setIsAuthorized(true);
-                    } else {
-                        if (!isAuthPage) router.replace('/unauthorized');
-                    }
+                const role = await resolveUserRole(user, firestore);
+                if (['accountant', 'admin', 'super_admin'].includes(role)) {
+                    setIsAuthorized(true);
                 } else {
                     if (!isAuthPage) router.replace('/unauthorized');
                 }

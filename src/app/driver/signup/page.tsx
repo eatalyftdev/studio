@@ -184,18 +184,6 @@ export default function DriverSignupPage() {
           createdAt:            serverTimestamp(),
         });
 
-        // Mirror to users collection for role routing
-        await setDoc(doc(firestore, 'users', uid), {
-          uid,
-          role:       'driver',
-          fullName:   personal.fullName,
-          phone:      personal.phone,
-          email:      personal.email,
-          status:     'active',
-          kycStatus:  'unverified',
-          isVerified: false,
-          createdAt:  serverTimestamp(),
-        });
       }
 
       // 4. Mint session cookie (30-day persistent)

@@ -120,10 +120,9 @@ export default function AgencyWalletPage() {
   useEffect(() => {
     if (!user || !firestore) return;
     const resolveId = async () => {
-        const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-        if (userSnap.exists()) {
-            const userData = userSnap.data();
-            setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
+        const subSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
+        if (subSnap.exists()) {
+            setResolvedAgencyId(subSnap.data().managedAgencyId || user.uid);
         } else {
             setResolvedAgencyId(user.uid);
         }

@@ -70,11 +70,19 @@ export default function TicketScannerPage() {
     // Load agent profile (station name, role)
     useEffect(() => {
         if (!user || !firestore) return;
-        getDoc(doc(firestore, 'users', user.uid)).then(snap => {
+        // Sub-agents have stationName; agency managers may also have it
+        getDoc(doc(firestore, 'sub_agents', user.uid)).then(async snap => {
             if (snap.exists()) {
                 const d = snap.data();
                 setAgentStation(d.stationName || null);
-                setAgentRole(d.role || null);
+                setAgentRole(d.role || 'sub_agent');
+            } else {
+                const mgrSnap = await getDoc(doc(firestore, 'agency_managers', user.uid));
+                if (mgrSnap.exists()) {
+                    const d = mgrSnap.data();
+                    setAgentStation(d.stationName || null);
+                    setAgentRole(d.role || 'agency_manager');
+                }
             }
         }).catch(() => {});
     }, [user, firestore]);

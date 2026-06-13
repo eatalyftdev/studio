@@ -64,10 +64,9 @@ export default function AgencyDashboard() {
 
     useEffect(() => {
         if (!user || !firestore) return;
-        getDoc(doc(firestore, 'users', user.uid)).then(snap => {
+        getDoc(doc(firestore, 'sub_agents', user.uid)).then(snap => {
             if (snap.exists()) {
-                const d = snap.data();
-                setResolvedAgencyId(d.role === 'sub_agent' ? d.managedAgencyId : user.uid);
+                setResolvedAgencyId(snap.data().managedAgencyId || user.uid);
             } else {
                 setResolvedAgencyId(user.uid);
             }

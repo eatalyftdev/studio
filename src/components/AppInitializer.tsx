@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useAuth } from '@/firebase';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { getDashboardForRole, getLoginPathForRoute } from '@/lib/role-routes';
 import MaintenancePage from '@/app/maintenance/page';
@@ -12,6 +12,7 @@ import { useFCM } from '@/hooks/use-fcm';
 import PWAInstallBanner from '@/components/PWAInstallBanner';
 import SplashScreen from '@/components/SplashScreen';
 import { supabase } from '@/lib/supabase/client';
+import { resolveUserRole } from '@/lib/resolve-user-role';
 
 const ROLE_ROUTE_MAP: Record<string, string[]> = {
   '/user/':       ['user', 'customer'],
@@ -90,6 +91,7 @@ function PwaRedirect() {
   const { isAdmin } = useAdmin();
   const router = useRouter();
   const pathname = usePathname();
+  const firestore = useFirestore();
   const didRedirect = useRef(false);
 
   useEffect(() => {
@@ -108,17 +110,7 @@ function PwaRedirect() {
 
       if (isAdmin) { router.replace('/admin/dashboard'); return; }
 
-      let role = user.role ?? 'user';
-      if (!user.role) {
-        try {
-          const { data } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.uid)
-            .single();
-          role = (data as any)?.role ?? 'user';
-        } catch {}
-      }
+      const role = await resolveUserRole(user, firestore).catch(() => 'customer');
       router.replace(getDashboardForRole(role));
     };
 

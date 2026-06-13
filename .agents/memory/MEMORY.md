@@ -8,3 +8,6 @@
 - [Background location architecture](background-location-arch.md) — three-layer GPS: Socket.IO + HTTP POST /api/location/update + IndexedDB queue with SW flush. Auth token stored in IDB eatalyft-auth for SW access.
 - [Expo mobile TS exclusion](expo-mobile-ts.md) — src/lib/mobile must be in tsconfig exclude; expo packages have no types in Next.js workspace.
 - [Multi-panel role routing](multi-panel-routing.md) — 5 files define role→dashboard/login routing; all must stay in sync when adding panels.
+- [Role-specific Firestore collections](role-collections.md) — All non-customer roles use own collections; customers stay in `users`. resolveUserRole() in src/lib/resolve-user-role.ts is the canonical lookup.
+- [npm ENOTEMPTY during install](npm-enotempty-fix.md) — npm install fails with ENOTEMPTY when leftover temp dirs exist; fix: find node_modules -maxdepth 2 -name '.*' -not -name '.bin' -type d -exec rm -rf {} +, then npm install --prefer-offline.
+- [Supabase Storage replaced by Firebase Storage](supabase-storage-replaced.md) — src/lib/supabase/storage.ts now delegates to Firebase Storage; @supabase/supabase-js is not installed.

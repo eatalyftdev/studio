@@ -4,6 +4,7 @@ import React, { ReactNode, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
+import { resolveUserRole } from '@/lib/resolve-user-role';
 import LoadingSpinner from '@/components/loading-spinner';
 import HandymanSidebar from '@/components/handyman/handyman-sidebar';
 import HandymanNav from '@/components/handyman/handyman-nav';
@@ -33,21 +34,11 @@ export default function HandymanLayout({ children }: { children: ReactNode }) {
         const checkRole = async () => {
             if (!firestore) return;
             try {
-                const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-                if (userSnap.exists()) {
-                    const role = userSnap.data().role;
-                    if (role === 'handyman' || role === 'admin' || role === 'super_admin') {
-                        setIsAuthorized(true);
-                    } else {
-                        if (!isAuthPage) router.replace('/unauthorized');
-                    }
+                const role = await resolveUserRole(user, firestore);
+                if (['handyman', 'admin', 'super_admin'].includes(role)) {
+                    setIsAuthorized(true);
                 } else {
-                    const handymanSnap = await getDoc(doc(firestore, 'handymen', user.uid));
-                    if (handymanSnap.exists()) {
-                        setIsAuthorized(true);
-                    } else {
-                        if (!isAuthPage) router.replace('/unauthorized');
-                    }
+                    if (!isAuthPage) router.replace('/unauthorized');
                 }
             } catch (e) {
                 console.error("[Handyman Guard] Audit failure:", e);

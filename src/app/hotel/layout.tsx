@@ -5,6 +5,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { useRouter, usePathname, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
+import { resolveUserRole } from '@/lib/resolve-user-role';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import HotelSidebar from '@/components/hotel/hotel-sidebar';
 import HotelNav from '@/components/hotel/hotel-nav';
@@ -39,18 +40,8 @@ export default function HotelLayout({ children }: { children: ReactNode }) {
         const checkRole = async () => {
             if (!firestore) return;
             try {
-                const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-                if (userSnap.exists()) {
-                    const role = userSnap.data().role;
-                    if (role === 'hotel' || role === 'hotel_manager' || role === 'admin' || role === 'super_admin') {
-                        setIsAuthorized(true);
-                        setIsCheckingRole(false);
-                        return;
-                    }
-                }
-
-                const hotelSnap = await getDoc(doc(firestore, 'hotels', user.uid));
-                if (hotelSnap.exists()) {
+                const role = await resolveUserRole(user, firestore);
+                if (['hotel', 'hotel_manager', 'admin', 'super_admin'].includes(role)) {
                     setIsAuthorized(true);
                 } else {
                     if (!isAuthPage) router.replace('/unauthorized');

@@ -76,13 +76,11 @@ export default function AgencySubAgentsPage() {
     (async () => {
       setAgencyResolving(true);
       try {
-        const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-        const userData = userSnap.exists() ? userSnap.data() : null;
-        const role = userData?.role;
-        // sub_agents shouldn't be on this page — we still resolve, but they'll see no list.
-        const resolved =
-          (role === 'agency_manager' && (userData?.managedAgencyId || user.uid)) ||
-          user.uid;
+        // Agency managers use their own uid; sub_agents use their managedAgencyId
+        const subSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
+        const resolved = subSnap.exists()
+          ? (subSnap.data()?.managedAgencyId || user.uid)
+          : user.uid;
         if (alive) setAgencyId(resolved as string);
       } finally {
         if (alive) setAgencyResolving(false);
@@ -177,7 +175,7 @@ export default function AgencySubAgentsPage() {
     if (!firestore) return;
     setActionId(a.id);
     try {
-      await updateDoc(doc(firestore, 'users', a.id), {
+      await updateDoc(doc(firestore, 'sub_agents', a.id), {
         status: suspend ? 'suspended' : 'active',
         updatedAt: serverTimestamp(),
       });
@@ -192,7 +190,7 @@ export default function AgencySubAgentsPage() {
     if (!confirm(`Permanently remove ${a.name || a.email}?`)) return;
     setActionId(a.id);
     try {
-      await deleteDoc(doc(firestore, 'users', a.id));
+      await deleteDoc(doc(firestore, 'sub_agents', a.id));
       toast({ title: 'Removed', description: `${a.name || a.email} has been removed.` });
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });

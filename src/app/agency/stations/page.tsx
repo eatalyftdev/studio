@@ -82,10 +82,8 @@ export default function AgencyStationsPage() {
     useEffect(() => {
         if (!user || !firestore) return;
         const resolve = async () => {
-            const snap = await getDoc(doc(firestore, 'users', user.uid));
-            if (snap.exists()) {
-                const d = snap.data();
-                if (d.role !== 'agency_manager') { router.push('/agency/dashboard'); return; }
+            const mgrSnap = await getDoc(doc(firestore, 'agency_managers', user.uid));
+            if (mgrSnap.exists()) {
                 setResolvedAgencyId(user.uid);
                 const aSnap = await getDoc(doc(firestore, 'agencies', user.uid));
                 if (aSnap.exists()) setAgency({ ...(aSnap.data() as Omit<AgencyProfile, 'id'>), id: user.uid });

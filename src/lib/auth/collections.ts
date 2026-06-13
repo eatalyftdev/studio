@@ -10,12 +10,25 @@ import type { UserRole } from './types';
 // ─── Collection Names ─────────────────────────────────────────────────────────
 
 export const COLLECTIONS = {
+  // Customer (riders/end-users stay in `users` for backwards compat)
+  USERS:           'users',
   RIDERS:          'riders',
+
+  // Partner / operator role collections (one doc per uid)
   DRIVERS:         'drivers',
   DELIVERY_AGENTS: 'delivery_agents',
   HANDYMEN:        'handymen',
+  NANNIES:         'nannies',
+  VENDORS:         'vendors',
+  HOTEL_MANAGERS:  'hotel_managers',
+  AGENCY_MANAGERS: 'agency_managers',
+  AGENCIES:        'agencies',
+  SUB_AGENTS:      'sub_agents',
+  CREATORS:        'creators',
+  DISPATCH:        'dispatch',
   ADMINS:          'admins',
 
+  // Financial / session infrastructure
   WALLETS:      'wallets',
   SESSIONS:     'auth_sessions',
   USER_INDEX:   'user_index',

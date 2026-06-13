@@ -40,17 +40,26 @@ type AppRole =
   | 'handyman'
   | 'nanny'
   | 'agency'
+  | 'agency_manager'
+  | 'hotel_manager'
+  | 'sub_agent'
+  | 'creator'
   | 'dispatch';
 
 const ROLE_COLLECTIONS: Record<string, AppRole> = {
-  admins: 'admin',
-  drivers: 'driver',
-  agents: 'agent',
-  vendors: 'vendor',
-  handymen: 'handyman',
-  nannies: 'nanny',
-  agencies: 'agency',
-  dispatch: 'dispatch',
+  admins:           'admin',
+  drivers:          'driver',
+  delivery_agents:  'agent',
+  agents:           'agent',
+  vendors:          'vendor',
+  handymen:         'handyman',
+  nannies:          'nanny',
+  hotel_managers:   'hotel_manager',
+  agency_managers:  'agency_manager',
+  agencies:         'agency',
+  sub_agents:       'sub_agent',
+  creators:         'creator',
+  dispatch:         'dispatch',
 };
 
 async function resolveRole(

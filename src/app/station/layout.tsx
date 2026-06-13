@@ -5,6 +5,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useUser, useFirestore } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
+import { resolveUserRole } from '@/lib/resolve-user-role';
 
 export default function StationLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
@@ -25,8 +26,7 @@ export default function StationLayout({ children }: { children: ReactNode }) {
         const check = async () => {
             if (!firestore) return;
             try {
-                const snap = await getDoc(doc(firestore, 'users', user.uid));
-                const role = snap.exists() ? (snap.data().role as string) : null;
+                const role = await resolveUserRole(user, firestore);
                 if (role === 'sub_agent') {
                     setIsAuthorized(true);
                     setIsChecking(false);

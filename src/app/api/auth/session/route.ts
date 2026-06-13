@@ -28,14 +28,24 @@ import { NextRequest, NextResponse } from 'next/server'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Firestore collection → role value mapping for implicit role detection */
+/** Firestore collection → role value mapping for implicit role detection.
+ *  Checked in order — most-specific first. `users` is NOT in this list;
+ *  customers remain in `users` and are handled by the fallback below.
+ */
 const COLLECTION_ROLES: Array<{ collection: string; role: string }> = [
-  { collection: 'admins',           role: 'admin'     },
-  { collection: 'drivers',          role: 'driver'    },
-  { collection: 'vendors',          role: 'vendor'    },
-  { collection: 'agents',           role: 'agent'     },
-  { collection: 'delivery_agents',  role: 'agent'     },
-  { collection: 'handymen',         role: 'handyman'  },
+  { collection: 'admins',           role: 'admin'          },
+  { collection: 'drivers',          role: 'driver'         },
+  { collection: 'vendors',          role: 'vendor'         },
+  { collection: 'delivery_agents',  role: 'agent'          },
+  { collection: 'agents',           role: 'agent'          },
+  { collection: 'handymen',         role: 'handyman'       },
+  { collection: 'nannies',          role: 'nanny'          },
+  { collection: 'hotel_managers',   role: 'hotel_manager'  },
+  { collection: 'agency_managers',  role: 'agency_manager' },
+  { collection: 'agencies',         role: 'agency_manager' },
+  { collection: 'sub_agents',       role: 'sub_agent'      },
+  { collection: 'creators',         role: 'creator'        },
+  { collection: 'dispatch',         role: 'dispatch'       },
 ]
 
 /**

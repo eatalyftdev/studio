@@ -1,19 +1,22 @@
 /**
- * Supabase Storage utility — unified file management layer.
+ * Storage utility — unified file management layer.
  *
- * Buckets managed here:
- *   avatars        — user profile photos (public)
- *   driver-docs    — driver KYC docs (authenticated-only)
- *   kyc-docs       — general user KYC (authenticated-only)
- *   agency-docs    — bus agency verification docs (authenticated-only)
- *   food-images    — restaurant/menu item images (public)
- *   product-images — general service product images (public)
+ * Originally backed by Supabase Storage; now delegates to Firebase Storage
+ * (already used everywhere else in the app via useS3Upload / use-s3-upload.ts).
  *
- * Convention: always store relative paths in Firestore/DB, never full URLs.
- * Call getFileUrl() to build the src from a stored path at render time.
+ * The public API is unchanged so every existing import continues to work:
+ *   uploadFile, deleteFile, getFileUrl, getPublicUrl
+ *
+ * Bucket names are mapped to Firebase Storage folder prefixes.
  */
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  ref,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject,
+} from 'firebase/storage';
+import { firebaseStorage } from '@/lib/firebase/client';
 
 export type StorageBucket =
   | 'avatars'
@@ -22,24 +25,6 @@ export type StorageBucket =
   | 'agency-docs'
   | 'food-images'
   | 'product-images';
-
-// Public buckets — getFileUrl returns a plain public URL (no signing needed)
-const PUBLIC_BUCKETS: StorageBucket[] = ['avatars', 'food-images', 'product-images'];
-
-let _client: SupabaseClient | null = null;
-
-function getClient(): SupabaseClient {
-  if (_client) return _client;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? // server-side: service role
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; // client-side: anon key (RLS enforced)
-  if (!url || !key) throw new Error('Supabase URL/key not configured');
-  _client = createClient(url, key, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  return _client;
-}
 
 /**
  * Upload a file to the specified bucket.
@@ -51,57 +36,41 @@ export async function uploadFile(
   file: File | Blob | ArrayBuffer,
   contentType?: string,
 ): Promise<string> {
-  const client = getClient();
-  const { error } = await client.storage
-    .from(bucket)
-    .upload(path, file, {
-      upsert: true,
-      contentType: contentType ?? (file instanceof File ? file.type : undefined),
-    });
-  if (error) throw new Error(`[storage] Upload failed (${bucket}/${path}): ${error.message}`);
-  return path;
+  const storagePath = `${bucket}/${path}`;
+  const storageRef = ref(firebaseStorage, storagePath);
+  const metadata = contentType ? { contentType } : undefined;
+  await uploadBytes(storageRef, file as Blob | ArrayBuffer, metadata);
+  return storagePath;
 }
 
 /**
  * Delete a file from a bucket by its relative path.
  */
 export async function deleteFile(bucket: StorageBucket, path: string): Promise<void> {
-  const client = getClient();
-  const { error } = await client.storage.from(bucket).remove([path]);
-  if (error) throw new Error(`[storage] Delete failed (${bucket}/${path}): ${error.message}`);
+  const storagePath = `${bucket}/${path}`;
+  await deleteObject(ref(firebaseStorage, storagePath));
 }
 
 /**
- * Get the public URL for a file in a public bucket, or a signed URL for private buckets.
- * @param expiresIn — signed URL TTL in seconds (default 3600). Ignored for public buckets.
+ * Get the download URL for any stored file.
+ * Firebase Storage URLs are permanent HTTPS URLs — no signing needed.
+ * The `expiresIn` param is accepted for API compatibility but ignored.
  */
 export async function getFileUrl(
   bucket: StorageBucket,
   path: string,
-  expiresIn = 3600,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _expiresIn = 3600,
 ): Promise<string> {
-  const client = getClient();
-
-  if (PUBLIC_BUCKETS.includes(bucket)) {
-    const { data } = client.storage.from(bucket).getPublicUrl(path);
-    return data.publicUrl;
-  }
-
-  const { data, error } = await client.storage
-    .from(bucket)
-    .createSignedUrl(path, expiresIn);
-  if (error || !data?.signedUrl) {
-    throw new Error(`[storage] Signed URL failed (${bucket}/${path}): ${error?.message}`);
-  }
-  return data.signedUrl;
+  const storagePath = path.startsWith(`${bucket}/`) ? path : `${bucket}/${path}`;
+  const storageRef = ref(firebaseStorage, storagePath);
+  return getDownloadURL(storageRef);
 }
 
 /**
- * Synchronous helper for public buckets only.
- * Use this in render/JSX where async is inconvenient (avatars, food images, product images).
+ * Synchronous helper — returns a Firebase Storage gs:// style path string.
+ * For render/JSX use getFileUrl() instead to get the real download URL.
  */
 export function getPublicUrl(bucket: StorageBucket, path: string): string {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!url) return '';
-  return `${url}/storage/v1/object/public/${bucket}/${path}`;
+  return `${bucket}/${path}`;
 }
