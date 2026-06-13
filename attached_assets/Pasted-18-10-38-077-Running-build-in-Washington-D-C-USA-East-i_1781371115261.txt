@@ -1,0 +1,55 @@
+18:10:38.077 Running build in Washington, D.C., USA (East) – iad1
+18:10:38.078 Build machine configuration: 2 cores, 8 GB
+18:10:38.212 Cloning github.com/eatalyftdev/studio (Branch: main, Commit: 0c59eb7)
+18:10:40.179 Cloning completed: 1.966s
+18:10:41.681 Restored build cache from previous deployment (BMcm7hbJV87BMgxzwxVRJ4dfwEhk)
+18:10:41.930 Running "vercel build"
+18:10:41.948 Vercel CLI 54.12.2
+18:10:42.382 Installing dependencies...
+18:10:42.769 npm warn config optional Use `--omit=optional` to exclude optional dependencies, or
+18:10:42.769 npm warn config `--include=optional` to include them.
+18:10:42.770 npm warn config
+18:10:42.770 npm warn config       Default value does install optional deps unless otherwise omitted.
+18:10:58.104 
+18:10:58.106 added 19 packages, removed 193 packages, and changed 12 packages in 15s
+18:10:58.148 Detected Next.js version: 15.5.19
+18:10:58.149 Running "NODE_OPTIONS=--max-old-space-size=4096 NODE_ENV=production next build"
+18:10:58.935    ▲ Next.js 15.5.19
+18:10:58.936 
+18:10:58.981    Downloading swc package @next/swc-linux-x64-gnu... to /vercel/.cache/next-swc
+18:10:58.987  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+18:10:59.102 npm warn config optional Use `--omit=optional` to exclude optional dependencies, or
+18:10:59.102 npm warn config `--include=optional` to include them.
+18:10:59.102 npm warn config
+18:10:59.102 npm warn config       Default value does install optional deps unless otherwise omitted.
+18:11:00.297    Downloading swc package @next/swc-linux-x64-musl... to /vercel/.cache/next-swc
+18:11:00.419 npm warn config optional Use `--omit=optional` to exclude optional dependencies, or
+18:11:00.420 npm warn config `--include=optional` to include them.
+18:11:00.420 npm warn config
+18:11:00.420 npm warn config       Default value does install optional deps unless otherwise omitted.
+18:11:01.703    Creating an optimized production build ...
+18:11:02.940  ⚠ Found lockfile missing swc dependencies, run next locally to automatically patch
+18:12:26.691 Failed to compile.
+18:12:26.692 
+18:12:26.700 ./src/app/agency/trips/new/page.tsx
+18:12:26.701 Error:   x Expression expected
+18:12:26.701      ,-[/vercel/path0/src/app/agency/trips/new/page.tsx:107:1]
+18:12:26.701  104 |                 });
+18:12:26.701  105 |                 setStations(loadedStations);
+18:12:26.702  106 |                 if (loadedStations.length > 0) setSelectedStationId(loadedStations[0].id);
+18:12:26.702  107 |             } else {
+18:12:26.702      :               ^^^^
+18:12:26.702  108 |                 setResolvedAgencyId(user.uid);
+18:12:26.703  109 |             }
+18:12:26.703  110 |         };
+18:12:26.703      `----
+18:12:26.703 
+18:12:26.704 Caused by:
+18:12:26.704     Syntax Error
+18:12:26.704 
+18:12:26.704 Import trace for requested module:
+18:12:26.704 ./src/app/agency/trips/new/page.tsx
+18:12:26.707 
+18:12:26.753 
+18:12:26.754 > Build failed because of webpack errors
+18:12:26.803 Error: Command "NODE_OPTIONS=--max-old-space-size=4096 NODE_ENV=production next build" exited with 1
