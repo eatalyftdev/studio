@@ -14,9 +14,18 @@
  * without coupling to the `users` collection.
  */
 
-import type { User } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { doc, getDoc } from 'firebase/firestore';
+
+/**
+ * Minimal user shape required by resolveUserRole.
+ * Both the full Firebase `User` and the app's `CompatUser` satisfy this.
+ */
+interface ResolveableUser {
+  uid: string;
+  getIdToken: () => Promise<string>;
+  getIdTokenResult?: () => Promise<{ claims: Record<string, unknown> }>;
+}
 
 /** Ordered list of (collection → canonical role string). */
 const ROLE_COLLECTIONS: Array<{ col: string; role: string }> = [
@@ -42,13 +51,13 @@ const ROLE_COLLECTIONS: Array<{ col: string; role: string }> = [
  * @returns         Role string, e.g. 'driver', 'vendor', 'customer'
  */
 export async function resolveUserRole(
-  user: User,
+  user: ResolveableUser,
   firestore: Firestore | null,
 ): Promise<string> {
   // ── 1. Firebase custom claim (fastest, set during signup / session mint) ──
   try {
-    const result = await user.getIdTokenResult();
-    const claim = result.claims['role'] as string | undefined;
+    const result = await user.getIdTokenResult?.();
+    const claim = result?.claims['role'] as string | undefined;
     if (claim && claim !== 'customer' && claim !== 'user') {
       return claim;
     }
