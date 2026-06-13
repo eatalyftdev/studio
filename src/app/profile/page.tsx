@@ -85,6 +85,9 @@ export default function ProfilePage() {
   const [hideBalance, setHideBalance] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [period, setPeriod] = useState<'This Month' | 'Last Month' | 'All Time'>('This Month');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) router.replace('/login');
@@ -162,6 +165,19 @@ export default function ProfilePage() {
 
   const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
 
+  const handleDeleteAccount = async () => {
+    if (deleteConfirm !== 'DELETE') return;
+    setDeleting(true);
+    try {
+      const res = await fetch('/api/auth/delete-account', { method: 'POST' });
+      if (!res.ok) throw new Error('Deletion failed');
+      router.replace('/');
+    } catch {
+      setDeleting(false);
+      setDeleteOpen(false);
+    }
+  };
+
   if (isUserLoading || !user || profileLoading) return <LoadingSpinner />;
 
   const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ').trim() || user.displayName || 'EataLyft User';
@@ -211,11 +227,7 @@ export default function ProfilePage() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <p className="text-base font-black tracking-tight truncate">{fullName}</p>
-                {profile?.isVerified && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                    <CheckCircle2 size={10} /> Verified
-                  </span>
-                )}
+                {profile?.isVerified && <VerifiedBadge size="sm" className="shrink-0" />}
               </div>
               {phone && <p className="text-[12px] text-white/70 mt-0.5 truncate">{phone}</p>}
               {email && <p className="text-[11px] text-white/50 truncate">{email}</p>}
@@ -230,6 +242,12 @@ export default function ProfilePage() {
             <StatCell icon={Star} value={fmtAvg(ratingValue)} label="Rating" tone="white" amber />
           </div>
         </Link>
+
+        {/* KYC Status Banner */}
+        <KycStatusBanner
+          kycStatus={(profile as any)?.kycStatus}
+          rejectionReason={(profile as any)?.rejectionReason}
+        />
 
         {/* EataPay Wallet */}
         <section className="rounded-3xl bg-card border border-border/50 p-4 shadow-sm">
@@ -341,6 +359,62 @@ export default function ProfilePage() {
         >
           <LogOut size={16} /> Log Out
         </button>
+
+        {/* Danger Zone */}
+        <section className="rounded-3xl border border-red-500/20 bg-red-500/5 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-red-600">
+            <AlertTriangle size={15} />
+            <span className="text-[11px] font-black uppercase tracking-widest">Danger Zone</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Permanently delete your account and all associated data. This action cannot be undone.
+          </p>
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="flex items-center gap-2 text-red-600 text-xs font-black border border-red-500/30 rounded-xl px-4 py-2.5 hover:bg-red-500 hover:text-white transition-colors"
+          >
+            <Trash2 size={14} /> Delete My Account
+          </button>
+        </section>
+
+        {/* Delete Account Dialog */}
+        <Dialog open={deleteOpen} onOpenChange={v => { if (!deleting) { setDeleteOpen(v); setDeleteConfirm(''); } }}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="text-red-600 flex items-center gap-2"><AlertTriangle size={18} /> Delete Account</DialogTitle>
+              <DialogDescription>
+                This will permanently delete your account, all orders, bookings, and data. This <strong>cannot</strong> be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 pt-2">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground">Type <span className="font-black text-foreground">DELETE</span> to confirm</label>
+                <input
+                  type="text"
+                  value={deleteConfirm}
+                  onChange={e => setDeleteConfirm(e.target.value)}
+                  placeholder="DELETE"
+                  className="mt-1.5 w-full h-10 rounded-xl border border-border bg-background px-3 text-sm font-mono focus:outline-none focus:border-red-500"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { setDeleteOpen(false); setDeleteConfirm(''); }}
+                  className="flex-1 h-10 rounded-xl border border-border text-sm font-bold"
+                  disabled={deleting}
+                >Cancel</button>
+                <button
+                  onClick={handleDeleteAccount}
+                  disabled={deleteConfirm !== 'DELETE' || deleting}
+                  className="flex-1 h-10 rounded-xl bg-red-600 text-white text-sm font-black disabled:opacity-40 hover:bg-red-700 transition-colors"
+                >
+                  {deleting ? 'Deleting…' : 'Delete Everything'}
+                </button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </main>
 
       <BottomNav />

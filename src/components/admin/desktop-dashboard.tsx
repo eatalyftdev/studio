@@ -15,7 +15,9 @@ import { useAdmin } from '@/hooks/use-admin';
 import {
   DollarSign, Package, ShoppingCart, Users, ArrowUpRight,
   ArrowDownRight, Truck, MapPin, Layers, PieChart as PieIcon, BarChart2,
+  ShieldCheck, Navigation, ToggleLeft, Utensils, ChevronRight,
 } from 'lucide-react';
+import Link from 'next/link';
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
 import InstallAnalyticsPanel from '@/components/admin/install-analytics-panel';
@@ -96,6 +98,48 @@ const SectionHeader = ({ icon: Icon, title, subtitle }: { icon: React.ElementTyp
     </div>
   </div>
 );
+
+// ─────────────────────────── admin quick links ───────────────────────────────
+const ADMIN_QUICK_LINKS = [
+  { icon: ShieldCheck, label: 'KYC Review',       href: '/admin/kyc',              desc: 'Approve user verifications', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+  { icon: Navigation,  label: 'Live Tracking',     href: '/admin/tracking',         desc: 'Real-time fleet map',         color: 'text-blue-500',    bg: 'bg-blue-500/10' },
+  { icon: ToggleLeft,  label: 'Modules',           href: '/admin/modules',          desc: 'Toggle platform services',    color: 'text-purple-500',  bg: 'bg-purple-500/10' },
+  { icon: Utensils,    label: 'Food Categories',   href: '/admin/food/categories',  desc: 'Manage menu categories',      color: 'text-orange-500',  bg: 'bg-orange-500/10' },
+];
+
+function AdminQuickLinks() {
+  return (
+    <Card className="border-none shadow-sm bg-card">
+      <CardHeader className="bg-secondary/30 border-b border-border/10 pb-4">
+        <CardTitle className="text-lg font-black">Quick Access</CardTitle>
+        <CardDescription className="text-xs font-medium uppercase tracking-wider mt-1">Admin tools and management pages</CardDescription>
+      </CardHeader>
+      <CardContent className="p-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {ADMIN_QUICK_LINKS.map(item => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="group flex flex-col gap-3 p-4 rounded-2xl border border-border/50 hover:border-border hover:shadow-md transition-all bg-background"
+              >
+                <div className={cn('p-2.5 rounded-xl w-fit', item.bg)}>
+                  <Icon size={18} className={item.color} />
+                </div>
+                <div>
+                  <p className="font-black text-sm">{item.label}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">{item.desc}</p>
+                </div>
+                <ChevronRight size={14} className="text-muted-foreground/40 group-hover:text-muted-foreground self-end transition-colors" />
+              </Link>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 // ─────────────────────────── main component ──────────────────────────────────
 export default function DesktopAdminDashboard() {
@@ -423,6 +467,9 @@ export default function DesktopAdminDashboard() {
           )}
         </CardContent>
       </Card>
+
+      {/* ── Admin Quick Links ───────────────────────────────────────────── */}
+      <AdminQuickLinks />
 
       {/* ── PWA Install + Website Analytics ────────────────────────────── */}
       <InstallAnalyticsPanel />

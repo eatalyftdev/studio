@@ -17,9 +17,19 @@ const firebaseConfig = {
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig)
 
-export const firebaseAuth    = getAuth(app)
-export const firestore       = getFirestore(app)
-export const firebaseStorage = getStorage(app)
+export const firebaseAuth = getAuth(app)
+export const firestore    = getFirestore(app)
+
+let _storage: ReturnType<typeof getStorage> | null = null
+export function getFirebaseStorage() {
+  if (!_storage) {
+    try { _storage = getStorage(app) } catch { _storage = null }
+  }
+  return _storage
+}
+export const firebaseStorage = typeof window !== 'undefined' ? (() => {
+  try { return getStorage(app) } catch { return null }
+})() : null
 
 export async function getFirebaseMessaging() {
   if (typeof window === 'undefined') return null

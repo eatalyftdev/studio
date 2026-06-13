@@ -1,3 +1,6 @@
+- [Firebase Storage SSR crash](firebase-storage-ssr.md) — getStorage() at module level throws "Service storage is not available" in SSR; wrap in typeof window check or lazy getter.
+- [npm install corrupts Firebase](npm-firebase-corruption.md) — installing packages with --legacy-peer-deps while app is hot can corrupt @firebase/* symlinks; fix: rm -rf node_modules/@firebase node_modules/firebase && npm install + rm -rf .next.
+- [framer-motion peer deps](framer-motion-peers.md) — framer-motion v11+ requires motion-dom and motion-utils peers; install all three: npm install framer-motion motion-dom motion-utils.
 - [TS2709 Firebase types with moduleResolution bundler](ts2709-firebase-bundler.md) — import types from @firebase/* not firebase/* to avoid TS2709 in TS 5.9+ bundler mode.
 - [Supabase SSR type mismatch](supabase-ssr-type-mismatch.md) — supabaseAdmin cast to `any` for tables not in database.types.ts.
 - [Supabase client compat](supabase-client-compat.md) — NEXT_PUBLIC_SUPABASE_* env vars needed for browser client; admin uses service role key.

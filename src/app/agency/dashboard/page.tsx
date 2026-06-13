@@ -175,6 +175,40 @@ export default function AgencyDashboard() {
     const trips = liveTrips?.filter(t => t.id !== '_init') || [];
     const pendingOrdersCount = trips.filter(t => t.status === 'boarding').length;
 
+    if ((agency as any).status === 'suspended') {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-background px-5">
+                <div className="max-w-sm text-center space-y-4">
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-red-500/10 flex items-center justify-center">
+                        <XCircle size={32} className="text-red-500" />
+                    </div>
+                    <h2 className="text-2xl font-black">Account Suspended</h2>
+                    <p className="text-muted-foreground text-sm">
+                        Your agency has been suspended by the administrator. Please contact EataLyft support for assistance.
+                    </p>
+                    <p className="text-xs text-muted-foreground/60">Agency: {(agency as any).agencyName || agency.name}</p>
+                </div>
+            </div>
+        );
+    }
+
+    if ((agency as any).status === 'pending') {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-background px-5">
+                <div className="max-w-sm text-center space-y-4">
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-amber-500/10 flex items-center justify-center">
+                        <Clock size={32} className="text-amber-500 animate-pulse" />
+                    </div>
+                    <h2 className="text-2xl font-black">Pending Approval</h2>
+                    <p className="text-muted-foreground text-sm">
+                        Your agency registration is under review. Full panel access will be unlocked once an admin approves your account.
+                    </p>
+                    <p className="text-xs text-muted-foreground/60">Agency: {(agency as any).agencyName || agency.name}</p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">

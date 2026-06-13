@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, ShieldCheck, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus, Image as ImageIcon, Camera, Loader2 } from 'lucide-react';
+import { MoreHorizontal, Building, ShieldCheck, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus, Image as ImageIcon, Camera, Loader2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -29,6 +29,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
@@ -327,10 +328,13 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         if (!firestore) return;
         try {
             const agencyRef = doc(firestore, 'agencies', agencyId);
-            await updateDoc(agencyRef, { status });
+            const updates: Record<string, any> = { status };
+            if (status === 'active') updates.isVerified = true;
+            if (status === 'suspended') updates.isVerified = false;
+            await updateDoc(agencyRef, updates);
             toast({ title: "Lifecycle Synchronized", description: `Agency status has been set to ${status.toUpperCase()}.` });
         } catch (error) {
-toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
+            toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         }
     };
 
@@ -363,9 +367,10 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
             accessorKey: 'isVerified',
             header: 'Trust Score',
             cell: ({ row }) => row.original.isVerified ? (
-                <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 gap-1.5 h-6 text-[9px] font-black uppercase px-2.5">
-                    <ShieldCheck size={12} strokeWidth={3} /> Verified Hub
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                    <VerifiedBadge size="sm" />
+                    <span className="text-[10px] font-black text-blue-500 uppercase tracking-wider">Verified</span>
+                </div>
             ) : (
                 <Badge variant="outline" className="opacity-40 h-6 text-[9px] font-black uppercase px-2.5 tracking-widest">Unverified</Badge>
             )
