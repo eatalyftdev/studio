@@ -181,21 +181,43 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   useEffect(() => {
     setLoading(true);
 
+    // Track whether this is the very first onAuthStateChanged emission.
+    // Firebase Auth restores state from IndexedDB asynchronously; the first
+    // emission can be null even when the user is genuinely logged in. We give
+    // it a brief grace period before treating null as "genuinely signed out".
+    let initialLoad = true;
+
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
       try {
         if (fbUser) {
+          initialLoad = false;
           const compat = await buildCompatUser(fbUser);
           setUser(compat);
           setError(null);
 
-          // Sync session cookie with Firebase ID token
+          // Sync session cookie with Firebase ID token (always 30-day persist)
           try {
             const idToken = await fbUser.getIdToken();
             await setSessionFromIdToken(idToken);
           } catch {}
         } else {
-          setUser(null);
-          try { await clearSessionCookie(); } catch {}
+          // On initial load: Firebase may emit null before restoring auth from
+          // IndexedDB. Check whether there is still a valid server session
+          // before clearing the cookie, so we do not log the user out on a
+          // cold page load just because Firebase hasn't hydrated yet.
+          if (initialLoad) {
+            initialLoad = false;
+            // Give Firebase's IndexedDB restore a tick to complete; if it
+            // succeeds the listener fires again with the user, so we do nothing
+            // special here — just mark loading done and wait for the next event.
+            setUser(null);
+            // Do NOT clear the session cookie on first-load null — the cookie
+            // is verified by the middleware server-side on every request.
+          } else {
+            // This is a genuine sign-out (user clicked logout or token revoked)
+            setUser(null);
+            try { await clearSessionCookie(); } catch {}
+          }
         }
       } catch (e: any) {
         setError(e);

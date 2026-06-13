@@ -79,6 +79,21 @@ async function resolveRoleFromFirestore(uid: string): Promise<string | null> {
       }
     }
 
+    // 3. Check users collection — a doc with role: 'user' or 'customer' means
+    //    it's a standard customer account (no need to keep the old 'user' string)
+    const userSnap = await db.collection('users').doc(uid).get()
+    if (userSnap.exists) {
+      const data = userSnap.data()!
+      const rawRole: string = data.role || 'customer'
+      // Normalise 'user' → 'customer' for old accounts
+      const dataRole = rawRole === 'user' ? 'customer' : rawRole
+      // Only return here if it's a non-driver/vendor/etc. customer record
+      if (dataRole === 'customer') {
+        adminAuth.setCustomUserClaims(uid, { role: 'customer' }).catch(() => {})
+        return 'customer'
+      }
+    }
+
     return null
   } catch (err: any) {
     console.warn('[session] Firestore role-fallback failed (non-fatal):', err?.message)
@@ -140,6 +155,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Non-blocking: stamp the claim so future token decodes carry the role.
     adminAuth.setCustomUserClaims(uid, { role: 'superadmin', isSuperAdmin: true }).catch(() => {})
     console.log(`[session] ADMIN_UID match — granted 'superadmin' to uid=${uid}`)
+  }
+
+  // ── Role normalisation ────────────────────────────────────────────────────
+  // Old accounts may carry the stale claim `role: 'user'` (before we switched
+  // to `'customer'`). Normalise it here so portal role-gates work correctly.
+  if (role === 'user') {
+    role = 'customer'
+    // Stamp the corrected claim so future logins skip this branch.
+    adminAuth.setCustomUserClaims(uid, { role: 'customer' }).catch(() => {})
+    console.log(`[session] Normalised stale role 'user' → 'customer' for uid=${uid}`)
   }
 
   // ── Role resolution fallback ───────────────────────────────────────────────

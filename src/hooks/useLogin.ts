@@ -49,10 +49,15 @@ export function useLogin(options: UseLoginOptions = {}) {
         // FCM not available — login still proceeds
       }
 
+      // Always persist the session (30 days) so users stay logged in
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('eatalyft_remember_me', '1');
+      }
+
       const res = await fetch('/api/auth/session', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ idToken, fcmToken }),
+        body:    JSON.stringify({ idToken, fcmToken, rememberMe: true }),
       })
 
       if (!res.ok) {

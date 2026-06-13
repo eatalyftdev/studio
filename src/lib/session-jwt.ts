@@ -23,10 +23,10 @@ import type { JWTPayload } from 'jose';
 /** Cookie name for the session JWT. Same name across all subdomains. */
 export const SESSION_COOKIE = '__eatalyft_session';
 
-/** Session lifetime without "Remember me": 1 day. */
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24;
+/** Session lifetime (default — "stay logged in"): 30 days. */
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
-/** Session lifetime with "Remember me" checked: 30 days. */
+/** Session lifetime with explicit "Remember me": same 30 days. */
 export const SESSION_EXTENDED_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 /** JWT issuer claim. */

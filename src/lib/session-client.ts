@@ -13,11 +13,9 @@
 const SESSION_ENDPOINT = '/api/auth/session';
 
 /** POST the ID token to mint a session cookie. Silent on failure (best-effort).
- *  Reads the `eatalyft_remember_me` localStorage flag set by the login form. */
+ *  Always uses a 30-day persistent session so users stay logged in. */
 export async function setSessionFromIdToken(idToken: string): Promise<boolean> {
-  const rememberMe =
-    typeof window !== 'undefined' &&
-    localStorage.getItem('eatalyft_remember_me') === '1';
+  const rememberMe = true; // always persist — users should never be logged out unexpectedly
   try {
     const res = await fetch(SESSION_ENDPOINT, {
       method: 'POST',

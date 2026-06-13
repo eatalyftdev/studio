@@ -24,8 +24,8 @@ const PORTAL_ALLOWED_ROLES: Record<string, string[]> = {
   agency:         ['agency', 'agency_manager'],
   station:        ['sub_agent'],
   ledger:         ['ledger', 'accountant'],
-  user:           ['customer'],
-  customer:       ['customer'],
+  user:           ['customer', 'user'],   // 'user' = old accounts pre-normalisation
+  customer:       ['customer', 'user'],
 }
 
 export function SubdomainLogin() {
