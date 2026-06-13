@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "installCommand": "npm install --no-audit --no-fund --legacy-peer-deps --ignore-optional",
+  "installCommand": "npm install --no-audit --no-fund --legacy-peer-deps",
   "buildCommand": "NODE_ENV=production next build",
   "outputDirectory": ".next"
 }
