@@ -104,7 +104,9 @@
     "zustand": "^5.0.13"
   },
   "optionalDependencies": {
-    "sharp": "^0.33.5"
+    "sharp": "^0.33.5",
+    "@next/swc-linux-x64-gnu": "15.5.19",
+    "@next/swc-linux-x64-musl": "15.5.19"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

@@ -17,7 +17,11 @@ const nextConfig = {
     '@hachther/mesomb',
     'firebase-admin',
     'json2csv',
-    'rate-limiter-flexible'
+    'rate-limiter-flexible',
+    '@firebase/firestore',
+    'protobufjs',
+    '@grpc/proto-loader',
+    '@grpc/grpc-js'
   ],
   transpilePackages: ['recharts'],
   async headers() {
