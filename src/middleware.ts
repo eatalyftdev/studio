@@ -58,6 +58,7 @@ const PASSTHROUGH_PREFIXES = [
   '/user/signup',
   '/driver/login',
   '/driver/signup',
+  '/signup/driver',
   '/agent/login',
   '/agent/signup',
   '/admin/login',

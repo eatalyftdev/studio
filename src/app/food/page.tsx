@@ -11,7 +11,7 @@
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useUser, useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, limit, doc } from 'firebase/firestore';
+import { collection, query, limit, doc, orderBy } from 'firebase/firestore';
 import Image from 'next/image';
 import {
   Star,
@@ -67,13 +67,16 @@ type MenuItem = {
   prepMinutes?: number;
 };
 
-const CATEGORIES = [
-  { id: 'All',     label: 'All',     emoji: '🛒' },
-  { id: 'Popular', label: 'Popular', emoji: '🔥' },
-  { id: 'Pizza',   label: 'Pizza',   emoji: '🍕' },
-  { id: 'Local',   label: 'Local',   emoji: '🍲' },
-  { id: 'Burger',  label: 'Burger',  emoji: '🍔' },
-];
+type FoodCategory = {
+  id: string;
+  name: string;
+  icon?: string;       // emoji or Supabase image path
+  sortOrder?: number;
+  isActive?: boolean;
+};
+
+const ALL_CAT = { id: 'All', name: 'All', icon: '🛒' };
+const POPULAR_CAT = { id: '__popular__', name: 'Popular', icon: '🔥' };
 
 function FoodHubContent() {
   const { user, isUserLoading } = useUser();
@@ -116,10 +119,17 @@ function FoodHubContent() {
   const vendorsQuery   = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
   const menuQuery      = useMemoFirebase(() => firestore ? query(collection(firestore, 'menu'), limit(48)) : null, [firestore]);
   const parcelCfgRef   = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/parcels', 'config') : null, [firestore]);
+  const categoriesQ    = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_categories'), orderBy('sortOrder', 'asc')) : null, [firestore]);
 
   const { data: parcelCfg }   = useDoc<any>(parcelCfgRef);
   const { data: vendors, isLoading: vendorsLoading } = useCollection<Restaurant>(vendorsQuery);
   const { data: menu,    isLoading: menuLoading }    = useCollection<MenuItem>(menuQuery);
+  const { data: rawCategories } = useCollection<FoodCategory>(categoriesQ);
+
+  const categories = useMemo(() => {
+    const db = (rawCategories || []).filter(c => c.id !== '_init' && c.isActive !== false);
+    return [ALL_CAT, POPULAR_CAT, ...db];
+  }, [rawCategories]);
 
   const deliveryFee     = useMemo(() => parcelCfg?.weightTiers?.[0]?.baseFare || 500, [parcelCfg]);
   const deliveryRadiusKm = useMemo(() => parcelCfg?.foodDeliveryRadiusKm || 20, [parcelCfg]);
@@ -155,7 +165,7 @@ function FoodHubContent() {
         matchedVendorIds.has(r.id),
       );
     }
-    if (activeCategory === 'Popular')      list = [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    if (activeCategory === '__popular__')  list = [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
     else if (activeCategory !== 'All')     list = list.filter(r => r.cuisine?.some(c => c.toLowerCase().includes(activeCategory.toLowerCase())));
     return list;
   }, [restaurantsWithDistance, searchQuery, activeCategory, menu]);
@@ -240,9 +250,9 @@ function FoodHubContent() {
         {/* Promo banner */}
         <PromoCard />
 
-        {/* Categories */}
+        {/* Categories — Firestore-driven */}
         <section className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 pb-1">
-          {CATEGORIES.map(cat => (
+          {categories.map(cat => (
             <button
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
@@ -257,10 +267,14 @@ function FoodHubContent() {
                   ? 'bg-primary text-white border-primary shadow-lg shadow-primary/30'
                   : 'bg-card border-border/50',
               )}>
-                {cat.emoji}
+                {cat.icon?.startsWith('http') || cat.icon?.includes('/') ? (
+                  <img src={cat.icon} alt={cat.name} className="size-8 object-contain rounded-lg" />
+                ) : (
+                  <span>{cat.icon || '🍽️'}</span>
+                )}
               </div>
               <span className={cn('text-[10px] font-black tracking-tight', activeCategory === cat.id ? 'text-primary' : 'text-muted-foreground')}>
-                {cat.label}
+                {cat.name}
               </span>
             </button>
           ))}

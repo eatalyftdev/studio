@@ -26,6 +26,7 @@ import { RecommendedForYou } from '@/components/dashboard/recommended-for-you';
 import { SupermarketsNearby } from '@/components/dashboard/supermarkets-nearby';
 import { OffersBanner } from '@/components/dashboard/offers-banner';
 import BottomNav from '@/components/bottom-nav';
+import { ModuleGatedDashboard } from '@/components/dashboard/ModuleGatedDashboard';
 
 // Superadmin check is handled server-side by is_superadmin() DB function — never hardcode UIDs
 
@@ -127,6 +128,13 @@ export default function DashboardPage() {
         <WelcomeHero firstName={firstName} walletBalance={balance} />
         <LiveRideTracker />
         <EataPaySection balance={balance} />
+
+        {/* Service cards — module-gated from Firestore */}
+        <section>
+          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-3">Services</p>
+          <ModuleGatedDashboard />
+        </section>
+
         <RecommendedForYou />
         <SupermarketsNearby />
         <OffersBanner />
