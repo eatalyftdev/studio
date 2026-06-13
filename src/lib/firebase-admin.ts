@@ -1,8 +1,9 @@
 /**
- * @fileOverview EataLyft — Firebase Admin SDK (legacy Firestore) + Supabase Admin
+ * @fileOverview EataLyft — Firebase Admin SDK
  *
- * Auth operations → use Supabase admin (`supabaseAdmin` from @/lib/supabase/admin).
- * Firestore admin → still uses Firebase Admin SDK (for collections not yet in Supabase).
+ * Auth operations  → Firebase Admin Auth (this file). Supabase is not used for auth.
+ * Firestore admin  → Firebase Admin Firestore (this file).
+ * Storage/payments → handled separately (Supabase Storage + payment-sync.ts).
  *
  * Node.js runtime only. Do NOT import from edge middleware or edge handlers.
  */
@@ -48,13 +49,13 @@ export function getAdminApp(): App | null {
   }
 }
 
-/** Firebase Admin Auth instance (legacy — prefer supabaseAdmin.auth.admin for new code). */
+/** Firebase Admin Auth — the sole authentication authority for this app. */
 export function getAdminAuth(): Auth | null {
   const app = getAdminApp();
   return app ? getAuth(app) : null;
 }
 
-/** Firebase Admin Firestore instance — for Firestore collections not yet migrated to Supabase. */
+/** Firebase Admin Firestore instance. */
 export function getAdminFirestore(): Firestore | null {
   const app = getAdminApp();
   return app ? getFirestore(app) : null;

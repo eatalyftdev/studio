@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { getAdminAuth } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/admin/magic-link
- * Generates a one-time Supabase magic sign-in link for a given email.
+ * Generates a Firebase email sign-in link for superadmin bootstrap.
  * Protected by WEBSOCKET_SECRET so only someone with access to Replit Secrets can use it.
- * This is the bootstrap path for superadmin to sign in without a password.
+ *
+ * Auth is Firebase only — Supabase is not used for authentication.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -24,25 +25,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Valid email required.' }, { status: 400 });
     }
 
-    const admin = getAdminClient();
-    if (!admin) {
-      return NextResponse.json({ error: 'Supabase admin client not configured.' }, { status: 500 });
+    const adminAuth = getAdminAuth();
+    if (!adminAuth) {
+      return NextResponse.json(
+        { error: 'Firebase Admin Auth not configured — set FIREBASE_SERVICE_ACCOUNT_KEY.' },
+        { status: 500 },
+      );
     }
 
-    const redirectTo = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://eatalyft.cm'}/auth/callback?next=/admin/dashboard`;
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://eatalyft.cm';
 
-    const { data, error } = await admin.auth.admin.generateLink({
-      type: 'magiclink',
-      email,
-      options: { redirectTo },
+    const link = await adminAuth.generateSignInWithEmailLink(email, {
+      url:             `${siteUrl}/admin/dashboard`,
+      handleCodeInApp: true,
     });
 
-    if (error || !data?.properties?.action_link) {
-      console.error('[magic-link] generateLink error:', error);
-      return NextResponse.json({ error: error?.message ?? 'Failed to generate link.' }, { status: 500 });
-    }
-
-    return NextResponse.json({ link: data.properties.action_link });
+    return NextResponse.json({ link });
   } catch (err: any) {
     console.error('[magic-link] unexpected error:', err);
     return NextResponse.json({ error: 'Internal server error.' }, { status: 500 });
