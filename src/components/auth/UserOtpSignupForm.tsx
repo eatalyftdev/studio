@@ -244,7 +244,7 @@ export default function UserOtpSignupForm() {
   function handleOtpKey(i: number, e: React.KeyboardEvent) {
     if (e.key === 'Backspace' && !otp[i] && i > 0) otpRefs[i - 1].current?.focus();
   }
-  function handleOtpPaste(e: React.ClipboardData) {
+  function handleOtpPaste(e: React.ClipboardEvent<HTMLInputElement>) {
     const text = (e as any).clipboardData?.getData('text')?.replace(/\D/g, '').slice(0, 6) ?? '';
     if (text.length === 6) { setOtp(text.split('')); otpRefs[5].current?.focus(); }
   }
