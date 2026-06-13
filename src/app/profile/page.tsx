@@ -70,6 +70,7 @@ type UserProfile = {
   phone?: string;
   email?: string;
   isVerified?: boolean;
+  profileComplete?: boolean;
   rating?: number;
   preferences?: Preferences;
   subscription?: Subscription;
@@ -191,6 +192,17 @@ export default function ProfilePage() {
   const subActive = profile?.subscription?.active === true;
   const subPlanName = profile?.subscription?.planName || 'EataLyft Premium';
 
+  // Profile completion — computed from fields, not a stored flag
+  const completionItems = [
+    { label: 'Full name',      done: !!(profile?.firstName || user.displayName?.trim()) },
+    { label: 'Last name',      done: !!profile?.lastName },
+    { label: 'Email address',  done: !!(profile?.email || user.email) },
+    { label: 'Phone number',   done: !!(profile?.phoneNumber || profile?.phone || user.phoneNumber) },
+    { label: 'Profile photo',  done: !!user.photoURL },
+  ];
+  const completedCount  = completionItems.filter(i => i.done).length;
+  const profileComplete = completedCount === completionItems.length;
+
   const fmtAvg = (n: number | undefined) => (n != null ? n.toFixed(1) : '5.0');
   const ratingValue = profile?.rating ?? 4.8;
 
@@ -228,9 +240,18 @@ export default function ProfilePage() {
               <div className="flex items-center gap-2">
                 <p className="text-base font-black tracking-tight truncate">{fullName}</p>
                 {profile?.isVerified && <VerifiedBadge size="sm" className="shrink-0" />}
+                {profileComplete && !profile?.isVerified && (
+                  <span className="shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30">
+                    <CheckCircle2 size={11} className="text-emerald-400 fill-emerald-400/20" />
+                    <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest">Complete</span>
+                  </span>
+                )}
               </div>
               {phone && <p className="text-[12px] text-white/70 mt-0.5 truncate">{phone}</p>}
               {email && <p className="text-[11px] text-white/50 truncate">{email}</p>}
+              {!profileComplete && (
+                <p className="text-[11px] text-amber-400/80 mt-1 font-bold">{completedCount}/{completionItems.length} profile fields complete</p>
+              )}
             </div>
           </div>
 
@@ -242,6 +263,55 @@ export default function ProfilePage() {
             <StatCell icon={Star} value={fmtAvg(ratingValue)} label="Rating" tone="white" amber />
           </div>
         </Link>
+
+        {/* Profile Completion Banner — shown only when profile is incomplete */}
+        {!profileComplete && (
+          <Link
+            href="/profile/edit"
+            className="block rounded-3xl bg-amber-500/10 border border-amber-500/30 p-4 active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <p className="text-sm font-black tracking-tight text-amber-700 dark:text-amber-400">Complete your profile</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Add your details to unlock the profile checkmark.</p>
+              </div>
+              <span className="shrink-0 size-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center">
+                <UserIcon size={16} className="text-amber-600 dark:text-amber-400" />
+              </span>
+            </div>
+
+            {/* Progress bar */}
+            <div className="w-full h-1.5 rounded-full bg-amber-500/15 overflow-hidden mb-2">
+              <div
+                className="h-full rounded-full bg-amber-500 transition-all"
+                style={{ width: `${(completedCount / completionItems.length) * 100}%` }}
+              />
+            </div>
+            <p className="text-[10px] font-black text-amber-600/70 dark:text-amber-500/70 uppercase tracking-widest mb-3">
+              {completedCount} of {completionItems.length} complete
+            </p>
+
+            {/* Checklist */}
+            <div className="grid grid-cols-2 gap-1.5">
+              {completionItems.map(item => (
+                <div key={item.label} className="flex items-center gap-1.5">
+                  <CheckCircle2
+                    size={13}
+                    className={item.done ? 'text-emerald-500' : 'text-muted-foreground/30'}
+                  />
+                  <span className={cn(
+                    'text-[11px] font-bold',
+                    item.done ? 'text-foreground line-through decoration-muted-foreground/40' : 'text-muted-foreground',
+                  )}>{item.label}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-3 flex items-center gap-1.5 text-xs font-black text-amber-600 dark:text-amber-400">
+              Complete now <ChevronRight size={14} />
+            </div>
+          </Link>
+        )}
 
         {/* KYC Status Banner */}
         <KycStatusBanner
