@@ -1,22 +1,16 @@
-import { S3Client } from "@aws-sdk/client-s3";
-
 /**
- * @fileOverview Hardened AWS S3 client initialization.
- * Utilizes server-side environment variables for privileged bucket access.
- * Optimized for af-south-1 (Cape Town) region.
+ * @deprecated AWS S3 has been replaced by Supabase Storage.
+ *
+ * This file is a compatibility stub. All storage operations now go through:
+ *   - src/lib/s3-client.ts          (server-side Supabase Storage utilities)
+ *   - src/hooks/use-s3-upload.ts    (client-side upload hook)
+ *   - /api/s3/upload-url            (signed upload URL endpoint)
+ *   - /api/s3/presign               (signed view URL endpoint)
+ *   - /api/s3/delete                (delete endpoint)
+ *
+ * Stub exports are kept to prevent import errors in any files that haven't
+ * yet been migrated away from this module.
  */
 
-if (!process.env.AWS_REGION || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
-    console.warn("[AWS SDK] S3 Credentials missing. Cloud storage nodes may fail.");
-}
-
-export const s3Client = new S3Client({
-  region: process.env.AWS_REGION || 'af-south-1',
-  credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
-  },
-});
-
-// Aligned with the user's specific environment variable naming
-export const BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME || '';
+export const s3Client  = null;
+export const BUCKET_NAME = '';

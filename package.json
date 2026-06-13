@@ -17,8 +17,6 @@
     "redis:validate": "node scripts/redis-validate.js"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1048.0",
-    "@aws-sdk/s3-request-presigner": "^3.1048.0",
     "@firebase/app": "^0.14.13",
     "@firebase/auth": "^1.13.2",
     "@firebase/firestore": "^4.15.0",
