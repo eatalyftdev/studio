@@ -1,0 +1,690 @@
+# Eatalyft — Auth, Redirect & Admin Isolation Fix
+# Claude Code Prompt
+
+> Paste this into a Claude Code session opened at the Eatalyft repo root.
+> Read the full middleware and auth files before writing a single line of code.
+
+---
+
+## Stack Context
+
+- **Framework:** Next.js 15 App Router
+- **Auth:** Firebase Auth → ID token → HTTP-only cookie (`__eatalyft_session`) → verified via Firebase Admin SDK in middleware
+- **Database:** Supabase (data only, `persistSession: false`)
+- **Admin route prefix:** `/admin/**`
+- **Session cookie:** `__eatalyft_session`
+- **Homepage:** `/` — public, always renders as-is, no auth involvement whatsoever
+
+---
+
+## Step 0 — Read Before You Write
+
+Run these commands first. Do not skip. Do not guess the current structure.
+
+```bash
+# 1. Find middleware
+find . -name "middleware.ts" -o -name "middleware.js" | grep -v node_modules
+
+# 2. Read it fully
+cat <middleware path>
+
+# 3. Find all login / signup page files
+find . -path "*/app/*login*" -o -path "*/app/*signup*" -o -path "*/app/*register*" | grep -v node_modules
+
+# 4. Find all auth API routes
+find . -path "*/api/auth*" | grep -v node_modules
+
+# 5. Read each login page action or form handler
+# 6. Find the root layout
+cat app/layout.tsx
+
+# 7. Check if there's any redirect in the homepage
+cat app/page.tsx
+```
+
+Map out every redirect that currently exists. Write a comment block at the top of your work listing every redirect you found and whether it's being kept, removed, or replaced.
+
+---
+
+## Problem Statement
+
+There are three distinct bugs to fix. Fix all three. Do not fix one and break another.
+
+### Bug 1 — Admin pages load on the homepage
+
+Visiting `/` triggers middleware that detects an authenticated admin session and automatically redirects to `/admin/dashboard` or loads admin-related code. **This must never happen.** The homepage is a public page. An admin visiting `/` should see the homepage — exactly like any other visitor.
+
+### Bug 2 — Registered admins can't log in or access the admin panel
+
+The Firebase auth flow is broken or incomplete for the admin path. An admin who has a valid Firebase account and the correct role in Supabase should be able to:
+1. Go to `/admin/login`
+2. Enter credentials
+3. Receive a session cookie
+4. Land on `/admin/dashboard`
+5. Navigate freely across all `/admin/**` pages without re-authentication prompts or being kicked out
+
+### Bug 3 — Create Account redirects to Login
+
+Clicking "Create account" (or any signup CTA) redirects the user back to the login page instead of showing the signup form. This is a routing or `router.push` error in a button handler, link href, or form action. Find it and fix it.
+
+---
+
+## The One Rule That Governs Everything
+
+> **A page only changes when the user clicks something.**
+> Middleware, server components, and client components must never trigger a navigation unless the user explicitly requested it by clicking a link or submitting a form.
+
+The only legitimate automatic navigations are:
+1. After the user submits a **login form** → go to their dashboard (one redirect, no loop)
+2. After the user submits a **logout action** → go to homepage or login page
+3. A user who is **not authenticated** tries to access a **protected route** they typed directly into the URL bar → send them to the relevant login page (with `?redirect=` param so they land back after login)
+
+Everything else: **serve the page, stay on the page.**
+
+---
+
+## Fix 1 — Rewrite Middleware
+
+Replace the current middleware entirely with the following logic. Implement it exactly.
+
+### File: `middleware.ts`
+
+```ts
+import { NextRequest, NextResponse } from 'next/server';
+
+/**
+ * EATALYFT MIDDLEWARE — REDIRECT RULES
+ *
+ * CORE PRINCIPLE: Pages do not redirect automatically.
+ * A redirect only fires when an unauthenticated user hits a protected route
+ * they explicitly navigated to. Nothing else triggers a redirect.
+ *
+ * PROTECTED PREFIXES (require valid __eatalyft_session + matching role):
+ *   /admin/**       → role must be: superadmin | admin
+ *   /driver/**      → role must be: driver
+ *   /vendor/**      → role must be: vendor
+ *   /agent/**       → role must be: agent
+ *   /user/**        → role must be: user (any authenticated user)
+ *
+ * PUBLIC PATHS (never redirected, always served as-is):
+ *   /
+ *   /about, /contact, /terms, /privacy, /faq
+ *   /login, /signup, /register
+ *   /admin/login
+ *   /driver/login
+ *   /vendor/login
+ *   /agent/login
+ *   /api/**
+ *   /_next/**
+ *   /favicon.ico, /images/**, /icons/**, /fonts/**
+ *
+ * AUTHENTICATED USER ON PUBLIC PAGE (/, /login, /signup, etc.):
+ *   → Serve the page. Do NOT redirect to dashboard. User chose to be here.
+ *
+ * AUTHENTICATED USER ON WRONG ROLE'S PROTECTED PAGE:
+ *   → Return 403 or redirect to their own dashboard. Do NOT redirect to login.
+ *
+ * LOOP PREVENTION:
+ *   → If the redirect target === the current path → serve the page, no redirect.
+ *   → Never redirect from / under any circumstance.
+ */
+
+const PUBLIC_PATHS = new Set([
+  '/',
+  '/about',
+  '/contact',
+  '/terms',
+  '/privacy',
+  '/faq',
+  '/login',
+  '/signup',
+  '/register',
+  '/admin/login',
+  '/driver/login',
+  '/vendor/login',
+  '/agent/login',
+]);
+
+const PUBLIC_PREFIXES = [
+  '/api/',
+  '/_next/',
+  '/images/',
+  '/icons/',
+  '/fonts/',
+  '/favicon',
+];
+
+const ROLE_LOGIN_MAP: Record<string, string> = {
+  '/admin':  '/admin/login',
+  '/driver': '/driver/login',
+  '/vendor': '/vendor/login',
+  '/agent':  '/agent/login',
+  '/user':   '/login',
+};
+
+const ROLE_ALLOWED: Record<string, string[]> = {
+  '/admin':  ['superadmin', 'admin'],
+  '/driver': ['driver'],
+  '/vendor': ['vendor'],
+  '/agent':  ['agent'],
+  '/user':   ['user', 'superadmin', 'admin', 'driver', 'vendor', 'agent'],
+};
+
+function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_PATHS.has(pathname)) return true;
+  return PUBLIC_PREFIXES.some(prefix => pathname.startsWith(prefix));
+}
+
+function getProtectedPrefix(pathname: string): string | null {
+  return Object.keys(ROLE_LOGIN_MAP).find(prefix => pathname.startsWith(prefix)) ?? null;
+}
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // 1. Public path — always pass through, zero redirect logic
+  if (isPublicPath(pathname)) {
+    return NextResponse.next();
+  }
+
+  // 2. Check if this is a protected route
+  const prefix = getProtectedPrefix(pathname);
+  if (!prefix) {
+    // Not a protected route, not a public path — serve it
+    return NextResponse.next();
+  }
+
+  // 3. Read session cookie
+  const sessionCookie = request.cookies.get('__eatalyft_session')?.value;
+
+  // 4. No session → redirect to the role's login page (not homepage, not /login generic)
+  if (!sessionCookie) {
+    const loginUrl = new URL(ROLE_LOGIN_MAP[prefix], request.url);
+    // Preserve the intended destination so login can redirect back after success
+    if (pathname !== ROLE_LOGIN_MAP[prefix]) {
+      loginUrl.searchParams.set('redirect', pathname);
+    }
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // 5. Verify session cookie via internal API to avoid importing Firebase Admin here
+  //    (Firebase Admin SDK is Node.js only — cannot run in Edge middleware)
+  //    Instead: call /api/auth/verify-session which returns { valid, role }
+  let role: string | null = null;
+  try {
+    const verifyUrl = new URL('/api/auth/verify-session', request.url);
+    const verifyRes = await fetch(verifyUrl.toString(), {
+      method: 'GET',
+      headers: {
+        cookie: `__eatalyft_session=${sessionCookie}`,
+      },
+    });
+    if (verifyRes.ok) {
+      const data = await verifyRes.json();
+      role = data.role ?? null;
+    }
+  } catch {
+    // Verification failed — treat as unauthenticated
+  }
+
+  // 6. Invalid session → clear cookie, redirect to login
+  if (!role) {
+    const loginUrl = new URL(ROLE_LOGIN_MAP[prefix], request.url);
+    loginUrl.searchParams.set('redirect', pathname);
+    const response = NextResponse.redirect(loginUrl);
+    response.cookies.delete('__eatalyft_session');
+    return response;
+  }
+
+  // 7. Wrong role for this prefix → redirect to their own dashboard
+  const allowedRoles = ROLE_ALLOWED[prefix] ?? [];
+  if (!allowedRoles.includes(role)) {
+    const dashboardMap: Record<string, string> = {
+      superadmin: '/admin/dashboard',
+      admin:      '/admin/dashboard',
+      driver:     '/driver/dashboard',
+      vendor:     '/vendor/dashboard',
+      agent:      '/agent/dashboard',
+      user:       '/user/dashboard',
+    };
+    const ownDashboard = dashboardMap[role] ?? '/';
+    // Only redirect if not already going there (loop prevention)
+    if (pathname !== ownDashboard) {
+      return NextResponse.redirect(new URL(ownDashboard, request.url));
+    }
+    return NextResponse.next();
+  }
+
+  // 8. Authenticated, correct role — serve the page
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    /*
+     * Match all paths except static files.
+     * Public path check inside the function handles the rest.
+     */
+    '/((?!_next/static|_next/image|favicon.ico).*)',
+  ],
+};
+```
+
+**Important implementation note on middleware + Firebase Admin SDK:**
+
+Firebase Admin SDK cannot run in Next.js Edge middleware. The middleware above delegates session verification to `/api/auth/verify-session`. Create or update that route:
+
+```ts
+// app/api/auth/verify-session/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+import { adminAuth } from '@/lib/firebase-admin'; // your Firebase Admin instance
+import { supabase } from '@/lib/supabase';         // your Supabase service role client
+
+export async function GET(request: NextRequest) {
+  try {
+    const sessionCookie = request.cookies.get('__eatalyft_session')?.value;
+    if (!sessionCookie) {
+      return NextResponse.json({ valid: false, role: null }, { status: 401 });
+    }
+
+    // Verify the Firebase session cookie
+    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
+    const uid = decoded.uid;
+
+    // Look up role in Supabase
+    const { data: userRow, error } = await supabase
+      .from('users')
+      .select('role, is_active')
+      .eq('firebase_uid', uid)
+      .single();
+
+    if (error || !userRow || !userRow.is_active) {
+      return NextResponse.json({ valid: false, role: null }, { status: 401 });
+    }
+
+    return NextResponse.json({ valid: true, role: userRow.role });
+  } catch {
+    return NextResponse.json({ valid: false, role: null }, { status: 401 });
+  }
+}
+```
+
+> **Note:** If you are using a signed JWT cookie instead of Firebase's `verifySessionCookie`, replace that call with your actual cookie verification method (`adminAuth.verifyIdToken(...)` or similar). Do not change the response shape — middleware reads `{ valid, role }`.
+
+---
+
+## Fix 2 — Admin Login Flow
+
+Find the admin login page (`app/admin/login/page.tsx` or similar). Read it fully. Then apply these fixes:
+
+### 2a — The login form must do exactly this and nothing else:
+
+```
+User fills email + password → clicks "Sign In" → form submits
+
+Steps in the submit handler:
+  1. signInWithEmailAndPassword(auth, email, password)    ← Firebase client SDK
+  2. const idToken = await user.getIdToken()
+  3. POST /api/auth/session  with body: { idToken }
+  4. Server creates __eatalyft_session cookie
+  5. Server returns { success: true, role: 'admin' }
+  6. Client reads role from response
+  7. Client calls router.push('/admin/dashboard')          ← ONE navigation, done
+
+On any error: show error message inline, stay on /admin/login, do NOT redirect
+```
+
+### 2b — Create/fix `/api/auth/session` POST route:
+
+```ts
+// app/api/auth/session/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+import { adminAuth } from '@/lib/firebase-admin';
+import { supabase } from '@/lib/supabase';
+
+export async function POST(request: NextRequest) {
+  try {
+    const { idToken } = await request.json();
+    if (!idToken) {
+      return NextResponse.json({ success: false, message: 'No token provided' }, { status: 400 });
+    }
+
+    // Verify the ID token
+    const decoded = await adminAuth.verifyIdToken(idToken);
+    const uid = decoded.uid;
+
+    // Look up the user in Supabase
+    const { data: userRow, error } = await supabase
+      .from('users')
+      .select('role, is_active, must_change_password')
+      .eq('firebase_uid', uid)
+      .single();
+
+    if (error || !userRow) {
+      return NextResponse.json({ success: false, message: 'Account not found' }, { status: 403 });
+    }
+
+    if (!userRow.is_active) {
+      return NextResponse.json({ success: false, message: 'Account is inactive' }, { status: 403 });
+    }
+
+    // Create a Firebase session cookie (14 days)
+    const expiresIn = 60 * 60 * 24 * 14 * 1000;
+    const sessionCookie = await adminAuth.createSessionCookie(idToken, { expiresIn });
+
+    // Set HTTP-only cookie
+    const response = NextResponse.json({
+      success: true,
+      role: userRow.role,
+      mustChangePassword: userRow.must_change_password ?? false,
+    });
+
+    response.cookies.set('__eatalyft_session', sessionCookie, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 14,
+      path: '/',
+    });
+
+    return response;
+  } catch (err: any) {
+    console.error('Session creation error:', err);
+    return NextResponse.json({ success: false, message: 'Authentication failed' }, { status: 401 });
+  }
+}
+```
+
+### 2c — Fix the admin login page client component:
+
+```tsx
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '@/lib/firebase'; // your Firebase client instance
+
+export default function AdminLoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      // Step 1: Firebase sign in
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      const idToken = await credential.user.getIdToken();
+
+      // Step 2: Create server session
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+        credentials: 'include',
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        setError(data.message ?? 'Login failed. Check your credentials.');
+        return;
+      }
+
+      // Step 3: Navigate based on role
+      if (data.mustChangePassword) {
+        router.push('/admin/change-password');
+      } else {
+        // Honor ?redirect= param if present
+        const params = new URLSearchParams(window.location.search);
+        const redirect = params.get('redirect');
+        const safePath = redirect?.startsWith('/admin') ? redirect : '/admin/dashboard';
+        router.push(safePath);
+      }
+    } catch (err: any) {
+      // Firebase error codes → user-friendly messages
+      const code = err?.code ?? '';
+      if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        setError('Invalid email or password.');
+      } else if (code === 'auth/too-many-requests') {
+        setError('Too many attempts. Please wait a moment and try again.');
+      } else {
+        setError('Login failed. Please try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    // Your existing JSX — just make sure the form calls handleLogin
+    // and there are NO useEffect redirects anywhere in this component
+    <form onSubmit={handleLogin}>
+      {error && <p className="text-red-500 text-sm">{error}</p>}
+      <input
+        type="email"
+        value={email}
+        onChange={e => setEmail(e.target.value)}
+        placeholder="Admin email"
+        required
+      />
+      <input
+        type="password"
+        value={password}
+        onChange={e => setPassword(e.target.value)}
+        placeholder="Password"
+        required
+      />
+      <button type="submit" disabled={loading}>
+        {loading ? 'Signing in…' : 'Sign In'}
+      </button>
+    </form>
+  );
+}
+```
+
+### 2d — Scan for rogue useEffect redirects in admin login page
+
+```bash
+grep -n "useEffect\|router.push\|router.replace\|redirect(" app/admin/login/page.tsx
+```
+
+If you find any `useEffect` that calls `router.push` or `redirect()` on mount without a user action — **delete it**. That is the most common source of redirect loops. The login page must not redirect anyone. It just shows a form.
+
+---
+
+## Fix 3 — Create Account / Signup Bug
+
+### 3a — Find the broken link or button
+
+```bash
+# Search for the "Create account" / "Sign up" button or link near login pages
+grep -rn "create.account\|sign.up\|register\|signup" \
+  --include="*.tsx" --include="*.jsx" -i \
+  app/admin/login app/login app/signup app/register \
+  components/ 2>/dev/null | grep -i "href\|push\|replace\|Link\|button"
+```
+
+### 3b — The fix pattern
+
+**Wrong (common mistake):**
+```tsx
+// A button that calls router.push('/login') when it should go to /signup
+<button onClick={() => router.push('/login')}>Create account</button>
+
+// Or a Link with wrong href
+<Link href="/login">Create account</Link>
+
+// Or programmatic redirect in useEffect that fires on signup page load
+useEffect(() => {
+  if (!user) router.push('/login'); // ← this kills the signup page
+}, []);
+```
+
+**Correct:**
+```tsx
+// "Create account" must go to signup, not login
+<Link href="/signup">Create account</Link>
+
+// Or for admin:
+<Link href="/admin/register">Create account</Link>  // if admin self-registration exists
+// More likely: no "create account" on admin login at all — remove the link
+
+// The signup page must NOT redirect unauthenticated users away
+// Remove any useEffect that does: if (!user) router.push('/login')
+// The signup page IS for unauthenticated users. Serve it.
+```
+
+### 3c — Audit every signup/register page for mount-time redirects
+
+```bash
+find . -path "*/signup*" -o -path "*/register*" | grep -v node_modules | xargs grep -l "useEffect"
+```
+
+For each file found, read the `useEffect` blocks. If any of them redirect to `/login` when there is no session — remove that block. Unauthenticated users are supposed to be on signup pages.
+
+---
+
+## Fix 4 — Audit All Pages for Automatic Redirects
+
+### 4a — Find every useEffect redirect in the codebase
+
+```bash
+grep -rn "useEffect" --include="*.tsx" --include="*.jsx" . | grep -v node_modules > /tmp/useeffects.txt
+grep -rn "router\.push\|router\.replace\|redirect(" --include="*.tsx" --include="*.jsx" . | grep -v node_modules > /tmp/redirects.txt
+cat /tmp/redirects.txt
+```
+
+### 4b — For each redirect found, apply this test:
+
+Ask: **"Is this redirect happening because the user clicked something?"**
+
+- YES → Keep it. This is correct.
+- NO → It is automatic. Apply these rules:
+
+| Scenario | Correct Action |
+|---|---|
+| `useEffect` on login page: if user already logged in → redirect to dashboard | ❌ Remove. Login page serves a form. Stay there. |
+| `useEffect` on homepage: if authenticated → redirect to dashboard | ❌ Remove. Homepage is public. Stay there. |
+| `useEffect` on signup page: if no session → redirect to login | ❌ Remove. Signup is for unauthenticated users. |
+| `useEffect` on protected page: if no session → redirect to login | ✅ Keep but move to middleware. Don't duplicate. |
+| After form submit → router.push | ✅ Keep. User action triggered this. |
+| After logout → router.push('/') | ✅ Keep. User action triggered this. |
+
+### 4c — Server components with `redirect()`
+
+```bash
+grep -rn "import.*redirect.*next/navigation\|redirect(" --include="*.tsx" . | grep -v node_modules | grep -v "api/"
+```
+
+For each server component using `redirect()`:
+- Is it in a page that should be public? Remove the redirect.
+- Is it in a page that's already protected by middleware? Remove the redirect (middleware handles it, don't double-redirect).
+- Is it genuinely a server-side conditional redirect after a form action? Keep it.
+
+---
+
+## Fix 5 — Homepage Isolation
+
+### 5a — Read `app/page.tsx` fully
+
+```bash
+cat app/page.tsx
+```
+
+### 5b — Remove everything auth-related from the homepage
+
+The homepage must contain zero auth logic. Remove:
+- Any import of `useSession`, `getServerSession`, `adminAuth`, or cookie checks
+- Any `redirect()` calls
+- Any `useEffect` that checks login state
+- Any conditional rendering that changes based on auth state (unless it's just showing a "Login" vs "Dashboard" button in the nav — that's fine as a display toggle, not a redirect)
+
+The homepage renders its content and that's it. A logged-in admin visiting `/` sees the homepage. A visitor sees the homepage. Same page.
+
+### 5c — Navigation bar auth-aware display (allowed exception)
+
+It's acceptable for the **navbar** to show different links based on auth state:
+```tsx
+// OK: display toggle in navbar — no redirect
+{isAuthenticated ? (
+  <Link href="/admin/dashboard">Go to Dashboard</Link>
+) : (
+  <Link href="/admin/login">Admin Login</Link>
+)}
+```
+This is a display choice driven by user-clicking, not an automatic redirect. This is fine.
+
+---
+
+## Fix 6 — Logout Route
+
+Ensure `/api/auth/logout` exists and works correctly:
+
+```ts
+// app/api/auth/logout/route.ts
+import { NextResponse } from 'next/server';
+
+export async function POST() {
+  const response = NextResponse.json({ success: true });
+  response.cookies.set('__eatalyft_session', '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 0,
+    path: '/',
+  });
+  return response;
+}
+```
+
+In admin panel, the logout button:
+```tsx
+async function handleLogout() {
+  await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+  await signOut(auth); // Firebase client sign out
+  router.push('/');    // Go to homepage — user action triggered this
+}
+```
+
+---
+
+## Verification Checklist
+
+After implementing all fixes, manually verify each scenario:
+
+```
+SCENARIO                                              EXPECTED RESULT
+────────────────────────────────────────────────────  ─────────────────────────────────────
+Visit /  (not logged in)                              Homepage loads. No redirect.
+Visit /  (logged in as admin)                         Homepage loads. No redirect.
+Visit /admin/login  (not logged in)                   Login form shows. No redirect.
+Visit /admin/login  (logged in as admin)              Login form shows. No auto-redirect.
+Fill login form + submit (valid admin)                Goes to /admin/dashboard. One redirect.
+Fill login form + submit (wrong password)             Error shown. Stay on /admin/login.
+Click "Create account" on login page                  Goes to /signup or /register. No loop.
+Visit /signup  (not logged in)                        Signup form shows. No redirect.
+Visit /signup  (logged in)                            Signup form shows. No redirect.
+Visit /admin/dashboard  (not logged in)               Redirects to /admin/login?redirect=/admin/dashboard
+Visit /admin/dashboard  (logged in, correct role)     Dashboard loads. No redirect.
+Visit /admin/dashboard  (logged in, wrong role)       Redirects to own role's dashboard.
+Logout                                                Cookie cleared. Goes to homepage.
+Refresh any admin page while logged in                Page reloads as-is. No redirect.
+Navigate between admin pages while logged in          Pages load directly. No redirect loops.
+```
+
+Run `npx tsc --noEmit` after all changes.
+
+---
+
+## Commit
+
+```bash
+git add -A
+git commit -m "fix: isolate admin routes, remove all automatic redirects, fix signup navigation and admin login flow"
+```

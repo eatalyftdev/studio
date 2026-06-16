@@ -100,9 +100,12 @@ function PwaRedirect() {
 
   useEffect(() => {
     if (pathname !== '/') return;
-    const isStandalone    = window.matchMedia('(display-mode: standalone)').matches;
-    const isLoggedInCache = localStorage.getItem('eatalyft_logged_in') === 'true';
-    if (!isStandalone && !isLoggedInCache) return;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+    // Only auto-redirect when the app is running as an installed PWA (standalone
+    // mode). In a normal browser session the homepage is a public landing page —
+    // authenticated users who visit '/' should see it like everyone else and
+    // navigate intentionally via links or their dashboard bookmark.
+    if (!isStandalone) return;
 
     const handleRedirect = async () => {
       if (isUserLoading || !user || didRedirect.current) return;

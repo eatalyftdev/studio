@@ -203,11 +203,20 @@ export default function UserOtpSignupForm() {
       if (!signupRes.ok || signupData.error) throw new Error(signupData.error ?? 'Account creation failed');
 
       // 3. Exchange ID token for session cookie
-      await fetch('/api/auth/session', {
+      const sessionRes = await fetch('/api/auth/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken }),
       });
+
+      if (!sessionRes.ok) {
+        const sessionBody = await sessionRes.json().catch(() => ({}));
+        throw new Error(
+          sessionBody.detail ||
+          sessionBody.message ||
+          'Account created but sign-in failed — please go to the login page and sign in.',
+        );
+      }
 
       router.push(signupData.redirectTo ?? '/dashboard');
     } catch (e: any) {
