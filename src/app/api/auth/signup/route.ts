@@ -301,11 +301,10 @@ export async function POST(req: NextRequest) {
         break;
 
       case 'admin':
-      case 'superadmin':
         Object.assign(profileDoc, {
           department:  roleFields.department,
           permissions: [],
-          isSuper:     role === 'superadmin',
+          isSuper:     false,
         });
         break;
 
