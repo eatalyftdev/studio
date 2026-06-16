@@ -1,13 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { adminAuth } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { VALID_ROLES, generateReferralCode } from '@/lib/auth/roles';
 import type { Role } from '@/lib/auth/roles';
 
-/** Resolve a referral code to the creator who owns it.
- *  Checks Firestore promo_codes first, then Supabase influencer_profiles. */
+// Role → Firestore collection mapping
+const ROLE_COLLECTION_MAP: Record<string, string> = {
+  user:         'users',
+  customer:     'users',
+  driver:       'drivers',
+  vendor:       'vendors',
+  agent:        'agents',
+  handyman:     'handymen',
+  nanny:        'nannies',
+  hotel:        'hotels',
+  creator:      'creators',
+  dispatch:     'dispatch',
+  agency:       'agencies',
+  bus_operator: 'bus_operators',
+  store:        'stores',
+  staff:        'staff',
+  admin:        'admins',
+  superadmin:   'admins',
+  ledger:       'accountants',
+};
+
+/** Resolve a referral code to the creator who owns it — Firestore only. */
 async function resolveReferralCode(
   code: string,
 ): Promise<{ creatorId: string; creatorName: string } | null> {
@@ -15,88 +34,72 @@ async function resolveReferralCode(
   const upper = code.toUpperCase();
   try {
     const db = getAdminFirestore();
-    if (db) {
-      const snap = await db.collection('promo_codes').doc(upper).get();
-      if (snap.exists) {
-        const d = snap.data()!;
-        if (d.isActive && d.type === 'creator_referral' && d.creatorId) {
-          const cs = await db.collection('influencers').doc(d.creatorId).get();
-          const cd = cs.data();
-          return { creatorId: d.creatorId, creatorName: cd?.name || cd?.handle || 'creator' };
-        }
+    if (!db) return null;
+
+    // 1. Check promo_codes collection
+    const promoSnap = await db.collection('promo_codes').doc(upper).get();
+    if (promoSnap.exists) {
+      const d = promoSnap.data()!;
+      if (d.isActive && d.type === 'creator_referral' && d.creatorId) {
+        const cs = await db.collection('influencers').doc(d.creatorId).get();
+        const cd = cs.data();
+        return { creatorId: d.creatorId, creatorName: cd?.name || cd?.handle || 'creator' };
       }
     }
-    const admin = getAdminClient();
-    if (admin) {
-      const { data } = await admin
-        .from('influencer_profiles')
-        .select('id')
-        .eq('referral_code', upper)
-        .single();
-      if (data) return { creatorId: data.id, creatorName: 'creator' };
+
+    // 2. Check influencers collection by referralCode field
+    const influencerSnap = await db
+      .collection('influencers')
+      .where('referralCode', '==', upper)
+      .limit(1)
+      .get();
+    if (!influencerSnap.empty) {
+      const doc = influencerSnap.docs[0];
+      const data = doc.data();
+      return { creatorId: doc.id, creatorName: data.name || data.handle || 'creator' };
+    }
+
+    // 3. Check creators collection
+    const creatorSnap = await db
+      .collection('creators')
+      .where('referralCode', '==', upper)
+      .limit(1)
+      .get();
+    if (!creatorSnap.empty) {
+      const doc = creatorSnap.docs[0];
+      const data = doc.data();
+      return { creatorId: doc.id, creatorName: data.name || data.handle || 'creator' };
     }
   } catch (_) {}
   return null;
 }
 
-/** Record a new referral in Firestore + Supabase and bump total_referrals. */
+/** Record a new referral in Firestore only. */
 async function recordReferral(opts: {
   creatorId: string;
   userId: string;
   userName: string;
   userEmail: string;
   code: string;
-  admin: ReturnType<typeof getAdminClient>;
 }) {
-  const { creatorId, userId, userName, userEmail, code, admin } = opts;
-  const now = new Date().toISOString();
-
-  // Firestore: creator_referrals/{creatorId}/list/{userId}
+  const { creatorId, userId, userName, userEmail, code } = opts;
   try {
     const db = getAdminFirestore();
-    if (db) {
-      await db.collection(`creator_referrals/${creatorId}/list`).doc(userId).set({
-        name:         userName,
-        email:        userEmail,
-        signedUpAt:   FieldValue.serverTimestamp(),
-        firstBooking: false,
-        earnings:     0,
-        code,
-      });
-      await db.collection('influencers').doc(creatorId).set(
-        { totalReferrals: FieldValue.increment(1) },
-        { merge: true },
-      );
-    }
+    if (!db) return;
+    await db.collection(`creator_referrals/${creatorId}/list`).doc(userId).set({
+      name:         userName,
+      email:        userEmail,
+      signedUpAt:   FieldValue.serverTimestamp(),
+      firstBooking: false,
+      earnings:     0,
+      code,
+    });
+    await db.collection('influencers').doc(creatorId).set(
+      { totalReferrals: FieldValue.increment(1) },
+      { merge: true },
+    );
   } catch (e) {
     console.error('[signup] referral Firestore write failed:', e);
-  }
-
-  // Supabase: creator_referrals row + influencer_profiles total_referrals
-  if (admin) {
-    try {
-      await admin.from('creator_referrals').insert({
-        referrer_id: creatorId,
-        referred_id: userId,
-        code,
-        status:      'signed_up',
-        created_at:  now,
-      });
-      // Increment total_referrals directly (read-modify-write fallback)
-      const { data: ipRow } = await admin
-        .from('influencer_profiles')
-        .select('total_referrals')
-        .eq('id', creatorId)
-        .single();
-      if (ipRow) {
-        await admin
-          .from('influencer_profiles')
-          .update({ total_referrals: (ipRow.total_referrals ?? 0) + 1 })
-          .eq('id', creatorId);
-      }
-    } catch (e) {
-      console.error('[signup] referral Supabase write failed:', e);
-    }
   }
 }
 
@@ -105,7 +108,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const {
       role, full_name, email, phone, password, referred_by_code,
-      firebase_id_token, // present when signing up via Phone OTP (already authed)
+      firebase_id_token,
       ...roleFields
     } = body as {
       role: Role;
@@ -114,7 +117,7 @@ export async function POST(req: NextRequest) {
       phone: string;
       password: string;
       referred_by_code?: string;
-      firebase_id_token?: string; // Phone OTP pre-verified token
+      firebase_id_token?: string;
       [key: string]: unknown;
     };
 
@@ -131,319 +134,263 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const admin = getAdminClient();
-    if (!admin) {
-      return NextResponse.json({ error: 'Server configuration error.' }, { status: 500 });
-    }
-
     // 3. Resolve Firebase Auth user
-    //    - Phone OTP path: firebase_id_token already verified client-side — just decode it.
-    //      We link the email+password to that existing UID so the user can also log in by email.
-    //    - Email/password path: create a new Firebase Auth user as before.
     let userId: string;
 
     if (firebase_id_token) {
-      // ── OTP pre-verified path ─────────────────────────────────────────────
+      // OTP pre-verified path — link email+password to the phone-auth UID
       try {
         const decoded = await adminAuth.verifyIdToken(firebase_id_token);
         userId = decoded.uid;
-
-        // Link email + password to the phone-auth UID so the user can log in either way
         try {
-          await adminAuth.updateUser(userId, {
-            email,
-            password,
-            displayName: full_name,
-          });
+          await adminAuth.updateUser(userId, { email, password, displayName: full_name });
         } catch (updateErr: any) {
-          // email-already-exists on a different UID → genuine duplicate
           if (updateErr.code === 'auth/email-already-exists') {
             return NextResponse.json(
               { error: 'An account with this email already exists. Please log in.' },
               { status: 400 },
             );
           }
-          // Otherwise non-fatal — phone UID is valid, email link can be retried later
           console.warn('[signup] email link failed (non-fatal):', updateErr.message);
         }
-
         await adminAuth.setCustomUserClaims(userId, { role });
-      } catch (verifyErr: any) {
-        return NextResponse.json({ error: 'Phone verification token is invalid or expired.' }, { status: 401 });
+      } catch {
+        return NextResponse.json(
+          { error: 'Phone verification token is invalid or expired.' },
+          { status: 401 },
+        );
       }
     } else {
-      // ── Standard email/password path ──────────────────────────────────────
+      // Standard email/password path
       try {
         const fbUser = await adminAuth.createUser({ email, password, displayName: full_name });
         userId = fbUser.uid;
         await adminAuth.setCustomUserClaims(userId, { role });
       } catch (authErr: any) {
-        const msg = authErr.code === 'auth/email-already-exists'
-          ? 'An account with this email already exists. Please log in.'
-          : (authErr.message || 'Account creation failed.');
+        const msg =
+          authErr.code === 'auth/email-already-exists'
+            ? 'An account with this email already exists. Please log in.'
+            : (authErr.message || 'Account creation failed.');
         return NextResponse.json({ error: msg }, { status: 400 });
       }
     }
 
-    // Normalised E.164 phone
-    const normPhone = phone.startsWith('+') ? phone : `+237${phone.replace(/\D/g, '')}`;
-
-    // Status: users and creators get immediate access
-    const immediateRoles: Role[] = ['user', 'creator'];
+    const normPhone = phone?.startsWith('+') ? phone : `+237${(phone ?? '').replace(/\D/g, '')}`;
+    const immediateRoles: string[] = ['user', 'customer', 'creator'];
     const status = immediateRoles.includes(role) ? 'active' : 'pending';
 
-    // 3.5. Write minimal doc to role-specific Firestore collection.
-    // The session route resolves roles from these collections as a fallback when
-    // custom claims are missing or stale. This write must happen BEFORE the
-    // Supabase writes so auth works even if the DB write partially fails.
-    try {
-      const db = getAdminFirestore();
-      if (db) {
-        const ROLE_COLLECTION_MAP: Record<string, string> = {
-          user:         'users',
-          customer:     'users',
-          driver:       'drivers',
-          vendor:       'vendors',
-          agent:        'agents',
-          handyman:     'handymen',
-          nanny:        'nannies',
-          hotel:        'hotels',
-          creator:      'creators',
-          dispatch:     'dispatch',
-          agency:       'agencies',
-          bus_operator: 'bus_operators',
-          store:        'stores',
-          staff:        'staff',
-          admin:        'admins',
-          superadmin:   'admins',
-        };
-        const firestoreCollection = ROLE_COLLECTION_MAP[role] ?? 'users';
-        await db.collection(firestoreCollection).doc(userId).set({
-          uid:       userId,
-          email,
-          name:      full_name,
-          role,
-          status,
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-        }, { merge: true });
-      }
-    } catch (fsErr) {
-      // Non-fatal — custom claims are the primary auth mechanism.
-      // Firestore is just a fallback for the session route.
-      console.error('[signup] Firestore role collection write failed (non-fatal):', fsErr);
+    // 4. Write full profile to Firestore role collection
+    const db = getAdminFirestore();
+    if (!db) {
+      return NextResponse.json({ error: 'Server configuration error.' }, { status: 500 });
     }
 
-    // Resolve referral code (non-blocking — failure is silent)
-    const referral = referred_by_code
-      ? await resolveReferralCode(referred_by_code)
-      : null;
+    const firestoreCollection = ROLE_COLLECTION_MAP[role] ?? 'users';
 
-    // 4. Upsert profiles row
-    await admin.from('profiles').upsert({
-      id:           userId,
-      display_name: full_name,
-      phone:        normPhone,
+    // Base profile fields
+    const profileDoc: Record<string, unknown> = {
+      uid:       userId,
       email,
+      name:      full_name,
+      phone:     normPhone,
       role,
       status,
-      referred_by:  referral?.creatorId ?? null,
-      created_at:   new Date().toISOString(),
-    });
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
 
-    // 5. Role extension table
-    try {
-      switch (role) {
-        case 'vendor':
-          await admin.from('vendors').insert({
-            id:          userId,
-            name:        roleFields.business_name,
-            type:        roleFields.business_type,
-            address:     roleFields.address,
-            city:        roleFields.city,
-            description: roleFields.description ?? '',
-            is_open:     false,
-            rating:      0,
-          });
-          break;
+    // Role-specific extra fields merged into the same document
+    switch (role) {
+      case 'vendor':
+        Object.assign(profileDoc, {
+          businessName: roleFields.business_name,
+          businessType: roleFields.business_type,
+          address:      roleFields.address,
+          city:         roleFields.city,
+          description:  roleFields.description ?? '',
+          isOpen:       false,
+          rating:       0,
+        });
+        break;
 
-        case 'driver':
-          await admin.from('driver_profiles').insert({
-            id:            userId,
-            vehicle_type:  roleFields.vehicle_type,
-            vehicle_plate: roleFields.vehicle_plate,
-            vehicle_make:  roleFields.vehicle_make ?? '',
-            id_number:     roleFields.id_number,
-            city:          roleFields.city,
-            is_available:  false,
-            is_verified:   false,
-            rating:        0,
-            total_rides:   0,
-          });
-          break;
+      case 'driver':
+        Object.assign(profileDoc, {
+          vehicleType:  roleFields.vehicle_type,
+          vehiclePlate: roleFields.vehicle_plate,
+          vehicleMake:  roleFields.vehicle_make ?? '',
+          idNumber:     roleFields.id_number,
+          city:         roleFields.city,
+          isAvailable:  false,
+          isVerified:   false,
+          rating:       0,
+          totalRides:   0,
+        });
+        break;
 
-        case 'agent':
-          await admin.from('agent_profiles').insert({
-            id:           userId,
-            station:      roleFields.station,
-            city:         roleFields.city,
-            id_number:    roleFields.id_number,
-            is_available: false,
-            rating:       0,
-          });
-          break;
+      case 'agent':
+        Object.assign(profileDoc, {
+          station:     roleFields.station,
+          city:        roleFields.city,
+          idNumber:    roleFields.id_number,
+          isAvailable: false,
+          rating:      0,
+        });
+        break;
 
-        case 'creator': {
-          const refCode = (roleFields.referral_code as string)?.trim() ||
-            generateReferralCode(full_name);
-          await admin.from('influencer_profiles').insert({
-            id:              userId,
-            referral_code:   refCode,
-            platform:        roleFields.platform,
-            audience_size:   roleFields.audience_size ?? '',
-            tier:            'bronze',
-            total_referrals: 0,
-          });
-          break;
-        }
-
-        case 'handyman':
-          await admin.from('handyman_profiles').insert({
-            id:             userId,
-            services:       [roleFields.services],
-            experience_yrs: Number(roleFields.experience_yrs) || 0,
-            rate_per_hour:  Number(roleFields.rate_per_hour) || 0,
-            city:           roleFields.city,
-            is_available:   false,
-            rating:         0,
-          });
-          break;
-
-        case 'nanny':
-          await admin.from('nanny_profiles').insert({
-            id:            userId,
-            service_type:  roleFields.service_type ?? 'nanny',
-            rate_per_hour: Number(roleFields.rate_per_hour) || 0,
-            city:          roleFields.city,
-            is_available:  false,
-            rating:        0,
-            is_verified:   false,
-          });
-          break;
-
-        case 'hotel':
-          await admin.from('hotel_profiles').insert({
-            id:             userId,
-            hotel_name:     roleFields.hotel_name,
-            hotel_category: roleFields.hotel_category ?? '3_star',
-            total_rooms:    Number(roleFields.total_rooms) || 0,
-            address:        roleFields.address ?? '',
-            city:           roleFields.city,
-            is_active:      false,
-            rating:         0,
-          });
-          break;
-
-        case 'dispatch':
-          await admin.from('dispatcher_profiles').insert({
-            id:          userId,
-            employee_id: roleFields.employee_id ?? '',
-            department:  roleFields.department,
-          });
-          break;
-
-        case 'ledger':
-          await admin.from('accountant_profiles').insert({
-            id:          userId,
-            employee_id: roleFields.employee_id ?? '',
-            department:  roleFields.department,
-          });
-          break;
-
-        case 'admin':
-          await admin.from('admin_profiles').insert({
-            id:          userId,
-            department:  roleFields.department,
-            permissions: [],
-            is_super:    false,
-          });
-          break;
-
-        default:
-          break;
+      case 'creator': {
+        const refCode =
+          (roleFields.referral_code as string)?.trim() || generateReferralCode(full_name);
+        Object.assign(profileDoc, {
+          referralCode:   refCode,
+          platform:       roleFields.platform,
+          audienceSize:   roleFields.audience_size ?? '',
+          tier:           'bronze',
+          totalReferrals: 0,
+        });
+        break;
       }
-    } catch (dbErr) {
-      console.error('[signup] role extension table error:', dbErr);
-      // Account was created — return partial success
-      return NextResponse.json({
-        success: true,
-        partial: true,
-        role,
-        redirectTo: `/${role}/dashboard`,
-        warning: 'Account created but profile setup failed. Contact support.',
-      });
+
+      case 'handyman':
+        Object.assign(profileDoc, {
+          services:      Array.isArray(roleFields.services)
+            ? roleFields.services
+            : [roleFields.services],
+          experienceYrs: Number(roleFields.experience_yrs) || 0,
+          ratePerHour:   Number(roleFields.rate_per_hour) || 0,
+          city:          roleFields.city,
+          isAvailable:   false,
+          rating:        0,
+        });
+        break;
+
+      case 'nanny':
+        Object.assign(profileDoc, {
+          serviceType: roleFields.service_type ?? 'nanny',
+          ratePerHour: Number(roleFields.rate_per_hour) || 0,
+          city:        roleFields.city,
+          isAvailable: false,
+          rating:      0,
+          isVerified:  false,
+        });
+        break;
+
+      case 'hotel':
+        Object.assign(profileDoc, {
+          hotelName:     roleFields.hotel_name,
+          hotelCategory: roleFields.hotel_category ?? '3_star',
+          totalRooms:    Number(roleFields.total_rooms) || 0,
+          address:       roleFields.address ?? '',
+          city:          roleFields.city,
+          isActive:      false,
+          rating:        0,
+        });
+        break;
+
+      case 'dispatch':
+        Object.assign(profileDoc, {
+          employeeId: roleFields.employee_id ?? '',
+          department: roleFields.department,
+        });
+        break;
+
+      case 'ledger':
+        Object.assign(profileDoc, {
+          employeeId: roleFields.employee_id ?? '',
+          department: roleFields.department,
+        });
+        break;
+
+      case 'admin':
+      case 'superadmin':
+        Object.assign(profileDoc, {
+          department:  roleFields.department,
+          permissions: [],
+          isSuper:     role === 'superadmin',
+        });
+        break;
+
+      default:
+        break;
     }
 
-    // 6. Create wallet
     try {
-      await admin.from('wallets').insert({
-        user_id:  userId,
-        balance:  0,
-        points:   0,
-        currency: 'XAF',
-      });
-    } catch (_) {
-      // Non-fatal
+      await db.collection(firestoreCollection).doc(userId).set(profileDoc, { merge: true });
+    } catch (fsErr) {
+      console.error('[signup] Firestore profile write failed:', fsErr);
+      return NextResponse.json(
+        { error: 'Profile setup failed. Please try again.' },
+        { status: 500 },
+      );
     }
 
-    // 7. Record referral (fire-and-forget — never blocks the signup response)
-    if (referral) {
-      recordReferral({
-        creatorId:  referral.creatorId,
-        userId,
-        userName:   full_name,
-        userEmail:  email,
-        code:       (referred_by_code ?? '').toUpperCase(),
-        admin,
-      }).catch(e => console.error('[signup] referral record failed:', e));
-    }
-
-    // 8. Send welcome email (fire-and-forget)
+    // 5. Create wallet in Firestore
     try {
-      const { sendEmail }        = await import('@/lib/mail/mailgun');
-      const { welcomeTemplate }  = await import('@/lib/mail/templates');
-      const firstName = full_name.split(' ')[0] || full_name;
-      await sendEmail({
-        to:           email,
-        subject:      `Welcome to EataLyft, ${firstName}!`,
-        html:         welcomeTemplate({ name: firstName, role }),
-        templateName: 'welcome',
-        from:         'noreply',
-        variables:    { name: firstName, role },
-      });
-    } catch (mailErr) {
-      console.warn('[signup] welcome email failed (non-fatal):', mailErr);
+      await db.collection('wallets').doc(userId).set({
+        uid:       userId,
+        balance:   0,
+        points:    0,
+        currency:  'XAF',
+        createdAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    } catch (walletErr) {
+      console.warn('[signup] Firestore wallet creation failed (non-fatal):', walletErr);
     }
 
-    // 9. Determine redirect
-    const redirectMap: Record<Role, string> = {
-      user:     '/user/dashboard',
-      vendor:   '/vendor/onboarding',
-      driver:   '/driver/onboarding',
-      agent:    '/agent/onboarding',
-      creator:  '/creator/dashboard',
-      handyman: '/handyman/onboarding',
-      nanny:    '/nanny/dashboard',
-      hotel:    '/hotel/dashboard',
-      dispatch: '/dispatch/dashboard',
-      ledger:   '/ledger/dashboard',
-      admin:    '/admin/dashboard',
+    // 6. Resolve and record referral (Firestore only, fire-and-forget)
+    if (referred_by_code) {
+      resolveReferralCode(referred_by_code)
+        .then(referral => {
+          if (referral) {
+            return recordReferral({
+              creatorId: referral.creatorId,
+              userId,
+              userName:  full_name,
+              userEmail: email,
+              code:      referred_by_code.toUpperCase(),
+            });
+          }
+        })
+        .catch(e => console.error('[signup] referral handling failed:', e));
+    }
+
+    // 7. Send welcome email (fire-and-forget)
+    import('@/lib/mail/mailgun')
+      .then(({ sendEmail }) =>
+        import('@/lib/mail/templates').then(({ welcomeTemplate }) => {
+          const firstName = full_name.split(' ')[0] || full_name;
+          return sendEmail({
+            to:           email,
+            subject:      `Welcome to EataLyft, ${firstName}!`,
+            html:         welcomeTemplate({ name: firstName, role }),
+            templateName: 'welcome',
+            from:         'noreply',
+            variables:    { name: firstName, role },
+          });
+        }),
+      )
+      .catch(e => console.warn('[signup] welcome email failed (non-fatal):', e));
+
+    // 8. Determine redirect
+    const redirectMap: Partial<Record<string, string>> = {
+      user:         '/customer/dashboard',
+      customer:     '/customer/dashboard',
+      vendor:       '/vendor/onboarding',
+      driver:       '/driver/onboarding',
+      agent:        '/agent/onboarding',
+      creator:      '/creator/dashboard',
+      handyman:     '/handyman/onboarding',
+      nanny:        '/nanny/dashboard',
+      hotel:        '/hotel/dashboard',
+      dispatch:     '/dispatch/dashboard',
+      ledger:       '/ledger/dashboard',
+      admin:        '/admin/dashboard',
+      superadmin:   '/admin/dashboard',
     };
 
     return NextResponse.json({
-      success: true,
+      success:    true,
       role,
-      redirectTo: redirectMap[role],
+      redirectTo: redirectMap[role] ?? `/${role}/dashboard`,
     });
 
   } catch (err) {

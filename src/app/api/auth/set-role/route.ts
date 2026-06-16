@@ -1,9 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminAuth } from '@/lib/firebase/admin'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { getAdminFirestore } from '@/lib/firebase-admin'
+import { FieldValue } from 'firebase-admin/firestore'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+const ROLE_COLLECTION_MAP: Record<string, string> = {
+  user:         'users',
+  customer:     'users',
+  driver:       'drivers',
+  vendor:       'vendors',
+  agent:        'agents',
+  handyman:     'handymen',
+  nanny:        'nannies',
+  hotel:        'hotels',
+  creator:      'creators',
+  dispatch:     'dispatch',
+  agency:       'agencies',
+  bus_operator: 'bus_operators',
+  store:        'stores',
+  staff:        'staff',
+  admin:        'admins',
+  superadmin:   'admins',
+  ledger:       'accountants',
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,27 +34,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'uid required' }, { status: 400 })
     }
 
+    // Set Firebase custom claims
     const existing = (await adminAuth.getUser(uid)).customClaims ?? {}
     await adminAuth.setCustomUserClaims(uid, { ...existing, role })
 
+    // Sync profile to Firestore role collection
     try {
-      const supabase = createServerSupabaseClient()
-      const fbUser   = await adminAuth.getUser(uid)
-
-      await (supabase as any)
-        .from('profiles')
-        .upsert({
-          firebase_uid: uid,
-          email:        fbUser.email,
-          display_name: displayName ?? fbUser.displayName,
-          phone,
+      const db = getAdminFirestore()
+      const fbUser = await adminAuth.getUser(uid)
+      if (db) {
+        const collection = ROLE_COLLECTION_MAP[role] ?? 'users'
+        await db.collection(collection).doc(uid).set({
+          uid,
+          email:     fbUser.email ?? null,
+          name:      displayName ?? fbUser.displayName ?? null,
+          phone:     phone ?? fbUser.phoneNumber ?? null,
           role,
-          status:       role === 'customer' ? 'active' : 'pending',
-          must_change_password: false,
-          updated_at:   new Date().toISOString(),
-        }, { onConflict: 'firebase_uid' })
-    } catch {
-      // Non-fatal: Supabase profile sync failure doesn't block auth
+          status:    ['customer', 'user'].includes(role) ? 'active' : 'pending',
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true })
+      }
+    } catch (fsErr) {
+      console.warn('[set-role] Firestore sync failed (non-fatal):', fsErr)
     }
 
     return NextResponse.json({ ok: true, role })
