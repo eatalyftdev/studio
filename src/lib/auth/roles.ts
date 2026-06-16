@@ -9,11 +9,12 @@ export type Role =
   | 'hotel'
   | 'dispatch'
   | 'ledger'
-  | 'admin';
+  | 'admin'
+  | 'shop';
 
 export const VALID_ROLES: Role[] = [
   'user', 'vendor', 'driver', 'agent', 'creator',
-  'handyman', 'nanny', 'hotel', 'dispatch', 'ledger', 'admin',
+  'handyman', 'nanny', 'hotel', 'dispatch', 'ledger', 'admin', 'shop',
 ];
 
 export const ROLE_META: Record<Role, {
@@ -160,6 +161,18 @@ export const ROLE_META: Record<Role, {
     redirectAfterSignup: '/admin/dashboard',
     defaultStatus: 'pending',
   },
+  shop: {
+    label: 'Shop Owner',
+    description: 'Sell products on Esse Shop',
+    accent: '#E31E24',
+    accentHover: '#C41920',
+    bg: '#0F0808',
+    icon: '🛍️',
+    tagline: 'Launch your online shop and reach thousands of customers.',
+    features: ['Product Catalog', 'Order Management', 'EataPay Wallet'],
+    redirectAfterSignup: '/shop/dashboard',
+    defaultStatus: 'pending',
+  },
 };
 
 export type FieldDef = {
@@ -239,6 +252,13 @@ export const ROLE_FIELDS: Record<Role, FieldDef[]> = {
     { name: 'admin_code', label: 'Admin Access Code', type: 'password', placeholder: '••••••••', required: true, hint: 'Provided by platform owner' },
     { name: 'department', label: 'Department',        type: 'select',   options: ['Engineering','Operations','Finance','Support','Marketing'], required: true },
   ],
+  shop: [
+    { name: 'shop_name',   label: 'Shop Name',   type: 'text',   placeholder: 'Esse Boutique',                                                                      required: true },
+    { name: 'shop_type',   label: 'Shop Type',   type: 'select', options: ['Fashion','Electronics','Grocery','Pharmacy','Beauty','Home Decor','Books','Other'],       required: true },
+    { name: 'address',     label: 'Address',     type: 'text',   placeholder: 'Akwa, Douala',                                                                        required: true },
+    { name: 'city',        label: 'City',        type: 'text',   placeholder: 'Douala',                                                                              required: true },
+    { name: 'description', label: 'Description', type: 'textarea', placeholder: 'Tell customers what makes your shop special…' },
+  ],
 };
 
 export function generateReferralCode(name: string): string {
@@ -277,6 +297,7 @@ export const ROLE_DASHBOARD: Record<AppRole | string, string> = {
   sub_agent:      '/station/dashboard',
   ledger:         '/ledger/dashboard',
   customer:       '/user/dashboard',
+  shop:           '/shop/dashboard',
 }
 
 // Which login page each role uses
@@ -299,6 +320,7 @@ export const ROLE_LOGIN: Record<AppRole | string, string> = {
   sub_agent:      '/station/login',
   ledger:         '/ledger/login',
   customer:       '/login',
+  shop:           '/shop/login',
 }
 
 // Route prefixes that require authentication

@@ -27,6 +27,7 @@ export const ROLE_DASHBOARD_MAP: Record<string, string> = {
   handyman:        '/handyman/dashboard',
   bus_operator:    '/agency/dashboard',
   store:           '/store/dashboard',
+  shop:            '/shop/dashboard',
   // Extended roles
   creator:         '/creator/dashboard',
   influencer:      '/creator/dashboard',
@@ -59,6 +60,7 @@ export const ROLE_LOGIN_MAP: Record<string, string> = {
   handyman:        '/handyman/login',
   bus_operator:    '/agency/login',
   store:           '/store/login',
+  shop:            '/shop/login',
   // Extended roles
   creator:         '/creator/login',
   influencer:      '/creator/login',
@@ -93,6 +95,7 @@ export function getLoginPathForRoute(pathname: string): string {
   if (pathname.startsWith('/creator'))    return '/creator/login';
   if (pathname.startsWith('/bus'))        return '/agency/login';
   if (pathname.startsWith('/store'))      return '/store/login';
+  if (pathname.startsWith('/shop'))       return '/shop/login';
   if (pathname.startsWith('/staff'))      return '/staff/login';
   if (pathname.startsWith('/user'))       return '/user/login';
   if (pathname.startsWith('/dashboard'))  return '/user/login';

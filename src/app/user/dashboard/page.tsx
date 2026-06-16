@@ -19,6 +19,7 @@ import { ServiceGrid } from '@/components/dashboard/service-grid';
 import { WalletCardNew } from '@/components/dashboard/wallet-card-new';
 import { StatsRow } from '@/components/dashboard/stats-row';
 import { BottomSection } from '@/components/dashboard/bottom-section';
+import { PopularShops } from '@/components/dashboard/popular-shops';
 import BottomNav from '@/components/bottom-nav';
 
 type Wallet = { balance: number; points: number };
@@ -105,7 +106,10 @@ export default function DashboardPage() {
         {/* 4. Monthly stats */}
         <StatsRow />
 
-        {/* 5. Track parcel + popular routes */}
+        {/* 5. Esse Shop — popular shops row */}
+        <PopularShops />
+
+        {/* 6. Track parcel + popular routes */}
         <BottomSection />
       </main>
 

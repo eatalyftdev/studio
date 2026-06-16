@@ -28,6 +28,7 @@ export const ROLE_AUTH_CONFIG: Record<string, RoleConfig> = {
   admin:    { label: 'Administrator', emoji: '⚡',  color: '#dc2626', tagline: 'Full system control at your command.',       features: ['System Analytics', 'User Management', 'Revenue Control'],              loginPath: '/admin/login',    signupPath: '/admin/signup',    signupEnabled: false },
   ledger:   { label: 'Accountant',    emoji: '📊',  color: '#14b8a6', tagline: 'Full financial visibility and reporting.',   features: ['Tax Reporting', 'Payroll Processing', 'Audit Logs'],                    loginPath: '/ledger/login',   signupPath: '/ledger/signup',   signupEnabled: false },
   station:  { label: 'Station Agent', emoji: '🚌',  color: '#6366f1', tagline: 'Manage bus station operations.',             features: ['Ticket Management', 'Route Control', 'Commission Tracking'],            loginPath: '/station/login',  signupPath: '/station/signup',  signupEnabled: false },
+  shop:     { label: 'Shop Owner',    emoji: '🛍️',  color: '#E31E24', tagline: 'Launch your shop and reach thousands of customers.', features: ['Product Catalog', 'Order Management', 'EataPay Wallet'],           loginPath: '/shop/login',     signupPath: '/shop/signup',     signupEnabled: true  },
 };
 
 interface RoleAuthShellProps {

@@ -26,6 +26,7 @@ const PORTAL_ALLOWED_ROLES: Record<string, string[]> = {
   ledger:         ['ledger', 'accountant'],
   user:           ['customer', 'user'],   // 'user' = old accounts pre-normalisation
   customer:       ['customer', 'user'],
+  shop:           ['shop'],
 }
 
 export function SubdomainLogin() {

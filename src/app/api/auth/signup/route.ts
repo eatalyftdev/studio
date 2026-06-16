@@ -20,6 +20,7 @@ const ROLE_COLLECTION_MAP: Record<string, string> = {
   agency:       'agencies',
   bus_operator: 'bus_operators',
   store:        'stores',
+  shop:         'shops',
   staff:        'staff',
   admin:        'admins',
   superadmin:   'admins',
