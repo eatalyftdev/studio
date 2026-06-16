@@ -79,7 +79,7 @@ export default function ShopSignupPage() {
   };
 
   return (
-    <RoleAuthShell role="shop">
+    <RoleAuthShell role="shop" type="signup">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2 sm:col-span-1">

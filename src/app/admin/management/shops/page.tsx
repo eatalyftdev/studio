@@ -427,7 +427,7 @@ export default function ShopsManagementPage() {
 
       <Card className="border-none shadow-sm rounded-3xl overflow-hidden">
         <CardContent className="p-0">
-          <DataTable columns={columns} data={shops || []} searchKey="shopName" />
+          <DataTable columns={columns} data={shops || []} filterColumn="shopName" />
         </CardContent>
       </Card>
 
