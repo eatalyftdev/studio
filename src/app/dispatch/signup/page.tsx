@@ -1,13 +1,14 @@
 'use client';
 
-import { Suspense } from 'react';
-import RoleSignupForm from '@/components/auth/RoleSignupForm';
-import LoadingSpinner from '@/components/loading-spinner';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function DispatchSignupPage() {
-  return (
-    <Suspense fallback={<LoadingSpinner />}>
-      <RoleSignupForm role="dispatch" />
-    </Suspense>
-  );
+/**
+ * Dispatch accounts are provisioned by administrators — no self-signup.
+ * Redirects to the dispatcher login portal.
+ */
+export default function DispatchSignupRemovedPage() {
+  const router = useRouter();
+  useEffect(() => { router.replace('/dispatch/login'); }, [router]);
+  return null;
 }

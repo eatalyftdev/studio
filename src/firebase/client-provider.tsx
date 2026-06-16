@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useMemo, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { FirebaseProvider } from '@/firebase/provider';
 import { initializeFirebase } from '@/firebase';
-import PermissionGate from '@/components/PermissionGate';
+
+const PermissionGate = dynamic(() => import('@/components/PermissionGate'), { ssr: false });
 
 interface FirebaseClientProviderProps {
   children: ReactNode;

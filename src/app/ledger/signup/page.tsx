@@ -1,13 +1,14 @@
 'use client';
 
-import { Suspense } from 'react';
-import RoleSignupForm from '@/components/auth/RoleSignupForm';
-import LoadingSpinner from '@/components/loading-spinner';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function LedgerSignupPage() {
-  return (
-    <Suspense fallback={<LoadingSpinner />}>
-      <RoleSignupForm role="ledger" />
-    </Suspense>
-  );
+/**
+ * Accountant accounts are provisioned by administrators — no self-signup.
+ * Redirects to the ledger login portal.
+ */
+export default function LedgerSignupRemovedPage() {
+  const router = useRouter();
+  useEffect(() => { router.replace('/ledger/login'); }, [router]);
+  return null;
 }

@@ -17,8 +17,13 @@ const firebaseConfig = {
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig)
 
-export const firebaseAuth = getAuth(app)
-export const firestore    = getFirestore(app)
+export const firebaseAuth: ReturnType<typeof getAuth> = (() => {
+  try { return getAuth(app) } catch { return null as any }
+})()
+
+export const firestore: ReturnType<typeof getFirestore> = (() => {
+  try { return getFirestore(app) } catch { return null as any }
+})()
 
 let _storage: ReturnType<typeof getStorage> | null = null
 export function getFirebaseStorage() {

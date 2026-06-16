@@ -1,13 +1,14 @@
 'use client';
 
-import { Suspense } from 'react';
-import RoleSignupForm from '@/components/auth/RoleSignupForm';
-import LoadingSpinner from '@/components/loading-spinner';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function AdminSignupPage() {
-  return (
-    <Suspense fallback={<LoadingSpinner />}>
-      <RoleSignupForm role="admin" />
-    </Suspense>
-  );
+/**
+ * Admin accounts are created by a super-admin — no self-signup.
+ * Redirects to the admin login portal.
+ */
+export default function AdminSignupRemovedPage() {
+  const router = useRouter();
+  useEffect(() => { router.replace('/admin/login'); }, [router]);
+  return null;
 }

@@ -1,13 +1,9 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import React, { Suspense } from 'react';
-import { SubdomainLogin } from '@/components/auth/SubdomainLogin';
-import LoadingSpinner from '@/components/loading-spinner';
-
-export default function CustomerLoginPage() {
-  return (
-    <Suspense fallback={<LoadingSpinner />}>
-      <SubdomainLogin />
-    </Suspense>
-  );
+/**
+ * Generic /login — redirects to the canonical customer login.
+ * Canonical: /customer/login
+ */
+export default function GenericLoginPage() {
+  redirect('/customer/login');
 }

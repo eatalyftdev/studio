@@ -192,6 +192,48 @@ export async function POST(req: NextRequest) {
     const immediateRoles: Role[] = ['user', 'creator'];
     const status = immediateRoles.includes(role) ? 'active' : 'pending';
 
+    // 3.5. Write minimal doc to role-specific Firestore collection.
+    // The session route resolves roles from these collections as a fallback when
+    // custom claims are missing or stale. This write must happen BEFORE the
+    // Supabase writes so auth works even if the DB write partially fails.
+    try {
+      const db = getAdminFirestore();
+      if (db) {
+        const ROLE_COLLECTION_MAP: Record<string, string> = {
+          user:         'users',
+          customer:     'users',
+          driver:       'drivers',
+          vendor:       'vendors',
+          agent:        'agents',
+          handyman:     'handymen',
+          nanny:        'nannies',
+          hotel:        'hotels',
+          creator:      'creators',
+          dispatch:     'dispatch',
+          agency:       'agencies',
+          bus_operator: 'bus_operators',
+          store:        'stores',
+          staff:        'staff',
+          admin:        'admins',
+          superadmin:   'admins',
+        };
+        const firestoreCollection = ROLE_COLLECTION_MAP[role] ?? 'users';
+        await db.collection(firestoreCollection).doc(userId).set({
+          uid:       userId,
+          email,
+          name:      full_name,
+          role,
+          status,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      }
+    } catch (fsErr) {
+      // Non-fatal — custom claims are the primary auth mechanism.
+      // Firestore is just a fallback for the session route.
+      console.error('[signup] Firestore role collection write failed (non-fatal):', fsErr);
+    }
+
     // Resolve referral code (non-blocking — failure is silent)
     const referral = referred_by_code
       ? await resolveReferralCode(referred_by_code)

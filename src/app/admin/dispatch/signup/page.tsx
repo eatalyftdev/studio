@@ -2,20 +2,13 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import LoadingSpinner from '@/components/loading-spinner';
 
 /**
- * @fileOverview Decommissioned Dispatch Registration Node.
- * Public registration is restricted to prevent unauthorized grid access.
- * Personnel are initialized via the Primary Administrative Terminal.
+ * Personnel are provisioned via the admin terminal — no self-signup.
+ * Redirects to the dispatch login portal.
  */
-export default function DecommissionedDispatchSignupPage() {
+export default function AdminDispatchSignupRemovedPage() {
   const router = useRouter();
-
-  useEffect(() => {
-    // Redirect to the authorized login terminal
-    router.replace('/admin/dispatch/login');
-  }, [router]);
-
-  return <LoadingSpinner />;
+  useEffect(() => { router.replace('/admin/dispatch/login'); }, [router]);
+  return null;
 }

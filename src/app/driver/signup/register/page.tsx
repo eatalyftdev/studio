@@ -1,12 +1,8 @@
-// This file is now deprecated. Logic moved to src/app/signup/driver/page.tsx
-'use client';
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { redirect } from 'next/navigation';
 
-export default function DeprecatedRegisterPage() {
-    const router = useRouter();
-    useEffect(() => {
-        router.replace('/signup/driver');
-    }, [router]);
-    return null;
+/**
+ * Deprecated driver registration path — redirects to canonical driver signup.
+ */
+export default function DeprecatedDriverRegisterPage() {
+  redirect('/driver/signup');
 }

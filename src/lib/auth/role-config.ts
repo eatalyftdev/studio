@@ -1,0 +1,80 @@
+/**
+ * Canonical role configuration — single source of truth for every role in EataLyft.
+ * Every page, route, API, and Firestore write must use these values.
+ */
+
+export type EatalyftRole =
+  | 'customer'
+  | 'admin'
+  | 'superadmin'
+  | 'vendor'
+  | 'driver'
+  | 'agent'
+  | 'staff'
+  | 'hotel'
+  | 'handyman'
+  | 'bus_operator'
+  | 'store'
+  // Extended roles (existing in app)
+  | 'creator'
+  | 'nanny'
+  | 'dispatch'
+  | 'agency'
+  | 'station'
+  | 'ledger';
+
+export interface RoleEntry {
+  collection: string;
+  loginPath: string;
+  signupPath: string | null;
+  dashboardPath: string;
+  label: string;
+  allowSelfSignup: boolean;
+}
+
+export const ROLE_CONFIG: Record<EatalyftRole, RoleEntry> = {
+  customer:     { collection: 'users',          loginPath: '/customer/login',   signupPath: '/customer/signup',   dashboardPath: '/customer/dashboard',  label: 'Customer',      allowSelfSignup: true  },
+  admin:        { collection: 'admins',          loginPath: '/admin/login',      signupPath: null,                 dashboardPath: '/admin/dashboard',     label: 'Admin',         allowSelfSignup: false },
+  superadmin:   { collection: 'admins',          loginPath: '/admin/login',      signupPath: null,                 dashboardPath: '/admin/dashboard',     label: 'Super Admin',   allowSelfSignup: false },
+  vendor:       { collection: 'vendors',         loginPath: '/vendor/login',     signupPath: '/vendor/signup',     dashboardPath: '/vendor/dashboard',    label: 'Vendor',        allowSelfSignup: true  },
+  driver:       { collection: 'drivers',         loginPath: '/driver/login',     signupPath: '/driver/signup',     dashboardPath: '/driver/dashboard',    label: 'Driver',        allowSelfSignup: true  },
+  agent:        { collection: 'agents',          loginPath: '/agent/login',      signupPath: '/agent/signup',      dashboardPath: '/agent/dashboard',     label: 'Delivery Agent',allowSelfSignup: true  },
+  staff:        { collection: 'staff',           loginPath: '/staff/login',      signupPath: null,                 dashboardPath: '/staff/dashboard',     label: 'Staff',         allowSelfSignup: false },
+  hotel:        { collection: 'hotels',          loginPath: '/hotel/login',      signupPath: '/hotel/signup',      dashboardPath: '/hotel/dashboard',     label: 'Hotel',         allowSelfSignup: true  },
+  handyman:     { collection: 'handymen',        loginPath: '/handyman/login',   signupPath: '/handyman/signup',   dashboardPath: '/handyman/dashboard',  label: 'Handyman',      allowSelfSignup: true  },
+  bus_operator: { collection: 'bus_operators',   loginPath: '/bus/login',        signupPath: '/bus/signup',        dashboardPath: '/bus/dashboard',       label: 'Bus Operator',  allowSelfSignup: true  },
+  store:        { collection: 'stores',          loginPath: '/store/login',      signupPath: '/store/signup',      dashboardPath: '/store/dashboard',     label: 'Store',         allowSelfSignup: true  },
+  // Extended
+  creator:      { collection: 'creators',        loginPath: '/creator/login',    signupPath: '/creator/signup',    dashboardPath: '/creator/dashboard',   label: 'Creator',       allowSelfSignup: true  },
+  nanny:        { collection: 'nannies',         loginPath: '/nanny/login',      signupPath: '/nanny/signup',      dashboardPath: '/nanny/dashboard',     label: 'Caregiver',     allowSelfSignup: true  },
+  dispatch:     { collection: 'dispatch',        loginPath: '/dispatch/login',   signupPath: null,                 dashboardPath: '/dispatch/dashboard',  label: 'Dispatcher',    allowSelfSignup: false },
+  agency:       { collection: 'agencies',        loginPath: '/agency/login',     signupPath: '/agency/signup',     dashboardPath: '/agency/dashboard',    label: 'Agency',        allowSelfSignup: true  },
+  station:      { collection: 'sub_agents',      loginPath: '/station/login',    signupPath: null,                 dashboardPath: '/station/dashboard',   label: 'Station Agent', allowSelfSignup: false },
+  ledger:       { collection: 'accountants',     loginPath: '/ledger/login',     signupPath: null,                 dashboardPath: '/ledger/dashboard',    label: 'Accountant',    allowSelfSignup: false },
+};
+
+export const VALID_EATALYFT_ROLES = Object.keys(ROLE_CONFIG) as EatalyftRole[];
+
+export function getRoleConfig(role: string): RoleEntry | null {
+  return ROLE_CONFIG[role as EatalyftRole] ?? null;
+}
+
+export function getDashboardForRole(role: string): string {
+  return ROLE_CONFIG[role as EatalyftRole]?.dashboardPath ?? '/customer/dashboard';
+}
+
+export function getLoginForRole(role: string): string {
+  return ROLE_CONFIG[role as EatalyftRole]?.loginPath ?? '/customer/login';
+}
+
+export function getCollectionForRole(role: string): string {
+  return ROLE_CONFIG[role as EatalyftRole]?.collection ?? 'users';
+}
+
+export function isAdminRole(role: string): boolean {
+  return ['admin', 'superadmin', 'super_admin', 'accountant', 'dispatch', 'support', 'ledger'].includes(role);
+}
+
+export function canSelfSignup(role: string): boolean {
+  return ROLE_CONFIG[role as EatalyftRole]?.allowSelfSignup ?? false;
+}

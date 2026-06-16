@@ -1,12 +1,9 @@
-import React, { Suspense } from 'react';
-import { SubdomainLogin } from '@/components/auth/SubdomainLogin';
-import LoadingSpinner from '@/components/loading-spinner';
+import { redirect } from 'next/navigation';
 
-export default function LoginPage() {
-  return (
-    <Suspense fallback={<LoadingSpinner />}>
-      <SubdomainLogin />
-    </Suspense>
-  );
+/**
+ * Legacy customer login URL — permanently redirected to the canonical path.
+ * Canonical: /customer/login
+ */
+export default function LegacyUserLoginPage() {
+  redirect('/customer/login');
 }
-

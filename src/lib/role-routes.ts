@@ -12,23 +12,31 @@
 
 /** Every recognized role → its post-login dashboard URL. */
 export const ROLE_DASHBOARD_MAP: Record<string, string> = {
-  user:            '/user/dashboard',
+  // Canonical roles
+  customer:        '/customer/dashboard',
+  user:            '/customer/dashboard',   // legacy alias
   driver:          '/driver/dashboard',
   agent:           '/agent/dashboard',
   admin:           '/admin/dashboard',
+  superadmin:      '/admin/dashboard',
   superAdmin:      '/admin/dashboard',
   super_admin:     '/admin/dashboard',
   vendor:          '/vendor/dashboard',
+  staff:           '/staff/dashboard',
+  hotel:           '/hotel/dashboard',
+  handyman:        '/handyman/dashboard',
+  bus_operator:    '/bus/dashboard',
+  store:           '/store/dashboard',
+  // Extended roles
   creator:         '/creator/dashboard',
   influencer:      '/creator/dashboard',
   accountant:      '/ledger/dashboard',
+  ledger:          '/ledger/dashboard',
   dispatch:        '/dispatch/dashboard',
   dispatcher:      '/dispatch/dashboard',
   agency:          '/agency/dashboard',
   agency_manager:  '/agency/dashboard',
   sub_agent:       '/station/dashboard',
-  hotel:           '/hotel/dashboard',
-  handyman:        '/handyman/dashboard',
   nanny:           '/nanny/dashboard',
   station:         '/station/dashboard',
   support:         '/admin/dashboard',
@@ -36,23 +44,31 @@ export const ROLE_DASHBOARD_MAP: Record<string, string> = {
 
 /** Every recognized role → its login page URL. */
 export const ROLE_LOGIN_MAP: Record<string, string> = {
-  user:            '/user/login',
+  // Canonical roles
+  customer:        '/customer/login',
+  user:            '/customer/login',    // legacy alias
   driver:          '/driver/login',
   agent:           '/agent/login',
   admin:           '/admin/login',
+  superadmin:      '/admin/login',
   superAdmin:      '/admin/login',
   super_admin:     '/admin/login',
   vendor:          '/vendor/login',
+  staff:           '/staff/login',
+  hotel:           '/hotel/login',
+  handyman:        '/handyman/login',
+  bus_operator:    '/bus/login',
+  store:           '/store/login',
+  // Extended roles
   creator:         '/creator/login',
   influencer:      '/creator/login',
   accountant:      '/ledger/login',
+  ledger:          '/ledger/login',
   dispatch:        '/dispatch/login',
   dispatcher:      '/dispatch/login',
   agency:          '/agency/login',
   agency_manager:  '/agency/login',
   sub_agent:       '/station/login',
-  hotel:           '/hotel/login',
-  handyman:        '/handyman/login',
   nanny:           '/nanny/login',
   station:         '/station/login',
   support:         '/admin/login',
@@ -75,8 +91,13 @@ export function getLoginPathForRoute(pathname: string): string {
   if (pathname.startsWith('/station'))    return '/station/login';
   if (pathname.startsWith('/ledger'))     return '/ledger/login';
   if (pathname.startsWith('/creator'))    return '/creator/login';
-  if (pathname.startsWith('/user'))       return '/user/login';
-  return '/user/login';
+  if (pathname.startsWith('/bus'))        return '/bus/login';
+  if (pathname.startsWith('/store'))      return '/store/login';
+  if (pathname.startsWith('/staff'))      return '/staff/login';
+  if (pathname.startsWith('/customer'))   return '/customer/login';
+  if (pathname.startsWith('/user'))       return '/customer/login';
+  if (pathname.startsWith('/dashboard'))  return '/customer/login';
+  return '/customer/login';
 }
 
 
@@ -85,6 +106,6 @@ export function getLoginPathForRoute(pathname: string): string {
  * Unknown roles land on '/' (customer home).
  */
 export function getDashboardForRole(role: string | null | undefined): string {
-  if (!role) return '/user/login';
-  return ROLE_DASHBOARD_MAP[role] ?? '/user/dashboard';
+  if (!role) return '/customer/login';
+  return ROLE_DASHBOARD_MAP[role] ?? '/customer/dashboard';
 }
