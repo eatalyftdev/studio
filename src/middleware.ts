@@ -53,10 +53,7 @@ const PASSTHROUGH_PREFIXES = [
   '/icons/',
   '/fonts/',
   '/images/',
-  // Canonical customer auth
-  '/customer/login',
-  '/customer/signup',
-  // Legacy customer paths (redirect to canonical)
+  // Customer / user auth (user and customer are the same role)
   '/user/login',
   '/user/signup',
   '/login',

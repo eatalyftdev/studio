@@ -1,6 +1,8 @@
 /**
  * Canonical role configuration — single source of truth for every role in EataLyft.
  * Every page, route, API, and Firestore write must use these values.
+ *
+ * customer and user are the same role — canonical URL is /user/*.
  */
 
 export type EatalyftRole =
@@ -33,7 +35,7 @@ export interface RoleEntry {
 }
 
 export const ROLE_CONFIG: Record<EatalyftRole, RoleEntry> = {
-  customer:     { collection: 'users',          loginPath: '/customer/login',   signupPath: '/customer/signup',   dashboardPath: '/customer/dashboard',  label: 'Customer',      allowSelfSignup: true  },
+  customer:     { collection: 'users',          loginPath: '/user/login',       signupPath: '/user/signup',       dashboardPath: '/user/dashboard',      label: 'Customer',      allowSelfSignup: true  },
   admin:        { collection: 'admins',          loginPath: '/admin/login',      signupPath: null,                 dashboardPath: '/admin/dashboard',     label: 'Admin',         allowSelfSignup: false },
   superadmin:   { collection: 'admins',          loginPath: '/admin/login',      signupPath: null,                 dashboardPath: '/admin/dashboard',     label: 'Super Admin',   allowSelfSignup: false },
   vendor:       { collection: 'vendors',         loginPath: '/vendor/login',     signupPath: '/vendor/signup',     dashboardPath: '/vendor/dashboard',    label: 'Vendor',        allowSelfSignup: true  },
@@ -60,11 +62,11 @@ export function getRoleConfig(role: string): RoleEntry | null {
 }
 
 export function getDashboardForRole(role: string): string {
-  return ROLE_CONFIG[role as EatalyftRole]?.dashboardPath ?? '/customer/dashboard';
+  return ROLE_CONFIG[role as EatalyftRole]?.dashboardPath ?? '/user/dashboard';
 }
 
 export function getLoginForRole(role: string): string {
-  return ROLE_CONFIG[role as EatalyftRole]?.loginPath ?? '/customer/login';
+  return ROLE_CONFIG[role as EatalyftRole]?.loginPath ?? '/user/login';
 }
 
 export function getCollectionForRole(role: string): string {

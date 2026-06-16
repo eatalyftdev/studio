@@ -372,8 +372,8 @@ export async function POST(req: NextRequest) {
 
     // 8. Determine redirect
     const redirectMap: Partial<Record<string, string>> = {
-      user:         '/customer/dashboard',
-      customer:     '/customer/dashboard',
+      user:         '/user/dashboard',
+      customer:     '/user/dashboard',
       vendor:       '/vendor/onboarding',
       driver:       '/driver/onboarding',
       agent:        '/agent/onboarding',

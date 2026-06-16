@@ -13,8 +13,8 @@
 /** Every recognized role → its post-login dashboard URL. */
 export const ROLE_DASHBOARD_MAP: Record<string, string> = {
   // Canonical roles
-  customer:        '/customer/dashboard',
-  user:            '/customer/dashboard',   // legacy alias
+  customer:        '/user/dashboard',
+  user:            '/user/dashboard',
   driver:          '/driver/dashboard',
   agent:           '/agent/dashboard',
   admin:           '/admin/dashboard',
@@ -45,8 +45,8 @@ export const ROLE_DASHBOARD_MAP: Record<string, string> = {
 /** Every recognized role → its login page URL. */
 export const ROLE_LOGIN_MAP: Record<string, string> = {
   // Canonical roles
-  customer:        '/customer/login',
-  user:            '/customer/login',    // legacy alias
+  customer:        '/user/login',
+  user:            '/user/login',
   driver:          '/driver/login',
   agent:           '/agent/login',
   admin:           '/admin/login',
@@ -94,18 +94,16 @@ export function getLoginPathForRoute(pathname: string): string {
   if (pathname.startsWith('/bus'))        return '/bus/login';
   if (pathname.startsWith('/store'))      return '/store/login';
   if (pathname.startsWith('/staff'))      return '/staff/login';
-  if (pathname.startsWith('/customer'))   return '/customer/login';
-  if (pathname.startsWith('/user'))       return '/customer/login';
-  if (pathname.startsWith('/dashboard'))  return '/customer/login';
-  return '/customer/login';
+  if (pathname.startsWith('/user'))       return '/user/login';
+  if (pathname.startsWith('/dashboard'))  return '/user/login';
+  return '/user/login';
 }
-
 
 /**
  * Get the dashboard URL for a role, with a safe fallback.
- * Unknown roles land on '/' (customer home).
+ * Unknown roles land on /user/login.
  */
 export function getDashboardForRole(role: string | null | undefined): string {
-  if (!role) return '/customer/login';
-  return ROLE_DASHBOARD_MAP[role] ?? '/customer/dashboard';
+  if (!role) return '/user/login';
+  return ROLE_DASHBOARD_MAP[role] ?? '/user/dashboard';
 }

@@ -1,9 +1,13 @@
-import { redirect } from 'next/navigation';
+'use client';
 
-/**
- * Legacy customer signup URL — permanently redirected to the canonical path.
- * Canonical: /customer/signup
- */
-export default function LegacyUserSignupPage() {
-  redirect('/customer/signup');
+import { Suspense } from 'react';
+import UserOtpSignupForm from '@/components/auth/UserOtpSignupForm';
+import LoadingSpinner from '@/components/loading-spinner';
+
+export default function UserSignupPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <UserOtpSignupForm />
+    </Suspense>
+  );
 }

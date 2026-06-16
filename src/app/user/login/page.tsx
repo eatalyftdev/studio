@@ -1,9 +1,13 @@
-import { redirect } from 'next/navigation';
+'use client';
 
-/**
- * Legacy customer login URL — permanently redirected to the canonical path.
- * Canonical: /customer/login
- */
-export default function LegacyUserLoginPage() {
-  redirect('/customer/login');
+import { Suspense } from 'react';
+import LoginForm from '@/components/auth/LoginForm';
+import LoadingSpinner from '@/components/loading-spinner';
+
+export default function UserLoginPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <LoginForm role="customer" accentColor="#ef4444" />
+    </Suspense>
+  );
 }
