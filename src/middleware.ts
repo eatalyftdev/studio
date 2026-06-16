@@ -159,11 +159,17 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   if (cookieExists) {
     /*
      * Cookie present but invalid/expired → redirect directly to login.
+     * Preserve the intended destination in ?redirect= so the login page
+     * can bounce the user back after successful auth.
      */
     const loginPath = getLoginPathForRoute(pathname);
     const url = request.nextUrl.clone();
     url.pathname = loginPath;
     url.search = '';
+    // Only preserve redirect for non-root protected paths
+    if (pathname !== '/' && !pathname.startsWith('/admin/change-password')) {
+      url.searchParams.set('redirect', pathname);
+    }
     const res = NextResponse.redirect(url);
     /* Clear the stale session cookie so the redirect loop can't repeat */
     res.cookies.set(SESSION_COOKIE, '', { maxAge: 0, path: '/' });
@@ -171,11 +177,14 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return res;
   }
 
-  /* Cookie fully absent → straight to login */
+  /* Cookie fully absent → straight to login, preserving intended destination */
   const loginPath = getLoginPathForRoute(pathname);
   const url = request.nextUrl.clone();
   url.pathname = loginPath;
   url.search = '';
+  if (pathname !== '/' && !pathname.startsWith('/admin/change-password')) {
+    url.searchParams.set('redirect', pathname);
+  }
   const loginRes = NextResponse.redirect(url);
   if (hasLegacyCookies) clearLegacyCookies(loginRes);
   return loginRes;

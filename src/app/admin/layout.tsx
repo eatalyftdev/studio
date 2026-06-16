@@ -80,6 +80,7 @@ import {
     UserCheck,
     Database,
     CloudUpload,
+    Smartphone,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -207,6 +208,8 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/assets', label: 'Asset Audit', icon: ShieldCheck, permission: 'assets' },
           { href: '/admin/management/fleet', label: 'Fleet Audit', icon: Bus, permission: 'fleet' },
+          { href: '/admin/app-config', label: 'Remote App Config', icon: Smartphone, permission: 'settings' },
+          { href: '/admin/app-screens', label: 'App Screen Manager', icon: LayoutGrid, permission: 'settings' },
           { href: '/admin/settings/modules', label: 'Modules Control', icon: Power, permission: 'settings' },
           { href: '/admin/settings/system', label: 'System Config', icon: Settings, permission: 'settings' },
           { href: '/admin/settings/email', label: 'Email Control', icon: Mail, permission: 'settings' },

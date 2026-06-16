@@ -14,7 +14,8 @@
     "redis:ping": "node scripts/redis-ping.js",
     "redis:init": "node scripts/redis-init.js",
     "redis:warmup": "node scripts/redis-warmup.js",
-    "redis:validate": "node scripts/redis-validate.js"
+    "redis:validate": "node scripts/redis-validate.js",
+    "seed:admin": "tsx scripts/seed-superadmin.ts"
   },
   "dependencies": {
     "@firebase/app": "^0.14.13",

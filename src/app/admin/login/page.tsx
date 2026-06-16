@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
@@ -18,7 +18,9 @@ const ADMIN_ROLES = new Set([
 const ADMIN_DASHBOARD = '/admin/dashboard';
 
 function AdminLoginForm() {
-  const router = useRouter();
+  const router       = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo   = searchParams.get('redirect') ?? ADMIN_DASHBOARD;
 
   const [email,        setEmail]        = useState('');
   const [password,     setPassword]     = useState('');
@@ -76,7 +78,9 @@ function AdminLoginForm() {
         return;
       }
 
-      router.replace(ADMIN_DASHBOARD);
+      // Honour the ?redirect= param but never redirect outside the admin panel
+      const destination = redirectTo.startsWith('/admin') ? redirectTo : ADMIN_DASHBOARD;
+      router.replace(destination);
     } catch (err: any) {
       const code = err?.code as string | undefined;
       setError(
