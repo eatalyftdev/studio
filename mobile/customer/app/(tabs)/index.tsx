@@ -1,155 +1,364 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+/**
+ * EataLyft Customer App — Home Screen (redesigned).
+ * Matches the reference design: header → location+search → promo carousel →
+ * 2×2 service grid → quick ride banner → wallet card → stats → bottom section.
+ */
+
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  Dimensions, Pressable, ImageBackground,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { useAuthStore, useNotificationStore } from '../../../shared/store';
-import { Colors, Fonts, Spacing, BorderRadius, Shadow } from '../../../shared/theme';
+import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { useEffect, useRef, useState } from 'react';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
+const CARD_W = (width - Spacing.md * 2 - Spacing.sm) / 2;
+
+// ─── Data constants ────────────────────────────────────────────────────────────
+
+const PROMO_SLIDES = [
+  {
+    id: 'bus',
+    headline: 'TRAVEL SMARTER\nACROSS CAMEROON',
+    sub: 'Book bus tickets in seconds\nand travel with comfort',
+    cta: 'BOOK NOW',
+    route: '/(tabs)/rides',
+    img: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    id: 'food',
+    headline: 'FOOD DELIVERED\nFAST & HOT',
+    sub: 'From 1,000+ restaurants\nright to your door',
+    cta: 'ORDER NOW',
+    route: '/(tabs)/food',
+    img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80',
+  },
+];
 
 const SERVICES = [
-  { id: 'rides', icon: '🚗', label: 'LyftGo', subtitle: 'Book a ride', route: '/(tabs)/rides', color: '#DC2626' },
-  { id: 'food', icon: '🍔', label: 'Eatz', subtitle: 'Order food', route: '/(tabs)/food', color: '#F59E0B' },
-  { id: 'parcel', icon: '📦', label: 'Parcels', subtitle: 'Send packages', route: '/parcel/', color: '#3B82F6' },
-  { id: 'bus', icon: '🚌', label: 'Bus', subtitle: 'Book a seat', route: '/bus/', color: '#EAB308' },
-  { id: 'handyman', icon: '🔧', label: 'LyftCare', subtitle: 'Home services', route: '/services/', color: '#22C55E' },
-  { id: 'grocery', icon: '🛒', label: 'Grocery', subtitle: 'Fresh delivery', route: null, color: '#8B5CF6' },
-  { id: 'pharmacy', icon: '💊', label: 'Pharmacy', subtitle: 'Medicines', route: null, color: '#EC4899' },
-  { id: 'hotel', icon: '🏨', label: 'Hotels', subtitle: 'Book a stay', route: '/hotel/', color: '#06B6D4' },
-  { id: 'rental', icon: '🚙', label: 'Car Rental', subtitle: 'Rent a car', route: null, color: '#84CC16' },
+  {
+    id: 'bus', title: 'BUS TRAVEL', sub: 'Book tickets to any destination',
+    badge: '1,200+ Routes', variant: 'red' as const,
+    img: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=600&q=80',
+    route: '/bus/',
+  },
+  {
+    id: 'parcel', title: 'PARCEL DELIVERY', sub: 'Send parcels fast and securely',
+    badge: 'Track Live', variant: 'black' as const, live: true,
+    img: 'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=600&q=80',
+    route: '/parcel/',
+  },
+  {
+    id: 'food', title: 'FOOD DELIVERY', sub: 'Your favorite meals delivered hot',
+    badge: '1000+ Restaurants', variant: 'white' as const,
+    img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
+    route: '/(tabs)/food',
+  },
+  {
+    id: 'shop', title: 'SHOP', sub: 'Groceries, essentials and more',
+    badge: 'Top Stores', variant: 'white' as const,
+    img: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80',
+    route: null,
+  },
 ];
 
-const PROMOS = [
-  { id: '1', title: '50% OFF your first ride', subtitle: 'Use code: NEWUSER', color: '#DC2626' },
-  { id: '2', title: 'Free delivery all weekend', subtitle: 'On Eatz orders above 2500 FCFA', color: '#F59E0B' },
-];
+// ─── Sub-components ─────────────────────────────────────────────────────────
+
+function ServiceCard({
+  title, sub, badge, variant, img, live, route, onPress,
+}: {
+  title: string; sub: string; badge: string;
+  variant: 'red' | 'black' | 'white'; img: string;
+  live?: boolean; route?: string | null; onPress: () => void;
+}) {
+  const bg = variant === 'red' ? '#E31E24' : variant === 'black' ? '#0D0D0D' : '#FFFFFF';
+  const titleColor = variant === 'white' ? '#111' : '#FFF';
+  const subColor = variant === 'white' ? '#666' : 'rgba(255,255,255,0.7)';
+  const badgeBg = variant === 'white' ? 'rgba(227,30,36,0.1)' : 'rgba(255,255,255,0.15)';
+  const badgeColor = variant === 'white' ? '#E31E24' : '#FFF';
+
+  return (
+    <Pressable onPress={onPress} style={[s.serviceCard, { backgroundColor: bg, borderColor: variant === 'white' ? '#eee' : 'transparent' }]}>
+      {/* Photo */}
+      <View style={s.serviceImgWrap}>
+        <Image source={{ uri: img }} style={s.serviceImg} contentFit="cover" />
+        {/* Blend gradient */}
+        <LinearGradient
+          colors={[bg, bg + '80', 'transparent']}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </View>
+      {/* Live pill */}
+      {live && (
+        <View style={s.livePill}>
+          <Text style={s.livePillText}>● LIVE</Text>
+        </View>
+      )}
+      {/* Content */}
+      <View style={s.serviceContent}>
+        <Text style={[s.serviceTitle, { color: titleColor }]}>{title}</Text>
+        <Text style={[s.serviceSub, { color: subColor }]}>{sub}</Text>
+        <View style={s.serviceBadgeRow}>
+          <View style={[s.serviceBadge, { backgroundColor: badgeBg }]}>
+            <Text style={[s.serviceBadgeText, { color: badgeColor }]}>{badge}</Text>
+          </View>
+          <View style={[s.serviceArrow, { backgroundColor: variant === 'white' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.2)' }]}>
+            <Text style={{ color: titleColor, fontSize: 13 }}>›</Text>
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+// ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
   const { unreadCount } = useNotificationStore();
+  const insets = useSafeAreaInsets();
   const firstName = user?.displayName?.split(' ')[0] || 'there';
+  const [slide, setSlide] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Auto-rotate carousel
+  useEffect(() => {
+    timerRef.current = setInterval(() => setSlide(c => (c + 1) % PROMO_SLIDES.length), 4000);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, []);
+
+  const promo = PROMO_SLIDES[slide];
 
   return (
-    <View style={styles.container}>
-      <LinearGradient colors={['#1A0000', '#0F0F0F']} style={styles.header}>
-        <View style={styles.headerTop}>
-          <View>
-            <Text style={styles.greeting}>Good morning,</Text>
-            <Text style={styles.userName}>{firstName} 👋</Text>
+    <View style={[s.root, { paddingTop: insets.top }]}>
+      {/* ── Sticky Header ── */}
+      <View style={s.header}>
+        {/* Row 1: Logo + Bell + Wallet */}
+        <View style={s.headerRow}>
+          <Text style={s.logoEata}>EATA<Text style={s.logoLyft}>LYFT</Text></Text>
+          <View style={s.headerRight}>
+            <TouchableOpacity style={s.bellBtn} onPress={() => router.push('/notifications')}>
+              <Text style={s.bellIcon}>🔔</Text>
+              {unreadCount > 0 && (
+                <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text></View>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity style={s.walletPill} onPress={() => router.push('/(tabs)/wallet')}>
+              <Text style={s.walletIcon}>💳</Text>
+              <Text style={s.walletText}>XAF {user ? '—' : '0'}</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            style={styles.notifBtn}
-            onPress={() => router.push('/notifications')}
-          >
-            <Text style={styles.notifIcon}>🔔</Text>
-            {unreadCount > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{unreadCount}</Text>
-              </View>
-            )}
+        </View>
+        {/* Row 2: Location + Search */}
+        <View style={s.searchRow}>
+          <TouchableOpacity style={s.locationBtn}>
+            <Text style={s.pinIcon}>📍</Text>
+            <Text style={s.cityName} numberOfLines={1}>Cameroon</Text>
+            <Text style={s.chevron}>⌄</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.searchBar}>
+            <Text style={s.searchIcon}>🔍</Text>
+            <Text style={s.searchText}>Search buses, food, parcels...</Text>
           </TouchableOpacity>
         </View>
+      </View>
 
-        <TouchableOpacity style={styles.searchBar}>
-          <Text style={styles.searchIcon}>🔍</Text>
-          <Text style={styles.searchText}>Where to? Search services...</Text>
-        </TouchableOpacity>
-      </LinearGradient>
+      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}>
 
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.promoScroll}>
-          {PROMOS.map((p) => (
+        {/* ── Hero Promo Carousel ── */}
+        <View style={s.carouselWrap}>
+          <View style={s.carousel}>
+            <Image source={{ uri: promo.img }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
             <LinearGradient
-              key={p.id}
-              colors={[p.color, p.color + '99']}
-              style={styles.promoCard}
-            >
-              <Text style={styles.promoTitle}>{p.title}</Text>
-              <Text style={styles.promoSub}>{p.subtitle}</Text>
-            </LinearGradient>
-          ))}
-        </ScrollView>
+              colors={['rgba(200,29,35,0.95)', 'rgba(227,30,36,0.85)', 'rgba(227,30,36,0.2)']}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              style={StyleSheet.absoluteFillObject}
+            />
+            <View style={s.carouselContent}>
+              <Text style={s.carouselHeadline}>{promo.headline}</Text>
+              <Text style={s.carouselSub}>{promo.sub}</Text>
+              <TouchableOpacity style={s.ctaBtn} onPress={() => router.push(promo.route as any)}>
+                <Text style={s.ctaBtnText}>{promo.cta}  ›</Text>
+              </TouchableOpacity>
+            </View>
+            {/* Dots */}
+            <View style={s.dots}>
+              {PROMO_SLIDES.map((_, i) => (
+                <View key={i} style={[s.dot, i === slide && s.dotActive]} />
+              ))}
+            </View>
+          </View>
+        </View>
 
-        <Text style={styles.sectionTitle}>Our Services</Text>
-        <View style={styles.servicesGrid}>
-          {SERVICES.map((s) => (
-            <TouchableOpacity
-              key={s.id}
-              style={styles.serviceCard}
-              onPress={() => s.route ? router.push(s.route as any) : null}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.serviceIconBg, { backgroundColor: s.color + '22', borderColor: s.color + '44' }]}>
-                <Text style={styles.serviceIcon}>{s.icon}</Text>
-              </View>
-              <Text style={styles.serviceLabel}>{s.label}</Text>
-              <Text style={styles.serviceSubtitle}>{s.subtitle}</Text>
+        {/* ── Service Grid 2×2 ── */}
+        <View style={s.grid}>
+          {SERVICES.map(svc => (
+            <ServiceCard
+              key={svc.id}
+              {...svc}
+              onPress={() => svc.route ? router.push(svc.route as any) : null}
+            />
+          ))}
+        </View>
+
+        {/* ── Quick Ride Banner ── */}
+        <TouchableOpacity style={s.quickRide} onPress={() => router.push('/(tabs)/rides')}>
+          <View style={s.quickRideLeft}>
+            <View style={s.quickRideIcon}>
+              <Text style={{ fontSize: 18 }}>🚗</Text>
+            </View>
+            <View>
+              <Text style={s.quickRideTitle}>QUICK RIDE</Text>
+              <Text style={s.quickRideSub}>Book a ride in seconds and go anywhere</Text>
+            </View>
+          </View>
+          <View style={s.quickRideArrow}>
+            <Text style={{ color: '#E31E24', fontSize: 18 }}>›</Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* ── Wallet Card ── */}
+        <View style={s.walletCard}>
+          <View style={s.walletCardTop}>
+            <Text style={s.walletCardLabel}>EATAPAY WALLET</Text>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/wallet')}>
+              <Text style={s.walletViewAll}>View All</Text>
             </TouchableOpacity>
+          </View>
+          <Text style={s.walletBalance}>XAF 0.00</Text>
+          <Text style={s.walletTrend}>▲ +0.0% This Month</Text>
+          <View style={s.walletDivider} />
+          <View style={s.walletActions}>
+            {[
+              { label: 'Add Money', icon: '+', red: true,  route: '/(tabs)/wallet' },
+              { label: 'Send',      icon: '↗', red: false, route: '/(tabs)/wallet' },
+              { label: 'Receive',   icon: '↙', red: false, route: '/(tabs)/wallet' },
+              { label: 'Scan QR',   icon: '▦', red: false, route: '/(tabs)/wallet' },
+            ].map(a => (
+              <TouchableOpacity key={a.label} style={s.walletAction} onPress={() => router.push(a.route as any)}>
+                <View style={[s.walletActionIcon, { backgroundColor: a.red ? '#E31E24' : 'rgba(255,255,255,0.12)' }]}>
+                  <Text style={s.walletActionIconText}>{a.icon}</Text>
+                </View>
+                <Text style={s.walletActionLabel}>{a.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* ── Monthly Stats ── */}
+        <View style={s.stats}>
+          {[
+            { icon: '🚌', label: 'Bus Tickets',  n: 0 },
+            { icon: '📦', label: 'Parcels Sent', n: 0 },
+            { icon: '🍔', label: 'Food Orders',  n: 0 },
+            { icon: '🛒', label: 'Shop Orders',  n: 0 },
+          ].map(st => (
+            <View key={st.label} style={s.statCard}>
+              <Text style={s.statIcon}>{st.icon}</Text>
+              <Text style={s.statCount}>{st.n}</Text>
+              <Text style={s.statLabel}>{st.label}</Text>
+              <Text style={s.statSub}>This Month</Text>
+            </View>
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Recent Activity</Text>
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyIcon}>🛵</Text>
-          <Text style={styles.emptyText}>No recent activity yet</Text>
-          <Text style={styles.emptySubtext}>Book a service to get started</Text>
-        </View>
-
-        <View style={{ height: 100 }} />
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: { paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg, gap: Spacing.md },
-  headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  greeting: { ...Fonts.regular, fontSize: 14, color: Colors.textSecondary },
-  userName: { ...Fonts.extrabold, fontSize: 24, color: Colors.white },
-  notifBtn: { position: 'relative', padding: 8 },
-  notifIcon: { fontSize: 22 },
-  badge: {
-    position: 'absolute', top: 4, right: 4,
-    backgroundColor: Colors.primary, borderRadius: 10,
-    width: 18, height: 18, alignItems: 'center', justifyContent: 'center',
-  },
-  badgeText: { ...Fonts.bold, fontSize: 10, color: Colors.white },
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: Colors.surface, borderRadius: BorderRadius.xl,
-    paddingVertical: 14, paddingHorizontal: 16,
-    borderWidth: 1, borderColor: Colors.border,
-  },
-  searchIcon: { fontSize: 16 },
-  searchText: { ...Fonts.regular, color: Colors.textMuted, fontSize: 14 },
+// ─── Styles ──────────────────────────────────────────────────────────────────
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#F6F6F8' },
+
+  // Header
+  header: { backgroundColor: '#FFF', paddingHorizontal: Spacing.md, paddingBottom: Spacing.sm, gap: 10, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
+  logoEata: { fontSize: 22, fontWeight: '900', color: '#111', letterSpacing: -1 },
+  logoLyft: { color: '#E31E24' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  bellBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#F6F6F8', alignItems: 'center', justifyContent: 'center' },
+  bellIcon: { fontSize: 17 },
+  bellBadge: { position: 'absolute', top: 2, right: 2, backgroundColor: '#E31E24', borderRadius: 8, minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
+  bellBadgeText: { color: '#FFF', fontSize: 9, fontWeight: '900' },
+  walletPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#111', paddingHorizontal: 12, height: 38, borderRadius: 19 },
+  walletIcon: { fontSize: 13 },
+  walletText: { color: '#FFF', fontSize: 12, fontWeight: '900' },
+
+  // Search row
+  searchRow: { flexDirection: 'row', gap: 8, paddingBottom: 4 },
+  locationBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#F6F6F8', borderRadius: 12, paddingHorizontal: 10, height: 42, borderWidth: 1, borderColor: '#E8E8E8', maxWidth: 130 },
+  pinIcon: { fontSize: 13 },
+  cityName: { fontSize: 12, fontWeight: '700', color: '#111', flex: 1 },
+  chevron: { fontSize: 14, color: '#888' },
+  searchBar: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F6F6F8', borderRadius: 12, paddingHorizontal: 12, height: 42, borderWidth: 1, borderColor: '#E8E8E8' },
+  searchIcon: { fontSize: 14 },
+  searchText: { color: '#999', fontSize: 12, fontWeight: '500', flex: 1 },
+
   scroll: { flex: 1 },
-  promoScroll: { paddingHorizontal: Spacing.lg, marginVertical: Spacing.md },
-  promoCard: {
-    width: width * 0.7, borderRadius: BorderRadius.lg,
-    padding: Spacing.md, marginRight: Spacing.sm, gap: 4,
-  },
-  promoTitle: { ...Fonts.bold, fontSize: 15, color: Colors.white },
-  promoSub: { ...Fonts.regular, fontSize: 12, color: Colors.white + 'CC' },
-  sectionTitle: { ...Fonts.bold, fontSize: 18, color: Colors.white, paddingHorizontal: Spacing.lg, marginTop: Spacing.md, marginBottom: Spacing.sm },
-  servicesGrid: {
-    flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: Spacing.md, gap: 12,
-  },
-  serviceCard: {
-    width: (width - Spacing.md * 2 - 12 * 3) / 4,
-    backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
-    padding: Spacing.sm, alignItems: 'center', gap: 6,
-    borderWidth: 1, borderColor: Colors.border,
-  },
-  serviceIconBg: {
-    width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1,
-  },
-  serviceIcon: { fontSize: 22 },
-  serviceLabel: { ...Fonts.semibold, fontSize: 11, color: Colors.white, textAlign: 'center' },
-  serviceSubtitle: { ...Fonts.regular, fontSize: 9, color: Colors.textMuted, textAlign: 'center' },
-  emptyState: { alignItems: 'center', paddingVertical: Spacing.xl, gap: 8 },
-  emptyIcon: { fontSize: 40 },
-  emptyText: { ...Fonts.semibold, fontSize: 16, color: Colors.textSecondary },
-  emptySubtext: { ...Fonts.regular, fontSize: 13, color: Colors.textMuted },
+
+  // Promo carousel
+  carouselWrap: { padding: Spacing.md, paddingBottom: 0 },
+  carousel: { height: 180, borderRadius: 20, overflow: 'hidden', position: 'relative' },
+  carouselContent: { position: 'absolute', left: 16, right: '45%', top: 0, bottom: 0, justifyContent: 'center', gap: 6 },
+  carouselHeadline: { color: '#FFF', fontSize: 16, fontWeight: '900', lineHeight: 20 },
+  carouselSub: { color: 'rgba(255,255,255,0.8)', fontSize: 10, lineHeight: 14 },
+  ctaBtn: { alignSelf: 'flex-start', backgroundColor: '#FFF', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, marginTop: 4 },
+  ctaBtnText: { color: '#E31E24', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+  dots: { position: 'absolute', bottom: 10, left: '50%', flexDirection: 'row', gap: 5, transform: [{ translateX: -16 }] },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+  dotActive: { width: 18, backgroundColor: '#FFF' },
+
+  // Service grid
+  grid: { flexDirection: 'row', flexWrap: 'wrap', padding: Spacing.md, gap: Spacing.sm },
+  serviceCard: { width: CARD_W, minHeight: 150, borderRadius: 18, overflow: 'hidden', borderWidth: 1, position: 'relative', padding: 12, justifyContent: 'flex-end' },
+  serviceImgWrap: { ...StyleSheet.absoluteFillObject },
+  serviceImg: { width: '100%', height: '100%' },
+  livePill: { position: 'absolute', top: 8, right: 8, backgroundColor: '#E31E24', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
+  livePillText: { color: '#FFF', fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },
+  serviceContent: { gap: 4 },
+  serviceTitle: { fontSize: 12, fontWeight: '900', letterSpacing: -0.3 },
+  serviceSub: { fontSize: 9, fontWeight: '500', lineHeight: 12 },
+  serviceBadgeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  serviceBadge: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
+  serviceBadgeText: { fontSize: 8, fontWeight: '900' },
+  serviceArrow: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+
+  // Quick ride
+  quickRide: { marginHorizontal: Spacing.md, marginTop: 0, marginBottom: 0, backgroundColor: '#FFF', borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#F0F0F0' },
+  quickRideLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  quickRideIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(227,30,36,0.1)', alignItems: 'center', justifyContent: 'center' },
+  quickRideTitle: { fontSize: 13, fontWeight: '900', color: '#111', letterSpacing: -0.3 },
+  quickRideSub: { fontSize: 10, color: '#888', fontWeight: '500', marginTop: 1 },
+  quickRideArrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(227,30,36,0.08)', alignItems: 'center', justifyContent: 'center' },
+
+  // Wallet card
+  walletCard: { margin: Spacing.md, marginBottom: 0, backgroundColor: '#0D0D0D', borderRadius: 22, padding: 16, gap: 10 },
+  walletCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  walletCardLabel: { color: 'rgba(255,255,255,0.5)', fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  walletViewAll: { color: 'rgba(255,255,255,0.5)', fontSize: 10, fontWeight: '900' },
+  walletBalance: { color: '#FFF', fontSize: 28, fontWeight: '900', letterSpacing: -1 },
+  walletTrend: { color: '#1FAE5C', fontSize: 11, fontWeight: '700' },
+  walletDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.08)' },
+  walletActions: { flexDirection: 'row', justifyContent: 'space-around' },
+  walletAction: { alignItems: 'center', gap: 6 },
+  walletActionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  walletActionIconText: { color: '#FFF', fontSize: 18, fontWeight: '700' },
+  walletActionLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 9, fontWeight: '700' },
+
+  // Stats
+  stats: { flexDirection: 'row', margin: Spacing.md, marginBottom: 0, gap: Spacing.sm },
+  statCard: { flex: 1, backgroundColor: '#FFF', borderRadius: 16, padding: 10, alignItems: 'center', gap: 3, borderWidth: 1, borderColor: '#F0F0F0' },
+  statIcon: { fontSize: 18 },
+  statCount: { fontSize: 17, fontWeight: '900', color: '#111' },
+  statLabel: { fontSize: 8, fontWeight: '700', color: '#444', textAlign: 'center' },
+  statSub: { fontSize: 7, color: '#AAA', fontWeight: '500' },
 });

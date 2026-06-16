@@ -1,151 +1,115 @@
 'use client';
 
 /**
- * EataLyft Horizon — User Dashboard.
- * Mobile-first design with iOS safe-area support, real-time wallet,
- * live ride tracking, recommendations, and offers — all synced from Firestore.
+ * EataLyft — User Dashboard (redesigned).
+ * Matches the reference design: promo carousel → service grid → quick ride →
+ * wallet card → stats row → track parcel + popular routes.
+ * All data is live from Firestore. Module visibility controlled by admin panel.
  */
 
-import { useUser, useAuth } from '@/firebase';
-import { useAuthV2 } from '@/hooks/use-auth-v2';
-import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
-import { useRouter, usePathname } from 'next/navigation';
-import LoadingSpinner from '@/components/loading-spinner';
-import { useMemoFirebase } from '@/firebase/provider';
-import { doc, getDoc } from 'firebase/firestore';
-import { useFirestore } from '@/firebase/provider';
 import { useEffect, useState } from 'react';
-import { useDoc } from '@/firebase';
-import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
+import { doc, getDoc } from 'firebase/firestore';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { useFCM } from '@/hooks/use-fcm';
+import LoadingSpinner from '@/components/loading-spinner';
 import { MobileHeader } from '@/components/dashboard/mobile-header';
-import { WelcomeHero } from '@/components/dashboard/welcome-hero';
-import { LiveRideTracker } from '@/components/dashboard/live-ride-tracker';
-import { EataPaySection } from '@/components/dashboard/eatapay-section';
-import { RecommendedForYou } from '@/components/dashboard/recommended-for-you';
-import { SupermarketsNearby } from '@/components/dashboard/supermarkets-nearby';
-import { OffersBanner } from '@/components/dashboard/offers-banner';
+import { PromoCarousel } from '@/components/dashboard/promo-carousel';
+import { ServiceGrid } from '@/components/dashboard/service-grid';
+import { WalletCardNew } from '@/components/dashboard/wallet-card-new';
+import { StatsRow } from '@/components/dashboard/stats-row';
+import { BottomSection } from '@/components/dashboard/bottom-section';
 import BottomNav from '@/components/bottom-nav';
-import { ModuleGatedDashboard } from '@/components/dashboard/ModuleGatedDashboard';
 
-// Superadmin check is handled server-side by is_superadmin() DB function — never hardcode UIDs
+type Wallet = { balance: number; points: number };
 
-type Wallet = {
-  balance: number;
-  points: number;
-};
-
-type UserProfile = {
-  firstName?: string;
-  lastName?: string;
-  role?: string;
+const ROLE_ROUTES: Record<string, string> = {
+  admin:          '/admin/dashboard',
+  dispatch:       '/dispatch/dashboard',
+  agent:          '/agent/dashboard',
+  driver:         '/driver/dashboard',
+  vendor:         '/vendor/dashboard',
+  handyman:       '/handyman/dashboard',
+  nanny:          '/nanny/dashboard',
+  hotel_manager:  '/hotel/dashboard',
+  agency_manager: '/agency/dashboard',
+  sub_agent:      '/station/dashboard',
+  creator:        '/creator/dashboard',
+  influencer:     '/creator/dashboard',
+  accountant:     '/ledger/dashboard',
 };
 
 export default function DashboardPage() {
   const { user, isUserLoading, userError } = useUser();
-  const auth = useAuth();
-  const router = useRouter();
-  const pathname = usePathname();
+  const router   = useRouter();
   const firestore = useFirestore();
-  const { toast } = useToast();
-  const authV2 = useAuthV2();
   useFCM();
-  const [isCheckingRole, setIsCheckingRole] = useState(true);
 
-  const walletRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'wallets', user.uid);
-  }, [firestore, user]);
+  const [checking, setChecking] = useState(true);
 
-  const profileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
+  const walletRef = useMemoFirebase(() =>
+    (firestore && user) ? doc(firestore, 'wallets', user.uid) : null,
+    [firestore, user]);
 
-  const { data: wallet, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
-  const { data: profile } = useDoc<UserProfile>(profileRef);
+  const { data: wallet, isLoading: walletLoading } = useDoc<Wallet>(walletRef);
 
+  // Auth + role guard
   useEffect(() => {
     if (isUserLoading) return;
-    if (userError || !user) { router.replace('/user/login'); return; }
-    // Superadmin check handled by middleware via Supabase profile role
+    if (userError || !user) { router.replace('/login'); return; }
 
     (async () => {
-      if (!firestore) { setIsCheckingRole(false); return; }
+      if (!firestore) { setChecking(false); return; }
       try {
-        const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
-        if (userDocSnap.exists()) {
-          const role = userDocSnap.data().role || 'user';
-          const roleRoutes: Record<string, string> = {
-            admin: '/admin/dashboard',
-            dispatch: '/dispatch/dashboard',
-            agent: '/agent/dashboard',
-            driver: '/driver/dashboard',
-            vendor: '/vendor/dashboard',
-            handyman: '/handyman/dashboard',
-            nanny: '/nanny/dashboard',
-            hotel_manager: '/hotel/dashboard',
-            agency_manager: '/agency/dashboard',
-            sub_agent: '/station/dashboard',
-            creator: '/creator/dashboard',
-            influencer: '/creator/dashboard',
-            accountant: '/ledger/dashboard',
-          };
-          if (roleRoutes[role]) {
-            router.replace(roleRoutes[role]);
-            return;
-          }
+        const snap = await getDoc(doc(firestore, 'users', user.uid));
+        if (snap.exists()) {
+          const role = snap.data().role || 'user';
+          if (ROLE_ROUTES[role]) { router.replace(ROLE_ROUTES[role]); return; }
           if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
-            router.replace('/verify-email');
+            router.replace('/verify-email'); return;
           }
-        } else {
-          toast({ variant: 'destructive', title: 'Profile setup required', description: 'Please complete your profile registration.' });
-          router.replace('/user/signup');
         }
-      } catch (err) {
-        console.error('Dashboard role check failed:', err);
-      } finally {
-        setIsCheckingRole(false);
-      }
+        // No Firestore doc → new user, stay on dashboard (doc will be created)
+      } catch { /* non-fatal */ }
+      finally { setChecking(false); }
     })();
-  }, [user, isUserLoading, userError, router, firestore, auth, toast]);
+  }, [user, isUserLoading, userError, router, firestore]);
 
-  if (isUserLoading || isWalletLoading || isCheckingRole) return <LoadingSpinner />;
+  if (isUserLoading || walletLoading || checking) return <LoadingSpinner />;
   if (!user) return null;
 
-  const firstName = profile?.firstName || user.displayName?.split(' ')[0] || 'there';
   const balance = wallet?.balance ?? 0;
 
   return (
-    <div className="flex min-h-screen-d flex-col bg-background text-foreground font-display">
+    <div
+      className="min-h-dvh flex flex-col"
+      style={{ backgroundColor: '#F6F6F8' }}
+    >
+      {/* Sticky header */}
       <MobileHeader walletBalance={balance} />
 
-      {/* Mobile-first content with iOS safe-area aware bottom padding */}
+      {/* Scrollable content */}
       <main
-        className="flex-1 px-5 pt-4 space-y-6 max-w-xl mx-auto w-full"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0) + 7rem)' }}
+        className="flex-1 space-y-3 pb-32 pt-3 max-w-xl mx-auto w-full"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)' }}
       >
-        <WelcomeHero firstName={firstName} walletBalance={balance} />
-        <LiveRideTracker />
-        <EataPaySection balance={balance} />
+        {/* 1. Hero promo carousel */}
+        <PromoCarousel />
 
-        {/* Service cards — module-gated from Firestore */}
-        <section>
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-3">Services</p>
-          <ModuleGatedDashboard />
-        </section>
+        {/* 2. Service grid (2×2) + quick ride banner */}
+        <ServiceGrid />
 
-        <RecommendedForYou />
-        <SupermarketsNearby />
-        <OffersBanner />
+        {/* 3. EataPay wallet card */}
+        <WalletCardNew balance={balance} />
 
-        <V2AuthBadge authV2={authV2} className="mx-auto" />
+        {/* 4. Monthly stats */}
+        <StatsRow />
 
-        <p className="text-center text-[8px] font-black uppercase tracking-[0.4em] text-muted-foreground/40 pt-4">
-          EATALYFT HORIZON · Cameroon Mobility Grid
-        </p>
+        {/* 5. Track parcel + popular routes */}
+        <BottomSection />
       </main>
 
+      {/* Bottom navigation */}
       <BottomNav />
     </div>
   );

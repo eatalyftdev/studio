@@ -170,7 +170,7 @@ export default function Header() {
   }, [user, isUserLoading, firestore]);
 
 
-  const handleLogout = () => { if (auth) performLogout(auth, '/login'); };
+  const handleLogout = () => { if (auth) performLogout(auth, '/'); };
 
   useEffect(() => {
     const handleScroll = () => {

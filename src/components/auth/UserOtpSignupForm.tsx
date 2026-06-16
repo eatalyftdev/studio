@@ -218,7 +218,7 @@ export default function UserOtpSignupForm() {
         );
       }
 
-      router.push(signupData.redirectTo ?? '/dashboard');
+      router.push(signupData.redirectTo ?? '/user/dashboard');
     } catch (e: any) {
       console.error('[OTP verify]', e);
       setError(

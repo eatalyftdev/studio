@@ -1,0 +1,371 @@
+# Eatalyft — New Dashboard Home Screen (Web + Mobile) Implementation Prompt
+
+> Paste this prompt together with the attached dashboard screenshot into the AI builder.
+> The screenshot is the exact visual target. Match it pixel-for-pixel on mobile, then scale up responsively for tablet and desktop as specified in Phase 4.
+
+---
+
+## Goal
+
+Replace the current dashboard/home screen with the design shown in the attached image, implemented as:
+
+1. **Web app:** the authenticated user's dashboard at `/user/dashboard` (Next.js 15 App Router)
+2. **Mobile app (Customer/User app):** the "Home" tab screen (React Native / Expo)
+
+Both must be fully responsive, pull real data from Supabase, respect admin panel module toggles, use CDN-hosted assets (not bundled local images) for a fast, modern UI, and the two outstanding auth bugs below must be fixed in the same pass.
+
+---
+
+## Reference Design Breakdown
+
+Top to bottom, the screenshot contains these regions — build each as its own component:
+
+1. **Header bar** — "EATALYFT" wordmark (black "EATA" + red "LYFT") with tagline "Move. Eat. Send. Shop. All in One." below it. Right side: notification bell icon with a red badge count, and a black pill button showing a wallet icon + balance (e.g. "XAF 100,000").
+2. **Location + Search row** — pill-shaped location selector (pin icon + "Bamenda" + chevron-down) on the left, full-width rounded search bar ("Search buses, food, parcels, shops...") with a filter/sliders icon on the right.
+3. **Hero promo carousel** — full-width rounded card, red gradient background, bold headline ("TRAVEL SMARTER ACROSS CAMEROON"), subtext, white pill "BOOK NOW" button with arrow, a bus photo, a dotted route/map graphic, and carousel dot indicators at the bottom.
+4. **Service grid (2×2)** — four large rounded cards:
+   - **Bus Travel** (red background, bus photo, "1,200+ Routes" badge, arrow button)
+   - **Parcel Delivery** (black background, "LIVE" badge top-right, parcel box photo, "Track Live" badge, arrow button)
+   - **Food Delivery** (white background, burger+fries photo, "1000+ Restaurants" badge, arrow button)
+   - **Shop** (white background, grocery basket photo, "Top Stores" badge, arrow button)
+5. **Quick Ride banner** — full-width white rounded card, car icon badge, "QUICK RIDE" heading, subtext, car photo on the right, circular arrow button.
+6. **EataPay Wallet card** — full-width black rounded card: "EATAPAY WALLET" label with an eye icon (toggle balance visibility) and a "View All" button top-right; large balance figure; green "+8.2% This Month" change indicator with a small sparkline graphic; masked card number (•••• 4242); a row of four circular action buttons: Add Money (red, plus icon), Send (arrow-up-right), Receive (arrow-down-left), Scan QR (qr-code icon).
+7. **Monthly stats row** — four compact stat items, each with a colored icon circle, a bold number, a label, and "This Month" subtext: Bus Tickets, Parcels Sent, Food Orders, Shop Orders.
+8. **Track Your Parcel card** (conditional) — left card showing tracking number, status ("Out for Delivery" in green), ETA ("Arriving in 12 mins"), and a small illustration of a delivery rider with a dotted route.
+9. **Popular Bus Routes card** — right card, header with "View All" link, list of route rows (origin → destination, duration, price in XAF).
+10. **Bottom navigation** (mobile only) — 5 items: Home (active, red), Travel, Parcel, Wallet, Profile, each with icon + label.
+
+---
+
+## Phase 0 — Shared Design Tokens
+
+Create or update a shared tokens file so colors/spacing match exactly across web and mobile.
+
+**Web — `tailwind.config.ts` theme extension:**
+```ts
+colors: {
+  brand: {
+    red: '#E31E24',        // primary red (logo, CTAs, active states)
+    redDark: '#B8161B',
+    black: '#0D0D0D',      // wallet card / parcel card background
+  },
+  surface: {
+    bg: '#F6F6F8',         // page background (light gray)
+    card: '#FFFFFF',
+  },
+  success: '#1FAE5C',      // +8.2% indicator, "Out for Delivery"
+},
+borderRadius: {
+  xl2: '1.5rem',           // big rounded cards
+  pill: '999px',
+},
+```
+
+**Mobile — `theme/tokens.ts`:**
+```ts
+export const colors = {
+  brandRed: '#E31E24',
+  brandRedDark: '#B8161B',
+  black: '#0D0D0D',
+  surfaceBg: '#F6F6F8',
+  surfaceCard: '#FFFFFF',
+  success: '#1FAE5C',
+};
+export const radius = { card: 24, pill: 999 };
+export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 };
+```
+
+Font: use a geometric/rounded sans matching the screenshot's bold headline weight — `Poppins` or `Inter` (700/800 weight for headlines, 500 for body). Load via `next/font/google` on web and `expo-font` + `@expo-google-fonts/poppins` on mobile. Do not self-host font files manually — use the Google Fonts CDN-backed loaders both platforms already support.
+
+---
+
+## Phase 1 — CDN & Asset Strategy (no bundled local images)
+
+### Icons — use `lucide-react` (web) and `lucide-react-native` (mobile)
+Both are already lightweight, tree-shaken icon sets — no need to fetch icon images from a CDN. Icons needed: `Bell`, `Wallet`, `Search`, `SlidersHorizontal`, `MapPin`, `ChevronDown`, `ArrowRight`, `Eye`, `EyeOff`, `QrCode`, `Plus`, `ArrowUpRight`, `ArrowDownLeft`, `Bus`, `Package`, `Utensils`, `ShoppingBasket`, `Car`, `Home`, `User`, `Wallet2`.
+
+### Photographic imagery — CDN-hosted, not bundled
+Do not import local JPG/PNG files for the bus, parcel, burger, basket, or car photos. Instead:
+
+1. **Production assets:** store the real branded photos in **Supabase Storage** (bucket: `dashboard-assets`, public read) or **Cloudinary**, and reference them by their CDN URL. This lets admins swap these images later from the admin panel without a redeploy.
+2. **Placeholder/seed assets (use now):** pin specific Unsplash CDN URLs (stable photo IDs, not the random endpoint) sized via Unsplash's URL params, e.g.:
+   ```
+   https://images.unsplash.com/photo-XXXXXXXXXXXXX?auto=format&fit=crop&w=800&q=80
+   ```
+   Pick one fixed, relevant photo per card (bus exterior, cardboard parcel, burger & fries, grocery basket, sedan car) — never the random Unsplash Source endpoint, since it changes on every load.
+3. Configure `next.config.ts`:
+   ```ts
+   images: {
+     remotePatterns: [
+       { protocol: 'https', hostname: 'images.unsplash.com' },
+       { protocol: 'https', hostname: '<your-supabase-project>.supabase.co' },
+       { protocol: 'https', hostname: 'res.cloudinary.com' },
+     ],
+   },
+   ```
+   Always render these via `next/image` (web) and `expo-image` (mobile) for caching, lazy loading, and responsive sizing — never a raw `<img>`/`Image` with no dimensions.
+4. Store all CDN URLs as **data**, not hardcoded JSX — see Phase 3 (`app_remote_config` → `dashboard_assets` key), so swapping a photo is an admin-panel action, not a code change.
+
+---
+
+## Phase 2 — Component Build (Web — Next.js)
+
+Create these under `components/dashboard/`:
+
+```
+DashboardHeader.tsx       — logo, tagline, bell+badge, wallet pill
+LocationSearchBar.tsx     — location selector + search input + filter icon
+PromoCarousel.tsx         — auto-rotating banner, reads slides from app_remote_config
+ServiceGrid.tsx           — 2x2 (or responsive N-col) grid of ServiceCard
+ServiceCard.tsx           — single reusable card (variant: red | black | white)
+QuickRideBanner.tsx       — full-width ride CTA
+WalletCard.tsx            — balance, change %, masked number, 4 action buttons
+StatsRow.tsx              — 4 stat pills, horizontally scrollable on narrow screens
+TrackParcelCard.tsx       — conditional, only renders if user has an active parcel
+PopularRoutesCard.tsx     — bus route list
+BottomNav.tsx             — mobile-only fixed nav (hidden ≥1024px, see Phase 4)
+```
+
+Page: `app/user/dashboard/page.tsx` — a server component that fetches initial data, passes to a client component `DashboardClient.tsx` that owns interactive state (carousel index, balance visibility toggle, live subscriptions).
+
+`ServiceCard` props:
+```ts
+type ServiceCardProps = {
+  moduleKey: 'bus' | 'parcel' | 'food' | 'shop';
+  title: string;
+  subtitle: string;
+  badgeText?: string;
+  variant: 'red' | 'black' | 'white';
+  imageUrl: string;
+  href: string;
+  liveBadge?: boolean; // shows the "LIVE" pill (parcel card)
+};
+```
+
+---
+
+## Phase 3 — Data Wiring & Admin Panel Sync
+
+This dashboard must be **fully data-driven** — nothing hardcoded.
+
+### 3a — Wallet & notifications
+```ts
+// On dashboard load (server component or client hook):
+const { data: wallet } = await supabase
+  .from('wallets')
+  .select('balance, currency')
+  .eq('user_id', userId)
+  .single();
+
+const { count: unreadNotifications } = await supabase
+  .from('notifications')
+  .select('*', { count: 'exact', head: true })
+  .eq('user_id', userId)
+  .eq('is_read', false);
+```
+Subscribe to both via Supabase Realtime so the bell badge and wallet balance update live without a refresh.
+
+### 3b — Monthly stats
+```sql
+-- Example pattern, repeat per stat with the relevant table
+SELECT COUNT(*) FROM bus_bookings 
+WHERE user_id = $1 AND created_at >= date_trunc('month', now());
+```
+Run the four counts (bus tickets, parcels sent, food orders, shop orders) in parallel.
+
+### 3c — Service grid ↔ Admin panel module sync
+
+The four (or more) service cards on this dashboard are **modules** controlled by the `app_screen_config` table introduced in the admin panel remote-config system. Wire it up like this:
+
+```ts
+const { data: screenConfig } = await supabase
+  .from('app_screen_config')
+  .select('screen_key, label, is_visible, sort_order, icon')
+  .eq('app', 'user')
+  .order('sort_order', { ascending: true });
+
+// screen_key values expected: 'bus', 'parcel', 'food', 'shop', 'ride'
+// Filter to is_visible = true, map to ServiceCard props in sort_order
+```
+
+If the admin disables a module (e.g. toggles "Shop" off in `/admin/app-screens`), the Shop card disappears from this dashboard on next load — no code change needed. If the admin reorders modules, the grid reorders to match `sort_order`.
+
+### 3d — Hero carousel ↔ Admin panel banners
+
+```ts
+const { data: configRow } = await supabase
+  .from('app_remote_config')
+  .select('config_value')
+  .eq('config_key', 'dashboard_carousel')
+  .eq('is_active', true)
+  .single();
+
+// config_value shape:
+// { slides: [{ id, headline, subtext, ctaText, ctaHref, imageUrl, bgVariant }] }
+```
+Build the admin panel's existing `/admin/app-config` page to include a **Dashboard Carousel** editor (add/edit/remove slides, set image URL, reorder) that writes to this `dashboard_carousel` config key. This is additive to the remote config system already built — add it as a new section, don't duplicate the config table.
+
+### 3e — Track Parcel card
+```ts
+const { data: activeParcel } = await supabase
+  .from('parcels')
+  .select('tracking_code, status, eta_minutes, courier_location')
+  .eq('sender_id', userId)
+  .in('status', ['picked_up', 'in_transit', 'out_for_delivery'])
+  .order('created_at', { ascending: false })
+  .limit(1)
+  .maybeSingle();
+```
+If `activeParcel` is null, **do not render** the card (collapse the grid to just Popular Routes full-width, or show an empty-state "No active deliveries"). Never show fake/static tracking data.
+
+### 3f — Popular bus routes
+```ts
+const { data: routes } = await supabase
+  .from('bus_routes')
+  .select('origin, destination, duration_minutes, price_xaf, booking_count')
+  .order('booking_count', { ascending: false })
+  .limit(5);
+```
+
+### 3g — Module → route map
+Each `ServiceCard.href` and the Quick Ride banner must point to the real existing role-prefixed routes already in the app (per `ARCHITECTURE.md` Section 6). Example:
+```
+bus    → /user/bus
+parcel → /user/parcel
+food   → /user/food
+shop   → /user/shop
+ride   → /user/ride
+```
+Confirm each of these pages actually exists before wiring the link; if a page is missing, create a minimal placeholder page rather than linking to a 404.
+
+---
+
+## Phase 4 — Responsive & Cross-Platform Spec
+
+### Breakpoints (Tailwind defaults, mobile-first)
+```
+Base (< 640px)   → matches screenshot exactly: single column, bottom nav visible
+sm  (≥ 640px)    → wider padding, same single-column structure
+md  (≥ 768px)    → service grid can go 4-across in one row instead of 2x2; stats row never wraps
+lg  (≥ 1024px)   → DESKTOP LAYOUT CHANGE (see below)
+xl  (≥ 1280px)   → max content width caps at 1200px, centered, extra horizontal breathing room
+```
+
+### Desktop layout change (≥1024px)
+- **Bottom nav is replaced by a persistent left sidebar** (or top nav bar — match whatever pattern `RoleShell` already establishes for other role dashboards in this app, for consistency). Do not show both bottom nav and sidebar at once.
+- Page content becomes a **two-column layout**: main column (carousel, service grid, quick ride, stats) on the left ~65% width, **Wallet card + Track Parcel + Popular Routes** stack into a right-hand sidebar column ~35% width, sticky on scroll.
+- Service grid becomes 4 cards in a single row instead of 2×2.
+- Hover states added to all cards (`hover:scale-[1.02] transition-transform`, subtle shadow lift) — these only apply on devices with `hover` capability (`@media (hover: hover)`), never causing a layout shift on touch devices.
+
+### iOS safe-area handling (critical — do not skip)
+```html
+<!-- app/layout.tsx metadata or <head> -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+```
+```css
+/* globals.css */
+.app-header {
+  padding-top: max(env(safe-area-inset-top), 16px);
+}
+.bottom-nav {
+  padding-bottom: max(env(safe-area-inset-bottom), 8px);
+}
+```
+On the **React Native app**, wrap the screen in `SafeAreaView` from `react-native-safe-area-context` (already a standard Expo dependency) and use `useSafeAreaInsets()` to pad the header and bottom tab bar — this is the direct equivalent of the CSS `env(safe-area-inset-*)` rule above. This guarantees correct spacing around the iPhone notch/Dynamic Island and the home indicator, and the Android gesture/navigation bar.
+
+### Android-specific
+- Status bar: `expo-status-bar` set to match the header background (`<StatusBar style="dark" backgroundColor="#FFFFFF" />` or transparent with `translucent` if the header has its own background).
+- Respect `react-native-safe-area-context` bottom insets for devices with on-screen nav buttons vs. gesture nav.
+
+### Flexible card grid (no hardcoded pixel widths)
+Use CSS grid / flexbox with `fr` units or `flex-1`, never fixed `width: 180px` style cards. On mobile this collapses to `grid-cols-2`, on `md` it can become `grid-cols-4`, on `lg` it stays in the 65% main column at `grid-cols-2` or `grid-cols-4` depending on available width — test both and pick whichever avoids cramped text wrapping.
+
+### Mobile app (React Native) structure
+Mirror the same component breakdown as Phase 2 but as RN components (`View`, `Text`, `Image` → `expo-image`, `Pressable`):
+```
+screens/Home/
+  HomeScreen.tsx
+  components/
+    DashboardHeader.tsx
+    LocationSearchBar.tsx
+    PromoCarousel.tsx        (use a carousel lib already in the app, or react-native-reanimated-carousel)
+    ServiceGrid.tsx
+    ServiceCard.tsx
+    QuickRideBanner.tsx
+    WalletCard.tsx
+    StatsRow.tsx
+    TrackParcelCard.tsx
+    PopularRoutesCard.tsx
+```
+Data hooks (`useWallet`, `useDashboardModules`, `useActiveParcel`, `usePopularRoutes`) should call the same Next.js API routes (`/api/user/dashboard/*`) used internally by the web app's server components — wrap them in the existing `apiClient` from the mobile API layer (already established) so both platforms read from one source of truth and never drift.
+
+Add skeleton loading (per the existing `SkeletonScreen`/`SkeletonCard` components already built into this app) for every section while its data fetches — wallet, stats, carousel, parcel card, and routes list each get their own skeleton variant rather than one screen-wide spinner.
+
+---
+
+## Phase 5 — Auth Bug Fixes (fix in this same pass)
+
+### Bug A — Logout redirects to `/login` instead of the homepage
+
+Find the logout handler (search `grep -rn "signOut\|logout" --include="*.tsx" app/ components/ | grep -v node_modules`). Wherever it currently does:
+```tsx
+router.push('/login'); // ❌ wrong
+```
+change it to:
+```tsx
+router.push('/'); // ✅ correct — logout always returns to the public homepage
+```
+Apply this in **both** the web logout handler and the mobile app's logout handler (mobile equivalent: navigate to the root/landing stack, not a login screen, unless this app's mobile nav structure has no public landing — in that case navigate to the role-appropriate login screen only as the mobile exception, but confirm with the existing mobile nav tree first).
+
+### Bug B — User signup keeps redirecting to user login
+
+This is the same class of bug fixed earlier for admin signup — audit the **customer-facing** signup page specifically:
+```bash
+find . -path "*/app/signup*" -o -path "*/app/user/signup*" -o -path "*/app/register*" | grep -v node_modules
+grep -n "useEffect\|router.push\|router.replace\|redirect(" <each file found>
+```
+Look for a `useEffect` similar to:
+```tsx
+useEffect(() => {
+  if (!user) router.push('/login'); // ❌ this is wrong on a signup page
+}, [user]);
+```
+or a server component calling `redirect('/login')` when there's no session. **Remove it.** The signup page is for people who are *not* logged in — that is the expected, correct state. It should never redirect them away for being unauthenticated.
+
+Also check: does the signup *form's* submit handler accidentally call `router.push('/login')` instead of `router.push('/user/dashboard')` (or the post-signup verification step) on success? If signup succeeds but routes to login instead of straight into the app (or to an email-verification screen), fix the success handler's destination too.
+
+Apply the same fix to the mobile app's signup screen if it has an equivalent `useEffect` guard.
+
+---
+
+## Phase 6 — Verification Checklist
+
+```
+CHECK                                                          EXPECTED
+─────────────────────────────────────────────────────────────  ──────────────────────────────────
+Load /user/dashboard on iPhone (Safari, real device or sim)    Header clears the notch, bottom nav clears home indicator
+Load /user/dashboard on Android (Chrome)                       Header/bottom nav clear status/nav bars
+Load /user/dashboard at 1440px desktop width                   Sidebar layout, no bottom nav, hover states on cards
+Resize browser from 1440px → 375px live                        Layout reflows smoothly, no horizontal scroll at any width
+Toggle a module off in /admin/app-screens (e.g. Shop)           Shop card disappears from dashboard on next load
+Reorder modules in /admin/app-screens                           Service grid order updates to match
+Edit dashboard_carousel in /admin/app-config                    Carousel slide updates on dashboard on next load
+User with no active parcel                                      Track Parcel card does not render (no fake data)
+User with an active parcel                                      Track Parcel card shows real tracking code + status
+Click each service card                                         Navigates to the correct existing /user/* page
+Tap "Add Money" / "Send" / "Receive" / "Scan QR"                 Each opens its correct existing wallet flow
+Log out from the app                                            Lands on / (homepage), not /login
+Visit /signup (or /user/signup) while logged out                Signup form shows, no redirect to login
+Submit signup successfully                                      Routes to dashboard or verification step, not back to login
+```
+
+Run `npx tsc --noEmit` (web) and the equivalent type-check for the mobile app before committing.
+
+---
+
+## Commit
+
+```bash
+git add -A
+git commit -m "feat: new data-driven dashboard (web + mobile), CDN assets, admin module sync, fix logout/signup redirect bugs"
+```
