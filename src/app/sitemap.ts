@@ -48,7 +48,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // ── Services hub & sub-pages ──────────────────────────────────────────
     e('/services',                   0.9,  'weekly'),
-    e('/services/ride',              0.8,  'weekly'),
+    // /services/ride → redirects to /ride (consolidated booking page)
     e('/services/food',              0.8,  'weekly'),
     e('/services/parcel',            0.8,  'weekly'),
     e('/services/bus',               0.8,  'weekly'),
