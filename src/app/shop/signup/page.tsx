@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { signInWithEmailAndPassword, getIdToken } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
-import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/auth/RoleAuthShell';
+import { RoleAuthShell, AuthInput, AuthButton } from '@/components/auth/RoleAuthShell';
 import { User, Store, Mail, Phone, Lock, MapPin, Eye, EyeOff, ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
 
@@ -20,11 +20,12 @@ const schema = z.object({
   city:        z.string().min(2, 'City required'),
   address:     z.string().min(5, 'Address required'),
   shopType:    z.string().min(1, 'Select shop type'),
-  description: z.string().optional(),
   password:    z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include uppercase').regex(/[0-9]/, 'Include a number'),
 });
 
 type FormValues = z.infer<typeof schema>;
+
+const SHOP_TYPES = ['Fashion', 'Electronics', 'Grocery', 'Pharmacy', 'Beauty', 'Home Decor', 'Books', 'Other'];
 
 export default function ShopSignupPage() {
   const router = useRouter();
@@ -44,16 +45,15 @@ export default function ShopSignupPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          role:          'shop',
-          full_name:     data.ownerName,
-          email:         data.email,
-          phone:         data.phoneNumber,
-          password:      data.password,
-          shop_name:     data.shopName,
-          shop_type:     data.shopType,
-          address:       data.address,
-          city:          data.city,
-          description:   data.description || '',
+          role:        'shop',
+          full_name:   data.ownerName,
+          email:       data.email,
+          phone:       data.phoneNumber,
+          password:    data.password,
+          shop_name:   data.shopName,
+          shop_type:   data.shopType,
+          address:     data.address,
+          city:        data.city,
         }),
       });
       const result = await res.json();
@@ -62,12 +62,11 @@ export default function ShopSignupPage() {
       try {
         const userCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
         const idToken = await getIdToken(userCred.user, true);
-        const sessionRes = await fetch('/api/auth/session', {
+        await fetch('/api/auth/session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ idToken }),
         });
-        if (!sessionRes.ok) throw new Error('Session error');
       } catch (_) {}
 
       toast({ title: 'Shop created!', description: `Welcome, ${data.ownerName}. Your shop is pending review.` });
@@ -81,93 +80,95 @@ export default function ShopSignupPage() {
 
   return (
     <RoleAuthShell role="shop">
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <AuthInput
-            label="Owner Name"
-            icon={<User size={16} />}
-            type="text"
-            placeholder="John Doe"
-            error={errors.ownerName?.message}
-            {...register('ownerName')}
-          />
-          <AuthInput
-            label="Shop Name"
-            icon={<Store size={16} />}
-            type="text"
-            placeholder="Esse Boutique"
-            error={errors.shopName?.message}
-            {...register('shopName')}
-          />
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2 sm:col-span-1">
+            <AuthInput
+              icon={User}
+              placeholder="Owner full name"
+              error={errors.ownerName?.message}
+              {...register('ownerName')}
+            />
+          </div>
+          <div className="col-span-2 sm:col-span-1">
+            <AuthInput
+              icon={Store}
+              placeholder="Shop name"
+              error={errors.shopName?.message}
+              {...register('shopName')}
+            />
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <AuthInput
-            label="Email"
-            icon={<Mail size={16} />}
-            type="email"
-            placeholder="shop@example.com"
-            error={errors.email?.message}
-            {...register('email')}
-          />
-          <AuthInput
-            label="Phone"
-            icon={<Phone size={16} />}
-            type="tel"
-            placeholder="+237 6XX XXX XXX"
-            error={errors.phoneNumber?.message}
-            {...register('phoneNumber')}
-          />
-        </div>
-
-        <AuthSelect
-          label="Shop Type"
-          icon={<ShoppingBag size={16} />}
-          options={['Fashion', 'Electronics', 'Grocery', 'Pharmacy', 'Beauty', 'Home Decor', 'Books', 'Other']}
-          error={errors.shopType?.message}
-          {...register('shopType')}
+        <AuthInput
+          icon={Mail}
+          type="email"
+          placeholder="shop@example.com"
+          error={errors.email?.message}
+          {...register('email')}
         />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <AuthInput
-            label="City"
-            icon={<MapPin size={16} />}
-            type="text"
-            placeholder="Douala"
-            error={errors.city?.message}
-            {...register('city')}
-          />
-          <AuthInput
-            label="Address"
-            icon={<MapPin size={16} />}
-            type="text"
-            placeholder="Akwa, Douala"
-            error={errors.address?.message}
-            {...register('address')}
-          />
+        <AuthInput
+          icon={Phone}
+          type="tel"
+          placeholder="+237 6XX XXX XXX"
+          error={errors.phoneNumber?.message}
+          {...register('phoneNumber')}
+        />
+
+        {/* Shop type select styled to match RoleAuthShell */}
+        <div className="space-y-1.5">
+          <div className="relative">
+            <ShoppingBag className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none z-10" />
+            <select
+              {...register('shopType')}
+              className="w-full h-12 rounded-xl border bg-gray-900/60 text-white text-sm pl-10 pr-4 transition-all outline-none appearance-none focus:border-gray-500 focus:ring-2 focus:ring-white/10 border-gray-700/60"
+            >
+              {SHOP_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          {errors.shopType && <p className="text-red-400 text-xs ml-1">{errors.shopType.message}</p>}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <AuthInput
+              icon={MapPin}
+              placeholder="City (e.g. Douala)"
+              error={errors.city?.message}
+              {...register('city')}
+            />
+          </div>
+          <div>
+            <AuthInput
+              icon={MapPin}
+              placeholder="Street address"
+              error={errors.address?.message}
+              {...register('address')}
+            />
+          </div>
         </div>
 
         <div className="relative">
           <AuthInput
-            label="Password"
-            icon={<Lock size={16} />}
+            icon={Lock}
             type={showPw ? 'text' : 'password'}
-            placeholder="Min 8 chars, uppercase & number"
+            placeholder="Min 8 chars, 1 uppercase, 1 number"
             error={errors.password?.message}
             {...register('password')}
           />
           <button
             type="button"
             onClick={() => setShowPw(v => !v)}
-            className="absolute right-4 top-9 text-muted-foreground hover:text-foreground"
+            className="absolute right-4 top-3 text-gray-500 hover:text-white z-10"
           >
             {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
 
-        <AuthButton loading={loading}>Create Shop</AuthButton>
+        <AuthButton loading={loading}>Open My Shop</AuthButton>
 
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-sm text-gray-500">
           Already have a shop?{' '}
           <Link href="/shop/login" className="font-bold text-primary hover:underline">
             Sign in
