@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react';
 import { Bus, Package, Utensils, ShoppingBag } from 'lucide-react';
-import { useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { collection, query, where, getCountFromServer, Timestamp } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 
