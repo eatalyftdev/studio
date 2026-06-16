@@ -1,0 +1,836 @@
+# Eatalyft Platform Overhaul — Claude Code Master Prompt
+
+> **Usage:** Paste this entire prompt into a Claude Code session opened at the root of the Eatalyft monorepo. Claude Code will read the codebase, execute each phase sequentially, and commit changes per phase. Do not split this into multiple sessions — state carries across phases.
+
+---
+
+## 🧠 Context & Architecture Overview
+
+You are working on **Eatalyft** (`eatalyft.cm`), a multi-vertical super-app for Cameroon built on:
+
+- **Frontend:** Next.js 15 App Router (TypeScript), deployed on Vercel
+- **Auth:** Firebase Auth → Firebase ID token → HTTP-only 14-day session cookie (`__eatalyft_session`) → verified via Firebase Admin SDK in Next.js middleware
+- **Database:** Supabase (service role key, `persistSession: false`) — data layer only, NOT auth
+- **Payments:** EataPay microservice on Render (MeSomb webhook, HMAC-SHA256, `webhook_events` table)
+- **Mobile Apps:** React Native / Expo apps for Users, Agents, Drivers, and Vendors
+- **Geo:** PostGIS on Supabase — `ST_DWithin`, `ST_Distance` for nearest-driver/agent queries
+- **AI:** JARVIS assistant on Fly.io (Claude → Gemini → GPT-4o → Groq → Ollama fallback)
+- **Currency:** XAF (CFA Franc), mobile money via MTN/Orange (MeSomb)
+- **User Roles (16+):** superadmin, admin, user, driver, agent, vendor, hotel_manager, bus_operator, handyman, parcel_sender, parcel_receiver, support, moderator, analyst, partner, dispatcher
+
+**URL structure:** Role-prefixed paths on main domain — e.g. `/admin/dashboard`, `/vendor/dashboard`, `/driver/dashboard`
+
+**Session cookie:** `__eatalyft_session`
+
+Before writing any code, **read the full file tree** of the repo (`find . -type f -not -path "*/node_modules/*" -not -path "*/.git/*" | head -200`) to understand current structure. Then proceed phase by phase.
+
+---
+
+## PHASE 0 — Generate Architecture Map File
+
+**Before touching any feature code**, create the file `ARCHITECTURE.md` at the monorepo root. This file is the single source of truth for any AI agent or developer working on this codebase. It must contain:
+
+### `ARCHITECTURE.md` must include:
+
+```
+# Eatalyft Architecture Map
+Last updated: [current date]
+
+## 1. Repository Structure
+- Annotated directory tree (3 levels deep) with one-line purpose per folder/file
+- Which folders belong to web app, admin panel, mobile apps, microservices
+
+## 2. Tech Stack
+- Full stack with versions (Next.js version, RN/Expo version, Supabase SDK version, Firebase SDK version, etc.)
+- Deployment targets per sub-system (Vercel / Render / Fly.io / Expo EAS)
+
+## 3. Auth Flow (step-by-step)
+- Firebase Auth sign-in → ID token → POST /api/auth/session → HTTP-only cookie set
+- Middleware cookie verification → Firebase Admin SDK verifyIdToken
+- Role extraction → role-based redirect logic
+- Session expiry and refresh strategy
+- Cookie name: __eatalyft_session
+
+## 4. Database Schema Summary
+- All Supabase tables with columns (name, type, nullable, FK references)
+- All PostGIS-enabled tables
+- RLS policies summary (which tables have RLS on/off)
+- Key indexes and UNIQUE constraints (including reference + mesomb_pk on payments)
+- Webhook_events table schema
+- Supabase triggers (handle_new_user_wallet, etc.)
+
+## 5. API Surface
+- All Next.js API routes (/api/**) with method, purpose, auth requirement
+- EataPay microservice endpoints (Render) with method, purpose, webhook signature strategy
+- JARVIS AI endpoints (Fly.io) with model fallback chain
+
+## 6. Role → Route → Component Map
+- For each of the 16+ roles: their allowed paths, their dashboard entry point, their Supabase tables they read/write
+- Middleware redirect rules
+
+## 7. Mobile App Architecture
+- Folder structure per app (User / Agent / Driver / Vendor)
+- Shared component library location
+- API base URL config (pointing to Vercel Next.js API routes)
+- Auth strategy on mobile (Firebase Auth → token → API session cookie)
+- Navigation structure (screens per app)
+
+## 8. Payments (EataPay)
+- MeSomb webhook flow with HMAC-SHA256 verification
+- Payment states: initiated, pending, success, failed, reversed
+- savePaymentRecord function contract
+- idempotency key strategy (webhook_events table)
+
+## 9. Admin Panel Sections
+- Each admin panel section with its route, data source, and CRUD permissions
+
+## 10. App Remote Config System (NEW — see Phase 5)
+- How admin panel pushes config to mobile apps
+- Supabase table: app_remote_config
+- How mobile apps poll/subscribe to config on load
+
+## 11. Known Gotchas & Resolved Issues
+- Supabase Auth abandoned — do NOT re-introduce
+- persistSession: false on Supabase client
+- must_change_password redirect loop fix
+- Google Maps AdvancedMarkerElement (deprecated Marker removed)
+- Render deploy: 0.0.0.0 binding (not localhost)
+- PostgREST functions: no public exposure
+- Firebase Admin SDK must only be used server-side
+
+## 12. AI Agent Instructions
+- How to read this file to understand a task without reading all source files
+- Pattern: read ARCHITECTURE.md → identify affected module from Section 6/7 → read only those files → make targeted change
+- Token-saving strategy: always cite which section of ARCHITECTURE.md directed you to the right files
+```
+
+Write this file by actually reading the codebase — do not fabricate schema or routes. Use `find`, `cat`, and `grep` to extract real information. Once written, commit it: `git add ARCHITECTURE.md && git commit -m "docs: add ARCHITECTURE.md — full codebase map for AI agents and developers"`.
+
+---
+
+## PHASE 1 — Default Superadmin Account Creation
+
+### Goal
+Seed a default superadmin account so the admin panel is accessible immediately after deployment, with forced password change on first login.
+
+### Tasks
+
+**1.1 — Supabase: ensure `users` table has required columns**
+
+Check the `users` (or `profiles`) table. Confirm these columns exist — add via migration if missing:
+```sql
+ALTER TABLE public.users 
+  ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;
+```
+
+**1.2 — Create seed script**
+
+Create `scripts/seed-superadmin.ts` (or `.js`):
+
+```
+Logic:
+1. Check Firebase Auth for user with email: admin@eatalyft.cm
+   - If exists, skip Firebase creation
+   - If not, create with email/password: admin@eatalyft.cm / Eatalyft@2025!
+2. Get the Firebase UID
+3. Upsert into Supabase `users` table:
+   - firebase_uid: <uid>
+   - email: admin@eatalyft.cm
+   - role: 'superadmin'
+   - full_name: 'Super Admin'
+   - must_change_password: TRUE  ← forces password change on first login
+   - is_active: TRUE
+   - created_at: NOW()
+4. Print: "Superadmin seeded. Email: admin@eatalyft.cm | Temp password: Eatalyft@2025!"
+5. Print: "⚠ Change this password immediately after first login."
+```
+
+Add to `package.json`:
+```json
+"scripts": {
+  "seed:admin": "tsx scripts/seed-superadmin.ts"
+}
+```
+
+**1.3 — Admin panel: must_change_password gate**
+
+In the admin panel auth flow (`/admin/login` → redirect after login):
+- After session is established, check Supabase `users` row for `must_change_password === true`
+- If true → redirect to `/admin/change-password` before any other page
+- `/admin/change-password` page: form with new_password + confirm_password, calls `/api/admin/change-password`
+- API route updates Firebase password via Admin SDK, then sets `must_change_password = false` in Supabase
+- After successful change → redirect to `/admin/dashboard`
+- Middleware must allow `/admin/change-password` without triggering re-redirect loop
+
+**1.4 — Document in ARCHITECTURE.md Section 11**
+
+Append to "Known Gotchas": superadmin seed credentials and must_change_password gate.
+
+---
+
+## PHASE 2 — Fix Auth URLs, Redirect Loops & Homepage Behavior
+
+### Goal
+- Users land on `/` (homepage) and stay there unless they click a login/signup link
+- No redirect loops anywhere in the auth flow
+- Clean, predictable URL structure for login/signup per role
+
+### Tasks
+
+**2.1 — Audit current middleware**
+
+Read `middleware.ts` (or `middleware.js`) fully. Map every redirect rule. List all loops (e.g. authenticated user hits `/` → redirected to `/login` → redirected back, or `must_change_password` loop).
+
+**2.2 — Rewrite middleware with this logic:**
+
+```
+PUBLIC PATHS (no auth required, never redirect):
+  / (homepage)
+  /about
+  /contact
+  /terms
+  /privacy
+  /login          ← generic login (redirects to role-specific after auth)
+  /signup         ← generic signup
+  /admin/login
+  /driver/login
+  /vendor/login
+  /agent/login
+  /api/auth/**
+  /api/webhooks/**
+  /_next/**
+  /favicon.ico
+  /images/**
+
+HOMEPAGE RULE:
+  If user hits / → ALWAYS serve homepage, regardless of auth state
+  DO NOT redirect authenticated users away from / unless they click a dashboard link
+
+AUTHENTICATED + ROLE REDIRECT (only on /login or /signup pages):
+  If authenticated user lands on /login or /signup → redirect to their role dashboard
+  e.g. superadmin/admin → /admin/dashboard
+       driver → /driver/dashboard
+       vendor → /vendor/dashboard
+       agent → /agent/dashboard
+       user → /user/dashboard
+
+UNAUTHENTICATED + PROTECTED ROUTE:
+  Store intended URL in ?redirect= param
+  Redirect to appropriate login for that role prefix
+  e.g. /admin/** → /admin/login?redirect=<path>
+       /driver/** → /driver/login?redirect=<path>
+       /vendor/** → /vendor/login?redirect=<path>
+       /agent/** → /agent/login?redirect=<path>
+       /user/** → /login?redirect=<path>
+
+MUST CHANGE PASSWORD:
+  If authenticated but must_change_password === true:
+    Allow ONLY: /admin/change-password, /api/admin/change-password, /api/auth/**
+    Redirect all others to /admin/change-password (only for admin roles)
+
+LOOP PREVENTION:
+  If the redirect target === current path → do not redirect (break loop)
+  Max 1 redirect per request
+```
+
+**2.3 — Login pages: post-login redirect**
+
+After successful login, check for `?redirect=` param. If present and is a same-origin path → go there. Else → go to role dashboard. Implement this in the login action / callback handler.
+
+**2.4 — Signup pages**
+
+Signup should never auto-redirect unless the user explicitly submits the form and gets authenticated. The `/signup` page is public and does not trigger auth middleware.
+
+**2.5 — Test matrix** (write this as a comment block in middleware.ts for future devs):
+```
+Scenario → Expected behavior
+/ (unauthenticated) → serve homepage ✓
+/ (authenticated) → serve homepage ✓ (no redirect)
+/admin/dashboard (unauthenticated) → /admin/login?redirect=/admin/dashboard ✓
+/admin/login (already admin) → /admin/dashboard ✓
+/admin/login (unauthenticated) → serve login page ✓
+/admin/change-password (must_change_password=true) → serve page ✓
+/admin/dashboard (must_change_password=true) → /admin/change-password ✓
+/driver/dashboard (unauthenticated) → /driver/login?redirect=/driver/dashboard ✓
+```
+
+---
+
+## PHASE 3 — Universal Responsive Desktop Layout (All Modules)
+
+### Goal
+Every page across all 16+ role modules must render correctly on all screen sizes: mobile (≥ 320px), tablet (≥ 768px), desktop (≥ 1024px), wide (≥ 1440px).
+
+### Tasks
+
+**3.1 — Audit all pages**
+
+Run: `find . -path "*/app/**/*.tsx" -o -path "*/app/**/*.jsx" | grep -v node_modules`
+
+For each role module folder (`admin/`, `driver/`, `vendor/`, `agent/`, `user/`, `hotel/`, `bus/`, `handyman/`, etc.) list all page files.
+
+**3.2 — Create shared layout components**
+
+Create `components/layouts/RoleShell.tsx` — a responsive shell used by every role:
+
+```tsx
+Props:
+  role: string
+  sidebarItems: NavItem[]
+  children: React.ReactNode
+  pageTitle?: string
+
+Behavior:
+  - Desktop (≥1024px): sidebar (240px fixed) + main content area, header with role badge + user avatar
+  - Tablet (768–1023px): collapsible sidebar (icon-only collapsed, full on toggle)
+  - Mobile (<768px): bottom nav bar (max 5 items) + full-screen main, hamburger → slide-in drawer
+  - Sidebar collapses to icons on md breakpoint
+  - All content areas use max-w-7xl mx-auto px-4 sm:px-6 lg:px-8
+  - Page title renders as h1 in header breadcrumb
+```
+
+Create `components/layouts/PageContainer.tsx`:
+```tsx
+- Wraps all page content
+- Applies: w-full max-w-screen-2xl mx-auto
+- Responsive padding: p-4 md:p-6 lg:p-8
+- Handles overflow-x-hidden to prevent horizontal scroll
+```
+
+Create `components/layouts/DataTable.tsx` (responsive table wrapper):
+```tsx
+- On desktop: full table
+- On mobile: card-list view (each row becomes a card)
+- Uses a prop: columns={[{key, label, render}]}
+- Handles empty state and loading skeleton
+```
+
+**3.3 — Apply RoleShell to every role module**
+
+For each role module layout file (e.g. `app/admin/layout.tsx`, `app/driver/layout.tsx`, etc.):
+- Import and wrap content in `<RoleShell role="..." sidebarItems={...}>`
+- Define `sidebarItems` array specific to that role (match existing nav links)
+- Ensure `<html>` has `lang="en"` and no overflow-x issues
+
+**3.4 — Fix all known overflow and wrapping issues**
+
+Search for: `grep -r "overflow-x-scroll\|whitespace-nowrap\|min-w-" --include="*.tsx" --include="*.jsx" -l`
+
+For each file found:
+- Wrap tables in `<div className="overflow-x-auto w-full">`
+- Replace fixed-width containers with responsive ones
+
+**3.5 — Viewport meta and global CSS**
+
+In `app/layout.tsx` (root):
+```tsx
+// Ensure this is in metadata or head:
+viewport: {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+}
+```
+
+In `globals.css`:
+```css
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+* {
+  box-sizing: border-box;
+}
+```
+
+---
+
+## PHASE 4 — Fix Mobile Apps & Their API Integration
+
+### Goal
+All 4 mobile apps (User, Driver, Agent, Vendor) must authenticate correctly, consume all Next.js API routes, and stay in sync with admin panel changes.
+
+### Tasks
+
+**4.1 — Standardize API base URL config**
+
+In each mobile app, ensure there is a single config file `config/api.ts`:
+```ts
+export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://eatalyft.cm';
+export const API_TIMEOUT = 15000;
+```
+
+All `fetch` calls must use `API_BASE_URL`. Search and replace any hardcoded URLs.
+
+**4.2 — Mobile Auth Flow Fix**
+
+Each mobile app must follow this exact auth pattern:
+
+```
+1. Firebase Auth (email/password or phone OTP) → getIdToken()
+2. POST ${API_BASE_URL}/api/auth/session
+   Body: { idToken }
+   → Server creates __eatalyft_session HTTP-only cookie
+3. All subsequent API calls include: credentials: 'include'
+4. On 401 → refresh Firebase token → retry once → if still 401 → logout + redirect to login screen
+5. On app foreground (AppState 'active') → refresh token silently
+```
+
+Create `hooks/useAuthSession.ts` in each mobile app (or shared lib):
+- Handles token refresh on foreground
+- Provides `isAuthenticated`, `user`, `logout`
+- Stores role locally in SecureStore (not the token — only role + uid for local routing)
+
+**4.3 — Shared mobile API client**
+
+If there's a monorepo with shared packages, create `packages/mobile-api-client/`:
+Otherwise create `lib/apiClient.ts` in each app:
+
+```ts
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+  if (response.status === 401) {
+    // Trigger token refresh and retry once
+    // If still 401 → emit logout event
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.message ?? `API error ${response.status}`);
+  }
+
+  return response.json();
+}
+```
+
+**4.4 — Audit all API routes consumed by mobile apps**
+
+For each mobile app, search for all `fetch(` and `axios(` calls. List the endpoints. For each endpoint:
+- Verify the Next.js API route exists
+- Verify it checks `__eatalyft_session` cookie and role
+- Add missing routes
+- Fix any routes that don't return proper JSON error shapes: `{ success: false, message: string, code?: string }`
+
+**4.5 — CORS & Cookie config for mobile**
+
+In `next.config.ts`, ensure:
+```ts
+async headers() {
+  return [
+    {
+      source: '/api/:path*',
+      headers: [
+        { key: 'Access-Control-Allow-Credentials', value: 'true' },
+        { key: 'Access-Control-Allow-Origin', value: process.env.MOBILE_APP_ORIGIN ?? '*' },
+        { key: 'Access-Control-Allow-Methods', value: 'GET,POST,PUT,PATCH,DELETE,OPTIONS' },
+        { key: 'Access-Control-Allow-Headers', value: 'Content-Type,Authorization' },
+      ],
+    },
+  ];
+},
+```
+
+For cookie on mobile WebView, ensure `SameSite=None; Secure` is set on `__eatalyft_session`.
+
+---
+
+## PHASE 5 — Admin Panel: Remote App Config & Screen Update System
+
+### Goal
+Admins can push configuration, feature flags, announcements, and screen settings to all mobile apps from the admin panel. Changes reflect on the app the next time the user opens or refreshes.
+
+### Tasks
+
+**5.1 — Supabase: create `app_remote_config` table**
+
+```sql
+CREATE TABLE IF NOT EXISTS public.app_remote_config (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  config_key TEXT NOT NULL UNIQUE,
+  config_value JSONB NOT NULL,
+  target_apps TEXT[] NOT NULL DEFAULT ARRAY['user','driver','agent','vendor'],
+  target_roles TEXT[] DEFAULT NULL, -- NULL = all roles
+  is_active BOOLEAN DEFAULT TRUE,
+  description TEXT,
+  updated_by UUID REFERENCES public.users(id),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_app_remote_config_active ON public.app_remote_config(is_active);
+ALTER TABLE public.app_remote_config ENABLE ROW LEVEL SECURITY;
+-- Only service role can write; authenticated users can read active configs
+CREATE POLICY "Public read active configs" ON public.app_remote_config
+  FOR SELECT USING (is_active = true);
+```
+
+**5.2 — API route: GET /api/app-config**
+
+```ts
+// Returns merged config for a given app + role
+// Mobile apps call this on launch
+Query params: ?app=user|driver|agent|vendor&role=<role>
+
+Response:
+{
+  configs: {
+    [config_key: string]: any  // merged JSONB values
+  },
+  fetchedAt: ISO string
+}
+```
+
+This route requires a valid `__eatalyft_session` cookie. Cache the response for 60s.
+
+**5.3 — Initial config keys to seed**
+
+Via a migration or seed script, insert default config keys:
+
+| config_key | Example value | Description |
+|---|---|---|
+| `maintenance_mode` | `{"enabled": false, "message": "We'll be back soon"}` | App-wide maintenance banner |
+| `feature_flags` | `{"new_chat_ui": false, "parcel_v2": true}` | Feature toggles |
+| `app_banner` | `{"show": false, "text": "", "color": "#FF6B00", "url": ""}` | Promo banner |
+| `min_app_version` | `{"user": "1.2.0", "driver": "1.1.0"}` | Force update gate |
+| `support_contact` | `{"phone": "+237...", "whatsapp": "+237..."}` | Contact overrides |
+| `ride_config` | `{"base_fare": 500, "per_km": 150, "currency": "XAF"}` | Fare config |
+| `delivery_config` | `{"min_order": 1000, "delivery_fee_base": 500}` | Delivery config |
+
+**5.4 — Admin panel: App Config section**
+
+Create `/admin/app-config` page with these sub-sections:
+
+```
+[ Feature Flags ] — toggle switches for each flag in feature_flags
+[ App Banners ] — form to set banner text, color, show/hide, link
+[ Maintenance Mode ] — toggle + message textarea
+[ Pricing Config ] — form fields for ride/delivery fare settings
+[ Force Update ] — min version fields per app
+[ Support Contacts ] — editable phone/WhatsApp fields
+[ Raw Config Editor ] — JSON editor for advanced keys (superadmin only)
+```
+
+Each section:
+- Loads current value from `app_remote_config` via Supabase
+- Has a **Save & Publish** button → PATCH `/api/admin/app-config`
+- Shows "Last updated by [name] at [time]"
+- Changes are immediately reflected in Supabase (Realtime)
+
+**5.5 — Admin panel: App Screens section**
+
+Create `/admin/app-screens` page:
+
+```
+Purpose: Control which screens/sections are visible per role in mobile apps
+
+UI:
+  - Left: App selector (User App / Driver App / Agent App / Vendor App)
+  - Right: List of screens with toggle (visible/hidden) and sort order drag-handle
+
+Supabase table: app_screen_config
+  id, app TEXT, screen_key TEXT, label TEXT, is_visible BOOLEAN, sort_order INT, icon TEXT, updated_at
+
+Admin can:
+  - Toggle screens on/off
+  - Reorder screens (drag and drop, saves sort_order)
+  - Rename screen labels
+  - Set icon (icon name string, matches mobile icon set)
+
+Changes publish immediately to Supabase. Mobile apps read on next launch.
+```
+
+**5.6 — Mobile apps: boot sequence with remote config**
+
+In each mobile app's entry point (`App.tsx` or root layout):
+
+```ts
+async function bootApp() {
+  // 1. Show splash screen
+  // 2. Check auth session → if not authenticated → go to login
+  // 3. If authenticated → fetch /api/app-config?app=<appType>&role=<role>
+  // 4. Store config in global state (Zustand / Context)
+  // 5. Check maintenance_mode → if true → show maintenance screen, block app
+  // 6. Check min_app_version → if current < min → show force update modal
+  // 7. Fetch app_screen_config → apply to navigation
+  // 8. Hide splash → show app
+}
+```
+
+---
+
+## PHASE 6 — Mobile Apps: Full Feature Parity & Skeleton Loading
+
+### Goal
+All 4 mobile apps are updated with all new features, use skeleton loading on every screen transition, and match admin panel data.
+
+### Tasks
+
+**6.1 — Skeleton loading system**
+
+Create `components/SkeletonLoader.tsx` in each mobile app (or shared lib):
+
+```tsx
+// Base skeleton pulse component
+export function SkeletonBox({ width, height, borderRadius = 4, style }: SkeletonBoxProps)
+export function SkeletonText({ lines = 3, lastLineWidth = '60%' }: SkeletonTextProps)
+export function SkeletonCard() // Card-shaped skeleton with image placeholder + 3 text lines
+export function SkeletonList({ count = 5 }: { count: number }) // N skeleton cards stacked
+export function SkeletonScreen() // Full-screen skeleton matching common layout
+
+Animation: use react-native-reanimated SharedValue with linear interpolation for pulse effect
+Color: light mode → #E0E0E0 / #F5F5F5 | dark mode → #2A2A2A / #1A1A1A
+```
+
+**6.2 — Apply skeleton loading to every screen**
+
+Pattern for every screen that fetches data:
+
+```tsx
+const [isLoading, setIsLoading] = useState(true);
+const [data, setData] = useState(null);
+
+useEffect(() => {
+  fetchData().then(d => {
+    setData(d);
+    setIsLoading(false);
+  });
+}, []);
+
+if (isLoading) return <SkeletonScreen />;  // or specific skeleton variant
+return <ActualScreen data={data} />;
+```
+
+Screens that must have skeletons:
+- Home/Dashboard screen (all apps)
+- Order list / Ride list / Delivery list
+- Order detail / Ride detail
+- Profile screen
+- Earnings screen (driver/agent)
+- Menu/Product list (vendor)
+- Notifications screen
+- Map screen (while geo loads)
+- Chat/Support screen
+
+**6.3 — User App updates**
+
+Ensure these screens are up-to-date and functional:
+- Home: app_banner from remote config visible at top if enabled
+- Track order/ride: real-time Supabase subscription
+- Notifications: unread badge count via Supabase Realtime
+- Support: WhatsApp link uses `support_contact.whatsapp` from remote config
+- Profile: edit + delete account (calls `/api/user/delete`)
+- Wallet/Payments: shows EataPay balance, transaction history
+
+**6.4 — Driver App updates**
+
+- Home: online/offline toggle → updates Supabase `drivers.is_online` + geo location
+- Incoming ride/delivery request: modal with accept/decline (10s auto-decline)
+- Active ride: map view with passenger location, navigation deeplink
+- Earnings: daily/weekly/monthly breakdown from Supabase
+- Documents: upload license, ID (to Supabase Storage)
+
+**6.5 — Agent App updates**
+
+- Home: pending parcel pickups near location (PostGIS `ST_DWithin`)
+- Parcel detail: scan QR / confirm pickup / confirm delivery
+- Earnings: commission per delivery
+- Zone assignment visible from profile
+
+**6.6 — Vendor App updates**
+
+- Dashboard: today's orders count, revenue, pending orders
+- Menu management: add/edit/delete items with image upload
+- Order queue: incoming orders with accept/reject, prep time setter
+- Order status update: marks order as ready → notifies driver
+- Store settings: hours, availability toggle → POST `/api/vendor/settings`
+
+---
+
+## PHASE 7 — Update All Documentation
+
+### Tasks
+
+**7.1 — Update `ARCHITECTURE.md`**
+
+After all phases are complete, update ARCHITECTURE.md with:
+- New tables: `app_remote_config`, `app_screen_config`
+- New API routes added in all phases
+- Updated auth flow (must_change_password gate)
+- Updated middleware rules
+- Mobile app boot sequence
+- Remote config system description
+
+**7.2 — Create `docs/API.md`**
+
+Auto-generate from all files in `app/api/**`:
+
+```
+For each API route file:
+  - Path
+  - Methods
+  - Auth: required / role
+  - Request body schema
+  - Response schema (success + error)
+  - Notes
+```
+
+**7.3 — Create `docs/MOBILE_APPS.md`**
+
+```
+# Mobile Apps Guide
+
+## Apps Overview
+- User App: [screens list]
+- Driver App: [screens list]
+- Agent App: [screens list]
+- Vendor App: [screens list]
+
+## Setup
+- Env vars required (EXPO_PUBLIC_API_URL, Firebase config)
+- EAS build commands
+- How remote config is fetched
+
+## Skeleton Loading
+- How to add skeleton to a new screen
+- SkeletonScreen vs SkeletonList vs SkeletonCard usage
+
+## Auth
+- Boot sequence
+- Token refresh strategy
+- Logout flow
+```
+
+**7.4 — Create `docs/ADMIN_PANEL.md`**
+
+```
+# Admin Panel Guide
+
+## Sections
+- For each /admin/* route: purpose, who can access, what data it shows
+
+## App Config
+- How to change feature flags
+- How to push a banner
+- How to update pricing
+
+## User Management
+- How to create a new admin
+- How to change roles
+- How to deactivate accounts
+```
+
+**7.5 — Update `README.md`**
+
+Ensure README has:
+- Project overview
+- Quick start (clone → env setup → seed admin → dev server)
+- Link to ARCHITECTURE.md
+- Link to docs/ folder
+- Deployment notes (Vercel, Render, Fly.io, EAS)
+
+---
+
+## PHASE 8 — Final Checks & Commit
+
+After all phases, run:
+
+```bash
+# Type check
+npx tsc --noEmit
+
+# Lint
+npx eslint . --ext .ts,.tsx --max-warnings 0
+
+# Check for common redirect loop patterns
+grep -r "redirect.*login.*redirect\|router.push.*login" --include="*.ts" --include="*.tsx" .
+
+# Verify ARCHITECTURE.md exists and is > 5KB (sanity check it's real content)
+ls -la ARCHITECTURE.md
+
+# Verify seed script exists
+ls -la scripts/seed-superadmin.ts
+```
+
+Then commit all changes:
+
+```bash
+git add -A
+git commit -m "feat: platform overhaul — admin seed, auth fixes, responsive layouts, mobile API sync, remote config system, skeleton loading, docs"
+```
+
+---
+
+## 🔑 Environment Variables Checklist
+
+Ensure these are set in `.env.local` (web) and Vercel dashboard:
+
+```env
+# Firebase Admin (server-side only)
+FIREBASE_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
+
+# Firebase Client (public)
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+
+# Supabase
+NEXT_PUBLIC_SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# EataPay / MeSomb
+MESOMB_APP_KEY=
+MESOMB_ACCESS_KEY=
+MESOMB_SECRET_KEY=
+EATAPAY_WEBHOOK_SECRET=
+
+# Session
+SESSION_COOKIE_NAME=__eatalyft_session
+SESSION_SECRET=  # for signing if needed
+
+# Mobile CORS
+MOBILE_APP_ORIGIN=*
+```
+
+For each Expo mobile app `.env`:
+```env
+EXPO_PUBLIC_API_URL=https://eatalyft.cm
+EXPO_PUBLIC_FIREBASE_API_KEY=
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=
+EXPO_PUBLIC_FIREBASE_PROJECT_ID=
+EXPO_PUBLIC_FIREBASE_APP_ID=
+```
+
+---
+
+## ⚠️ Critical Rules — Do Not Violate
+
+1. **Never re-introduce Supabase Auth** — auth is Firebase only
+2. **Always `persistSession: false`** on every Supabase client instance
+3. **Firebase Admin SDK is server-side only** — never import in client components or mobile code
+4. **All Supabase writes from mobile go through Next.js API routes** — never direct Supabase calls from mobile with service role key
+5. **`__eatalyft_session` cookie is HTTP-only** — never accessible from JS
+6. **Homepage `/` must never redirect** — authenticated or not
+7. **PostgREST functions must not be publicly exposed**
+8. **Render deployment must bind to 0.0.0.0, not localhost**
+9. **All monetary values in XAF (integers, no decimals)**
+10. **Skeleton loading is mandatory on every screen that makes an API call**
+
+---
+
+*End of prompt. Execute phase by phase, commit after each phase, and update ARCHITECTURE.md continuously.*
