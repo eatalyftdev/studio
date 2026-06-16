@@ -383,6 +383,7 @@ export async function POST(req: NextRequest) {
       hotel:        '/hotel/dashboard',
       dispatch:     '/dispatch/dashboard',
       ledger:       '/ledger/dashboard',
+      bus_operator: '/agency/dashboard',
       admin:        '/admin/dashboard',
       superadmin:   '/admin/dashboard',
     };

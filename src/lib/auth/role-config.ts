@@ -44,7 +44,7 @@ export const ROLE_CONFIG: Record<EatalyftRole, RoleEntry> = {
   staff:        { collection: 'staff',           loginPath: '/staff/login',      signupPath: null,                 dashboardPath: '/staff/dashboard',     label: 'Staff',         allowSelfSignup: false },
   hotel:        { collection: 'hotels',          loginPath: '/hotel/login',      signupPath: '/hotel/signup',      dashboardPath: '/hotel/dashboard',     label: 'Hotel',         allowSelfSignup: true  },
   handyman:     { collection: 'handymen',        loginPath: '/handyman/login',   signupPath: '/handyman/signup',   dashboardPath: '/handyman/dashboard',  label: 'Handyman',      allowSelfSignup: true  },
-  bus_operator: { collection: 'bus_operators',   loginPath: '/bus/login',        signupPath: '/bus/signup',        dashboardPath: '/bus/dashboard',       label: 'Bus Operator',  allowSelfSignup: true  },
+  bus_operator: { collection: 'bus_operators',   loginPath: '/agency/login',     signupPath: '/agency/signup',     dashboardPath: '/agency/dashboard',    label: 'Bus Operator',  allowSelfSignup: true  },
   store:        { collection: 'stores',          loginPath: '/store/login',      signupPath: '/store/signup',      dashboardPath: '/store/dashboard',     label: 'Store',         allowSelfSignup: true  },
   // Extended
   creator:      { collection: 'creators',        loginPath: '/creator/login',    signupPath: '/creator/signup',    dashboardPath: '/creator/dashboard',   label: 'Creator',       allowSelfSignup: true  },

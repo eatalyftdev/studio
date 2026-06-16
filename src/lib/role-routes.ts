@@ -25,7 +25,7 @@ export const ROLE_DASHBOARD_MAP: Record<string, string> = {
   staff:           '/staff/dashboard',
   hotel:           '/hotel/dashboard',
   handyman:        '/handyman/dashboard',
-  bus_operator:    '/bus/dashboard',
+  bus_operator:    '/agency/dashboard',
   store:           '/store/dashboard',
   // Extended roles
   creator:         '/creator/dashboard',
@@ -57,7 +57,7 @@ export const ROLE_LOGIN_MAP: Record<string, string> = {
   staff:           '/staff/login',
   hotel:           '/hotel/login',
   handyman:        '/handyman/login',
-  bus_operator:    '/bus/login',
+  bus_operator:    '/agency/login',
   store:           '/store/login',
   // Extended roles
   creator:         '/creator/login',
@@ -91,7 +91,7 @@ export function getLoginPathForRoute(pathname: string): string {
   if (pathname.startsWith('/station'))    return '/station/login';
   if (pathname.startsWith('/ledger'))     return '/ledger/login';
   if (pathname.startsWith('/creator'))    return '/creator/login';
-  if (pathname.startsWith('/bus'))        return '/bus/login';
+  if (pathname.startsWith('/bus'))        return '/agency/login';
   if (pathname.startsWith('/store'))      return '/store/login';
   if (pathname.startsWith('/staff'))      return '/staff/login';
   if (pathname.startsWith('/user'))       return '/user/login';

@@ -56,13 +56,13 @@ const PASSTHROUGH_PREFIXES = [
   // Customer / user auth (user and customer are the same role)
   '/user/login',
   '/user/signup',
-  '/login',
   // Staff & operations (no self-signup)
   '/admin/login',
   '/staff/login',
   '/dispatch/login',
   '/ledger/login',
   '/station/login',
+  '/station/signup',
   // Partner roles with self-signup
   '/driver/login',
   '/driver/signup',
@@ -80,9 +80,6 @@ const PASSTHROUGH_PREFIXES = [
   '/handyman/signup',
   '/nanny/login',
   '/nanny/signup',
-  // New canonical roles
-  '/bus/login',
-  '/bus/signup',
   '/store/login',
   '/store/signup',
   '/influencer/login',
