@@ -85,6 +85,9 @@ const PASSTHROUGH_PREFIXES = [
   '/influencer/login',
   '/forgot-password',
   '/verify',
+  // Public discovery pages (booking itself requires auth)
+  '/bus',
+  '/trips',
 ];
 
 /** File extensions that never need auth. */

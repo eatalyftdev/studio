@@ -350,7 +350,7 @@ export function getLoginForPath(path: string): string {
   if (path.startsWith('/station'))   return '/station/login'
   if (path.startsWith('/ledger'))    return '/ledger/login'
   if (path.startsWith('/dispatch'))  return '/dispatch/login'
-  return '/login'
+  return '/user/login'
 }
 
 // ── Aliases for instruction-spec compatibility ────────────────────────────────

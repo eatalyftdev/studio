@@ -36,6 +36,8 @@ const PUBLIC_PREFIXES = [
   '/admin/login', '/agency/login', '/creator/login', '/dispatch/login',
   '/ledger/login', '/hotel/login', '/handyman/login', '/nanny/login',
   '/station/login', '/auth/',
+  // Public discovery pages — unauthenticated browsing is allowed
+  '/bus', '/trips',
 ];
 
 function isPublicPath(pathname: string): boolean {

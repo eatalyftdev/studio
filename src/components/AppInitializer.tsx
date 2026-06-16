@@ -265,7 +265,10 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     pathname.startsWith('/auth/reset-password') ||
     pathname.startsWith('/auth/confirm') ||
     pathname.startsWith('/auth/callback') ||
-    pathname.startsWith('/admin/setup');
+    pathname.startsWith('/admin/setup') ||
+    // Public discovery pages (browsing without login; booking requires auth)
+    pathname.startsWith('/bus') ||
+    pathname.startsWith('/trips');
 
   const isLoading = (!maintenanceLoaded || !launchLoaded || !themeLoaded) && !isPublicUnblockedPath;
 
