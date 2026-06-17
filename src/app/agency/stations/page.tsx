@@ -102,9 +102,8 @@ export default function AgencyStationsPage() {
     const subAgentsQuery = useMemoFirebase(() => {
         if (!resolvedAgencyId || !firestore) return null;
         return query(
-            collection(firestore, 'users'),
-            where('managedAgencyId', '==', resolvedAgencyId),
-            where('role', '==', 'sub_agent')
+            collection(firestore, 'sub_agents'),
+            where('managedAgencyId', '==', resolvedAgencyId)
         );
     }, [resolvedAgencyId, firestore]);
 

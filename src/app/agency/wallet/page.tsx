@@ -131,7 +131,7 @@ export default function AgencyWalletPage() {
   }, [user, firestore]);
 
   const walletRef = useMemoFirebase(() => (firestore && resolvedAgencyId) ? doc(firestore, 'wallets', resolvedAgencyId) : null, [firestore, resolvedAgencyId]);
-  const transactionsQuery = useMemoFirebase(() => (firestore && resolvedAgencyId) ? query(collection(firestore, 'users', resolvedAgencyId, 'transactions'), orderBy('transactionDate', 'desc'), limit(20)) : null, [firestore, resolvedAgencyId]);
+  const transactionsQuery = useMemoFirebase(() => (firestore && resolvedAgencyId) ? query(collection(firestore, 'agencies', resolvedAgencyId, 'transactions'), orderBy('transactionDate', 'desc'), limit(20)) : null, [firestore, resolvedAgencyId]);
   
   const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);

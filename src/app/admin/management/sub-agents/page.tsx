@@ -71,7 +71,7 @@ export default function SubAgentsManagementPage() {
 
   const subAgentsRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'users'), where('role', '==', 'sub_agent'));
+    return query(collection(firestore, 'sub_agents'));
   }, [firestore]);
 
   const agenciesRef = useMemoFirebase(() => {
@@ -119,7 +119,7 @@ export default function SubAgentsManagementPage() {
     if (!firestore) return;
     setActionId(agent.id);
     try {
-      await updateDoc(doc(firestore, 'users', agent.id), {
+      await updateDoc(doc(firestore, 'sub_agents', agent.id), {
         status: suspend ? 'suspended' : 'active',
         updatedAt: serverTimestamp(),
       });
@@ -133,7 +133,7 @@ export default function SubAgentsManagementPage() {
     if (!firestore) return;
     setActionId(agent.id);
     try {
-      await deleteDoc(doc(firestore, 'users', agent.id));
+      await deleteDoc(doc(firestore, 'sub_agents', agent.id));
       toast({ title: 'Sub-Agent Removed', description: `${agent.name || agent.email} has been permanently removed.` });
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });

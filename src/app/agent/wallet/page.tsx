@@ -113,7 +113,7 @@ export default function AgentWalletPage() {
   };
 
   const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
-  const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(20)) : null, [firestore, user]);
+  const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'delivery_agents', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(20)) : null, [firestore, user]);
   
   const { data: wallet, isLoading: isWalletLoading } = useDoc<DriverWallet>(walletRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);

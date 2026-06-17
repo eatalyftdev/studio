@@ -154,7 +154,7 @@ export default function DispatchManagementPage() {
 
   const dispatchersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'users'), where('role', '==', 'dispatch'));
+    return query(collection(firestore, 'dispatch'));
   }, [firestore]);
 
   const { data: dispatchers, isLoading } = useCollection<Dispatcher>(dispatchersQuery);

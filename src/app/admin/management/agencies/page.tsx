@@ -259,7 +259,7 @@ const StaffCluster = ({ agencyId }: { agencyId: string }) => {
     const firestore = useFirestore();
     const staffQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'users'), where('managedAgencyId', '==', agencyId));
+        return query(collection(firestore, 'sub_agents'), where('managedAgencyId', '==', agencyId));
     }, [firestore, agencyId]);
 
     const { data: staff, isLoading } = useCollection<any>(staffQuery);

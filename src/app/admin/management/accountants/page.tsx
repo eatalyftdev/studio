@@ -143,7 +143,7 @@ export default function AccountantManagementPage() {
 
   const accountantsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'users'), where('role', '==', 'accountant'));
+    return query(collection(firestore, 'accountants'));
   }, [firestore]);
 
   const { data: accountants, isLoading } = useCollection<Accountant>(accountantsQuery);

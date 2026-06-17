@@ -25,21 +25,7 @@ export async function createVendorAction(data: any) {
     const uid = userRecord.uid;
     const batch = db.batch();
 
-    // 2. Initialize Central Identity Node
-    const userRef = db.collection('users').doc(uid);
-    batch.set(userRef, {
-      id: uid,
-      uid: uid,
-      firstName: data.name.split(' ')[0],
-      lastName: data.name.split(' ').slice(1).join(' ') || '',
-      email: data.email,
-      phoneNumber: data.phoneNumber,
-      role: 'vendor',
-      active: true,
-      createdAt: Timestamp.now(),
-    });
-
-    // 3. Initialize Culinary Partner Node with Geospatial Intelligence
+    // 2. Initialize Culinary Partner Node with Geospatial Intelligence
     const vendorRef = db.collection('vendors').doc(uid);
     batch.set(vendorRef, {
       id: uid,

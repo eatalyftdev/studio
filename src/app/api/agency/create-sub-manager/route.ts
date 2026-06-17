@@ -46,22 +46,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Authorisation: caller must be the agency owner, a sub_agent of that agency, or a platform admin
+  // Authorisation: use Firebase Auth custom claims (role) + check agencies collection
   try {
-    const callerSnap = await db.collection('users').doc(callerUid).get();
-    const callerData = callerSnap.exists ? callerSnap.data()! : {};
-    const callerRole = callerData.role as string | undefined;
-    const isAdmin = callerRole === 'admin' || callerRole === 'super_admin' || callerRole === 'superAdmin';
-
-    // Agency managers are stored with their uid == agencyId OR with role agency_manager + managedAgencyId
-    const isAgencyManager =
-      callerRole === 'agency_manager' &&
-      (callerUid === agencyId || callerData.managedAgencyId === agencyId);
-
-    // Also allow if the caller owns the agency directly (uid == agencyId, legacy pattern)
+    const callerRecord = await auth.getUser(callerUid);
+    const callerRole = (callerRecord.customClaims as any)?.role as string | undefined;
+    const isAdmin = callerRole === 'admin' || callerRole === 'super_admin';
     const isAgencyOwner = callerUid === agencyId;
 
-    if (!isAdmin && !isAgencyManager && !isAgencyOwner) {
+    // Agency managers are stored in agencies/{agencyId} with managerId == callerUid
+    let isAgencyManager = false;
+    if (!isAdmin && !isAgencyOwner && callerRole === 'agency_manager') {
+      const agencySnap = await db.collection('agencies').doc(agencyId).get();
+      isAgencyManager = agencySnap.exists && agencySnap.data()?.managerId === callerUid;
+    }
+
+    if (!isAdmin && !isAgencyOwner && !isAgencyManager) {
       return NextResponse.json({ success: false, error: 'Forbidden: not authorised for this agency' }, { status: 403 });
     }
   } catch (err: any) {
@@ -79,8 +78,10 @@ export async function POST(request: NextRequest) {
 
     const uid = userRecord.uid;
 
-    // 2. Write /users/{uid} profile
-    await db.collection('users').doc(uid).set({
+    // 2. Write sub_agents/{uid} profile
+    await auth.setCustomUserClaims(uid, { role: 'sub_agent' });
+    await db.collection('sub_agents').doc(uid).set({
+      uid,
       name,
       email,
       phoneNumber: phoneNumber || '',
