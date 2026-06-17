@@ -59,8 +59,10 @@ export default function robots(): MetadataRoute.Robots {
           // Vendor / Restaurant role — login & signup only
           '/vendor/login',
           '/vendor/signup',
-          // Delivery Agent role — login only (signup at /signup/delivery)
+          // Delivery Agent role
           '/agent/login',
+          '/delivery/login',
+          '/delivery/signup',
           // Signup flows for all roles
           '/signup/driver',
           '/signup/driver/signup',
@@ -70,15 +72,7 @@ export default function robots(): MetadataRoute.Robots {
           '/signup/handyman',
           '/signup/nanny',
           '/signup/hotel',
-          '/signup/delivery',
-          '/signup/delivery/login',
-          '/signup/delivery/register',
           '/signup/influencer',
-        
-          // Role login pages under /login/*
-          '/login/handyman',
-          '/login/nanny',
-          '/login/hotel',
           // Provider public portfolio pages
           '/handyman/[proId]/portfolio',
           '/nanny/[proId]/portfolio',

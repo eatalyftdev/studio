@@ -85,9 +85,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // ── Delivery Agent pages (public) ────────────────────────────────────
     e('/agent/login',                0.85, 'monthly'),
-    e('/signup/delivery',            0.9,  'monthly'),
-    e('/signup/delivery/login',      0.75, 'monthly'),
-    e('/signup/delivery/register',   0.75, 'monthly'),
+    e('/delivery/login',             0.85, 'monthly'),
+    e('/delivery/signup',            0.9,  'monthly'),
 
     // ── Bus Agency pages (public) ─────────────────────────────────────────
     e('/signup/agency',              0.85, 'monthly'),

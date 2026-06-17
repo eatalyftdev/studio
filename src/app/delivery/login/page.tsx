@@ -2,7 +2,7 @@ import React, { Suspense } from 'react';
 import { SubdomainLogin } from '@/components/auth/SubdomainLogin';
 import LoadingSpinner from '@/components/loading-spinner';
 
-export default function LoginPage() {
+export default function DeliveryLoginPage() {
   return (
     <Suspense fallback={<LoadingSpinner />}>
       <SubdomainLogin />

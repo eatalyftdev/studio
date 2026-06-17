@@ -1,0 +1,382 @@
+# Eatalyft — Role Route Cleanup, Signup Loop Fix & Phone OTP Signup
+
+> Paste this into a Claude Code session at the repo root. Read everything in Step 0 before changing anything — this touches routing, middleware, and auth simultaneously, and the order matters.
+
+---
+
+## Problem Statement
+
+A build output shows these routes currently existing under the wrong parent:
+
+```
+/user/login
+/user/login/dispatch          ← wrong, dispatch is its own role
+/user/login/handyman          ← wrong, handyman is its own role
+/user/login/hotel             ← wrong, hotel is its own role
+/user/login/nanny             ← wrong, nanny is its own role
+/user/signup
+/user/signup/delivery/login   ← wrong, delivery is its own role, and nested under signup is doubly wrong
+/user/signup/delivery/register ← wrong, should be /delivery/signup, not /register
+/vendor
+```
+
+`dispatch`, `handyman`, `hotel`, `nanny`, and `delivery` are **not** sub-types of the `user` (customer) role — they are their own roles, exactly like `driver`, `vendor`, and `agent` already are. Nesting their auth pages inside `/user/**` is the bug. Every role gets its own top-level `/{role}/login` and `/{role}/signup` — never nested inside another role's namespace.
+
+There are two more bugs to fix in the same pass:
+
+1. On the customer-facing `/user/signup` page, clicking to create an account bounces the user back to `/user/login` instead of showing the signup form.
+2. `/user/signup` currently only supports (or attempts) one signup method. It needs to support **both** email/password and phone number + OTP, using Firebase Authentication as documented.
+
+---
+
+## Step 0 — Read Before You Write
+
+```bash
+# 1. Map every existing auth-related route
+find . -path "*/app/user*" -o -path "*/app/driver*" -o -path "*/app/vendor*" -o -path "*/app/agent*" -o -path "*/app/admin*" -o -path "*/app/dispatch*" -o -path "*/app/handyman*" -o -path "*/app/hotel*" -o -path "*/app/nanny*" -o -path "*/app/delivery*" | grep -v node_modules
+
+# 2. Read the middleware in full
+cat middleware.ts   # or middleware.js
+
+# 3. Read the existing driver and vendor login/signup pages — these are your reference
+#    pattern for how a correctly-structured role's auth pages should look.
+cat app/driver/login/page.tsx
+cat app/driver/signup/page.tsx 2>/dev/null || echo "no driver signup — check if driver accounts are admin-provisioned only"
+cat app/vendor/login/page.tsx
+cat app/vendor/signup/page.tsx 2>/dev/null || echo "no vendor signup — check if vendor accounts are admin-provisioned only"
+
+# 4. Read the current /user/signup and /user/login pages fully
+cat app/user/signup/page.tsx
+cat app/user/login/page.tsx
+
+# 5. Find every internal link pointing at the broken paths, so you can fix references, not just move files
+grep -rn "user/login/dispatch\|user/login/handyman\|user/login/hotel\|user/login/nanny\|user/signup/delivery" --include="*.tsx" --include="*.ts" . | grep -v node_modules
+```
+
+**Before moving anything**, determine for each of `dispatch`, `handyman`, `hotel`, `nanny`, and `delivery` whether that role is meant to be:
+- **Self-signup** (the role applies for an account themselves, like a driver or vendor likely does), or
+- **Admin-provisioned only** (an admin creates the account from the admin panel and the person only ever logs in — common for internal/operational roles like dispatch).
+
+Check the admin panel for a "create staff account" or "create {role} account" flow (`grep -rn "createUser\|admin.*create.*account" app/admin --include="*.tsx"`). If such a flow exists for a role, that role almost certainly does **not** need a public self-signup page — only `/{role}/login`. If no such admin flow exists for a role, build it a `/{role}/signup` page mirroring the closest existing self-signup role (driver or vendor). Do not guess — match what the rest of the app already does for similar roles.
+
+---
+
+## Phase 1 — Restructure Routes
+
+Move/create routes so the final structure is:
+
+```
+/user/login                      (existing — customer login, keep)
+/user/signup                     (existing — customer signup, keep, gets fixed in Phase 3 & 4)
+/driver/login                    (existing — keep)
+/driver/signup                   (existing if self-signup — keep)
+/vendor/login                    (existing — keep)
+/vendor/signup                   (existing if self-signup — keep)
+/agent/login                     (existing — keep)
+/admin/login                     (existing — keep, no public signup)
+/dispatch/login                  (move from /user/login/dispatch)
+/dispatch/signup                 (create only if dispatch is self-signup per Step 0 audit)
+/handyman/login                  (move from /user/login/handyman)
+/handyman/signup                 (create only if self-signup per audit)
+/hotel/login                     (move from /user/login/hotel)
+/hotel/signup                    (create only if self-signup per audit)
+/nanny/login                     (move from /user/login/nanny)
+/nanny/signup                    (create only if self-signup per audit)
+/delivery/login                  (move from /user/signup/delivery/login)
+/delivery/signup                 (move from /user/signup/delivery/register, rename register → signup)
+```
+
+For each move:
+1. `git mv` the file to its new path (preserves history) rather than delete+recreate.
+2. Update the page's internal copy if it references its old nested path anywhere (breadcrumbs, form action URLs, redirect targets).
+3. Search and fix every reference to the old path found in Step 0's grep output — links in nav menus, the homepage's "for partners" section, the admin panel's role picker, anywhere.
+4. Delete the now-empty old directories (`app/user/login/dispatch`, etc.) — do not leave orphaned folders.
+
+If any of these old paths might be bookmarked or already shared externally (ask yourself: has this app been in any kind of use yet?), add a redirect for backward compatibility instead of a hard delete:
+```ts
+// next.config.ts
+async redirects() {
+  return [
+    { source: '/user/login/dispatch', destination: '/dispatch/login', permanent: true },
+    { source: '/user/login/handyman', destination: '/handyman/login', permanent: true },
+    { source: '/user/login/hotel', destination: '/hotel/login', permanent: true },
+    { source: '/user/login/nanny', destination: '/nanny/login', permanent: true },
+    { source: '/user/signup/delivery/login', destination: '/delivery/login', permanent: true },
+    { source: '/user/signup/delivery/register', destination: '/delivery/signup', permanent: true },
+  ];
+},
+```
+If this app has no real users yet (pre-launch), skip the redirects and just do a clean move — don't carry permanent cruft into `next.config.ts` for paths nobody has ever used.
+
+---
+
+## Phase 2 — Update Middleware for the New Roles
+
+Open `middleware.ts` and extend the role maps to include the newly-promoted top-level roles. Follow the exact pattern already established for `driver`, `vendor`, and `agent` — do not invent a different structure.
+
+```ts
+const PUBLIC_PATHS = new Set([
+  '/',
+  // ...existing public paths...
+  '/dispatch/login',
+  '/handyman/login',
+  '/hotel/login',
+  '/nanny/login',
+  '/delivery/login',
+  // Only add the corresponding /signup path here if that role is self-signup per the Step 0 audit:
+  // '/dispatch/signup', '/handyman/signup', '/hotel/signup', '/nanny/signup', '/delivery/signup',
+]);
+
+const ROLE_LOGIN_MAP: Record<string, string> = {
+  // ...existing entries...
+  '/dispatch': '/dispatch/login',
+  '/handyman': '/handyman/login',
+  '/hotel':    '/hotel/login',
+  '/nanny':    '/nanny/login',
+  '/delivery': '/delivery/login',
+};
+
+const ROLE_ALLOWED: Record<string, string[]> = {
+  // ...existing entries...
+  '/dispatch': ['dispatch', 'superadmin', 'admin'],
+  '/handyman': ['handyman', 'superadmin', 'admin'],
+  '/hotel':    ['hotel', 'superadmin', 'admin'],
+  '/nanny':    ['nanny', 'superadmin', 'admin'],
+  '/delivery': ['delivery', 'superadmin', 'admin'],
+};
+```
+
+Also extend the `dashboardMap` (used when a logged-in user lands on the wrong role's pages) in the same file:
+```ts
+const dashboardMap: Record<string, string> = {
+  // ...existing entries...
+  dispatch: '/dispatch/dashboard',
+  handyman: '/handyman/dashboard',
+  hotel:    '/hotel/dashboard',
+  nanny:    '/nanny/dashboard',
+  delivery: '/delivery/dashboard',
+};
+```
+
+Apply the same "never redirect automatically unless the user clicked something" rule from earlier work to every one of these new login pages — no `useEffect` redirects on mount, full stop.
+
+---
+
+## Phase 3 — Fix the Signup → Login Redirect Loop
+
+This is the same bug class fixed previously on the admin signup flow, recurring here on `/user/signup`. Audit it specifically:
+
+```bash
+grep -n "useEffect\|router.push\|router.replace\|redirect(" app/user/signup/page.tsx
+```
+
+Look for any of these patterns and remove them:
+```tsx
+// ❌ Remove — signup pages are for unauthenticated users, this is expected
+useEffect(() => {
+  if (!user) router.push('/user/login');
+}, [user]);
+
+// ❌ Remove — wrong destination on success
+async function handleSignup() {
+  // ...
+  router.push('/user/login'); // should go to dashboard or verification step, not back to login
+}
+```
+
+Also check the "Already have an account? Log in" link on the signup page itself — confirm it's a deliberate `<Link href="/user/login">`, not a redirect firing without a click:
+```tsx
+// ✅ This is fine — it's a link the user clicks, not an automatic redirect
+<Link href="/user/login">Already have an account? Log in</Link>
+```
+
+The correct behavior end to end: visiting `/user/signup` while logged out always shows the signup form, with no automatic redirect; submitting it successfully takes the user into the app (dashboard, or an email/phone verification step if one exists) — never back to the login page.
+
+---
+
+## Phase 4 — Email/Password Signup (Firebase)
+
+If `/user/signup` doesn't already do this cleanly, implement it per Firebase's documented client flow:
+
+```tsx
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
+
+async function handleEmailSignup(email: string, password: string, fullName: string) {
+  const credential = await createUserWithEmailAndPassword(auth, email, password);
+  await updateProfile(credential.user, { displayName: fullName });
+  const idToken = await credential.user.getIdToken();
+
+  const res = await fetch('/api/auth/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken, signupMethod: 'email', fullName }),
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) throw new Error(data.message ?? 'Signup failed');
+  return data;
+}
+```
+
+Update `/api/auth/session` (the same route used at login) to accept an optional `signupMethod` and `fullName`, and to **create** the Supabase `users` row if one doesn't yet exist for this `firebase_uid` (upsert, not just select):
+```ts
+const { data: existing } = await supabase.from('users').select('id').eq('firebase_uid', uid).maybeSingle();
+
+if (!existing) {
+  await supabase.from('users').insert({
+    firebase_uid: uid,
+    email: decoded.email ?? null,
+    phone: decoded.phone_number ?? null,
+    full_name: fullName ?? null,
+    role: 'user',
+    signup_method: signupMethod ?? 'email',
+    is_active: true,
+  });
+}
+```
+
+Handle Firebase's documented error codes with readable messages: `auth/email-already-in-use`, `auth/weak-password`, `auth/invalid-email`.
+
+---
+
+## Phase 5 — Phone Number + OTP Signup (Firebase, Web)
+
+Add a method toggle to `/user/signup`: two tabs, "Email" and "Phone." The phone tab implements Firebase's documented phone auth flow for web — `RecaptchaVerifier` + `signInWithPhoneNumber` + `confirmationResult.confirm()`:
+
+```tsx
+'use client';
+import { useState, useRef } from 'react';
+import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
+
+export function PhoneSignupForm() {
+  const [phone, setPhone] = useState('+237');
+  const [otp, setOtp] = useState('');
+  const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
+  const [step, setStep] = useState<'enter-phone' | 'enter-otp'>('enter-phone');
+  const [error, setError] = useState('');
+  const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
+
+  function getRecaptcha() {
+    if (!recaptchaRef.current) {
+      recaptchaRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+    }
+    return recaptchaRef.current;
+  }
+
+  async function sendCode() {
+    setError('');
+    try {
+      const verifier = getRecaptcha();
+      const result = await signInWithPhoneNumber(auth, phone, verifier);
+      setConfirmation(result);
+      setStep('enter-otp');
+    } catch (err: any) {
+      // Reset the verifier so the user can retry — required by Firebase's documented pattern
+      recaptchaRef.current?.clear();
+      recaptchaRef.current = null;
+      setError(err?.code === 'auth/invalid-phone-number' ? 'Enter a valid phone number, including country code.' : 'Could not send code. Try again.');
+    }
+  }
+
+  async function verifyCode() {
+    setError('');
+    try {
+      if (!confirmation) return;
+      const credential = await confirmation.confirm(otp);
+      const idToken = await credential.user.getIdToken();
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken, signupMethod: 'phone' }),
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message);
+      window.location.href = '/user/dashboard';
+    } catch {
+      setError('Incorrect code. Please try again.');
+    }
+  }
+
+  return (
+    <div>
+      <div id="recaptcha-container" />
+      {step === 'enter-phone' ? (
+        <>
+          <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+237 6XX XXX XXX" />
+          <button onClick={sendCode}>Send code</button>
+        </>
+      ) : (
+        <>
+          <input value={otp} onChange={e => setOtp(e.target.value)} placeholder="Enter 6-digit code" />
+          <button onClick={verifyCode}>Verify & continue</button>
+        </>
+      )}
+      {error && <p className="text-red-500 text-sm">{error}</p>}
+    </div>
+  );
+}
+```
+
+Firebase setup checklist for this to work (verify each, per Firebase's documentation):
+- Phone sign-in is enabled in **Firebase Console → Authentication → Sign-in method**.
+- The web app's domain (and `localhost` for dev) is listed under **Authentication → Settings → Authorized domains**.
+- For development, add a few **test phone numbers** in Firebase Console (Authentication → Sign-in method → Phone → Phone numbers for testing) so signup can be tested repeatedly without burning real SMS quota or hitting rate limits.
+- Cameroonian numbers must be submitted in **E.164 format** (`+237XXXXXXXXX`) — the input above defaults to `+237` as a starting prefix; validate the rest is digits only before calling `signInWithPhoneNumber`.
+
+Update the Supabase upsert in `/api/auth/session` to also store `phone: decoded.phone_number` when the user signed up via phone (already shown in Phase 4's snippet).
+
+---
+
+## Phase 6 — Phone OTP on the Mobile App (Important Caveat)
+
+The web flow above (`RecaptchaVerifier` + `signInWithPhoneNumber`) does **not** work the same way in the Expo customer app, and the popular `expo-firebase-recaptcha` package is now considered legacy — Expo's own current documentation directs developers toward **React Native Firebase** (`@react-native-firebase/auth`) for phone auth instead. Two real options, pick one and be explicit about the tradeoff:
+
+**Option A — `@react-native-firebase/auth` (recommended, matches Expo's current guidance):**
+- Requires `expo-dev-client` — this **no longer works inside plain Expo Go**, the app needs a custom development build.
+- Install `@react-native-firebase/app` and `@react-native-firebase/auth`, plus the `@react-native-firebase/auth` config plugin in `app.json` (required specifically for phone auth, not just for the base auth module).
+- On iOS, the plugin sets up reCAPTCHA verification automatically; on Android it uses Play Integrity / SafetyNet under the hood with reCAPTCHA as a fallback.
+- The call pattern is `auth().signInWithPhoneNumber(phoneNumber)` returning a confirmation object with `.confirm(code)` — conceptually identical to the web flow above, but no manual `RecaptchaVerifier` setup needed.
+
+**Option B — keep the customer mobile app on email/password only for now, and offer phone OTP as a web-only signup path** until there's room to invest in the custom dev client build required for Option A.
+
+Decide which option fits the current mobile app build pipeline (check whether the app is still using Expo Go or already has a custom dev client / EAS build configured — `grep -n "expo-dev-client" package.json`), and implement accordingly. Do not silently fall back to a broken or half-working recaptcha-in-a-webview hack — either do it properly with React Native Firebase, or explicitly scope phone OTP to web for this release.
+
+---
+
+## Verification Checklist
+
+```
+CHECK                                                         EXPECTED
+────────────────────────────────────────────────────────────  ──────────────────────────────────
+Visit /dispatch/login, /handyman/login, /hotel/login,         Each shows its own login form, not
+/nanny/login, /delivery/login                                 nested under /user/**
+Visit /user/login/dispatch (or any old path)                  404, or redirects to new path if a
+                                                                redirect rule was added
+Visit /user/signup while logged out                           Signup form shows, no redirect
+Submit email/password signup with a new email                 Account created, lands in dashboard
+Submit email/password signup with an existing email            Clear "already in use" error, stays
+                                                                 on the page
+Switch to Phone tab, enter a valid number, request code        SMS sent (or test number accepted),
+                                                                 moves to OTP entry step
+Enter correct OTP                                              Account created/logged in, lands in
+                                                                 dashboard
+Enter incorrect OTP                                             Clear error, can retry without reload
+Check Supabase `users` table after each signup method           Row created with correct role,
+                                                                 signup_method, and email or phone set
+Run npx tsc --noEmit                                            No type errors
+```
+
+---
+
+## Commit
+
+```bash
+git add -A
+git commit -m "fix: move role login/signup pages out of /user namespace, fix signup redirect loop, add email/password and phone OTP signup"
+```
