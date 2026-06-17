@@ -31,20 +31,14 @@ export default function AgentRegisterScreen() {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
       await updateProfile(cred.user, { displayName: name.trim() });
-      await setDoc(doc(db, 'users', cred.user.uid), {
+      // Write ONLY to delivery_agents — never to users collection
+      await setDoc(doc(db, 'delivery_agents', cred.user.uid), {
+        agentId: cred.user.uid,
         uid: cred.user.uid,
         displayName: name.trim(),
         email: email.trim().toLowerCase(),
         phoneNumber: phone.trim(),
         role: 'agent',
-        status: 'pending_approval',
-        createdAt: serverTimestamp(),
-      });
-      await setDoc(doc(db, 'delivery_agents', cred.user.uid), {
-        agentId: cred.user.uid,
-        displayName: name.trim(),
-        email: email.trim().toLowerCase(),
-        phoneNumber: phone.trim(),
         vehicleType,
         zone: zone.trim(),
         status: 'pending_approval',

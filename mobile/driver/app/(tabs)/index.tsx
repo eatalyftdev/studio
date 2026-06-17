@@ -86,7 +86,7 @@ export default function DriverDashboard() {
   const toggleOnline = useCallback(async (value: boolean) => {
     if (!user?.uid) return;
     setOnline(value);
-    await updateDoc(doc(db, 'users', user.uid), {
+    await updateDoc(doc(db, 'drivers', user.uid), {
       isOnline: value,
       lastSeen: serverTimestamp(),
     });

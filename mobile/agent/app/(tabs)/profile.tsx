@@ -25,7 +25,7 @@ export default function AgentProfileScreen() {
   const toggleOnline = async (value: boolean) => {
     if (!user?.uid) return;
     setOnline(value);
-    await updateDoc(doc(db, 'users', user.uid), {
+    await updateDoc(doc(db, 'delivery_agents', user.uid), {
       isOnline: value,
       lastSeen: serverTimestamp(),
     });
@@ -41,7 +41,7 @@ export default function AgentProfileScreen() {
           setSigningOut(true);
           try {
             if (user?.uid) {
-              await updateDoc(doc(db, 'users', user.uid), {
+              await updateDoc(doc(db, 'delivery_agents', user.uid), {
                 isOnline: false,
                 lastSeen: serverTimestamp(),
               });

@@ -14,7 +14,7 @@ import '../../shared/backgroundLocation';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  useAuthListener();
+  useAuthListener(['drivers']);
   useNotifications();
   const { isLoading } = useAuthStore();
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, onSnapshot, collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
 import { auth, db } from './firebase';
@@ -12,20 +12,29 @@ import { api } from './api';
 // Firebase uses AsyncStorage persistence, so the user is restored automatically
 // after app restarts. We keep isLoading=true until onAuthStateChanged fires for
 // the first time so we never flash the auth screen on a returning user.
-export function useAuthListener() {
+// profileCollections: ordered list of Firestore collections to try for the
+// user's profile. Each app passes its own list so data is never read from the
+// wrong table. First collection that contains a doc for the UID "wins".
+export function useAuthListener(profileCollections: string[] = ['users']) {
   const { setUser, setLoading } = useAuthStore();
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!firebaseUser) {
-        // No user session — go to auth screens
         setUser(null);
         return;
       }
+      // Determine which collection holds this user's profile
+      let targetCollection = profileCollections[0];
+      for (const col of profileCollections) {
+        try {
+          const snap = await getDoc(doc(db, col, firebaseUser.uid));
+          if (snap.exists()) { targetCollection = col; break; }
+        } catch { /* network error — fall through to first collection */ }
+      }
       try {
-        // Subscribe to the user doc so profile updates (balance, role…) arrive
-        // in real-time without forcing a sign-out / sign-in cycle.
-        const ref = doc(db, 'users', firebaseUser.uid);
+        // Subscribe to the profile doc for real-time updates (balance, status…)
+        const ref = doc(db, targetCollection, firebaseUser.uid);
         const docUnsub = onSnapshot(ref, (snap) => {
           const userDoc = snap.data();
           setUser({

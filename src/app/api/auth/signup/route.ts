@@ -11,7 +11,7 @@ const ROLE_COLLECTION_MAP: Record<string, string> = {
   customer:     'users',
   driver:       'drivers',
   vendor:       'vendors',
-  agent:        'agents',
+  agent:        'delivery_agents',
   handyman:     'handymen',
   nanny:        'nannies',
   hotel:        'hotels',
@@ -230,11 +230,15 @@ export async function POST(req: NextRequest) {
 
       case 'agent':
         Object.assign(profileDoc, {
-          station:     roleFields.station,
-          city:        roleFields.city,
-          idNumber:    roleFields.id_number,
-          isAvailable: false,
-          rating:      0,
+          agentId:      userId,
+          vehicleType:  roleFields.vehicle_type,
+          zone:         roleFields.zone ?? roleFields.city ?? '',
+          city:         roleFields.city,
+          isOnline:     false,
+          isAvailable:  false,
+          todayDeliveries: 0,
+          todayEarnings:   0,
+          rating:       0,
         });
         break;
 

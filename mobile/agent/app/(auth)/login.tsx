@@ -24,11 +24,21 @@ export default function AgentLoginScreen() {
     setLoading(true);
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      const userDoc = await getDoc(doc(db, 'users', cred.user.uid));
-      const role = userDoc.data()?.role;
-      if (role !== 'agent') {
+      const agentDoc = await getDoc(doc(db, 'delivery_agents', cred.user.uid));
+      if (!agentDoc.exists()) {
         await auth.signOut();
-        Alert.alert('Access Denied', 'This app is for authorized courier agents only.');
+        Alert.alert('Access Denied', 'No courier account found with these credentials.');
+        return;
+      }
+      const agentData = agentDoc.data();
+      if (agentData?.status === 'pending_approval') {
+        await auth.signOut();
+        Alert.alert('Under Review', 'Your application is still being reviewed. You will be notified by email once approved.');
+        return;
+      }
+      if (agentData?.status === 'suspended') {
+        await auth.signOut();
+        Alert.alert('Account Suspended', 'Your courier account has been suspended. Contact support.');
         return;
       }
       router.replace('/(tabs)');

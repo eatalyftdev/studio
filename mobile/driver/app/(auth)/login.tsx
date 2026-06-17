@@ -23,11 +23,21 @@ export default function DriverLoginScreen() {
     setLoading(true);
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      const userDoc = await getDoc(doc(db, 'users', cred.user.uid));
-      const role = userDoc.data()?.role;
-      if (role !== 'driver') {
+      const driverDoc = await getDoc(doc(db, 'drivers', cred.user.uid));
+      if (!driverDoc.exists()) {
         await auth.signOut();
-        Alert.alert('Access Denied', 'This app is for drivers only. Please use the customer app.');
+        Alert.alert('Access Denied', 'No driver account found. Please use the customer app or register as a driver.');
+        return;
+      }
+      const driverData = driverDoc.data();
+      if (driverData?.status === 'pending_approval') {
+        await auth.signOut();
+        Alert.alert('Under Review', 'Your driver application is still being reviewed. You will be notified once approved.');
+        return;
+      }
+      if (driverData?.status === 'suspended') {
+        await auth.signOut();
+        Alert.alert('Account Suspended', 'Your driver account has been suspended. Contact support.');
         return;
       }
       router.replace('/(tabs)');

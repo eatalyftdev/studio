@@ -42,17 +42,14 @@ export default function VendorRegister() {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
       await updateProfile(cred.user, { displayName: ownerName.trim() });
-      await setDoc(doc(db, 'users', cred.user.uid), {
+      // Write ONLY to the role-specific collection — never to users collection
+      await setDoc(doc(db, collection, cred.user.uid), {
+        ownerId: cred.user.uid,
         uid: cred.user.uid,
         displayName: ownerName.trim(),
         email: email.trim().toLowerCase(),
         phoneNumber: phone.trim(),
         role,
-        status: 'pending_approval',
-        createdAt: serverTimestamp(),
-      });
-      await setDoc(doc(db, collection, cred.user.uid), {
-        ownerId: cred.user.uid,
         storeName: storeName.trim(),
         storeType,
         address: address.trim(),

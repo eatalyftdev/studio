@@ -9,7 +9,7 @@ import { useAuthStore } from '../../shared/store';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  useAuthListener();
+  useAuthListener(['users']);
   useNotifications();
   const { isLoading } = useAuthStore();
 

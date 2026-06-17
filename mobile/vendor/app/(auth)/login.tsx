@@ -33,16 +33,35 @@ export default function VendorLoginScreen() {
     setLoading(true);
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      const userDoc = await getDoc(doc(db, 'users', cred.user.uid));
-      const role = userDoc.data()?.role;
-      if (!allowedRoles.includes(role)) {
+      // Check the role-specific collection — no cross-collection reads
+      const collection = isShop ? 'shops' : 'vendors';
+      const profileDoc = await getDoc(doc(db, collection, cred.user.uid));
+      if (!profileDoc.exists()) {
+        // Try the other collection and give a helpful redirect message
+        const otherCol = isShop ? 'vendors' : 'shops';
+        const otherDoc = await getDoc(doc(db, otherCol, cred.user.uid));
         await auth.signOut();
-        Alert.alert(
-          'Access Denied',
-          isShop
-            ? 'This login is for shop owners only. Try signing in as a vendor instead.'
-            : 'This login is for vendors only. Try signing in as a shop owner instead.',
-        );
+        if (otherDoc.exists()) {
+          Alert.alert(
+            'Wrong Role',
+            isShop
+              ? 'This account is registered as a food vendor, not a shop. Please sign in as a vendor instead.'
+              : 'This account is registered as a shop, not a food vendor. Please sign in as a shop owner instead.',
+          );
+        } else {
+          Alert.alert('Not Found', 'No partner account found. Please register first.');
+        }
+        return;
+      }
+      const profileData = profileDoc.data();
+      if (profileData?.status === 'pending_approval') {
+        await auth.signOut();
+        Alert.alert('Under Review', 'Your application is still being reviewed. You will be notified by email once approved.');
+        return;
+      }
+      if (profileData?.status === 'suspended') {
+        await auth.signOut();
+        Alert.alert('Account Suspended', 'Your account has been suspended. Contact support.');
         return;
       }
       router.replace('/(tabs)');
