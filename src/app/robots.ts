@@ -61,8 +61,7 @@ export default function robots(): MetadataRoute.Robots {
           '/vendor/signup',
           // Delivery Agent role
           '/agent/login',
-          '/delivery/login',
-          '/delivery/signup',
+          '/agent/signup',
           // Signup flows for all roles
           '/signup/driver',
           '/signup/driver/signup',

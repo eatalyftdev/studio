@@ -80,8 +80,6 @@ const PASSTHROUGH_PREFIXES = [
   '/handyman/signup',
   '/nanny/login',
   '/nanny/signup',
-  '/delivery/login',
-  '/delivery/signup',
   '/store/login',
   '/store/signup',
   '/shop/login',
