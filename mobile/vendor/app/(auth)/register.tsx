@@ -3,16 +3,21 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, Alert, ActivityIndicator, ScrollView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../../shared/firebase';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 
-const STORE_TYPES = ['Restaurant', 'Grocery', 'Pharmacy', 'Bakery', 'Other'];
+const VENDOR_TYPES = ['Restaurant', 'Bakery', 'Fast Food', 'Café', 'Other'];
+const SHOP_TYPES   = ['Grocery', 'Pharmacy', 'Electronics', 'Clothing', 'Other'];
 
 export default function VendorRegister() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ role?: string }>();
+  const roleHint = params.role === 'shop' ? 'shop' : 'vendor';
+  const isShop = roleHint === 'shop';
+
   const [step, setStep] = useState(1);
   const [storeName, setStoreName] = useState('');
   const [ownerName, setOwnerName] = useState('');
@@ -23,36 +28,54 @@ export default function VendorRegister() {
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const types = isShop ? SHOP_TYPES : VENDOR_TYPES;
+  const title = isShop ? 'Register your Shop' : 'Become a Vendor';
+  const collection = isShop ? 'shops' : 'vendors';
+  const role = isShop ? 'shop' : 'vendor';
+
   const submit = async () => {
-    if (!storeType || !address.trim()) { Alert.alert('Missing info', 'Please choose a store type and address.'); return; }
+    if (!storeType || !storeName.trim() || !address.trim()) {
+      Alert.alert('Missing info', 'Please fill in all store details.');
+      return;
+    }
     setLoading(true);
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-      await updateProfile(cred.user, { displayName: ownerName });
+      const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      await updateProfile(cred.user, { displayName: ownerName.trim() });
       await setDoc(doc(db, 'users', cred.user.uid), {
         uid: cred.user.uid,
-        displayName: ownerName,
-        email: email.trim(),
-        phoneNumber: phone,
-        role: 'vendor',
+        displayName: ownerName.trim(),
+        email: email.trim().toLowerCase(),
+        phoneNumber: phone.trim(),
+        role,
         status: 'pending_approval',
         createdAt: serverTimestamp(),
       });
-      await setDoc(doc(db, 'vendors', cred.user.uid), {
+      await setDoc(doc(db, collection, cred.user.uid), {
         ownerId: cred.user.uid,
-        storeName, storeType, address, phone,
+        storeName: storeName.trim(),
+        storeType,
+        address: address.trim(),
+        phone: phone.trim(),
         status: 'pending_approval',
         isOpen: false,
         createdAt: serverTimestamp(),
       });
       Alert.alert(
-        'Application submitted',
-        'Your vendor application is under review. You will receive an email within 24-48h once approved.',
+        'Application Submitted! 🎉',
+        isShop
+          ? 'Your shop application is under review. You will receive an email within 24-48h once approved.'
+          : 'Your vendor application is under review. You will receive an email within 24-48h once approved.',
         [{ text: 'OK', onPress: () => router.replace('/(auth)/login') }],
       );
     } catch (e: any) {
-      Alert.alert('Registration failed', e.message);
-    } finally { setLoading(false); }
+      const msg = e.code === 'auth/email-already-in-use'
+        ? 'An account with this email already exists.'
+        : e.message || 'Registration failed. Please try again.';
+      Alert.alert('Registration Failed', msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -63,19 +86,22 @@ export default function VendorRegister() {
         </TouchableOpacity>
 
         <View style={styles.header}>
-          <Text style={styles.title}>Become a Vendor</Text>
+          <Text style={styles.roleIcon}>{isShop ? '🛒' : '🍔'}</Text>
+          <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>Step {step} of 2</Text>
-          <View style={styles.progressBar}><View style={[styles.progressFill, { width: `${(step / 2) * 100}%` }]} /></View>
+          <View style={styles.progressBar}>
+            <View style={[styles.progressFill, { width: `${(step / 2) * 100}%` }]} />
+          </View>
         </View>
 
         {step === 1 ? (
           <View style={styles.form}>
             {[
               { label: 'Owner full name', value: ownerName, onChange: setOwnerName, placeholder: 'Jane Doe' },
-              { label: 'Email', value: email, onChange: setEmail, placeholder: 'vendor@email.com', type: 'email-address' as const },
+              { label: 'Email', value: email, onChange: setEmail, placeholder: `${roleHint}@email.com`, type: 'email-address' as const },
               { label: 'Phone', value: phone, onChange: setPhone, placeholder: '+237 6XX XXX XXX', type: 'phone-pad' as const },
               { label: 'Password', value: password, onChange: setPassword, placeholder: 'Min 6 characters', secure: true },
-            ].map(f => (
+            ].map((f) => (
               <View key={f.label} style={styles.inputGroup}>
                 <Text style={styles.label}>{f.label}</Text>
                 <TextInput
@@ -94,6 +120,7 @@ export default function VendorRegister() {
               style={[styles.nextBtn, (!ownerName || !email || !phone || !password) && styles.btnDisabled]}
               onPress={() => {
                 if (!ownerName || !email || !phone || !password) { Alert.alert('Please fill all fields'); return; }
+                if (password.length < 6) { Alert.alert('Weak password', 'Password must be at least 6 characters.'); return; }
                 setStep(2);
               }}
               disabled={!ownerName || !email || !phone || !password}
@@ -103,16 +130,22 @@ export default function VendorRegister() {
           </View>
         ) : (
           <View style={styles.form}>
-            <Text style={styles.sectionTitle}>Store information</Text>
+            <Text style={styles.sectionTitle}>{isShop ? 'Shop' : 'Store'} information</Text>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Store name</Text>
-              <TextInput style={styles.input} value={storeName} onChangeText={setStoreName} placeholder="My Tasty Spot" placeholderTextColor={Colors.textMuted} />
+              <Text style={styles.label}>{isShop ? 'Shop' : 'Store'} name</Text>
+              <TextInput
+                style={styles.input}
+                value={storeName}
+                onChangeText={setStoreName}
+                placeholder={isShop ? 'My Corner Store' : 'My Tasty Spot'}
+                placeholderTextColor={Colors.textMuted}
+              />
             </View>
 
-            <Text style={styles.label}>Store type</Text>
+            <Text style={styles.label}>{isShop ? 'Shop' : 'Store'} type</Text>
             <View style={styles.typeGrid}>
-              {STORE_TYPES.map(t => (
+              {types.map((t) => (
                 <TouchableOpacity
                   key={t}
                   style={[styles.typeChip, storeType === t && styles.typeChipActive]}
@@ -124,15 +157,21 @@ export default function VendorRegister() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Store address</Text>
-              <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Street, neighbourhood, city" placeholderTextColor={Colors.textMuted} />
+              <Text style={styles.label}>Address</Text>
+              <TextInput
+                style={styles.input}
+                value={address}
+                onChangeText={setAddress}
+                placeholder="Street, neighbourhood, city"
+                placeholderTextColor={Colors.textMuted}
+              />
             </View>
 
             <View style={styles.kycInfo}>
               <Text style={styles.kycTitle}>📋 What happens next</Text>
               <Text style={styles.kycItem}>• Our team reviews your application within 24-48h</Text>
               <Text style={styles.kycItem}>• You will receive an email once approved</Text>
-              <Text style={styles.kycItem}>• After approval, sign in and add your menu</Text>
+              <Text style={styles.kycItem}>• After approval, sign in and set up your {isShop ? 'products' : 'menu'}</Text>
             </View>
 
             <TouchableOpacity style={[styles.nextBtn, loading && styles.btnDisabled]} onPress={submit} disabled={loading}>
@@ -150,10 +189,11 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: Spacing.lg, paddingTop: 60, paddingBottom: 40 },
   backBtn: { marginBottom: Spacing.lg },
   backText: { ...Fonts.medium, color: Colors.textSecondary, fontSize: 15 },
-  header: { marginBottom: Spacing.xl, gap: 6 },
-  title: { ...Fonts.extrabold, fontSize: 32, color: Colors.white },
+  header: { marginBottom: Spacing.xl, gap: 6, alignItems: 'center' },
+  roleIcon: { fontSize: 44, marginBottom: 4 },
+  title: { ...Fonts.extrabold, fontSize: 30, color: Colors.white },
   subtitle: { ...Fonts.regular, fontSize: 14, color: Colors.textSecondary },
-  progressBar: { height: 4, backgroundColor: Colors.border, borderRadius: 2, marginTop: 8 },
+  progressBar: { height: 4, backgroundColor: Colors.border, borderRadius: 2, marginTop: 8, width: '100%' },
   progressFill: { height: 4, backgroundColor: Colors.primary, borderRadius: 2 },
   form: { gap: Spacing.md },
   inputGroup: { gap: 8 },

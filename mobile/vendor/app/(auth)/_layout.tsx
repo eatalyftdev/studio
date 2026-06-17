@@ -7,7 +7,7 @@ export default function VendorAuthLayout() {
   const router = useRouter();
 
   useEffect(() => {
-    if (isAuthenticated && user?.role === 'vendor') {
+    if (isAuthenticated && (user?.role === 'vendor' || user?.role === 'shop')) {
       router.replace('/(tabs)');
     }
   }, [isAuthenticated, user]);
@@ -15,7 +15,9 @@ export default function VendorAuthLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="role-select" />
       <Stack.Screen name="login" />
+      <Stack.Screen name="register" />
     </Stack>
   );
 }

@@ -13,18 +13,26 @@ export default function VendorTabsLayout() {
   const { user, isAuthenticated } = useAuthStore();
   const { pendingOrders } = useOrderStore();
   const router = useRouter();
+  const isShop = user?.role === 'shop';
 
   useEffect(() => {
     if (!isAuthenticated) { router.replace('/(auth)'); return; }
     if (user?.uid) registerFcmToken(user.uid);
   }, [isAuthenticated, user]);
 
+  const accentColor = isShop ? '#F59E0B' : Colors.primary;
+  const ordersIcon = isShop ? '🛍️' : '🍽️';
+  const menuLabel  = isShop ? 'Products' : 'Menu';
+  const menuIcon   = isShop ? '📦' : '📋';
+  const profileLabel = isShop ? 'Shop' : 'Profile';
+  const profileIcon  = isShop ? '🛒' : '🏪';
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: Colors.primary,
+        tabBarActiveTintColor: accentColor,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarLabelStyle: styles.tabLabel,
       }}
@@ -34,13 +42,13 @@ export default function VendorTabsLayout() {
         name="orders"
         options={{
           title: 'Orders',
-          tabBarIcon: ({ focused }) => <TabIcon icon="🍽️" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon icon={ordersIcon} focused={focused} />,
           tabBarBadge: pendingOrders.length > 0 ? pendingOrders.length : undefined,
         }}
       />
-      <Tabs.Screen name="menu" options={{ title: 'Menu', tabBarIcon: ({ focused }) => <TabIcon icon="📋" focused={focused} /> }} />
+      <Tabs.Screen name="menu" options={{ title: menuLabel, tabBarIcon: ({ focused }) => <TabIcon icon={menuIcon} focused={focused} /> }} />
       <Tabs.Screen name="analytics" options={{ title: 'Analytics', tabBarIcon: ({ focused }) => <TabIcon icon="📈" focused={focused} /> }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ focused }) => <TabIcon icon="🏪" focused={focused} /> }} />
+      <Tabs.Screen name="profile" options={{ title: profileLabel, tabBarIcon: ({ focused }) => <TabIcon icon={profileIcon} focused={focused} /> }} />
     </Tabs>
   );
 }

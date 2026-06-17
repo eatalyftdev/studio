@@ -220,3 +220,43 @@ Users on the matching channel get the update on next app launch.
 - [ ] `eas submit` to both stores
 - [ ] Update store listing screenshots if UI changed
 - [ ] Tag the git commit (`git tag mobile-<app>-vX.Y.Z`)
+
+---
+
+## 9. App-specific notes (current release)
+
+### Customer app
+- **Persistent auth:** Firebase tokens survive app restarts via `AsyncStorage`. Users are never logged out unless they tap Sign Out manually.
+- **OTP login:** After phone OTP verification, `useAuthListener` subscribes to the Firestore user doc via `onSnapshot`, so the dashboard (name, wallet balance, promos) updates in real time — no page reload needed.
+
+### Driver app
+- **Background location:** Requires `expo-task-manager` background task already configured. iOS users must grant "Always" location permission.
+- **Persistent auth:** Same `AsyncStorage` Firebase persistence as all apps.
+
+### Vendor / Shop app
+- **Dual role:** App supports both `vendor` (restaurant/food) and `shop` (retail/grocery) roles.
+- **Role selection flow:** Welcome → Role Selector → Login or Register (role-aware forms, separate Firestore collections: `vendors` / `shops`).
+- **Tab labels adapt at runtime:** If `user.role === 'shop'`, tabs show Products/Orders/Shop; if `user.role === 'vendor'`, they show Menu/Orders/Profile. Tab accent colour is amber for shop, red for vendor.
+- **Firestore collections:**
+  - Vendor profile: `vendors/{uid}`
+  - Shop profile: `shops/{uid}`
+  - Vendor orders: `food_orders` (field `vendorId`)
+  - Shop orders: `shop_orders` (field `shopId`)
+  - Menu / products: `menuItems` (field `vendorId`)
+- New accounts are created with `status: 'pending_approval'` and must be approved via the admin panel before access is granted.
+
+### Agent (Courier) app
+- **Register flow:** Agents can now apply in-app (2-step: personal info → transport type + zone). Application creates docs in both `users` and `delivery_agents` collections with `status: 'pending_approval'`.
+- **Approval email:** Sent by the admin/ops team after reviewing the application. Until approved, the agent sees a pending state on login.
+- **Background location:** Required for dispatch system. Both iOS and Android background location permissions configured.
+
+---
+
+## 10. Web app persistent auth
+
+The Next.js web app uses the Firebase JS SDK with `browserLocalPersistence` (IndexedDB). Sessions survive:
+- Browser restarts
+- Tab closes
+- Short token expiry windows (Firebase auto-refreshes the token)
+
+**Nothing clears the session on load.** The only explicit `signOut()` call in `src/services/auth.service.ts` is triggered by user action (clicking Sign Out). The v2 JWT system stores tokens in `localStorage` under `eal_*` keys and auto-refreshes every 30 seconds via `useAuthV2`.

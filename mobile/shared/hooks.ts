@@ -9,35 +9,48 @@ import { useAuthStore, useNotificationStore } from './store';
 import { api } from './api';
 
 // ── Auth listener ─────────────────────────────────────────────────────────────
+// Firebase uses AsyncStorage persistence, so the user is restored automatically
+// after app restarts. We keep isLoading=true until onAuthStateChanged fires for
+// the first time so we never flash the auth screen on a returning user.
 export function useAuthListener() {
   const { setUser, setLoading } = useAuthStore();
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!firebaseUser) {
+        // No user session — go to auth screens
         setUser(null);
         return;
       }
       try {
-        const userDoc = await new Promise<any>((resolve) => {
-          const ref = doc(db, 'users', firebaseUser.uid);
-          const unsub = onSnapshot(ref, (snap) => {
-            unsub();
-            resolve(snap.data());
+        // Subscribe to the user doc so profile updates (balance, role…) arrive
+        // in real-time without forcing a sign-out / sign-in cycle.
+        const ref = doc(db, 'users', firebaseUser.uid);
+        const docUnsub = onSnapshot(ref, (snap) => {
+          const userDoc = snap.data();
+          setUser({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email || '',
+            displayName: firebaseUser.displayName || userDoc?.displayName || '',
+            phoneNumber: userDoc?.phoneNumber,
+            photoURL: firebaseUser.photoURL || userDoc?.photoURL,
+            role: userDoc?.role || 'user',
+            fcmTokens: userDoc?.fcmTokens,
+            walletBalance: userDoc?.walletBalance,
           });
         });
+        // Return the Firestore unsub as cleanup for this auth state — the outer
+        // onAuthStateChanged unsub is returned separately below.
+        return docUnsub;
+      } catch {
+        // Network or Firestore error — still keep the user logged in with basic
+        // Firebase Auth profile rather than kicking them to the auth screen.
         setUser({
           uid: firebaseUser.uid,
           email: firebaseUser.email || '',
-          displayName: firebaseUser.displayName || userDoc?.displayName || '',
-          phoneNumber: userDoc?.phoneNumber,
-          photoURL: firebaseUser.photoURL || userDoc?.photoURL,
-          role: userDoc?.role || 'user',
-          fcmTokens: userDoc?.fcmTokens,
-          walletBalance: userDoc?.walletBalance,
+          displayName: firebaseUser.displayName || '',
+          role: 'user',
         });
-      } catch {
-        setUser(null);
       }
     });
     return () => unsub();
@@ -141,7 +154,7 @@ export function useLocation() {
   return { location, error, permission, requestPermission, getCurrentLocation };
 }
 
-// ── Location tracking hook (for drivers) ─────────────────────────────────────
+// ── Location tracking hook (for drivers/agents) ───────────────────────────────
 export function useLocationTracking(userId: string | null, role: string, rideId?: string) {
   const watchRef = useRef<any>(null);
 

@@ -44,7 +44,13 @@ export default function AgentWelcome() {
           >
             <Text style={styles.signInText}>Sign In as Courier</Text>
           </TouchableOpacity>
-          <Text style={styles.note}>Authorized courier agents only</Text>
+          <TouchableOpacity
+            style={styles.applyBtn}
+            onPress={() => router.push('/(auth)/register')}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.applyText}>Apply to join EataLyft →</Text>
+          </TouchableOpacity>
         </View>
       </LinearGradient>
     </View>
@@ -87,5 +93,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4, shadowRadius: 12, elevation: 6,
   },
   signInText: { ...Fonts.bold, color: Colors.white, fontSize: 16 },
-  note: { ...Fonts.regular, fontSize: 12, color: Colors.textMuted, textAlign: 'center' },
+  applyBtn: { alignItems: 'center', paddingVertical: 8 },
+  applyText: { ...Fonts.semibold, fontSize: 14, color: Colors.textSecondary },
 });

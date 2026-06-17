@@ -17,24 +17,29 @@ export default function VendorDashboard() {
   const [isOpen, setIsOpen] = useState(true);
   const { setPendingOrders } = useOrderStore();
 
+  const isShop = user?.role === 'shop';
+  const collectionField = isShop ? 'shopId' : 'vendorId';
+  const ordersCollection = isShop ? 'shop_orders' : 'food_orders';
+  const partnerCollection = isShop ? 'shops' : 'vendors';
+
   const { data: recentOrders } = useRealtimeCollection<FoodOrder>(
-    'food_orders',
-    [{ field: 'vendorId', op: '==', value: user?.uid || '' }],
+    ordersCollection,
+    [{ field: collectionField, op: '==', value: user?.uid || '' }],
     'createdAt',
     10
   );
 
   const { data: pendingOrders } = useRealtimeCollection<FoodOrder>(
-    'food_orders',
+    ordersCollection,
     [
-      { field: 'vendorId', op: '==', value: user?.uid || '' },
-      { field: 'status', op: 'in', value: ['pending', 'preparing'] },
+      { field: collectionField, op: '==', value: user?.uid || '' },
+      { field: 'status', op: 'in', value: ['pending', isShop ? 'confirmed' : 'preparing'] },
     ],
     'createdAt',
     20
   );
 
-  const { on } = useSocket(user?.uid || null, 'vendor');
+  const { on } = useSocket(user?.uid || null, isShop ? 'shop' : 'vendor');
 
   useEffect(() => {
     setPendingOrders(pendingOrders);
@@ -50,7 +55,7 @@ export default function VendorDashboard() {
   const toggleOpen = async (value: boolean) => {
     setIsOpen(value);
     if (user?.uid) {
-      await updateDoc(doc(db, 'vendors', user.uid), {
+      await updateDoc(doc(db, partnerCollection, user.uid), {
         isOpen: value,
         updatedAt: serverTimestamp(),
       });
@@ -68,8 +73,8 @@ export default function VendorDashboard() {
       <LinearGradient colors={['#1A0000', '#0F0F0F']} style={styles.header}>
         <View style={styles.headerTop}>
           <View>
-            <Text style={styles.greeting}>Restaurant Dashboard</Text>
-            <Text style={styles.storeName}>{user?.displayName || 'Your Restaurant'}</Text>
+            <Text style={styles.greeting}>{isShop ? 'Shop Dashboard' : 'Restaurant Dashboard'}</Text>
+            <Text style={styles.storeName}>{user?.displayName || (isShop ? 'Your Shop' : 'Your Restaurant')}</Text>
           </View>
           <View style={styles.openToggle}>
             <Text style={[styles.openLabel, { color: isOpen ? Colors.success : Colors.textMuted }]}>
@@ -136,8 +141,8 @@ export default function VendorDashboard() {
           <Text style={styles.sectionTitle}>Quick Actions</Text>
           <View style={styles.actionsGrid}>
             {[
-              { icon: '➕', label: 'Add Item', route: '/menu/add' },
-              { icon: '📋', label: 'View Menu', route: '/(tabs)/menu' },
+              { icon: '➕', label: isShop ? 'Add Product' : 'Add Item', route: '/menu/add' },
+              { icon: isShop ? '📦' : '📋', label: isShop ? 'Products' : 'View Menu', route: '/(tabs)/menu' },
               { icon: '📊', label: 'Analytics', route: '/(tabs)/analytics' },
               { icon: '💳', label: 'Payouts', route: null },
             ].map((action) => (

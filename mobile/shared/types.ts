@@ -4,7 +4,7 @@ export interface UserProfile {
   displayName: string;
   phoneNumber?: string;
   photoURL?: string;
-  role: 'user' | 'driver' | 'vendor' | 'agent' | 'handyman' | 'nanny';
+  role: 'user' | 'driver' | 'vendor' | 'shop' | 'agent' | 'handyman' | 'nanny';
   fcmTokens?: string[];
   walletBalance?: number;
   createdAt?: any;
@@ -36,7 +36,6 @@ export interface Ride {
   paymentMethod: string;
   createdAt: any;
   driverLocation?: Coords;
-  /** Distance from driver to pickup (km) — injected by proximity broadcast */
   _distanceKm?: number;
 }
 
@@ -239,4 +238,36 @@ export interface HotelBooking {
   status: 'pending' | 'confirmed' | 'checked_in' | 'completed' | 'cancelled';
   notes?: string;
   createdAt: any;
+}
+
+// ── Shop types ────────────────────────────────────────────────────────────────
+export interface ShopProduct {
+  id: string;
+  shopId: string;
+  name: string;
+  description?: string;
+  price: number;
+  category?: string;
+  imageUrl?: string;
+  stock: number;
+  isAvailable: boolean;
+  createdAt?: any;
+}
+
+export interface ShopOrder {
+  id: string;
+  shopId: string;
+  userId: string;
+  items: ShopOrderItem[];
+  totalAmount: number;
+  status: 'pending' | 'confirmed' | 'packed' | 'out_for_delivery' | 'delivered' | 'cancelled';
+  deliveryAddress: string;
+  createdAt: any;
+}
+
+export interface ShopOrderItem {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
 }

@@ -9,6 +9,7 @@ import { getInitials } from '../../../shared/utils';
 export default function VendorProfileScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const isShop = user?.role === 'shop';
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -26,14 +27,14 @@ export default function VendorProfileScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>My Restaurant</Text>
+        <Text style={styles.title}>{isShop ? 'My Shop' : 'My Restaurant'}</Text>
       </View>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.storeCard}>
           <View style={styles.storeIcon}>
             <Text style={styles.storeIconText}>{getInitials(user?.displayName || 'R')}</Text>
           </View>
-          <Text style={styles.storeName}>{user?.displayName || 'Your Restaurant'}</Text>
+          <Text style={styles.storeName}>{user?.displayName || (isShop ? 'Your Shop' : 'Your Restaurant')}</Text>
           <Text style={styles.storeEmail}>{user?.email}</Text>
           <View style={styles.storeBadge}>
             <Text style={styles.storeBadgeText}>✅ Verified Partner</Text>
@@ -79,7 +80,7 @@ export default function VendorProfileScreen() {
           <Text style={styles.logoutText}>Sign Out</Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>EataLyft Vendor v2.0.4</Text>
+        <Text style={styles.version}>EataLyft {isShop ? 'Shop' : 'Vendor'} v2.0.4</Text>
         <View style={{ height: 100 }} />
       </ScrollView>
     </View>
