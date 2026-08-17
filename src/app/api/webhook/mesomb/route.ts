@@ -333,7 +333,27 @@ async function firePaymentNotifications(p: NotifyParams) {
   const user = await fetchUserForNotification(p.userId);
   if (!user) return;
 
-  if (p.status === 'success') {
+  const notificationKey = `${p.reference}:${p.status}`;
+  const notificationRef = db.collection('payment_notifications').doc(notificationKey);
+  const shouldSend = await db.runTransaction(async tx => {
+    const existing = await tx.get(notificationRef);
+    if (existing.exists && existing.data()?.status === 'sent') return false;
+    tx.set(notificationRef, {
+      reference: p.reference,
+      userId: p.userId,
+      status: 'sending',
+      attemptAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    return true;
+  });
+  if (!shouldSend) {
+    console.log('[MeSomb Webhook] Notification already sent:', notificationKey);
+    return;
+  }
+
+  try {
+    if (p.status === 'success') {
     // ── Success: wallet funded email + FCM + WhatsApp ──────────────────────
     const walletSnap = await db.collection('wallets').doc(p.userId).get();
     const newBalance = Number(walletSnap.data()?.balance ?? 0);
@@ -389,6 +409,11 @@ async function firePaymentNotifications(p: NotifyParams) {
     ).catch(err => console.warn('[MeSomb Webhook] FCM fail-notify error:', err.message));
 
     console.log('[MeSomb Webhook] Failure notification sent for', p.reference);
+    }
+    await notificationRef.set({ status: 'sent', sentAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  } catch (err: any) {
+    await notificationRef.set({ status: 'failed', error: err?.message ?? String(err), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    throw err;
   }
 }
 
