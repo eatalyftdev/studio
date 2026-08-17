@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
-import { initiateRailwayPayment } from '@/lib/payment';
+import { initiateRailwayPayment, PaymentError } from '@/lib/payment';
 import { verifyToken, getClientIp, serverRateLimit, rateLimitResponse } from '@/lib/api-auth';
 import { validateBody, z, AmountSchema, PhoneSchema } from '@/lib/validate';
 
@@ -75,7 +75,16 @@ export async function POST(request: NextRequest) {
       status: result.data?.status
     });
 
-  } catch {
+  } catch (error) {
+    if (error instanceof PaymentError) {
+      const status = error.reason === 'DUPLICATE_PAYMENT' ? 409 :
+        ['GATEWAY_BLOCKED', 'NETWORK_ERROR', 'TIMEOUT', 'MICROSERVICE_ERROR'].includes(error.reason) ? 503 : 400;
+      return NextResponse.json(
+        { success: false, error: error.reason, reason: error.reason, message: error.userMessage, retryable: status === 503 },
+        { status }
+      );
+    }
+    console.error('[Payments API] Unexpected payment failure:', error);
     return NextResponse.json(
       { success: false, error: 'PAYMENT_FAILED', message: 'Payment could not be processed. Please try again.' },
       { status: 500 }

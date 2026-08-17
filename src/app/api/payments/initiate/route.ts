@@ -216,9 +216,16 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       });
       await batch.commit();
 
+      const retryableGatewayErrors = new Set(['GATEWAY_BLOCKED', 'NETWORK_ERROR', 'TIMEOUT', 'MALFORMED_RESPONSE', 'HTTP_502', 'HTTP_503', 'HTTP_504']);
+      const retryable = retryableGatewayErrors.has(errorCode);
+      const message = errorCode === 'GATEWAY_BLOCKED'
+        ? 'The payment gateway is temporarily unavailable. No payment was completed. Please wait a few minutes and try again, or use another payment method.'
+        : retryable
+          ? 'The payment service is temporarily unavailable. No payment was completed. Please try again shortly.'
+          : 'Payment could not be processed. Please verify your details and try again.';
       return NextResponse.json(
-        { error: errorCode, status: 'failed' },
-        { status: 502 }
+        { error: errorCode, reason: errorCode, status: 'failed', message, retryable },
+        { status: retryable ? 503 : 502 }
       );
     }
 
