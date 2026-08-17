@@ -309,7 +309,7 @@ export default function UserOtpSignupForm() {
               <h2 style={{ marginBottom: 4 }}>Create your account</h2>
               <p className="auth-sub">
                 Already have one?{' '}
-                <Link href="/login" style={{ color: ACCENT, textDecoration: 'none', fontWeight: 600 }}>
+                <Link href="/user/login" style={{ color: ACCENT, textDecoration: 'none', fontWeight: 600 }}>
                   Log in →
                 </Link>
               </p>
@@ -454,7 +454,7 @@ export default function UserOtpSignupForm() {
           {step !== 'creating' && (
             <p className="auth-switch" style={{ marginTop: '1.25rem' }}>
               Already have an account?{' '}
-              <Link href="/login" style={{ color: ACCENT, textDecoration: 'none', fontWeight: 600 }}>
+              <Link href="/user/login" style={{ color: ACCENT, textDecoration: 'none', fontWeight: 600 }}>
                 Log in
               </Link>
             </p>
