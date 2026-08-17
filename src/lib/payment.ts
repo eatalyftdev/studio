@@ -1,7 +1,7 @@
 /**
  * @fileOverview Universal Payment Initiation Bridge.
  * Delegates payment collection to the EataLyft MeSomb microservice.
- * Microservice: https://mesomb.eatalyft.cm
+ * Microservice: https://eatapay.eatalyft.cm
  */
 import { apiClient } from '@/lib/api-client';
 
@@ -65,7 +65,12 @@ function classifyError(errorText: string): PaymentErrorReason {
   if (msg.includes('insufficient') || msg.includes('balance') || msg.includes('low balance')) {
     return 'INSUFFICIENT_FUNDS';
   }
-  if (msg.includes('cancel') || msg.includes('timeout') && msg.includes('ussd')) {
+  // An abandoned USSD prompt (cancelled or expired at the handset) is a user
+  // cancellation. Previously `includes('cancel')` alone matched ANY string
+  // containing "cancel" — including "cancelled: timeout", "cancelled: network
+  // error", or a terse "Transaction cancelled" from a low-balance rejection —
+  // and stole the more specific classifications below.
+  if (msg.includes('ussd') && (msg.includes('cancel') || msg.includes('timeout'))) {
     return 'USER_CANCELLED';
   }
   if (msg.includes('timed out') || msg.includes('timeout')) {
@@ -86,12 +91,17 @@ function classifyError(errorText: string): PaymentErrorReason {
   if (msg.includes('microservice') || msg.includes('gateway') || msg.includes('blocked')) {
     return 'MICROSERVICE_ERROR';
   }
+  // Last resort: a bare "cancel" with no more specific cause is still a user
+  // cancellation. Keeping it last ensures specific reasons win.
+  if (msg.includes('cancel')) {
+    return 'USER_CANCELLED';
+  }
   return 'UNKNOWN';
 }
 
 /**
  * Dispatches a payment initiation request to the internal Next.js Route Handler,
- * which in turn forwards it to the MeSomb microservice at https://mesomb.eatalyft.cm.
+ * which in turn forwards it to the MeSomb microservice at https://eatapay.eatalyft.cm.
  *
  * Throws a PaymentError with a structured reason code and user-friendly message
  * on any failure. Never triggers a sign-out on payment failure.

@@ -2,6 +2,37 @@ import { auth } from './firebase';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
 
+/**
+ * Structured API error: carries the backend's error code (e.g.
+ * 'INSUFFICIENT_FUNDS') plus a user-friendly message, so callers can branch
+ * on `err.code` and always show a readable message.
+ */
+export class ApiError extends Error {
+  constructor(
+    public readonly code: string | undefined,
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** User-friendly messages for known payment error codes (mirrors PAYMENT_ERROR_MESSAGES in src/lib/payment.ts). */
+const PAYMENT_ERROR_MESSAGES: Record<string, string> = {
+  INSUFFICIENT_FUNDS: 'Payment failed: insufficient balance. Please top up your mobile money account.',
+  USER_CANCELLED: 'Payment cancelled. You can try again or use a different payment method.',
+  NETWORK_ERROR: 'Network error. Please check your connection and try again.',
+  MICROSERVICE_ERROR: 'Payment could not be processed. Please try again later.',
+  AUTH_ERROR: 'Session expired. Please sign in again and retry.',
+  INVALID_PHONE: 'Invalid phone number. Please verify the number and try again.',
+  TIMEOUT: 'Payment timed out. The USSD session may have expired — please try again.',
+  DUPLICATE_PAYMENT: 'This payment was already settled successfully.',
+  UNKNOWN: 'An unexpected error occurred. Please try again.',
+  FORBIDDEN: "You don't have permission to make this payment.",
+  INTERNAL_ERROR: 'Something went wrong on our end. Please try again.',
+};
+
 async function getAuthHeader(): Promise<string | null> {
   const user = auth.currentUser;
   if (!user) return null;
@@ -22,8 +53,16 @@ async function request<T>(
 
   const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(err.error || err.message || `HTTP ${res.status}`);
+    const err = await res.json().catch(() => ({}));
+    // The backend returns { error: '<CODE>' } on payment failures — preserve the
+    // code and surface a friendly message instead of the raw string.
+    const code: string | undefined = err?.error || err?.reason || err?.code;
+    const message =
+      (code && PAYMENT_ERROR_MESSAGES[code]) ||
+      err?.message ||
+      code ||
+      `HTTP ${res.status}`;
+    throw new ApiError(code, message, res.status);
   }
   return res.json() as Promise<T>;
 }
@@ -118,10 +157,13 @@ export const paymentApi = {
     phoneNumber: string;
     service: 'MTN' | 'ORANGE';
   }) =>
-    api.post<{ success: boolean; transactionId?: string }>(
-      '/api/payments/initiate',
-      body
-    ),
+    api.post<{
+      success: boolean;
+      status?: string;
+      trxID?: string;
+      reference?: string;
+      transactionId?: string;
+    }>('/api/payments/initiate', body),
 
   status: (paymentRequestId: string) =>
     api.post<{ status: string }>('/api/payments/status', { paymentRequestId }),

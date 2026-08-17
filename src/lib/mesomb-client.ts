@@ -1,6 +1,6 @@
 /**
  * @fileOverview EataLyft Payment Microservice Client
- * Central wrapper for all payment operations via https://mesomb.eatalyft.cm
+ * Central wrapper for all payment operations via https://eatapay.eatalyft.cm
  *
  * Set PAYMENT_SIMULATION=true in environment variables to simulate payments
  * without a live MeSomb connection (useful for development and testing).
@@ -16,7 +16,7 @@
 const MICROSERVICE_URL =
   process.env.PAYMENT_SERVICE_URL ||
   process.env.MESOMB_MICROSERVICE_URL ||
-  'https://mesomb.eatalyft.cm';
+  'https://eatapay.eatalyft.cm';
 
 const MESOMB_SERVICE_KEY = process.env.MESOMB_SERVICE_KEY || '';
 

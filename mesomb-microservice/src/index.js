@@ -18,7 +18,9 @@ app.use(cors({
   ]
 }));
 
-app.use(express.json());
+// Capture the raw request body — required for MeSomb webhook signature
+// verification (HMAC is computed over the exact bytes received).
+app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
 // Step 4: VALIDATE KEY IN MICROSERVICE
 const validateServiceKey = (req, res, next) => {

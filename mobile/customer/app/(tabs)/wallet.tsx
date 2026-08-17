@@ -1,13 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, FlatList,
   TextInput, Alert, ActivityIndicator, Modal, ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { doc, onSnapshot, collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { doc, onSnapshot, collection, addDoc, serverTimestamp, query, where, orderBy, limit } from 'firebase/firestore';
 import { db } from '../../../shared/firebase';
 import { useAuthStore, useWalletStore } from '../../../shared/store';
-import { paymentApi } from '../../../shared/api';
+import { paymentApi, ApiError } from '../../../shared/api';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { formatCurrency, formatDate, getStatusColor } from '../../../shared/utils';
 import { Transaction } from '../../../shared/types';
@@ -24,6 +24,9 @@ export default function WalletScreen() {
   const [phone, setPhone] = useState('');
   const [mobileService, setMobileService] = useState<'MTN' | 'ORANGE'>('MTN');
   const [topupLoading, setTopupLoading] = useState(false);
+  const topupUnsubRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => { topupUnsubRef.current?.(); }, []);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -54,8 +57,21 @@ export default function WalletScreen() {
     if (!phone.trim()) { Alert.alert('Phone Required', 'Enter your mobile money number.'); return; }
     setTopupLoading(true);
     try {
-      await paymentApi.initiate({
-        paymentRequestId: `topup_${user!.uid}_${Date.now()}`,
+      // The initiate endpoint resolves the payment manifest from Firestore, so
+      // the payment_requests doc must exist first (mirrors the web settle and
+      // checkout flows) — a fabricated id would 404 'Payment manifest not found'.
+      const requestRef = await addDoc(collection(db, 'payment_requests'), {
+        userId: user!.uid,
+        amount,
+        type: 'TOPUP',
+        status: 'PENDING',
+        details: 'Wallet Top-Up',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      const res = await paymentApi.initiate({
+        paymentRequestId: requestRef.id,
         phoneNumber: phone.trim(),
         service: mobileService,
       });
@@ -63,8 +79,47 @@ export default function WalletScreen() {
       setTopupModal(false);
       setTopupAmount('');
       setPhone('');
+
+      // Listen for the final SUCCESS/FAILED status from the webhook (parity
+      // with the web settle/checkout flows). The live microservice path updates
+      // transactions/{trxID}; the main-app webhook also writes
+      // payment_requests/{id}. Dedupe so the first final status wins.
+      const txId = res.trxID || res.reference;
+      let resolved = false;
+      const finish = (ok: boolean, reason?: string) => {
+        if (resolved) return;
+        resolved = true;
+        topupUnsubRef.current?.();
+        if (ok) {
+          Alert.alert('Top-up Successful', 'Your wallet has been credited.');
+        } else {
+          Alert.alert('Top-up Failed', reason || 'The payment was not completed. Please try again.');
+        }
+      };
+      const unsubs: Array<() => void> = [];
+      if (txId) {
+        unsubs.push(onSnapshot(doc(db, 'transactions', txId), (snap) => {
+          const s = snap.data()?.status;
+          if (s === 'success') finish(true);
+          else if (s === 'failed') finish(false, snap.data()?.message);
+        }));
+      }
+      unsubs.push(onSnapshot(doc(db, 'payment_requests', requestRef.id), (snap) => {
+        const st = snap.data()?.status;
+        if (st === 'SUCCESS') finish(true);
+        else if (st === 'FAILED') finish(false, snap.data()?.failureReason);
+      }));
+      topupUnsubRef.current = () => unsubs.forEach((u) => u());
     } catch (e: any) {
-      Alert.alert('Top-up Failed', e.message || 'Please try again.');
+      // ApiError carries the backend code plus a friendly message — surface the
+      // specific reason (INSUFFICIENT_FUNDS, USER_CANCELLED, TIMEOUT, …) instead
+      // of a generic failure. Keep the modal open so the user can retry.
+      const code = e instanceof ApiError ? e.code : undefined;
+      const title =
+        code === 'INSUFFICIENT_FUNDS' ? 'Insufficient Balance'
+        : code === 'INVALID_PHONE' ? 'Invalid Phone Number'
+        : 'Top-up Failed';
+      Alert.alert(title, e.message || 'Please try again.');
     } finally {
       setTopupLoading(false);
     }

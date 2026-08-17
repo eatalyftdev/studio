@@ -1,0 +1,85 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   EataLyft Marketing — scoped design tokens & motion utilities.
+   Dark zinc base + ONE desaturated brick-rose accent (EataLyft red, tamed).
+   Everything is scoped under [data-marketing] so the app shell is untouched.
+   ───────────────────────────────────────────────────────────────────────── */
+
+[data-marketing] {
+  --mkt-bg: #0b0b0d;
+  --mkt-surface: #121215;
+  --mkt-surface-2: #18181c;
+  --mkt-line: rgba(244, 244, 245, 0.08);
+  --mkt-text: #f4f4f5;
+  --mkt-muted: #9d9da6;
+  --mkt-faint: #6b6b74;
+  --mkt-accent: #c05a41;
+  --mkt-accent-strong: #d06a4f;
+  --mkt-accent-soft: rgba(192, 90, 65, 0.12);
+}
+
+/* Film grain — fixed, pointer-events-none, never on a scrolling container
+   (perf guardrail: no continuous repaints over scroll content). */
+[data-marketing] .grain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Skeleton shimmer — sized to the real layout, no circular spinners. */
+[data-marketing] .skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(244, 244, 245, 0.06);
+}
+[data-marketing] .skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(244, 244, 245, 0.09),
+    transparent
+  );
+  animation: mkt-shimmer 1.6s ease-in-out infinite;
+}
+@keyframes mkt-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Perpetual micro-interactions (MOTION_INTENSITY 6) */
+@keyframes mkt-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+.mkt-float {
+  animation: mkt-float 5s ease-in-out infinite;
+}
+.mkt-float-delay {
+  animation: mkt-float 6s ease-in-out 1.2s infinite;
+}
+
+@keyframes mkt-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+.mkt-pulse-dot {
+  animation: mkt-pulse 2.2s ease-in-out infinite;
+}

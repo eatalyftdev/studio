@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { triggerWalletFunded } from '@/lib/mail/triggers';
@@ -41,26 +42,68 @@ export const dynamic = "force-dynamic";
  * }
  */
 export async function POST(request: NextRequest) {
-  // Always respond 200 immediately so MeSomb does not retry
-  const okResponse = new NextResponse(
-    JSON.stringify({ received: true }),
-    { status: 200, headers: { 'Content-Type': 'application/json' } }
-  );
+  const json = (body: unknown, status: number) =>
+    new NextResponse(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
   let rawBody = '';
   try {
     rawBody = await request.text();
   } catch (err) {
     console.error('[MeSomb Webhook] Failed to read body:', err);
-    return okResponse;
+    return json({ received: false }, 400);
+  }
+
+  // ── SIGNATURE VERIFICATION (fail closed) ──────────────────────────────────
+  // X-MeSomb-Webhook-Signature: t=<unix_ts>,v1=<hmac-sha256 hex>
+  // Signed payload = `<ts>.<raw_body>` — HMAC-SHA256 with MESOMB_WEBHOOK_SECRET.
+  // 5-minute timestamp tolerance blocks replay attacks. Forged or tampered
+  // events are rejected with 401 and NEVER reach the business logic.
+  const check = verifyMeSombSignature(rawBody, request.headers.get('x-mesomb-webhook-signature'));
+  if (!check.ok) {
+    console.warn(`[MeSomb Webhook] Rejected event: ${check.reason}`);
+    return json({ received: false, error: check.reason }, 401);
   }
 
   // Process asynchronously — never block the 200 response
-  processWebhook(rawBody).catch(err => {
+  processWebhook(rawBody, request.headers).catch(err => {
     console.error('[MeSomb Webhook] Async processing error:', err);
   });
 
-  return okResponse;
+  return json({ received: true }, 200);
+}
+
+/**
+ * Verify the MeSomb webhook signature against the RAW body.
+ * Spec: docs.mesomb.com/development/webhooks/verifying-signatures
+ */
+function verifyMeSombSignature(rawBody: string, signatureHeader: string | null): { ok: boolean; reason: string } {
+  if (!signatureHeader) return { ok: false, reason: 'Missing X-MeSomb-Webhook-Signature header' };
+  const secret = process.env.MESOMB_WEBHOOK_SECRET;
+  if (!secret) return { ok: false, reason: 'MESOMB_WEBHOOK_SECRET not configured on the main app' };
+  if (!rawBody) return { ok: false, reason: 'Empty raw request body' };
+
+  const parts = signatureHeader.split(',').map(p => p.trim());
+  const tPart = parts.find(p => p.startsWith('t='));
+  const vPart = parts.find(p => p.startsWith('v1='));
+  if (!tPart || !vPart) return { ok: false, reason: 'Malformed signature header (expected t=<ts>,v1=<sig>)' };
+
+  const timestamp = Number(tPart.slice(2));
+  const signature = vPart.slice(3);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return { ok: false, reason: 'Invalid signature timestamp' };
+
+  // Replay protection: reject timestamps older than 5 minutes
+  const now = Math.floor(Date.now() / 1000);
+  if (Math.abs(now - timestamp) > 300) {
+    return { ok: false, reason: 'Signature timestamp outside 5-minute tolerance (replay?)' };
+  }
+
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`, 'utf8').digest('hex');
+  const a = Buffer.from(expected, 'hex');
+  const b = Buffer.from(signature, 'hex');
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return { ok: false, reason: 'Signature mismatch — payload tampered or wrong secret' };
+  }
+  return { ok: true, reason: 'ok' };
 }
 
 async function processWebhook(rawBody: string) {

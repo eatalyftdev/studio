@@ -1,0 +1,57 @@
+flowchart LR
+  %% Code Intelligence overview — services & external integrations
+  svc_docs["docs"]
+  svc_jarvis["jarvis"]
+  svc_mesomb-microservice["mesomb-microservice"]
+  svc_mobile-agent["mobile-agent"]
+  svc_mobile-customer["mobile-customer"]
+  svc_mobile-driver["mobile-driver"]
+  svc_mobile-shared["mobile-shared"]
+  svc_mobile-vendor["mobile-vendor"]
+  svc_root["root"]
+  svc_scripts["scripts"]
+  svc_supabase["supabase"]
+  svc_web["web"]
+  svc_websocket-server["websocket-server"]
+  ext_firebase-auth(["firebase-auth"])
+  ext_firestore(["firestore"])
+  ext_supabase(["supabase"])
+  ext_redis(["redis"])
+  ext_mesomb(["mesomb"])
+  ext_mailgun(["mailgun"])
+  ext_meta-whatsapp(["meta-whatsapp"])
+  ext_google-maps(["google-maps"])
+  ext_aws-s3(["aws-s3"])
+  ext_genkit-gemini(["genkit-gemini"])
+  ext_socket-io(["socket-io"])
+  svc_jarvis --> ext_redis
+  svc_web --> ext_supabase
+  svc_mesomb-microservice --> ext_firebase-auth
+  svc_mesomb-microservice --> ext_mesomb
+  svc_mobile-agent --> ext_firebase-auth
+  svc_mobile-customer --> ext_firebase-auth
+  svc_mobile-driver --> ext_firebase-auth
+  svc_mobile-shared --> ext_firebase-auth
+  svc_mobile-shared --> ext_socket-io
+  svc_mobile-vendor --> ext_firebase-auth
+  svc_scripts --> ext_firebase-auth
+  svc_scripts --> ext_supabase
+  svc_websocket-server --> ext_socket-io
+  svc_web --> ext_firebase-auth
+  svc_web --> ext_genkit-gemini
+  svc_web --> ext_mesomb
+  svc_web --> ext_google-maps
+  svc_web --> ext_meta-whatsapp
+  svc_web --> ext_mailgun
+  svc_web --> ext_socket-io
+  svc_web --> ext_redis
+  svc_supabase --> ext_supabase
+  svc_mobile-customer <--> svc_websocket-server
+  svc_mobile-driver <--> svc_websocket-server
+  svc_mobile-agent <--> svc_websocket-server
+  svc_mobile-vendor <--> svc_websocket-server
+  svc_mobile-customer -->|REST API| svc_web
+  svc_mobile-driver -->|REST API| svc_web
+  svc_mobile-agent -->|REST API| svc_web
+  svc_mobile-vendor -->|REST API| svc_web
+  svc_mobile-shared -->|REST API| svc_web

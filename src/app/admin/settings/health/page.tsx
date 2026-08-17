@@ -53,7 +53,7 @@ const DEFAULT_SERVICES: Record<string, ServiceHealth> = {
     },
     'payment-service': {
         name: 'Payment Service',
-        url: 'https://mesomb.eatalyft.cm/api/payments/status',
+        url: 'https://eatapay.eatalyft.cm/api/payments/status',
         description: 'MeSomb payment microservice',
     },
     'websocket': {
