@@ -106,7 +106,7 @@ function verifyMeSombSignature(rawBody: string, signatureHeader: string | null):
   return { ok: true, reason: 'ok' };
 }
 
-async function processWebhook(rawBody: string) {
+async function processWebhook(rawBody: string, _headers?: Headers) {
   const db = getDb();
   if (!db || !rawBody) return;
 
@@ -120,8 +120,9 @@ async function processWebhook(rawBody: string) {
 
   console.log('[MeSomb Webhook] Received:', JSON.stringify(event));
 
-  // MeSomb sends `reference` — support fallbacks for legacy payloads
-  const reference = event.reference || event.trxID || event.transactionRef;
+  // Support both legacy flat payloads and the v2 event envelope.
+  const transaction = event?.data?.object ?? event;
+  const reference = transaction.reference || transaction.trxID || transaction.transactionRef;
   if (!reference) {
     console.warn('[MeSomb Webhook] Missing transaction reference');
     return;
@@ -130,17 +131,18 @@ async function processWebhook(rawBody: string) {
   // ── STATUS NORMALIZATION ─────────────────────────────────────────────────
   // Map ONLY event.status → internal enum. event.message is a display string
   // (e.g. "By EataLyft") and MUST NOT be used for status logic.
-  const rawStatus = (event.status || '').toUpperCase().trim();
+  const rawStatus = (transaction.status || '').toUpperCase().trim();
 
   let newStatus: 'success' | 'failed' | 'processing';
   if (rawStatus === 'SUCCESSFUL' || rawStatus === 'SUCCESS' || rawStatus === 'COMPLETED' || rawStatus === 'PAID') {
     newStatus = 'success';
   } else if (rawStatus === 'FAILED' || rawStatus === 'FAIL' || rawStatus === 'ERROR' || rawStatus === 'CANCELLED' || rawStatus === 'EXPIRED') {
     newStatus = 'failed';
+  } else if (['PENDING', 'INITIATED', 'PROCESSING'].includes(rawStatus)) {
+    newStatus = 'processing';
   } else {
     newStatus = 'processing';
     console.log('[MeSomb Webhook] Unknown status, leaving as processing:', rawStatus);
-    return;
   }
 
   try {
@@ -173,8 +175,8 @@ async function processWebhook(rawBody: string) {
       // 1. Update the transaction record
       tx.update(transactionRef, {
         status: newStatus,
-        gatewayTrxId: event.fin_trx_id || event.pk || null,
-        mesombPk: event.pk || null,
+        gatewayTrxId: transaction.fin_trx_id || transaction.pk || transaction.id || null,
+        mesombPk: transaction.pk || transaction.id || null,
         webhookPayload: event,
         updatedAt: FieldValue.serverTimestamp(),
       });
@@ -186,10 +188,10 @@ async function processWebhook(rawBody: string) {
       tx.set(db.collection('payments').doc(reference), {
         status:    newStatus === 'success' ? 'SUCCESS' : 'FAILED',
         trxID:     reference,
-        finTrxId:  event.fin_trx_id || null,
-        mesombPk:  event.pk || null,
+        finTrxId:  transaction.fin_trx_id || transaction.id || null,
+        mesombPk:  transaction.pk || transaction.id || null,
         amount:    txData.amount,
-        service:   event.service || null,
+        service:   transaction.service || null,
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
 
@@ -291,8 +293,8 @@ async function processWebhook(rawBody: string) {
       serviceType:  txData.serviceType,
       serviceId:    (prData as any)?.missionMetadata?.id ?? null,
       amountXaf:    txData.amount,
-      provider:     event.service || txData.method,
-      providerRef:  event.fin_trx_id || event.pk || null,
+      provider:     transaction.service || txData.method,
+      providerRef: transaction.fin_trx_id || transaction.pk || transaction.id || null,
       status:       newStatus,
       metadata:     { webhookEvent: event },
       completedAt:  new Date().toISOString(),
@@ -301,13 +303,13 @@ async function processWebhook(rawBody: string) {
     // ── POST-COMMIT: NOTIFICATIONS ───────────────────────────────────────────
     // Fire notifications after the DB transaction commits so failures here
     // don't affect data integrity. These are best-effort.
-    if (txData.userId) {
+    if (txData.userId && newStatus !== 'processing') {
       firePaymentNotifications({
         userId: txData.userId,
         status: newStatus,
         amount: txData.amount ?? 0,
         reference,
-        operator: event.service || txData.method || 'Mobile Money',
+        operator: transaction.service || txData.method || 'Mobile Money',
         txData,
       }).catch(err => console.warn('[MeSomb Webhook] Notification error:', err.message));
     }
