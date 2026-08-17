@@ -5,16 +5,21 @@
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 
-firebase.initializeApp({
-  apiKey: "AIzaSyCTtGU9d_MXrPz0WjmpT1dPPjQe0N4ZKJY",
-  authDomain: "studio-5970129460-290fb.firebaseapp.com",
-  projectId: "studio-5970129460-290fb",
-  storageBucket: "studio-5970129460-290fb.appspot.com",
-  messagingSenderId: "36525718166",
-  appId: "1:36525718166:web:62e3ed6d5ebc82e98760b7"
-});
-
-const messaging = firebase.messaging();
+let messaging;
+const messagingReady = fetch('/api/firebase-config', { cache: 'no-store' })
+  .then(response => {
+    if (!response.ok) throw new Error(`Firebase config request failed: ${response.status}`);
+    return response.json();
+  })
+  .then(config => {
+    firebase.initializeApp(config);
+    messaging = firebase.messaging();
+    return messaging;
+  })
+  .catch(error => {
+    console.error('[Firebase SW] Browser configuration unavailable:', error);
+    return null;
+  });
 
 // ─── Deep-link resolver — maps every notification type to an in-app URL ───────
 function resolveUrl(data) {
@@ -74,7 +79,9 @@ const HIGH_PRIORITY_TYPES = new Set([
 ]);
 
 // ─── Background message handler ───────────────────────────────────────────────
-messaging.onBackgroundMessage((payload) => {
+messagingReady.then(activeMessaging => {
+  if (!activeMessaging) return;
+  activeMessaging.onBackgroundMessage((payload) => {
   const title = payload.notification?.title || payload.data?.title || 'EataLyft';
   const body  = payload.notification?.body  || payload.data?.body  || 'You have a new notification.';
   const data  = payload.data || {};
@@ -93,9 +100,9 @@ messaging.onBackgroundMessage((payload) => {
     actions: high
       ? [{ action: 'open', title: 'View Now' }, { action: 'dismiss', title: 'Dismiss' }]
       : [],
-  });
+    });
 });
-
+});
 // ─── Notification click → deep-link navigation ────────────────────────────────
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
