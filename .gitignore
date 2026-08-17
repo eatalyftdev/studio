@@ -6,8 +6,10 @@
 .pnp.js
 .yarn/install-state.gz
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
+
 
 dist/
 
@@ -25,6 +27,13 @@ dist/
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+*firebase-adminsdk*.json
+service-account.json
+credentials.json
 
 # debug
 npm-debug.log*

@@ -682,6 +682,40 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Payment mirrors are written by Firebase Admin / webhook processors only.
+    // Clients may listen in realtime to their own payment state.
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && (
+        resource.data.get('userId', '') == uid() ||
+        resource.data.get('uid', '') == uid() ||
+        isAdmin() || isAccountant()
+      );
+      allow list: if isAdmin() || isAccountant();
+      allow create, update, delete: if false;
+    }
+
+    // Notification delivery claims are server-managed. A user can read only
+    // their own delivery state, which prevents duplicate client-side alerts.
+    match /payment_notifications/{notificationId} {
+      allow get: if isSignedIn() && (
+        resource.data.get('userId', '') == uid() || isAdmin() || isAccountant()
+      );
+      allow list: if isAdmin() || isAccountant();
+      allow create, update, delete: if false;
+    }
+
+    // Webhook audit and sync records contain provider payloads and are never
+    // writable from a client. Restricted operational reads are allowed.
+    match /mesomb_events/{eventId} {
+      allow read: if isAdmin() || isAccountant();
+      allow write: if false;
+    }
+
+    match /payment_sync_outbox/{syncId} {
+      allow read: if isAdmin() || isAccountant();
+      allow write: if false;
+    }
+
     match /payout_requests/{requestId} {
       allow create: if isSignedIn();
       allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
