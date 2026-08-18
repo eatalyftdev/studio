@@ -27,7 +27,7 @@ export async function OPTIONS(request: NextRequest) {
 
 function missingEnvVars(): string[] {
   const m: string[] = [];
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) m.push('NEXT_PUBLIC_SUPABASE_URL');
+  if (!process.env.SUPABASE_URL?.trim()) m.push('SUPABASE_URL');
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) m.push('SUPABASE_SERVICE_ROLE_KEY');
   if (!process.env.DATABASE_URL?.trim() && !process.env.SUPABASE_DB_URL?.trim()) m.push('DATABASE_URL');
   if (!isAdminConfigured()) m.push('Firebase Admin credential env incomplete');

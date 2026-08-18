@@ -19,7 +19,7 @@ import type { UIDRole } from '@/lib/uid-generator';
 
 function requireFirestore(): FirebaseFirestore.Firestore {
   const fs = getAdminFirestore();
-  if (!fs) throw new Error('Firebase Admin not initialised — check FB_PROJECT_ID / FB_CLIENT_EMAIL / FB_PRIVATE_KEY env vars.');
+  if (!fs) throw new Error('Firebase Admin not initialised — check FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY env vars.');
   return fs;
 }
 

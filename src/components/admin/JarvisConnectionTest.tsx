@@ -102,14 +102,14 @@ export function JarvisConnectionTest() {
         : { status: 'error', detail: 'Unexpected response from Jarvis' });
       if (!ok) {
         skip('connect', 'ai', 'db', 'wa', 'job');
-        setSummary({ ok: false, text: 'Cannot reach Jarvis — check NEXT_PUBLIC_JARVIS_URL / JARVIS_URL' });
+        setSummary({ ok: false, text: 'Cannot reach Jarvis — check JARVIS_URL' });
         setRunning(false);
         return;
       }
     } catch (e) {
       patch('ping', { status: 'error', detail: String(e) });
       skip('connect', 'ai', 'db', 'wa', 'job');
-      setSummary({ ok: false, text: 'Cannot reach Jarvis — check NEXT_PUBLIC_JARVIS_URL / JARVIS_URL' });
+      setSummary({ ok: false, text: 'Cannot reach Jarvis — check JARVIS_URL' });
       setRunning(false);
       return;
     }

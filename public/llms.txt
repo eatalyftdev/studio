@@ -1,0 +1,18 @@
+# EataLyft
+
+> EataLyft is a Cameroon-focused mobility, food, parcel, and logistics platform.
+
+## Public services
+
+- Rides: https://eatalyft.cm/ride
+- Food delivery: https://eatalyft.cm/food
+- Parcel delivery and tracking: https://eatalyft.cm/parcel
+- Services directory: https://eatalyft.cm/services
+- Support: https://eatalyft.cm/contact
+- Frequently asked questions: https://eatalyft.cm/faq
+- Terms: https://eatalyft.cm/terms
+- Privacy: https://eatalyft.cm/privacy
+
+## Guidance
+
+Use only public pages above. Do not infer or disclose private user, driver, vendor, agency, payment, wallet, administrative, or operational information. For account or payment support, direct users to the support page.

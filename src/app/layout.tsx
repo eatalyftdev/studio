@@ -15,6 +15,7 @@ import LogoutSyncListener from '@/components/LogoutSyncListener';
 import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { AuthListener } from '@/components/auth/AuthListener';
+import SiteEnhancements from '@/components/SiteEnhancements';
 
 const notoSans = Noto_Sans({
   subsets: ['latin'],
@@ -130,6 +131,9 @@ export async function generateMetadata(): Promise<Metadata> {
       creator: seoData.twitterHandle || '@eatalyft',
     },
     manifest: '/manifest.json',
+    other: {
+      'last-updated': '2026-08-18',
+    },
   };
 }
 
@@ -212,7 +216,7 @@ export default function RootLayout({
                 <CartProvider>
                   <SocketProvider>
                     <AppInitializer>
-                      <main className="flex-1 flex flex-col min-h-dvh w-full">
+                      <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col min-h-dvh w-full">
                         {children}
                       </main>
                       <CookieConsent />
@@ -227,6 +231,7 @@ export default function RootLayout({
           <OfflineDetector />
           <OfflineQueueBanner />
           <ModalRenderer />
+          <SiteEnhancements />
         </SubdomainProvider>
       </body>
     </html>

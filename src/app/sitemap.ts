@@ -35,6 +35,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: Entry[] = [
     // ── Home ─────────────────────────────────────────────────────────────
     e('/',                           1.0,  'daily'),
+    e('/about',                      0.8,  'monthly'),
+    e('/gallery',                    0.7,  'monthly'),
 
     // ── Primary service verticals ─────────────────────────────────────────
     e('/ride',                       0.95, 'daily'),

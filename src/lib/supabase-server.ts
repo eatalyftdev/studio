@@ -17,9 +17,9 @@ const DB_URL = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '';
 
 // ── Supabase JS admin client (optional — only when Supabase is configured) ──
 export function getSupabaseAdmin() {
-  const SUPABASE_URL          = process.env.NEXT_PUBLIC_SUPABASE_URL      || '';
-  const SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY     || '';
-  const SUPABASE_ANON         = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  const SUPABASE_URL          = process.env.SUPABASE_URL || '';
+  const SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const SUPABASE_ANON         = process.env.SUPABASE_ANON_KEY || '';
   const key = SUPABASE_SERVICE_ROLE || SUPABASE_ANON;
   if (!SUPABASE_URL || !key) return null;
   return createSupabaseClient(SUPABASE_URL, key, {

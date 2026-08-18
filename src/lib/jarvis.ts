@@ -7,7 +7,7 @@
  * Singleton `jarvis` is exported for use in Route Handlers and Server Actions.
  */
 
-const JARVIS_URL = process.env.JARVIS_URL || process.env.NEXT_PUBLIC_JARVIS_URL || '';
+const JARVIS_URL = process.env.JARVIS_URL || '';
 const JARVIS_KEY = process.env.JARVIS_SERVICE_KEY || '';
 
 export interface JarvisJob {

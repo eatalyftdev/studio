@@ -2,23 +2,17 @@
  * EataLyft External API Configuration
  * Central registry for all microservice base URLs.
  *
- * Vercel variable names (all environments):
- *   NEXT_PUBLIC_RIDE_API   — Rides microservice base URL
- *   NEXT_PUBLIC_FOOD_API   — Food microservice base URL
- *   NEXT_PUBLIC_PARCEL_API — Parcel/logistics microservice base URL
- *
- * Aliases accepted for backwards compatibility:
- *   RIDE_API_URL, FOOD_API_URL, PARCEL_API_URL
+ * Canonical server-only variable names:
+ *   RIDE_API_URL   — Rides microservice base URL
+ *   FOOD_API_URL   — Food microservice base URL
+ *   PARCEL_API_URL — Parcel/logistics microservice base URL
  */
 
-export const RIDE_API_URL =
-  process.env.NEXT_PUBLIC_RIDE_API   || process.env.RIDE_API_URL   || '';
+export const RIDE_API_URL = process.env.RIDE_API_URL || '';
 
-export const PARCEL_API_URL =
-  process.env.NEXT_PUBLIC_PARCEL_API || process.env.PARCEL_API_URL || '';
+export const PARCEL_API_URL = process.env.PARCEL_API_URL || '';
 
-export const FOOD_API_URL =
-  process.env.NEXT_PUBLIC_FOOD_API   || process.env.FOOD_API_URL   || '';
+export const FOOD_API_URL = process.env.FOOD_API_URL || '';
 
 export const API_TIMEOUT_MS = 12000;
 

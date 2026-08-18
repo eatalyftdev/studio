@@ -20,9 +20,9 @@ export function getAdminApp(): App | null {
   if (existing.length > 0) { _app = existing[0]; return _app; }
 
   try {
-    const projectId   = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    const clientEmail = process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
-    let   privateKey  = process.env.FB_PRIVATE_KEY  || process.env.FIREBASE_PRIVATE_KEY;
+    const projectId   = process.env.FIREBASE_PROJECT_ID;
+    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+    let   privateKey  = process.env.FIREBASE_PRIVATE_KEY;
     if (privateKey) {
       privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1').trim();
     }
@@ -30,7 +30,7 @@ export function getAdminApp(): App | null {
     if (projectId && clientEmail && privateKey) {
       _app = initializeApp({
         credential: cert({ projectId, clientEmail, privateKey }),
-        databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
+        databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
       });
       return _app;
     }
@@ -63,9 +63,9 @@ export function getAdminFirestore(): Firestore | null {
 
 export function isAdminConfigured(): boolean {
   const hasIndividual =
-    !!(process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID) &&
-    !!(process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL) &&
-    !!(process.env.FB_PRIVATE_KEY  || process.env.FIREBASE_PRIVATE_KEY);
+    !!process.env.FIREBASE_PROJECT_ID &&
+    !!process.env.FIREBASE_CLIENT_EMAIL &&
+    !!process.env.FIREBASE_PRIVATE_KEY;
   return hasIndividual || !!process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 }
 
