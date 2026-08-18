@@ -31,7 +31,7 @@ export function useModules() {
         id: def.slug,
         slug: def.slug,
         name: def.name,
-        isActive: stored ? stored.isActive !== false : true,
+        isActive: stored ? stored.isActive !== false : (def.defaultActive ?? true),
         updatedAt: stored?.updatedAt,
         updatedBy: stored?.updatedBy,
       };

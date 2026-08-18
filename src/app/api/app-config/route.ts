@@ -13,6 +13,20 @@ const DEFAULT_CONFIGS: Record<string, any> = {
   support_contact:  { phone: '+237676998732', whatsapp: '+237676998732' },
   ride_config:      { base_fare: 500, per_km: 150, currency: 'XAF' },
   delivery_config:  { min_order: 1000, delivery_fee_base: 500 },
+  scope_modules: {
+    bus_transit: true,
+    hotel_booking: true,
+    handyman_services: true,
+    nanny_services: true,
+    payments: true,
+    agent_delivery: true,
+    agent_shopping: true,
+    driver_rides: false,
+    driver_food_delivery: false,
+    driver_parcel_delivery: false,
+    games_rewards: false,
+  },
+  games_policy: { monetaryRewards: false, gambling: false, cashOut: false, currency: 'XAF' },
 };
 
 /**

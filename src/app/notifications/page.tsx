@@ -8,13 +8,15 @@ import {
   CheckCircle2,
   ChevronRight,
   Settings,
-  Car,
-  Utensils,
   Wallet,
-  Package,
   Receipt,
   Clock,
   Bus,
+  BedDouble,
+  Wrench,
+  Baby,
+  Send,
+  ShoppingBag,
   Filter,
   Activity,
   ShieldCheck
@@ -56,9 +58,9 @@ export default function NotificationsPage() {
 
     const getIconConfig = (type: UserNotificationItem['type']) => {
         switch (type) {
-            case 'ride': return { icon: Car, color: 'text-primary', bg: 'bg-primary/10' };
-            case 'food': return { icon: Utensils, color: 'text-emerald-500', bg: 'bg-emerald-500/10' };
-            case 'parcel': return { icon: Package, color: 'text-orange-500', bg: 'bg-orange-500/10' };
+            case 'ride': return { icon: Bus, color: 'text-muted-foreground', bg: 'bg-muted/30' };
+            case 'food': return { icon: ShoppingBag, color: 'text-muted-foreground', bg: 'bg-muted/30' };
+            case 'parcel': return { icon: Send, color: 'text-orange-500', bg: 'bg-orange-500/10' };
             case 'transaction': return { icon: Wallet, color: 'text-blue-500', bg: 'bg-blue-500/10' };
             case 'bus': return { icon: Bus, color: 'text-indigo-500', bg: 'bg-indigo-500/10' };
             default: return { icon: Bell, color: 'text-gray-500', bg: 'bg-gray-500/10' };
@@ -109,11 +111,12 @@ export default function NotificationsPage() {
                     <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 md:pb-0">
                         {[
                             { id: 'all', label: 'All Alerts', icon: Bell },
-                            { id: 'ride', label: 'Mobility', icon: Car },
-                            { id: 'bus', label: 'Travel', icon: Bus },
-                            { id: 'food', label: 'Eatz', icon: Utensils },
-                            { id: 'parcel', label: 'Logistics', icon: Package },
-                            { id: 'transaction', label: 'Financial', icon: Wallet },
+                            { id: 'bus', label: 'Bus travel', icon: Bus },
+                            { id: 'hotel', label: 'Hotels', icon: BedDouble },
+                            { id: 'handyman', label: 'Handyman', icon: Wrench },
+                            { id: 'nanny', label: 'Care', icon: Baby },
+                            { id: 'agent', label: 'Agent', icon: Send },
+                            { id: 'transaction', label: 'Payments', icon: Wallet },
                         ].map((filter) => (
                             <Button 
                                 key={filter.id}

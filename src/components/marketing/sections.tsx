@@ -1,45 +1,28 @@
 import Image from 'next/image';
 import {
+  Baby,
+  BedDouble,
   Bus,
   Car,
   ChevronRight,
-  Package,
+  Send,
+  ShoppingBag,
   Smartphone,
-  UtensilsCrossed,
+  Wallet,
+  Wrench,
 } from 'lucide-react';
 import { MagneticButton } from './magnetic-button';
 
 /* ── Services — asymmetric zig-zag rows (no 3-column card rows) ─────────── */
 
 const SERVICES = [
-  {
-    icon: Car,
-    title: 'Rides',
-    body: 'Hail a car or moto in seconds. Transparent fares computed per kilometre, live driver tracking, and MTN / Orange mobile-money payment at the tap of a button.',
-    image: 'https://picsum.photos/seed/eatalyft-svc-ride/1200/800',
-    alt: 'EataLyft ride hailing',
-  },
-  {
-    icon: UtensilsCrossed,
-    title: 'Food delivery',
-    body: 'From Mankon suya to downtown Ndolé — order from local restaurants and get it hot at your door. Real-time courier tracking, no hidden fees.',
-    image: 'https://picsum.photos/seed/eatalyft-svc-food/1200/800',
-    alt: 'EataLyft food delivery',
-  },
-  {
-    icon: Package,
-    title: 'Parcels & logistics',
-    body: 'Send a package across town or across the region. Scheduled pickups, tracked drop-offs, and agents who confirm every hand-off.',
-    image: 'https://picsum.photos/seed/eatalyft-svc-parcel/1200/800',
-    alt: 'EataLyft parcel delivery',
-  },
-  {
-    icon: Bus,
-    title: 'Buses & agencies',
-    body: 'Book inter-city bus tickets from vetted agencies. Choose your seat, pay by mobile money, and board with a digital ticket.',
-    image: 'https://picsum.photos/seed/eatalyft-svc-bus/1200/800',
-    alt: 'EataLyft bus booking',
-  },
+  { icon: Bus, title: 'Bus booking', body: 'Book inter-city seats from trusted agencies. Choose your route, pay in XAF, and board with a digital ticket.', image: 'https://picsum.photos/seed/eatalyft-svc-bus/1200/800', alt: 'EataLyft bus booking' },
+  { icon: BedDouble, title: 'Hotel stays', body: 'Find comfortable stays and manage your booking through one clear travel flow, from search to confirmation.', image: 'https://picsum.photos/seed/eatalyft-svc-hotel/1200/800', alt: 'EataLyft hotel booking' },
+  { icon: Wrench, title: 'Handyman services', body: 'Request trusted technicians for repairs and maintenance. Clear requests, verified providers, and dependable follow-through.', image: 'https://picsum.photos/seed/eatalyft-svc-handyman/1200/800', alt: 'EataLyft handyman service' },
+  { icon: Baby, title: 'Nanny & care', body: 'Connect with dependable home-care support through a verified local network built for families in Cameroon.', image: 'https://picsum.photos/seed/eatalyft-svc-nanny/1200/800', alt: 'EataLyft nanny and care service' },
+  { icon: Send, title: 'Agent delivery', body: 'Request, assign, fulfill, and confirm deliveries. Agent operations are designed without driver-style live GPS matching.', image: 'https://picsum.photos/seed/eatalyft-svc-agent-delivery/1200/800', alt: 'EataLyft Agent delivery' },
+  { icon: ShoppingBag, title: 'Agent shopping', body: 'Ask an Agent to source essentials from trusted partners and coordinate a clear hand-off to your door.', image: 'https://picsum.photos/seed/eatalyft-svc-agent-shopping/1200/800', alt: 'EataLyft Agent shopping' },
+  { icon: Wallet, title: 'EataPay', body: 'Pay securely in XAF with MTN MoMo, Orange Money, or your EataPay wallet across the active EataLyft core.', image: 'https://picsum.photos/seed/eatalyft-svc-eatapay/1200/800', alt: 'EataPay mobile payments' },
 ];
 
 export function Services() {
@@ -52,7 +35,7 @@ export function Services() {
           <span className="text-[var(--mkt-muted)]">every kind of move.</span>
         </h2>
         <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--mkt-faint)] md:col-span-4 md:text-right">
-          Ride · Food · Parcel · Bus
+          Bus · Stay · Care · Agent · Pay
         </p>
       </div>
 
@@ -115,8 +98,8 @@ export function Services() {
 const STEPS = [
   {
     n: '01',
-    title: 'Pick your move',
-    body: 'Choose a ride, a meal, a parcel, or a bus ticket. Estimate the fare before you confirm.',
+      title: 'Choose your service',
+      body: 'Select a bus, stay, home service, Agent request, or payment flow and review the details before confirming.',
   },
   {
     n: '02',
@@ -125,13 +108,13 @@ const STEPS = [
   },
   {
     n: '03',
-    title: 'Follow it live',
-    body: 'Track your driver, courier, or order in real time from pickup to hand-off.',
+      title: 'Follow the hand-off',
+      body: 'See request updates, Agent assignment, fulfillment progress, and confirmation from one place.',
   },
   {
     n: '04',
-    title: 'Rate the ride',
-    body: 'Every trip builds a score. Better drivers, better couriers, better service for everyone.',
+      title: 'Confirm the service',
+      body: 'Review the result, confirm the hand-off, and help strengthen the local service network.',
   },
 ];
 
@@ -146,7 +129,7 @@ export function Steps() {
             <span className="text-[var(--mkt-muted)]">to drop-off.</span>
           </h2>
           <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--mkt-faint)] md:col-span-4 md:text-right">
-            Four steps, no friction
+            A clear flow, no friction
           </p>
         </div>
 
@@ -235,13 +218,13 @@ export function CTA() {
             <span className="text-[var(--mkt-accent)]">move?</span>
           </h2>
           <p className="mt-7 max-w-[52ch] text-lg leading-relaxed text-[var(--mkt-muted)]">
-            Download EataLyft, top up your wallet, and take your first ride in
-            under five minutes.
+            Download EataLyft, top up your wallet, and request your next bus,
+            stay, home service, Agent fulfillment, or payment in XAF.
           </p>
         </div>
         <div className="flex flex-col items-start gap-5 md:col-span-5 md:items-end">
           <MagneticButton className="flex items-center gap-2.5 rounded-full bg-[var(--mkt-accent)] px-8 py-4 text-[15px] font-medium text-white shadow-[0_16px_40px_-12px_rgba(192,90,65,0.45)] transition-colors hover:bg-[var(--mkt-accent-strong)]">
-            Book your first ride
+            Start your next request
           </MagneticButton>
           <div className="flex flex-wrap gap-3">
             <span className="flex items-center gap-2.5 rounded-xl border border-[var(--mkt-line)] px-4 py-3">
@@ -262,18 +245,9 @@ export function CTA() {
 /* ── Footer ─────────────────────────────────────────────────────────────── */
 
 const FOOTER_COLS = [
-  {
-    title: 'Product',
-    links: ['Rides', 'Food delivery', 'Parcels', 'Buses', 'Hotels'],
-  },
-  {
-    title: 'Company',
-    links: ['About', 'Partners', 'Agencies', 'Careers'],
-  },
-  {
-    title: 'Support',
-    links: ['Help centre', 'Safety', 'Terms', 'Privacy'],
-  },
+  { title: 'Core services', links: ['Bus booking', 'Hotel stays', 'Handyman', 'Nanny & care', 'Agent delivery', 'Agent shopping'] },
+  { title: 'EataLyft', links: ['Mission', 'How it works', 'Partners & agencies', 'Games & rewards'] },
+  { title: 'Support', links: ['Help centre', 'Track a request', 'Terms', 'Privacy'] },
 ];
 
 export function Footer() {
@@ -289,7 +263,7 @@ export function Footer() {
               <span className="text-[17px] font-semibold tracking-tight">EataLyft</span>
             </div>
             <p className="mt-4 max-w-[36ch] text-sm leading-relaxed text-[var(--mkt-muted)]">
-              The all-in-one mobility and delivery super app for Cameroon.
+              The focused service platform for everyday movement, care, fulfillment, and payments in Cameroon.
             </p>
           </div>
           {FOOTER_COLS.map((col) => (

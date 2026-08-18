@@ -37,6 +37,7 @@ import { useDriverActions } from '@/hooks/use-driver-actions';
 import { useBackgroundLocation } from '@/hooks/use-background-location';
 import { LocationPermissionBanner } from '@/components/location/LocationPermissionBanner';
 import { cn } from '@/lib/utils';
+import { useModules } from '@/hooks/use-modules';
 
 type DriverProfile = {
   id: string;
@@ -71,6 +72,8 @@ export default function DriverDashboardPage() {
   const { toast } = useToast();
   const router = useRouter();
   const authV2 = useAuthV2();
+  const { isModuleActive } = useModules();
+  const driverRolePaused = !isModuleActive('driver_rides') && !isModuleActive('driver_food_delivery') && !isModuleActive('driver_parcel_delivery');
   const { acceptRide, isActionLoading } = useDriverActions();
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
@@ -98,7 +101,7 @@ export default function DriverDashboardPage() {
   const { data: reviews, isLoading: areReviewsLoading } =
     useFireCollection<Review>('/api/data/reviews', { dataKey: 'reviews' });
 
-  const isDispatchActive = !!(driver?.isOnline && driver?.availability === 'available');
+  const isDispatchActive = !driverRolePaused && !!(driver?.isOnline && driver?.availability === 'available');
 
   const { data: requests, mutate: mutateRequests } =
     useFireCollection<DriverRequest>('/api/data/requests', {
@@ -150,6 +153,10 @@ export default function DriverDashboardPage() {
 
   // ── Mutations ─────────────────────────────────────────────────────────────
   const handleStatusChange = useCallback(async (checked: boolean) => {
+    if (driverRolePaused) {
+      toast({ title: 'Driver fulfillment paused', description: 'Your account and history remain available. New driver assignments are currently paused.' });
+      return;
+    }
     await fetch('/api/profile/me', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -161,7 +168,7 @@ export default function DriverDashboardPage() {
     }).catch(console.error);
     mutateDriver();
     toast({ title: `EataSync Node: ${checked ? 'ACTIVE' : 'PASSIVE'}` });
-  }, [mutateDriver, toast]);
+  }, [driverRolePaused, mutateDriver, toast]);
 
   const handleAcceptMission = async () => {
     if (!activeRequest || !user) return;
@@ -173,7 +180,7 @@ export default function DriverDashboardPage() {
 
   // Background GPS tracking — also POSTs to /api/location/update → Supabase Realtime
   useBackgroundLocation({
-    enabled:          !!(driver?.isOnline && user?.uid),
+    enabled:          !driverRolePaused && !!(driver?.isOnline && user?.uid),
     userId:           user?.uid || '',
     role:             'driver',
     accessToken:      authV2.v2User ? (typeof window !== 'undefined' ? localStorage.getItem('eal_access_token') ?? undefined : undefined) : undefined,
@@ -205,6 +212,25 @@ export default function DriverDashboardPage() {
         <Button onClick={() => router.push(`/driver/ride/${driver.currentJobId}`)} className="h-16 px-12 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 active:scale-[0.98] transition-all">
           Return to Manifest
         </Button>
+      </div>
+    );
+  }
+
+  if (driverRolePaused) {
+    return (
+      <div className={cn("w-full max-w-3xl mx-auto flex min-h-screen flex-col text-foreground font-display animate-in fade-in duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
+        <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
+          <div><h2 className="text-xl font-black uppercase tracking-tighter">Driver account</h2><p className="mt-1 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Paused operational state</p></div>
+          <Button asChild variant="ghost" size="icon"><Link href="/driver/profile" aria-label="Open driver profile"><Settings size={20} /></Link></Button>
+        </header>
+        <main className="flex flex-1 items-center justify-center p-6 md:p-10">
+          <section className="w-full max-w-xl rounded-[2rem] border border-amber-500/20 bg-card p-8 text-center shadow-xl md:p-12">
+            <div className="mx-auto mb-6 flex size-16 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600"><Clock size={30} /></div>
+            <h1 className="text-3xl font-black uppercase tracking-tighter">Driver fulfillment is paused</h1>
+            <p className="mt-4 leading-relaxed text-muted-foreground">Your account, verification, history, and profile remain available. New driver-based ride, food, and parcel assignments are paused while EataLyft transitions delivery operations to the Agent role.</p>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"><Button asChild><Link href="/driver/profile">View my profile</Link></Button><Button asChild variant="outline"><Link href="/contact">Contact support</Link></Button></div>
+          </section>
+        </main>
       </div>
     );
   }

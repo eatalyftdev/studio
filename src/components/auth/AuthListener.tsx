@@ -40,6 +40,8 @@ export function AuthListener() {
   const pathname = usePathname()
 
   useEffect(() => {
+    if (!firebaseAuth) return;
+
     const unsub = onAuthStateChanged(firebaseAuth, (firebaseUser) => {
       if (!firebaseUser) {
         if (isPublicPath(pathname)) return
@@ -50,7 +52,7 @@ export function AuthListener() {
     })
 
     return unsub
-  }, [pathname])
+  }, [pathname, router])
 
   return null
 }

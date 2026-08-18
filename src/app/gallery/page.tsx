@@ -6,9 +6,9 @@ export const metadata = {
 };
 
 const stories = [
-  { title: 'From request to ride', before: 'A customer needs a dependable trip across town.', after: 'A driver accepts the request and the customer receives a clear trip experience.', image: '/eatalyft-car.png' },
-  { title: 'From order to delivery', before: 'A restaurant needs more ways to reach customers.', after: 'A partner receives the order, coordinates pickup, and completes delivery.', image: '/eatalyft-bot.png' },
-  { title: 'From parcel to destination', before: 'A sender needs visibility after handing over a package.', after: 'Tracking and support keep the delivery journey understandable.', image: '/logo.png' },
+  { title: 'From request to stay', before: 'A customer needs a dependable hotel booking.', after: 'A trusted property confirms the stay and the customer receives a clear travel experience.', image: '/images/services/hotel-stay.jpg' },
+  { title: 'From request to fulfillment', before: 'A customer needs an item sourced and delivered clearly.', after: 'An Agent accepts the request, coordinates fulfillment, and confirms the hand-off.', image: '/images/services/agent-delivery.jpg' },
+  { title: 'From repair to resolution', before: 'A household needs dependable technical support.', after: 'A verified Handyman completes the work and the customer confirms the result.', image: '/images/services/handyman-repair.jpg' },
 ];
 
 export default function GalleryPage() {

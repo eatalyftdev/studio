@@ -3,7 +3,6 @@ import Header from '@/components/header';
 import HeroSection from '@/components/sections/hero';
 import AboutSection from '@/components/sections/about';
 import ServicesSection from '@/components/sections/services';
-import RestaurantsSection from '@/components/sections/restaurants';
 import HotelsSection from '@/components/sections/hotels';
 import OffersSection from '@/components/sections/offers';
 import ReviewsSection from '@/components/sections/reviews';
@@ -22,13 +21,13 @@ import DestinationsSection from '@/components/sections/destinations';
 import CreatorsSection from '@/components/sections/creators';
 
 export const metadata: Metadata = {
-  title: 'EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon',
-  description: 'Book affordable rides, order food & send packages across Bamenda and Cameroon. Download EataLyft — your all-in-one transport and delivery super app.',
-  keywords: ['ride hailing Cameroon', 'food delivery Bamenda', 'parcel delivery Cameroon', 'EataLyft', 'taxi Bamenda', 'moto taxi Cameroon', 'livraison Cameroun', 'bus ticket Cameroon', 'super app Cameroon'],
+  title: 'EataLyft – Essential Services for Cameroon',
+  description: 'Book buses, find hotel stays, request home services, coordinate Agent fulfillment, and pay securely in XAF across Cameroon.',
+  keywords: ['bus booking Cameroon', 'hotel booking Cameroon', 'handyman Bamenda', 'nanny care Cameroon', 'Agent fulfillment Cameroon', 'EataPay XAF', 'EataLyft'],
   alternates: { canonical: 'https://eatalyft.cm' },
   openGraph: {
-    title: 'EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon',
-    description: 'Book affordable rides, order food & send packages across Bamenda and Cameroon. One app, infinite moves.',
+    title: 'EataLyft – Essential Services for Cameroon',
+    description: 'Book buses, find hotel stays, request home services, coordinate Agent fulfillment, and pay securely in XAF across Cameroon.',
     url: 'https://eatalyft.cm',
     type: 'website',
   },
@@ -41,7 +40,7 @@ export default function Home() {
     "name": "EataLyft",
     "operatingSystem": "iOS, Android, Web",
     "applicationCategory": "LifestyleApplication, TravelApplication",
-    "description": "The all-in-one ecosystem for ride-hailing, food delivery, parcel logistics, and smart services in Cameroon. One app, infinite moves.",
+    "description": "The focused EataLyft core for bus booking, hotel stays, home services, Agent fulfillment, and secure XAF payments in Cameroon.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -84,10 +83,6 @@ export default function Home() {
 
         <section className="section">
           <HotelsSection />
-        </section>
-
-        <section className="section">
-          <RestaurantsSection />
         </section>
 
         <section className="section">

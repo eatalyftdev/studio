@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Link from "next/link";
-import { ArrowRight, Car, Store, Truck, Building, Wrench, Baby, BedDouble, Share2 } from "lucide-react";
+import { ArrowRight, Store, Truck, Building, Wrench, Baby, BedDouble, Share2 } from "lucide-react";
 import { useUser, useFirestore } from "@/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/carousel";
 
 export default function PartnerWithUsSection() {
-  const driverImg = PlaceHolderImages.find(img => img.id === 'partner-driver');
   const vendorImg = PlaceHolderImages.find(img => img.id === 'partner-vendor');
   const deliveryImg = PlaceHolderImages.find(img => img.id === 'logistics-bike');
   const busImg = PlaceHolderImages.find(img => img.id === 'partner-bus');
@@ -83,19 +82,10 @@ export default function PartnerWithUsSection() {
 
   const partnerOptions = [
     {
-      id: 'driver',
-      title: 'Become a Pilot',
-      description: 'Earn on your terms. Join Cameroon\'s elite mobility grid.',
-      image: driverImg,
-      href: '/driver/signup',
-      icon: <Car className="size-5 text-primary" />,
-      action: null
-    },
-    {
       id: 'agent',
-      title: 'Join the Fleet',
-      description: 'Deliver food and parcels across the city hub.',
-      image: deliveryImg,
+      title: 'Become an Agent',
+      description: 'Fulfill delivery and shopping requests through the Agent workflow.',
+      image: { imageUrl: '/images/services/agent-delivery.jpg', imageHint: 'local fulfillment agent' },
       href: '/agent/signup',
       icon: <Truck className="size-5 text-primary" />,
       action: null
@@ -120,9 +110,9 @@ export default function PartnerWithUsSection() {
     },
     {
       id: 'hotel',
-      title: 'Register Elite Hotel',
-      description: 'Connect your property to the global stay manifest.',
-      image: { imageUrl: 'https://picsum.photos/seed/hotel/600/400', imageHint: 'luxury hotel' },
+      title: 'Register your hotel',
+      description: 'Connect your property to guests looking for reliable stays.',
+      image: { imageUrl: '/images/services/hotel-stay.jpg', imageHint: 'hotel room interior' },
       href: '/hotel/signup',
       icon: <BedDouble className="size-5 text-primary" />,
       action: null
@@ -138,18 +128,18 @@ export default function PartnerWithUsSection() {
     },
     {
       id: 'handyman',
-      title: 'Join FixHub Pro',
-      description: 'Monetize your technical precision.',
-      image: { imageUrl: 'https://picsum.photos/seed/handyman/600/400', imageHint: 'technician tools' },
+      title: 'Join Handyman Pro',
+      description: 'Offer trusted repairs and maintenance to local customers.',
+      image: { imageUrl: '/images/services/handyman-repair.jpg', imageHint: 'handyman home repair' },
       href: '/handyman/signup',
       icon: <Wrench className="size-5 text-primary" />,
       action: null
     },
     {
       id: 'nanny',
-      title: 'LyftCare Registry',
-      description: 'Offer professional home care and assistance.',
-      image: { imageUrl: 'https://picsum.photos/seed/care/600/400', imageHint: 'caregiver home' },
+      title: 'Join the Care Registry',
+      description: 'Offer dependable nanny and home-care support to families.',
+      image: { imageUrl: '/images/services/nanny-care.jpg', imageHint: 'home care support' },
       href: '/nanny/signup',
       icon: <Baby className="size-5 text-primary" />,
       action: null
@@ -167,7 +157,7 @@ export default function PartnerWithUsSection() {
             Grow With <span className="text-primary">Eatalyft</span>
           </h2>
           <p className="text-lg text-muted-foreground mt-4 font-medium max-w-2xl mx-auto uppercase tracking-widest text-xs opacity-60">
-            Join our thriving ecosystem of professional partners.
+            Join the active network for services, stays, fulfillment, and secure payments.
           </p>
         </div>
 

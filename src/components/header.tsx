@@ -24,10 +24,10 @@ import { usePWAInstall } from "@/hooks/use-pwa-install";
 
 const navLinks = [
   { href: "/#home", label: "nav_home" },
-  { href: "/#about", label: "About" },
   { href: "/#services", label: "nav_services" },
-  { href: "/#restaurants", label: "nav_restaurants" },
-  { href: "/#offers", label: "nav_offers" },
+  { href: "/#how", label: "nav_how" },
+  { href: "/wallet", label: "nav_payments" },
+  { href: "/games", label: "nav_games" },
   { href: "/contact", label: "nav_contact" },
 ];
 
@@ -210,18 +210,18 @@ export default function Header() {
                   <Image src={seoConfig.logoUrl} alt={seoConfig?.title || "Eatalyft"} fill className="object-contain object-left" unoptimized />
               </div>
           ) : (
-              <span className="text-base sm:text-xl md:text-2xl font-extrabold font-headline text-foreground tracking-tighter transition-all duration-300 group-hover:text-primary group-hover:scale-105 truncate max-w-[160px] sm:max-w-[220px] md:max-w-none">
-                EataLyft Technologies Ltd
+              <span className="text-base sm:text-xl md:text-2xl font-semibold tracking-tight text-foreground transition-all duration-300 group-hover:text-primary truncate max-w-[160px] sm:max-w-[220px] md:max-w-none">
+                EataLyft
               </span>
           )}
         </Link>
         
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-2 md:flex">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="text-sm font-bold uppercase tracking-widest px-4 py-2 rounded-full transition-all hover:bg-accent hover:text-primary relative group"
+              className="text-sm font-medium text-muted-foreground px-3 py-2 rounded-full transition-all hover:bg-accent/60 hover:text-foreground relative group"
               prefetch={false}
             >
               {t(link.label) === link.label ? link.label : t(link.label)}
@@ -230,7 +230,7 @@ export default function Header() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2 md:flex">
            <div className="flex items-center gap-1 bg-secondary/50 p-1 rounded-full border border-border/50">
              <LanguageToggleButton />
              <div className="w-[1px] h-4 bg-border/50"></div>
@@ -307,9 +307,9 @@ export default function Header() {
             </SheetTrigger>
             <SheetContent side="right" className="w-[300px] border-l border-border/50 bg-background flex flex-col p-0">
                 <SheetHeader className="p-6 border-b border-border/10">
-                  <SheetTitle className="text-left font-black tracking-tighter text-2xl text-primary leading-tight">EataLyft Technologies Ltd</SheetTitle>
+                  <SheetTitle className="text-left text-2xl font-semibold tracking-tight text-primary leading-tight">EataLyft</SheetTitle>
                   <SheetDescription className="text-left text-xs font-medium uppercase tracking-widest opacity-60">
-                    Smart Mobility ecosystem
+                    Core services · Agent fulfillment · XAF payments
                   </SheetDescription>
                 </SheetHeader>
                 

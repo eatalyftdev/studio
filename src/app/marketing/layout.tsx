@@ -15,9 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'EataLyft — Move Cameroon, one ride at a time',
+  title: 'EataLyft — Essential services for Cameroon',
   description:
-    'Rides, food delivery, parcels, buses and more across Bamenda and Cameroon. One super app for every move.',
+    'Bus booking, hotel stays, home care, Agent fulfillment, and secure XAF payments across Cameroon.',
   alternates: { canonical: 'https://eatalyft.cm/marketing' },
 };
 

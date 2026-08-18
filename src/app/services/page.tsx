@@ -5,16 +5,14 @@ import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import {
-  Car,
-  Utensils,
-  Package,
   Bell,
+  Baby,
+  BedDouble,
   Bus,
+  Send,
+  ShoppingBag,
+  Wallet,
   Wrench,
-  Ticket,
-  Truck,
-  Sparkles,
-  ShoppingBasket,
   ArrowLeft,
   ChevronRight,
   ShieldCheck,
@@ -31,16 +29,13 @@ import { Badge } from '@/components/ui/badge';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 
 const services = [
-  { icon: Car, title: 'LyftGo', href: '/ride', sub: 'Mobility Pilot', desc: 'Secure urban rides', color: 'text-primary', bg: 'bg-primary/10' },
-  { icon: Utensils, title: 'Eatz', href: '/food', sub: 'Culinary Hub', desc: 'Gourmet meal delivery', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-  { icon: Package, title: 'E-Send', href: '/parcel', sub: 'Logistics Hub', desc: 'Global parcel tracking', color: 'text-orange-500', bg: 'bg-orange-500/10' },
-  { icon: Bus, title: 'Travey', href: '/bus', sub: 'Inter-City', desc: 'Bus ticket booking', color: 'text-blue-500', bg: 'bg-blue-500/10' },
-  { icon: Wrench, title: 'FixHub', href: '/handyman', sub: 'Services', desc: 'Professional repairs', color: 'text-purple-500', bg: 'bg-purple-500/10' },
-  { icon: Sparkles, title: 'Nanny', href: '/nanny', sub: 'Care Core', desc: 'Reliable home support', color: 'text-pink-500', bg: 'bg-pink-500/10' },
-  { icon: ShoppingBasket, title: 'Groceries', href: '/shop', sub: 'Daily Essentials', desc: 'Fresh produce & home delivery', color: 'text-lime-600', bg: 'bg-lime-500/10' },
-  { icon: Bus, title: 'Bus Tickets', href: '/bus', sub: 'Inter-City Travel', desc: 'Book buses across Cameroon', color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
-  { icon: Ticket, title: 'FlyHub', href: '/travel', sub: 'Global Travel', desc: 'Flights & Hotel stays', color: 'text-cyan-500', bg: 'bg-cyan-500/10' },
-  { icon: Truck, title: 'Cargo', href: '#', sub: 'Fleet Logic', desc: 'Heavy transport solutions', color: 'text-slate-500', bg: 'bg-slate-500/10' },
+  { icon: Bus, title: 'Bus booking', href: '/bus', sub: 'Core service', desc: 'Book inter-city buses across Cameroon with trusted agencies.', color: 'text-cyan-600', bg: 'bg-cyan-500/10' },
+  { icon: BedDouble, title: 'Hotel stays', href: '/hotel', sub: 'Core service', desc: 'Find and manage comfortable stays through one travel flow.', color: 'text-indigo-600', bg: 'bg-indigo-500/10' },
+  { icon: Wrench, title: 'Handyman', href: '/handyman', sub: 'Core service', desc: 'Request verified technicians for repairs and maintenance.', color: 'text-amber-600', bg: 'bg-amber-500/10' },
+  { icon: Baby, title: 'Nanny & care', href: '/nanny', sub: 'Core service', desc: 'Find dependable home-care support for your family.', color: 'text-pink-600', bg: 'bg-pink-500/10' },
+  { icon: Send, title: 'Agent delivery', href: '/agent/requests', sub: 'Agent fulfillment', desc: 'Request, assign, fulfill, and confirm without live GPS matching.', color: 'text-orange-600', bg: 'bg-orange-500/10' },
+  { icon: ShoppingBag, title: 'Agent shopping', href: '/shop', sub: 'Agent fulfillment', desc: 'Have an Agent source essentials from trusted partners.', color: 'text-emerald-600', bg: 'bg-emerald-500/10' },
+  { icon: Wallet, title: 'EataPay', href: '/wallet', sub: 'Payments', desc: 'Pay securely in XAF with MTN MoMo, Orange Money, or EataPay.', color: 'text-green-600', bg: 'bg-green-500/10' },
 ];
 
 export default function ServicesPage() {

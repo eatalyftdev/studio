@@ -74,14 +74,14 @@ export default function HeroSection() {
     }
   };
 
-  const title = heroData?.title || "One App, Infinite Moves.";
-  const description = heroData?.description || "EataLyft  provides high-fidelity ride-hailing, gourmet food delivery, precision logistics, and inter-city travel booking—all unified in a single platform.";
+  const title = heroData?.title || "One App, Essential Services.";
+  const description = heroData?.description || "EataLyft connects bus booking, hotel stays, handyman services, nanny and care, Agent fulfillment, and secure XAF payments in one focused platform.";
 
   const screens = useMemo(() => [
-    heroData?.screen1Url || "https://picsum.photos/seed/h1/400/800",
-    heroData?.screen2Url || "https://picsum.photos/seed/h2/400/800",
-    heroData?.screen3Url || "https://picsum.photos/seed/h3/400/800",
-    heroData?.screen4Url || "https://picsum.photos/seed/h4/400/800",
+    heroData?.screen1Url || "/images/services/hotel-stay.jpg",
+    heroData?.screen2Url || "/images/services/handyman-repair.jpg",
+    heroData?.screen3Url || "/images/services/nanny-care.jpg",
+    heroData?.screen4Url || "/images/services/bus-booking.jpg",
   ], [heroData]);
 
   return (
