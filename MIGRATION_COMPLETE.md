@@ -15,7 +15,7 @@
 ### Migration Engine
 - [x] `scripts/migrate.ts` — 12-phase migration engine (Firebase → Supabase)
   - Phase 1: Auth users (Firebase Auth → Supabase Auth)
-  - Phase 2: Profiles
+  - Phase 2: Profiles 
   - Phase 3: Wallets + transactions
   - Phase 4: Food orders
   - Phase 5: Ride bookings
