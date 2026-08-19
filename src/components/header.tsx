@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, Download, Smartphone } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, Download, Smartphone, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { performLogout } from '@/lib/logout';
@@ -203,34 +203,39 @@ export default function Header() {
         paddingRight: 'var(--safe-right)',
       }}
     >
-      <div className={cn("container mx-auto flex items-center justify-between px-4 md:px-6 transition-all duration-500", isScrolled ? "h-14 py-2" : "h-16 py-4")}>
-        <Link href="/#home" className="flex items-center gap-2 group min-w-0 shrink" prefetch={false}>
-          {seoConfig?.logoUrl ? (
-              <div className="relative h-10 w-32 shrink-0 transition-transform duration-300 group-hover:scale-105">
-                  <Image src={seoConfig.logoUrl} alt={seoConfig?.title || "Eatalyft"} fill className="object-contain object-left" unoptimized />
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+        <div className={cn(
+          "flex items-center justify-between gap-3.5 lg:gap-6 transition-all duration-500",
+          isScrolled
+            ? "rounded-full border border-border/50 bg-background/80 p-2.5 shadow-2xl shadow-primary/10 backdrop-blur-xl"
+            : "rounded-full border border-border/30 bg-background/35 p-2.5 backdrop-blur-md"
+        )}>
+          <Link href="/#home" className="flex min-w-0 shrink-0 items-center gap-2 px-2 group" prefetch={false}>
+            {seoConfig?.logoUrl ? (
+              <div className="relative h-9 w-28 shrink-0 transition-transform duration-300 group-hover:scale-105 sm:h-10 sm:w-32">
+                <Image src={seoConfig.logoUrl} alt={seoConfig?.title || "Eatalyft"} fill className="object-contain object-left" unoptimized />
               </div>
-          ) : (
-              <span className="text-base sm:text-xl md:text-2xl font-semibold tracking-tight text-foreground transition-all duration-300 group-hover:text-primary truncate max-w-[160px] sm:max-w-[220px] md:max-w-none">
+            ) : (
+              <span className="text-lg font-semibold tracking-tight text-foreground transition-colors duration-300 group-hover:text-primary sm:text-xl">
                 EataLyft
               </span>
-          )}
-        </Link>
-        
-        <nav className="hidden items-center gap-2 md:flex">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="text-sm font-medium text-muted-foreground px-3 py-2 rounded-full transition-all hover:bg-accent/60 hover:text-foreground relative group"
-              prefetch={false}
-            >
-              {t(link.label) === link.label ? link.label : t(link.label)}
-              <span className="absolute bottom-2 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-4"></span>
-            </Link>
-          ))}
-        </nav>
+            )}
+          </Link>
 
-        <div className="hidden items-center gap-2 md:flex">
+          <nav className="hidden items-center gap-0.5 rounded-full bg-muted/75 p-1 lg:flex" aria-label="Primary navigation">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="rounded-full px-3 py-2 text-sm font-medium tracking-normal text-muted-foreground outline outline-1 outline-transparent transition hover:bg-background hover:text-foreground hover:outline-border/70 hover:shadow-sm lg:px-4"
+                prefetch={false}
+              >
+                {t(link.label) === link.label ? link.label : t(link.label)}
+              </Link>
+            ))}
+          </nav>
+
+        <div className="hidden items-center gap-2 lg:flex">
            <div className="flex items-center gap-1 bg-secondary/50 p-1 rounded-full border border-border/50">
              <LanguageToggleButton />
              <div className="w-[1px] h-4 bg-border/50"></div>
@@ -290,8 +295,13 @@ export default function Header() {
               <Button variant="ghost" className="font-bold uppercase tracking-widest text-xs h-10 px-5 rounded-full" asChild>
                 <Link href="/user/login">{t('login')}</Link>
               </Button>
-              <Button className="font-bold uppercase tracking-widest text-xs h-10 px-6 rounded-full shadow-lg shadow-primary/20" asChild>
-                <Link href="/user/signup">{t('signup')}</Link>
+              <Button className="group relative h-10 overflow-hidden rounded-full px-4 pe-12 text-xs font-bold uppercase tracking-widest shadow-lg shadow-primary/20 transition-all duration-300 hover:pe-4 hover:ps-12" asChild>
+                <Link href="/user/signup">
+                  <span className="relative z-10">{t('signup')}</span>
+                  <span className="absolute right-1 flex h-8 w-8 items-center justify-center rounded-full bg-background text-foreground transition-all duration-300 group-hover:right-[calc(100%-36px)] group-hover:rotate-45">
+                    <ArrowUpRight className="h-4 w-4" />
+                  </span>
+                </Link>
               </Button>
             </div>
           )}
@@ -300,7 +310,7 @@ export default function Header() {
         {isClient && (
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild>
-                <Button variant="outline" size="icon" className="md:hidden rounded-full border-border/50 bg-background/50">
+                <Button variant="outline" size="icon" className="lg:hidden rounded-full border-border/50 bg-background/70 shadow-sm">
                 <Menu className="h-5 w-5" />
                 <span className="sr-only">Toggle navigation menu</span>
                 </Button>
@@ -378,6 +388,7 @@ export default function Header() {
             </SheetContent>
             </Sheet>
         )}
+        </div>
       </div>
 
       {/* iOS Install Guide Modal */}
