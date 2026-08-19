@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { readThemePreference, writeThemePreference } from '@/lib/user-preferences';
 import { MoonIcon, SunIcon } from 'lucide-react';
 
 export interface ThemeSwitchProps {
@@ -12,7 +13,7 @@ export interface ThemeSwitchProps {
 
 function applyTheme(theme: 'light' | 'dark') {
   document.documentElement.classList.toggle('dark', theme === 'dark');
-  localStorage.setItem('theme', theme);
+  writeThemePreference(theme);
 }
 
 export function ThemeSwitch({ className, onThemeChange }: ThemeSwitchProps) {
@@ -20,8 +21,7 @@ export function ThemeSwitch({ className, onThemeChange }: ThemeSwitchProps) {
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
-    const storedTheme = localStorage.getItem('theme');
-    const nextIsDark = storedTheme === 'dark' || (!storedTheme && document.documentElement.classList.contains('dark'));
+    const nextIsDark = readThemePreference(document.documentElement.classList.contains('dark') ? 'dark' : 'light') === 'dark';
     setIsDark(nextIsDark);
     document.documentElement.classList.toggle('dark', nextIsDark);
   }, []);

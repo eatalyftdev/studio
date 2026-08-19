@@ -20,7 +20,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, doc, getDocs, where, limit } from 'firebase/firestore';
+import { collection, query, doc, where, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -359,7 +359,6 @@ export default function DeliveryAgentsPage() {
   const [agentToDelete, setAgentToDelete] = React.useState<{id: string, name: string} | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const [assignmentAgent, setAssignmentAgent] = React.useState<Agent | null>(null);
-  const [unassignedMissions, setUnassignedMissions] = React.useState<any[]>([]);
   const [isSyncing, setIsSyncing] = React.useState(false);
 
   const agentsQuery = useMemoFirebase(() => {
@@ -369,23 +368,20 @@ export default function DeliveryAgentsPage() {
 
   const { data: agents, isLoading } = useCollection<Agent>(agentsQuery);
 
-  const fetchUnassignedMissions = React.useCallback(async () => {
-      if (!firestore) return;
-      const parcelsQ = query(collection(firestore, 'parcels'), where('status', '==', 'requested'), limit(10));
-      const foodQ = query(collection(firestore, 'food_orders'), where('status', '==', 'ready'), limit(10));
-      
-      const [pSnap, fSnap] = await Promise.all([getDocs(parcelsQ), getDocs(foodQ)]);
-      
-      const missions = [
-          ...pSnap.docs.map(d => ({ id: d.id, type: 'parcel' as const, ...d.data() })),
-          ...fSnap.docs.map(d => ({ id: d.id, type: 'food' as const, ...d.data() }))
-      ];
-      setUnassignedMissions(missions);
-  }, [firestore]);
-
-  React.useEffect(() => {
-      if (assignmentAgent) fetchUnassignedMissions();
-  }, [assignmentAgent, fetchUnassignedMissions]);
+    const unassignedParcelsQuery = useMemoFirebase(() => {
+      if (!firestore || !assignmentAgent) return null;
+      return query(collection(firestore, 'parcels'), where('status', '==', 'requested'), limit(10));
+  }, [firestore, assignmentAgent]);
+  const unassignedFoodQuery = useMemoFirebase(() => {
+      if (!firestore || !assignmentAgent) return null;
+      return query(collection(firestore, 'food_orders'), where('status', '==', 'ready'), limit(10));
+  }, [firestore, assignmentAgent]);
+  const { data: liveParcels } = useCollection<any>(unassignedParcelsQuery);
+  const { data: liveFoodOrders } = useCollection<any>(unassignedFoodQuery);
+  const unassignedMissions = [
+      ...(liveParcels || []).filter((mission) => mission.id !== '_init').map((mission) => ({ ...mission, type: 'parcel' as const })),
+      ...(liveFoodOrders || []).filter((mission) => mission.id !== '_init').map((mission) => ({ ...mission, type: 'food' as const })),
+  ];
 
   const toggleVerification = async (agent: Agent) => {
     const result = await adminUpdateDocument('agents', agent.id, { isVerified: !agent.isVerified });

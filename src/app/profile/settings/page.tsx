@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { ArrowLeft, Shield, Bell, Globe, Volume2, Vibrate } from 'lucide-react';
 import { ThemeSwitch } from '@/components/shadcn-space/switch/switch-03';
+import { readFeedbackPreference, writeFeedbackPreference } from '@/lib/user-preferences';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useTranslation } from '@/lib/i18n';
@@ -29,12 +30,12 @@ export default function SettingsPage() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    setAlertSoundEnabled(localStorage.getItem('eatalyft_alert_sound') !== 'off');
-    setAlertVibrationEnabled(localStorage.getItem('eatalyft_alert_vibration') !== 'off');
+    setAlertSoundEnabled(readFeedbackPreference('sound'));
+    setAlertVibrationEnabled(readFeedbackPreference('vibration'));
   }, []);
 
   const toggleFeedbackPreference = (key: 'sound' | 'vibration', enabled: boolean) => {
-    localStorage.setItem(`eatalyft_alert_${key}`, enabled ? 'on' : 'off');
+    writeFeedbackPreference(key, enabled);
     if (key === 'sound') setAlertSoundEnabled(enabled);
     else setAlertVibrationEnabled(enabled);
   };
