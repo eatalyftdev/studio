@@ -15,7 +15,7 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
   className={cn(
-    "fixed bottom-0 left-1/2 -translate-x-1/2 z-[100] flex max-h-screen w-full flex-col gap-3 p-4 pb-[env(safe-area-inset-bottom,16px)] sm:max-w-[420px]",
+    "fixed inset-x-0 bottom-0 z-[100] flex max-h-[min(100dvh,720px)] w-full flex-col gap-2 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:left-auto sm:right-4 sm:max-w-[420px] sm:translate-x-0 sm:p-4 sm:pb-[calc(env(safe-area-inset-bottom)+1rem)]",
     className
   )}
     {...props}
@@ -25,8 +25,8 @@ ToastViewport.displayName = ToastPrimitives.Viewport.displayName
 
 const toastVariants = cva(
   [
-    "group pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden",
-    "rounded-2xl border border-border/40 bg-background/95 backdrop-blur-md p-4 pr-10",
+    "group pointer-events-auto relative flex w-full min-w-0 items-start gap-3 overflow-hidden rounded-xl sm:rounded-2xl",
+    "border border-border/40 bg-background/95 p-3 pr-10 backdrop-blur-md sm:p-4",
     "shadow-2xl shadow-black/10",
     "transition-all duration-300",
     "data-[swipe=cancel]:translate-x-0",
@@ -91,7 +91,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-3 top-3 rounded-lg p-1",
+      "absolute right-2.5 top-2.5 rounded-lg p-1.5 sm:right-3 sm:top-3 sm:p-1",
       "text-foreground/30 opacity-0 transition-opacity",
       "hover:text-foreground hover:opacity-100",
       "focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring",

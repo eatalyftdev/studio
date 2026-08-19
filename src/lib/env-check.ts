@@ -15,9 +15,9 @@ interface EnvVar {
 
 const ENV_MANIFEST: EnvVar[] = [
   /* Firebase Admin SDK (server-side) */
-  { name: 'FB_PROJECT_ID',    required: true,  description: 'Firebase project ID for Admin SDK' },
-  { name: 'FB_CLIENT_EMAIL',  required: true,  description: 'Firebase service account email' },
-  { name: 'FB_PRIVATE_KEY',   required: true,  description: 'Firebase service account private key' },
+  { name: 'FIREBASE_PROJECT_ID',    required: true,  description: 'Firebase project ID for Admin SDK' },
+  { name: 'FIREBASE_CLIENT_EMAIL',  required: true,  description: 'Firebase service account email' },
+  { name: 'FIREBASE_PRIVATE_KEY',   required: true,  description: 'Firebase service account private key' },
 
   /* Firebase Client SDK (public) */
   { name: 'NEXT_PUBLIC_FIREBASE_API_KEY',            required: true, description: 'Firebase Web API key' },
@@ -44,7 +44,7 @@ const ENV_MANIFEST: EnvVar[] = [
 
   /* WebSocket URLs */
   { name: 'WEBSOCKET_URL',         required: true,  description: 'WebSocket server URL for server-to-server calls (e.g. http://localhost:3001)' },
-  { name: 'NEXT_PUBLIC_WS_URL',    required: false, description: 'WebSocket server URL for browser clients (falls back to origin-based detection in dev/Replit)' },
+  { name: 'NEXT_PUBLIC_WS_URL',    required: false, description: 'Intentional browser WebSocket URL; falls back to origin-based detection in dev/Replit' },
 
   /* Google */
   { name: 'NEXT_PUBLIC_GOOGLE_MAPS_API_KEY', required: false, description: 'Google Maps API key' },

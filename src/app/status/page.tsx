@@ -117,11 +117,13 @@ const SERVICE_LABELS: Record<string, string> = {
     website: 'EataLyft Website',
     firebase: 'Firebase / Firestore',
     payment_api: 'MeSomb Payments',
-    dispatch_api: 'Dispatch Engine',
-    maps_api: 'Google Maps API',
-    rides: 'Ride-Hailing',
-    food: 'Food Delivery',
-    wallet: 'Wallet System',
+    dispatch_api: 'Agent Fulfillment Workflow',
+    maps_api: 'Location Services',
+    hotel: 'Hotel Booking',
+    handyman: 'Handyman Services',
+    nanny: 'Nanny & Care',
+    agent: 'Agent Fulfillment',
+    wallet: 'EataPay Wallet',
     bus: 'Bus Ticketing',
 };
 
@@ -129,12 +131,14 @@ const SERVICE_DESCRIPTIONS: Record<string, string> = {
     website: 'Main customer-facing portal',
     firebase: 'Backend database & authentication',
     payment_api: 'Mobile money payment gateway',
-    dispatch_api: 'Real-time ride & delivery dispatch',
-    maps_api: 'Location & routing engine',
-    rides: 'Ride request & matching service',
-    food: 'Restaurant orders & delivery',
-    wallet: 'In-app balance & transaction ledger',
-    bus: 'Inter-city trip & ticket booking',
+    dispatch_api: 'Request, assignment, fulfillment, and confirmation workflow',
+    maps_api: 'Location context for active service requests',
+    hotel: 'Hotel discovery and reservation service',
+    handyman: 'Verified repair and maintenance requests',
+    nanny: 'Verified nanny and home-care requests',
+    agent: 'Agent delivery and shopping fulfillment',
+    wallet: 'XAF wallet and payment ledger',
+    bus: 'Inter-city trip and ticket booking',
 };
 
 const SERVICE_EMOJI: Record<string, string> = {
@@ -422,7 +426,8 @@ export default function StatusPage() {
     const totalCount = Object.keys(services).length;
 
     const adminServices = adminStatus?.services ?? {};
-    const adminServiceEntries = Object.entries(adminServices).sort(([, a], [, b]) => {
+    const inactiveFrontendServices = new Set(['rides', 'food', 'driver_rides', 'driver_food_delivery', 'driver_parcel_delivery']);
+    const adminServiceEntries = Object.entries(adminServices).filter(([key]) => !inactiveFrontendServices.has(key)).sort(([, a], [, b]) => {
         const order: Record<string, number> = { down: 0, degraded: 1, unknown: 2, healthy: 3 };
         return (order[a.status ?? 'unknown'] ?? 2) - (order[b.status ?? 'unknown'] ?? 2);
     });

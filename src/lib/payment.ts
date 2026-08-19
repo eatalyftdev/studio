@@ -32,6 +32,7 @@ export type PaymentErrorReason =
   | 'AUTH_ERROR'
   | 'INVALID_PHONE'
   | 'TIMEOUT'
+  | 'GATEWAY_BLOCKED'
   | 'DUPLICATE_PAYMENT'
   | 'UNKNOWN';
 
@@ -43,6 +44,7 @@ export const PAYMENT_ERROR_MESSAGES: Record<PaymentErrorReason, string> = {
   AUTH_ERROR: 'Session expired. Please sign in again and retry.',
   INVALID_PHONE: 'Invalid phone number. Please verify the number and try again.',
   TIMEOUT: 'Payment timed out. The USSD session may have expired — please try again.',
+  GATEWAY_BLOCKED: 'The payment gateway is temporarily unavailable. No payment was completed. Please wait a few minutes and try again, or use another payment method.',
   DUPLICATE_PAYMENT: 'This payment was already settled successfully.',
   UNKNOWN: 'An unexpected error occurred. Please try again.',
 };
@@ -78,6 +80,9 @@ function classifyError(errorText: string): PaymentErrorReason {
   }
   if (msg.includes('network') || msg.includes('unreachable') || msg.includes('fetch failed') || msg.includes('econnrefused')) {
     return 'NETWORK_ERROR';
+  }
+  if (msg.includes('gateway_blocked') || msg.includes('cloudflare') || msg.includes('challenge') || msg.includes('gateway blocked')) {
+    return 'GATEWAY_BLOCKED';
   }
   if (msg.includes('unauthorized') || msg.includes('auth') || msg.includes('token')) {
     return 'AUTH_ERROR';

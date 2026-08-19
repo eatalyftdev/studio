@@ -114,9 +114,9 @@ async function remapGenericMigratedJson(opts: {
 }
 
 async function probeSyncSettings(emit: RunEngineOptions['emit']): Promise<string> {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, '');
+  const base = process.env.SUPABASE_URL?.replace(/\/+$/, '');
   if (!base) {
-    const msg = 'NEXT_PUBLIC_SUPABASE_URL missing — skipped sync-settings ping';
+    const msg = 'SUPABASE_URL missing — skipped sync-settings ping';
     emit(nowLog(msg, 'warn'));
     return msg;
   }

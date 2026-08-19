@@ -87,8 +87,15 @@ export default function TermsOfServicePage() {
                   <span className="text-primary">05.</span> Payments & Settlement
                 </h2>
                 <p>
-                  Prices are displayed before confirmation. Payments include service fees, taxes, and platform commissions. EataPay wallet balances are non-transferable and subject to our internal audit protocols.
+                  Prices are displayed before confirmation. Payments may be completed through the payment methods shown at checkout, including EataPay wallet or supported mobile-money rails. Payments include service fees, taxes, and platform commissions. EataPay wallet balances are non-transferable and subject to our internal audit protocols. A gateway error does not confirm a successful payment; users should keep their reference and contact support before retrying repeatedly.
                 </p>
+              </section>
+
+              <section className="p-8 rounded-[2rem] bg-secondary/50 border">
+                <h2 className="text-2xl text-foreground flex items-center gap-3 mb-4">
+                  <Gavel className="size-6 text-primary" /> Service guarantee
+                </h2>
+                <p>We commit to clear pricing, status communication, and reasonable support for accepted requests. A service guarantee does not promise a specific arrival time or uninterrupted availability where safety, weather, network, partner capacity, or payment-gateway conditions affect operations.</p>
               </section>
 
               <section>

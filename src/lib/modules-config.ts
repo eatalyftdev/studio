@@ -1,4 +1,4 @@
-import { Car, Truck, Utensils, Package, Wrench, Baby, Wallet, Bus, Send } from 'lucide-react';
+import { BedDouble, Car, Truck, Utensils, Wrench, Baby, Wallet, Bus, Send, ShoppingBag, Gamepad2 } from 'lucide-react';
 type LucideIcon = typeof Car;
 
 export type ModuleSlug =
@@ -10,7 +10,14 @@ export type ModuleSlug =
   | 'eatapay'
   | 'handyman'
   | 'bus_transit'
-  | 'parcel_mail';
+  | 'hotel_booking'
+  | 'parcel_mail'
+  | 'agent_delivery'
+  | 'agent_shopping'
+  | 'games_rewards'
+  | 'driver_rides'
+  | 'driver_food_delivery'
+  | 'driver_parcel_delivery';
 
 export interface ModuleDefinition {
   slug: ModuleSlug;
@@ -20,6 +27,7 @@ export interface ModuleDefinition {
   color: string;
   bgColor: string;
   relatedPaths: string[];
+  defaultActive?: boolean;
 }
 
 export const MODULE_DEFINITIONS: ModuleDefinition[] = [
@@ -31,6 +39,7 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     color: 'text-blue-500',
     bgColor: 'bg-blue-500/10',
     relatedPaths: ['/rides', '/dashboard/rides'],
+    defaultActive: false,
   },
   {
     slug: 'car_rentals',
@@ -58,6 +67,7 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     color: 'text-emerald-500',
     bgColor: 'bg-emerald-500/10',
     relatedPaths: ['/food', '/dashboard/food'],
+    defaultActive: false,
   },
   {
     slug: 'lyftcare',
@@ -87,6 +97,16 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     relatedPaths: ['/handyman', '/fixhub'],
   },
   {
+    slug: 'hotel_booking',
+    name: 'Hotel Booking',
+    description: 'Hotel discovery and booking for local and inter-city travel.',
+    icon: BedDouble,
+    color: 'text-indigo-500',
+    bgColor: 'bg-indigo-500/10',
+    relatedPaths: ['/hotel', '/hotels', '/travel/hotel'],
+    defaultActive: true,
+  },
+  {
     slug: 'bus_transit',
     name: 'Bus / Transit Booking',
     description: 'Inter-city bus ticket booking and travel management.',
@@ -98,11 +118,72 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
   {
     slug: 'parcel_mail',
     name: 'Parcel & Mail Services',
-    description: 'Door-to-door parcel pickup and mail delivery nationwide.',
+    description: 'Legacy parcel module retained for historical records and Agent migration.',
     icon: Send,
     color: 'text-purple-500',
     bgColor: 'bg-purple-500/10',
     relatedPaths: ['/parcels', '/dashboard/parcels'],
+    defaultActive: false,
+  },
+  {
+    slug: 'agent_delivery',
+    name: 'Agent Delivery',
+    description: 'Request, assign, fulfill, and confirm delivery without driver-style matching.',
+    icon: Send,
+    color: 'text-orange-500',
+    bgColor: 'bg-orange-500/10',
+    relatedPaths: ['/parcel', '/agent/requests'],
+    defaultActive: true,
+  },
+  {
+    slug: 'agent_shopping',
+    name: 'Agent Shopping',
+    description: 'Shopping and essentials fulfilled through the Agent role.',
+    icon: ShoppingBag,
+    color: 'text-emerald-500',
+    bgColor: 'bg-emerald-500/10',
+    relatedPaths: ['/shop', '/agent/requests'],
+    defaultActive: true,
+  },
+  {
+    slug: 'games_rewards',
+    name: 'Games & Rewards',
+    description: 'Non-monetary loyalty, points, streaks, and reward redemption.',
+    icon: Gamepad2,
+    color: 'text-violet-500',
+    bgColor: 'bg-violet-500/10',
+    relatedPaths: ['/games'],
+    defaultActive: false,
+  },
+  {
+    slug: 'driver_rides',
+    name: 'Driver Ride Fulfillment',
+    description: 'Driver-based ride matching is paused; existing records remain intact.',
+    icon: Car,
+    color: 'text-blue-500',
+    bgColor: 'bg-blue-500/10',
+    relatedPaths: ['/ride', '/driver/dashboard'],
+    defaultActive: false,
+  },
+  {
+    slug: 'driver_food_delivery',
+    name: 'Driver Food Fulfillment',
+    description: 'Driver-based food delivery is paused while Agent fulfillment is defined.',
+    icon: Utensils,
+    color: 'text-emerald-500',
+    bgColor: 'bg-emerald-500/10',
+    relatedPaths: ['/food', '/driver/dashboard'],
+    defaultActive: false,
+  },
+  {
+    slug: 'driver_parcel_delivery',
+    name: 'Driver Parcel Fulfillment',
+    description: 'Driver-based parcel delivery is paused; Agent delivery remains available.',
+    icon: Truck,
+    color: 'text-purple-500',
+    bgColor: 'bg-purple-500/10',
+    relatedPaths: ['/parcel', '/driver/dashboard'],
+    defaultActive: false,
   },
 ];
 

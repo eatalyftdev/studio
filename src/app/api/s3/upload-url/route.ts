@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     const admin = getAdminClient();
     if (!admin) {
       return NextResponse.json(
-        { error: 'STORAGE_UNAVAILABLE', message: 'Supabase not configured — set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.' },
+        { error: 'STORAGE_UNAVAILABLE', message: 'Supabase not configured — set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.' },
         { status: 503 },
       );
     }

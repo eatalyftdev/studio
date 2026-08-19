@@ -1,15 +1,15 @@
 'use client';
 
 import React from 'react';
-import { ShieldCheck, Zap, Heart, Globe, Car, Utensils, Package, Bus } from 'lucide-react';
+import { ShieldCheck, Zap, Heart, Globe, BedDouble, Wrench, Baby, Bus } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 export default function AboutSection() {
     const verticals = [
-        { label: 'Mobility', icon: Car, desc: 'LyftGo Premium ride-hailing.' },
-        { label: 'Culinary', icon: Utensils, desc: 'Eatz gourmet food delivery.' },
-        { label: 'Logistics', icon: Package, desc: 'E-send precision tracking.' },
-        { label: 'Travel', icon: Bus, desc: 'Travey inter-city corridors.' }
+        { label: 'Bus travel', icon: Bus, desc: 'Trusted inter-city booking in XAF.' },
+        { label: 'Hospitality', icon: BedDouble, desc: 'Comfortable stays and clear booking.' },
+        { label: 'Home services', icon: Wrench, desc: 'Verified repair and maintenance support.' },
+        { label: 'Care network', icon: Baby, desc: 'Dependable nanny and home-care requests.' }
     ];
 
     return (
@@ -29,9 +29,7 @@ export default function AboutSection() {
                                 We have engineered a unified ecosystem where convenience, security, and speed converge.
                             </p>
                             <p className="text-base text-muted-foreground leading-relaxed">
-                                Our mission is to digitize urban services—from your daily commute to your evening meal. By leveraging
-                                high-precision geospatial intelligence and a verified network of local partners, we ensure
-                                every mission is fulfilled with professional excellence.
+                                Our mission is to make essential services easier to request, coordinate, and complete. From bus travel and hotel stays to home care, Agent fulfillment, and XAF payments, we connect customers with a verified local network.
                             </p>
                         </div>
 
@@ -73,7 +71,7 @@ export default function AboutSection() {
                                     <div>
                                         <h3 className="text-xl font-black uppercase tracking-tighter mb-2">Instant Sync</h3>
                                         <p className="text-sm text-muted-foreground font-medium leading-relaxed">
-                                            Our real-time dispatch node optimizes missions based on proximity, ensuring the fastest possible fulfillment for every request.
+                                            Our request workflow keeps each service clear: request, assign, fulfill, and confirm. Agent operations are coordinated without driver-style live GPS matching.
                                         </p>
                                     </div>
                                 </CardContent>
@@ -87,7 +85,7 @@ export default function AboutSection() {
                                     <div>
                                         <h3 className="text-xl font-black uppercase tracking-tighter mb-2">Community Built</h3>
                                         <p className="text-sm text-muted-foreground font-medium leading-relaxed">
-                                            EataLyft is more than an app; it's a growth engine for local restaurant owners, transport agencies, and independent pilots.
+                                            EataLyft is a practical growth network for hotels, bus agencies, technicians, caregivers, Agents, and secure payment partners.
                                         </p>
                                     </div>
                                 </CardContent>

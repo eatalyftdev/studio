@@ -15,7 +15,7 @@ import Link from 'next/link';
 import {
   User, Car, FileText, CreditCard, CheckCircle2, ChevronRight,
   ChevronLeft, Upload, Camera, Eye, EyeOff, Loader2,
-  AlertTriangle, ShieldCheck,
+  AlertTriangle, ShieldCheck, Clock, ArrowLeft,
 } from 'lucide-react';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -200,6 +200,25 @@ export default function DriverSignupPage() {
       setSubmitting(false);
     }
   };
+
+  return (
+    <div className="min-h-screen bg-[#0b0b0d] text-[#f4f4f5] font-body">
+      <div className="mx-auto flex min-h-screen max-w-2xl items-center px-6 py-16">
+        <div className="w-full rounded-[2rem] border border-white/10 bg-white/[0.03] p-8 shadow-2xl md:p-12">
+          <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/60 transition-colors hover:text-white"><ArrowLeft size={16} />Back to EataLyft</Link>
+          <div className="mt-12 grid size-16 place-items-center rounded-2xl bg-[#c05a41]/15 text-[#d06a4f]"><Clock size={28} /></div>
+          <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.22em] text-[#d06a4f]">Partner registration update</p>
+          <h1 className="mt-4 text-4xl font-semibold leading-tight tracking-tighter md:text-6xl">Driver registration is paused.</h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/60">EataLyft is currently focusing on bus booking, hotel stays, handyman services, nanny and care, Agent fulfillment, and EataPay. The driver and rider network is not accepting new registrations while the operating model is being redesigned.</p>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <Link href="/agent/signup" className="rounded-full bg-[#c05a41] px-5 py-3 text-center text-sm font-medium text-white transition-colors hover:bg-[#d06a4f]">Become an Agent</Link>
+            <Link href="/services" className="rounded-full border border-white/10 px-5 py-3 text-center text-sm font-medium text-white transition-colors hover:bg-white/5">Explore active services</Link>
+          </div>
+          <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">Legacy driver records remain preserved. No new GPS-based dispatch enrolment is opened from this page.</p>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground font-body">

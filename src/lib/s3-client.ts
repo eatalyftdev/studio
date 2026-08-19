@@ -37,11 +37,11 @@ export const FOLDER_BUCKET: Record<string, { bucket: string; isPublic: boolean }
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 export function isStorageConfigured(): boolean {
-  return !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
 export function getSupabasePublicUrl(bucket: string, path: string): string {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = process.env.SUPABASE_URL;
   if (!url) return '';
   return `${url}/storage/v1/object/public/${bucket}/${path}`;
 }
@@ -76,7 +76,7 @@ export async function uploadToStorage({
   userId?:      string;
 }): Promise<{ path: string; publicUrl: string; isPublic: boolean }> {
   const admin = getAdminClient();
-  if (!admin) throw new Error('[storage] Supabase not configured — set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
+  if (!admin) throw new Error('[storage] Supabase not configured — set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
 
   const { bucket, isPublic } = bucketForFolder(folder);
   const path = buildStoragePath(folder, userId, filename);

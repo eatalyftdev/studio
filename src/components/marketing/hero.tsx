@@ -54,7 +54,7 @@ export function Hero() {
           >
             Move Cameroon
             <br />
-            <span className="text-[var(--mkt-muted)]">one ride</span>{' '}
+            <span className="text-[var(--mkt-muted)]">one essential</span>{' '}
             <span className="text-[var(--mkt-accent)]">at a time.</span>
           </motion.h1>
 
@@ -62,14 +62,14 @@ export function Hero() {
             variants={item}
             className="mt-8 max-w-[65ch] text-lg leading-relaxed text-[var(--mkt-muted)]"
           >
-            EataLyft is the all-in-one mobility and delivery super app — book a
-            ride, order food, send a parcel, or hop on a bus. One account, every
-            move across Cameroon.
+            EataLyft brings the active core of everyday services into one account —
+            book a bus, find a stay, request home care, coordinate Agent fulfillment,
+            and pay securely in XAF across Cameroon.
           </motion.p>
 
           <motion.div variants={item} className="mt-10 flex flex-wrap items-center gap-4">
             <MagneticButton className="group flex items-center gap-2.5 rounded-full bg-[var(--mkt-accent)] px-7 py-4 text-[15px] font-medium text-white shadow-[0_16px_40px_-12px_rgba(192,90,65,0.45)] transition-colors hover:bg-[var(--mkt-accent-strong)]">
-              Book a ride
+              Start a request
               <ArrowRight
                 size={17}
                 strokeWidth={2}
@@ -88,15 +88,15 @@ export function Hero() {
             variants={item}
             className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--mkt-faint)]"
           >
-            <span>Rides</span>
-            <span className="size-1 rounded-full bg-[var(--mkt-line)]" />
-            <span>Food</span>
-            <span className="size-1 rounded-full bg-[var(--mkt-line)]" />
-            <span>Parcels</span>
-            <span className="size-1 rounded-full bg-[var(--mkt-line)]" />
-            <span>Buses</span>
+            <span>Bus</span>
             <span className="size-1 rounded-full bg-[var(--mkt-line)]" />
             <span>Hotels</span>
+            <span className="size-1 rounded-full bg-[var(--mkt-line)]" />
+            <span>Home care</span>
+            <span className="size-1 rounded-full bg-[var(--mkt-line)]" />
+            <span>Agents</span>
+            <span className="size-1 rounded-full bg-[var(--mkt-line)]" />
+            <span>Payments</span>
           </motion.div>
         </div>
 
@@ -146,9 +146,9 @@ export function Hero() {
                 <span className="mkt-pulse-dot inline-block size-2 rounded-full bg-emerald-400" />
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--mkt-faint)]">
-                    EATALYFT-RIDE-4821
+                    EATALYFT-CORE-4821
                   </p>
-                  <p className="text-[13px] font-medium">Driver assigned · 2 min away</p>
+                  <p className="text-[13px] font-medium">                    Agent workflow ready · XAF enabled</p>
                 </div>
               </div>
             </div>

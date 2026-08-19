@@ -57,6 +57,27 @@ export default function ContactPage() {
                         ))}
                     </div>
 
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="flex items-center gap-3 p-4 rounded-xl bg-secondary/50 border">
+                        <Mail className="text-primary h-6 w-6" />
+                        <div>
+                          <p className="text-sm font-bold">Support email</p>
+                          <a className="text-sm text-primary underline" href={emailLink}>{email}</a>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 p-4 rounded-xl bg-secondary/50 border">
+                        <Phone className="text-primary h-6 w-6" />
+                        <div>
+                          <p className="text-sm font-bold">Support hours</p>
+                          <p className="text-sm text-muted-foreground">Monday–Saturday, 7:30 a.m.–7:00 p.m. WAT</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
+                      For payment problems, include your payment reference and do not retry repeatedly after a gateway error. Our team will confirm the payment status before advising the next step.
+                    </div>
+
                     <div className="flex items-center gap-3 p-4 rounded-xl bg-secondary/50 border">
                         <MapPin className="text-primary h-6 w-6" />
                         <div>

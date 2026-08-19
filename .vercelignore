@@ -1,0 +1,91 @@
+# Vercel deployment exclusions for EataLyft
+# Keep: src/, public/, lib/, required package/config files, and app runtime assets.
+
+# Dependencies and local package managers
+node_modules/
+.pnpm-store/
+.yarn/
+.pnp/
+.expo/
+
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+*firebase-adminsdk*.json
+service-account.json
+credentials.json
+
+# Build, test, cache, and runtime output
+.next/
+out/
+build/
+dist/
+coverage/
+.cache/
+.turbo/
+.nx/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local deployment metadata and editor/system files
+.vercel/
+.git/
+.github/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Audit, analysis, sandbox, and generated artifacts
+.env-audit/
+.code-intelligence/
+.agents/
+.freebuff/
+.idx/
+tmp/
+*.log
+
+# Documentation and non-web project files not needed by the Next.js deployment
+docs/
+README*
+CHANGELOG*
+CONTRIBUTING*
+
+# Separate services/apps deployed independently or not imported by Next.js
+mobile/
+eatalyft-jarvis/
+mesomb-microservice/
+supabase/
+server/
+
+# Development-only scripts and local tooling
+scripts/
+tests/
+__tests__/
+
+# Keep deployment configuration explicitly included
+!.env.example
+!.env.*.example
+!package.json
+!package-lock.json
+!pnpm-lock.yaml
+!yarn.lock
+!next.config.js
+!next.config.mjs
+!next.config.ts
+!tsconfig.json
+!tailwind.config.js
+!tailwind.config.ts
+!postcss.config.js
+!postcss.config.mjs
+!vercel.json

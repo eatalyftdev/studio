@@ -55,9 +55,9 @@ async function pingUrl(url: string, label: string): Promise<ServiceResult> {
 
 async function checkFirebase(): Promise<ServiceResult> {
   const t0 = Date.now();
-  const projectId    = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  const clientEmail  = process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKeyRaw = process.env.FB_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY;
+  const projectId    = process.env.FIREBASE_PROJECT_ID;
+  const clientEmail  = process.env.FIREBASE_CLIENT_EMAIL;
+  const privateKeyRaw = process.env.FIREBASE_PRIVATE_KEY;
   // Firebase is optional — platform primary layer is now Supabase
   if (!projectId || !clientEmail || !privateKeyRaw) {
     return { status: 'degraded', latencyMs: 0, message: 'Firebase not configured (optional — platform uses Supabase)' };
@@ -79,7 +79,7 @@ async function checkFirebase(): Promise<ServiceResult> {
 
 async function checkSupabaseTable(table: string, label: string): Promise<ServiceResult> {
   const t0 = Date.now();
-  const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseUrl  = process.env.SUPABASE_URL;
   const serviceRole  = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRole) {
     return { status: 'degraded', latencyMs: 0, message: 'Supabase credentials not configured' };

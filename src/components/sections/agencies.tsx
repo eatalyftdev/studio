@@ -45,10 +45,10 @@ export default function AgenciesSection() {
                         Verified Carrier Partners
                     </div>
                     <h2 className="text-4xl md:text-5xl font-black font-headline text-foreground uppercase tracking-tight">
-                        The Fleet <span className="text-primary">Ecosystem</span>
+                        The Bus <span className="text-primary">Partner Network</span>
                     </h2>
                     <p className="text-lg text-muted-foreground font-medium max-w-2xl mx-auto">
-                        Our network of transport experts ensures safe and reliable missions across every region.
+                        Trusted bus agencies help customers find reliable inter-city routes, seats, and ticketing across Cameroon.
                     </p>
                 </div>
 
@@ -82,7 +82,7 @@ export default function AgenciesSection() {
                                     <div className="flex items-center gap-2">
                                         <div className="size-2 rounded-full bg-green-500"></div>
                                         <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">
-                                            {agency.operatingCities?.length || 0} HUB CITIES
+                                            {agency.operatingCities?.length || 0} ROUTE HUBS
                                         </span>
                                     </div>
                                     <Link href="/bus" className="text-muted-foreground group-hover:text-primary transition-all">
@@ -96,7 +96,7 @@ export default function AgenciesSection() {
 
                 <div className="mt-16 text-center">
                     <div className="inline-flex items-center gap-4 p-2 pl-6 rounded-full bg-secondary/50 border border-border/50">
-                        <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Interested in joining our inter-city fleet?</span>
+                        <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Operate a bus agency or route network?</span>
                         <Button className="rounded-full font-black uppercase tracking-widest text-[9px] h-10 px-6 shadow-xl shadow-primary/20" asChild>
                             <Link href="/agency/signup">Partner With Us</Link>
                         </Button>

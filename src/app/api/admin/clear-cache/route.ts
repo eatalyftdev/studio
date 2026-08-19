@@ -8,7 +8,7 @@ import { logger } from '@/lib/server-logger';
 export const dynamic = 'force-dynamic';
 
 async function emitToAllClients(event: string, data: object) {
-  const wsUrl = process.env.WEBSOCKET_URL || process.env.NEXT_PUBLIC_WS_URL;
+  const wsUrl = process.env.WEBSOCKET_URL || '';
   if (!wsUrl) return;
   const secret = process.env.WEBSOCKET_SECRET || '';
   try {

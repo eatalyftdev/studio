@@ -5,12 +5,12 @@ import { Package, ShieldCheck, Zap, ArrowRight, Truck, Globe, BarChart3, Lock } 
 import { motion } from 'framer-motion';
 
 const FEATURES = [
-    { icon: Truck, title: 'Delivery Hub', desc: 'Connect your vehicle to the national e-send grid to handle food orders and high-priority parcels.' },
-    { icon: BarChart3, title: 'Yield Tracking', desc: 'Real-time revenue monitoring. See your earnings manifest as they happen with precision analytics.' },
-    { icon: Zap, title: 'Mission Priority', desc: 'Receive AI-optimized route missions. Maximize your payload and minimize your downtime.' },
-    { icon: Lock, title: 'Secure Custody', desc: 'End-to-end encrypted parcel tracking ensures every delivery is verified and insured by the platform.' },
-    { icon: Globe, title: 'Regional Coverage', desc: 'Expand your reach across all major Cameroonian hubs. Be the bridge between cities.' },
-    { icon: ShieldCheck, title: 'Fleet Verification', desc: 'Join a network of verified professional agents. Build your reputation and unlock higher tier missions.' },
+    { icon: Truck, title: 'Fulfillment Hub', desc: 'Receive delivery and shopping requests, accept the work, and complete each hand-off with a clear confirmation.' },
+    { icon: BarChart3, title: 'Request Tracking', desc: 'See assigned work, status updates, and service history without live GPS matching or driver dispatch.' },
+    { icon: Zap, title: 'Clear Assignments', desc: 'Work from an ordered queue of requests with defined pickup, sourcing, fulfillment, and confirmation steps.' },
+    { icon: Lock, title: 'Secure Custody', desc: 'Every Agent hand-off is recorded with customer and partner confirmation for a safer service experience.' },
+    { icon: Globe, title: 'Local Coverage', desc: 'Support customers across active EataLyft hubs through a practical, coordinated local network.' },
+    { icon: ShieldCheck, title: 'Agent Verification', desc: 'Join a verified network of fulfillment professionals and build a trusted service reputation.' },
 ];
 
 export default function AgentLandingPage() {
@@ -31,7 +31,7 @@ export default function AgentLandingPage() {
                     </div>
                     <div className="flex flex-col">
                         <span className="text-sm font-black tracking-widest text-white uppercase italic leading-none">EataLyft</span>
-                        <span className="text-[10px] font-black tracking-[0.3em] text-blue-400 uppercase italic"> Logistics Agent</span>
+                        <span className="text-[10px] font-black tracking-[0.3em] text-blue-400 uppercase italic">                        Fulfillment Agent</span>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -50,7 +50,7 @@ export default function AgentLandingPage() {
 
                     <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black tracking-[0.5em] uppercase">
                         <span className="size-1.5 rounded-full bg-blue-400 animate-pulse" />
-                        Food & Parcel Delivery Node
+                        Agent Fulfillment Node
                     </div>
 
                     <h1 className="text-6xl md:text-9xl font-black tracking-tighter leading-[0.8] text-white uppercase italic">
@@ -61,7 +61,7 @@ export default function AgentLandingPage() {
                     </h1>
 
                     <p className="text-lg md:text-xl text-white/40 max-w-2xl mx-auto leading-relaxed font-medium tracking-wide">
-                        The ultimate platform for Cameroonian delivery agents. Fulfill restaurant food orders and transport parcels with the EataLyft grid.
+                        The EataLyft platform for verified Agents. Accept delivery and shopping requests, fulfill them clearly, and confirm every hand-off without live GPS matching.
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 justify-center">

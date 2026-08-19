@@ -14,7 +14,6 @@
  */
 
 const MICROSERVICE_URL =
-  process.env.PAYMENT_SERVICE_URL ||
   process.env.MESOMB_MICROSERVICE_URL ||
   'https://eatapay.eatalyft.cm';
 

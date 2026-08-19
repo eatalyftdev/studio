@@ -168,6 +168,13 @@ export default function ModulesControlPage() {
         ))}
       </div>
 
+      <Card className="border border-primary/15 bg-primary/5 shadow-none rounded-2xl">
+        <CardContent className="p-5 text-sm text-muted-foreground">
+          <p className="font-black uppercase tracking-widest text-primary">Scope realignment</p>
+          <p className="mt-2 leading-relaxed">Core services remain available in bilingual customer flows with XAF pricing context. Driver-based rides, food, and parcel fulfillment are paused without deleting legacy code or records. Agent delivery and shopping use request → assign → fulfill → confirm and do not use live GPS matching.</p>
+        </CardContent>
+      </Card>
+
       {/* Module Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {MODULE_DEFINITIONS.map(def => {
@@ -207,7 +214,7 @@ export default function ModulesControlPage() {
                               : 'bg-destructive/10 text-destructive'
                           )}
                         >
-                          {isActive ? 'ACTIVE' : 'DISABLED'}
+                          {isActive ? 'ACTIVE' : def.slug.startsWith('driver_') ? 'PAUSED' : 'DISABLED'}
                         </Badge>
                       </div>
                     </div>
@@ -238,8 +245,8 @@ export default function ModulesControlPage() {
                 {!isActive && (
                   <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/5 border border-destructive/10">
                     <AlertTriangle className="size-3.5 text-destructive shrink-0" />
-                    <p className="text-[10px] font-black text-destructive uppercase tracking-widest">
-                      Service blocked — all access denied
+                            <p className="text-[10px] font-black text-destructive uppercase tracking-widest">
+                      {def.slug.startsWith('driver_') ? 'Driver path paused — records retained; Agent path remains separate' : 'Service disabled — access unavailable'}
                     </p>
                   </div>
                 )}

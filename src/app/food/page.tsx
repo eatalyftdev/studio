@@ -26,6 +26,7 @@ import {
   Bike,
   Clock,
   Grid3X3,
+  ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -487,6 +488,25 @@ function ExpressBanner() {
 }
 
 export default function FoodPage() {
+  return (
+    <div className="min-h-screen bg-[#0b0b0d] px-6 py-16 text-[#f4f4f5]">
+      <div className="mx-auto flex min-h-[70vh] max-w-2xl items-center">
+        <div className="w-full rounded-[2rem] border border-white/10 bg-white/[0.03] p-8 md:p-12">
+          <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/60 hover:text-white"><ArrowLeft size={16} />Back to EataLyft</Link>
+          <div className="mt-12 grid size-16 place-items-center rounded-2xl bg-[#c05a41]/15 text-[#d06a4f]"><Clock size={28} /></div>
+          <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.22em] text-[#d06a4f]">Frontend scope update</p>
+          <h1 className="mt-4 text-4xl font-semibold tracking-tighter md:text-6xl">Restaurant ordering is paused.</h1>
+          <p className="mt-6 text-lg leading-relaxed text-white/60">The public Eatz and restaurant catalogue has been removed while EataLyft focuses on bus booking, hotel stays, handyman services, nanny and care, Agent fulfillment, and EataPay.</p>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <Link href="/services" className="rounded-full bg-[#c05a41] px-5 py-3 text-center text-sm font-medium text-white hover:bg-[#d06a4f]">Explore active services</Link>
+            <Link href="/parcel" className="rounded-full border border-white/10 px-5 py-3 text-center text-sm font-medium text-white hover:bg-white/5">Request Agent delivery</Link>
+          </div>
+          <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">Legacy food records and code remain preserved; no restaurant ordering entry point is promoted in the frontend.</p>
+        </div>
+      </div>
+    </div>
+  );
+
   const { isLoaded, loadError } = useGoogleMaps();
   if (!isLoaded) return <LoadingSpinner />;
   return (

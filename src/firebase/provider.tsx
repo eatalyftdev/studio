@@ -171,6 +171,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   const [userError, setError]       = useState<Error | null>(null);
 
   const reauthenticate = useCallback(async (password: string) => {
+    if (!firebaseAuth) throw new Error('Firebase authentication is not configured.');
     const fbUser = firebaseAuth.currentUser;
     if (!fbUser?.email) throw new Error('User not logged in or email not available.');
     const credential = EmailAuthProvider.credential(fbUser.email, password);
@@ -179,6 +180,11 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
 
   // ── Auth state listener ────────────────────────────────────────────────────
   useEffect(() => {
+    if (!firebaseAuth) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
 
     // Track whether this is the very first onAuthStateChanged emission.

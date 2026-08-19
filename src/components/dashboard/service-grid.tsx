@@ -6,12 +6,14 @@
  * Images are CDN-hosted (Unsplash fallback; swap via admin panel → Firestore assets config).
  */
 
+'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Wifi } from 'lucide-react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
+import { useModules } from '@/hooks/use-modules';
+import type { ModuleSlug } from '@/lib/modules-config';
 
 interface ServiceModule {
   id: string;
@@ -64,18 +66,17 @@ const SERVICE_CONFIG: Record<string, {
 };
 
 const GRID_ORDER = ['bus', 'parcels', 'food', 'shop'] as const;
+const SERVICE_MODULE: Record<(typeof GRID_ORDER)[number], ModuleSlug> = {
+  bus: 'bus_transit',
+  parcels: 'agent_delivery',
+  food: 'driver_food_delivery',
+  shop: 'agent_shopping',
+};
 
 export function ServiceGrid() {
-  const firestore = useFirestore();
-  const modulesRef = useMemoFirebase(() => firestore ? collection(firestore, 'modules') : null, [firestore]);
-  const { data: modules } = useCollection<ServiceModule>(modulesRef);
+  const { isModuleActive } = useModules();
 
-  const moduleMap = new Map((modules || []).filter(m => m.id !== '_init').map(m => [m.id, m]));
-
-  const activeServices = GRID_ORDER.filter(id => {
-    const m = moduleMap.get(id);
-    return m === undefined ? true : m.isActive;
-  });
+  const activeServices = GRID_ORDER;
 
   return (
     <div className="px-4 space-y-2">
@@ -84,39 +85,41 @@ export function ServiceGrid() {
         {activeServices.slice(0, 4).map(id => {
           const cfg = SERVICE_CONFIG[id];
           if (!cfg) return null;
-          return <ServiceCard key={id} {...cfg} />;
+          const isActive = isModuleActive(SERVICE_MODULE[id]);
+          return <ServiceCard key={id} {...cfg} isPaused={!isActive} pausedLabel={id === 'food' ? 'Driver delivery paused' : 'Temporarily unavailable'} />;
         })}
       </div>
 
       {/* Quick Ride — full width */}
-      {(!moduleMap.get('rides') || moduleMap.get('rides')?.isActive !== false) && (
-        <QuickRideBanner />
-      )}
+      <QuickRideBanner isPaused={!isModuleActive('driver_rides')} />
     </div>
   );
 }
 
 function ServiceCard({
-  title, subtitle, badge, href, variant, imageUrl, liveBadge,
+  title, subtitle, badge, href, variant, imageUrl, liveBadge, isPaused, pausedLabel,
 }: {
   title: string; subtitle: string; badge: string; href: string;
-  variant: 'red' | 'black' | 'white'; imageUrl: string; liveBadge?: boolean;
+  variant: 'red' | 'black' | 'white'; imageUrl: string; liveBadge?: boolean; isPaused?: boolean; pausedLabel?: string;
 }) {
   const bg = variant === 'red' ? 'bg-[#E31E24]' : variant === 'black' ? 'bg-[#0D0D0D]' : 'bg-white';
   const textColor = variant === 'white' ? 'text-gray-900' : 'text-white';
   const subtitleColor = variant === 'white' ? 'text-gray-500' : 'text-white/70';
   const badgeBg = variant === 'red' ? 'bg-white/20 text-white' : variant === 'black' ? 'bg-white/10 text-white/80' : 'bg-[#E31E24]/10 text-[#E31E24]';
   const arrowBg = variant === 'white' ? 'bg-black/10 text-gray-800' : 'bg-white/20 text-white';
+  const destination = isPaused ? `/service-unavailable?module=${encodeURIComponent(title)}` : href;
 
   return (
     <Link
-      href={href}
+      href={destination}
       className={cn(
         'relative rounded-2xl overflow-hidden flex flex-col justify-between p-3 min-h-[150px] active:scale-[0.98] transition-transform border',
         bg,
         variant === 'white' ? 'border-gray-100' : 'border-transparent',
       )}
     >
+      {isPaused && <div className="absolute right-2.5 top-2.5 z-10 rounded-full bg-black/70 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-white">{pausedLabel}</div>}
+
       {/* Live badge */}
       {liveBadge && (
         <div className="absolute top-2.5 right-2.5 flex items-center gap-1 bg-[#E31E24] rounded-full px-2 py-0.5 z-10">
@@ -163,12 +166,14 @@ function ServiceCard({
   );
 }
 
-function QuickRideBanner() {
+function QuickRideBanner({ isPaused }: { isPaused?: boolean }) {
   return (
     <Link
-      href="/ride"
+      href={isPaused ? '/service-unavailable?module=Driver%20Ride%20Fulfillment' : '/ride'}
       className="relative flex items-center justify-between rounded-2xl overflow-hidden bg-white border border-gray-100 px-4 py-3 active:scale-[0.99] transition-transform min-h-[80px]"
     >
+      {isPaused && <div className="absolute right-3 top-2 z-10 rounded-full bg-black/70 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-white">Paused</div>}
+
       {/* Left */}
       <div className="flex items-center gap-3 flex-1 z-10">
         <div className="size-10 rounded-xl bg-[#E31E24]/10 flex items-center justify-center shrink-0">

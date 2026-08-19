@@ -5,10 +5,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X, Route } from 'lucide-react';
 
 const LINKS = [
-  { label: 'Services', href: '#services' },
+  { label: 'Core services', href: '#services' },
   { label: 'How it works', href: '#how' },
-  { label: 'Live pricing', href: '#live' },
-  { label: 'Reviews', href: '#reviews' },
+  { label: 'Payments', href: '#cta' },
+  { label: 'Games', href: '/games' },
 ];
 
 export function Nav() {
@@ -54,16 +54,16 @@ export function Nav() {
 
         <div className="hidden items-center gap-3 md:flex">
           <a
-            href="#cta"
+            href="/user/login"
             className="rounded-full px-5 py-2.5 text-sm font-medium text-[var(--mkt-text)] transition-colors hover:bg-white/5"
           >
-            Get the app
+            Sign in
           </a>
           <a
-            href="#cta"
+            href="/user/login"
             className="rounded-full bg-[var(--mkt-accent)] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[var(--mkt-accent-strong)] active:scale-[0.98]"
           >
-            Book a ride
+            Start a request
           </a>
         </div>
 
@@ -97,11 +97,11 @@ export function Nav() {
                 </a>
               ))}
               <a
-                href="#cta"
+                href="/user/login"
                 onClick={() => setOpen(false)}
                 className="mt-2 block rounded-full bg-[var(--mkt-accent)] px-5 py-3 text-center text-sm font-medium text-white"
               >
-                Book a ride
+                Start a request
               </a>
             </div>
           </motion.div>

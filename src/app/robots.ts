@@ -22,6 +22,8 @@ export default function robots(): MetadataRoute.Robots {
         // otherwise-disallowed prefixes (e.g., login/signup inside /driver, /vendor, etc.)
         allow: [
           '/',
+          '/about',
+          '/gallery',
           // Core public pages
           '/ride',
           '/food',
@@ -162,7 +164,7 @@ export default function robots(): MetadataRoute.Robots {
         // GPTBot — allow public marketing & service content, block internal routes
         userAgent: 'GPTBot',
         allow: [
-          '/', '/ride', '/food', '/parcel', '/bus', '/handyman', '/nanny',
+          '/', '/about', '/gallery', '/ride', '/food', '/parcel', '/bus', '/handyman', '/nanny',
           '/travel', '/hotels', '/services', '/services/', '/blog', '/blog/',
           '/contact', '/faq', '/launch',
           '/driver/signup', '/vendor/signup', '/signup/',

@@ -14,7 +14,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 let _adminClient: SupabaseClient | null = null;
 
 export function getAdminClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const url = process.env.SUPABASE_URL?.trim();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !key) return null;
   if (_adminClient) return _adminClient;
@@ -84,6 +84,6 @@ export const supabaseAdmin: any = new Proxy({} as any, {
 });
 
 export const isSupabaseAdminConfigured: boolean = !!(
-  process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
+  process.env.SUPABASE_URL?.trim() &&
   process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
 );

@@ -33,10 +33,9 @@ let _client: SupabaseClient | null = null;
 function getClient(): SupabaseClient {
   if (_client) return _client;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? // server-side: service role
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; // client-side: anon key (RLS enforced)
-  if (!url || !key) throw new Error('Supabase Storage not configured: NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing');
+  // This module is imported by client pages. Never read the server-only service-role key here.
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) throw new Error('Supabase Storage not configured: NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY missing');
   _client = createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
