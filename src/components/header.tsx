@@ -227,7 +227,7 @@ export default function Header() {
               <Link
                 key={link.href}
                 href={link.href}
-                className="rounded-full px-3 py-2 text-sm font-medium tracking-normal text-muted-foreground outline outline-1 outline-transparent transition hover:bg-background hover:text-foreground hover:outline-border/70 hover:shadow-sm lg:px-4"
+                className="rounded-full px-3 py-2 text-sm font-medium tracking-normal text-muted-foreground transition-colors duration-200 hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 lg:px-4"
                 prefetch={false}
               >
                 {t(link.label) === link.label ? link.label : t(link.label)}
