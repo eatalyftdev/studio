@@ -31,6 +31,7 @@ const ENV_MANIFEST: Array<{ key: string; description: string; category: string; 
   { key: 'MESOMB_ACCESS_KEY', description: 'MeSomb Access Key', category: 'PAYMENTS', required: true },
   { key: 'MESOMB_SECRET_KEY', description: 'MeSomb Secret Key', category: 'PAYMENTS', required: true },
   { key: 'MESOMB_SERVICE_KEY', description: 'MeSomb Service-to-Service Key', category: 'PAYMENTS', required: false },
+  { key: 'EATAPAY_INTERNAL_KEY', description: 'EataPay internal authentication secret', category: 'PAYMENTS', required: true },
   { key: 'PAYMENT_SIMULATION', description: 'Enable mock payment mode (true/false)', category: 'PAYMENTS', required: false },
   { key: 'ADMIN_UID', description: 'Firebase UID of the platform super-admin', category: 'SYSTEM', required: true },
   { key: 'RIDE_API_URL', description: 'Rides Microservice Base URL', category: 'SERVICES', required: false },

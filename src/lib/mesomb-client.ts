@@ -18,6 +18,8 @@ const MICROSERVICE_URL =
   'https://eatapay.eatalyft.cm';
 
 const MESOMB_SERVICE_KEY = process.env.MESOMB_SERVICE_KEY || '';
+const EATAPAY_INTERNAL_KEY = process.env.EATAPAY_INTERNAL_KEY || '';
+const EATAPAY_USER_AGENT = 'EataLyft-MainApp/1.0';
 
 const IS_SIMULATION = process.env.PAYMENT_SIMULATION === 'true';
 
@@ -108,17 +110,40 @@ function simulatePaymentSuccess(input?: object): MicroservicePaymentResult {
   };
 }
 
-async function callMicroservice(
+function isHtmlChallenge(text: string): boolean {
+  const normalized = text.toLowerCase();
+  return normalized.includes('<!doctype html')
+    || normalized.includes('<html')
+    || normalized.includes('just a moment...')
+    || normalized.includes('cf-chl-')
+    || normalized.includes('cloudflare');
+}
+
+function isGatewayBlock(result: MicroservicePaymentResult): boolean {
+  return result.error === 'GATEWAY_BLOCKED';
+}
+
+function logGatewayBlock(path: string, status: number, contentType: string, retried: boolean): void {
+  console.error('[EataPay] Gateway block detected:', {
+    timestamp: new Date().toISOString(),
+    route: path,
+    status,
+    responseType: contentType.includes('html') ? 'html-challenge' : 'non-json-or-json-error',
+    retried,
+  });
+}
+
+async function callMicroserviceOnce(
   path: string,
   method: 'GET' | 'POST',
-  body?: object,
-  timeoutMs = 120_000
+  body: object | undefined,
+  timeoutMs: number,
 ): Promise<MicroservicePaymentResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    console.log(`[EataPay] Sending to MeSomb:`, {
+    console.log('[EataPay] Sending to MeSomb:', {
       url: `${MICROSERVICE_URL}${path}`,
       method,
       hasPayload: !!body,
@@ -129,27 +154,22 @@ async function callMicroservice(
       headers: {
         'Content-Type': 'application/json',
         'x-service-key': MESOMB_SERVICE_KEY,
-        'User-Agent': 'EATALYFT-SERVER',
+        'X-Internal-Service-Key': EATAPAY_INTERNAL_KEY,
+        'User-Agent': EATAPAY_USER_AGENT,
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
 
+    const text = await res.text();
+    const contentType = res.headers.get('content-type') || '';
     clearTimeout(timer);
 
-    const text = await res.text();
-
-    if (text.startsWith('<!DOCTYPE html>') || text.includes('<html') || text.includes('Just a moment...')) {
-      console.error('[EataPay] Cloudflare block detected (403 HTML/Challenge)');
-      return {
-        success: false,
-        error: 'GATEWAY_BLOCKED',
-        // Internal code only — never show this to users
-      };
+    if (res.status === 403 && isHtmlChallenge(text)) {
+      return { success: false, error: 'GATEWAY_BLOCKED' };
     }
 
     let data: any;
-    const contentType = res.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
       try {
         data = JSON.parse(text);
@@ -158,27 +178,43 @@ async function callMicroservice(
         return { success: false, error: 'MALFORMED_RESPONSE' };
       }
     } else {
-      console.warn(`[MeSomb Client] Non-JSON response (${res.status}):`, text.substring(0, 100));
+      console.warn(`[MeSomb Client] Non-JSON response (${res.status})`);
       return { success: false, error: `HTTP_${res.status}` };
     }
 
-    if (!res.ok && data.success === undefined) {
-      data.success = false;
-    }
-
+    if (!res.ok && data.success === undefined) data.success = false;
     return data as MicroservicePaymentResult;
   } catch (err: any) {
     clearTimeout(timer);
-
     const isAbort = err?.name === 'AbortError';
     const errorCode = isAbort ? 'TIMEOUT' : 'NETWORK_ERROR';
     console.error(`[MeSomb Client] ${path} failed:`, isAbort ? 'Timed out' : err?.message);
-
-    // SECURITY: Do NOT fall back to simulation silently on production failures.
-    // If the microservice is unreachable, the payment did NOT go through.
-    // The transaction stays PENDING until the webhook confirms or the user retries.
     return { success: false, error: errorCode };
   }
+}
+
+async function callMicroservice(
+  path: string,
+  method: 'GET' | 'POST',
+  body?: object,
+  timeoutMs = 120_000,
+): Promise<MicroservicePaymentResult> {
+  if (!IS_SIMULATION && !EATAPAY_INTERNAL_KEY) {
+    console.error('[EataPay] EATAPAY_INTERNAL_KEY is not configured; refusing live dispatch.', {
+      route: path,
+      timestamp: new Date().toISOString(),
+    });
+    return { success: false, error: 'CONFIGURATION_ERROR' };
+  }
+
+  let result = await callMicroserviceOnce(path, method, body, timeoutMs);
+  if (!isGatewayBlock(result)) return result;
+
+  logGatewayBlock(path, 403, 'text/html', false);
+  await new Promise((resolve) => setTimeout(resolve, 750));
+  result = await callMicroserviceOnce(path, method, body, timeoutMs);
+  if (isGatewayBlock(result)) logGatewayBlock(path, 403, 'text/html', true);
+  return result;
 }
 
 /**
