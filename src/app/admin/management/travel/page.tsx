@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { collection, query, orderBy, where, getDocs, doc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -72,8 +72,12 @@ export default function AdminTravelPage() {
     const { toast } = useToast();
     const [search, setSearch] = useState('');
     const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
-    const [agencies, setAgencies] = useState<Agency[]>([]);
-    const [isLoadingAgencies, setIsLoadingAgencies] = useState(true);
+    const agenciesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'agencies');
+    }, [firestore]);
+    const { data: rawAgencies, isLoading: isLoadingAgencies } = useCollection<Agency>(agenciesQuery);
+    const agencies = rawAgencies?.filter((agency) => agency.id !== '_init') || [];
 
     const tripsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -82,13 +86,6 @@ export default function AdminTravelPage() {
 
     const { data: allTrips, isLoading: isTripsLoading } = useCollection<Trip>(tripsQuery);
 
-    useEffect(() => {
-        if (!firestore) return;
-        getDocs(collection(firestore, 'agencies')).then(snap => {
-            setAgencies(snap.docs.map(d => ({ ...(d.data() as Omit<Agency, 'id'>), id: d.id })));
-            setIsLoadingAgencies(false);
-        });
-    }, [firestore]);
 
     const isLoading = isTripsLoading || isLoadingAgencies;
 

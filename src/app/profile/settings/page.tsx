@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Moon, Sun, Shield, Bell, Globe } from 'lucide-react';
+import { ArrowLeft, Shield, Bell, Globe, Volume2, Vibrate } from 'lucide-react';
+import { ThemeSwitch } from '@/components/shadcn-space/switch/switch-03';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useTranslation } from '@/lib/i18n';
@@ -17,8 +18,9 @@ export default function SettingsPage() {
   const router = useRouter();
   const pathname = usePathname();
   const { language, setLanguage } = useTranslation();
-  const [isDarkTheme, setIsDarkTheme] = useState(true);
   const [is2faEnabled, setIs2faEnabled] = useState(false);
+  const [alertSoundEnabled, setAlertSoundEnabled] = useState(true);
+  const [alertVibrationEnabled, setAlertVibrationEnabled] = useState(true);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -27,19 +29,14 @@ export default function SettingsPage() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    const storedTheme = localStorage.getItem('theme') || 'light';
-    setIsDarkTheme(storedTheme === 'dark');
+    setAlertSoundEnabled(localStorage.getItem('eatalyft_alert_sound') !== 'off');
+    setAlertVibrationEnabled(localStorage.getItem('eatalyft_alert_vibration') !== 'off');
   }, []);
 
-  const toggleTheme = (checked: boolean) => {
-    const newTheme = checked ? 'dark' : 'light';
-    setIsDarkTheme(checked);
-    localStorage.setItem('theme', newTheme);
-    if (checked) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+  const toggleFeedbackPreference = (key: 'sound' | 'vibration', enabled: boolean) => {
+    localStorage.setItem(`eatalyft_alert_${key}`, enabled ? 'on' : 'off');
+    if (key === 'sound') setAlertSoundEnabled(enabled);
+    else setAlertVibrationEnabled(enabled);
   };
 
   const toggleLanguage = (checked: boolean) => {
@@ -71,21 +68,15 @@ export default function SettingsPage() {
               <CardDescription>Customize the look and feel of the app.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="theme-switch" className="flex items-center gap-3 cursor-pointer">
-                  <div className="p-2 rounded-lg bg-secondary">
-                    {isDarkTheme ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-                  </div>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <Label className="flex items-center gap-3 cursor-pointer">
+                  <div className="p-2 rounded-lg bg-secondary"><Globe className="h-5 w-5" /></div>
                   <div className="flex flex-col">
-                    <span className="font-bold">Dark Mode</span>
+                    <span className="font-bold">Theme</span>
                     <span className="text-xs text-muted-foreground">Switch between light and dark themes</span>
                   </div>
                 </Label>
-                <Switch
-                  id="theme-switch"
-                  checked={isDarkTheme}
-                  onCheckedChange={toggleTheme}
-                />
+                <ThemeSwitch className="self-start sm:self-auto" />
               </div>
             </CardContent>
           </Card>
@@ -145,18 +136,27 @@ export default function SettingsPage() {
               <CardTitle className="text-lg">Notifications</CardTitle>
               <CardDescription>Control how we send you updates.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
                 <Label className="flex items-center gap-3">
-                   <div className="p-2 rounded-lg bg-secondary">
-                    <Bell className="h-5 w-5" />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-bold">Push Notifications</span>
-                    <span className="text-xs text-muted-foreground">Receive real-time trip and order updates</span>
-                  </div>
+                  <div className="p-2 rounded-lg bg-secondary"><Bell className="h-5 w-5" /></div>
+                  <div className="flex flex-col"><span className="font-bold">Push Notifications</span><span className="text-xs text-muted-foreground">Receive real-time trip and order updates</span></div>
                 </Label>
-                <Switch defaultChecked />
+                <Switch defaultChecked aria-label="Toggle push notifications" />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-secondary"><Volume2 className="h-5 w-5" /></div>
+                  <div className="flex flex-col"><span className="font-bold">Alert sounds</span><span className="text-xs text-muted-foreground">Play sound for success, warning, and error alerts</span></div>
+                </Label>
+                <Switch checked={alertSoundEnabled} onCheckedChange={(enabled) => toggleFeedbackPreference('sound', enabled)} aria-label="Toggle alert sounds" />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-secondary"><Vibrate className="h-5 w-5" /></div>
+                  <div className="flex flex-col"><span className="font-bold">Vibration feedback</span><span className="text-xs text-muted-foreground">Use supported device haptics for alerts</span></div>
+                </Label>
+                <Switch checked={alertVibrationEnabled} onCheckedChange={(enabled) => toggleFeedbackPreference('vibration', enabled)} aria-label="Toggle vibration feedback" />
               </div>
             </CardContent>
           </Card>

@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { getMessaging, onMessage, isSupported } from 'firebase/messaging';
 import { useFirebaseApp } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { playNotificationSound } from '@/lib/sound';
 import { useRouter } from 'next/navigation';
 import { ToastAction } from '@/components/ui/toast';
 import React from 'react';
@@ -58,8 +57,6 @@ export function useNotifications() {
           const description = payload.notification?.body  || 'New update available.';
           const data        = payload.data as Record<string, string> | undefined;
           const url         = resolveUrl(data);
-
-          playNotificationSound();
 
           (toast as (props: Record<string, any>) => void)({
             title,
