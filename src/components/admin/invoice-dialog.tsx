@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useRef, useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Printer, Download, Mail, Receipt, MapPin, Phone, Globe, ShieldCheck, Clock, CheckCircle, AlertTriangle, Info, Bus, Shield } from 'lucide-react';
+import { Download, Mail, Receipt, MapPin, Phone, Globe, ShieldCheck, Clock, CheckCircle, AlertTriangle, Info, Bus, Shield } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -75,8 +75,6 @@ interface InvoiceDialogProps {
 }
 
 export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDialogProps) {
-  const printRef = useRef<HTMLDivElement>(null);
-
   const [randomQuote, setRandomQuote] = useState(PLATFORM_QUOTES[0]);
   const [uniqueReference, setUniqueReference] = useState('');
 
@@ -94,9 +92,6 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
 
   if (!data) return null;
 
-  const handlePrint = () => {
-    window.print();
-  };
 
   const statusStyle = getStatusStyles(data.status);
   const StatusIcon = statusStyle.icon;
@@ -112,16 +107,13 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
             <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Transaction Ref: {uniqueReference}</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="h-9 gap-2 font-bold text-xs" onClick={handlePrint}>
-              <Printer size={14} /> Print
-            </Button>
             <Button size="sm" className="h-9 gap-2 font-bold text-xs shadow-lg shadow-primary/20">
               <Download size={14} /> Export PDF
             </Button>
           </div>
         </DialogHeader>
 
-        <div ref={printRef} className="p-8 md:p-12 bg-white text-slate-900 font-sans print:p-0">
+        <div className="p-8 md:p-12 bg-white text-slate-900 font-sans print:p-0">
           <div className="flex flex-col md:flex-row justify-between gap-8 mb-12">
             <div className="flex flex-col gap-4">
               <div className="size-16 bg-primary rounded-xl flex items-center justify-center shadow-lg">

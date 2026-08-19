@@ -8,7 +8,6 @@
  *   • Sortable table: #, Passenger, Phone, Seat, Ticket Price, Destination, Payment, Agent
  *   • Download CSV button (client-side)
  *   • Email manifest button → POST /api/bus/manifest (sends to manager email from bustrips@eatalyft.cm)
- *   • Print button (window.print — hides nav, only table visible)
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
@@ -23,7 +22,7 @@ import { format } from 'date-fns';
 import Link from 'next/link';
 import {
     ArrowLeft, Bus, MapPin, CalendarClock, Users, Ticket, Wallet,
-    Download, Mail, Printer, Hash, Phone, User as UserIcon,
+    Download, Mail, Hash, Phone, User as UserIcon,
     TrendingUp, Loader2, CheckCircle2, AlertCircle, Clock, ChevronUp, ChevronDown,
 } from 'lucide-react';
 
@@ -194,8 +193,6 @@ export default function TripManifestPage() {
         }
     };
 
-    /* ── Print ── */
-    const handlePrint = () => window.print();
 
     const payBadge = (s?: string) => {
         if (s === 'paid')    return 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30';
@@ -252,13 +249,6 @@ export default function TripManifestPage() {
                         >
                             {emailSending ? <Loader2 size={12} className="animate-spin" /> : <Mail size={13} />}
                             Email
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handlePrint}
-                            className="h-9 px-3 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-1.5"
-                        >
-                            <Printer size={13} /> Print
                         </button>
                     </div>
                 </header>

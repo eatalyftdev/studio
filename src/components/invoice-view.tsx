@@ -13,8 +13,6 @@ import {
     Clock, 
     AlertTriangle, 
     Info, 
-    Printer, 
-    Download,
     ChevronRight,
     QrCode,
     Bus,
@@ -87,9 +85,6 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
     }
   }, [data.date]);
 
-  const handlePrint = () => {
-    if (typeof window !== 'undefined') window.print();
-  };
 
   return (
     <div className="w-full bg-background min-h-screen animate-in fade-in duration-[length:700ms]">
@@ -102,14 +97,6 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
                 <h1 className="text-sm font-black uppercase tracking-[0.2em]">Transaction Node</h1>
                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Ref: {uniqueReference}</p>
             </div>
-        </div>
-        <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="rounded-full bg-secondary/50" onClick={handlePrint}>
-                <Printer size={18} />
-            </Button>
-            <Button variant="ghost" size="icon" className="rounded-full bg-secondary/50">
-                <Download size={18} />
-            </Button>
         </div>
       </div>
 
