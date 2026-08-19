@@ -156,10 +156,12 @@ export default function ProfessionalPortfolioPage() {
             <main className={cn("w-full max-w-md mx-auto min-h-screen shadow-2xl relative", isDark ? "bg-[#0f0f0f]" : "bg-white")}>
                 <section className="relative h-[450px] w-full overflow-hidden">
                     <Image 
-                        src={pro.profileImageUrl || 'https://picsum.photos/seed/handyman/800/1200'} 
+                        src={pro.profileImageUrl || '/images/services/handyman-repair.jpg'}
                         alt={pro.firstName} 
                         fill 
                         className="object-cover transition-transform [transition-duration:3000ms] scale-110 hover:scale-100"
+                        sizes="(max-width: 768px) 100vw, 448px"
+                        unoptimized={Boolean(pro.profileImageUrl)}
                         priority
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>

@@ -315,7 +315,7 @@ function HotelDiscoveryContent() {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
                         {displayHotels.length > 0 ? displayHotels.map(hotel => {
-                            const photoUrl = hotel.photoUrl || "https://picsum.photos/seed/" + hotel.id + "/600/800";
+                            const photoUrl = hotel.photoUrl || '/images/services/hotel-stay.jpg';
                             const isFav = favorites.has(hotel.id);
                             const distanceLabel =
                                 typeof hotel._distanceKm === 'number'

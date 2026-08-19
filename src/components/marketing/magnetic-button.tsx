@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type ReactNode } from 'react';
+import { useRef, type MouseEventHandler, type ReactNode } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 
 /**
@@ -10,9 +10,11 @@ import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 export function MagneticButton({
   children,
   className = '',
+  onClick,
 }: {
   children: ReactNode;
   className?: string;
+  onClick?: MouseEventHandler<HTMLButtonElement>;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const x = useMotionValue(0);
@@ -28,6 +30,8 @@ export function MagneticButton({
       style={{ x: tx, y: ty }}
       whileTap={{ scale: 0.97 }}
       className={className}
+      type="button"
+      onClick={onClick}
       onMouseMove={(e) => {
         const r = ref.current?.getBoundingClientRect();
         if (!r) return;

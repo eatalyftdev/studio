@@ -35,9 +35,6 @@ export const viewport: Viewport = {
   themeColor: '#221010',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  minimumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-visual',
 };
@@ -207,7 +204,7 @@ export default function RootLayout({
         <meta name="msapplication-square310x310logo" content="/icons/icon-384x384.png" />
         <StructuredData />
       </head>
-      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full overflow-x-hidden" suppressHydrationWarning>
         <AuthListener />
         <SubdomainProvider>
           <LayoutMonitorProvider>
@@ -216,7 +213,7 @@ export default function RootLayout({
                 <CartProvider>
                   <SocketProvider>
                     <AppInitializer>
-                      <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col min-h-dvh w-full">
+                      <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col min-h-dvh w-full overflow-x-hidden">
                         {children}
                       </main>
                       <CookieConsent />

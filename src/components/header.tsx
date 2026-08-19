@@ -26,7 +26,7 @@ import { usePWAInstall } from "@/hooks/use-pwa-install";
 const navLinks = [
   { href: "/#home", label: "nav_home" },
   { href: "/#services", label: "nav_services" },
-  { href: "/#how", label: "nav_how" },
+  { href: "/payments#how-it-works", label: "nav_how" },
   { href: "/payments", label: "nav_payments" },
   { href: "/games", label: "nav_games" },
   { href: "/contact", label: "nav_contact" },
@@ -342,7 +342,7 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
                         {user ? (
                         <>
                             <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm" asChild onClick={() => setMobileMenuOpen(false)} disabled={!dashboardUrl}>
-                                <Link href={dashboardUrl || '#'}>{t('go_to_dashboard')}</Link>
+                                <Link href={dashboardUrl || '/user/dashboard'}>{t('go_to_dashboard')}</Link>
                             </Button>
                             <Button variant="ghost" className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm text-destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
                                 <LogOut className="mr-2 h-4 w-4" />

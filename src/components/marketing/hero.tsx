@@ -68,7 +68,7 @@ export function Hero() {
           </motion.p>
 
           <motion.div variants={item} className="mt-10 flex flex-wrap items-center gap-4">
-            <MagneticButton className="group flex items-center gap-2.5 rounded-full bg-[var(--mkt-accent)] px-7 py-4 text-[15px] font-medium text-white shadow-[0_16px_40px_-12px_rgba(192,90,65,0.45)] transition-colors hover:bg-[var(--mkt-accent-strong)]">
+            <MagneticButton onClick={() => { window.location.href = '/user/signup'; }} className="group flex items-center gap-2.5 rounded-full bg-[var(--mkt-accent)] px-7 py-4 text-[15px] font-medium text-white shadow-[0_16px_40px_-12px_rgba(192,90,65,0.45)] transition-colors hover:bg-[var(--mkt-accent-strong)]">
               Start a request
               <ArrowRight
                 size={17}
@@ -108,7 +108,7 @@ export function Hero() {
           <div className="relative overflow-hidden rounded-[2rem] border border-[var(--mkt-line)] bg-[var(--mkt-surface)] shadow-[0_32px_80px_-24px_rgba(0,0,0,0.6)]">
             <div className="relative aspect-[3/4]">
               <Image
-                src="https://picsum.photos/seed/eatalyft-ride/800/1000"
+                src="/images/services/bus-booking.jpg"
                 alt="EataLyft ride in Bamenda"
                 fill
                 sizes="(max-width: 768px) 100vw, 40vw"

@@ -23,7 +23,7 @@ const services: Array<{
   { icon: Baby, title: 'Nanny & care', description: 'Request dependable home-care support through a verified local network.', href: '/services/nanny', module: 'lyftcare', color: 'text-pink-600', bg: 'bg-pink-500/10', image: '/images/services/nanny-care.jpg' },
   { icon: Send, title: 'Agent delivery', description: 'Request, assign, fulfill, and confirm deliveries without driver-style live matching.', href: '/parcel', module: 'agent_delivery', color: 'text-orange-600', bg: 'bg-orange-500/10', image: '/images/services/agent-delivery.jpg' },
   { icon: ShoppingBag, title: 'Agent shopping', description: 'Ask an Agent to source essentials and coordinate fulfillment from trusted partners.', href: '/shop', module: 'agent_shopping', color: 'text-emerald-600', bg: 'bg-emerald-500/10', image: '/images/services/agent-delivery.jpg' },
-  { icon: Wallet, title: 'EataPay', description: 'Pay securely with MTN MoMo, Orange Money, or your EataPay wallet in XAF.', href: '/wallet', module: 'eatapay', color: 'text-green-600', bg: 'bg-green-500/10', image: '/images/services/agent-delivery.jpg' },
+  { icon: Wallet, title: 'EataPay', description: 'Pay securely with MTN MoMo, Orange Money, or your EataPay wallet in XAF.', href: '/payments', module: 'eatapay', color: 'text-green-600', bg: 'bg-green-500/10', image: '/images/services/agent-delivery.jpg' },
 ];
 
 export default function ServicesSection() {

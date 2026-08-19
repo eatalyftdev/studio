@@ -176,7 +176,7 @@ export default function VendorProfilePage() {
     );
 
     const isUrlValid = (url?: string) => !!url && url.startsWith('http') && !url.includes('https://.s3');
-    const photoUrl = (isUrlValid(vendorProfile.photoUrl) ? vendorProfile.photoUrl : undefined) || 'https://picsum.photos/seed/restaurant/400/400';
+    const photoUrl = (isUrlValid(vendorProfile.photoUrl) ? vendorProfile.photoUrl : undefined) || '/icons/icon-512x512.png';
 
     return (
         <div className="min-h-screen font-display selection:bg-[#f20d0d] selection:text-white transition-colors duration-700 bg-background text-foreground">

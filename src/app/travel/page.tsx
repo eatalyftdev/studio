@@ -577,7 +577,7 @@ function TravelPageContent() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
                     {topCities?.filter(c => c.id !== '_init').map((city) => {
                         const isValidImage = city.imageUrl && city.imageUrl.startsWith('http');
-                        const finalImageUrl = isValidImage ? city.imageUrl : `https://picsum.photos/seed/${city.id}/600/600`;
+                        const finalImageUrl = isValidImage ? city.imageUrl : '/images/services/bus-booking.jpg';
 
                         return (
                             <div 
@@ -598,7 +598,7 @@ function TravelPageContent() {
                                     fill 
                                     className="object-cover opacity-80 group-hover:scale-110 group-hover:opacity-100 transition-all duration-1000" 
                                     sizes="(max-width: 768px) 50vw, 25vw"
-                                    unoptimized={!isValidImage}
+                                    unoptimized={Boolean(isValidImage)}
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
                                 <div className="absolute bottom-6 left-6 right-6">
@@ -620,7 +620,7 @@ function TravelPageContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
                         {hotels.map(hotel => {
                             const isValidPhoto = hotel.photoUrl && hotel.photoUrl.startsWith('http');
-                            const finalPhotoUrl = (isValidPhoto ? hotel.photoUrl : undefined) || ("https://picsum.photos/seed/" + hotel.id + "/600/800");
+                            const finalPhotoUrl = (isValidPhoto ? hotel.photoUrl : undefined) || '/images/services/hotel-stay.jpg';
 
                             return (
                                 <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]" onClick={() => handleHotelSelect(hotel.id)}>
@@ -630,7 +630,8 @@ function TravelPageContent() {
                                             alt={hotel.name} 
                                             fill 
                                             className="object-cover transition-transform duration-3000 group-hover:scale-110" 
-                                            unoptimized={!isValidPhoto}
+                                            sizes="(max-width: 768px) 100vw, (max-width: 1280px) 33vw, 25vw"
+                                            unoptimized={Boolean(isValidPhoto)}
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
                                         <div className="absolute top-6 left-6 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-2"><Star className="text-yellow-400 fill-current h-4 w-4" /><span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span></div>

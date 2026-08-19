@@ -121,7 +121,7 @@ export default function RealtyPage() {
 
                 <div className="px-4 pb-2 flex items-end justify-between">
                     <h2 className="text-xl font-bold">New on EATALYFT</h2>
-                    <a className="text-primary text-sm font-semibold hover:underline" href="#">See All</a>
+                    <a className="text-primary text-sm font-semibold hover:underline" href="/realty">See All</a>
                 </div>
 
                 {mockProperties.map(prop => (

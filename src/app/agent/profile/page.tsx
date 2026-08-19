@@ -369,11 +369,11 @@ export default function AgentProfilePage() {
                                     return (
                                         <div key={i} className="aspect-square rounded-[2rem] bg-card border border-border/50 overflow-hidden relative group shadow-sm hover:border-primary/30 transition-all duration-700">
                                             <Image 
-                                                src={isValid ? docUrl : `https://picsum.photos/seed/${i}/400/400`} 
+                                                src={isValid ? docUrl : '/icons/icon-512x512.png'}
                                                 alt="Document Node" 
                                                 fill 
                                                 className="object-cover opacity-20 group-hover:opacity-100 transition-all duration-1000 group-hover:scale-110" 
-                                                unoptimized={docUrl?.startsWith('blob:')}
+                                                unoptimized={Boolean(isValid || docUrl?.startsWith('blob:'))}
                                             />
                                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
                                                 <ShieldCheck size={24} className="text-white" />
