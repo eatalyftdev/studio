@@ -34,6 +34,7 @@ export type PaymentErrorReason =
   | 'TIMEOUT'
   | 'GATEWAY_BLOCKED'
   | 'DUPLICATE_PAYMENT'
+  | 'CONFIGURATION_ERROR'
   | 'UNKNOWN';
 
 export const PAYMENT_ERROR_MESSAGES: Record<PaymentErrorReason, string> = {
@@ -46,6 +47,7 @@ export const PAYMENT_ERROR_MESSAGES: Record<PaymentErrorReason, string> = {
   TIMEOUT: 'Payment timed out. The USSD session may have expired — please try again.',
   GATEWAY_BLOCKED: 'The payment gateway is temporarily unavailable. No payment was completed. Please wait a few minutes and try again, or use another payment method.',
   DUPLICATE_PAYMENT: 'This payment was already settled successfully.',
+  CONFIGURATION_ERROR: 'Payments are temporarily unavailable. Please try again later.',
   UNKNOWN: 'An unexpected error occurred. Please try again.',
 };
 

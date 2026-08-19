@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Download, Share, Bus, QrCode, Info, CheckCircle2, Ticket, Clock, AlertTriangle, Building2, MapPin, CreditCard } from 'lucide-react';
+import { ArrowLeft, Share, Bus, QrCode, Info, CheckCircle2, Ticket, Clock, AlertTriangle, Building2, MapPin, CreditCard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
@@ -91,15 +91,6 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
         }
     };
 
-    const handleDownload = () => {
-        toast({
-            title: "Asset Syncing...",
-            description: "Preparing high-fidelity manifest for gallery storage."
-        });
-        setTimeout(() => {
-            if (typeof window !== 'undefined') window.print();
-        }, 1000);
-    };
 
     const originCode = getCityCode(data.from);
     const destCode = getCityCode(data.to);
@@ -262,13 +253,6 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
             </main>
 
             <footer className="p-6 space-y-4 print:hidden">
-                <Button 
-                    onClick={handleDownload}
-                    className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] group"
-                >
-                    <Download className="mr-2 group-hover:translate-y-0.5 transition-transform" />
-                    SECURE TO GALLERY
-                </Button>
                 <Button 
                     variant="outline"
                     onClick={handleShare}
