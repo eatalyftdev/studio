@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import RippleSpinner from '@/components/shadcn-space/spinner/spinner-09';
 
 /**
  * @fileOverview EataLyft Branded Splash Screen / Inline Spinner.
@@ -17,11 +18,7 @@ export default function LoadingSpinner({ className }: { className?: string } = {
   }, []);
 
   if (className) {
-    return (
-      <div
-        className={cn('rounded-full border-2 border-red-600/30 border-t-red-600 animate-spin', className)}
-      />
-    );
+    return <RippleSpinner size="sm" className={cn('text-red-600', className)} />;
   }
 
   return (

@@ -42,17 +42,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="rides"
+        name="services"
         options={{
-          title: 'Rides',
-          tabBarIcon: ({ focused }) => <TabIcon icon="🚗" focused={focused} />,
-        }}
-      />
-      <Tabs.Screen
-        name="food"
-        options={{
-          title: 'Food',
-          tabBarIcon: ({ focused }) => <TabIcon icon="🍔" focused={focused} />,
+          title: 'Services',
+          tabBarIcon: ({ focused }) => <TabIcon icon="✦" focused={focused} />,
         }}
       />
       <Tabs.Screen

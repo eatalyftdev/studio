@@ -11,6 +11,15 @@
  * are handled gracefully.
  */
 
+function isFeedbackEnabled(key: 'sound' | 'vibration'): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(`eatalyft_alert_${key}`) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 function tryPlay(src: string): void {
   try {
     const audio = new Audio(src);
@@ -26,10 +35,10 @@ function tryPlay(src: string): void {
 /** General mission / message notification — plays sound + triggers haptic pulse. */
 export const playNotificationSound = (): void => {
   if (typeof window === 'undefined') return;
-  tryPlay('/notification.mp3');
+  if (isFeedbackEnabled('sound')) tryPlay('/notification.mp3');
 
-  /* Haptic alert: two short pulses so the device vibrates on every notification. */
-  if ('vibrate' in navigator) {
+  /* Haptic alert: two short pulses where the browser/device exposes vibration. */
+  if (isFeedbackEnabled('vibration') && 'vibrate' in navigator) {
     navigator.vibrate([120, 60, 120]);
   }
 };
@@ -37,21 +46,28 @@ export const playNotificationSound = (): void => {
 /** Played when an action succeeds. */
 export const playSuccessSound = (): void => {
   if (typeof window === 'undefined') return;
-  tryPlay('/online.mp3');
+  if (isFeedbackEnabled('sound')) tryPlay('/online.mp3');
 
   /* Haptic pulse: a single short vibration to signal "confirmed". */
-  if ('vibrate' in navigator) {
+  if (isFeedbackEnabled('vibration') && 'vibrate' in navigator) {
     navigator.vibrate(100);
   }
+};
+
+/** Play alert feedback according to type and user preferences. */
+export const playAlertFeedback = (type: 'success' | 'error' | 'default' = 'default'): void => {
+  if (type === 'error') return playErrorSound();
+  if (type === 'success') return playSuccessSound();
+  return playNotificationSound();
 };
 
 /** Played when an action fails. Also triggers device haptics. */
 export const playErrorSound = (): void => {
   if (typeof window === 'undefined') return;
-  tryPlay('/offline.mp3');
+  if (isFeedbackEnabled('sound')) tryPlay('/offline.mp3');
 
   /* Haptic feedback: two short pulses to signal "denied / error". */
-  if ('vibrate' in navigator) {
+  if (isFeedbackEnabled('vibration') && 'vibrate' in navigator) {
     navigator.vibrate([180, 80, 180]);
   }
 };

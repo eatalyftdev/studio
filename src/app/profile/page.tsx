@@ -46,7 +46,8 @@ import { collection, doc, query, where, updateDoc } from 'firebase/firestore';
 import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import BottomNav from '@/components/bottom-nav';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { BorderAvatar } from '@/components/shadcn-space/avatar/avatar-04';
 import { performLogout } from '@/lib/logout';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -232,10 +233,18 @@ export default function ProfilePage() {
           className="block rounded-3xl bg-zinc-900 dark:bg-zinc-950 text-white p-4 shadow-xl active:scale-[0.99] transition-transform"
         >
           <div className="flex items-center gap-4">
-            <Avatar className="size-16 border-2 border-white/10 shadow-lg">
-              <AvatarImage src={user.photoURL || ''} alt={fullName} className="object-cover" />
-              <AvatarFallback className="bg-zinc-800 text-white text-lg font-black">{initials}</AvatarFallback>
-            </Avatar>
+            {user.photoURL ? (
+              <BorderAvatar
+                className="size-16 shrink-0"
+                src={user.photoURL}
+                alt={fullName}
+                fallback={initials}
+              />
+            ) : (
+              <Avatar className="size-16 shrink-0 border-2 border-white/10 shadow-lg">
+                <AvatarFallback className="bg-zinc-800 text-lg font-black text-white">{initials}</AvatarFallback>
+              </Avatar>
+            )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <p className="text-base font-black tracking-tight truncate">{fullName}</p>

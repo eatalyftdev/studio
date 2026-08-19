@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import RippleSpinner from '@/components/shadcn-space/spinner/spinner-09';
 
 const CATEGORIES = ['All', 'Fashion', 'Electronics', 'Grocery', 'Pharmacy', 'Beauty', 'Home Decor', 'Books'];
 
@@ -174,12 +175,10 @@ export default function ShopDiscoveryPage() {
 
       <main className="max-w-xl mx-auto w-full px-5 pt-4 space-y-4">
         {loading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-white rounded-3xl overflow-hidden animate-pulse">
-              <div className="h-28 bg-gray-100" />
-              <div className="p-4 space-y-2"><div className="h-4 bg-gray-100 rounded-full w-2/3" /><div className="h-3 bg-gray-100 rounded-full w-1/3" /></div>
-            </div>
-          ))
+          <div className="flex flex-col items-center gap-3 py-10">
+            <RippleSpinner size="md" className="text-primary" />
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Loading shops</p>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center py-16 text-center gap-4">
             <div className="size-20 rounded-3xl bg-primary/10 flex items-center justify-center"><Store size={36} className="text-primary" /></div>

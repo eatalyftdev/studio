@@ -17,6 +17,7 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import AnimatedTextRoller from '@/components/shadcn-space/animated-text/animated-text-04';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
@@ -87,6 +88,7 @@ export default function TripsSection() {
             <div className="container mx-auto px-4 md:px-6">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
                     <div className="space-y-4">
+                        <AnimatedTextRoller prefix="EataLyft" className="text-sm sm:text-base" />
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-black uppercase tracking-widest">
                             <Bus size={12} /> Travey Network
                         </div>

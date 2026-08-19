@@ -23,7 +23,6 @@ import BottomNav from '@/components/bottom-nav';
 import { useEffect, useMemo, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import Image from 'next/image';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
@@ -61,7 +60,7 @@ export default function ServicesPage() {
     return <LoadingSpinner />;
   }
 
-  const heroImage = PlaceHolderImages.find(img => img.id === 'driver-onboarding-hero');
+  const heroImage = { imageUrl: '/images/services/hotel-stay.jpg', description: 'Comfortable hotel room prepared for a guest' };
 
   return (
     <div className="bg-background font-display text-foreground min-h-screen animate-in fade-in duration-1000">
@@ -104,19 +103,19 @@ export default function ServicesPage() {
                 <div className="relative z-10 flex h-full flex-col justify-end p-8 md:p-12 gap-3">
                     <div className="flex items-center gap-2">
                         <span className="px-4 py-1.5 rounded-full bg-primary/20 border border-primary/30 backdrop-blur-md text-[10px] font-black text-white uppercase tracking-widest">
-                            Horizon Active Node
+                            Focused core services
                         </span>
                     </div>
-                    <h1 className="text-4xl md:text-7xl font-black text-white tracking-tighter uppercase leading-[0.9]">Infinite <br/> <span className="text-primary">Capabilities</span></h1>
-                    <p className="text-white/70 text-base md:text-xl font-medium leading-relaxed max-w-xl mt-2">Unified smart mobility and on-demand precision for the modern era. Explore the cluster.</p>
+                    <h1 className="text-4xl md:text-7xl font-black text-white tracking-tighter uppercase leading-[0.9]">One network.<br/> <span className="text-primary">Real services.</span></h1>
+                    <p className="text-white/70 text-base md:text-xl font-medium leading-relaxed max-w-xl mt-2">Book travel, request home support, use Agent fulfillment, and manage secure XAF payments in one focused experience.</p>
                 </div>
             </section>
 
             <section className="space-y-10">
                 <div className="flex items-center justify-between px-1">
                     <div className="flex flex-col gap-1">
-                        <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tighter">Taxonomy</h3>
-                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified Operational Verticals</p>
+                        <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tighter">Core services</h3>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Travel, home support, Agent fulfillment, and payments</p>
                     </div>
                     <Badge variant="outline" className="h-10 px-5 rounded-xl font-black uppercase tracking-widest border-primary/20 text-primary bg-primary/5">
                         {services.length} Core Nodes
@@ -153,9 +152,9 @@ export default function ServicesPage() {
                         <ShieldCheck size={320} />
                     </div>
                     <div className="max-w-2xl relative z-10 space-y-6">
-                        <h4 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none">Security Core <br/> Guarantee</h4>
+                        <h4 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none">Trust built into every service <br/> and settlement</h4>
                         <p className="text-base md:text-lg font-medium text-white/80 leading-relaxed uppercase tracking-widest opacity-80">
-                            Every mission in the Eatalyft ecosystem is protected by high-fidelity encryption. Verified partners and secure wallet settlement are our baseline protocol.
+                            Every booking and request is supported by verified partners, clear service stages, and secure XAF settlement through EataPay.
                         </p>
                         <Button variant="secondary" className="mt-4 h-16 px-10 rounded-2xl bg-white text-primary font-black uppercase tracking-[0.2em] text-xs shadow-2xl active:scale-95 transition-all">
                             Security Documentation

@@ -31,7 +31,7 @@ export function MobileHeader({ walletBalance }: MobileHeaderProps) {
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchValue.trim();
-    router.push(q ? `/food?q=${encodeURIComponent(q)}` : '/food');
+    router.push(q ? `/services?search=${encodeURIComponent(q)}` : '/services');
   };
 
   useEffect(() => {
@@ -116,7 +116,7 @@ export function MobileHeader({ walletBalance }: MobileHeaderProps) {
               type="search"
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
-              placeholder="Search rides, food, places..."
+              placeholder="Search buses, hotels, care, and Agents..."
               className="flex-1 bg-transparent border-none outline-none text-xs font-medium text-foreground placeholder:text-muted-foreground/60 min-w-0"
             />
             {searchValue && (

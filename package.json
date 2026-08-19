@@ -11,6 +11,7 @@
     "start": "next start -p 5000 -H 0.0.0.0",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test:unit": "tsx --test tests/user-preferences.test.ts",
     "redis:ping": "node scripts/redis-ping.js",
     "redis:init": "node scripts/redis-init.js",
     "redis:warmup": "node scripts/redis-warmup.js",

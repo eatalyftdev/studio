@@ -27,6 +27,7 @@ import { apiClient } from '@/lib/api-client';
 import { ProfileSubHeader } from '@/components/profile-sub-header';
 import BottomNav from '@/components/bottom-nav';
 import { cn } from '@/lib/utils';
+import { SlideToConfirmButton } from '@/components/shadcn-space/button/button-28';
 
 const FEE_RATE = 0.03;
 const MIN_AMOUNT = 100;
@@ -300,15 +301,14 @@ export default function SendMoneyPage() {
               {note && <Row label="Note" value={note} muted />}
             </div>
 
-            <button
-              type="button"
+            <SlideToConfirmButton
+              label={submitting ? 'Transfer is processing…' : `Slide to send XAF ${fmt(total)}`}
+              confirmedLabel="Transfer authorization sent"
+              onConfirm={handleTransfer}
+              autoResetDelay={0}
               disabled={submitting || !amountValid}
-              onClick={handleTransfer}
-              className="w-full h-13 min-h-[3.25rem] rounded-2xl bg-primary text-primary-foreground text-sm font-black tracking-tight flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.99] transition-transform"
-            >
-              {submitting ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
-              {submitting ? 'Sending…' : `Send XAF ${fmt(amount)}`}
-            </button>
+              className="max-w-none"
+            />
 
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-center">
               Secured by EataPay • Instant settlement

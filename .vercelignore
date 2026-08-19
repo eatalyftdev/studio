@@ -65,7 +65,7 @@ CONTRIBUTING*
 mobile/
 eatalyft-jarvis/
 mesomb-microservice/
-supabase/
+/supabase/
 server/
 
 # Development-only scripts and local tooling

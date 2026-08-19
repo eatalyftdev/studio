@@ -9,6 +9,7 @@ import { Rocket, ShieldCheck, ArrowRight, Loader2 } from 'lucide-react';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { PasswordRequirementsAlert } from '@/components/shadcn-space/alert/alert-01';
 
 interface AuthFormProps {
   form: UseFormReturn<any>;
@@ -48,6 +49,9 @@ export function AuthForm({
   signupUrl
 }: AuthFormProps) {
   const hasSocial = !!(handleGoogleSignIn || handleAppleSignIn || handleFacebookSignIn);
+  const password = activeTab === 'signup' ? String(form.watch('password') ?? '') : '';
+  const confirmPassword = activeTab === 'signup' ? String(form.watch('confirmPassword') ?? '') : '';
+  const showConfirmMatch = Object.prototype.hasOwnProperty.call(form.getValues(), 'confirmPassword');
 
   return (
     <div className="flex min-h-dvh w-full bg-background font-display overflow-x-hidden">
@@ -145,6 +149,13 @@ export function AuthForm({
             <div className="w-full">
               <Form {...form}>
                 {formFields}
+                {activeTab === 'signup' && password && (
+                  <PasswordRequirementsAlert
+                    password={password}
+                    confirmPassword={confirmPassword}
+                    showConfirmMatch={showConfirmMatch}
+                  />
+                )}
               </Form>
             </div>
           </div>

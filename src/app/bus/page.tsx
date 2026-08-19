@@ -112,7 +112,7 @@ function TownPicker({
             <button
                 type="button"
                 onClick={() => { setOpen(o => !o); setQ(''); }}
-                className="w-full flex items-center gap-2 text-left"
+                className="w-full flex items-center gap-2 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             >
                 <span className="shrink-0">{icon}</span>
                 <span className={cn('flex-1 text-sm truncate', value ? 'text-foreground font-semibold' : 'text-muted-foreground')}>
@@ -130,16 +130,16 @@ function TownPicker({
             </button>
 
             {open && (
-                <div className="absolute top-full left-0 right-0 z-50 mt-2 bg-popover border border-border rounded-2xl shadow-xl overflow-hidden">
-                    <div className="p-2 border-b border-border">
-                        <div className="flex items-center gap-2 px-2">
-                            <Search className="size-4 text-muted-foreground shrink-0" />
+                <div className="absolute top-full left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl border border-border/50 bg-popover/95 shadow-2xl shadow-black/15 ring-1 ring-black/5 backdrop-blur-xl">
+                    <div className="border-b border-border/50 bg-muted/30 p-2.5">
+                        <div className="flex h-11 items-center gap-2 rounded-xl border border-border/50 bg-background px-3 shadow-sm focus-within:border-primary/30 focus-within:ring-2 focus-within:ring-primary/10">
+                            <Search className="size-4 shrink-0 text-muted-foreground" />
                             <input
                                 autoFocus
                                 value={q}
                                 onChange={e => setQ(e.target.value)}
                                 placeholder="Search town..."
-                                className="flex-1 bg-transparent text-sm outline-none py-1"
+                                className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground"
                             />
                         </div>
                     </div>

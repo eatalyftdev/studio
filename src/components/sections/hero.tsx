@@ -19,6 +19,7 @@ import { findParcelByTrackingId } from "@/ai/flows/track-parcel-flow";
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { doc } from "firebase/firestore";
 import { AppleLogo, GooglePlayLogo } from "@/components/icons";
+import AnimatedTextRoller from '@/components/shadcn-space/animated-text/animated-text-04';
 
 export default function HeroSection() {
   const router = useRouter();
@@ -108,6 +109,8 @@ export default function HeroSection() {
                   </Badge>
                 </Link>
               </div>
+
+              <AnimatedTextRoller prefix="EataLyft" className="mb-2" />
 
               {/* Title — scales from 2.2rem on 320px → 8xl on xl */}
               <h1 className="text-[2.2rem] leading-[0.95] sm:text-5xl md:text-7xl xl:text-8xl font-black tracking-tighter text-foreground uppercase">

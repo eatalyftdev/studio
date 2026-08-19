@@ -20,7 +20,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, doc, getDocs, where, limit } from 'firebase/firestore';
+import { collection, query, doc, where, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -352,7 +352,6 @@ export default function DriversPage() {
   const [driverToDelete, setDriverToDelete] = React.useState<{id: string, name: string} | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const [assignmentDriver, setAssignmentDriver] = React.useState<Driver | null>(null);
-  const [unassignedRides, setUnassignedRides] = React.useState<any[]>([]);
   const [isSyncing, setIsSyncing] = React.useState(false);
 
   const driversQuery = useMemoFirebase(() => {
@@ -362,16 +361,12 @@ export default function DriversPage() {
 
   const { data: drivers, isLoading } = useCollection<Driver>(driversQuery);
 
-  const fetchUnassignedRides = React.useCallback(async () => {
-      if (!firestore) return;
-      const q = query(collection(firestore, 'rides'), where('status', '==', 'searching'), limit(10));
-      const snap = await getDocs(q);
-      setUnassignedRides(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-  }, [firestore]);
-
-  React.useEffect(() => {
-      if (assignmentDriver) fetchUnassignedRides();
-  }, [assignmentDriver, fetchUnassignedRides]);
+    const unassignedRidesQuery = useMemoFirebase(() => {
+      if (!firestore || !assignmentDriver) return null;
+      return query(collection(firestore, 'rides'), where('status', '==', 'searching'), limit(10));
+  }, [firestore, assignmentDriver]);
+  const { data: liveUnassignedRides } = useCollection<any>(unassignedRidesQuery);
+  const unassignedRides = liveUnassignedRides?.filter((ride) => ride.id !== '_init') || [];
 
   const toggleVerification = async (driver: Driver) => {
     const result = await adminUpdateDocument('drivers', driver.id, { isVerified: !driver.isVerified });

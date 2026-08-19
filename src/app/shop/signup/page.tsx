@@ -151,6 +151,7 @@ export default function ShopSignupPage() {
 
         <div className="relative">
           <AuthInput
+            showPasswordRequirements
             icon={Lock}
             type={showPw ? 'text' : 'password'}
             placeholder="Min 8 chars, 1 uppercase, 1 number"

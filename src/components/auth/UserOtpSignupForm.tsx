@@ -23,6 +23,7 @@ import {
 } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
 import '@/styles/auth.css';
+import { PasswordRequirementsAlert } from '@/components/shadcn-space/alert/alert-01';
 
 type Step = 'details' | 'otp' | 'creating';
 
@@ -339,6 +340,13 @@ export default function UserOtpSignupForm() {
                   {showPw ? '🙈' : '👁'}
                 </button>
               </div>
+
+              {password && (
+                <PasswordRequirementsAlert
+                  password={password}
+                  className="border-white/10 bg-white/5 text-white"
+                />
+              )}
 
               <label style={{ ...labelStyle, marginTop: '1.3rem' }}>
                 Referral Code{' '}

@@ -1,6 +1,7 @@
 'use client';
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { BorderAvatar } from '@/components/shadcn-space/avatar/avatar-04';
 import type { User } from "@firebase/auth";
 import { Bell, MapPin } from "lucide-react";
 import { useGeolocation } from "@/hooks/use-geolocation";
@@ -76,13 +77,19 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link href="/profile" className="relative group active:scale-95 transition-transform shrink-0">
-            <div className="size-12 md:size-14 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden">
-                <Avatar className="size-full rounded-xl">
-                    <AvatarImage src={photoURL} alt={displayName || 'User'} />
-                    <AvatarFallback className="font-black bg-secondary text-primary">{getInitials(displayName)}</AvatarFallback>
-                </Avatar>
-            </div>
-            <div className="absolute -bottom-1 -right-1 size-4 md:size-5 bg-green-500 rounded-full border-4 border-background"></div>
+            {photoURL ? (
+              <BorderAvatar
+                className="size-12 md:size-14"
+                src={photoURL}
+                alt={displayName || 'User'}
+                fallback={getInitials(displayName)}
+              />
+            ) : (
+              <Avatar className="size-12 border-2 border-primary/20 shadow-sm md:size-14">
+                <AvatarFallback className="bg-secondary font-black text-primary">{getInitials(displayName)}</AvatarFallback>
+              </Avatar>
+            )}
+            <div className="absolute -bottom-1 -right-1 size-4 rounded-full border-4 border-background bg-green-500 md:size-5"></div>
           </Link>
           <div className="flex flex-col min-w-0">
             <span className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] mb-0.5 opacity-60">Horizon Core Identity</span>

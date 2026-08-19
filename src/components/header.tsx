@@ -5,8 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, Download, Smartphone } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Globe, Download, Smartphone, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ThemeSwitch } from '@/components/shadcn-space/switch/switch-03';
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { performLogout } from '@/lib/logout';
 import {
@@ -26,42 +27,13 @@ const navLinks = [
   { href: "/#home", label: "nav_home" },
   { href: "/#services", label: "nav_services" },
   { href: "/#how", label: "nav_how" },
-  { href: "/wallet", label: "nav_payments" },
+  { href: "/payments", label: "nav_payments" },
   { href: "/games", label: "nav_games" },
   { href: "/contact", label: "nav_contact" },
 ];
 
 export function ThemeToggleButton() {
-  const [theme, setTheme] = useState('light');
-
-  useEffect(() => {
-    const storedTheme = localStorage.getItem('theme') || 'light';
-    setTheme(storedTheme);
-    if (storedTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-    if (newTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  };
-
-  return (
-    <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full hover:bg-accent hover:text-accent-foreground">
-      <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-      <span className="sr-only">Toggle theme</span>
-    </Button>
-  );
+  return <ThemeSwitch className="rounded-full" />;
 }
 
 function LanguageToggleButton() {
@@ -81,7 +53,7 @@ function LanguageToggleButton() {
 }
 
 
-export default function Header() {
+export default function Header({ compact = false }: { compact?: boolean } = {}) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, isUserLoading } = useUser();
@@ -203,34 +175,43 @@ export default function Header() {
         paddingRight: 'var(--safe-right)',
       }}
     >
-      <div className={cn("container mx-auto flex items-center justify-between px-4 md:px-6 transition-all duration-500", isScrolled ? "h-14 py-2" : "h-16 py-4")}>
-        <Link href="/#home" className="flex items-center gap-2 group min-w-0 shrink" prefetch={false}>
-          {seoConfig?.logoUrl ? (
-              <div className="relative h-10 w-32 shrink-0 transition-transform duration-300 group-hover:scale-105">
-                  <Image src={seoConfig.logoUrl} alt={seoConfig?.title || "Eatalyft"} fill className="object-contain object-left" unoptimized />
+      <div className={cn("mx-auto w-full px-3 sm:px-6", compact ? "max-w-6xl" : "max-w-7xl")}>
+        <div className={cn(
+          "flex items-center justify-between transition-all duration-500",
+          compact ? "gap-2 lg:gap-3" : "gap-3.5 lg:gap-6",
+          isScrolled
+            ? cn("rounded-full border border-border/50 bg-background/80 shadow-2xl shadow-primary/10 backdrop-blur-xl", compact ? "p-1.5" : "p-2.5")
+            : cn("rounded-full border border-border/30 bg-background/35 backdrop-blur-md", compact ? "p-1.5" : "p-2.5")
+        )}>
+          <Link href="/#home" className="flex min-w-0 shrink-0 items-center gap-2 px-2 group" prefetch={false}>
+            {seoConfig?.logoUrl ? (
+              <div className="relative h-9 w-28 shrink-0 transition-transform duration-300 group-hover:scale-105 sm:h-10 sm:w-32">
+                <Image src={seoConfig.logoUrl} alt={seoConfig?.title || "Eatalyft"} fill className="object-contain object-left" unoptimized />
               </div>
-          ) : (
-              <span className="text-base sm:text-xl md:text-2xl font-semibold tracking-tight text-foreground transition-all duration-300 group-hover:text-primary truncate max-w-[160px] sm:max-w-[220px] md:max-w-none">
+            ) : (
+              <span className="text-lg font-semibold tracking-tight text-foreground transition-colors duration-300 group-hover:text-primary sm:text-xl">
                 EataLyft
               </span>
-          )}
-        </Link>
-        
-        <nav className="hidden items-center gap-2 md:flex">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="text-sm font-medium text-muted-foreground px-3 py-2 rounded-full transition-all hover:bg-accent/60 hover:text-foreground relative group"
-              prefetch={false}
-            >
-              {t(link.label) === link.label ? link.label : t(link.label)}
-              <span className="absolute bottom-2 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-4"></span>
-            </Link>
-          ))}
-        </nav>
+            )}
+          </Link>
 
-        <div className="hidden items-center gap-2 md:flex">
+          <nav className="hidden items-center gap-0.5 rounded-full bg-muted/75 p-1 lg:flex" aria-label="Primary navigation">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "rounded-full font-medium tracking-normal text-muted-foreground transition-colors duration-200 hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2",
+                  compact ? "px-2.5 py-1.5 text-xs lg:px-3" : "px-3 py-2 text-sm lg:px-4"
+                )}
+                prefetch={false}
+              >
+                {t(link.label) === link.label ? link.label : t(link.label)}
+              </Link>
+            ))}
+          </nav>
+
+        <div className="hidden items-center gap-2 lg:flex">
            <div className="flex items-center gap-1 bg-secondary/50 p-1 rounded-full border border-border/50">
              <LanguageToggleButton />
              <div className="w-[1px] h-4 bg-border/50"></div>
@@ -287,11 +268,16 @@ export default function Header() {
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-2">
-              <Button variant="ghost" className="font-bold uppercase tracking-widest text-xs h-10 px-5 rounded-full" asChild>
+              <Button variant="ghost" className={cn("font-bold uppercase tracking-widest rounded-full", compact ? "h-9 px-3 text-[10px]" : "h-10 px-5 text-xs")} asChild>
                 <Link href="/user/login">{t('login')}</Link>
               </Button>
-              <Button className="font-bold uppercase tracking-widest text-xs h-10 px-6 rounded-full shadow-lg shadow-primary/20" asChild>
-                <Link href="/user/signup">{t('signup')}</Link>
+              <Button className={cn("group relative overflow-hidden rounded-full font-bold uppercase tracking-widest shadow-lg shadow-primary/20 transition-all duration-300 hover:pe-4 hover:ps-12", compact ? "h-9 px-3 pe-10 text-[10px]" : "h-10 px-4 pe-12 text-xs")} asChild>
+                <Link href="/user/signup">
+                  <span className="relative z-10">{t('signup')}</span>
+                  <span className="absolute right-1 flex h-8 w-8 items-center justify-center rounded-full bg-background text-foreground transition-all duration-300 group-hover:right-[calc(100%-36px)] group-hover:rotate-45">
+                    <ArrowUpRight className="h-4 w-4" />
+                  </span>
+                </Link>
               </Button>
             </div>
           )}
@@ -300,7 +286,7 @@ export default function Header() {
         {isClient && (
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild>
-                <Button variant="outline" size="icon" className="md:hidden rounded-full border-border/50 bg-background/50">
+                <Button variant="outline" size="icon" className="lg:hidden rounded-full border-border/50 bg-background/70 shadow-sm">
                 <Menu className="h-5 w-5" />
                 <span className="sr-only">Toggle navigation menu</span>
                 </Button>
@@ -378,6 +364,7 @@ export default function Header() {
             </SheetContent>
             </Sheet>
         )}
+        </div>
       </div>
 
       {/* iOS Install Guide Modal */}

@@ -1,129 +1,135 @@
 'use client';
 
-import React from "react";
-import { Star, Quote as QuoteIcon, AlertCircle } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection, query, orderBy, limit, where } from "firebase/firestore";
-import { cn } from "@/lib/utils";
+import React, { useMemo } from 'react';
+import { AlertCircle, ArrowUpRight, Quote, Star } from 'lucide-react';
+import { collection, orderBy, query, where } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AvatarStack } from '@/components/ui/avatar-stack';
+import { cn } from '@/lib/utils';
+import { useTranslation } from '@/lib/i18n';
 
-type Testimonial = {
+interface Testimonial {
   id: string;
   userName: string;
-  userRole: string;
-  avatarUrl?: string;
-  rating: number;
+  userRole?: string;
+  avatarUrl?: string | null;
+  rating?: number;
   content: string;
   isActive: boolean;
-  createdAt: any;
-};
+  createdAt?: unknown;
+}
+
+function initials(name: string) {
+  return name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase() || 'U';
+}
+
+function formatCount(value: number) {
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1).replace('.0', '')}K+`;
+  return `${value}+`;
+}
+
+function RatingStars({ rating = 5 }: { rating?: number }) {
+  return (
+    <div className="flex items-center gap-1" aria-label={`${rating} out of 5 stars`}>
+      {Array.from({ length: 5 }).map((_, index) => (
+        <Star key={index} className={cn('size-3.5', index < rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/25')} />
+      ))}
+    </div>
+  );
+}
 
 function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
   return (
-    <Card className="flex flex-col h-full bg-card border-border/50 hover:border-primary/30 transition-all duration-[length:700ms] group rounded-[2rem] shadow-sm relative overflow-hidden">
-      <div className="absolute top-6 right-6 opacity-5 group-hover:opacity-10 transition-opacity">
-        <QuoteIcon size={40} className="text-primary rotate-180" />
+    <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[26px] border border-border/60 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5">
+      <Quote className="absolute right-5 top-5 size-8 text-primary/10 transition-colors group-hover:text-primary/20" aria-hidden="true" />
+      <div>
+        <RatingStars rating={testimonial.rating} />
+        <p className="mt-5 text-base leading-7 text-foreground/80">“{testimonial.content}”</p>
       </div>
-      <CardHeader className="relative z-10 pb-4">
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <Avatar className="size-12 border-2 border-primary/20 p-0.5 shadow-md">
-                <AvatarImage src={testimonial.avatarUrl} alt={testimonial.userName} className="object-cover" />
-                <AvatarFallback className="font-black bg-secondary text-primary uppercase">{testimonial.userName?.[0] || 'U'}</AvatarFallback>
-            </Avatar>
-            <div className="absolute -bottom-1 -right-1 size-4 bg-green-500 rounded-full border-2 border-background"></div>
-          </div>
-          <div>
-            <p className="font-black text-sm uppercase tracking-tighter text-foreground truncate max-w-[150px]">{testimonial.userName}</p>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
-              {testimonial.userRole || 'Platform User'}
-            </p>
-          </div>
+      <div className="mt-8 flex items-center gap-3">
+        <Avatar className="size-10 border-2 border-background shadow-sm">
+          {testimonial.avatarUrl && <AvatarImage src={testimonial.avatarUrl} alt={testimonial.userName} className="object-cover" />}
+          <AvatarFallback className="bg-primary/10 text-xs font-bold text-primary">{initials(testimonial.userName)}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-foreground">{testimonial.userName}</p>
+          <p className="truncate text-xs text-muted-foreground">{testimonial.userRole || 'EataLyft customer'}</p>
         </div>
-      </CardHeader>
-      <CardContent className="flex-1 flex flex-col justify-between relative z-10">
-        <div className="space-y-4">
-            <div className="flex items-center gap-1">
-                {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                    key={i}
-                    className={cn(
-                        "size-3 transition-transform duration-[length:700ms] group-hover:scale-110",
-                        i < testimonial.rating ? "text-amber-500 fill-amber-500" : "text-border fill-border"
-                    )}
-                    />
-                ))}
-            </div>
-            <p className="text-muted-foreground text-sm font-medium leading-relaxed italic line-clamp-4">
-                "{testimonial.content}"
-            </p>
-        </div>
-        <div className="mt-6 flex items-center justify-between">
-            <span className="text-[8px] font-black uppercase tracking-[0.3em] text-primary">Verified Feedback</span>
-            <div className="size-1.5 rounded-full bg-primary/20"></div>
-        </div>
-      </CardContent>
-      <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-[length:700ms]"></div>
-    </Card>
+        <span className="ml-auto size-2 rounded-full bg-emerald-500" aria-label="Verified feedback" />
+      </div>
+    </article>
   );
 }
 
 export default function ReviewsSection() {
   const firestore = useFirestore();
-
+  const { language } = useTranslation();
   const testimonialsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(
-        collection(firestore, 'testimonials'), 
-        where('isActive', '==', true),
-        orderBy('createdAt', 'desc'), 
-        limit(3)
-    );
+    return query(collection(firestore, 'testimonials'), where('isActive', '==', true), orderBy('createdAt', 'desc'));
   }, [firestore]);
+  const { data, isLoading, error } = useCollection<Testimonial>(testimonialsQuery);
 
-  const { data: testimonials, isLoading, error } = useCollection<Testimonial>(testimonialsQuery);
-
-  const filteredTestimonials = React.useMemo(() => {
-      return testimonials?.filter(t => t.id !== '_init' && t.userName) || [];
-  }, [testimonials]);
-
-  if (error) {
-      return (
-          <div className="py-10 text-center opacity-40">
-              <AlertCircle className="mx-auto size-8 mb-2" />
-              <p className="text-[10px] font-black uppercase tracking-widest">Reviews Node Offline</p>
-          </div>
-      );
-  }
-
-  if (!isLoading && filteredTestimonials.length === 0) return null;
+  const testimonials = useMemo(() => (data ?? []).filter((item) => item.id !== '_init' && item.userName && item.content), [data]);
+  const displayed = testimonials.slice(0, 3);
+  const avatars = testimonials.slice(0, 8).map((item) => ({ name: item.userName, src: item.avatarUrl }));
+  const reviewCount = testimonials.length;
+  const averageRating = reviewCount ? testimonials.reduce((sum, item) => sum + Math.min(5, Math.max(0, Number(item.rating) || 0)), 0) / reviewCount : 0;
+  const isFrench = language === 'fr';
 
   return (
-    <section id="reviews" className="py-24 bg-background">
+    <section id="reviews" className="overflow-hidden bg-muted/30 py-20 sm:py-24">
       <div className="container mx-auto px-4 md:px-6">
-        <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary text-muted-foreground text-[10px] font-black uppercase tracking-widest mb-4 border border-border/50">
-            <Star size={12} className="text-amber-500" /> Community Verdict
-          </div>
-          <h2 className="text-4xl md:text-5xl font-black font-headline text-foreground uppercase tracking-tight leading-none">
-            Ecosystem <br/> <span className="text-primary">Intelligence</span>
-          </h2>
-          <p className="text-lg text-muted-foreground mt-4 font-medium max-w-2xl mx-auto">
-            Insights from users driving the future of urban connectivity in the sub-region.
-          </p>
-        </div>
+        <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+          <div className="max-w-xl">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border/60 bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+              <Star className="size-3.5 fill-amber-400 text-amber-400" />
+              {isFrench ? 'Avis de la communauté' : 'Community reviews'}
+            </div>
+            <h2 className="max-w-lg text-4xl font-black tracking-tight text-foreground sm:text-5xl">
+              {isFrench ? 'Des expériences qui parlent.' : 'Real experiences.\nReal confidence.'}
+            </h2>
+            <p className="mt-5 max-w-md text-base leading-7 text-muted-foreground">
+              {isFrench ? 'Découvrez les retours publiés par les clients et partenaires EataLyft.' : 'See what customers and partners are saying about the focused EataLyft experience.'}
+            </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {isLoading ? (
-            Array.from({length: 3}).map((_, i) => (
-                <div key={i} className="h-64 rounded-[2rem] bg-secondary/50 animate-pulse border border-border/50 shadow-sm" />
-            ))
-          ) : (
-            filteredTestimonials.map((testimonial) => (
-              <TestimonialCard key={testimonial.id} testimonial={testimonial} />
-            ))
-          )}
+            <div className="mt-8 flex flex-wrap items-center gap-4 rounded-2xl border border-border/60 bg-background p-3 shadow-sm sm:w-fit">
+              <AvatarStack avatars={avatars} max={4} />
+              <div className="pr-2">
+                <p className="text-sm font-bold text-foreground">{reviewCount ? formatCount(reviewCount) : '—'} {isFrench ? 'avis publiés' : 'published reviews'}</p>
+                <div className="mt-1 flex items-center gap-2">
+                  <RatingStars rating={Math.round(averageRating)} />
+                  <span className="text-xs font-semibold text-muted-foreground">{averageRating ? averageRating.toFixed(1) : '—'} / 5</span>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs text-muted-foreground">
+              {isFrench ? 'Les chiffres sont synchronisés avec les témoignages actifs du panneau administrateur.' : 'Metrics are synchronized with active testimonials managed in the admin panel.'}
+            </p>
+          </div>
+
+          <div>
+            {isLoading ? (
+              <div className="grid gap-4 sm:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, index) => <div key={index} className="h-72 animate-pulse rounded-[26px] bg-background" />)}
+              </div>
+            ) : error ? (
+              <div className="rounded-[26px] border border-border/60 bg-background p-8 text-center text-muted-foreground">
+                <AlertCircle className="mx-auto mb-3 size-6" />
+                <p className="text-sm">{isFrench ? 'Les avis sont temporairement indisponibles.' : 'Reviews are temporarily unavailable.'}</p>
+              </div>
+            ) : displayed.length === 0 ? (
+              <div className="rounded-[26px] border border-dashed border-border/70 bg-background p-8 text-center text-muted-foreground">
+                <p className="text-sm">{isFrench ? 'Les premiers témoignages apparaîtront ici.' : 'Published testimonials will appear here.'}</p>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-3">
+                {displayed.map((testimonial) => <TestimonialCard key={testimonial.id} testimonial={testimonial} />)}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>
