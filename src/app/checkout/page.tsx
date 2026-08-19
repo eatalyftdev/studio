@@ -29,6 +29,7 @@ import { processWalletPayment } from '@/ai/flows/payment-flow';
 import { initiateRailwayPayment, PaymentError, PAYMENT_ERROR_MESSAGES } from '@/lib/payment';
 import { generatePublicIdClient } from '@/lib/public-id-client';
 import { validateCheckoutForm, type FieldErrors } from '@/lib/payment-validation';
+import { SlideToConfirmButton } from '@/components/shadcn-space/button/button-28';
 
 const allPaymentMethods = [
     { id: 'wallet', name: 'EataPay', icon: Wallet, sub: 'Digital Balance' },
@@ -845,13 +846,19 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                     </div>
                                 </div>
 
-                                <Button onClick={handleProcessTotal} disabled={isProcessing || finalPayable <= 0} className="w-full h-20 bg-primary hover:bg-red-600 text-white font-black rounded-3xl flex items-center justify-between px-8 shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group">
-                                    <div className="flex flex-col items-start leading-none">
-                                        <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isProcessing ? "Syncing" : "Authorize"}</span>
-                                        <span className="text-lg uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Use Wallet" : (paymentMethod === 'cash' ? "Cash Mission" : "Railway Sync")}</span>
-                                    </div>
-                                    {isProcessing ? <Loader2 className="animate-spin size-6" /> : <ArrowRight size={24} className="group-hover:translate-x-1 transition-transform" />}
-                                </Button>
+                                <div className="space-y-3">
+                                    <SlideToConfirmButton
+                                        label={isProcessing ? 'Payment is processing…' : `Slide to authorize ₣${finalPayable.toLocaleString()}`}
+                                        confirmedLabel="Payment authorization sent"
+                                        onConfirm={handleProcessTotal}
+                                        autoResetDelay={0}
+                                        disabled={isProcessing || finalPayable <= 0}
+                                        className="h-16 max-w-none"
+                                    />
+                                    <p className="text-center text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+                                        Swipe only after checking the amount, method, and settlement details.
+                                    </p>
+                                </div>
                             </div>
                         </section>
                     </div>

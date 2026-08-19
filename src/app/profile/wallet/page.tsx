@@ -28,6 +28,7 @@ import { useUserNotifications } from '@/hooks/use-user-notifications';
 import BottomNav from '@/components/bottom-nav';
 import { redeemStarsAction } from '@/app/admin/admin-actions';
 import { AnimatePresence, motion } from 'framer-motion';
+import { SlideToConfirmButton } from '@/components/shadcn-space/button/button-28';
 import {
     ResponsiveContainer, AreaChart, Area, Tooltip as ReTooltip, XAxis
 } from 'recharts';
@@ -736,11 +737,14 @@ export default function WalletPage() {
                                     )}
 
                                     {/* CTA */}
-                                    <button onClick={handleDeposit} disabled={depositAmount < 100}
-                                        className="w-full h-14 rounded-2xl bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm uppercase tracking-widest transition-all active:scale-[0.98] touch-manipulation shadow-xl shadow-red-900/30 relative overflow-hidden group">
-                                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-                                        Confirm Deposit
-                                    </button>
+                                    <SlideToConfirmButton
+                                        label={depositAmount >= 100 ? `Slide to deposit XAF ${totalCharged.toLocaleString()}` : 'Enter at least XAF 100'}
+                                        confirmedLabel="Deposit authorization sent"
+                                        onConfirm={handleDeposit}
+                                        autoResetDelay={0}
+                                        disabled={depositAmount < 100}
+                                        className="h-14 max-w-none border-white/10 bg-[#1c1c1c] text-white"
+                                    />
 
                                     <p className="flex items-center justify-center gap-1.5 text-[9px] font-black text-white/20 uppercase tracking-widest">
                                         <ShieldCheck size={10} /> Secured with 256-bit encryption
