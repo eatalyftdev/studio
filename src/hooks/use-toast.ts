@@ -3,7 +3,7 @@
 import * as React from "react"
 import type { ToastActionElement, ToastProps } from "@/components/ui/toast"
 import { sanitizeErrorMessage, logServerError } from "@/lib/error-logger"
-import { playErrorSound, playSuccessSound } from "@/lib/sound"
+import { playErrorSound, playSuccessSound, playNotificationSound } from '@/lib/sound';
 
 const TOAST_LIMIT = 3
 const TOAST_REMOVE_DELAY = 5000
@@ -118,6 +118,11 @@ function toast({ ...props }: Toast) {
   /* ── Success toasts: play a pleasant confirmation sound ───────────────── */
   if ((props.variant as string) === "success" && typeof window !== "undefined") {
     playSuccessSound()
+  }
+
+  /* ── Standard and warning toasts: notify without blocking the UI ──────── */
+  if ((!props.variant || props.variant === "default" || props.variant === "warning") && typeof window !== "undefined") {
+    playNotificationSound()
   }
 
   /* ── Standard toast dispatch ──────────────────────────────────────────── */

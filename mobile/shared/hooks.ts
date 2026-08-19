@@ -7,6 +7,7 @@ import { auth, db } from './firebase';
 import { getSocket, emitLocationUpdate, disconnectSocket } from './socket';
 import { useAuthStore, useNotificationStore } from './store';
 import { api } from './api';
+import { triggerMobileAlertFeedback } from './alert-feedback';
 
 // ── Auth listener ─────────────────────────────────────────────────────────────
 // Firebase uses AsyncStorage persistence, so the user is restored automatically
@@ -206,6 +207,7 @@ export function useNotifications() {
 
     const sub = Notifications.addNotificationReceivedListener((notification) => {
       const { title, body, data } = notification.request.content;
+      void triggerMobileAlertFeedback((data?.type as 'success' | 'error' | 'default') || 'default');
       addNotification({
         id: notification.request.identifier,
         userId: '',
