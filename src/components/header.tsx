@@ -53,7 +53,7 @@ function LanguageToggleButton() {
 }
 
 
-export default function Header() {
+export default function Header({ compact = false }: { compact?: boolean } = {}) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, isUserLoading } = useUser();
@@ -175,12 +175,13 @@ export default function Header() {
         paddingRight: 'var(--safe-right)',
       }}
     >
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+      <div className={cn("mx-auto w-full px-3 sm:px-6", compact ? "max-w-6xl" : "max-w-7xl")}>
         <div className={cn(
-          "flex items-center justify-between gap-3.5 lg:gap-6 transition-all duration-500",
+          "flex items-center justify-between transition-all duration-500",
+          compact ? "gap-2 lg:gap-3" : "gap-3.5 lg:gap-6",
           isScrolled
-            ? "rounded-full border border-border/50 bg-background/80 p-2.5 shadow-2xl shadow-primary/10 backdrop-blur-xl"
-            : "rounded-full border border-border/30 bg-background/35 p-2.5 backdrop-blur-md"
+            ? cn("rounded-full border border-border/50 bg-background/80 shadow-2xl shadow-primary/10 backdrop-blur-xl", compact ? "p-1.5" : "p-2.5")
+            : cn("rounded-full border border-border/30 bg-background/35 backdrop-blur-md", compact ? "p-1.5" : "p-2.5")
         )}>
           <Link href="/#home" className="flex min-w-0 shrink-0 items-center gap-2 px-2 group" prefetch={false}>
             {seoConfig?.logoUrl ? (
@@ -199,7 +200,10 @@ export default function Header() {
               <Link
                 key={link.href}
                 href={link.href}
-                className="rounded-full px-3 py-2 text-sm font-medium tracking-normal text-muted-foreground transition-colors duration-200 hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 lg:px-4"
+                className={cn(
+                  "rounded-full font-medium tracking-normal text-muted-foreground transition-colors duration-200 hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2",
+                  compact ? "px-2.5 py-1.5 text-xs lg:px-3" : "px-3 py-2 text-sm lg:px-4"
+                )}
                 prefetch={false}
               >
                 {t(link.label) === link.label ? link.label : t(link.label)}
@@ -264,10 +268,10 @@ export default function Header() {
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-2">
-              <Button variant="ghost" className="font-bold uppercase tracking-widest text-xs h-10 px-5 rounded-full" asChild>
+              <Button variant="ghost" className={cn("font-bold uppercase tracking-widest rounded-full", compact ? "h-9 px-3 text-[10px]" : "h-10 px-5 text-xs")} asChild>
                 <Link href="/user/login">{t('login')}</Link>
               </Button>
-              <Button className="group relative h-10 overflow-hidden rounded-full px-4 pe-12 text-xs font-bold uppercase tracking-widest shadow-lg shadow-primary/20 transition-all duration-300 hover:pe-4 hover:ps-12" asChild>
+              <Button className={cn("group relative overflow-hidden rounded-full font-bold uppercase tracking-widest shadow-lg shadow-primary/20 transition-all duration-300 hover:pe-4 hover:ps-12", compact ? "h-9 px-3 pe-10 text-[10px]" : "h-10 px-4 pe-12 text-xs")} asChild>
                 <Link href="/user/signup">
                   <span className="relative z-10">{t('signup')}</span>
                   <span className="absolute right-1 flex h-8 w-8 items-center justify-center rounded-full bg-background text-foreground transition-all duration-300 group-hover:right-[calc(100%-36px)] group-hover:rotate-45">

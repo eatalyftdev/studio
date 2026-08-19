@@ -34,7 +34,7 @@ const SAFETY_POINTS = [
 export default function PaymentsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Header />
+      <Header compact />
       <main>
         <section className="relative overflow-hidden bg-foreground px-4 pb-20 pt-28 text-background md:px-8 md:pb-28 md:pt-36">
           <div className="pointer-events-none absolute -right-28 -top-28 size-[30rem] rounded-full bg-primary/20 blur-3xl" />
