@@ -5,8 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, Download, Smartphone, ArrowUpRight } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Globe, Download, Smartphone, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ThemeSwitch } from '@/components/shadcn-space/switch/switch-03';
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { performLogout } from '@/lib/logout';
 import {
@@ -32,36 +33,7 @@ const navLinks = [
 ];
 
 export function ThemeToggleButton() {
-  const [theme, setTheme] = useState('light');
-
-  useEffect(() => {
-    const storedTheme = localStorage.getItem('theme') || 'light';
-    setTheme(storedTheme);
-    if (storedTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-    if (newTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  };
-
-  return (
-    <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full hover:bg-accent hover:text-accent-foreground">
-      <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-      <span className="sr-only">Toggle theme</span>
-    </Button>
-  );
+  return <ThemeSwitch className="rounded-full" />;
 }
 
 function LanguageToggleButton() {
