@@ -28,6 +28,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import RippleSpinner from '@/components/shadcn-space/spinner/spinner-09';
 
 export interface InAppPlaceLite {
   formatted_address: string;
@@ -433,7 +434,7 @@ export function InAppPlaceAutocomplete({
           </button>
         )}
         {loading && (
-          <Loader2 size={14} className="animate-spin text-primary shrink-0" aria-hidden />
+          <RippleSpinner size="sm" className="size-5 text-primary shrink-0" aria-label="Loading location suggestions" />
         )}
       </div>
 
