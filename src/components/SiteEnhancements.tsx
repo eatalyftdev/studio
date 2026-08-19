@@ -15,10 +15,18 @@ export default function SiteEnhancements() {
       const value = params.get(key);
       if (value) utm[key] = value;
     });
-    if (Object.keys(utm).length) window.localStorage.setItem('eatalyft-utm', JSON.stringify(utm));
+    if (Object.keys(utm).length) {
+      try {
+        window.localStorage.setItem('eatalyft-utm', JSON.stringify(utm));
+      } catch {
+        // Storage can be unavailable in private browsing or restricted webviews.
+      }
+    }
 
     const onPasswordClick = (event: Event) => {
-      const target = (event.target as HTMLElement).closest<HTMLElement>('[data-password-toggle]');
+      const origin = event.target;
+      if (!(origin instanceof Element)) return;
+      const target = origin.closest<HTMLElement>('[data-password-toggle]');
       if (!target) return;
       const selector = target.dataset.passwordToggle;
       const input = selector ? document.querySelector<HTMLInputElement>(selector) : target.parentElement?.querySelector<HTMLInputElement>('input[type="password"], input[type="text"]');
@@ -36,10 +44,25 @@ export default function SiteEnhancements() {
     document.addEventListener('click', onPasswordClick);
     document.addEventListener('submit', onFormSubmit);
 
+    let frame: number | null = null;
+    let lastProgress = -1;
+    let lastShowTop = false;
     const onScroll = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0);
-      setShowTop(window.scrollY > 500);
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const nextProgress = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+        const nextShowTop = window.scrollY > 500;
+        if (nextProgress !== lastProgress) {
+          lastProgress = nextProgress;
+          setProgress(nextProgress);
+        }
+        if (nextShowTop !== lastShowTop) {
+          lastShowTop = nextShowTop;
+          setShowTop(nextShowTop);
+        }
+      });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -47,6 +70,7 @@ export default function SiteEnhancements() {
       document.removeEventListener('click', onPasswordClick);
       document.removeEventListener('submit', onFormSubmit);
       window.removeEventListener('scroll', onScroll);
+      if (frame !== null) window.cancelAnimationFrame(frame);
     };
   }, []);
 
