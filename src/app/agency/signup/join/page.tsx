@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
+import { PasswordRequirementsAlert } from '@/components/shadcn-space/alert/alert-01';
 
 const formSchema = z.object({
     name: z.string().min(3, 'Full name is required'),
@@ -247,6 +248,15 @@ function JoinFlow() {
                                         <FormMessage className="text-[10px] font-bold" />
                                     </FormItem>
                                 )} />
+
+                                {form.watch('password') && (
+                                    <PasswordRequirementsAlert
+                                        password={form.watch('password')}
+                                        confirmPassword={form.watch('confirmPassword')}
+                                        showConfirmMatch
+                                        className="border-white/10 bg-white/5 text-white"
+                                    />
+                                )}
 
                                 <Button
                                     type="submit"

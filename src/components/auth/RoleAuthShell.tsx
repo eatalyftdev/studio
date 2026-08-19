@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { CheckCircle2, Zap } from 'lucide-react';
+import { PasswordRequirementsAlert } from '@/components/shadcn-space/alert/alert-01';
+import { useState } from 'react';
 
 export interface RoleConfig {
   label: string;
@@ -187,11 +189,20 @@ export function RoleAuthShell({ role, type, children, title, subtitle }: RoleAut
 export function AuthInput({
   icon: Icon,
   error,
+  showPasswordRequirements = false,
+  onChange,
+  value,
+  defaultValue,
+  type,
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & {
   icon?: React.ComponentType<{ className?: string }>;
   error?: string;
+  showPasswordRequirements?: boolean;
 }) {
+  const [passwordValue, setPasswordValue] = useState(String(value ?? defaultValue ?? ''));
+  const isPasswordField = showPasswordRequirements && (type === 'password' || type === 'text');
+
   return (
     <div className="space-y-1.5">
       <div className="relative">
@@ -200,6 +211,13 @@ export function AuthInput({
         )}
         <input
           {...props}
+          type={type}
+          value={value}
+          defaultValue={defaultValue}
+          onChange={(event) => {
+            if (isPasswordField) setPasswordValue(event.target.value);
+            onChange?.(event);
+          }}
           className={[
             'w-full h-12 rounded-xl border bg-gray-900/60 text-white placeholder-gray-500 text-sm transition-all outline-none',
             'focus:border-gray-500 focus:ring-2 focus:ring-white/10',
@@ -210,6 +228,7 @@ export function AuthInput({
         />
       </div>
       {error && <p className="text-red-400 text-xs ml-1">{error}</p>}
+      {isPasswordField && <PasswordRequirementsAlert password={passwordValue} className="border-gray-700/60 bg-gray-900/60 text-white" />}
     </div>
   );
 }
