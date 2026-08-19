@@ -26,7 +26,7 @@ const navLinks = [
   { href: "/#home", label: "nav_home" },
   { href: "/#services", label: "nav_services" },
   { href: "/#how", label: "nav_how" },
-  { href: "/wallet", label: "nav_payments" },
+  { href: "/payments", label: "nav_payments" },
   { href: "/games", label: "nav_games" },
   { href: "/contact", label: "nav_contact" },
 ];

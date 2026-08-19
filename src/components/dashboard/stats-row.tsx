@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Bus, Package, Utensils, ShoppingBag } from 'lucide-react';
+import { Bus, Package, BedDouble, Send } from 'lucide-react';
 import { useFirestore, useUser } from '@/firebase';
 import { collection, query, where, getCountFromServer, Timestamp } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
@@ -39,7 +39,7 @@ export function StatsRow() {
 
     const fetchCounts = async () => {
       try {
-        const [bus, parcel, food, shop] = await Promise.all([
+        const [bus, parcel, hotel, agent] = await Promise.all([
           getCountFromServer(query(
             collection(firestore, 'bookings'),
             where('userId', '==', uid),
@@ -52,7 +52,7 @@ export function StatsRow() {
             where('createdAt', '>=', from),
           )).catch(() => ({ data: () => ({ count: 0 }) })),
           getCountFromServer(query(
-            collection(firestore, 'orders'),
+            collection(firestore, 'hotel_bookings'),
             where('userId', '==', uid),
             where('createdAt', '>=', from),
           )).catch(() => ({ data: () => ({ count: 0 }) })),
@@ -65,8 +65,8 @@ export function StatsRow() {
         setStats([
           bus.data().count,
           parcel.data().count,
-          food.data().count,
-          shop.data().count,
+          hotel.data().count,
+          agent.data().count,
         ]);
       } catch {
         setStats([0, 0, 0, 0]);
@@ -81,8 +81,8 @@ export function StatsRow() {
   const ITEMS: Array<{ icon: React.ElementType; label: string; color: string; bg: string }> = [
     { icon: Bus,          label: 'Bus Tickets',  color: 'text-[#E31E24]',  bg: 'bg-[#E31E24]/10' },
     { icon: Package,      label: 'Parcels Sent', color: 'text-orange-500', bg: 'bg-orange-500/10' },
-    { icon: Utensils,     label: 'Food Orders',  color: 'text-orange-500', bg: 'bg-orange-500/10' },
-    { icon: ShoppingBag,  label: 'Shop Orders',  color: 'text-emerald-600',bg: 'bg-emerald-500/10' },
+    { icon: BedDouble,    label: 'Hotel Stays',  color: 'text-indigo-600', bg: 'bg-indigo-500/10' },
+    { icon: Send,         label: 'Agent Requests',color: 'text-orange-500', bg: 'bg-orange-500/10' },
   ];
 
   return (

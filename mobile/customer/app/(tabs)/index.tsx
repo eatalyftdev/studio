@@ -27,16 +27,16 @@ const PROMO_SLIDES = [
     headline: 'TRAVEL SMARTER\nACROSS CAMEROON',
     sub: 'Book bus tickets in seconds\nand travel with comfort',
     cta: 'BOOK NOW',
-    route: '/(tabs)/rides',
+    route: '/bus/',
     img: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=800&q=80',
   },
   {
-    id: 'food',
-    headline: 'FOOD DELIVERED\nFAST & HOT',
-    sub: 'From 1,000+ restaurants\nright to your door',
-    cta: 'ORDER NOW',
-    route: '/(tabs)/food',
-    img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80',
+    id: 'hotel',
+    headline: 'STAY WELL\nWHEREVER YOU GO',
+    sub: 'Find comfortable hotel stays\nwith secure XAF payments',
+    cta: 'EXPLORE HOTELS',
+    route: '/hotel/',
+    img: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
   },
 ];
 
@@ -48,21 +48,21 @@ const SERVICES = [
     route: '/bus/',
   },
   {
-    id: 'parcel', title: 'PARCEL DELIVERY', sub: 'Send parcels fast and securely',
-    badge: 'Track Live', variant: 'black' as const, live: true,
-    img: 'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=600&q=80',
-    route: '/parcel/',
+    id: 'hotel', title: 'HOTEL STAYS', sub: 'Comfortable stays with secure XAF payments',
+    badge: 'Core service', variant: 'black' as const,
+    img: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80',
+    route: '/hotel/',
   },
   {
-    id: 'food', title: 'FOOD DELIVERY', sub: 'Your favorite meals delivered hot',
-    badge: '1000+ Restaurants', variant: 'white' as const,
-    img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
-    route: '/(tabs)/food',
+    id: 'handyman', title: 'HANDYMAN', sub: 'Trusted help for repairs and maintenance',
+    badge: 'Core service', variant: 'white' as const,
+    img: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=600&q=80',
+    route: null,
   },
   {
-    id: 'shop', title: 'SHOP', sub: 'Groceries, essentials and more',
-    badge: 'Top Stores', variant: 'white' as const,
-    img: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80',
+    id: 'agent', title: 'AGENT DELIVERY', sub: 'Request, assign, fulfill, and confirm',
+    badge: 'Agent fulfillment', variant: 'white' as const,
+    img: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=600&q=80',
     route: null,
   },
 ];
@@ -165,7 +165,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
           <TouchableOpacity style={s.searchBar}>
             <Text style={s.searchIcon}>🔍</Text>
-            <Text style={s.searchText}>Search buses, food, parcels...</Text>
+            <Text style={s.searchText}>Search buses, hotels, care, and Agents...</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -208,15 +208,15 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {/* ── Quick Ride Banner ── */}
-        <TouchableOpacity style={s.quickRide} onPress={() => router.push('/(tabs)/rides')}>
+        {/* ── Agent Fulfillment Banner ── */}
+        <TouchableOpacity style={s.quickRide} onPress={() => router.push('/services/')}>
           <View style={s.quickRideLeft}>
             <View style={s.quickRideIcon}>
-              <Text style={{ fontSize: 18 }}>🚗</Text>
+              <Text style={{ fontSize: 18 }}>📦</Text>
             </View>
             <View>
-              <Text style={s.quickRideTitle}>QUICK RIDE</Text>
-              <Text style={s.quickRideSub}>Book a ride in seconds and go anywhere</Text>
+              <Text style={s.quickRideTitle}>AGENT FULFILLMENT</Text>
+              <Text style={s.quickRideSub}>Request, assign, fulfill, and confirm without live GPS</Text>
             </View>
           </View>
           <View style={s.quickRideArrow}>
@@ -257,8 +257,8 @@ export default function HomeScreen() {
           {[
             { icon: '🚌', label: 'Bus Tickets',  n: 0 },
             { icon: '📦', label: 'Parcels Sent', n: 0 },
-            { icon: '🍔', label: 'Food Orders',  n: 0 },
-            { icon: '🛒', label: 'Shop Orders',  n: 0 },
+            { icon: '🏨', label: 'Hotel Stays',   n: 0 },
+            { icon: '🛠️', label: 'Care Requests', n: 0 },
           ].map(st => (
             <View key={st.label} style={s.statCard}>
               <Text style={s.statIcon}>{st.icon}</Text>

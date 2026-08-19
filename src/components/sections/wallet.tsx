@@ -1,5 +1,6 @@
 
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Plus, Scan, Star } from "lucide-react";
 import Image from "next/image";
@@ -20,10 +21,10 @@ export default function WalletSection() {
               One wallet, seamless payments throughout the system.
             </p>
             <p className="mt-4 text-lg text-muted-foreground">
-              Load your wallet once and enjoy hassle-free payments for rides, food, deliveries, and more. Secure, fast, and incredibly convenient.
+              Use one EataPay wallet for bus tickets, hotel stays, home services, Agent fulfillment, and supported local payment gateways. Secure, clear, and designed for everyday life.
             </p>
-             <Button size="lg" className="mt-8">
-                Get Started
+             <Button asChild size="lg" className="mt-8">
+                <Link href="/payments">Learn about EataPay</Link>
             </Button>
           </div>
           <div className="relative w-full max-w-md mx-auto">
