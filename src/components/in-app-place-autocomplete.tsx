@@ -393,7 +393,7 @@ export function InAppPlaceAutocomplete({
       <div className={cn(
         'flex items-center gap-2 w-full transition-colors',
         variant === 'default'
-          ? 'h-12 rounded-xl border border-input bg-background px-3 focus-within:border-primary'
+          ? 'h-14 rounded-2xl border border-border/50 bg-muted/40 px-4 shadow-sm transition-all focus-within:border-primary/30 focus-within:bg-background focus-within:ring-4 focus-within:ring-primary/5'
           : 'rounded-xl px-0',
       )}>
         {variant === 'default' && showIcon && (
@@ -416,7 +416,7 @@ export function InAppPlaceAutocomplete({
           onKeyDown={onKeyDown}
           style={{ fontSize: '16px' }}
           className={cn(
-            'flex-1 min-w-0 bg-transparent outline-none font-semibold',
+            'flex-1 min-w-0 bg-transparent outline-none font-medium tracking-tight',
             'placeholder:text-muted-foreground text-foreground',
             inputClassName,
           )}
@@ -443,9 +443,9 @@ export function InAppPlaceAutocomplete({
           role="listbox"
           className={cn(
             'absolute left-0 right-0 z-[200]',
-            'bg-card border border-border/60',
+            'bg-popover/95 border border-border/50',
             'rounded-2xl overflow-hidden overflow-y-auto',
-            'shadow-xl shadow-black/15',
+            'shadow-2xl shadow-black/15 ring-1 ring-black/5 backdrop-blur-xl',
             'max-h-[260px]',
             isDropUp ? 'bottom-[calc(100%+8px)]' : 'top-[calc(100%+8px)]',
           )}
