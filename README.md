@@ -1,6 +1,5 @@
    
 # EataLyft Horizon 
-
 One App, Infinite Moves. Cameroon's premier integrated smart mobility ecosystem.
 
 ## Staff Login URLs
