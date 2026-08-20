@@ -96,6 +96,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { playNotificationSound } from '@/lib/sound';
 import { doc } from 'firebase/firestore';
 import { PendingSetupBanner } from '@/components/auth/PendingSetupBanner';
+import { BorderAvatar } from '@/components/shadcn-space/avatar/avatar-04';
 import type { UserRole } from '@/services/auth.service';
 
 interface NavItem {
@@ -164,6 +165,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/faqs', label: 'FAQ Hub', icon: FileQuestion, permission: 'content' },
           { href: '/admin/management/blog', label: 'Editorial Hub', icon: FileText, permission: 'content' },
           { href: '/admin/management/travel-deals', label: 'Corridor Ads', icon: Plane, permission: 'content' },
+          { href: '/admin/management/dashboard-content', label: 'Dashboard Ads & Promos', icon: Megaphone, permission: 'content' },
           { href: '/admin/management/partners', label: 'Brand Partners', icon: Handshake, permission: 'content' },
           { href: '/admin/management/testimonials', label: 'Feedback registry', icon: Quote, permission: 'content' },
         ]
@@ -183,7 +185,6 @@ const AdminSidebar = () => {
           { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare, permission: 'messages' },
           { href: '/admin/management/chat-monitor', label: 'Chat Monitor', icon: MessageSquare, permission: 'chat_monitor' },
           { href: '/admin/elyft-ai', label: 'Elyft AI Command Center', icon: Bot, permission: 'settings' },
-          { href: '/admin/management/jarvis', label: 'Jarvis (Legacy)', icon: Bot, permission: 'settings' },
           { href: '/admin/whatsapp', label: 'WhatsApp Gateway', icon: QrCode, permission: 'settings' },
           { href: '/admin/whatsapp/broadcast', label: 'WA Broadcast Campaigns', icon: Megaphone, permission: 'settings' },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText, permission: 'transactions' },
@@ -233,7 +234,6 @@ const AdminSidebar = () => {
           { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles, permission: 'settings' },
           { href: '/admin/management/server-logs', label: 'Server Logs', icon: ServerCrash, permission: 'settings' },
           { href: '/admin/migration', label: 'DB Migration Monitor', icon: Database, permission: 'settings' },
-          { href: '/admin/migrate', label: 'Firebase → Supabase', icon: CloudUpload, permission: 'settings' },
           { href: '/status', label: 'System Status', icon: ActivityIcon },
         ]
       }
@@ -275,7 +275,7 @@ const AdminSidebar = () => {
                     isActive={pathname === '/admin/dashboard'} 
                     tooltip="Dashboard"
                     className={cn(
-                        "h-11 rounded-lg px-4 font-medium transition-all mb-4",
+                        "h-11 rounded-full px-4 font-medium transition-all mb-4",
                         pathname === '/admin/dashboard' ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                     )}
                     >
@@ -295,7 +295,7 @@ const AdminSidebar = () => {
                              isActive={pathname.startsWith(item.href)} 
                              tooltip={item.label}
                              className={cn(
-                                "h-11 rounded-lg px-4 font-medium transition-all mb-1",
+                                "h-11 rounded-full px-4 font-medium transition-all mb-1",
                                 pathname.startsWith(item.href) ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             )}
                            >
@@ -449,14 +449,17 @@ const AdminTopHeader = () => {
                                 <span className="text-sm font-bold leading-none text-foreground">{user?.displayName || 'Admin'}</span>
                                 <span className="text-[10px] font-medium text-muted-foreground uppercase mt-1">{roleLabel}</span>
                             </div>
-                            <Avatar className="size-9 md:size-11 border-2 border-primary/20 group-hover:border-primary transition-all">
-                                <AvatarImage src={user?.photoURL || ''} />
-                                <AvatarFallback className="bg-primary text-white font-bold">{user?.displayName?.[0] || 'A'}</AvatarFallback>
-                            </Avatar>
+                            <BorderAvatar
+                                className="size-9 md:size-11"
+                                src={user?.photoURL || undefined}
+                                alt={user?.displayName || 'Admin avatar'}
+                                fallback={user?.displayName?.[0] || 'A'}
+                                showVerification={Boolean(adminProfile?.isSuperAdmin || adminProfile?.role)}
+                            />
                             <ChevronDown className="size-4 text-muted-foreground group-hover:text-primary transition-all hidden md:block" />
                         </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56 mt-2 rounded-xl">
+                    <DropdownMenuContent align="end" className="w-56 mt-2 rounded-2xl">
                         <DropdownMenuLabel>My Account</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem asChild className="cursor-pointer py-3 text-foreground">

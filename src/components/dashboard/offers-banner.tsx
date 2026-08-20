@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { ArrowRight, Gift, Sparkles, Copy, Check, Car, Utensils, Package, Hotel, Bus, Zap } from 'lucide-react';
+import { ArrowRight, Gift, Sparkles, Copy, Check, Car, Utensils, Package, Hotel, Bus, Zap, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -21,6 +21,17 @@ type PromoCode = {
   minimumOrderAmount?: number;
   isActive?: boolean;
   href?: string;
+};
+
+type DashboardAd = {
+  id: string;
+  title?: string;
+  description?: string;
+  imageUrl?: string;
+  href?: string;
+  service?: string;
+  badge?: string;
+  isActive?: boolean;
 };
 
 const SERVICE_THEMES: Record<string, { gradient: string; icon: any; label: string; link: string; accent: string }> = {
@@ -46,8 +57,13 @@ export function OffersBanner() {
     if (!firestore) return null;
     return query(collection(firestore, 'promo_codes'), where('isActive', '==', true), orderBy('createdAt', 'desc'), limit(6));
   }, [firestore]);
+  const adsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'dashboard_ads'), where('isActive', '==', true), orderBy('priority', 'desc'), limit(6));
+  }, [firestore]);
 
   const { data: rawPromos } = useCollection<PromoCode>(promosQuery);
+  const { data: rawAds } = useCollection<DashboardAd>(adsQuery);
 
   const activePromos: PromoCode[] = (rawPromos || [])
     .filter(p => p.id !== '_init')
@@ -64,6 +80,7 @@ export function OffersBanner() {
   ];
 
   const offers = activePromos.length > 0 ? activePromos : fallback;
+  const ads = (rawAds || []).filter(ad => ad.id !== '_init' && ad.isActive !== false);
 
   const copyCode = (code: string, e: React.MouseEvent) => {
     e.preventDefault();
@@ -85,6 +102,21 @@ export function OffersBanner() {
 
       {/* Horizontal scroll strip */}
       <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-none -mx-4 px-4">
+        {ads.map((ad) => {
+          const theme = getTheme(ad.service ? [ad.service] : undefined);
+          const ServiceIcon = theme.icon;
+          return (
+            <Link key={`ad-${ad.id}`} href={ad.href || theme.link} className="group relative flex-shrink-0 w-[17rem] min-h-[14rem] snap-start overflow-hidden rounded-2xl border border-white/20 bg-zinc-950 shadow-xl transition-transform duration-200 active:scale-[0.98]">
+              {ad.imageUrl && <img src={ad.imageUrl} alt={ad.title || 'EataLyft promotion'} className="absolute inset-0 size-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105" />}
+              <div className="absolute inset-0 bg-gradient-to-br from-zinc-950/95 via-zinc-950/45 to-primary/30" />
+              <div className="relative z-10 flex min-h-[14rem] flex-col justify-between p-5 text-white">
+                <div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-xl bg-white/15"><Megaphone size={14} /></span><span className="text-[9px] font-black uppercase tracking-[0.2em]">{ad.badge || 'Featured'}</span></div>
+                <div><h4 className="text-2xl font-black tracking-tight">{ad.title || 'EataLyft update'}</h4><p className="mt-1 line-clamp-2 text-xs font-semibold text-white/75">{ad.description || 'Discover what is new across EataLyft.'}</p></div>
+                <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-widest text-white/80"><span className="flex items-center gap-1.5"><ServiceIcon size={12} />{theme.label}</span><ArrowRight size={15} className="transition-transform group-hover:translate-x-1" /></div>
+              </div>
+            </Link>
+          );
+        })}
         {offers.map((offer, i) => {
           const theme = getTheme(offer.applicableServices);
           const ServiceIcon = theme.icon;
@@ -97,7 +129,7 @@ export function OffersBanner() {
               key={offer.id}
               href={theme.link}
               className={cn(
-                'group relative flex-shrink-0 w-64 rounded-[2rem] p-5 bg-gradient-to-br overflow-hidden',
+                'group relative flex-shrink-0 w-64 rounded-2xl p-5 bg-gradient-to-br overflow-hidden',
                 'snap-start active:scale-[0.97] transition-all duration-300 shadow-xl',
                 theme.gradient,
               )}
@@ -138,7 +170,7 @@ export function OffersBanner() {
         {/* View all card */}
         <Link
           href="/offers"
-          className="flex-shrink-0 w-40 snap-start rounded-[2rem] border-2 border-dashed border-zinc-200 dark:border-zinc-700 flex flex-col items-center justify-center gap-2 active:scale-[0.97] transition-all p-4 hover:border-primary/40"
+          className="flex-shrink-0 w-40 snap-start rounded-2xl border-2 border-dashed border-zinc-200 dark:border-zinc-700 flex flex-col items-center justify-center gap-2 active:scale-[0.97] transition-all p-4 hover:border-primary/40"
         >
           <div className="size-10 rounded-2xl bg-primary/10 flex items-center justify-center">
             <Gift size={20} className="text-primary" />
