@@ -5,6 +5,7 @@ import { getDb } from '@/ai/firebase';
 import { triggerWalletFunded } from '@/lib/mail/triggers';
 import { notifyUser, fetchUserForNotification, NotificationEvent } from '@/lib/notifications';
 import { syncPaymentFinal } from '@/lib/payment-sync';
+import { normalizePaymentStatus } from '@/lib/payment-status';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,10 +65,15 @@ export async function POST(request: NextRequest) {
     return json({ received: false, error: check.reason }, 401);
   }
 
-  // Process asynchronously — never block the 200 response
-  processWebhook(rawBody, request.headers).catch(err => {
-    console.error('[MeSomb Webhook] Async processing error:', err);
-  });
+  // Await durable Firestore processing before acknowledging the event. This
+  // prevents serverless runtimes from terminating the async work after 200 OK.
+  // Signature-valid duplicates and unknown references are still acknowledged
+  // with 200 so MeSomb does not retry them forever.
+  try {
+    await processWebhook(rawBody, request.headers);
+  } catch (err) {
+    console.error('[MeSomb Webhook] Processing error (acknowledged):', err);
+  }
 
   return json({ received: true }, 200);
 }
@@ -132,17 +138,13 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
   // Map ONLY event.status → internal enum. event.message is a display string
   // (e.g. "By EataLyft") and MUST NOT be used for status logic.
   const rawStatus = (transaction.status || '').toUpperCase().trim();
+  const newStatus = normalizePaymentStatus(rawStatus, event?.event_type || event?.type);
 
-  let newStatus: 'success' | 'failed' | 'processing';
-  if (rawStatus === 'SUCCESSFUL' || rawStatus === 'SUCCESS' || rawStatus === 'COMPLETED' || rawStatus === 'PAID') {
-    newStatus = 'success';
-  } else if (rawStatus === 'FAILED' || rawStatus === 'FAIL' || rawStatus === 'ERROR' || rawStatus === 'CANCELLED' || rawStatus === 'EXPIRED') {
-    newStatus = 'failed';
-  } else if (['PENDING', 'INITIATED', 'PROCESSING'].includes(rawStatus)) {
-    newStatus = 'processing';
-  } else {
-    newStatus = 'processing';
-    console.log('[MeSomb Webhook] Unknown status, leaving as processing:', rawStatus);
+  if (newStatus === 'processing' && rawStatus && !['PENDING', 'INITIATED', 'PROCESSING', 'QUEUED', 'AUTHORIZED'].includes(rawStatus)) {
+    console.warn('[MeSomb Webhook] Unknown status/event, treating as processing:', {
+      rawStatus,
+      eventType: event?.event_type || event?.type || null,
+    });
   }
 
   try {

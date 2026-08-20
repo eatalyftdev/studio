@@ -287,7 +287,7 @@ export async function checkTransaction(
     };
   }
   return callMicroservice(
-    `/api/payments/transactions/check?reference=${encodeURIComponent(reference)}`,
+    `/api/payments/transactions/check?reference=${encodeURIComponent(reference)}&source=EXTERNAL`,
     'GET'
   );
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { withAuth } from '@/lib/api-auth';
+import { normalizePaymentStatus } from '@/lib/payment-status';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,10 +55,7 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
 
       // Normalize payment_request status → transaction status
       const rawStatus = (prData.status || 'PENDING').toUpperCase();
-      const status =
-        rawStatus === 'SUCCESS' ? 'success' :
-        rawStatus === 'FAILED'  ? 'failed'  :
-        rawStatus === 'PROCESSING' ? 'processing' : 'pending';
+      const status = normalizePaymentStatus(rawStatus);
 
       return NextResponse.json({
         reference,
@@ -76,7 +74,7 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
 
     return NextResponse.json({
       reference,
-      status: txData.status ?? 'pending',
+      status: normalizePaymentStatus(txData.status ?? 'PENDING'),
       amount: txData.amount ?? 0,
       fee: txData.fee ?? 0,
       operator: txData.method ?? null,
