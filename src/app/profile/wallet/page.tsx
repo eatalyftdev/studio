@@ -416,10 +416,12 @@ export default function WalletPage() {
                 return;
             }
 
-            // 4. Start polling as a fallback safety net
-            //    If onSnapshot fires first, polling is stopped. If tab is backgrounded
-            //    or snapshot is delayed, polling catches the final status.
-            startPolling(requestRef.id);
+            // 4. Poll the authoritative transaction reference returned by the
+            //    initiate route. The request document remains the realtime UI
+            //    channel, while the transaction reference is the webhook key.
+            const transactionReference = result.reference || result.trxID || result.transactionId || requestRef.id;
+            setCurrentReference(transactionReference);
+            startPolling(transactionReference);
 
             // 5. Status is now "processing" — UI already shows spinner
             //    Webhook will update payment_request → snapshot or polling fires

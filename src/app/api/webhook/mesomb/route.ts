@@ -138,12 +138,15 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
   // Map ONLY event.status → internal enum. event.message is a display string
   // (e.g. "By EataLyft") and MUST NOT be used for status logic.
   const rawStatus = (transaction.status || '').toUpperCase().trim();
-  const newStatus = normalizePaymentStatus(rawStatus, event?.event_type || event?.type);
+  const newStatus = normalizePaymentStatus(
+    rawStatus,
+    event?.event_type || event?.type || event?.data?.event_type || event?.data?.type
+  );
 
   if (newStatus === 'processing' && rawStatus && !['PENDING', 'INITIATED', 'PROCESSING', 'QUEUED', 'AUTHORIZED'].includes(rawStatus)) {
     console.warn('[MeSomb Webhook] Unknown status/event, treating as processing:', {
       rawStatus,
-      eventType: event?.event_type || event?.type || null,
+      eventType: event?.event_type || event?.type || event?.data?.event_type || event?.data?.type || null,
     });
   }
 
@@ -172,6 +175,8 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
 
     // ── FIRESTORE TRANSACTION (atomic update) ────────────────────────────────
     let prData: FirebaseFirestore.DocumentData | null = null;
+    const prDocId = txData.paymentRequestId || reference;
+    const prRef = db.collection('payment_requests').doc(prDocId);
 
     await db.runTransaction(async (tx) => {
       // 1. Update the transaction record
@@ -197,6 +202,21 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
 
+      // Resolve the original payment request for every terminal state. The
+      // wallet UI listens to this document, while the gateway webhook is keyed
+      // by the prefixed transaction reference.
+      const prSnap = await tx.get(prRef);
+      prData = prSnap.exists ? (prSnap.data() ?? null) : null;
+
+      // Always finalize payment_requests for success and failure/cancellation.
+      if (prSnap.exists && newStatus !== 'processing') {
+        tx.update(prRef, {
+          status: newStatus === 'success' ? 'SUCCESS' : 'FAILED',
+          completedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+
       // Everything below only applies to successful payments
       if (newStatus !== 'success') return;
 
@@ -218,11 +238,6 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
       // 3. Load payment request and activate mission if present
       //    txData.paymentRequestId is the Firestore auto-ID of the payment_requests doc.
       //    reference is the prefixed trxID (EATALYFT-*), which is now the transactions doc ID.
-      const prDocId = txData.paymentRequestId || reference;
-      const prRef = db.collection('payment_requests').doc(prDocId);
-      const prSnap = await tx.get(prRef);
-      prData = prSnap.exists ? (prSnap.data() ?? null) : null;
-
       if (prData && prData.missionMetadata) {
         const { type: mType, id: mId } = prData.missionMetadata;
         const collMap: Record<string, string> = {
@@ -273,14 +288,7 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
         }
       }
 
-      // 5. Finalize payment_request status
-      if (prSnap.exists) {
-        tx.update(prRef, {
-          status: newStatus === 'success' ? 'SUCCESS' : 'FAILED',
-          completedAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-      }
+      // payment_requests was finalized above before successful-only work.
     });
 
     console.log('[MeSomb Webhook] Processed:', reference, '→', newStatus);
