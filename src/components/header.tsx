@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Globe, Download, Smartphone, ArrowUpRight } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Globe, Download, Smartphone, ArrowUpRight, Home, Sparkles, CreditCard, Gamepad2, Mail, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeSwitch } from '@/components/shadcn-space/switch/switch-03';
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
@@ -24,12 +24,12 @@ import { doc, getDoc } from "firebase/firestore";
 import { usePWAInstall } from "@/hooks/use-pwa-install";
 
 const navLinks = [
-  { href: "/#home", label: "nav_home" },
-  { href: "/#services", label: "nav_services" },
-  { href: "/payments#how-it-works", label: "nav_how" },
-  { href: "/payments", label: "nav_payments" },
-  { href: "/games", label: "nav_games" },
-  { href: "/contact", label: "nav_contact" },
+  { href: "/#home", label: "nav_home", Icon: Home },
+  { href: "/#services", label: "nav_services", Icon: Sparkles },
+  { href: "/payments#how-it-works", label: "nav_how", Icon: LayoutGrid },
+  { href: "/payments", label: "nav_payments", Icon: CreditCard },
+  { href: "/games", label: "nav_games", Icon: Gamepad2 },
+  { href: "/contact", label: "nav_contact", Icon: Mail },
 ];
 
 export function ThemeToggleButton() {
@@ -201,12 +201,13 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  "rounded-full font-medium tracking-normal text-muted-foreground transition-colors duration-200 hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2",
-                  compact ? "px-2.5 py-1.5 text-xs lg:px-3" : "px-3 py-2 text-sm lg:px-4"
+                  "group flex items-center gap-1.5 rounded-full font-semibold tracking-normal text-muted-foreground transition-all duration-200 hover:bg-background/90 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2",
+                  compact ? "px-2.5 py-1.5 text-xs lg:px-3" : "px-3 py-2 text-sm lg:px-3.5"
                 )}
                 prefetch={false}
               >
-                {t(link.label) === link.label ? link.label : t(link.label)}
+                <link.Icon className="size-3.5 opacity-60 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+                <span>{t(link.label) === link.label ? link.label : t(link.label)}</span>
               </Link>
             ))}
           </nav>
@@ -309,7 +310,8 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
                           onClick={() => setMobileMenuOpen(false)}
                           prefetch={false}
                       >
-                          {t(link.label) === link.label ? link.label : t(link.label)}
+                          <link.Icon className="size-4 text-primary/70" aria-hidden="true" />
+                          <span>{t(link.label) === link.label ? link.label : t(link.label)}</span>
                       </Link>
                       ))}
                   </nav>
