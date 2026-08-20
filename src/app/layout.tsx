@@ -16,6 +16,7 @@ import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { AuthListener } from '@/components/auth/AuthListener';
 import SiteEnhancements from '@/components/SiteEnhancements';
+import { Analytics } from '@vercel/analytics/next';
 
 const notoSans = Noto_Sans({
   subsets: ['latin'],
@@ -229,6 +230,7 @@ export default function RootLayout({
           <OfflineQueueBanner />
           <ModalRenderer />
           <SiteEnhancements />
+          <Analytics />
         </SubdomainProvider>
       </body>
     </html>
