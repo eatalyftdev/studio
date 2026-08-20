@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { withAuth } from '@/lib/api-auth';
 import { normalizePaymentStatus } from '@/lib/payment-status';
+import { checkTransaction } from '@/lib/mesomb-client';
+import { syncPaymentFinal } from '@/lib/payment-sync';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -72,13 +74,62 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
+    let status = normalizePaymentStatus(txData.status ?? 'PENDING');
+    let gatewayTrxId = txData.gatewayTrxId ?? null;
+
+    // Webhooks remain authoritative for successful payments because wallet
+    // crediting must happen exactly once. For failed/cancelled outcomes, the
+    // gateway status endpoint is a safe reconciliation fallback when a webhook
+    // is delayed or lost: no funds are credited, but all UI readers converge.
+    if (status === 'processing') {
+      const gatewayResult = await checkTransaction(reference);
+      const gatewayStatus = normalizePaymentStatus(
+        gatewayResult.status,
+        gatewayResult.event_type || gatewayResult.eventType || gatewayResult.type
+      );
+
+      if (gatewayStatus === 'failed') {
+        status = 'failed';
+        gatewayTrxId = gatewayResult.transactionId || gatewayResult.fin_trx_id || gatewayResult.pk || gatewayTrxId;
+        const terminalUpdate = {
+          status: 'failed',
+          gatewayTrxId,
+          gatewayStatus: gatewayResult.status ?? null,
+          updatedAt: new Date(),
+          completedAt: new Date(),
+        };
+
+        await txRef.set(terminalUpdate, { merge: true });
+        if (txData.paymentRequestId) {
+          await db.collection('payment_requests').doc(txData.paymentRequestId).set({
+            status: 'FAILED',
+            failureCode: gatewayResult.status ?? 'PAYMENT_FAILED',
+            updatedAt: new Date(),
+            completedAt: new Date(),
+          }, { merge: true });
+        }
+
+        await syncPaymentFinal({
+          firebaseRef: reference,
+          userId: txData.userId,
+          serviceType: txData.serviceType,
+          serviceId: txData.serviceId ?? null,
+          amountXaf: txData.amount,
+          provider: txData.method,
+          providerRef: gatewayTrxId,
+          status: 'failed',
+          metadata: { reconciledBy: 'transaction-status-poll', gatewayStatus: gatewayResult.status ?? null },
+        });
+      }
+    }
+
     return NextResponse.json({
       reference,
-      status: normalizePaymentStatus(txData.status ?? 'PENDING'),
+      status,
       amount: txData.amount ?? 0,
       fee: txData.fee ?? 0,
       operator: txData.method ?? null,
-      gatewayTrxId: txData.gatewayTrxId ?? null,
+      gatewayTrxId,
       updatedAt: txData.updatedAt?.toDate?.()?.toISOString() ?? null,
       source: 'transaction',
     });
