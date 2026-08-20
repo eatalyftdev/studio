@@ -14,6 +14,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { useFCM } from '@/hooks/use-fcm';
 import LoadingSpinner from '@/components/loading-spinner';
 import { MobileHeader } from '@/components/dashboard/mobile-header';
+import { DesktopHeader } from '@/components/dashboard/desktop-header';
 import { PromoCarousel } from '@/components/dashboard/promo-carousel';
 import { ServiceGrid } from '@/components/dashboard/service-grid';
 import { WalletCardNew } from '@/components/dashboard/wallet-card-new';
@@ -86,31 +87,26 @@ export default function DashboardPage() {
       className="min-h-dvh flex flex-col"
       style={{ backgroundColor: '#F6F6F8' }}
     >
-      {/* Sticky header */}
       <MobileHeader walletBalance={balance} />
+      <DesktopHeader walletBalance={balance} />
 
-      {/* Scrollable content */}
       <main
-        className="flex-1 space-y-3 pb-32 pt-3 max-w-xl mx-auto w-full"
+        className="mx-auto w-full max-w-xl flex-1 space-y-3 px-3 pb-32 pt-3 sm:px-5 lg:max-w-7xl lg:space-y-6 lg:px-8 lg:pb-12 lg:pt-8 xl:px-10"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)' }}
       >
-        {/* 1. Hero promo carousel */}
-        <PromoCarousel />
+        <div className="lg:grid lg:grid-cols-12 lg:gap-6">
+          <section className="space-y-3 lg:col-span-8 lg:space-y-6" aria-label="Dashboard overview">
+            <PromoCarousel />
+            <ServiceGrid />
+            <BottomSection />
+          </section>
 
-        {/* 2. Service grid (2×2) + quick ride banner */}
-        <ServiceGrid />
-
-        {/* 3. EataPay wallet card */}
-        <WalletCardNew balance={balance} />
-
-        {/* 4. Monthly stats */}
-        <StatsRow />
-
-        {/* 5. Esse Shop — popular shops row */}
-        <PopularShops />
-
-        {/* 6. Track parcel + popular routes */}
-        <BottomSection />
+          <aside className="mt-3 space-y-3 lg:col-span-4 lg:mt-0 lg:space-y-6" aria-label="Wallet and account summary">
+            <WalletCardNew balance={balance} />
+            <StatsRow />
+            <PopularShops />
+          </aside>
+        </div>
       </main>
 
       {/* Bottom navigation */}
