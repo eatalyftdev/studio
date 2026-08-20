@@ -465,7 +465,7 @@ export default function UnifiedHistoryPage() {
                             const normalizedStatus = (payment.status || 'processing').replace('_', ' ');
                             const isSuccess = ['completed', 'success', 'successful', 'paid'].includes(normalizedStatus.toLowerCase());
                             return (
-                                <div key={payment.id} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 shadow-sm hover:shadow-2xl overflow-hidden">
+                                <div key={payment.id} onClick={() => handleNavigateToDetail('transaction', payment.id)} role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') handleNavigateToDetail('transaction', payment.id); }} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 shadow-sm hover:shadow-2xl overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                                     <div className="flex justify-between items-start relative z-10">
                                         <div className="space-y-2 min-w-0">
                                             <div className="flex items-center gap-3">
