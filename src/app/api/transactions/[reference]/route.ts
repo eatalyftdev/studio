@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { withAuth } from '@/lib/api-auth';
 import { normalizePaymentStatus } from '@/lib/payment-status';
@@ -88,27 +89,51 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
         gatewayResult.event_type || gatewayResult.eventType || gatewayResult.type
       );
 
-      if (gatewayStatus === 'failed') {
-        status = 'failed';
+      if (gatewayStatus === 'failed' || gatewayStatus === 'success') {
+        status = gatewayStatus;
         gatewayTrxId = gatewayResult.transactionId || gatewayResult.fin_trx_id || gatewayResult.pk || gatewayTrxId;
+        const completedAt = new Date();
         const terminalUpdate = {
-          status: 'failed',
+          status: gatewayStatus,
           gatewayTrxId,
           gatewayStatus: gatewayResult.status ?? null,
-          updatedAt: new Date(),
-          completedAt: new Date(),
+          updatedAt: completedAt,
+          completedAt,
         };
 
-        await txRef.set(terminalUpdate, { merge: true });
-        await db.collection('users').doc(txData.userId).collection('transactions').doc(reference).set(terminalUpdate, { merge: true });
-        if (txData.paymentRequestId) {
-          await db.collection('payment_requests').doc(txData.paymentRequestId).set({
-            status: 'FAILED',
-            failureCode: gatewayResult.status ?? 'PAYMENT_FAILED',
-            updatedAt: new Date(),
-            completedAt: new Date(),
+        // Reconcile in a Firestore transaction so a webhook racing this poll
+        // cannot double-credit a wallet or regress a terminal state.
+        await db.runTransaction(async (firestoreTx) => {
+          const currentSnap = await firestoreTx.get(txRef);
+          const current = currentSnap.data() ?? {};
+          const currentStatus = normalizePaymentStatus(current.status ?? 'PENDING');
+          if (currentStatus !== 'processing') return;
+
+          firestoreTx.set(txRef, terminalUpdate, { merge: true });
+          firestoreTx.set(db.collection('users').doc(txData.userId).collection('transactions').doc(reference), terminalUpdate, { merge: true });
+          firestoreTx.set(db.collection('payments').doc(reference), {
+            status: gatewayStatus === 'success' ? 'SUCCESS' : 'FAILED',
+            trxID: reference,
+            finTrxId: gatewayTrxId,
+            updatedAt: completedAt,
           }, { merge: true });
-        }
+
+          if (txData.paymentRequestId) {
+            firestoreTx.set(db.collection('payment_requests').doc(txData.paymentRequestId), {
+              status: gatewayStatus === 'success' ? 'SUCCESS' : 'FAILED',
+              ...(gatewayStatus === 'failed' ? { failureCode: gatewayResult.status ?? 'PAYMENT_FAILED' } : {}),
+              updatedAt: completedAt,
+              completedAt,
+            }, { merge: true });
+          }
+
+          if (gatewayStatus === 'success' && (txData.type === 'credit' || txData.serviceType === 'Wallet' || txData.serviceType === 'Top-Up') && txData.userId && Number(txData.amount) > 0) {
+            firestoreTx.set(db.collection('wallets').doc(txData.userId), {
+              balance: FieldValue.increment(Number(txData.amount)),
+              updatedAt: completedAt,
+            }, { merge: true });
+          }
+        });
 
         await syncPaymentFinal({
           firebaseRef: reference,
@@ -118,7 +143,7 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
           amountXaf: txData.amount,
           provider: txData.method,
           providerRef: gatewayTrxId,
-          status: 'failed',
+          status: gatewayStatus,
           metadata: { reconciledBy: 'transaction-status-poll', gatewayStatus: gatewayResult.status ?? null },
         });
       }
