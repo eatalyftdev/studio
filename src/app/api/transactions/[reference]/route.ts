@@ -100,6 +100,7 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
         };
 
         await txRef.set(terminalUpdate, { merge: true });
+        await db.collection('users').doc(txData.userId).collection('transactions').doc(reference).set(terminalUpdate, { merge: true });
         if (txData.paymentRequestId) {
           await db.collection('payment_requests').doc(txData.paymentRequestId).set({
             status: 'FAILED',

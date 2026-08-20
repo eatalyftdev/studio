@@ -160,6 +160,7 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
     }
 
     const txData = txSnap.data()!;
+    const userTransactionRef = db.collection('users').doc(txData.userId).collection('transactions').doc(reference);
 
     // ── IDEMPOTENCY GUARD ────────────────────────────────────────────────────
     const currentStatus = (txData.status || '').toLowerCase();
@@ -180,13 +181,22 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
 
     await db.runTransaction(async (tx) => {
       // 1. Update the transaction record
+      const gatewayTrxId = transaction.fin_trx_id || transaction.pk || transaction.id || null;
       tx.update(transactionRef, {
         status: newStatus,
-        gatewayTrxId: transaction.fin_trx_id || transaction.pk || transaction.id || null,
+        gatewayTrxId,
         mesombPk: transaction.pk || transaction.id || null,
         webhookPayload: event,
         updatedAt: FieldValue.serverTimestamp(),
       });
+      tx.set(userTransactionRef, {
+        status: newStatus,
+        gatewayTrxId,
+        mesombPk: transaction.pk || transaction.id || null,
+        webhookPayload: event,
+        updatedAt: FieldValue.serverTimestamp(),
+        ...(newStatus !== 'processing' ? { completedAt: FieldValue.serverTimestamp() } : {}),
+      }, { merge: true });
 
       // 1b. Write to payments/{reference} — this is the Firestore doc the
       //     microservice contract specifies for client-side realtime listeners.

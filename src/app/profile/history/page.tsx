@@ -88,6 +88,22 @@ type SupportTicket = {
     priority: string;
 };
 
+type PaymentTransaction = {
+    id: string;
+    userId: string;
+    amount?: number;
+    totalAmount?: number;
+    fee?: number;
+    status: string;
+    type?: string;
+    serviceType?: string;
+    details?: string;
+    reference?: string;
+    method?: string;
+    transactionDate?: any;
+    updatedAt?: any;
+};
+
 const safeGetDate = (date: any): Date | null => {
     if (!date) return null;
     let d: Date;
@@ -135,11 +151,17 @@ export default function UnifiedHistoryPage() {
     return query(collection(firestore, 'support_tickets'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
   }, [firestore, user]);
 
+  const paymentsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'transactions'), where('userId', '==', user.uid), orderBy('transactionDate', 'desc'));
+  }, [firestore, user]);
+
   const { data: rides, isLoading: ridesLoading } = useCollection<Ride>(ridesQuery);
   const { data: foodOrders, isLoading: ordersLoading } = useCollection<FoodOrder>(foodOrdersQuery);
   const { data: parcels, isLoading: parcelsLoading } = useCollection<Parcel>(parcelsQuery);
   const { data: busBookings, isLoading: bookingsLoading } = useCollection<BusBooking>(busBookingsQuery);
   const { data: tickets, isLoading: ticketsLoading } = useCollection<SupportTicket>(ticketsQuery);
+  const { data: payments, isLoading: paymentsLoading } = useCollection<PaymentTransaction>(paymentsQuery);
 
   const filteredRides = useMemo(() => {
     if (!rides) return [];
@@ -188,6 +210,18 @@ export default function UnifiedHistoryPage() {
         (t.status || '').toLowerCase().includes(q)
     ));
   }, [tickets, searchQuery]);
+
+  const filteredPayments = useMemo(() => {
+    if (!payments) return [];
+    const q = (searchQuery || '').toLowerCase();
+    return payments.filter(payment => payment.id !== '_init' && (
+      (payment.id || '').toLowerCase().includes(q) ||
+      (payment.reference || '').toLowerCase().includes(q) ||
+      (payment.status || '').toLowerCase().includes(q) ||
+      (payment.details || '').toLowerCase().includes(q) ||
+      (payment.serviceType || '').toLowerCase().includes(q)
+    ));
+  }, [payments, searchQuery]);
 
   if (isUserLoading || !user) return <LoadingSpinner />;
 
@@ -260,6 +294,7 @@ export default function UnifiedHistoryPage() {
                     { val: 'orders', label: 'Eatz', icon: Utensils },
                     { val: 'parcels', label: 'Parcels', icon: Package },
                     { val: 'bookings', label: 'Travel', icon: Bus },
+                    { val: 'payments', label: 'Payments', icon: Receipt },
                     { val: 'support', label: 'Support', icon: LifeBuoy }
                 ].map(tab => (
                     <TabsTrigger key={tab.val} value={tab.val} className="rounded-xl px-8 font-black text-[10px] uppercase tracking-widest gap-2 data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all">
@@ -419,6 +454,47 @@ export default function UnifiedHistoryPage() {
                         ))}
                     </div>
                 ) : <EmptyState icon={Bus} message={searchQuery ? "Corridor matched empty" : "No travel history"} />}
+            </TabsContent>
+
+            <TabsContent value="payments" className="m-0">
+                {paymentsLoading ? <div className="py-32 flex justify-center"><LoadingSpinner /></div> : filteredPayments.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {filteredPayments.map(payment => {
+                            const statusConfig = getStatusConfig(payment.status);
+                            const StatusIcon = statusConfig.icon;
+                            const normalizedStatus = (payment.status || 'processing').replace('_', ' ');
+                            const isSuccess = ['completed', 'success', 'successful', 'paid'].includes(normalizedStatus.toLowerCase());
+                            return (
+                                <div key={payment.id} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 shadow-sm hover:shadow-2xl overflow-hidden">
+                                    <div className="flex justify-between items-start relative z-10">
+                                        <div className="space-y-2 min-w-0">
+                                            <div className="flex items-center gap-3">
+                                                <div className={cn("size-10 rounded-xl flex items-center justify-center border shadow-sm", isSuccess ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-primary/10 text-primary border-primary/20")}>
+                                                    <Receipt size={20} />
+                                                </div>
+                                                <Badge variant="outline" className="font-mono text-[9px] font-black h-5 border-primary/20 text-primary bg-primary/5 px-2 truncate max-w-[150px]">#{(payment.reference || payment.id).slice(0, 12).toUpperCase()}</Badge>
+                                            </div>
+                                            <h3 className="text-base font-black uppercase tracking-tighter truncate">{payment.details || payment.serviceType || 'Payment transaction'}</h3>
+                                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5 opacity-60"><Clock size={10} />{safeGetDate(payment.transactionDate || payment.updatedAt) ? format(safeGetDate(payment.transactionDate || payment.updatedAt)!, 'MMM d, p') : 'Pending'}</p>
+                                        </div>
+                                        <div className="text-right shrink-0">
+                                            <p className="text-2xl font-black tracking-tighter">₣{(payment.totalAmount || payment.amount || 0).toLocaleString()}</p>
+                                            <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest opacity-40">XAF</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
+                                        <div className={cn("flex items-center gap-2 px-3 py-1 rounded-full border text-[9px] font-black uppercase tracking-[0.2em]", statusConfig.color)}>
+                                            {statusConfig.pulse && <span className="size-1 rounded-full bg-current animate-pulse" />}
+                                            <StatusIcon size={11} />
+                                            {normalizedStatus}
+                                        </div>
+                                        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground opacity-60">{payment.method || payment.type || 'Gateway'}</span>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : <EmptyState icon={Receipt} message={searchQuery ? "Payment ledger matched empty" : "No payment history"} />}
             </TabsContent>
 
             <TabsContent value="support" className="m-0">
