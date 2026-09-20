@@ -255,6 +255,16 @@ export default function EditUserPage() {
                         <h4 className="text-sm font-black uppercase tracking-widest">Protocol Guard</h4>
                         <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed">Administrator-level override enabled. All changes are logged in the global system ledger.</p>
                     </div>
+
+                    <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-3 shadow-inner">
+                        <h4 className="text-sm font-black uppercase tracking-widest">Identity Verification</h4>
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                            {(userProfile as any).kycStatus || 'unverified'} · Tier {(userProfile as any).kycTier ?? 0}
+                        </p>
+                        <Button variant="outline" className="w-full h-12 rounded-2xl font-black uppercase text-[10px] tracking-widest gap-2" onClick={() => router.push('/admin/kyc/queue')}>
+                            <ShieldCheck className="size-4" /> Open KYC Queue
+                        </Button>
+                    </div>
                 </aside>
 
                 <div className="lg:col-span-8 space-y-8">

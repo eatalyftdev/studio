@@ -1,9 +1,7 @@
 import Image from 'next/image';
+import { buildMetadata } from '@/lib/seo-config';
 
-export const metadata = {
-  title: 'EataLyft Gallery',
-  description: 'See how EataLyft helps customers and partners move from request to completed service.',
-};
+export const metadata = buildMetadata('galleries');
 
 const stories = [
   { title: 'From request to stay', before: 'A customer needs a dependable hotel booking.', after: 'A trusted property confirms the stay and the customer receives a clear travel experience.', image: '/images/services/hotel-stay.jpg' },

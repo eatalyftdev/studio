@@ -50,7 +50,7 @@ export default function AgentLayout({
 
     const agentRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return doc(firestore, 'agents', user.uid);
+        return doc(firestore, 'delivery_agents', user.uid);
     }, [user, firestore]);
 
     const { data: agent } = useDoc<any>(agentRef);
@@ -72,9 +72,12 @@ export default function AgentLayout({
 
         const checkAgentRole = async () => {
             if (!firestore) { return; } // Firestore not ready yet — effect will re-run when it initialises
-            const agentDocRef = doc(firestore, 'agents', user.uid);
             try {
-              const agentDoc = await getDoc(agentDocRef);
+              let agentDoc = await getDoc(doc(firestore, 'delivery_agents', user.uid));
+              if (!agentDoc.exists()) {
+                agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
+              }
+
               if (agentDoc.exists()) {
                   const data = agentDoc.data();
                   setIsAgent(true);

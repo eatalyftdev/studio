@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyToken, getClientIp, serverRateLimit, rateLimitResponse } from '@/lib/api-auth';
+import { KycGateError, gateResponse, requireKycTier } from '@/lib/kyc/gating';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 import { z } from 'zod';
 
@@ -62,6 +63,14 @@ export async function POST(request: NextRequest) {
   const fee   = Math.round(amount * FEE_RATE);
   const total = amount + fee;
   const ref   = `WT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+  // KYC gate (sender spend: tier + single/daily/monthly on amount+fee).
+  try {
+    await requireKycTier({ uid: senderUid, service: 'transfer', amountMinor: Math.round(total), currency: 'XAF', direction: 'out' });
+  } catch (err) {
+    if (err instanceof KycGateError) return gateResponse(err);
+    throw err;
+  }
 
   try {
     const db = getDb();

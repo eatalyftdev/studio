@@ -248,7 +248,7 @@ service cloud.firestore {
 
     // ── Customers ─────────────────────────────────────────────────────────────
     match /users/{userId} {
-      allow get: if isSignedIn();
+      allow get: if isOwner(userId) || isAdmin() || isDispatch() || isAccountant();
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId) || isAdmin();
       allow list: if isAdmin() || isAccountant() || isDispatch();
@@ -313,6 +313,17 @@ service cloud.firestore {
         allow read: if isOwner(agentId) || isAdmin() || isAccountant();
         allow write: if isAdmin();
       }
+      match /{allSubcollections=**} {
+        allow read: if isOwner(agentId) || isAdmin() || isAccountant() || isDispatch();
+        allow write: if isAdmin();
+      }
+    }
+
+    match /agents/{agentId} {
+      allow read: if true;
+      allow create: if isSignedIn() && uid() == agentId;
+      allow update: if isOwner(agentId) || isAdmin() || isDispatch();
+      allow delete: if isAdmin();
       match /{allSubcollections=**} {
         allow read: if isOwner(agentId) || isAdmin() || isAccountant() || isDispatch();
         allow write: if isAdmin();
@@ -659,6 +670,44 @@ service cloud.firestore {
         );
         allow delete: if isSuperAdmin();
       }
+    }
+
+    match /system/currencies/{code} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && (adminHasPermission('currencies:manage') || isSuperAdmin());
+    }
+
+    match /system/rates/current/{pair} {
+      allow read: if true;
+      allow create, update, delete: if false;
+    }
+
+    match /system/rates/history/{rateHistoryId} {
+      allow read: if isAdmin() || isAccountant() ||
+                  (isSignedIn() && adminHasPermission('currencies:view'));
+      allow create, update, delete: if false;
+    }
+
+    match /system/fx_margins/{doc} {
+      allow read: if isAdmin() || isAccountant() ||
+                  (isSignedIn() && adminHasPermission('fx_margins:manage'));
+      allow create, update, delete: if isAdmin() && (adminHasPermission('fx_margins:manage') || isSuperAdmin());
+    }
+
+    match /system/countries/{countryCode} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && (adminHasPermission('currencies:manage') || isSuperAdmin());
+    }
+
+    match /users/{userId}/currency/{prefId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /wallets/{walletId}/balances/{currencyCode} {
+      allow read: if isSignedIn() && (uid() == walletId || isAdmin() || isAccountant());
+      allow write: if isAdmin();
     }
 
     /* =====================================================

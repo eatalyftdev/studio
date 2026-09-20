@@ -1,22 +1,24 @@
 'use client';
 
+/**
+ * Nanny layout — guard preserved verbatim, chrome unified on PanelShell.
+ * Per-page NannyNav (with Live toggle) is preserved; shell renders no tab bar.
+ */
 import React, { ReactNode, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { resolveUserRole } from '@/lib/resolve-user-role';
+import { performLogout } from '@/lib/logout';
 import LoadingSpinner from '@/components/loading-spinner';
-import NannySidebar from '@/components/nanny/nanny-sidebar';
-import NannyNav from '@/components/nanny/nanny-nav';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { PanelShell } from '@/components/shell/PanelShell';
+import { nannyPanel } from '@/components/shell/panel-config';
 
 export default function NannyLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const firestore = useFirestore();
-    const isMobile = useIsMobile();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
@@ -57,18 +59,24 @@ export default function NannyLayout({ children }: { children: ReactNode }) {
 
     if (!isAuthorized) return null;
 
+    const name = user?.displayName || user?.email || 'LyftCare Pro';
+    const logout = () => {
+        if (auth) performLogout(auth, '/nanny/login');
+    };
+
     return (
-        <SidebarProvider>
-            {!isMobile && <NannySidebar />}
-            <SidebarInset className="bg-background">
-                <div className="w-full flex-1 flex flex-col relative overflow-hidden">
-                    <main className="flex-1 overflow-hidden relative">
-                        {children}
-                    </main>
-                    {isMobile && <NannyNav />}
-                </div>
-            </SidebarInset>
-        </SidebarProvider>
+        <PanelShell
+            config={nannyPanel}
+            profile={{
+                name,
+                role: 'LyftCare Pro',
+                avatarUrl: user?.photoURL || undefined,
+                links: [{ href: '/nanny/profile', label: 'Identity' }],
+                onLogout: logout,
+            }}
+            sidebarProfile={{ name, role: 'LyftCare Pro', avatarUrl: user?.photoURL || undefined, onLogout: logout }}
+        >
+            {children}
+        </PanelShell>
     );
 }
-

@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import BlogClientPage from './blog-client';
 
 export const metadata: Metadata = {
-  title: 'EataLyft Blog — Ride, Food & Delivery Insights in Cameroon',
+  title: {
+    absolute: 'EataLyft Blog — Ride, Food & Delivery Insights in Cameroon',
+  },
   description: 'Explore guides, tips, and updates on ride booking in Bamenda, food delivery Cameroon, earn money driving Cameroon, and taxi app Cameroon from EataLyft.',
   keywords: [
     'ride booking in Bamenda',
@@ -20,7 +22,6 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_CM',
     siteName: 'EataLyft',
-    images: [{ url: 'https://eatalyft.cm/og-blog.jpg', width: 1200, height: 630 }],
   },
   twitter: {
     card: 'summary_large_image',

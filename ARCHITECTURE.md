@@ -1,6 +1,6 @@
 # EataLyft Technologies — Architecture Reference
 
-> **Stack**: Next.js 15 (App Router) · Firebase Auth + Firestore · Supabase (payments only) · Socket.IO · Expo/React Native
+> **Stack**: Next.js 15 (App Router) · Firebase Auth + Firestore · Supabase (payments sync only) · Socket.IO real-time engine · MeSomb SDK (in-system) · Expo/React Native
 
 ---
 
@@ -71,6 +71,12 @@ Runs at the **edge** on every request. Responsibilities:
 | `delivery_agents` | Parcel agent profiles |
 | `handymen` | Home-services profiles |
 | `wallets` | One doc per uid — balance + transactions |
+| `payment_requests` | Payment manifest per charge (amount, mission metadata, status) |
+| `transactions` | Doc ID = prefixed `trxID` (EATALYFT-*); status-driven by webhook |
+| `payments` | Mirror doc clients listen to for realtime status |
+| `payment_sync_outbox` | Pending mirror writes for Supabase sync |
+| `mesomb_events` | Raw MeSomb webhook events (audit/dedup) |
+| `payment_notifications` | Payment notification dedup (reference:status) |
 | `auth_sessions` | v2 refresh token store |
 | `user_index` | Fast email/phone → uid+role lookup |
 | `app_remote_config` | Remote config pushed to mobile apps (feature flags, fares, banners) |
@@ -122,7 +128,84 @@ Supabase is **not used for auth**. It is used exclusively for:
 
 ---
 
-## 5. API Routes
+## 5. Payments — In-System MeSomb (no microservice)
+
+MeSomb runs **directly inside the Next.js server runtime** (`@hachther/mesomb` SDK).
+The standalone EataPay microservice (`eatapay.eatalyft.cm`) is **retired** — it is
+only reachable if `USE_EXTERNAL_PAYMENT_SERVICE=true` is explicitly set.
+Final payment outcomes come ONLY from the main-app webhook.
+
+```
+Client ──POST /api/payments/initiate──► Next.js
+                                          │  withAuth + rate-limit
+                                          ▼
+                               payment_requests/{id} (manifest)
+                                          │  transactions/{trxID} (pending)
+                                          ▼
+                        mesomb-client.collectPayment  (native-first)
+                                          │  PaymentOperation.makeCollect
+                                          │    { payer, trxID, nonce, mode, feesIncluded }
+                                          ▼
+                                        MeSomb (USSD prompt on handset)
+                                          │  webhook event → /api/webhook/mesomb
+                                          ▼
+                              verify X-MeSomb-Webhook-Signature (HMAC-SHA256,
+                              t=<ts>.rawBody, 5-min replay tolerance, constant-time)
+                                          ▼
+                          Firestore transaction:
+                            • transactions/{trxID} → success|failed
+                            • payments/{trxID}     → mirror (realtime listeners)
+                            • wallets/{uid}        → credit (ONLY here)
+                            • payment_requests → SUCCESS / mission activation
+                                          ▼
+                         WebSocket push "payment:status" → user:{uid} room
+                                          ▼
+                     syncPaymentFinal → Supabase + FCM/WhatsApp notifications
+```
+
+**Key files**
+- `src/lib/mesomb-service.ts` — native SDK wrapper (collect / deposit / checkStatus).
+  SDK v1.1.1 contract: `makeCollect` uses `payer`, `makeDeposit` uses `receiver`;
+  `trxID` is echoed back as `reference` on every webhook event (reconciliation key);
+  `TransactionResponse` exposes props + `isOperationSuccess()`/`isTransactionSuccess()`
+  (no getters).
+- `src/lib/mesomb-client.ts` — typed client over the service; legacy microservice
+  dispatch only under `USE_EXTERNAL_PAYMENT_SERVICE=true`.
+- `src/app/api/payments/initiate/route.ts` — dispatch node (manifest → dispatch →
+  `processing`). Never credits wallets.
+- `src/app/api/webhook/mesomb/route.ts` — SINGLE source of truth for outcomes.
+- `src/lib/payments/webhook.ts` — shared webhook signature verifier (all providers).
+- `src/lib/payments/providers/` — adapter seam + provider registry:
+  `PaymentsProvider` interface (`initiate`/`deposit`/`check`/`verifyWebhook`).
+  `resolveProviderForService("MTN")` → MeSomb adapter. Cards/bank/remittance
+  providers register here without touching route handlers.
+
+**Webhook verification (MeSomb v2 scheme)**
+```
+X-MeSomb-Webhook-Signature: t=<unix_ts>,v1=<hmac-sha256 hex>
+signedPayload = `${timestamp}.${rawBody}`   secret = MESOMB_WEBHOOK_SECRET
+```
+Rejection policy: missing/empty body → 400; missing/invalid header, stale
+timestamp (>5 min) or failed constant-time compare → 401 (never enters logic).
+
+**trxID contract** — every reference is prefixed for reconciliation:
+`EATALYFT-RIDE-<id>`, `EATALYFT-FOOD-<id>`, `EATALYFT-PARCEL-<id>`,
+`EATALYFT-BUS-<id>`, `EATALYFT-HOTEL-<id>`, `EATALYFT-WALLET-<uid>-<ts>`.
+The webhook looks up `transactions/{reference}` directly.
+
+**Status mapping (webhook only)** — `SUCCESSFUL|SUCCESS|COMPLETED|PAID → success`,
+`FAILED|FAIL|ERROR|CANCELLED|EXPIRED → failed`, else `processing`. `event.message`
+is a display string and is NEVER used for status.
+
+**Realtime for mobile + PWA** — after commit, the webhook emits
+`payment:status` to `user:{uid}` via the WebSocket engine internal endpoint
+(`WEBSOCKET_INTERNAL_URL` + `WEBSOCKET_SECRET`). Firestore `payments/{trxID}`
+listeners remain the fallback source of truth; Redis is used for transport
+dedup/cache across the engine (`safeGetJSON`/`withLock`, memory fallback).
+
+---
+
+## 6. API Routes
 
 ### Public (no session required)
 | Method | Path | Description |
@@ -145,7 +228,7 @@ Supabase is **not used for auth**. It is used exclusively for:
 
 ---
 
-## 6. Remote App Config System
+## 7. Remote App Config System
 
 Mobile apps call `GET /api/app-config?app=<appType>&role=<role>` on launch. The response is cached for 60 seconds.
 
@@ -180,19 +263,25 @@ Mobile apps call `GET /api/app-config?app=<appType>&role=<role>` on launch. The 
 
 ---
 
-## 7. Real-time Communication
+## 8. Real-time Communication
 
-A standalone **Socket.IO server** (`npm run websocket`) handles:
+The **WebSocket Engine** (`npm run websocket`, exported as `startWebSocketServer`
+in `server/websocket.js`; also booted by `server/dev-server.js` for local dev on
+port 3001) handles:
 - Live ride/parcel tracking (GPS updates from driver app)
 - Order status changes
 - WhatsApp CRM inbox updates (`wa:message:new`, `wa:message:status`)
-- Admin activity feed
+- Payment status pushes (`payment:status` → `user:{uid}` room)
+- Admin activity feed / system flush broadcasts
 
-WebSocket events flow: `Mobile → Socket.IO server → Next.js (via socket-context) → Client`
+WebSocket events flow: `Mobile → Socket.IO engine → Next.js (internal /internal/emit) → Client`.
+`/internal/*` endpoints are guarded by `WEBSOCKET_SECRET` (`x-ws-secret`). The
+engine pairs with Redis (`safeGetJSON`/`safeSetJSON`, in-memory fallback) so
+cached data invalidates consistently on mobile and PWA.
 
 ---
 
-## 8. External Services
+## 9. External Services
 
 | Service | Purpose | Notes |
 |---------|---------|-------|
@@ -200,7 +289,7 @@ WebSocket events flow: `Mobile → Socket.IO server → Next.js (via socket-cont
 | Firestore | Primary database | Real-time, rules-based |
 | Firebase Admin SDK | Server-side auth + Firestore | Never import in client code |
 | Supabase | Payment sync + email config | `persistSession: false` always |
-| MeSomb | Mobile money payments (XAF) | All monetary values are integers |
+| MeSomb | Mobile money payments (XAF) — in-app SDK | Webhook on main app URL; all monetary values are integers |
 | Mailgun | Transactional email | Config stored in Supabase |
 | Meta WhatsApp Cloud API | All WhatsApp notifications | `src/lib/meta-whatsapp.ts` |
 | Google Maps | Maps, routing, geocoding | |
@@ -209,21 +298,230 @@ WebSocket events flow: `Mobile → Socket.IO server → Next.js (via socket-cont
 
 ---
 
-## 9. Deployment
+## 10. Deployment
 
 - **Web**: Vercel (Next.js 15) — `npm run build`
 - **WebSocket**: Standalone Node.js (`npm run websocket`) — must bind to `0.0.0.0`
+- **Payments**: no microservice — MeSomb SDK runs in-API; webhook targets `POST /api/webhook/mesomb` on the main URL
 - **Mobile**: Expo EAS Build (4 apps: User, Driver, Agent, Vendor)
 - **Subdomains**: `admin.eatalyft.cm` → `/admin`, `agency.eatalyft.cm` → `/agency`, etc. (rewritten in middleware)
 
 ---
 
-## 10. Security Rules
+## 11. Security Rules
 
 1. Firebase Admin SDK is **server-side only** — never imported in client components or mobile code
 2. `__eatalyft_session` is **HTTP-only** — never accessible from JavaScript
-3. All monetary values in **XAF (integers, no decimals)**
+3. All monetary values in **integer minor units** (XAF: 0 decimals, most others: 2) — never floats; XAF is the base currency
 4. Session token rotation: each v2 refresh token is single-use
 5. `mustChangePassword` gate forces password reset before any dashboard access
 6. Passwords hashed with bcrypt (cost factor 12) — never stored in plaintext
 7. Homepage `/` must **never redirect** — always accessible regardless of auth state
+
+---
+
+## 12. SEO & Performance
+
+### Single source of metadata
+
+- `src/lib/seo-config.ts` is the **only** metadata hub: `PageSeoKey` union, `PAGE_SEO` map (title/description/keywords/canonical/noindex), `buildMetadata()`, `FAQ_SCHEMA`, `BREADCRUMB_SCHEMA`, `SERVICE_SCHEMAS`, `serviceSchema()`.
+- `buildMetadata()` emits `title: { absolute }` so the root layout template `%s | EataLyft` never double-appends; pages using inline metadata must use `title: { absolute }` too.
+- Root default title/template/languages live in `src/app/layout.tsx`, which also reads `GOOGLE_SITE_VERIFICATION` from env.
+- Dynamic blog post metadata lives in its own `generateMetadata` (`src/app/blog/[slug]/page.tsx`).
+
+### Crawl control layers (keep in sync!)
+
+| Layer | File | Responsibility |
+|---|---|---|
+| robots.txt | `src/app/robots.ts` | Authoritative allow/disallow, sitemap URL |
+| sitemap.xml | `src/app/sitemap.ts` | Indexable URLs only (public marketing + blog) |
+| X-Robots-Tag header | `next.config.js` `headers()` | Server-level noindex for private/auth/transactional routes; `/realty` stays indexable |
+| per-page noindex | `PAGE_SEO` configs with `noindex: true` | Auth/role pages |
+| dynamic noindex | `robots` field in per-page metadata (e.g. `/bento`) | Isolated demo page |
+
+**Rule:** every public marketing page is indexable; nothing under `/user`, `/auth`, auth/role flows, dashboards, checkout/wallet/chat, or transactional/tracking URLs is indexable. Update all four layers together when routes change.
+
+### Schema strategy
+
+- **Global graph** (`src/components/StructuredData.tsx`): Organization (logo/sameAs/contact), WebSite, MobileApplication, SiteNavigationElement, ItemList. **No fabricated ratings anywhere.**
+- **Per-page schema** (`src/components/seo/jsonld.tsx`): `JsonLd` generic + `ServiceSchema`; wired into `/ride /food /parcel /bus /travel /hotels /realty /gift-cards /esim` layouts (BreadcrumbList + Service), `/faq` (FAQPage).
+- **Article schema**: blog posts emit `BlogPosting` already.
+- `sameAs` must resolve to real profiles (see `BACKLINK-PLAN.md`).
+
+### OG images
+
+- Branded builder `src/lib/og-image.tsx` → reused by root + per-route `opengraph-image.tsx` (edge, 1200×630, PNG). Add a new `opengraph-image.tsx` per key route; remove any favicon-as-OG references.
+
+### HTTPS & headers
+
+`next.config.js` sets HSTS (includes `preload`), CSP `upgrade-insecure-requests; frame-ancestors 'self'`, nosniff/SAMEORIGIN/Referrer/x-xss/permissions, http→https 301, www→apex 301.
+
+### Link integrity (CI)
+
+`scripts/check-links.mjs` (static, zero-dep, dynamic-route aware) runs on every push/PR via `.github/workflows/link-check.yml` and locally via `npm run check:links`. Branded 404 at `src/app/not-found.tsx` (role-aware CTA).
+
+### i18n & hreflang
+
+The site switches EN/FR client-side (`src/lib/i18n.tsx`) with **no per-language URLs** → self-canonicals only; hreflang is intentionally not emitted. If `/fr` routes are added, wire hreflang `en/fr/x-default` then.
+
+### Full audit
+
+See `SEO-AUDIT.md` (before/after across all 16 checklist items), `SEARCH-CONSOLE-SETUP.md`, `BACKLINK-PLAN.md`.
+
+---
+
+## 13. Multi-Currency (FX)
+
+XAF stays the base/default currency (pegged to EUR at 655.957). Firestore is authoritative for FX data; Supabase tables are the mirror + SQL analytics store (§3 pattern).
+
+### Schema (`supabase/migrations/20260920_multi_currency.sql`, reverse in `..._reverse.sql`)
+- `currencies` catalog (17 seeded, XAF `is_base`), `exchange_rates` (one row per pair, `NUMERIC(24,10)`), append-only `exchange_rate_history` (trigger `trg_exchange_rates_audit`, actor via `app.actor_id`/`app.change_reason`), `fx_margins` (NULL/NULL = global default), `country_currency_map` (33 rows), `user_currency_preferences`, `wallet_balances` (per-currency minor-unit mirrors; backfill only, legacy columns untouched).
+- Fixed BEAC pegs seeded as `is_manual_override` (EUR↔XAF/XOF 655.957, XAF↔XOF 1) — the engine never overwrites them. FX RBAC seeds + `fx_*` knobs in `app_settings`.
+- RLS: public read on catalog/rates/country map; finance on history/margins/prefs/balances; admin writes; no client writes to history.
+
+### Rate engine (`src/lib/fx/`)
+- Provider seam `providers/registry.ts` (mirrors payments registry): `ecb` (keyless ECB feed, EUR pivot) → `beac_peg` fallback (never dark).
+- `engine.ts`: single-flight lock, freshness short-circuit, EUR-pivot crosses (pivot↔C, C↔XAF, C↔XOF), override immunity, deviation-guard rejection.
+- `quotes.ts`: HMAC-SHA256 signed quotes (TTL default 60s, `FX_QUOTE_SECRET` else `ADMIN_SECRET`), spread + fixed-fee + min/max, stale-rate refusal, idempotency keys, `verifySignedQuote` for consumers.
+- `wallets.ts`: per-currency balances, credit/debit, `convertWithQuote` (atomic + replay-protected). `geo.ts`: pure detection chain. `store.ts`: Firestore-first persistence, Supabase mirror, Redis cache-aside.
+- Types extended: `src/types/database.types.ts` (7 tables), `Wallet.currency` widened + `WalletBalance` in `src/lib/auth/types.ts`, FX group in `src/lib/permissions.ts`, `currency` passthrough in `payment-sync.ts`, currency/country options in `mesomb-service.ts` (defaults XAF/CM).
+
+### Routes
+- Public: `GET /api/fx/rates`, `POST /api/fx/quote`, `GET /api/fx/detect`, `GET /api/fx/currencies`, `GET|POST /api/fx/refresh` (cron via `ADMIN_SECRET`/`CRON_SECRET` bearer, or admin with `rates:override`; Vercel cron `*/15 * * * *` in `vercel.json`).
+- Authed users: `GET|POST /api/fx/preference`, `GET /api/wallet/balances`, `POST /api/wallet/convert` (consumes signed quotes).
+- Admin: `GET /api/admin/fx/overview` (`currencies:view`), `POST /api/admin/fx/override` (`rates:override`), `POST /api/admin/fx/margins` (`fx_margins:manage`); console at `/admin/currencies` (sidebar: FX & Currencies).
+
+### UI
+- `CurrencyProvider` (`src/lib/currency.tsx`, mounted in root layout): manual → server preference → geo-detect → XAF; `formatXaf`/`convertMinor` helpers, locale follows EN/FR.
+- `CurrencyToggle` in `SiteNav` (desktop + mobile); marketing `RateCalculator` prices off live rates with offline fallback.
+
+### Setup & tests
+- Env: `FX_QUOTE_SECRET`, `CRON_SECRET` (see `.env.example`). After `npx supabase db push` + `firebase deploy --only firestore:rules`, fire one cycle: `POST /api/fx/refresh` with the admin secret and `{"force":true}`.
+- Tests: `npm run test:unit` runs `tests/` (`fx-ecb`, `fx-quotes`, `fx-geo`, plus existing preferences).
+
+---
+
+## 14. Design System (Panels UI)
+
+Eatalyft red brand (`--el-brand-primary` #DC2626 light / #EF4444 dark), light/dark themes,
+Poppins, 4px spacing, motion 100/200/300ms. No raw hex in components — tokens only
+(`bg-brand`, `text-brand-fg`, `shadow-glow-brand`, …). Panel map: `PANELS-AUDIT.md`.
+
+### Button system
+- `src/components/ui/button.tsx` — base variants (`default`, `primary`, `secondary`,
+  `outline`, `ghost`, `destructive`, `success`, `link`) + sizes (`xs`–`lg`, `icon*`).
+- `src/components/ui/motion-button.tsx` — `MotionButton`: hover lift −1px + brand glow,
+  press 0.97, shimmer on primary CTAs, arrow-slide option, tap ripple, width-locked
+  loading spinner, checkmark success morph, error shake (no remount), 44px targets,
+  reduced-motion degrades to fades, transform/opacity only.
+
+### PanelShell (`src/components/shell/`)
+- `panel-config.ts` — ONE typed nav config per panel (13 ops panels). Items declare
+  `permission`; the shell hides denied items (UX only — every route still verifies
+  server-side via layout guards / `withAdminAuth`, unchanged).
+- `PanelShell.tsx` — sidebar + topbar + content + mobile drawer + bottom tabs (≤5,
+  optional raised `centerAction` for Live/online toggles) + global Cmd+K.
+- `PanelSidebar.tsx` — collapse w/ persisted state, animated active pill, collapsed
+  tooltips, sub-menus, badges, search filter, persisted favorites, profile footer.
+- `PanelTopbar.tsx` — breadcrumbs, palette trigger, notifications, currency
+  selector, EN/FR, theme, wallet chip, profile menu.
+- `CommandPalette.tsx` — cmdk dialog fed by nav config + caller actions.
+- Adopted by: admin, agency, station, vendor, shop-dashboard, dispatch, ledger,
+  hotel, handyman, nanny, creator. Agent + driver keep bespoke shells (RTDB presence
+  lifecycle, chrome-less mission pages — see PANELS-AUDIT.md). Customer app keeps
+  `BottomNav`. Per-page mobile navs preserved where they own toggles (station,
+  agency, hotel, handyman, nanny) — those configs render no shell tab bar.
+
+### Admin console (`src/components/admin/` + `/admin/**`)
+- Primitives: `admin-ui.tsx` (`AdminTable` w/ search/CSV/bulk/skeleton/empty/error,
+  `StatusBadge`, `ConfirmDialog`, `tx()` EN-with-fallback helper), `registry-page.tsx`
+  (generic CRUD), `use-admin-api.ts` (token fetch).
+- Backends: generic registry (`ip_blocklist`, `rate_limit_rules`, `payment_providers`,
+  `payment_routing_rules` — mutations audit-logged), security readers (sessions +
+  revoke, deleted archive with mandatory view audit, audit-logs, fraud triage),
+  fintech readers (transfers/refunds, bounded reconciliation, wallet mirror),
+  webhooks log, FX countries editor, homepage CMS, languages coverage, maintenance flag.
+- New permission: `deleted_accounts:view` (Security group in `src/lib/permissions.ts`).
+- Redirect: `/admin/modules` → `/admin/settings/modules` (301, `next.config.js`).
+
+### QA bar (Phase 5)
+- Tokens: new/edited files use semantic tokens only (`text-brand-fg` on brand fills);
+  pre-existing violations untouched. `bg-black/50` scrim kept (overlay convention).
+- i18n: ~150 `adm_*`/`pg_*`/`admin_*` keys in EN+FR; `tx()` falls back to English so
+  missing keys never render raw. Boundary: technical field labels/values and the
+  registry match-JSON stay English by design.
+- A11y: named controls (aria-labels, not placeholders), focus-visible brand rings,
+  44px targets (icon buttons, tabs, toggles), 32px pin utilities (WCAG AA-passing),
+  `aria-current="page"`, dialog roles, `aria-busy` skeletons, live-region-free toasts.
+- Responsive: 360px (drawer + tabs + truncating breadcrumbs) to 1920px (max-w-7xl);
+  fixed sidebar widths (264/76px) → no layout shift on collapse; tables scroll-x;
+  App Router route-splits heavy admin pages (no extra lazy config needed).
+
+---
+
+## 15. KYC / Identity Verification (Didit)
+
+XAF base untouched. Firebase UIDs key all KYC rows (TEXT), mirroring the FX
+prefs pattern: per-user reads go through the API (service role + Firebase
+verifyToken), never raw SQL. Full provider research: `KYC-INTEGRATION.md`.
+
+### Schema (`supabase/migrations/20260920_kyc_didit.sql` + reverse)
+- `kyc_profiles` (canonical: status/tier/attempts), `kyc_sessions` (unique
+  provider session id, env, tier_target), `kyc_results` (check flags + AES PII
+  only — never images/selfies — with retention deadline), `kyc_webhook_events`
+  (unique event_id, encrypted payload), `kyc_review_actions`, `kyc_tier_limits`
+  (seeded 0/1/2 XAF), `integration_credentials` vault (deny-all RLS).
+- `profiles.kyc_status/kyc_tier` via `firebase_uid` join (fast checks).
+- RLS deny-by-default + REVOKE; service role only. RBAC seeds
+  (`kyc:view/review/configure`); app-settings knobs (attempts, cooldown,
+  retention, workflow IDs).
+
+### Provider seam (`src/lib/kyc/`)
+- `types.ts`: `KycProvider` (createSession/getSession/parseWebhook/
+  verifySignature/mapStatus), case-normalized `mapProviderStatus`, `mayTransition`
+  downgrade guard. `providers/registry.ts`, `providers/didit.ts` (v3 API,
+  V2-canonical → raw → Simple verification, timestamp freshness, V3 plural-array
+  decision scan), `credentials.ts` (AES-256-GCM vault read, masked display, env
+  fallback, short cache), `service.ts` (profiles, start/retry with cooldown,
+  webhook application with confirm-before-grant + fail-closed review, Firestore
+  legacy mirror driving the existing banner), `gating.ts` (`requireKycTier` +
+  limits + bounded spend scan), `notify.ts` (FCM fan-out).
+
+### Routes
+- Users: `POST /api/kyc/start|retry` (attempt/cooldown, Didit vendor_data
+  idempotency mirrored), `GET /api/kyc/status` (internal statuses only).
+- `POST /api/webhooks/didit` (public): IP blocklist (CIDR, most-recent wins) +
+  rate limit → raw-body verify → 5-min freshness → env match → unique event
+  insert BEFORE processing → stored-record session match → guards → 200-fast.
+- Gated (additive, pre-write): wallet credit/debit/transfer/convert
+  (cross-currency convert = international → tier 2), payments initiate.
+  Gift/eSIM/ticket/payout/card keys reserved in the gate for one-line adoption.
+- Admin: queue (filtered + view-audited), session detail (timeline + audited
+  view), review (reason-gated approve/decline), settings (knobs + limits;
+  keys live in the vault). Users table/edit + deleted archive carry KYC
+  status/tier snapshots (no raw docs).
+
+### UI + vault
+- `/profile/verify` (hosted flow), `/kyc/return` (polls server truth),
+  Profile row, `KycGateCta` on wallet/send, `kyc_*` EN/FR strings. Mobile:
+  per-call `callback` override (`eatalyft://kyc/return`) + status polling.
+- `/admin/system/third-party`: per-provider cards, strict env split, write-only
+  masked secrets, password re-auth → 10-min unlock token for writes/tests,
+  rotation, revocation, free Didit 404-probe test, webhook URL copy. Super-admin
+  by default (`integrations:manage` delegable). Legacy plaintext integrations
+  page untouched, cross-linked.
+
+### Env + tests
+- Env: `KYC_ENVIRONMENT`, `KYC_MASTER_KEY`, `DIDIT_API_KEY`,
+  `KYC_WORKFLOW_TIER1/2`, `DIDIT_WEBHOOK_SECRET`, `KYC_RETURN_URL` (.env.example).
+- `npm run test:unit`: `kyc-status-machine` (all docs statuses, downgrade guard),
+  `kyc-didit` (V2/raw/simple vectors, fake-signature close, timestamp bounds,
+  envelope validation), `kyc-vault` (GCM round-trip/randomness/wrong-key,
+  masking, unlock issue/verify/expiry/tamper).
+- Manual matrix (needs backends): sandbox verify → webhook → tier flip; decline/
+  review/resubmitted/expired paths; replayed event (no double processing);
+  out-of-order events (stale ignored, no downgrade); over-limit transfer →
+  `KYC_*` errors; user A cannot read user B (API 401/empty + RLS deny);
+  secrets absent from responses/logs (audit shows metadata only); non-superadmin
+  blocked from vault without grant; mobile deep-link return; sandbox payload
+  against production (ENV_MISMATCH 401).

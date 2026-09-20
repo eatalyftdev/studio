@@ -339,6 +339,7 @@ export const AUTH_PROTECTED_PREFIXES = [
   '/station',
   '/ledger',
   '/dispatch',
+  '/shop',
 ]
 
 // All login pages (used by middleware)
@@ -372,6 +373,7 @@ export function getLoginForPath(path: string): string {
   if (path.startsWith('/station'))   return '/station/login'
   if (path.startsWith('/ledger'))    return '/ledger/login'
   if (path.startsWith('/dispatch'))  return '/dispatch/login'
+  if (path.startsWith('/shop'))      return '/shop/login'
   return '/user/login'
 }
 

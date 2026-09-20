@@ -1,23 +1,24 @@
 'use client';
 
+/**
+ * Dispatch layout — guard preserved verbatim, chrome unified on PanelShell.
+ */
 import React, { ReactNode, useEffect, useState } from 'react';
-import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { useRouter, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
-import DispatchSidebar from '@/components/dispatch/dispatch-sidebar';
-import DispatchNav from '@/components/dispatch/dispatch-nav';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { performLogout } from '@/lib/logout';
 import { usePathname } from 'next/navigation';
+import { PanelShell } from '@/components/shell/PanelShell';
+import { dispatchPanel } from '@/components/shell/panel-config';
 
 export default function DispatchLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const firestore = useFirestore();
-    const isMobile = useIsMobile();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
@@ -36,11 +37,11 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
 
         const checkDispatchRole = async () => {
             if (!firestore) return;
-            
+
             try {
                 const userDocRef = doc(firestore, 'users', user.uid);
                 const userSnap = await getDoc(userDocRef);
-                
+
                 if (userSnap.exists()) {
                     const role = userSnap.data().role;
                     if (role === 'dispatch' || role === 'admin' || role === 'super_admin' || role === 'dispatcher') {
@@ -76,18 +77,24 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
         return null;
     }
 
+    const name = user?.displayName || user?.email || 'Dispatch';
+    const logout = () => {
+        if (auth) performLogout(auth, '/dispatch/login');
+    };
+
     return (
-        <SidebarProvider>
-            {!isMobile && <DispatchSidebar />}
-            <SidebarInset className="bg-background">
-                <div className="w-full flex-1 flex flex-col relative overflow-hidden">
-                    <main className="flex-1 overflow-hidden relative p-4 md:p-6 lg:p-8">
-                        {children}
-                    </main>
-                    {isMobile && <DispatchNav />}
-                </div>
-            </SidebarInset>
-        </SidebarProvider>
+        <PanelShell
+            config={dispatchPanel}
+            profile={{
+                name,
+                role: 'Dispatcher',
+                avatarUrl: user?.photoURL || undefined,
+                links: [{ href: '/dispatch/settings', label: 'Profile Config' }],
+                onLogout: logout,
+            }}
+            sidebarProfile={{ name, role: 'Dispatcher', avatarUrl: user?.photoURL || undefined, onLogout: logout }}
+        >
+            {children}
+        </PanelShell>
     );
 }
-

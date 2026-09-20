@@ -4,6 +4,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { collectPayment } from '@/lib/mesomb-client';
 import { withAuth } from '@/lib/api-auth';
 import { syncPaymentPending } from '@/lib/payment-sync';
+import { KycGateError, gateResponse, requireKycTier } from '@/lib/kyc/gating';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -120,6 +121,14 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
     const netAmount = Number(paymentData.amount || 0);
     const protocolFee = Math.ceil(netAmount * 0.02);   // 2% protocol fee
     const totalToCharge = netAmount + protocolFee;
+
+    // ── 2b. KYC gate (inbound top-up: tier + single-max; no spend burn) ──────
+    try {
+      await requireKycTier({ uid: callerUid, service: 'topup', amountMinor: Math.round(totalToCharge), currency: 'XAF', direction: 'in' });
+    } catch (err: unknown) {
+      if (err instanceof KycGateError) return gateResponse(err);
+      throw err;
+    }
 
     // ── 3. Build prefixed trxID for microservice reconciliation ──────────────
     const serviceType: string = paymentData.missionMetadata?.type || paymentData.type || 'Wallet';

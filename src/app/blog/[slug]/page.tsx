@@ -59,10 +59,10 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
   if (!post) return { title: 'Post Not Found — EataLyft Blog' };
   const title = `${post.title} — EataLyft Blog`;
   const description = post.excerpt || post.metaDescription || `Read "${post.title}" on the EataLyft Blog.`;
-  const image = post.imageUrl || 'https://eatalyft.cm/og-blog.jpg';
+  const image = post.imageUrl || 'https://eatalyft.cm/opengraph-image';
   const url = `https://eatalyft.cm/blog/${slug}`;
   return {
-    title,
+    title: { absolute: title },
     description,
     keywords: post.tags || ['EataLyft', 'Cameroon', 'ride booking', 'food delivery'],
     openGraph: {

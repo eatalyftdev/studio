@@ -5,17 +5,22 @@
   "scripts": {
     "dev": "node server/dev-server.js",
     "websocket": "node server/websocket.js",
+    "mobile:customer": "npm --prefix mobile/customer start",
+    "mobile:driver": "npm --prefix mobile/driver start",
+    "mobile:vendor": "npm --prefix mobile/vendor start",
+    "mobile:agent": "npm --prefix mobile/agent start",
     "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
     "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
     "build": "NODE_ENV=production next build",
     "start": "next start -p 5000 -H 0.0.0.0",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test:unit": "tsx --test tests/user-preferences.test.ts",
+    "test:unit": "tsx --test tests/",
     "redis:ping": "node scripts/redis-ping.js",
     "redis:init": "node scripts/redis-init.js",
     "redis:warmup": "node scripts/redis-warmup.js",
     "redis:validate": "node scripts/redis-validate.js",
+    "check:links": "node scripts/check-links.mjs",
     "seed:admin": "tsx scripts/seed-superadmin.ts"
   },
   "dependencies": {

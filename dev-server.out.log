@@ -1,0 +1,59 @@
+
+ > EataLyft Horizon starting on http://0.0.0.0:5000 (dev=true)
+
+
+ ✓ EataLyft Horizon ready on http://localhost:5000
+
+ ○ Compiling /middleware ...
+ ✓ Compiled /middleware in 5s (196 modules)
+ ○ Compiling / ...
+ ✓ Compiled / in 61.2s (2680 modules)
+ ✓ Compiled in 8.3s (1113 modules)
+ GET / 200 in 1059ms
+ GET / 200 in 1209ms
+ ○ Compiling /favicon.ico ...
+ ✓ Compiled /favicon.ico in 8.5s (1565 modules)
+ GET /favicon.ico 200 in 11388ms
+ ○ Compiling /_error ...
+ GET / 500 in 44486ms
+ GET / 500 in 731ms
+ GET / 500 in 566ms
+ GET / 500 in 517ms
+ ✓ Compiled /_error in 3.3s (1143 modules)
+ ○ Compiling /_error ...
+ GET / 500 in 6225ms
+ GET / 500 in 511ms
+ GET / 500 in 785ms
+ GET /favicon.ico 500 in 2429ms
+ ✓ Compiled /favicon.ico in 1125ms (1144 modules)
+ GET / 500 in 782ms
+ GET /favicon.ico 500 in 690ms
+ ✓ Compiled in 2.2s (1143 modules)
+ ○ Compiling /_error ...
+ GET / 500 in 3366ms
+ GET / 500 in 921ms
+ GET / 500 in 921ms
+ GET /favicon.ico 500 in 2080ms
+ GET / 500 in 1544ms
+ GET /favicon.ico 500 in 321ms
+ ✓ Compiled /favicon.ico in 26s (2807 modules)
+ GET / 200 in 23885ms
+ GET / 200 in 1465ms
+ GET / 200 in 3305ms
+ ○ Compiling /favicon.ico ...
+ ✓ Compiled /favicon.ico in 16.2s (1567 modules)
+ GET /favicon.ico 200 in 23837ms
+ GET / 200 in 21095ms
+ GET / 200 in 2486ms
+ ✓ Compiled in 8.1s (2799 modules)
+ GET / 200 in 2696ms
+ ○ Compiling /manifest.webmanifest ...
+ ✓ Compiled /manifest.webmanifest in 9s (2807 modules)
+ GET /manifest.webmanifest 200 in 9806ms
+ ✓ Compiled in 4s (2829 modules)
+ GET / 200 in 2583ms
+ GET / 200 in 171959ms
+ GET / 200 in 28806ms
+ ○ Compiling /favicon.ico ...
+ ✓ Compiled /favicon.ico in 55s (1567 modules)
+ GET /favicon.ico 200 in 60389ms

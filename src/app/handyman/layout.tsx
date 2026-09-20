@@ -1,22 +1,24 @@
 'use client';
 
+/**
+ * Handyman layout — guard preserved verbatim, chrome unified on PanelShell.
+ * Per-page HandymanNav (with Mission toggle) is preserved; shell renders no tab bar.
+ */
 import React, { ReactNode, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { resolveUserRole } from '@/lib/resolve-user-role';
+import { performLogout } from '@/lib/logout';
 import LoadingSpinner from '@/components/loading-spinner';
-import HandymanSidebar from '@/components/handyman/handyman-sidebar';
-import HandymanNav from '@/components/handyman/handyman-nav';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { PanelShell } from '@/components/shell/PanelShell';
+import { handymanPanel } from '@/components/shell/panel-config';
 
 export default function HandymanLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const firestore = useFirestore();
-    const isMobile = useIsMobile();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
@@ -57,18 +59,24 @@ export default function HandymanLayout({ children }: { children: ReactNode }) {
 
     if (!isAuthorized) return null;
 
+    const name = user?.displayName || user?.email || 'FixHub Pro';
+    const logout = () => {
+        if (auth) performLogout(auth, '/handyman/login');
+    };
+
     return (
-        <SidebarProvider>
-            {!isMobile && <HandymanSidebar />}
-            <SidebarInset className="bg-background">
-                <div className="w-full flex-1 flex flex-col relative overflow-hidden">
-                    <main className="flex-1 overflow-hidden relative">
-                        {children}
-                    </main>
-                    {isMobile && <HandymanNav />}
-                </div>
-            </SidebarInset>
-        </SidebarProvider>
+        <PanelShell
+            config={handymanPanel}
+            profile={{
+                name,
+                role: 'FixHub Pro',
+                avatarUrl: user?.photoURL || undefined,
+                links: [{ href: '/handyman/profile', label: 'Identity' }],
+                onLogout: logout,
+            }}
+            sidebarProfile={{ name, role: 'FixHub Pro', avatarUrl: user?.photoURL || undefined, onLogout: logout }}
+        >
+            {children}
+        </PanelShell>
     );
 }
-

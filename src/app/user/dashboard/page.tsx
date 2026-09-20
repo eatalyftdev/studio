@@ -13,14 +13,13 @@ import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { useFCM } from '@/hooks/use-fcm';
 import LoadingSpinner from '@/components/loading-spinner';
-import { MobileHeader } from '@/components/dashboard/mobile-header';
+import { DashboardShell } from '@/components/dashboard/shell';
 import { PromoCarousel } from '@/components/dashboard/promo-carousel';
 import { ServiceGrid } from '@/components/dashboard/service-grid';
 import { WalletCardNew } from '@/components/dashboard/wallet-card-new';
 import { StatsRow } from '@/components/dashboard/stats-row';
 import { BottomSection } from '@/components/dashboard/bottom-section';
 import { PopularShops } from '@/components/dashboard/popular-shops';
-import BottomNav from '@/components/bottom-nav';
 
 type Wallet = { balance: number; points: number };
 
@@ -82,18 +81,8 @@ export default function DashboardPage() {
   const balance = wallet?.balance ?? 0;
 
   return (
-    <div
-      className="min-h-dvh flex flex-col"
-      style={{ backgroundColor: '#F6F6F8' }}
-    >
-      {/* Sticky header */}
-      <MobileHeader walletBalance={balance} />
-
-      {/* Scrollable content */}
-      <main
-        className="flex-1 space-y-3 pb-32 pt-3 max-w-xl mx-auto w-full"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)' }}
-      >
+    <DashboardShell>
+      <div className="mx-auto w-full max-w-xl space-y-3 px-4 pt-4 pb-4 sm:px-6">
         {/* 1. Hero promo carousel */}
         <PromoCarousel />
 
@@ -111,10 +100,7 @@ export default function DashboardPage() {
 
         {/* 6. Track parcel + popular routes */}
         <BottomSection />
-      </main>
-
-      {/* Bottom navigation */}
-      <BottomNav />
-    </div>
+      </div>
+    </DashboardShell>
   );
 }

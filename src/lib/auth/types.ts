@@ -123,12 +123,29 @@ export interface AdminCreate {
 
 // ─── Wallet ───────────────────────────────────────────────────────────────────
 
+/** ISO 4217 code. XAF is the platform base currency; others are display/allowed currencies. */
+export type CurrencyCode = string;
+
 export interface Wallet {
   walletId: string;
   uid: string;
   role: UserRole;
   balance: number;
-  currency: 'XAF';
+  currency: CurrencyCode;
+  lastUpdated: FirebaseFirestore.Timestamp | Date | null;
+}
+
+/**
+ * Per-currency balance doc — mirror of Supabase `wallet_balances`.
+ * Stored under `wallets/{uid}/balances/{currencyCode}`. Balances are in
+ * INTEGER MINOR UNITS (1 XAF = 1 minor, 1 USD = 100 minor).
+ */
+export interface WalletBalance {
+  currencyCode: CurrencyCode;
+  balanceMinor: number;
+  totalCreditedMinor: number;
+  totalDebitedMinor: number;
+  isFrozen: boolean;
   lastUpdated: FirebaseFirestore.Timestamp | Date | null;
 }
 

@@ -34,6 +34,8 @@ const nextConfig = {
           { key: 'X-XSS-Protection',         value: '1; mode=block' },
           { key: 'Referrer-Policy',          value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy',       value: 'camera=(), microphone=(), geolocation=(self)' },
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+          { key: 'Content-Security-Policy',   value: "upgrade-insecure-requests; frame-ancestors 'self'" },
         ],
       },
       {
@@ -108,7 +110,108 @@ const nextConfig = {
       },
       {
         // Block private user pages
-        source: '/(dashboard|profile|chat|checkout|settle|wallet|notifications|payout|scan|cart|realty|accountants|history)(.*)',
+        source: '/(dashboard|profile|chat|checkout|settle|wallet|notifications|payout|scan|cart|accountants|history)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block user account & auth pages (login, signup, dashboard, profile)
+        source: '/user/(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block auth flows, OTP verification, and account recovery
+        source: '/auth/(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/forgot-password',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/verify-email',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block role login/signup/OTP pages (they were previously indexed)
+        source: '/(login|signup)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/driver/(login|signup|otp)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/vendor/(login|signup|otp)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/agent/(login|signup|otp)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/handyman/(login|signup|otp)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/nanny/(login|signup|otp)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/hotel/(login|signup|otp)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block creator, station (sub-agent) panels, and their signups
+        source: '/creator/(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/station/(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        // Block transactional & personal pages that must not be indexed
+        source: '/(app-entry|verify|trips|shop|canceled)(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/track/(.*)',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/food/track/(.*)',
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
@@ -197,7 +300,12 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      // Force HTTPS in production (when behind a TLS-terminating proxy like Vercel/Cloudflare)
+      // Merged admin page: legacy modules toggle lives under System now.
+      {
+        source: '/admin/modules',
+        destination: '/admin/settings/modules',
+        permanent: true,
+      },
       {
         source: '/:path*',
         has: [{ type: 'header', key: 'x-forwarded-proto', value: 'http' }],

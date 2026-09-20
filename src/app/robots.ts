@@ -1,94 +1,39 @@
 import { MetadataRoute } from 'next';
 
 /**
- * @fileOverview EataLyft Horizon — Robots.txt Generator
+ * @fileOverview EataLyft — robots.txt Generator
  *
  * Strategy:
- *  ✅ Index ALL public, login, signup, and service pages
- *  ✅ Index role-specific login/signup pages (driver, vendor, agent, agency,
- *     handyman, nanny, hotel, influencer, dispatch)
+ *  ✅ Index ALL public marketing, service, and legal pages ('/')
  *  ✅ Index provider portfolio pages (handyman, nanny)
- *  ❌ Block: /admin/*, /dispatch/*, /ledger/* (internal operations only)
- *  ❌ Block: role dashboards, wallets, chat, API, and sensitive user routes
+ *  ❌ Disallow: /admin/*, /dispatch/*, /ledger/* (internal operations)
+ *  ❌ Disallow: role dashboards, wallets, chat, API, and sensitive user routes
+ *  ❌ Disallow: all auth pages (login, signup, OTP, forgot-password, verify-email)
+ *               — these must be noindexed per SEO policy, not indexed
  */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: '*',
-
-        // ── Everything is allowed by default via '/' ──
-        // We only need to explicitly allow the paths that fall under
-        // otherwise-disallowed prefixes (e.g., login/signup inside /driver, /vendor, etc.)
-        allow: [
-          '/',
-          '/about',
-          '/gallery',
-          // Core public pages
-          '/ride',
-          '/food',
-          '/food/',
-          '/parcel',
-          '/bus',
-          '/handyman',
-          '/handyman/',
-          '/nanny',
-          '/nanny/',
-          '/travel',
-          '/hotels',
-          '/services',
-          '/services/',
-          '/blog',
-          '/blog/',
-          '/track',
-          '/contact',
-          '/faq',
-          '/terms',
-          '/privacy',
-          '/cookie-policy',
-          '/launch',
-          '/status',
-          // Auth pages
-          '/login',
-          '/login/',
-          '/signup',
-          '/signup/',
-          '/forgot-password',
-          '/verify-email',
-          // Driver role — login & signup only
-          '/driver/login',
-          '/driver/signup',
-          // Vendor / Restaurant role — login & signup only
-          '/vendor/login',
-          '/vendor/signup',
-          // Delivery Agent role
-          '/agent/login',
-          '/agent/signup',
-          // Signup flows for all roles
-          '/signup/driver',
-          '/signup/driver/signup',
-          '/signup/vendor',
-          '/signup/agency',
-          '/signup/agency/login',
-          '/signup/handyman',
-          '/signup/nanny',
-          '/signup/hotel',
-          '/signup/influencer',
-          // Provider public portfolio pages
-          '/handyman/[proId]/portfolio',
-          '/nanny/[proId]/portfolio',
-        ],
-
+        allow: ['/'],
         disallow: [
           // ── Internal admin operations ──────────────────────────────────
           '/admin/',
           '/dispatch/',
           '/ledger/',
-          // ── API routes ─────────────────────────────────────────────────
+          // ── API & internals ─────────────────────────────────────────────
           '/api/',
           '/_next/',
           '/static/',
-          // ── Private role dashboards & internal pages ───────────────────
+          // ── User account & auth (noindex-policy) ────────────────────────
+          '/user/',
+          '/auth/',
+          '/forgot-password',
+          '/verify-email',
+          '/login',
+          '/signup',
+          // ── Role dashboards & private panels ─────────────────────────────
           '/driver/dashboard',
           '/driver/history',
           '/driver/map',
@@ -144,6 +89,8 @@ export default function robots(): MetadataRoute.Robots {
           '/influencer/insights',
           '/influencer/wallet',
           '/influencer/profile',
+          '/creator/',
+          '/station/',
           // ── Private user routes ────────────────────────────────────────
           '/dashboard',
           '/profile/',
@@ -156,7 +103,14 @@ export default function robots(): MetadataRoute.Robots {
           '/scan',
           '/history/',
           '/cart',
-          '/realty',
+          '/app-entry',
+          '/verify/',
+          '/trips/',
+          '/shop/',
+          '/canceled/',
+          // ── Transactional/dynamic tracking pages ────────────────────────
+          '/track/',
+          '/food/track/',
         ],
       },
 
@@ -166,12 +120,13 @@ export default function robots(): MetadataRoute.Robots {
         allow: [
           '/', '/about', '/gallery', '/ride', '/food', '/parcel', '/bus', '/handyman', '/nanny',
           '/travel', '/hotels', '/services', '/services/', '/blog', '/blog/',
-          '/contact', '/faq', '/launch',
-          '/driver/signup', '/vendor/signup', '/signup/',
+          '/contact', '/faq', '/launch', '/payments', '/gift-cards', '/esim', '/games',
+          '/offers', '/status', '/realty',
         ],
         disallow: [
           '/api/', '/admin/', '/dispatch/', '/ledger/',
           '/dashboard', '/chat/', '/wallet', '/checkout/', '/settle/',
+          '/user/', '/auth/', '/login', '/signup',
         ],
       },
 

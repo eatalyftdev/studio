@@ -2,13 +2,11 @@ import Link from 'next/link';
 import { ArrowRight, Banknote, CheckCircle2, Globe2, LockKeyhole, RefreshCw, Send, ShieldCheck, Smartphone, Wallet, Zap } from 'lucide-react';
 import Header from '@/components/header';
 import Footer from '@/components/footer';
+import { buildMetadata } from '@/lib/seo-config';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-export const metadata = {
-  title: 'EataPay Payments | EataLyft',
-  description: 'Learn how EataPay supports secure XAF payments, wallet transfers, local mobile-money gateways, and supported international payment corridors across EataLyft services.',
-};
+export const metadata = buildMetadata('payments');
 
 const PAYMENT_SERVICES = [
   { icon: Wallet, title: 'One EataPay wallet', text: 'Keep your EataLyft balance ready for bus tickets, hotel stays, home services, Agent fulfillment, and approved in-app purchases.' },

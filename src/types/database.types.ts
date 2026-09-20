@@ -48,6 +48,7 @@ interface WalletTransactionRow {
   description: string | null
   reference: string | null
   service: string | null
+  currency_code: string
   created_at: string
 }
 
@@ -79,6 +80,98 @@ interface NotificationRow {
   is_broadcast: boolean
   read: boolean
   created_at: string
+}
+
+// ── Multi-currency (Phase 1) ──────────────────────────────────────────────
+
+interface CurrencyRow {
+  code: string
+  name: string
+  symbol: string | null
+  decimal_places: number
+  is_active: boolean
+  is_base: boolean
+  is_selectable_by_users: boolean
+  allowed_countries: string[] | null
+  display_order: number
+  icon: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface ExchangeRateRow {
+  id: string
+  base_code: string
+  quote_code: string
+  rate: number
+  source: string
+  fetched_at: string
+  is_manual_override: boolean
+  override_by: string | null
+  expires_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface ExchangeRateHistoryRow {
+  id: number
+  base_code: string
+  quote_code: string
+  old_rate: number | null
+  new_rate: number
+  source: string
+  reason: string | null
+  changed_by: string
+  created_at: string
+}
+
+interface FxMarginRow {
+  id: string
+  base_code: string | null
+  quote_code: string | null
+  spread_percent: number
+  fixed_fee_minor: number
+  min_quote_minor: number | null
+  max_quote_minor: number | null
+  is_active: boolean
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface CountryCurrencyMapRow {
+  country_code: string
+  country_name: string
+  default_currency: string
+  is_supported: boolean
+  created_at: string
+  updated_at: string
+}
+
+interface UserCurrencyPreferenceRow {
+  id: string
+  user_id: string
+  display_currency: string
+  detected_country: string | null
+  detected_at: string | null
+  selected_manually: boolean
+  created_at: string
+  updated_at: string
+}
+
+interface WalletBalanceRow {
+  id: string
+  wallet_ref: string
+  wallet_id: string | null
+  user_id: string | null
+  currency_code: string
+  balance_minor: number
+  total_credited_minor: number
+  total_debited_minor: number
+  is_frozen: boolean
+  created_at: string
+  updated_at: string
 }
 
 // ── Database schema ──────────────────────────────────────────────────────────
@@ -120,6 +213,48 @@ export interface Database {
         Row: NotificationRow
         Insert: Omit<NotificationRow, 'id' | 'created_at'>
         Update: Partial<Omit<NotificationRow, 'id' | 'created_at'>>
+        Relationships: []
+      }
+      currencies: {
+        Row: CurrencyRow
+        Insert: Omit<CurrencyRow, 'created_at' | 'updated_at'>
+        Update: Partial<Omit<CurrencyRow, 'code' | 'created_at' | 'updated_at'>>
+        Relationships: []
+      }
+      exchange_rates: {
+        Row: ExchangeRateRow
+        Insert: Omit<ExchangeRateRow, 'id' | 'created_at' | 'updated_at'>
+        Update: Partial<Omit<ExchangeRateRow, 'id' | 'created_at' | 'updated_at'>>
+        Relationships: []
+      }
+      exchange_rate_history: {
+        Row: ExchangeRateHistoryRow
+        Insert: Omit<ExchangeRateHistoryRow, 'id' | 'created_at'>
+        Update: Partial<Omit<ExchangeRateHistoryRow, 'id' | 'created_at'>>
+        Relationships: []
+      }
+      fx_margins: {
+        Row: FxMarginRow
+        Insert: Omit<FxMarginRow, 'id' | 'created_at' | 'updated_at'>
+        Update: Partial<Omit<FxMarginRow, 'id' | 'created_at' | 'updated_at'>>
+        Relationships: []
+      }
+      country_currency_map: {
+        Row: CountryCurrencyMapRow
+        Insert: Omit<CountryCurrencyMapRow, 'created_at' | 'updated_at'>
+        Update: Partial<Omit<CountryCurrencyMapRow, 'country_code' | 'created_at' | 'updated_at'>>
+        Relationships: []
+      }
+      user_currency_preferences: {
+        Row: UserCurrencyPreferenceRow
+        Insert: Omit<UserCurrencyPreferenceRow, 'id' | 'created_at' | 'updated_at'>
+        Update: Partial<Omit<UserCurrencyPreferenceRow, 'id' | 'created_at' | 'updated_at'>>
+        Relationships: []
+      }
+      wallet_balances: {
+        Row: WalletBalanceRow
+        Insert: Omit<WalletBalanceRow, 'id' | 'created_at' | 'updated_at'>
+        Update: Partial<Omit<WalletBalanceRow, 'id' | 'created_at' | 'updated_at'>>
         Relationships: []
       }
     }

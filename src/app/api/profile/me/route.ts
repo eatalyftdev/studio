@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt';
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { getFireDoc, updateFireDoc, ROLE_COLLECTION } from '@/lib/fire-data';
+import { getFireDoc, updateFireDoc, resolveProfileCollection } from '@/lib/fire-data';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,14 +29,31 @@ const PATCHABLE_FIELDS = new Set([
   'lastName',
 ]);
 
-async function getSession() {
+async function getSession(request?: NextRequest) {
+  // 1. Check Bearer token (Mobile Apps)
+  if (request) {
+    const authHeader = request.headers.get('Authorization') || '';
+    if (authHeader.startsWith('Bearer ')) {
+      const token = authHeader.slice(7).trim();
+      try {
+        const { getAdminAuth } = await import('@/lib/firebase-admin');
+        const auth = getAdminAuth();
+        if (auth) {
+          const decoded = await auth.verifyIdToken(token);
+          return { uid: decoded.uid, role: (decoded.role as string) || 'customer' };
+        }
+      } catch {}
+    }
+  }
+
+  // 2. Check Cookie (Web Panels)
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   return verifySession(token);
 }
 
-export async function GET(): Promise<NextResponse> {
-  const session = await getSession();
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const session = await getSession(request);
   if (!session?.uid) {
     return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
   }
@@ -46,7 +63,7 @@ export async function GET(): Promise<NextResponse> {
     return NextResponse.json({ error: 'database_unavailable' }, { status: 503 });
   }
 
-  const col = ROLE_COLLECTION[session.role ?? ''] ?? 'users';
+  const col = await resolveProfileCollection(db, session.role ?? '', session.uid);
 
   try {
     const profile = await getFireDoc(db, col, session.uid);
@@ -61,7 +78,7 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function PATCH(request: NextRequest): Promise<NextResponse> {
-  const session = await getSession();
+  const session = await getSession(request);
   if (!session?.uid) {
     return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
   }
@@ -86,7 +103,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'database_unavailable' }, { status: 503 });
   }
 
-  const col = ROLE_COLLECTION[session.role ?? ''] ?? 'users';
+  const col = await resolveProfileCollection(db, session.role ?? '', session.uid);
 
   try {
     await updateFireDoc(db, col, session.uid, allowed);

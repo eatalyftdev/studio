@@ -6,7 +6,7 @@
   min-height: 100vh;
   background: var(--color-bg, #0F0F0F);
   color: #fff;
-  font-family: var(--font-plus-jakarta), sans-serif;
+  font-family: var(--font-poppins), sans-serif;
 }
 
 .auth-left {

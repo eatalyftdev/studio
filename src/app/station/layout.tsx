@@ -1,14 +1,22 @@
 'use client';
 
+/**
+ * Station layout — guard preserved verbatim, chrome unified on PanelShell.
+ * Per-page StationNav pill is preserved, so the shell renders no tab bar.
+ */
 import React, { ReactNode, useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { resolveUserRole } from '@/lib/resolve-user-role';
+import { performLogout } from '@/lib/logout';
+import { PanelShell } from '@/components/shell/PanelShell';
+import { stationPanel } from '@/components/shell/panel-config';
 
 export default function StationLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const router = useRouter();
     const firestore = useFirestore();
     const [isChecking, setIsChecking] = useState(true);
@@ -53,9 +61,24 @@ export default function StationLayout({ children }: { children: ReactNode }) {
     if (isUserLoading || isChecking) return <LoadingSpinner />;
     if (!isAuthorized) return null;
 
+    const name = user?.displayName || user?.email || 'Station';
+    const logout = () => {
+        if (auth) performLogout(auth, '/signup/station/login');
+    };
+
     return (
-        <div className="min-h-dvh bg-background text-foreground font-display transition-colors duration-700">
+        <PanelShell
+            config={stationPanel}
+            profile={{
+                name,
+                role: 'Station Operator',
+                avatarUrl: user?.photoURL || undefined,
+                links: [{ href: '/station/profile', label: 'Profile' }],
+                onLogout: logout,
+            }}
+            sidebarProfile={{ name, role: 'Station Operator', avatarUrl: user?.photoURL || undefined, onLogout: logout }}
+        >
             {children}
-        </div>
+        </PanelShell>
     );
 }

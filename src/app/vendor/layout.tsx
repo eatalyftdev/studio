@@ -1,24 +1,31 @@
 'use client';
 
+/**
+ * Vendor layout — guard + forced-theme behavior preserved verbatim.
+ * The kitchen Live toggle survives as the shell's center action (mobile)
+ * and a sidebar footer card (desktop).
+ */
 import React, { ReactNode, useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { usePathname, useRouter, notFound } from 'next/navigation';
-import { doc, getDoc } from 'firebase/firestore';
-import { SidebarProvider } from '@/components/ui/sidebar';
-import VendorSidebar from '@/components/vendor/vendor-sidebar';
-import { SidebarInset } from '@/components/ui/sidebar';
-import { useIsMobile } from '@/hooks/use-mobile';
-import VendorNav from '@/components/vendor/vendor-nav';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { Zap } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { performLogout } from '@/lib/logout';
+import { PanelShell } from '@/components/shell/PanelShell';
+import { vendorPanel } from '@/components/shell/panel-config';
+import { MotionButton } from '@/components/ui/motion-button';
 
 export default function VendorLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const firestore = useFirestore();
+    const { toast } = useToast();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isVendor, setIsVendor] = useState(false);
-    const isMobile = useIsMobile();
 
     const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/signup';
 
@@ -51,7 +58,7 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
                     setIsVendor(true);
                 } else {
                     if (!isAuthPage) {
-                       notFound();
+                        notFound();
                     }
                 }
             } catch (error) {
@@ -66,6 +73,26 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
 
 
+    const vendorRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return doc(firestore, 'vendors', user.uid);
+    }, [user, firestore]);
+    const { data: vendor } = useDoc<{ isOpen?: boolean }>(vendorRef);
+
+    const toggleLive = async () => {
+        if (!vendorRef) return;
+        const newStatus = !vendor?.isOpen;
+        try {
+            await updateDoc(vendorRef, { isOpen: newStatus });
+            toast({
+                title: newStatus ? "Kitchen Live ⚡" : "Terminal Offline",
+                description: newStatus ? "Broadcasting your kitchen node to the grid." : "Missions paused."
+            });
+        } catch (e: unknown) {
+            toast({ variant: 'destructive', title: 'Sync Error', description: e instanceof Error ? e.message : String(e) });
+        }
+    };
+
     if (isAuthPage) {
         return <main className="bg-background min-h-dvh">{children}</main>;
     }
@@ -77,27 +104,39 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     if (!isAuthPage && !isVendor) {
         return notFound();
     }
-    
-    if (isMobile) {
-        return (
-            <main className="flex flex-col min-h-dvh bg-background">
-                <div className="flex-1 overflow-y-auto">
-                  {children}
-                </div>
-                <VendorNav />
-            </main>
-        )
-    }
+
+    const isOpen = vendor?.isOpen === true;
+    const name = user?.displayName || user?.email || 'Vendor';
+    const logout = () => {
+        if (auth) performLogout(auth, '/vendor/login');
+    };
 
     return (
-        <SidebarProvider>
-            <VendorSidebar />
-            <SidebarInset className="bg-background">
-                <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8">
-                  {children}
-                </div>
-            </SidebarInset>
-        </SidebarProvider>
+        <PanelShell
+            config={vendorPanel}
+            profile={{
+                name,
+                role: 'Vendor',
+                avatarUrl: user?.photoURL || undefined,
+                links: [{ href: '/vendor/profile', label: 'Config' }],
+                onLogout: logout,
+            }}
+            sidebarProfile={{ name, role: 'Vendor', avatarUrl: user?.photoURL || undefined, onLogout: logout }}
+            centerAction={{ label: 'Live', activeLabel: 'Broadcasting', icon: Zap, active: isOpen, onToggle: () => { toggleLive().catch(() => {}); } }}
+            footerCard={
+                <MotionButton
+                    variant={isOpen ? 'success' : 'secondary'}
+                    size="sm"
+                    onClick={() => { toggleLive().catch(() => {}); }}
+                    className="mb-2 w-full"
+                >
+                    <Zap className="size-4" aria-hidden="true" />
+                    {isOpen ? 'Kitchen Live' : 'Go Live'}
+                </MotionButton>
+            }
+            showCurrency
+        >
+            {children}
+        </PanelShell>
     );
 }
-

@@ -144,6 +144,27 @@ export async function verifyToken(request: NextRequest): Promise<{ decoded: Deco
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
 
   if (!token) {
+    // Check for session cookie from web panels
+    try {
+      const { verifySession, SESSION_COOKIE } = await import('@/lib/session-jwt');
+      const sessionCookie = request.cookies.get(SESSION_COOKIE)?.value;
+      if (sessionCookie) {
+        const session = await verifySession(sessionCookie);
+        if (session && session.uid) {
+          return {
+            decoded: {
+              uid: session.uid,
+              role: session.role,
+              sub: session.uid,
+              mustChangePassword: session.mustChangePassword,
+            } as unknown as DecodedIdToken,
+          };
+        }
+      }
+    } catch {
+      // session cookie check failed
+    }
+
     return {
       error: NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing credentials.' }, { status: 401 }),
     };
@@ -439,18 +460,15 @@ export function withAuth(
       // 4. Token validation (returns 401 ONLY if missing/invalid)
       const authHeader = request.headers.get('Authorization') || '';
       const rawToken = authHeader.replace(/^Bearer\s+/, '').trim();
+      let hasSessionCookie = false;
+      try {
+        const { SESSION_COOKIE } = await import('@/lib/session-jwt');
+        hasSessionCookie = !!request.cookies.get(SESSION_COOKIE)?.value;
+      } catch {}
 
-      // Debug Visibility
-      console.log("[AUTH DEBUG]:", {
-        hasHeader: !!authHeader,
-        tokenExists: !!rawToken,
-        envLoaded: !!process.env.ADMIN_SECRET,
-        route: request.nextUrl.pathname
-      });
-
-      if (!rawToken) {
-          logger.error('[withAuth] Missing Authorization header');
-          return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing Authorization header' }, { status: 401 });
+      if (!rawToken && !hasSessionCookie) {
+          logger.error('[withAuth] Missing Authorization header and session cookie');
+          return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing credentials.' }, { status: 401 });
       }
 
       // 4b. ADMIN_SECRET Bypass (for Cron/Vercel/Jarvis-mode v1 forwarders).

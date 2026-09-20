@@ -15,10 +15,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'EataLyft — Essential services for Cameroon',
+  title: { absolute: 'EataLyft — Essential services for Cameroon' },
   description:
     'Bus booking, hotel stays, home care, Agent fulfillment, and secure XAF payments across Cameroon.',
   alternates: { canonical: 'https://eatalyft.cm/marketing' },
+  robots: { index: true, follow: true },
 };
 
 export default function MarketingLayout({

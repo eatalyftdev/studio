@@ -36,6 +36,9 @@ export enum NotificationEvent {
   WALLET_CREDITED      = 'WALLET_CREDITED',
   WALLET_DEBITED       = 'WALLET_DEBITED',
   WALLET_TOPUP         = 'WALLET_TOPUP',
+  KYC_VERIFIED         = 'KYC_VERIFIED',
+  KYC_REJECTED         = 'KYC_REJECTED',
+  KYC_IN_REVIEW        = 'KYC_IN_REVIEW',
   OTP_CODE             = 'OTP_CODE',
   PROMO_CODE           = 'PROMO_CODE',
   VENDOR_NEW_ORDER     = 'VENDOR_NEW_ORDER',
@@ -108,6 +111,12 @@ function buildFcmContent(event: NotificationEvent, p: Record<string, string | nu
       return { title: '🎁 Offre Spéciale!', body: p.message ? String(p.message) : `Code: ${p.code || ''} — ${p.discount || ''}% de réduction` };
     case NotificationEvent.VENDOR_NEW_ORDER:
       return { title: '🔔 Nouvelle Commande!', body: `Commande #${p.orderId || ''} — ${p.total || 0} FCFA` };
+    case NotificationEvent.KYC_VERIFIED:
+      return { title: '✅ Identité Vérifiée', body: 'Votre vérification Eatalyft est approuvée. Les limites sont levées.' };
+    case NotificationEvent.KYC_REJECTED:
+      return { title: '❌ Vérification Refusée', body: 'Votre vérification a été refusée. Vous pouvez réessayer depuis votre profil.' };
+    case NotificationEvent.KYC_IN_REVIEW:
+      return { title: '🔍 Vérification en Cours', body: 'Vos documents sont en cours de révision. Nous vous notifierons.' };
     default:
       return { title: 'EataLyft', body: 'Nouvelle notification' };
   }

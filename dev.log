@@ -1,0 +1,308 @@
+
+> nextn@0.1.0 dev
+> node server/dev-server.js
+
+
+ > EataLyft Horizon starting on http://0.0.0.0:5000 (dev=true)
+
+🚀 EataLyft WebSocket Engine v3.0 on port 3001
+   Roles: admin | user | driver | agent | vendor | handyman | nanny | agency | dispatch
+   Proximity: drivers/agents ≤20km | dispatch ≤30km
+Attention: Next.js now collects completely anonymous telemetry regarding usage.
+This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
+
+[WS] Auto-complete request failed: fetch failed
+
+ ✓ EataLyft Horizon ready on http://localhost:5000
+
+(node:271716) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ○ Compiling /middleware ...
+ ✓ Compiled /middleware in 1898ms (196 modules)
+ ○ Compiling / ...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 1/3...
+Request timed out after 3000ms
+
+Retrying 2/3...
+Request timed out after 3000ms
+
+Retrying 2/3...
+Request timed out after 3000ms
+
+Retrying 2/3...
+ ✓ Compiled / in 61.9s (2554 modules)
+[Metadata Engine] Registry latent, using fallback nodes.
+[Metadata Engine] Registry latent, using fallback nodes.
+ ✓ Compiled in 3.3s (1096 modules)
+ GET / 200 in 3079ms
+ ○ Compiling /favicon.ico ...
+ ✓ Compiled /favicon.ico in 8.7s (1465 modules)
+ GET /favicon.ico 200 in 9524ms
+ ✓ Compiled in 3.6s (2530 modules)
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 2676ms
+ ○ Compiling /favicon.ico ...
+ ✓ Compiled /favicon.ico in 640ms (1465 modules)
+ GET /favicon.ico 200 in 1196ms
+ ✓ Compiled in 3.5s (2530 modules)
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 2563ms
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 621ms
+ ○ Compiling /favicon.ico ...
+ ✓ Compiled /favicon.ico in 1087ms (1465 modules)
+ GET /favicon.ico 200 in 1673ms
+ ✓ Compiled in 3s (1096 modules)
+[Metadata Engine] Registry latent, using fallback nodes.
+ ✓ Compiled in 2.4s (1096 modules)
+ GET / 200 in 1335ms
+ ○ Compiling /manifest.webmanifest ...
+ ✓ Compiled /manifest.webmanifest in 4.6s (2554 modules)
+ GET /manifest.webmanifest 200 in 5230ms
+ ✓ Compiled in 10.3s (1097 modules)
+ ○ Compiling /games ...
+ ✓ Compiled /games in 8s (2554 modules)
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET /games 200 in 9076ms
+ ○ Compiling /manifest.webmanifest ...
+ ✓ Compiled /manifest.webmanifest in 2.8s (2609 modules)
+ GET /manifest.webmanifest 200 in 3418ms
+ DELETE /api/auth/session 200 in 5197ms
+ ○ Compiling /user/login ...
+ ✓ Compiled /user/login in 2.9s (2632 modules)
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET /user/login 200 in 3615ms
+ DELETE /api/auth/session 200 in 357ms
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET /user/login 200 in 554ms
+[WS] Connected socket=uvdmtUXuidlhkGGhAAAB
+[firebase-admin] Failed to initialize: Failed to parse private key: Error: Invalid PEM formatted message.
+[/api/auth/session] verifyIdToken failed: [Firebase Admin] Not initialized — check FIREBASE_* env vars.
+ POST /api/auth/session 401 in 363ms
+[firebase-admin] Failed to initialize: Failed to parse private key: Error: Invalid PEM formatted message.
+[/api/auth/session] verifyIdToken failed: [Firebase Admin] Not initialized — check FIREBASE_* env vars.
+ POST /api/auth/session 401 in 266ms
+[WS] Disconnected socket=uvdmtUXuidlhkGGhAAAB reason=client namespace disconnect
+ DELETE /api/auth/session 200 in 347ms
+ DELETE /api/auth/session 200 in 468ms
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 1758ms
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET /user/login 200 in 2001ms
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 786ms
+ ✓ Compiled in 3.5s (1107 modules)
+[Metadata Engine] Registry latent, using fallback nodes.
+ ✓ Compiled in 1760ms (1107 modules)
+ GET / 200 in 1553ms
+ ✓ Compiled in 1108ms (1107 modules)
+ ✓ Compiled in 1916ms (1107 modules)
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ ✓ Compiled in 25.6s (2589 modules)
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 9237ms
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 764ms
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 1690ms
+ ✓ Compiled in 4.5s (2589 modules)
+ ○ Compiling /favicon.ico ...
+ ✓ Compiled /favicon.ico in 2.2s (1490 modules)
+ GET /favicon.ico 200 in 2965ms
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 2041ms
+ ✓ Compiled in 3.3s (1116 modules)
+ ✓ Compiled in 1694ms (1116 modules)
+ ✓ Compiled in 1574ms (1116 modules)
+ ✓ Compiled in 1937ms (1116 modules)
+ ✓ Compiled in 2.5s (1116 modules)
+ ✓ Compiled in 1403ms (1116 modules)
+ ✓ Compiled in 1591ms (1116 modules)
+ ✓ Compiled in 1543ms (1116 modules)
+ ✓ Compiled in 2.2s (1116 modules)
+ ✓ Compiled in 3.2s (1116 modules)
+ ✓ Compiled in 1080ms (1116 modules)
+ ✓ Compiled in 1709ms (1116 modules)
+ ✓ Compiled in 1511ms (1116 modules)
+ ✓ Compiled in 1309ms (1116 modules)
+ ○ Compiling /api/trips/auto-complete ...
+ ✓ Compiled /api/trips/auto-complete in 4.6s (2670 modules)
+ POST /api/trips/auto-complete 401 in 5361ms
+[WS] Auto-complete: 0 trip(s) closed | Unauthorized
+ ✓ Compiled in 1987ms (1116 modules)
+ ✓ Compiled in 1299ms (1116 modules)
+ ✓ Compiled in 2.8s (1116 modules)
+ ✓ Compiled in 1831ms (1116 modules)
+ ✓ Compiled in 896ms (1116 modules)
+ ✓ Compiled in 3.3s (1116 modules)
+ ✓ Compiled in 1600ms (1116 modules)
+ ✓ Compiled in 2.9s (1116 modules)
+ ✓ Compiled in 2.2s (1116 modules)
+ ✓ Compiled in 2.7s (1116 modules)
+ ✓ Compiled in 1549ms (1116 modules)
+ ✓ Compiled in 2.2s (1116 modules)
+ ✓ Compiled in 12.9s (1116 modules)
+ ✓ Compiled in 1195ms (1116 modules)
+ ✓ Compiled in 10.8s (1116 modules)
+ ✓ Compiled in 16.9s (2435 modules)
+ ✓ Compiled in 4.5s (2421 modules)
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 2460ms
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 1082ms
+ ✓ Compiled in 1475ms (2421 modules)
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[Metadata Engine] Registry latent, using fallback nodes.
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 1880ms
+ GET / 200 in 1535ms
+ ✓ Compiled in 3.8s (2435 modules)
+ ✓ Compiled in 4.1s (2435 modules)
+ ✓ Compiled in 7.7s (2435 modules)
+ ✓ Compiled in 7.3s (2435 modules)
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 4152ms
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 2060ms
+ ✓ Compiled in 4s (1058 modules)
+ ✓ Compiled in 1499ms (1058 modules)
+ ✓ Compiled in 2.7s (1058 modules)
+ ✓ Compiled in 9.9s (2631 modules)
+ ✓ Compiled in 13.1s (2435 modules)
+ ✓ Compiled in 2.5s (1058 modules)
+ ✓ Compiled in 2.3s (1058 modules)
+ ✓ Compiled in 1690ms (1058 modules)
+ ✓ Compiled in 1510ms (1058 modules)
+ ✓ Compiled in 4.3s (1058 modules)
+ ✓ Compiled in 2.3s (1058 modules)
+ ✓ Compiled in 1369ms (1058 modules)
+ ✓ Compiled in 1071ms (1058 modules)
+ ✓ Compiled in 1496ms (1058 modules)
+ ✓ Compiled in 3.5s (1058 modules)
+ ✓ Compiled in 1372ms (1058 modules)
+ ✓ Compiled in 1683ms (1058 modules)
+ ✓ Compiled in 2s (2421 modules)
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[Metadata Engine] Registry latent, using fallback nodes.
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 3226ms
+ GET / 200 in 2384ms
+ ✓ Compiled in 1781ms (2421 modules)
+ ○ Compiling /api/trips/auto-complete ...
+ ✓ Compiled /api/trips/auto-complete in 4.2s (1458 modules)
+ POST /api/trips/auto-complete 401 in 4762ms
+[WS] Auto-complete: 0 trip(s) closed | Unauthorized
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 2383ms
+ POST /api/trips/auto-complete 401 in 259ms
+[WS] Auto-complete: 0 trip(s) closed | Unauthorized
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 638ms
+ POST /api/trips/auto-complete 401 in 316ms
+[WS] Auto-complete: 0 trip(s) closed | Unauthorized
+ ✓ Compiled in 5.3s (1377 modules)
+ ✓ Compiled in 1000ms (1377 modules)
+ ✓ Compiled in 903ms (1377 modules)
+ ✓ Compiled in 1807ms (1377 modules)
+ ✓ Compiled in 1726ms (1377 modules)
+ ✓ Compiled in 1048ms (1377 modules)
+ ✓ Compiled in 1054ms (1377 modules)
+ ✓ Compiled in 2.6s (1377 modules)
+ ✓ Compiled in 1129ms (1377 modules)
+ ✓ Compiled in 1263ms (1377 modules)
+ ✓ Compiled in 930ms (1377 modules)
+ ✓ Compiled in 939ms (1377 modules)
+ ✓ Compiled in 1192ms (1377 modules)
+ ✓ Compiled in 1922ms (1377 modules)
+ ✓ Compiled in 1094ms (1377 modules)
+ ✓ Compiled in 1087ms (1377 modules)
+ ✓ Compiled in 1104ms (1377 modules)
+ ✓ Compiled in 933ms (1377 modules)
+ ✓ Compiled in 920ms (1377 modules)
+ ✓ Compiled in 3.7s (1377 modules)
+ ✓ Compiled in 1067ms (1377 modules)
+ ✓ Compiled in 5s (1058 modules)
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[Metadata Engine] Registry latent, using fallback nodes.
+ GET / 200 in 3098ms
+ ✓ Compiled in 1688ms (1058 modules)
+ ✓ Compiled in 4s (1058 modules)
+ ✓ Compiled in 3s (1058 modules)
+ ✓ Compiled in 2.8s (1058 modules)
+ ✓ Compiled in 4.2s (1058 modules)
+ ✓ Compiled in 2.5s (1058 modules)
+ ✓ Compiled in 2.7s (1058 modules)
+ ✓ Compiled in 3.3s (1058 modules)
+ ✓ Compiled in 2.9s (1058 modules)
+ ✓ Compiled in 2.3s (1058 modules)
+ ✓ Compiled in 11.1s (2435 modules)
+ ✓ Compiled in 3.1s (1058 modules)
+ ✓ Compiled in 6.2s (1058 modules)
+ ✓ Compiled in 4s (2437 modules)
+ ✓ Compiled in 4.6s (2632 modules)
+ ✓ Compiled in 2.8s (2632 modules)
+ ✓ Compiled in 10.1s (2618 modules)
+ ✓ Compiled in 10.9s (2618 modules)
+ ✓ Compiled in 1771ms (1058 modules)
+ ✓ Compiled in 2.5s (1058 modules)
+ ✓ Compiled in 3.4s (2436 modules)
+ ✓ Compiled in 3.9s (1058 modules)
+ ✓ Compiled in 3.8s (1058 modules)
+ ✓ Compiled in 7.7s (2436 modules)
+ ✓ Compiled in 13.6s (2384 modules)
+ ✓ Compiled in 5.9s (2370 modules)
+ ✓ Compiled in 2.8s (1032 modules)
+ ○ Compiling /api/trips/auto-complete ...
+ ✓ Compiled /api/trips/auto-complete in 6.8s (1433 modules)
+ POST /api/trips/auto-complete 401 in 7604ms
+[WS] Auto-complete: 0 trip(s) closed | Unauthorized
+ ✓ Compiled in 4.6s (1032 modules)
+ ✓ Compiled in 3s (1032 modules)
+ ✓ Compiled in 1315ms (1032 modules)
+ ✓ Compiled in 3.1s (1032 modules)
+ ✓ Compiled in 2.3s (1032 modules)
+^C^C

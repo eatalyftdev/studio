@@ -2,11 +2,9 @@ import Link from 'next/link';
 import { Gamepad2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { GAMES_REWARDS_ENABLED, GAMES_SAFETY_RULES } from '@/lib/games-policy';
+import { buildMetadata } from '@/lib/seo-config';
 
-export const metadata = {
-  title: 'Games & Rewards | EataLyft',
-  description: 'EataLyft loyalty and engagement rewards, designed without wagering or cash-out mechanics.',
-};
+export const metadata = buildMetadata('games');
 
 export default function GamesPage() {
   return (

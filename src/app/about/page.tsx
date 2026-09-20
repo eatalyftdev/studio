@@ -1,9 +1,7 @@
 import Link from 'next/link';
+import { buildMetadata } from '@/lib/seo-config';
 
-export const metadata = {
-  title: 'About EataLyft',
-  description: 'Learn how EataLyft connects customers, agencies, service professionals, Agents, and payment partners across Cameroon.',
-};
+export const metadata = buildMetadata('about');
 
 export default function AboutPage() {
   return (

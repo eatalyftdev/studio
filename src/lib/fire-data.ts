@@ -105,8 +105,8 @@ export async function updateFireDoc(
 export const ROLE_COLLECTION: Record<string, string> = {
   driver:        'drivers',
   vendor:        'vendors',
-  agent:         'agents',
-  delivery_agent:'agents',
+  agent:         'delivery_agents',
+  delivery_agent:'delivery_agents',
   handyman:      'handymen',
   nanny:         'nannies',
   hotel:         'hotels',
@@ -116,3 +116,36 @@ export const ROLE_COLLECTION: Record<string, string> = {
   superAdmin:    'admins',
   super_admin:   'admins',
 };
+
+// ── Role → Collection resolution with legacy alias fallback ─────────────────
+
+/**
+ * Resolve the Firestore collection for a profile document.
+ * Uses the canonical collection from ROLE_COLLECTION, then falls back to the
+ * legacy alias (e.g. `agents` for delivery_agents) if the canonical doc is
+ * missing — mirrors `src/app/agent/layout.tsx` behaviour.
+ */
+export async function resolveProfileCollection(
+  db: Firestore,
+  role: string,
+  uid: string,
+): Promise<string> {
+  const canonical = ROLE_COLLECTION[role] ?? 'users';
+  const aliases: Record<string, string> = {
+    delivery_agents: 'agents',
+  };
+  try {
+    const snap = await db.collection(canonical).doc(uid).get();
+    if (snap.exists) return canonical;
+  } catch {
+    return canonical;
+  }
+  const legacy = aliases[canonical];
+  if (legacy) {
+    try {
+      const legacySnap = await db.collection(legacy).doc(uid).get();
+      if (legacySnap.exists) return legacy;
+    } catch { /* fall through to canonical */ }
+  }
+  return canonical;
+}

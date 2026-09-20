@@ -25,14 +25,46 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["var(--font-plus-jakarta)", "Plus Jakarta Sans", "sans-serif"],
-        body: ["var(--font-noto-sans)", "Noto Sans", "sans-serif"],
+        sans: ["var(--font-poppins)", "Poppins", "system-ui", "sans-serif"],
+        display: ["var(--font-poppins)", "Poppins", "system-ui", "sans-serif"],
+        body: ["var(--font-poppins)", "Poppins", "system-ui", "sans-serif"],
         code: ['monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
         'background-dark': '#221010',
         foreground: 'hsl(var(--foreground))',
+        brand: {
+          DEFAULT: 'var(--el-brand-primary)',
+          hover: 'var(--el-brand-hover)',
+          active: 'var(--el-brand-active)',
+          fg: 'var(--el-brand-fg)',
+          soft: 'var(--el-brand-soft)',
+          'soft-strong': 'var(--el-brand-soft-strong)',
+          glow: 'var(--el-glow)',
+        },
+        surface: {
+          DEFAULT: 'var(--el-bg-surface)',
+          elevated: 'var(--el-bg-elevated)',
+        },
+        ink: 'var(--el-ink)',
+        'border-soft': 'var(--el-border-default)',
+        success: {
+          DEFAULT: 'var(--el-success)',
+          soft: 'var(--el-success-soft)',
+        },
+        warning: {
+          DEFAULT: 'var(--el-warning)',
+          soft: 'var(--el-warning-soft)',
+        },
+        error: {
+          DEFAULT: 'var(--el-error)',
+          soft: 'var(--el-error-soft)',
+        },
+        info: {
+          DEFAULT: 'var(--el-info)',
+          soft: 'var(--el-info-soft)',
+        },
         card: {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
@@ -83,6 +115,8 @@ export default {
         xl: "1rem",
         "2xl": "1.25rem",
         "3xl": "1.5rem",
+        card: "var(--el-radius-card)",
+        pill: "var(--el-radius-pill)",
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
       },
@@ -148,6 +182,26 @@ export default {
           '0%': { backgroundPosition: '0 0' },
           '100%': { backgroundPosition: '-40px 0' },
         },
+        marquee: {
+          '0%': { transform: 'translateX(0)' },
+          '100%': { transform: 'translateX(-50%)' },
+        },
+        'marquee-reverse': {
+          '0%': { transform: 'translateX(-50%)' },
+          '100%': { transform: 'translateX(0)' },
+        },
+        shimmer: {
+          '0%': { backgroundPosition: '200% 0' },
+          '100%': { backgroundPosition: '-200% 0' },
+        },
+        float: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-10px)' },
+        },
+        'pulse-glow': {
+          '0%, 100%': { opacity: '0.6' },
+          '50%': { opacity: '1' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
@@ -159,9 +213,22 @@ export default {
         'car-cruise': 'car-cruise 2.2s ease-in-out infinite',
         'car-drive': 'car-drive 6s ease-in-out infinite',
         'road-scroll': 'road-scroll 0.5s linear infinite',
+        marquee: 'marquee 40s linear infinite',
+        'marquee-slow': 'marquee 60s linear infinite',
+        'marquee-reverse': 'marquee-reverse 40s linear infinite',
+        shimmer: 'shimmer 2.2s linear infinite',
+        float: 'float 6s ease-in-out infinite',
+        'pulse-glow': 'pulse-glow 3s ease-in-out infinite',
+      },
+      backgroundImage: {
+        'brand-gradient': 'var(--el-brand-gradient)',
+        'brand-radial': 'radial-gradient(1200px 600px at 50% 0%, var(--el-glow) 0%, transparent 60%)',
       },
       boxShadow: {
         'neon': '0 0 10px rgba(242, 13, 13, 0.5), 0 0 20px rgba(242, 13, 13, 0.3)',
+        'glow-brand': '0 0 48px 0 var(--el-glow)',
+        card: 'var(--el-shadow-card)',
+        pop: 'var(--el-shadow-pop)',
       }
     },
   },

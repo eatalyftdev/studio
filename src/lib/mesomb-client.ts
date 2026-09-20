@@ -1,16 +1,19 @@
 /**
- * @fileOverview EataLyft Payment Microservice Client
- * Central wrapper for all payment operations via https://eatapay.eatalyft.cm
+ * @fileOverview EataLyft Payment Client — In-System Execution
+ * Central wrapper for all payment operations. MeSomb runs DIRECTLY inside the
+ * Next.js server runtime via `@/lib/mesomb-service` (no external microservice).
+ * Other providers (cards, deposits, remittances) plug in through the provider
+ * adapter seam in `@/lib/payments/providers`.
  *
  * Set PAYMENT_SIMULATION=true in environment variables to simulate payments
  * without a live MeSomb connection (useful for development and testing).
  *
- * DO NOT call the MeSomb SDK directly from the EataLyft main app.
- * All payment operations must go through this client.
+ * The legacy external microservice (https://eatapay.eatalyft.cm) is only used
+ * if USE_EXTERNAL_PAYMENT_SERVICE=true is explicitly set in the environment.
  *
- * IMPORTANT: The microservice result tells us the payment was DISPATCHED,
- * not confirmed. Final status ALWAYS comes from the MeSomb webhook.
- * Do NOT credit wallets or update mission status based on this response.
+ * IMPORTANT: The dispatch result tells us the payment was DISPATCHED, not
+ * confirmed. Final status ALWAYS comes from the MeSomb webhook
+ * (/api/webhook/mesomb). Never credit wallets based on this response.
  */
 
 const MICROSERVICE_URL =
@@ -231,17 +234,50 @@ export async function collectPayment(
 ): Promise<MicroservicePaymentResult> {
   if (IS_SIMULATION) return simulatePaymentSuccess(input);
 
-  const body: Record<string, any> = {
-    phone:   input.phone,
-    amount:  input.amount,
-    service: input.service,
-    type:    input.type,
-    userId:  input.userId,
-    mode:    input.mode || 'asynchronous',
-  };
-  if (input.trxID)    body.trxID    = input.trxID;
-  if (input.customer) body.customer = input.customer;
-  return callMicroservice('/api/payments/collect', 'POST', body);
+  // Native In-System Execution: execute directly on the server without external microservice
+  try {
+    const { collect } = await import('@/lib/mesomb-service');
+    const res = await collect({
+      phone: input.phone,
+      amount: input.amount,
+      service: input.service,
+      type: input.type,
+      userId: input.userId,
+      trxID: input.trxID,
+      mode: input.mode,
+      customer: input.customer,
+    });
+    return {
+      success: res.success,
+      transactionId: res.transactionId,
+      reference: res.reference,
+      status: res.status,
+      message: res.message,
+      simulated: res.simulated,
+      raw: res.raw,
+    };
+  } catch (err: any) {
+    console.error('[EataPay Native] collectPayment error:', err);
+    // If native fails, fallback to callMicroservice if MICROSERVICE_URL is defined
+    if (MICROSERVICE_URL && process.env.USE_EXTERNAL_PAYMENT_SERVICE === 'true') {
+      const body: Record<string, any> = {
+        phone:   input.phone,
+        amount:  input.amount,
+        service: input.service,
+        type:    input.type,
+        userId:  input.userId,
+        mode:    input.mode || 'asynchronous',
+      };
+      if (input.trxID)    body.trxID    = input.trxID;
+      if (input.customer) body.customer = input.customer;
+      return callMicroservice('/api/payments/collect', 'POST', body);
+    }
+    return {
+      success: false,
+      error: 'PAYMENT_FAILED',
+      message: err?.message || 'Payment collection failed',
+    };
+  }
 }
 
 /**
@@ -251,7 +287,32 @@ export async function depositPayment(
   input: DepositPaymentInput
 ): Promise<MicroservicePaymentResult> {
   if (IS_SIMULATION) return simulatePaymentSuccess(input);
-  return callMicroservice('/api/payments/deposit', 'POST', input);
+
+  try {
+    const { deposit } = await import('@/lib/mesomb-service');
+    const res = await deposit({
+      phone: input.phone,
+      amount: input.amount,
+      service: input.service,
+      userId: input.userId,
+    });
+    return {
+      success: res.success,
+      transactionId: res.transactionId,
+      reference: res.reference,
+      status: res.status,
+      message: res.message,
+      simulated: res.simulated,
+      raw: res.raw,
+    };
+  } catch (err: any) {
+    console.error('[EataPay Native] depositPayment error:', err);
+    return {
+      success: false,
+      error: 'DEPOSIT_FAILED',
+      message: err?.message || 'Deposit failed',
+    };
+  }
 }
 
 /**
@@ -261,18 +322,38 @@ export async function refundTransaction(
   input: RefundPaymentInput
 ): Promise<MicroservicePaymentResult> {
   if (IS_SIMULATION) return simulatePaymentSuccess(input);
+
+  // No native refund endpoint exists in the API — MeSomb handles reversals
+  // out-of-band. Refuse silently rather than calling the retired microservice.
+  if (process.env.USE_EXTERNAL_PAYMENT_SERVICE !== 'true') {
+    return {
+      success: false,
+      error: 'REFUND_REQUIRES_GATEWAY',
+      message: 'Refunds are processed manually against the gateway. No automatic refund route is configured.',
+    };
+  }
   return callMicroservice('/api/payments/refund', 'POST', input);
 }
 
 /**
- * Fetch all transactions logged by the microservice.
+ * Fetch transaction statuses directly from MeSomb (in-system).
  */
-export async function getTransactions(): Promise<MicroservicePaymentResult> {
-  return callMicroservice('/api/payments/transactions', 'GET');
+export async function getTransactions(ids: string[]): Promise<MicroservicePaymentResult> {
+  if (IS_SIMULATION) return simulatePaymentSuccess({ ids });
+
+  try {
+    const results = await Promise.all(
+      ids.map((id) => import('@/lib/mesomb-service').then((m) => m.checkStatus(id)))
+    );
+    return { success: true, transactions: results };
+  } catch (err: any) {
+    console.error('[EataPay Native] getTransactions error:', err?.message);
+    return { success: false, error: 'TRANSACTIONS_FAILED', message: err?.message || 'Failed to fetch transactions' };
+  }
 }
 
 /**
- * Check a specific transaction's current status.
+ * Check a specific transaction's current status (native in-system call).
  */
 export async function checkTransaction(
   reference: string
@@ -286,14 +367,28 @@ export async function checkTransaction(
       simulated: true,
     };
   }
-  return callMicroservice(
-    `/api/payments/transactions/check?reference=${encodeURIComponent(reference)}`,
-    'GET'
-  );
+
+  try {
+    const { checkStatus } = await import('@/lib/mesomb-service');
+    const res = await checkStatus(reference);
+    if (!res.success) {
+      return { success: false, error: res.error || 'CHECK_FAILED', message: res.message || 'Status check failed' };
+    }
+    return {
+      success: true,
+      transactionId: res.transactionId || reference,
+      reference: res.reference || reference,
+      status: res.status || 'PENDING',
+      raw: res.raw,
+    };
+  } catch (err: any) {
+    console.error('[EataPay Native] checkTransaction error:', err?.message);
+    return { success: false, error: 'CHECK_FAILED', message: err?.message || 'Status check failed' };
+  }
 }
 
 /**
- * Get the microservice system health/status.
+ * Payment system health/status — reports the in-system MeSomb configuration.
  */
 export async function getMicroserviceStatus(): Promise<MicroservicePaymentResult> {
   if (IS_SIMULATION) {
@@ -304,5 +399,15 @@ export async function getMicroserviceStatus(): Promise<MicroservicePaymentResult
       simulated: true,
     };
   }
-  return callMicroservice('/api/payments/status', 'GET', undefined, 5_000);
+  const { isMeSombConfigured } = await import('@/lib/mesomb-service');
+  const configured = isMeSombConfigured();
+  return {
+    success: true,
+    status: configured ? 'configured' : 'unconfigured',
+    mode: 'native',
+    configured,
+    message: configured
+      ? 'In-system MeSomb execution ready (no external microservice).'
+      : 'MeSomb credentials missing — set MESOMB_APPLICATION_KEY, MESOMB_ACCESS_KEY, MESOMB_SECRET_KEY.',
+  };
 }

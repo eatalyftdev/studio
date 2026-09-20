@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, User as UserIcon, LogOut, Globe, Download, Smartphone, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ThemeSwitch } from '@/components/shadcn-space/switch/switch-03';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { performLogout } from '@/lib/logout';
 import {
@@ -33,7 +33,7 @@ const navLinks = [
 ];
 
 export function ThemeToggleButton() {
-  return <ThemeSwitch className="rounded-full" />;
+  return <ThemeToggle size="sm" />;
 }
 
 function LanguageToggleButton() {

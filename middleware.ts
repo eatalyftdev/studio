@@ -7,7 +7,6 @@ import {
   AUTH_PROTECTED_PREFIXES,
   ALL_LOGIN_PAGES,
   ROLE_DASHBOARD,
-  ADMIN_ROLES,
   getLoginForPath,
 } from '@/lib/auth/roles'
 
@@ -68,12 +67,35 @@ export async function middleware(request: NextRequest) {
     )
   }
 
-  // ── Role mismatch: customer / driver / etc. trying /admin/* ───
-  if (isLoggedIn && role && pathname.startsWith('/admin')) {
-    if (!ADMIN_ROLES.includes(role as any)) {
-      return NextResponse.redirect(
-        new URL(ROLE_DASHBOARD[role] ?? '/user/dashboard', request.url)
-      )
+  // ── Role-based Panel Access Control ──────────────────────────
+  // Prevent any user from accessing another role's dashboard/panel
+  const PANEL_ROLE_RULES: Array<{ prefix: string; allowedRoles: string[] }> = [
+    { prefix: '/admin',      allowedRoles: ['superadmin', 'admin', 'super_admin'] },
+    { prefix: '/vendor',     allowedRoles: ['vendor', 'shop', 'admin', 'superadmin'] },
+    { prefix: '/driver',     allowedRoles: ['driver', 'admin', 'superadmin'] },
+    { prefix: '/agent',      allowedRoles: ['agent', 'delivery_agent', 'admin', 'superadmin'] },
+    { prefix: '/agency',     allowedRoles: ['agency_manager', 'agency_owner', 'agency', 'sub_agent', 'admin', 'superadmin'] },
+    { prefix: '/station',    allowedRoles: ['sub_agent', 'agency_manager', 'agency', 'admin', 'superadmin'] },
+    { prefix: '/dispatch',   allowedRoles: ['dispatch', 'admin', 'superadmin'] },
+    { prefix: '/ledger',     allowedRoles: ['accountant', 'ledger', 'admin', 'superadmin'] },
+    { prefix: '/hotel',      allowedRoles: ['hotel', 'hotel_manager', 'admin', 'superadmin'] },
+    { prefix: '/handyman',   allowedRoles: ['handyman', 'admin', 'superadmin'] },
+    { prefix: '/nanny',      allowedRoles: ['nanny', 'maid', 'cleaner', 'admin', 'superadmin'] },
+    { prefix: '/creator',    allowedRoles: ['creator', 'influencer', 'admin', 'superadmin'] },
+    { prefix: '/influencer', allowedRoles: ['influencer', 'creator', 'admin', 'superadmin'] },
+    { prefix: '/shop',       allowedRoles: ['shop', 'vendor', 'admin', 'superadmin'] },
+  ];
+
+  if (isLoggedIn && role) {
+    for (const rule of PANEL_ROLE_RULES) {
+      if (pathname.startsWith(rule.prefix)) {
+        if (!rule.allowedRoles.includes(role)) {
+          return NextResponse.redirect(
+            new URL(ROLE_DASHBOARD[role] ?? '/user/dashboard', request.url)
+          );
+        }
+        break;
+      }
     }
   }
 
@@ -81,16 +103,6 @@ export async function middleware(request: NextRequest) {
   if (isLoggedIn && session?.mustChangePassword && pathname !== '/admin/change-password') {
     return NextResponse.redirect(
       new URL('/admin/change-password', request.url)
-    )
-  }
-
-  // ── Root → dashboard or login ──────────────────────────────────
-  if (pathname === '/') {
-    return NextResponse.redirect(
-      new URL(
-        isLoggedIn && role ? (ROLE_DASHBOARD[role] ?? '/user/dashboard') : '/login',
-        request.url
-      )
     )
   }
 

@@ -1,15 +1,17 @@
 import React from 'react';
 
 /**
- * @fileOverview EataLyft Horizon — Comprehensive Structured Data (JSON-LD)
- * Emits a rich schema graph for maximum SEO presence and rich results:
- *  • Organization  — brand identity + social handles + contact
- *  • LocalBusiness — physical location / geo / ratings
- *  • WebSite       — sitelinks search box eligibility
- *  • MobileApplication — PWA signals + feature list + ratings
- *  • Service × 6   — ride, food, parcel, bus, handyman, nanny (with offers)
- *  • SiteNavigationElement — primary navigation
- *  • ItemList      — featured services ordered list
+ * @fileOverview EataLyft — Global Structured Data (JSON-LD)
+ * Emits only brand-level, page-visible schema (applied on every page):
+ *  • Organization  — brand identity + social handles + contact + logo
+ *  • WebSite       — site identity (no fake sitelinks-search actions)
+ *  • MobileApplication — PWA signals (feature list only, no fabricated ratings)
+ *  • SiteNavigationElement — primary navigation (visible in every header)
+ *  • ItemList      — featured services (mirrors the homepage/services hub)
+ *
+ * Per-page schema (Service, BreadcrumbList, FAQPage, Article) is emitted by
+ * page layouts and route files — see src/components/seo/jsonld.tsx.
+ * No fabricated reviews, ratings, or reviewCounts are emitted anywhere.
  */
 export default function StructuredData() {
   const BASE_URL = 'https://eatalyft.cm';
@@ -33,7 +35,7 @@ export default function StructuredData() {
       },
       image: {
         '@type': 'ImageObject',
-        url: `${BASE_URL}/favicon.png`,
+        url: `${BASE_URL}/opengraph-image`,
         width: 1200,
         height: 630,
       },
@@ -56,7 +58,6 @@ export default function StructuredData() {
           contactType: 'customer service',
           areaServed: 'CM',
           availableLanguage: ['French', 'English'],
-          contactOption: 'TollFree',
         },
         {
           '@type': 'ContactPoint',
@@ -86,88 +87,26 @@ export default function StructuredData() {
       ],
     },
 
-    // ── 2. LocalBusiness ───────────────────────────────────────────────────
-    {
-      '@type': ['LocalBusiness', 'TransportationCompany'],
-      '@id': `${BASE_URL}/#localbusiness`,
-      name: 'EataLyft Technologies Ltd',
-      url: BASE_URL,
-      telephone: '+237676998732',
-      email: 'support@eatalyft.cm',
-      priceRange: '₣₣',
-      currenciesAccepted: 'XAF',
-      paymentAccepted: 'Mobile Money, Cash, MTN MoMo, Orange Money',
-      image: `${BASE_URL}/favicon.png`,
-      logo: `${BASE_URL}/icons/icon-512x512.png`,
-      address: {
-        '@type': 'PostalAddress',
-        streetAddress: 'Bamenda Commercial Avenue',
-        addressLocality: 'Bamenda',
-        addressRegion: 'North West',
-        postalCode: '00237',
-        addressCountry: 'CM',
-      },
-      geo: {
-        '@type': 'GeoCoordinates',
-        latitude: 5.9631,
-        longitude: 10.1591,
-      },
-      hasMap: 'https://maps.google.com/?q=Bamenda,Cameroon',
-      openingHoursSpecification: {
-        '@type': 'OpeningHoursSpecification',
-        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-        opens: '00:00',
-        closes: '23:59',
-      },
-      areaServed: [
-        { '@type': 'City', name: 'Bamenda' },
-        { '@type': 'City', name: 'Douala' },
-        { '@type': 'City', name: 'Yaoundé' },
-        { '@type': 'City', name: 'Bafoussam' },
-        { '@type': 'City', name: 'Buea' },
-        { '@type': 'Country', name: 'Cameroon' },
-      ],
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: '4.7',
-        reviewCount: '1250',
-        bestRating: '5',
-        worstRating: '1',
-      },
-    },
-
-    // ── 3. WebSite — SearchAction for sitelinks search box ────────────────
+    // ── 2. WebSite ─────────────────────────────────────────────────────────
     {
       '@type': 'WebSite',
       '@id': `${BASE_URL}/#website`,
       url: BASE_URL,
       name: 'EataLyft',
-      alternateName: ['EataLyft Horizon', 'EataLyft Cameroon'],
+      alternateName: ['EataLyft Cameroon', 'EataLyft Super App'],
       description: "Cameroon's smart mobility super app — rides, food, parcels, bus tickets, and smart services in one tap",
       publisher: { '@id': `${BASE_URL}/#organization` },
-      potentialAction: [
-        {
-          '@type': 'SearchAction',
-          target: { '@type': 'EntryPoint', urlTemplate: `${BASE_URL}/food?q={search_term_string}` },
-          'query-input': 'required name=search_term_string',
-        },
-        {
-          '@type': 'OrderAction',
-          target: { '@type': 'EntryPoint', urlTemplate: `${BASE_URL}/ride` },
-          name: 'Book a Ride',
-        },
-      ],
       inLanguage: ['en-CM', 'fr-CM'],
       copyrightYear: '2024',
       copyrightHolder: { '@id': `${BASE_URL}/#organization` },
     },
 
-    // ── 4. MobileApplication ───────────────────────────────────────────────
+    // ── 3. MobileApplication ───────────────────────────────────────────────
     {
       '@type': 'MobileApplication',
       '@id': `${BASE_URL}/#app`,
       name: 'EataLyft',
-      operatingSystem: 'Android, iOS, Windows',
+      operatingSystem: 'Android, iOS',
       applicationCategory: 'LifestyleApplication',
       applicationSubCategory: 'Transportation',
       description: 'Book rides, order food, send parcels, buy bus tickets, and hire home services — all in one Cameroon super app.',
@@ -183,7 +122,6 @@ export default function StructuredData() {
         'Real-time GPS Tracking',
         'Mobile Money Payments',
       ],
-      screenshot: `${BASE_URL}/favicon.png`,
       offers: {
         '@type': 'Offer',
         price: '0',
@@ -192,95 +130,9 @@ export default function StructuredData() {
       },
       publisher: { '@id': `${BASE_URL}/#organization` },
       author: { '@id': `${BASE_URL}/#organization` },
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: '4.7',
-        reviewCount: '1250',
-        bestRating: '5',
-      },
     },
 
-    // ── 5. Services ────────────────────────────────────────────────────────
-    {
-      '@type': 'Service',
-      '@id': `${BASE_URL}/ride#service`,
-      name: 'EataLyft Ride',
-      description: 'Affordable ride-hailing across Cameroon — book a motorbike, car, or VIP vehicle in seconds. Available 24/7 in Bamenda, Douala, and Yaoundé.',
-      url: `${BASE_URL}/ride`,
-      image: `${BASE_URL}/favicon.png`,
-      provider: { '@id': `${BASE_URL}/#organization` },
-      areaServed: { '@type': 'Country', name: 'Cameroon' },
-      serviceType: 'Ride Hailing',
-      category: 'Transportation',
-      offers: { '@type': 'Offer', priceCurrency: 'XAF', availability: 'https://schema.org/InStock' },
-    },
-    {
-      '@type': 'Service',
-      '@id': `${BASE_URL}/food#service`,
-      name: 'EataLyft Food',
-      description: 'Order from top restaurants and local kitchens with fast delivery to your door across Cameroon.',
-      url: `${BASE_URL}/food`,
-      image: `${BASE_URL}/favicon.png`,
-      provider: { '@id': `${BASE_URL}/#organization` },
-      areaServed: { '@type': 'Country', name: 'Cameroon' },
-      serviceType: 'Food Delivery',
-      category: 'Food & Beverage',
-      offers: { '@type': 'Offer', priceCurrency: 'XAF', availability: 'https://schema.org/InStock' },
-    },
-    {
-      '@type': 'Service',
-      '@id': `${BASE_URL}/parcel#service`,
-      name: 'EataLyft Parcel',
-      description: 'Same-day parcel and logistics delivery for individuals and businesses across Cameroon with real-time GPS tracking.',
-      url: `${BASE_URL}/parcel`,
-      image: `${BASE_URL}/favicon.png`,
-      provider: { '@id': `${BASE_URL}/#organization` },
-      areaServed: { '@type': 'Country', name: 'Cameroon' },
-      serviceType: 'Parcel Delivery',
-      category: 'Logistics',
-      offers: { '@type': 'Offer', priceCurrency: 'XAF', availability: 'https://schema.org/InStock' },
-    },
-    {
-      '@type': 'Service',
-      '@id': `${BASE_URL}/bus#service`,
-      name: 'EataLyft Bus',
-      description: 'Book inter-city and regional bus tickets from your phone. Travel between Bamenda, Douala, Yaoundé, and across Cameroon.',
-      url: `${BASE_URL}/bus`,
-      image: `${BASE_URL}/favicon.png`,
-      provider: { '@id': `${BASE_URL}/#organization` },
-      areaServed: { '@type': 'Country', name: 'Cameroon' },
-      serviceType: 'Bus Booking',
-      category: 'Transportation',
-      offers: { '@type': 'Offer', priceCurrency: 'XAF', availability: 'https://schema.org/InStock' },
-    },
-    {
-      '@type': 'Service',
-      '@id': `${BASE_URL}/handyman#service`,
-      name: 'EataLyft Handyman',
-      description: 'Book verified plumbers, electricians, painters, and other skilled tradespeople on-demand across Cameroon.',
-      url: `${BASE_URL}/handyman`,
-      image: `${BASE_URL}/favicon.png`,
-      provider: { '@id': `${BASE_URL}/#organization` },
-      areaServed: { '@type': 'Country', name: 'Cameroon' },
-      serviceType: 'Home Services',
-      category: 'Home & Garden',
-      offers: { '@type': 'Offer', priceCurrency: 'XAF', availability: 'https://schema.org/InStock' },
-    },
-    {
-      '@type': 'Service',
-      '@id': `${BASE_URL}/nanny#service`,
-      name: 'EataLyft Nanny',
-      description: 'Connect with certified nannies and caregivers for reliable, professional childcare across Cameroon.',
-      url: `${BASE_URL}/nanny`,
-      image: `${BASE_URL}/favicon.png`,
-      provider: { '@id': `${BASE_URL}/#organization` },
-      areaServed: { '@type': 'Country', name: 'Cameroon' },
-      serviceType: 'Childcare',
-      category: 'Personal Services',
-      offers: { '@type': 'Offer', priceCurrency: 'XAF', availability: 'https://schema.org/InStock' },
-    },
-
-    // ── 6. SiteNavigationElement ───────────────────────────────────────────
+    // ── 4. SiteNavigationElement ───────────────────────────────────────────
     {
       '@type': 'SiteNavigationElement',
       '@id': `${BASE_URL}/#navigation`,
@@ -294,13 +146,16 @@ export default function StructuredData() {
         { '@type': 'WebPage', name: 'Handyman', url: `${BASE_URL}/handyman` },
         { '@type': 'WebPage', name: 'Nanny', url: `${BASE_URL}/nanny` },
         { '@type': 'WebPage', name: 'Travel', url: `${BASE_URL}/travel` },
+        { '@type': 'WebPage', name: 'Hotels', url: `${BASE_URL}/hotels` },
+        { '@type': 'WebPage', name: 'Gift Cards', url: `${BASE_URL}/gift-cards` },
+        { '@type': 'WebPage', name: 'eSIM', url: `${BASE_URL}/esim` },
         { '@type': 'WebPage', name: 'Blog', url: `${BASE_URL}/blog` },
         { '@type': 'WebPage', name: 'Contact', url: `${BASE_URL}/contact` },
         { '@type': 'WebPage', name: 'FAQ', url: `${BASE_URL}/faq` },
       ],
     },
 
-    // ── 7. ItemList — Featured Services ────────────────────────────────────
+    // ── 5. ItemList — Featured Services ────────────────────────────────────
     {
       '@type': 'ItemList',
       '@id': `${BASE_URL}/#services-list`,
@@ -314,6 +169,8 @@ export default function StructuredData() {
         { '@type': 'ListItem', position: 5, name: 'Handyman Services', url: `${BASE_URL}/handyman` },
         { '@type': 'ListItem', position: 6, name: 'Nanny & Childcare', url: `${BASE_URL}/nanny` },
         { '@type': 'ListItem', position: 7, name: 'Travel & Flights', url: `${BASE_URL}/travel` },
+        { '@type': 'ListItem', position: 8, name: 'Gift Cards', url: `${BASE_URL}/gift-cards` },
+        { '@type': 'ListItem', position: 9, name: 'eSIM & Data Plans', url: `${BASE_URL}/esim` },
       ],
     },
   ];

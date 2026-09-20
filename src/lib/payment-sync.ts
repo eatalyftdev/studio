@@ -39,6 +39,7 @@ function basePaymentFields(params: {
   serviceType?: string;
   serviceId?: string | null;
   amountXaf?: number;
+  currency?: string;
   provider?: string;
   providerRef?: string | null;
   status: string;
@@ -55,7 +56,7 @@ function basePaymentFields(params: {
     service_id: params.serviceId ?? null,
     amount_xaf: amount,
     amount,
-    currency: 'XAF',
+    currency: params.currency || 'XAF',
     provider: params.provider ?? null,
     service: params.provider ?? null,
     provider_ref: params.providerRef ?? null,
@@ -89,6 +90,7 @@ export interface PendingSyncParams {
   serviceType: string;
   serviceId?: string | null;
   amountXaf: number;
+  currency?: string;
   provider?: string;
   providerRef?: string | null;
   initiatedAt?: string;
@@ -109,6 +111,7 @@ export interface FinalSyncParams {
   serviceType?: string;
   serviceId?: string | null;
   amountXaf?: number;
+  currency?: string;
   provider?: string;
   providerRef?: string | null;
   status: string;

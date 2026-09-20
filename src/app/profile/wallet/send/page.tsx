@@ -25,6 +25,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
 import { apiClient } from '@/lib/api-client';
 import { ProfileSubHeader } from '@/components/profile-sub-header';
+import { KycGateCta } from '@/components/kyc/KycGateCta';
 import BottomNav from '@/components/bottom-nav';
 import { cn } from '@/lib/utils';
 import { SlideToConfirmButton } from '@/components/shadcn-space/button/button-28';
@@ -174,6 +175,8 @@ export default function SendMoneyPage() {
           <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">EataPay Balance</span>
           <span className="text-sm font-black tracking-tight">XAF {fmt(balance)}</span>
         </div>
+
+        <KycGateCta requiredTier={1} />
 
         {/* Stepper */}
         <Stepper step={step} />

@@ -663,8 +663,19 @@ setInterval(wahaKeepalive, WAHA_KEEPALIVE_INTERVAL);
 setTimeout(wahaKeepalive, 30_000);
 
 // ── Start ────────────────────────────────────────────────────────────────────
-httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 EataLyft WebSocket Engine v3.0 on port ${PORT}`);
-  console.log(`   Roles: admin | user | driver | agent | vendor | handyman | nanny | agency | dispatch`);
-  console.log(`   Proximity: drivers/agents ≤${DEFAULT_DRIVER_RADIUS}km | dispatch ≤${DEFAULT_DISPATCH_RADIUS}km`);
-});
+function startWebSocketServer(port = PORT) {
+  if (!httpServer.listening) {
+    httpServer.listen(port, '0.0.0.0', () => {
+      console.log(`🚀 EataLyft WebSocket Engine v3.0 on port ${port}`);
+      console.log(`   Roles: admin | user | driver | agent | vendor | handyman | nanny | agency | dispatch`);
+      console.log(`   Proximity: drivers/agents ≤${DEFAULT_DRIVER_RADIUS}km | dispatch ≤${DEFAULT_DISPATCH_RADIUS}km`);
+    });
+  }
+  return httpServer;
+}
+
+if (require.main === module) {
+  startWebSocketServer();
+}
+
+module.exports = { startWebSocketServer, httpServer, io };

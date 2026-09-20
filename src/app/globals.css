@@ -19,9 +19,9 @@
   --max-wide:     1536px;
 
   /* Colors */
-  --color-primary:        #0071E3;
-  --color-primary-hover:  #006EDB;
-  --color-primary-active: #0076DF;
+  --color-primary:        #DC2626;
+  --color-primary-hover:  #B91C1C;
+  --color-primary-active: #991B1B;
 
   --color-text-primary:   #1D1D1F;
   --color-text-secondary: #333336;
@@ -38,8 +38,8 @@
   --color-overlay:        rgba(0, 0, 0, 0.8);
 
   /* Typography */
-  --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body:    'SF Pro Text',    -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: var(--font-poppins), 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body:    var(--font-poppins), 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* ── Spacing Scale ── */
   --space-1:  4px;
@@ -83,7 +83,8 @@
   /* ── Radius Scale ── */
   --radius-input:  8px;
   --radius-button: 50px;   /* pill */
-  --radius-card:   0px;
+  --radius-card:   12px;
+  --radius-pill:   999px;
   --radius-sm:  8px;
   --radius-md:  12px;
   --radius-lg:  16px;
@@ -101,7 +102,7 @@
   --card-foreground: 0 0% 3.9%;
   --popover: 0 0% 100%;
   --popover-foreground: 0 0% 3.9%;
-  --primary: 0 89% 49%;
+  --primary: 0 73% 51%;
   --primary-foreground: 0 0% 98%;
   --secondary: 0 0% 96.1%;
   --secondary-foreground: 0 0% 9%;
@@ -113,19 +114,19 @@
   --destructive-foreground: 0 0% 98%;
   --border: 0 0% 89.8%;
   --input: 0 0% 89.8%;
-  --ring: 0 89% 49%;
+  --ring: 0 73% 51%;
   --radius: 0.75rem;
   --surface-highlight: 0 40% 15%;
 
   /* Sidebar Tokens */
   --sidebar-background: 0 0% 100%;
   --sidebar-foreground: 240 5.3% 26.1%;
-  --sidebar-primary: 210 100% 45%;
+  --sidebar-primary: 0 73% 51%;
   --sidebar-primary-foreground: 0 0% 98%;
   --sidebar-accent: 240 4.8% 95.9%;
   --sidebar-accent-foreground: 240 5.9% 10%;
   --sidebar-border: 240 5.9% 90%;
-  --sidebar-ring: 210 100% 45%;
+  --sidebar-ring: 0 73% 51%;
 }
 
 
@@ -134,21 +135,21 @@
 body {
   font-family: var(--font-body);
   font-size: 17px;
-  line-height: 25px;
-  color: var(--color-text-primary);
-  background: var(--color-bg);
+  line-height: 1.6;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 h1, h2, h3, h4, h5 {
   font-family: var(--font-display);
-  color: var(--color-text-primary);
+  color: hsl(var(--foreground));
   margin-top: 0;
 }
 
 a {
-  color: var(--color-text-primary);
+  color: hsl(var(--foreground));
   text-decoration: none;
   transition: color 0.2s ease;
 }
@@ -164,7 +165,7 @@ img, video { max-width: 100%; display: block; }
     --card-foreground: 0 0% 98%;
     --popover: 240 10% 3.9%;
     --popover-foreground: 0 0% 98%;
-    --primary: 0 89% 49%;
+    --primary: 0 84% 60%;
     --primary-foreground: 0 0% 98%;
     --secondary: 240 3.7% 15.9%;
     --secondary-foreground: 0 0% 98%;
@@ -176,20 +177,139 @@ img, video { max-width: 100%; display: block; }
     --destructive-foreground: 0 0% 98%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
-    --ring: 0 89% 49%;
+    --ring: 0 84% 60%;
     --card-dark: 240 10% 3.9%;
     --card-border: 240 3.7% 15.9%;
 
     /* Sidebar Tokens Dark */
     --sidebar-background: 240 10% 3.9%;
     --sidebar-foreground: 240 5% 96.1%;
-    --sidebar-primary: 0 89% 49%;
+    --sidebar-primary: 0 84% 60%;
     --sidebar-primary-foreground: 0 0% 98%;
     --sidebar-accent: 240 3.7% 15.9%;
     --sidebar-accent-foreground: 240 5% 96.1%;
     --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 0 89% 49%;
+    --sidebar-ring: 0 84% 60%;
   }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   EataLyft Premium Fintech Design Tokens (semantic layer)
+   The ONLY source of truth for marketing/dashboard visuals.
+   Components MUST reference these --el-* tokens (or Tailwind aliases
+   mapped to them in tailwind.config.ts). No raw hex in components.
+   Light values are AA-verified against #FFFFFF/#DDD backgrounds;
+   dark values are AA-verified against #09090B/#1B1B1F surfaces.
+   ══════════════════════════════════════════════════════════════════ */
+:root {
+  color-scheme: light;
+
+  /* Backgrounds */
+  --el-bg-primary:   #FFFFFF;
+  --el-bg-surface:   #FAFAFA;
+  --el-bg-elevated:  #FFFFFF;
+
+  /* Borders */
+  --el-border-default: #E4E4E7;
+  --el-border-soft:    rgba(10, 10, 10, 0.08);
+
+  /* Text */
+  --el-text-primary: #0A0A0A;
+  --el-text-muted:   #52525B;
+  --el-ink:          #0A0A0A;
+
+  /* Brand */
+  --el-brand-primary:     #DC2626;
+  --el-brand-hover:       #B91C1C;
+  --el-brand-active:      #991B1B;
+  --el-brand-fg:          #FFFFFF;
+  --el-brand-soft:        rgba(220, 38, 38, 0.10);
+  --el-brand-soft-strong: rgba(220, 38, 38, 0.18);
+  --el-brand-gradient:    linear-gradient(135deg, #EF4444 0%, #7F1D1D 100%);
+  --el-glow:              rgba(220, 38, 38, 0.22);
+  --el-glow-strong:       rgba(220, 38, 38, 0.35);
+
+  /* Status */
+  --el-success:      #15803D;
+  --el-success-soft: rgba(21, 128, 61, 0.10);
+  --el-warning:      #B45309;
+  --el-warning-soft: rgba(180, 83, 9, 0.10);
+  --el-error:        #DC2626;
+  --el-error-soft:   rgba(220, 38, 38, 0.10);
+  --el-info:         #1D4ED8;
+  --el-info-soft:    rgba(29, 78, 216, 0.10);
+
+  /* Radius */
+  --el-radius-card: 12px;
+  --el-radius-pill: 999px;
+
+  /* Elevation */
+  --el-shadow-card: 0 1px 2px rgba(10, 10, 10, 0.04), 0 8px 24px rgba(10, 10, 10, 0.06);
+  --el-shadow-pop:  0 4px 12px rgba(10, 10, 10, 0.08), 0 16px 40px rgba(10, 10, 10, 0.14);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Backgrounds */
+  --el-bg-primary:  #09090B;
+  --el-bg-surface:  #131316;
+  --el-bg-elevated: #1B1B1F;
+
+  /* Borders */
+  --el-border-default: #27272A;
+  --el-border-soft:    rgba(255, 255, 255, 0.08);
+
+  /* Text */
+  --el-text-primary: #FAFAFA;
+  --el-text-muted:   #A1A1AA;
+  --el-ink:          #0A0A0A;
+
+  /* Brand */
+  --el-brand-primary:     #EF4444;
+  --el-brand-hover:       #F87171;
+  --el-brand-active:      #DC2626;
+  --el-brand-fg:          #FFFFFF;
+  --el-brand-soft:        rgba(239, 68, 68, 0.12);
+  --el-brand-soft-strong: rgba(239, 68, 68, 0.20);
+  --el-brand-gradient:    linear-gradient(135deg, #EF4444 0%, #7F1D1D 100%);
+  --el-glow:              rgba(239, 68, 68, 0.25);
+  --el-glow-strong:       rgba(239, 68, 68, 0.40);
+
+  /* Status */
+  --el-success:      #22C55E;
+  --el-success-soft: rgba(34, 197, 94, 0.12);
+  --el-warning:      #F59E0B;
+  --el-warning-soft: rgba(245, 158, 11, 0.12);
+  --el-error:        #EF4444;
+  --el-error-soft:   rgba(239, 68, 68, 0.12);
+  --el-info:         #3B82F6;
+  --el-info-soft:    rgba(59, 130, 246, 0.12);
+
+  /* Legacy color-* tokens follow the theme (legacy var users) */
+  --color-text-primary:   #FAFAFA;
+  --color-text-secondary: #D4D4D8;
+  --color-text-tertiary:  #A1A1AA;
+  --color-bg:             #09090B;
+  --color-surface-light:  #131316;
+  --color-border-card:    #27272A;
+  --color-nav-bg:         rgba(9, 9, 11, 0.8);
+}
+
+/* Brand gradient text & marquee masks (marketing helpers) */
+.text-gradient-brand {
+  background: var(--el-brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.mask-fade-x {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.mask-fade-b {
+  -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent);
+  mask-image: linear-gradient(180deg, #000 60%, transparent);
 }
 
 @layer base {

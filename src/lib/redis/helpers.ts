@@ -28,9 +28,24 @@ export { buildKey };
 // JSON helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
+interface MemoryCacheEntry {
+  value: any;
+  expiresAt: number;
+}
+const memoryCache = new Map<string, MemoryCacheEntry>();
+const localLocks = new Set<string>();
+
 export async function safeGetJSON<T = unknown>(key: string): Promise<T | null> {
   const r = getRedis();
-  if (!r) return null;
+  if (!r) {
+    const entry = memoryCache.get(key);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+      memoryCache.delete(key);
+      return null;
+    }
+    return entry.value as T;
+  }
   try {
     const raw = await r.get(key);
     if (raw === null || raw === undefined) return null;
@@ -48,7 +63,11 @@ export async function safeSetJSON<T>(
   ttlSeconds?: number,
 ): Promise<boolean> {
   const r = getRedis();
-  if (!r) return false;
+  if (!r) {
+    const ttl = (ttlSeconds && ttlSeconds > 0 ? ttlSeconds : 300) * 1000;
+    memoryCache.set(key, { value, expiresAt: Date.now() + ttl });
+    return true;
+  }
   let payload: string;
   try {
     payload = JSON.stringify(value);
@@ -120,7 +139,26 @@ export async function withLock<T>(
   opts: { retryDelayMs?: number; maxRetries?: number } = {},
 ): Promise<T> {
   const r = getRedis();
-  if (!r) throw new LockAcquisitionError(resource);
+  if (!r) {
+    // Local in-memory lock fallback when Redis is absent
+    const maxRetries = opts.maxRetries ?? 5;
+    const retryDelay = opts.retryDelayMs ?? 50;
+    let acquired = false;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      if (!localLocks.has(resource)) {
+        localLocks.add(resource);
+        acquired = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, retryDelay));
+    }
+    if (!acquired) throw new LockAcquisitionError(resource);
+    try {
+      return await workFn();
+    } finally {
+      localLocks.delete(resource);
+    }
+  }
 
   const lockKey = buildKey("lock", resource);
   const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;

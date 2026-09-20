@@ -83,7 +83,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const pathname = usePathname();
   const firestore = useFirestore();
-  const { language } = useTranslation();
+  const { language, t } = useTranslation();
   const [hideBalance, setHideBalance] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [period, setPeriod] = useState<'This Month' | 'Last Month' | 'All Time'>('This Month');
@@ -350,6 +350,18 @@ export default function ProfilePage() {
         <SectionHeading>Account</SectionHeading>
         <MenuList>
           <MenuRow icon={UserIcon}     label="Personal Information" href="/profile/edit" />
+          <MenuRow
+            icon={ShieldCheck}
+            label={t('kyc_menu')}
+            href="/profile/verify"
+            trailing={(() => {
+              const s = (profile as any)?.kycStatus;
+              if (s === 'approved') return t('kyc_menu_verified');
+              if (s === 'pending') return t('kyc_menu_pending');
+              if (s === 'rejected') return t('kyc_menu_rejected');
+              return t('kyc_menu_none');
+            })()}
+          />
           <MenuRow icon={Lock}         label="Security"             href="/profile/security" />
           <MenuRow icon={CreditCard}   label="Payment Methods"      href="/profile/payment-methods" />
           <MenuRow icon={MapPinIcon}   label="Saved Addresses"      href="/profile/addresses" />

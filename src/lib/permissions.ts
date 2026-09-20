@@ -81,6 +81,26 @@ export const PERMISSION_REGISTRY: PermissionGroup[] = [
     ],
   },
   {
+    id: 'fx',
+    label: 'Foreign Exchange',
+    permissions: [
+      { id: 'currencies:view', label: 'Currency Catalog', description: 'View currencies, rates, margins, and FX history', group: 'fx' },
+      { id: 'currencies:manage', label: 'Currency Management', description: 'Add/enable/disable currencies and edit display settings', group: 'fx' },
+      { id: 'rates:override', label: 'Rate Overrides', description: 'Set manual rate overrides and force rate refreshes', group: 'fx' },
+      { id: 'fx_margins:manage', label: 'Margin & Fee Control', description: 'Configure FX spreads, fixed fees, and pair limits', group: 'fx' },
+    ],
+  },
+  {
+    id: 'security',
+    label: 'Security & Compliance',
+    permissions: [
+      { id: 'deleted_accounts:view', label: 'Deleted Accounts Archive', description: 'View the soft-deleted accounts archive (every view is audited)', group: 'security' },
+      { id: 'kyc:view', label: 'KYC Queue & Sessions', description: 'View KYC profiles, sessions and results (every view is audited)', group: 'security' },
+      { id: 'kyc:review', label: 'KYC Manual Review', description: 'Approve or decline verifications with a required reason', group: 'security' },
+      { id: 'kyc:configure', label: 'KYC Settings', description: 'Edit tiers, limits, retention, attempts and cooldown', group: 'security' },
+    ],
+  },
+  {
     id: 'content_infra',
     label: 'Content & Infrastructure',
     permissions: [
@@ -88,6 +108,7 @@ export const PERMISSION_REGISTRY: PermissionGroup[] = [
       { id: 'assets', label: 'Asset Audit', description: 'View and manage system assets', group: 'content_infra' },
       { id: 'fleet', label: 'Fleet Audit', description: 'View and manage transport fleet', group: 'content_infra' },
       { id: 'settings', label: 'System Settings', description: 'Access and modify system configuration', group: 'content_infra' },
+      { id: 'integrations:manage', label: 'Third-Party Credentials', description: 'Manage external provider secrets (super_admin only by default)', group: 'content_infra' },
     ],
   },
 ];
@@ -112,7 +133,7 @@ export const STANDARD_ROLE_TEMPLATES: Record<string, { label: string; descriptio
   financial_analyst: {
     label: 'Financial Analyst',
     description: 'Read access to all financial records.',
-    permissions: ['transactions', 'payouts', 'promotions'],
+    permissions: ['transactions', 'payouts', 'promotions', 'currencies:view', 'fx_margins:manage'],
   },
   support_agent: {
     label: 'Support Agent',

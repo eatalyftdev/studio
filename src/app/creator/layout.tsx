@@ -1,19 +1,24 @@
 'use client';
 
+/**
+ * Creator layout — guard + theme provider preserved verbatim,
+ * chrome unified on PanelShell.
+ */
 import React, { ReactNode, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import PortalSidebar from '@/components/creator/portal-sidebar';
-import PortalMobileNav from '@/components/creator/portal-mobile-nav';
 import { CreatorThemeProvider } from '@/components/creator/theme-context';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { performLogout } from '@/lib/logout';
+import { PanelShell } from '@/components/shell/PanelShell';
+import { creatorPanel } from '@/components/shell/panel-config';
 
 const AUTH_PAGES = ['/creator', '/creator/login', '/creator/signup'];
 
 export default function CreatorLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const firestore = useFirestore();
@@ -21,7 +26,7 @@ export default function CreatorLayout({ children }: { children: ReactNode }) {
     const [isAuthorized, setIsAuthorized] = useState(false);
     const [userRole, setUserRole] = useState<string>('creator');
 
-    const isAuthPage = AUTH_PAGES.some(p => pathname === p || pathname.startsWith(p + '/')) && !pathname.includes('/dashboard'); 
+    const isAuthPage = AUTH_PAGES.some(p => pathname === p || pathname.startsWith(p + '/')) && !pathname.includes('/dashboard');
     // Simplified auth page check: if it's in AUTH_PAGES and not a subpage of dashboard
 
     useEffect(() => {
@@ -71,18 +76,28 @@ export default function CreatorLayout({ children }: { children: ReactNode }) {
 
     if (!isAuthorized) return null;
 
+    const name = user?.displayName || user?.email || 'Creator';
+    const roleLabel = userRole === 'influencer' ? 'Influencer' : 'Creator';
+    const logout = () => {
+        if (auth) performLogout(auth, '/creator/login');
+    };
+
     return (
         <CreatorThemeProvider>
-            <SidebarProvider>
-                <PortalSidebar userRole={userRole} />
-                <SidebarInset className="bg-background">
-                    <div className="w-full flex-1 flex flex-col relative overflow-hidden">
-                        {children}
-                        <PortalMobileNav />
-                    </div>
-                </SidebarInset>
-            </SidebarProvider>
+            <PanelShell
+                config={creatorPanel}
+                profile={{
+                    name,
+                    role: roleLabel,
+                    avatarUrl: user?.photoURL || undefined,
+                    links: [{ href: '/creator/profile', label: 'Profile' }],
+                    onLogout: logout,
+                }}
+                sidebarProfile={{ name, role: roleLabel, avatarUrl: user?.photoURL || undefined, onLogout: logout }}
+                showCurrency
+            >
+                {children}
+            </PanelShell>
         </CreatorThemeProvider>
     );
 }
-

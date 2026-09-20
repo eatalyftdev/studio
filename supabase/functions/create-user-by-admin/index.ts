@@ -182,8 +182,18 @@ Deno.serve(async (req: Request) => {
 
     // ── 4. Ensure wallet exists (trigger creates it; just confirm) ──
     await adminClient.from('wallets').upsert(
-      { user_id: uid, balance: 0, points: 0, currency: 'XAF', status: 'active' },
+      { user_id: uid, balance: 0, points: 0, currency: 'XAF', currency_code: 'XAF', status: 'active' },
       { onConflict: 'user_id' }
+    );
+
+    // ── 4b. Per-currency balance mirror (XAF base) ──
+    await adminClient.from('wallet_balances').upsert(
+      {
+        wallet_ref: uid, wallet_id: null, user_id: uid,
+        currency_code: 'XAF', balance_minor: 0,
+        total_credited_minor: 0, total_debited_minor: 0, is_frozen: false,
+      },
+      { onConflict: 'wallet_ref,currency_code' }
     );
 
     // ── 5. Generate & send welcome / password-reset link ──

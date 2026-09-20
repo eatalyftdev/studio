@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Noto_Sans, Plus_Jakarta_Sans } from 'next/font/google';
+import { Poppins } from 'next/font/google';
+import { ThemeProvider } from 'next-themes';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase';
 import { LanguageProvider } from '@/lib/i18n';
+import { CurrencyProvider } from '@/lib/currency';
 import { CartProvider } from '@/context/cart-context';
 import { SocketProvider } from '@/context/socket-context';
 import AppInitializer from '@/components/AppInitializer';
@@ -17,22 +19,15 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { AuthListener } from '@/components/auth/AuthListener';
 import SiteEnhancements from '@/components/SiteEnhancements';
 
-const notoSans = Noto_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
-  variable: '--font-noto-sans',
-  display: 'swap',
-});
-
-const plusJakarta = Plus_Jakarta_Sans({
+const poppins = Poppins({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700', '800'],
-  variable: '--font-plus-jakarta',
+  variable: '--font-poppins',
   display: 'swap',
 });
 
 export const viewport: Viewport = {
-  themeColor: '#221010',
+  themeColor: '#09090B',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -66,11 +61,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const keywords    = seoData.keywords    || 'ride-hailing Cameroon, food delivery Bamenda, parcel delivery Cameroon, EataLyft, taxi Bamenda, moto taxi Cameroon, livraison nourriture Cameroun, bus ticket Cameroon, handyman Bamenda, nanny service Cameroon';
   const ogImage: string | undefined = seoData.ogImage   || undefined;
   const favicon                     = seoData.faviconUrl || '/favicon.ico';
+  const googleSiteVerification      = process.env.GOOGLE_SITE_VERIFICATION;
 
   return {
     title: {
       default: title,
-      template: `%s | ${title.split('|')[0].trim()}`,
+      template: '%s | EataLyft',
     },
     description,
     keywords: typeof keywords === 'string' ? keywords.split(',').map((k: string) => k.trim()) : keywords,
@@ -85,6 +81,7 @@ export async function generateMetadata(): Promise<Metadata> {
     authors: [{ name: 'EataLyft' }],
     metadataBase: new URL('https://eatalyft.cm'),
     applicationName: 'EataLyft',
+    ...(googleSiteVerification ? { verification: { google: googleSiteVerification } } : {}),
     appleWebApp: {
       capable: true,
       statusBarStyle: 'black-translucent',
@@ -146,7 +143,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${notoSans.variable} ${plusJakarta.variable}`}>
+    <html lang="en" suppressHydrationWarning className={poppins.variable}>
       <head suppressHydrationWarning>
         <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `
           window.__pwa_install_prompt = null;
@@ -208,31 +205,41 @@ export default function RootLayout({
         <StructuredData />
       </head>
       <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" suppressHydrationWarning>
-        <AuthListener />
-        <SubdomainProvider>
-          <LayoutMonitorProvider>
-            <FirebaseClientProvider>
-              <LanguageProvider>
-                <CartProvider>
-                  <SocketProvider>
-                    <AppInitializer>
-                      <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col min-h-dvh w-full">
-                        {children}
-                      </main>
-                      <CookieConsent />
-                    </AppInitializer>
-                  </SocketProvider>
-                </CartProvider>
-              </LanguageProvider>
-            </FirebaseClientProvider>
-          </LayoutMonitorProvider>
-          <LogoutSyncListener />
-          <Toaster />
-          <OfflineDetector />
-          <OfflineQueueBanner />
-          <ModalRenderer />
-          <SiteEnhancements />
-        </SubdomainProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem
+          disableTransitionOnChange
+          storageKey="theme"
+        >
+          <AuthListener />
+          <SubdomainProvider>
+            <LayoutMonitorProvider>
+              <FirebaseClientProvider>
+                <LanguageProvider>
+                  <CurrencyProvider>
+                  <CartProvider>
+                    <SocketProvider>
+                      <AppInitializer>
+                        <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col min-h-dvh w-full">
+                          {children}
+                        </main>
+                        <CookieConsent />
+                      </AppInitializer>
+                    </SocketProvider>
+                  </CartProvider>
+                  </CurrencyProvider>
+                </LanguageProvider>
+              </FirebaseClientProvider>
+            </LayoutMonitorProvider>
+            <LogoutSyncListener />
+            <Toaster />
+            <OfflineDetector />
+            <OfflineQueueBanner />
+            <ModalRenderer />
+            <SiteEnhancements />
+          </SubdomainProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

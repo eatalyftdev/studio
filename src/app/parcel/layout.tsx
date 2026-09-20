@@ -1,4 +1,5 @@
 import { buildMetadata, BREADCRUMB_SCHEMA } from '@/lib/seo-config';
+import { JsonLd, ServiceSchema } from '@/components/seo/jsonld';
 import type { ReactNode } from 'react';
 
 export const metadata = buildMetadata('parcel');
@@ -10,10 +11,8 @@ export default function ParcelLayout({ children }: { children: ReactNode }) {
   ]);
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
-      />
+      <JsonLd data={breadcrumb} />
+      <ServiceSchema route="parcel" />
       {children}
     </>
   );

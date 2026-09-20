@@ -109,6 +109,29 @@ export const columns = (
     cell: ({ row }) => <WalletBalanceCell userId={row.original.id} />,
   },
   {
+    id: 'kyc',
+    header: () => <div className="text-[10px] font-black uppercase tracking-widest">KYC</div>,
+    cell: ({ row }) => {
+      const status: string = (row.original as any).kycStatus || 'unverified';
+      const tier: number = (row.original as any).kycTier ?? 0;
+      const style = status === 'approved'
+        ? 'bg-green-500/10 text-green-600 border-green-500/20'
+        : status === 'pending'
+          ? 'bg-amber-500/10 text-amber-600 border-amber-500/20'
+          : status === 'rejected'
+            ? 'bg-red-500/10 text-red-600 border-red-500/20'
+            : 'bg-muted text-muted-foreground border-border';
+      return (
+        <div className="flex flex-col gap-1">
+          <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0 h-4 border w-fit ${style}`}>
+            {status}
+          </Badge>
+          <span className="text-[9px] font-bold text-muted-foreground">Tier {tier}</span>
+        </div>
+      );
+    },
+  },
+  {
     id: 'actions',
     cell: ({ row }) => {
       const user = row.original;

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHmac, timingSafeEqual } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { triggerWalletFunded } from '@/lib/mail/triggers';
 import { notifyUser, fetchUserForNotification, NotificationEvent } from '@/lib/notifications';
 import { syncPaymentFinal } from '@/lib/payment-sync';
+import { verifyMeSombSignature } from '@/lib/payments/webhook';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,9 +54,10 @@ export async function POST(request: NextRequest) {
   }
 
   // ── SIGNATURE VERIFICATION (fail closed) ──────────────────────────────────
+  // Spec: docs.mesomb.com/development/webhooks/verifying-signatures
   // X-MeSomb-Webhook-Signature: t=<unix_ts>,v1=<hmac-sha256 hex>
   // Signed payload = `<ts>.<raw_body>` — HMAC-SHA256 with MESOMB_WEBHOOK_SECRET.
-  // 5-minute timestamp tolerance blocks replay attacks. Forged or tampered
+  // 5-minute timestamp tolerance blocks replay attacks; forged or tampered
   // events are rejected with 401 and NEVER reach the business logic.
   const check = verifyMeSombSignature(rawBody, request.headers.get('x-mesomb-webhook-signature'));
   if (!check.ok) {
@@ -70,40 +71,6 @@ export async function POST(request: NextRequest) {
   });
 
   return json({ received: true }, 200);
-}
-
-/**
- * Verify the MeSomb webhook signature against the RAW body.
- * Spec: docs.mesomb.com/development/webhooks/verifying-signatures
- */
-function verifyMeSombSignature(rawBody: string, signatureHeader: string | null): { ok: boolean; reason: string } {
-  if (!signatureHeader) return { ok: false, reason: 'Missing X-MeSomb-Webhook-Signature header' };
-  const secret = process.env.MESOMB_WEBHOOK_SECRET;
-  if (!secret) return { ok: false, reason: 'MESOMB_WEBHOOK_SECRET not configured on the main app' };
-  if (!rawBody) return { ok: false, reason: 'Empty raw request body' };
-
-  const parts = signatureHeader.split(',').map(p => p.trim());
-  const tPart = parts.find(p => p.startsWith('t='));
-  const vPart = parts.find(p => p.startsWith('v1='));
-  if (!tPart || !vPart) return { ok: false, reason: 'Malformed signature header (expected t=<ts>,v1=<sig>)' };
-
-  const timestamp = Number(tPart.slice(2));
-  const signature = vPart.slice(3);
-  if (!Number.isFinite(timestamp) || timestamp <= 0) return { ok: false, reason: 'Invalid signature timestamp' };
-
-  // Replay protection: reject timestamps older than 5 minutes
-  const now = Math.floor(Date.now() / 1000);
-  if (Math.abs(now - timestamp) > 300) {
-    return { ok: false, reason: 'Signature timestamp outside 5-minute tolerance (replay?)' };
-  }
-
-  const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`, 'utf8').digest('hex');
-  const a = Buffer.from(expected, 'hex');
-  const b = Buffer.from(signature, 'hex');
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return { ok: false, reason: 'Signature mismatch — payload tampered or wrong secret' };
-  }
-  return { ok: true, reason: 'ok' };
 }
 
 async function processWebhook(rawBody: string, _headers?: Headers) {
@@ -314,6 +281,20 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
       }).catch(err => console.warn('[MeSomb Webhook] Notification error:', err.message));
     }
 
+    // ── POST-COMMIT: REALTIME PUSH (mobile + PWA) ────────────────────────────
+    // Emit a live `payment:status` event to the user's socket room so checkout
+    // and wallet screens update instantly. Fire-and-forget — never blocks the
+    // webhook 200. Firestore listeners remain the fallback source of truth.
+    if (txData.userId) {
+      emitRealtimePayment({
+        userId: txData.userId,
+        reference,
+        status: newStatus,
+        amount: txData.amount ?? 0,
+        operator: transaction.service || txData.method || 'Mobile Money',
+      });
+    }
+
   } catch (err) {
     console.error('[MeSomb Webhook] Firestore error for', reference, ':', err);
   }
@@ -326,6 +307,32 @@ interface NotifyParams {
   reference: string;
   operator: string;
   txData: any;
+}
+
+/**
+ * Fire-and-forget WebSocket push of a payment status change to a user's room.
+ * Uses the WebSocket Engine internal endpoint (WEBSOCKET_INTERNAL_URL),
+ * authenticated with WEBSOCKET_SECRET. Non-fatal on failure.
+ */
+function emitRealtimePayment(opts: { userId: string; reference: string; status: string; amount: number; operator: string }): void {
+  const secret = process.env.WEBSOCKET_SECRET || '';
+  const wsUrl = process.env.WEBSOCKET_INTERNAL_URL || 'http://localhost:3001';
+  fetch(`${wsUrl}/internal/emit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-ws-secret': secret },
+    body: JSON.stringify({
+      event: 'payment:status',
+      userId: opts.userId,
+      data: {
+        reference: opts.reference,
+        status: opts.status,
+        amount: opts.amount,
+        operator: opts.operator,
+        timestamp: Date.now(),
+      },
+    }),
+    signal: AbortSignal.timeout(3000),
+  }).catch((err) => console.warn('[MeSomb Webhook] Realtime emit failed:', err?.message));
 }
 
 async function firePaymentNotifications(p: NotifyParams) {

@@ -174,10 +174,57 @@ service cloud.firestore {
         (isAdmin() &&
          exists(/databases/$(database)/documents/admins/$(uid())) &&
          get(/databases/$(database)/documents/admins/$(uid())).data.get('permissions', []).hasAny(['*', permission]));
+}
+
+    /* =====================================================
+       💱 7.5 MULTI-CURRENCY (Phase 1)
+       Server/rate-engine writes bypass rules (Admin SDK) and are mirrored to
+       Supabase. Client writes are gated by RBAC permission (adminHasPermission).
+    ===================================================== */
+
+    match /system/currencies/{code} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && (adminHasPermission('currencies:manage') || isSuperAdmin());
+    }
+
+    match /system/rates/current/{pair} {
+      allow read: if true;                                        // public — drives calculator + selector
+      allow create, update, delete: if false;                     // rate engine / admin API (server-side)
+    }
+
+    match /system/rates/history/{rateHistoryId} {
+      allow read: if isAdmin() || isAccountant() ||
+                  (isSignedIn() && adminHasPermission('currencies:view'));
+      allow create, update, delete: if false;                     // append-only audit trail
+    }
+
+    match /system/fx_margins/{doc} {
+      allow read: if isAdmin() || isAccountant() ||
+                  (isSignedIn() && adminHasPermission('fx_margins:manage'));
+      allow create, update, delete: if isAdmin() && (adminHasPermission('fx_margins:manage') || isSuperAdmin());
+    }
+
+    match /system/countries/{countryCode} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && (adminHasPermission('currencies:manage') || isSuperAdmin());
+    }
+
+    // Per-user display/preference — mirrored to user_currency_preferences (Supabase).
+    // `currency` is a subcollection (e.g. users/{uid}/currency/settings).
+    match /users/{userId}/currency/{prefId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Per-currency balances — mirrored to wallet_balances (Supabase).
+    match /wallets/{walletId}/balances/{currencyCode} {
+      allow read: if isSignedIn() && (uid() == walletId || isAdmin() || isAccountant());
+      allow write: if isAdmin();
     }
 
     /* =====================================================
-       🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
+                       8. FINANCIAL CORE
     ===================================================== */
 
     match /system/settings/{allSettings=**} {
@@ -248,7 +295,7 @@ service cloud.firestore {
 
     // ── Customers ─────────────────────────────────────────────────────────────
     match /users/{userId} {
-      allow get: if isSignedIn();
+      allow get: if isOwner(userId) || isAdmin() || isDispatch() || isAccountant();
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId) || isAdmin();
       allow list: if isAdmin() || isAccountant() || isDispatch();
@@ -313,6 +360,17 @@ service cloud.firestore {
         allow read: if isOwner(agentId) || isAdmin() || isAccountant();
         allow write: if isAdmin();
       }
+      match /{allSubcollections=**} {
+        allow read: if isOwner(agentId) || isAdmin() || isAccountant() || isDispatch();
+        allow write: if isAdmin();
+      }
+    }
+
+    match /agents/{agentId} {
+      allow read: if true;
+      allow create: if isSignedIn() && uid() == agentId;
+      allow update: if isOwner(agentId) || isAdmin() || isDispatch();
+      allow delete: if isAdmin();
       match /{allSubcollections=**} {
         allow read: if isOwner(agentId) || isAdmin() || isAccountant() || isDispatch();
         allow write: if isAdmin();
@@ -680,6 +738,40 @@ service cloud.firestore {
       allow read: if isAdmin() || isAccountant() || isCreator() ||
                   (isSignedIn() && resource.data.userId == uid());
       allow write: if isAdmin();
+    }
+
+    // Payment mirrors are written by Firebase Admin / webhook processors only.
+    // Clients may listen in realtime to their own payment state.
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && (
+        resource.data.get('userId', '') == uid() ||
+        resource.data.get('uid', '') == uid() ||
+        isAdmin() || isAccountant()
+      );
+      allow list: if isAdmin() || isAccountant();
+      allow create, update, delete: if false;
+    }
+
+    // Notification delivery claims are server-managed. A user can read only
+    // their own delivery state, which prevents duplicate client-side alerts.
+    match /payment_notifications/{notificationId} {
+      allow get: if isSignedIn() && (
+        resource.data.get('userId', '') == uid() || isAdmin() || isAccountant()
+      );
+      allow list: if isAdmin() || isAccountant();
+      allow create, update, delete: if false;
+    }
+
+    // Webhook audit and sync records contain provider payloads and are never
+    // writable from a client. Restricted operational reads are allowed.
+    match /mesomb_events/{eventId} {
+      allow read: if isAdmin() || isAccountant();
+      allow write: if false;
+    }
+
+    match /payment_sync_outbox/{syncId} {
+      allow read: if isAdmin() || isAccountant();
+      allow write: if false;
     }
 
     match /payout_requests/{requestId} {

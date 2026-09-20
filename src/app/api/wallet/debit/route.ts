@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyToken, getClientIp, serverRateLimit, rateLimitResponse } from '@/lib/api-auth';
+import { KycGateError, gateResponse, requireKycTier } from '@/lib/kyc/gating';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 import { z } from 'zod';
 
@@ -44,6 +45,14 @@ export async function POST(request: NextRequest) {
   }
 
   const { amount, ref = `WD-${Date.now()}`, description } = parsed.data;
+
+  // KYC gate (spend: tier + single/daily/monthly).
+  try {
+    await requireKycTier({ uid: userId, service: 'wallet', amountMinor: Math.round(amount), currency: 'XAF', direction: 'out' });
+  } catch (err) {
+    if (err instanceof KycGateError) return gateResponse(err);
+    throw err;
+  }
 
   try {
     const db = getDb();

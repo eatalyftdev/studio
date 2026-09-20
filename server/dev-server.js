@@ -7,12 +7,20 @@
 const { createServer } = require('http');
 const { parse } = require('url');
 const next = require('next');
+const { startWebSocketServer } = require('./websocket');
 
 const port = parseInt(process.env.PORT || '5000', 10);
 const hostname = process.env.HOST || '0.0.0.0';
 const dev = process.env.NODE_ENV !== 'production';
 
 console.log(`\n > EataLyft Horizon starting on http://${hostname}:${port} (dev=${dev})\n`);
+
+// Start WebSocket Engine within system
+try {
+  startWebSocketServer();
+} catch (wsErr) {
+  console.warn('WebSocket server failed to start alongside Next.js:', wsErr.message);
+}
 
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
@@ -39,3 +47,4 @@ app.prepare().then(() => {
   console.error('Failed to prepare Next.js app:', err);
   process.exit(1);
 });
+

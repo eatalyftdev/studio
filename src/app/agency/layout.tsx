@@ -1,17 +1,24 @@
 'use client';
 
+/**
+ * Agency layout — guard preserved verbatim, chrome unified on PanelShell.
+ * Per-page AgencyNav (mobile) is preserved, so the shell renders no tab bar.
+ */
 import React, { ReactNode, useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
 import { resolveUserRole } from '@/lib/resolve-user-role';
-import AgencySidebar from '@/components/agency/agency-sidebar';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { performLogout } from '@/lib/logout';
 import { usePathname } from 'next/navigation';
+import { PanelShell } from '@/components/shell/PanelShell';
+import { agencyPanel } from '@/components/shell/panel-config';
 
 export default function AgencyLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const firestore = useFirestore();
@@ -67,16 +74,26 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
 
     if (!isAuthorized) return null;
 
+    const name = user?.displayName || user?.email || 'Agency';
+    const logout = () => {
+        if (auth) performLogout(auth, '/agency/login');
+    };
+    const profile = {
+        name,
+        role: 'Agency',
+        avatarUrl: user?.photoURL || undefined,
+        links: [{ href: '/agency/profile', label: 'Profile & Settings' }],
+        onLogout: logout,
+    };
+
     return (
-        <SidebarProvider>
-            <AgencySidebar />
-            <SidebarInset className="bg-background">
-                <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8">
-                    {children}
-                </div>
-            </SidebarInset>
-        </SidebarProvider>
+        <PanelShell
+            config={agencyPanel}
+            profile={profile}
+            sidebarProfile={{ name, role: 'Agency', avatarUrl: user?.photoURL || undefined, onLogout: logout }}
+            showCurrency
+        >
+            {children}
+        </PanelShell>
     );
 }
-
-
