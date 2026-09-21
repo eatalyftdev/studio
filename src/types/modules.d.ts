@@ -1,5 +1,3 @@
-declare module 'lucide-react';
-
 declare module 'date-fns';
 
 declare module 'firebase-admin' {

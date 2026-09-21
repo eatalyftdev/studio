@@ -1,0 +1,12 @@
+   ▲ Next.js 15.5.23
+   - Environments: .env.local
+   - Experiments (use with caution):
+     · cpus: 1
+     · clientTraceMetadata
+     · optimizePackageImports
+     ✓ webpackMemoryOptimizations
+
+   Creating an optimized production build ...
+socket hang up
+
+Retrying 1/3...

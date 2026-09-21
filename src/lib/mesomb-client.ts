@@ -249,10 +249,10 @@ export async function collectPayment(
     });
     return {
       success: res.success,
-      transactionId: res.transactionId,
-      reference: res.reference,
-      status: res.status,
-      message: res.message,
+      transactionId: res.transactionId ?? undefined,
+      reference: res.reference ?? undefined,
+      status: res.status ?? undefined,
+      message: res.message ?? undefined,
       simulated: res.simulated,
       raw: res.raw,
     };
@@ -298,10 +298,10 @@ export async function depositPayment(
     });
     return {
       success: res.success,
-      transactionId: res.transactionId,
-      reference: res.reference,
-      status: res.status,
-      message: res.message,
+      transactionId: res.transactionId ?? undefined,
+      reference: res.reference ?? undefined,
+      status: res.status ?? undefined,
+      message: res.message ?? undefined,
       simulated: res.simulated,
       raw: res.raw,
     };

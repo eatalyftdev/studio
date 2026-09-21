@@ -27,13 +27,16 @@ export const adminAuth = {
     return requireAuth().getUser(uid)
   },
   createUser(props: {
-    email: string
-    password: string
+    email?: string
+    password?: string
     displayName?: string
     phoneNumber?: string
     disabled?: boolean
   }) {
     return requireAuth().createUser(props)
+  },
+  createCustomToken(uid: string, extraClaims?: Record<string, unknown>) {
+    return requireAuth().createCustomToken(uid, extraClaims)
   },
   updateUser(uid: string, props: Record<string, unknown>) {
     return requireAuth().updateUser(uid, props)

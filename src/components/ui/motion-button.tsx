@@ -60,6 +60,9 @@ export const MotionButton = React.forwardRef<HTMLButtonElement, MotionButtonProp
       ripple = true,
       disabled,
       onPointerDown,
+      onDrag: _onDrag,
+      onDragStart: _onDragStart,
+      onDragEnd: _onDragEnd,
       type = 'button',
       ...props
     },
@@ -116,7 +119,7 @@ export const MotionButton = React.forwardRef<HTMLButtonElement, MotionButtonProp
           'group/mbtn relative overflow-hidden',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           // 44px minimum tap target (link + xs stay compact by design).
-          !isIconSize && size !== 'xs' && size !== 'sm' && size !== 'link' && 'min-h-[44px]',
+          !isIconSize && size !== 'xs' && size !== 'sm' && 'min-h-[44px]',
           isIconSize && 'min-h-[44px] min-w-[44px]',
           // Hover glow (brand) — opacity-animated overlay, transform/opacity only.
           !motionOff && !isIconSize && 'hover:shadow-glow-brand',

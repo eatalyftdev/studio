@@ -121,7 +121,7 @@ export async function suspectedDuplicate(ownerUid: string, cityName: string, pri
 export function publicListing<T extends Record<string, unknown>>(row: T): T {
   const { owner_uid: _o, ...rest } = row;
   void _o;
-  return { ...rest, owner_uid: undefined } as T;
+  return { ...rest, owner_uid: undefined } as unknown as T;
 }
 
 /** EWKT point literal for the geography column (lng/lat order). */

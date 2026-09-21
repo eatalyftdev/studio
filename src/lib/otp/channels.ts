@@ -10,6 +10,7 @@ import { logger } from '@/lib/server-logger';
 import { loadOtpKnobs } from './config';
 import { countSendsByCountryToday, countSendsToday } from './store';
 import { recordStrike } from './store';
+import { classifyMetaError } from './errors';
 import type { MetaErrorClass } from './errors';
 
 export type OtpChannelId = 'whatsapp' | 'sms' | 'email';
@@ -46,9 +47,9 @@ export class WhatsAppChannel implements OtpChannel {
     }
     // Auth-template binding: code in the body text param AND the copy-code
     // button URL param, per Meta's OTP spec (see WHATSAPP-OTP.md §2).
-    const components: Array<{ type: 'body' | 'button'; parameters: Array<{ type: 'text'; text: string }>; sub_type?: string; index?: string }> = [
+    const components: Array<{ type: 'body' | 'button'; parameters: Array<{ type: 'text'; text: string }>; sub_type?: 'url' | 'quick_reply'; index?: number }> = [
       { type: 'body', parameters: [{ type: 'text', text: code }] },
-      { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
+      { type: 'button', sub_type: 'url', index: 0, parameters: [{ type: 'text', text: code }] },
     ];
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
