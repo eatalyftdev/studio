@@ -52,11 +52,12 @@ export default function HeroSection() {
             </div>
             <div className="flex items-center md:justify-start justify-center gap-8">
               <Button
-                render={<Link href="/#services" />}
+                asChild
                 className="text-base bg-primary hover:bg-primary/80 flex items-center gap-2 border border-primary rounded-lg font-semibold text-background py-6 px-7 cursor-pointer h-12"
               >
-                Explore Services
-                <svg
+                <Link href="/#services">
+                  Explore Services
+                  <svg
                   xmlns="http://www.w3.org/2000/svg"
                   className="h-5 w-5 ml-2"
                   viewBox="0 0 20 20"
@@ -65,6 +66,7 @@ export default function HeroSection() {
                   <path d="M9.05 5.05a1 1 0 011.464 0l3.85 3.85a1 1 0 01-.707 1.707L10.5 6.707l-3.063 3.063a1 1 0 01-1.707-.707z" />
                   <path d="M15.5 10.5a1 1 0 010 1.414l-3 3a1 1 0 01-1.414-.707l3-3a1 1 0 011.414 1.414zM1 15a4 4 0 004 4h2a4 4 0 000-8h-2a4 4 0 00-4 4z" />
                 </svg>
+                </Link>
               </Button>
             </div>
           </motion.div>
