@@ -69,6 +69,10 @@ export async function POST(request: NextRequest) {
         reason: 'Annulation demandée',
       }).catch(() => {});
     }).catch(() => {});
+    // Unified notify: inapp record for customer + driver (provider sends above).
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'rides', docId: rideId, event: 'ride.cancelled', channels: ['inapp'] }).catch(() => {}),
+    ).catch(() => {});
 
     return NextResponse.json({ success: true });
   } catch {

@@ -126,10 +126,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // 6. Check suspension
+    // 6. Check suspension / deletion (deleted accounts stay blocked)
     if (userData.status === 'suspended') {
       return NextResponse.json(
         { error: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Contact support@eatalyft.cm.' },
+        { status: 403 }
+      );
+    }
+    if (userData.status === 'deleted' || userData.deleted === true) {
+      return NextResponse.json(
+        { error: 'ACCOUNT_DELETED', message: 'This account has been deleted. Contact support@eatalyft.cm to appeal.' },
         { status: 403 }
       );
     }

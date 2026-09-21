@@ -1,17 +1,45 @@
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import * as ExpoLinking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthListener, useNotifications } from '../../shared/hooks';
 import { useAuthStore } from '../../shared/store';
+import { useCurrencyStore } from '../../shared/fx';
+import { useLocaleStore } from '../../shared/locale';
+import { ErrorBoundary } from '../../shared/ErrorBoundary';
+import { initSentry } from '../../shared/sentry';
 
 SplashScreen.preventAutoHideAsync();
 
+initSentry(process.env.EXPO_PUBLIC_SENTRY_DSN);
 export default function RootLayout() {
   useAuthListener(['users']);
   useNotifications();
+  const router = useRouter();
   const { isLoading } = useAuthStore();
+  const initCurrency = useCurrencyStore((s) => s.init);
+  const initLocale = useLocaleStore((s) => s.init);
+
+  useEffect(() => {
+    initCurrency().catch(() => {});
+    initLocale().catch(() => {});
+  }, [initCurrency, initLocale]);
+
+  // Deep-link resume: eatalyft://signup → restart at the phone step
+  // (server owns the real state; the client never trusts the link).
+  useEffect(() => {
+    const sub = ExpoLinking.addEventListener('url', ({ url }) => {
+      if (url.startsWith('eatalyft://signup')) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require
+        const { useSignupStore } = require('../../shared/signup') as typeof import('../../shared/signup');
+        useSignupStore.getState().reset();
+        router.push('/signup/phone' as never);
+      }
+    });
+    return () => sub.remove();
+  }, [router]);
 
   useEffect(() => {
     if (!isLoading) SplashScreen.hideAsync();
@@ -20,16 +48,24 @@ export default function RootLayout() {
   if (isLoading) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="ride/[id]" options={{ presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="food/[restaurantId]" />
-        <Stack.Screen name="parcel/index" />
-        <Stack.Screen name="notifications" />
-      </Stack>
-    </GestureHandlerRootView>
+    <ErrorBoundary appName="customer">
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <StatusBar style="light" />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="signup" />
+          <Stack.Screen name="ride/[id]" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="food/[restaurantId]" />
+          <Stack.Screen name="parcel/index" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="kyc/index" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="wallet/send" />
+          <Stack.Screen name="wallet/convert" />
+          <Stack.Screen name="account/delete" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="account/currency" options={{ presentation: 'modal' }} />
+        </Stack>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }

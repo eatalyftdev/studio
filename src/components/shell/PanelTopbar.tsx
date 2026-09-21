@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { LucideIcon } from 'lucide-react';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 export interface Crumb {
   label: string;
@@ -140,7 +141,8 @@ export function PanelTopbar({
         {theme === 'dark' ? <Sun className="size-5" aria-hidden="true" /> : <Moon className="size-5" aria-hidden="true" />}
       </button>
 
-      {/* Notifications */}
+      {/* Notifications — live bell unless the caller passes static items (back-compat) */}
+      {!notifications && <NotificationBell />}
       {notifications && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

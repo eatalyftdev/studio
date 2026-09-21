@@ -51,20 +51,32 @@ async function request<T>(
   };
   if (authHeader) headers['Authorization'] = authHeader;
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    // The backend returns { error: '<CODE>' } on payment failures — preserve the
-    // code and surface a friendly message instead of the raw string.
-    const code: string | undefined = err?.error || err?.reason || err?.code;
-    const message =
-      (code && PAYMENT_ERROR_MESSAGES[code]) ||
-      err?.message ||
-      code ||
-      `HTTP ${res.status}`;
-    throw new ApiError(code, message, res.status);
+  // Retry transport-level failures only (no response). App errors (4xx/5xx
+  // with a body) return immediately — never replay a charge twice.
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        // The backend returns { error: '<CODE>' } on payment failures — preserve the
+        // code and surface a friendly message instead of the raw string.
+        const code: string | undefined = err?.error || err?.reason || err?.code;
+        const message =
+          (code && PAYMENT_ERROR_MESSAGES[code]) ||
+          err?.message ||
+          code ||
+          `HTTP ${res.status}`;
+        throw new ApiError(code, message, res.status);
+      }
+      return res.json() as Promise<T>;
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      lastErr = e;
+      await new Promise((r) => setTimeout(r, 400 * 2 ** attempt));
+    }
   }
-  return res.json() as Promise<T>;
+  throw lastErr instanceof Error ? lastErr : new Error('Network error. Please check your connection and try again.');
 }
 
 export const api = {

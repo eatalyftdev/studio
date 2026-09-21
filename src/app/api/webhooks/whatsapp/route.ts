@@ -294,6 +294,25 @@ async function processStatus(status: WebhookStatus): Promise<void> {
   // 1. Update whatsapp_messages collection (audit log)
   await waUpdateStatus(wamid, s, errorPayload).catch(() => {});
 
+  // 1b. OTP delivery ticks (Phase: WhatsApp OTP signup). Idempotent: the
+  // update is a blind set, and redeliveries short-circuit on the Redis key.
+  if (s === 'sent' || s === 'delivered' || s === 'read' || s === 'failed') {
+    try {
+      const { safeGetJSON, safeSetJSON } = await import('@/lib/redis/helpers');
+      const seen = await safeGetJSON<string>(`wa:otpstatus:${wamid}:${s}`);
+      if (!seen) {
+        const { updateDelivery } = await import('@/lib/otp/store');
+        await updateDelivery(wamid, {
+          delivery_status: s,
+          delivery_error: errorPayload ? `${errorPayload.code}: ${errorPayload.message}` : null,
+        });
+        await safeSetJSON(`wa:otpstatus:${wamid}:${s}`, '1', 3600);
+      }
+    } catch {
+      // OTP tick mirror is best-effort — CRM path above already succeeded
+    }
+  }
+
   // 2. Update CRM conversation thread message + emit real-time socket tick
   //    This is what drives the ✓ → ✓✓ → 🔵 ticks in the CRM inbox.
   await crmUpdateStatus({ wam_id: wamid, wa_id, status: s }).catch(() => {});

@@ -24,10 +24,9 @@ import {
     Camera, 
     Loader2, 
     Save, 
-    Zap, 
+    Zap,
     Settings,
     Activity,
-    Bell,
     Moon,
     Sun,
     Smartphone,
@@ -35,6 +34,7 @@ import {
     Key
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { DispatchSoundSettings } from '@/components/dispatch/DispatchSoundSettings';
 import { useToast } from '@/hooks/use-toast';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Badge } from '@/components/ui/badge';
@@ -226,18 +226,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                     <Switch checked={isDark} onCheckedChange={toggleTheme} />
                                 </div>
 
-                                <div className={cn("p-6 rounded-[2rem] flex items-center justify-between group hover:border-[#f20d0d]/20 transition-all shadow-sm border", isDark ? "bg-[#0f0f0f] border-white/[0.07]" : "bg-white border-slate-200")}>
-                                    <div className="flex items-center gap-5">
-                                        <div className={cn("size-12 rounded-2xl flex items-center justify-center text-[#f20d0d] group-hover:bg-[#f20d0d] group-hover:text-white transition-all shadow-inner", isDark ? "bg-white/[0.06]" : "bg-slate-100")}>
-                                            <Bell size={22}/>
-                                        </div>
-                                        <div>
-                                            <p className="font-black text-sm uppercase tracking-tighter">Auditory Alerts</p>
-                                            <p className={cn("text-[9px] font-bold uppercase opacity-60", isDark ? "text-white/40" : "text-slate-400")}>Incoming mission notifications</p>
-                                        </div>
-                                    </div>
-                                    <Switch defaultChecked />
-                                </div>
+                                {/* Phase 3: full alert controls (unlock, test, mute, volume, sound, urgent bypass) */}
+                                <DispatchSoundSettings isDark={isDark} />
 
                                 <div className={cn("p-6 rounded-[2rem] flex items-center justify-between group hover:border-[#f20d0d]/20 transition-all shadow-sm border opacity-60", isDark ? "bg-[#0f0f0f] border-white/[0.07]" : "bg-white border-slate-200")}>
                                     <div className="flex items-center gap-5">

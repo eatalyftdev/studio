@@ -30,6 +30,11 @@ export async function POST(request: NextRequest) {
         updatedAt: FieldValue.serverTimestamp()
     });
 
+    // Unified notify: customer (order confirmed / being prepared).
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.confirmed' }).catch(() => {}),
+    ).catch(() => {});
+
     // In a production microservice, this would trigger an async task to /services/assign
     // For this prototype, we return the instruction to the client.
     return NextResponse.json({ 

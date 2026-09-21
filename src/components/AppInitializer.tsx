@@ -260,6 +260,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     pathname.startsWith('/station/signup') ||
     pathname.startsWith('/ledger/login') ||
     pathname.startsWith('/ledger/signup') ||
+    pathname.startsWith('/realtor/login') ||
     pathname.startsWith('/admin/signup') ||
     pathname.startsWith('/auth/bootstrap') ||
     pathname.startsWith('/auth/reset-password') ||

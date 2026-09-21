@@ -9,10 +9,17 @@ import {
 } from 'firebase/auth'
 import { firebaseAuth, getFirebaseMessaging }   from '@/lib/firebase/client'
 import { getDashboardForRole, getLoginForRole }  from '@/lib/auth/config'
+import { safeRedirectTarget } from '@/lib/auth/password'
 
 interface UseLoginOptions {
   /** Roles permitted on this portal. Empty = any role allowed. */
   allowedRoles?: string[]
+  /**
+   * Post-login target (middleware `?redirect=<path>` preservation).
+   * Same-origin path only — validated by safeRedirectTarget; falls back to
+   * the role dashboard when absent/invalid.
+   */
+  redirectTo?: string | null
 }
 
 export function useLogin(options: UseLoginOptions = {}) {
@@ -83,10 +90,25 @@ export function useLogin(options: UseLoginOptions = {}) {
         return
       }
 
-      // 5 — Navigate to role dashboard
+      // 4b — Push token lifecycle (Phase 2, non-blocking): register the FCM
+      // token with the notify store + subscribe Web Push if already permitted.
+      // Never prompts — PromptManager (Phase 5) owns permission UX.
+      if (fcmToken) {
+        fetch('/api/notifications/tokens', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ platform: 'web', kind: 'fcm', token: fcmToken, app: 'pwa' }),
+        }).catch(() => {});
+      }
+      import('@/lib/push-web').then((m) => m.ensureWebpushSubscription()).catch(() => {});
+
+      // 4c — Engagement signal for PromptManager (install prompt eligibility).
+      import('@/components/prompts/PromptManager').then((m) => m.markEngaged()).catch(() => {});
+
+      // 5 — Navigate: preserved ?redirect= target wins, else role dashboard.
       // The __eatalyft_session HTTP-only cookie is now set.
       // Middleware reads it on every request — no redirect loop possible.
-      router.replace(getDashboardForRole(role))
+      router.replace(safeRedirectTarget(options.redirectTo) ?? getDashboardForRole(role))
 
     } catch (err: any) {
       const code = err?.code as string | undefined
@@ -111,6 +133,11 @@ export function useLogin(options: UseLoginOptions = {}) {
   const logout = async (currentRole?: string) => {
     try {
       await firebaseSignOut(firebaseAuth)
+    } catch {}
+    // Revoke push subscriptions before the session dies (needs the cookie).
+    try {
+      const m = await import('@/lib/push-web');
+      await m.revokeWebpushSubscriptions();
     } catch {}
     await fetch('/api/auth/session', { method: 'DELETE' })
     router.replace(currentRole ? getLoginForRole(currentRole) : '/login')

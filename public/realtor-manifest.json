@@ -1,0 +1,15 @@
+{
+  "name": "EataLyft Realty Pro",
+  "short_name": "Realty Pro",
+  "description": "Realtor workspace: listings, inquiries, viewings.",
+  "start_url": "/realtor/dashboard",
+  "scope": "/realtor/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07120D",
+  "theme_color": "#07120D",
+  "icons": [
+    { "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512x512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

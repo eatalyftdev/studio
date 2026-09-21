@@ -236,6 +236,11 @@ export async function POST(request: NextRequest) {
       }
     } catch { /* non-fatal */ }
 
+    // Unified notify: customer + dispatch roles (matrix). Fire-and-forget.
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'parcels', docId: parcelRef.id, event: 'order.placed' }).catch(() => {}),
+    ).catch(() => {});
+
     return NextResponse.json({ success: true, id: parcelRef.id, trackingId, status: 'requested' });
 
   } catch (error) {

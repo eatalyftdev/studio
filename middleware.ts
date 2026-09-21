@@ -12,8 +12,34 @@ import {
 
 // Edge-compatible — verifySession uses jose (Web Crypto), no Node.js APIs needed.
 
+const AUTH_ENTRY_PATHS = [
+  '/signup', '/user/signup', '/login', '/user/login',
+  '/auth/signup', '/auth/login', '/verify',
+];
+
+function clientIp(request: NextRequest): string {
+  return (
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip') ||
+    ''
+  );
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  // ── Shared abuse-store block check, FIRST (edge-safe Upstash REST;
+  //    no-op unless UPSTASH_* is configured — API routes enforce anyway) ──
+  if (AUTH_ENTRY_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'))) {
+    try {
+      const { isIpBlockedEdge } = await import('@/lib/otp/edge')
+      if (await isIpBlockedEdge(clientIp(request))) {
+        return new NextResponse('Too many attempts. Try again later.', { status: 403 })
+      }
+    } catch {
+      // fail open — API layer enforces authoritatively
+    }
+  }
 
   // ── Always pass through ───────────────────────────────────────
   if (
@@ -84,6 +110,7 @@ export async function middleware(request: NextRequest) {
     { prefix: '/creator',    allowedRoles: ['creator', 'influencer', 'admin', 'superadmin'] },
     { prefix: '/influencer', allowedRoles: ['influencer', 'creator', 'admin', 'superadmin'] },
     { prefix: '/shop',       allowedRoles: ['shop', 'vendor', 'admin', 'superadmin'] },
+    { prefix: '/realtor',    allowedRoles: ['realtor', 'owner', 'admin', 'superadmin'] },
   ];
 
   if (isLoggedIn && role) {

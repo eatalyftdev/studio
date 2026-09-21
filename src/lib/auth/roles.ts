@@ -10,11 +10,14 @@ export type Role =
   | 'dispatch'
   | 'ledger'
   | 'admin'
-  | 'shop';
+  | 'shop'
+  | 'realtor'
+  | 'owner';
 
 export const VALID_ROLES: Role[] = [
   'user', 'vendor', 'driver', 'agent', 'creator',
   'handyman', 'nanny', 'hotel', 'dispatch', 'ledger', 'admin', 'shop',
+  'realtor', 'owner',
 ];
 
 export const ROLE_META: Record<Role, {
@@ -173,6 +176,30 @@ export const ROLE_META: Record<Role, {
     redirectAfterSignup: '/shop/dashboard',
     defaultStatus: 'pending',
   },
+  realtor: {
+    label: 'Realtor',
+    description: 'List properties & close deals',
+    accent: '#10B981',
+    accentHover: '#059669',
+    bg: '#07120D',
+    icon: '🏠',
+    tagline: 'Publish listings, host viewings, earn trust.',
+    features: ['Listing Manager', 'Inquiry Inbox', 'Verified Badge'],
+    redirectAfterSignup: '/realtor/dashboard',
+    defaultStatus: 'pending',
+  },
+  owner: {
+    label: 'Property Owner',
+    description: 'List your own properties',
+    accent: '#10B981',
+    accentHover: '#059669',
+    bg: '#07120D',
+    icon: '🏠',
+    tagline: 'Publish listings and manage inquiries.',
+    features: ['Listing Manager', 'Inquiry Inbox', 'Verified Badge'],
+    redirectAfterSignup: '/realtor/dashboard',
+    defaultStatus: 'pending',
+  },
 };
 
 export type FieldDef = {
@@ -259,6 +286,16 @@ export const ROLE_FIELDS: Record<Role, FieldDef[]> = {
     { name: 'city',        label: 'City',        type: 'text',   placeholder: 'Douala',                                                                              required: true },
     { name: 'description', label: 'Description', type: 'textarea', placeholder: 'Tell customers what makes your shop special…' },
   ],
+  realtor: [
+    { name: 'agency_name', label: 'Agency Name', type: 'text', placeholder: 'Dunamis Realty', required: true },
+    { name: 'phone',       label: 'Business Phone (E.164)', type: 'tel', placeholder: '+2376XXXXXXXX', required: true },
+    { name: 'city',        label: 'Operating City', type: 'text', placeholder: 'Douala', required: true },
+    { name: 'bio',         label: 'Bio', type: 'textarea', placeholder: 'Trusted realtor…' },
+  ],
+  owner: [
+    { name: 'phone', label: 'Contact Phone (E.164)', type: 'tel', placeholder: '+2376XXXXXXXX', required: true },
+    { name: 'city',  label: 'City', type: 'text', placeholder: 'Douala', required: true },
+  ],
 };
 
 export function generateReferralCode(name: string): string {
@@ -275,7 +312,7 @@ export type AppRole =
   | 'influencer' | 'creator'
   | 'handyman' | 'nanny' | 'hotel' | 'hotel_manager'
   | 'agency' | 'agency_manager' | 'sub_agent'
-  | 'ledger' | 'customer'
+  | 'ledger' | 'customer' | 'realtor' | 'owner'
 
 // Where each role lands after login
 export const ROLE_DASHBOARD: Record<AppRole | string, string> = {
@@ -298,6 +335,8 @@ export const ROLE_DASHBOARD: Record<AppRole | string, string> = {
   ledger:         '/ledger/dashboard',
   customer:       '/user/dashboard',
   shop:           '/shop/dashboard',
+  realtor:        '/realtor/dashboard',
+  owner:          '/realtor/dashboard',
 }
 
 // Which login page each role uses
@@ -321,6 +360,8 @@ export const ROLE_LOGIN: Record<AppRole | string, string> = {
   ledger:         '/ledger/login',
   customer:       '/login',
   shop:           '/shop/login',
+  realtor:        '/realtor/login',
+  owner:          '/realtor/login',
 }
 
 // Route prefixes that require authentication
@@ -340,6 +381,7 @@ export const AUTH_PROTECTED_PREFIXES = [
   '/ledger',
   '/dispatch',
   '/shop',
+  '/realtor',
 ]
 
 // All login pages (used by middleware)
@@ -374,6 +416,7 @@ export function getLoginForPath(path: string): string {
   if (path.startsWith('/ledger'))    return '/ledger/login'
   if (path.startsWith('/dispatch'))  return '/dispatch/login'
   if (path.startsWith('/shop'))      return '/shop/login'
+  if (path.startsWith('/realtor'))   return '/realtor/login'
   return '/user/login'
 }
 

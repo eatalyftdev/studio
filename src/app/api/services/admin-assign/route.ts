@@ -61,6 +61,15 @@ export async function POST(request: NextRequest) {
         });
     });
 
+    // Unified notify: customer + assigned partner. Fire-and-forget.
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({
+        collection: collectionMap[type] as 'rides' | 'food_orders' | 'parcels',
+        docId: serviceId,
+        event: 'order.assigned',
+      }).catch(() => {}),
+    ).catch(() => {});
+
     return NextResponse.json({ success: true, message: "Administrative override successful." });
 
   } catch {

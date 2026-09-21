@@ -110,6 +110,15 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // 2b. Revoke all push tokens — deleted accounts receive nothing.
+  try {
+    const { revokeAllUserTokens } = await import('@/lib/notify/service');
+    const n = await revokeAllUserTokens(uid);
+    results['push_tokens'] = `${n} revoked`;
+  } catch (e: any) {
+    results['push_tokens'] = `error: ${e.message}`;
+  }
+
   // 3. Delete Firebase Auth account
   try {
     await adminAuth.deleteUser(uid);

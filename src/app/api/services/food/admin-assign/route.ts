@@ -56,6 +56,12 @@ export async function POST(request: NextRequest) {
       tx.update(agentRef, { availability: 'busy', currentJobId: orderId, jobType: 'food', updatedAt: FieldValue.serverTimestamp() });
     });
 
+    // Unified notify: customer + assigned agent (Firebase fallback path only —
+    // the upstream microservice owns notifications when it handles the call).
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.assigned' }).catch(() => {}),
+    ).catch(() => {});
+
     return NextResponse.json({ success: true, message: "Administrative dispatch confirmed." });
 
   } catch {

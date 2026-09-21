@@ -745,12 +745,71 @@ service cloud.firestore {
 
     // Notification delivery claims are server-managed. A user can read only
     // their own delivery state, which prevents duplicate client-side alerts.
+    // Realtor profiles (Phase: realtor panel). Owner reads/writes own doc
+    // (profile fields only — status/role are server-managed); admins manage.
+    match /realtors/{realtorId} {
+      allow get: if isSignedIn() && (realtorId == uid() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && realtorId == uid();
+      allow update: if isSignedIn() && realtorId == uid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['agencyName', 'phone', 'phoneNumber', 'bio', 'city', 'countryCode', 'contactVisibility', 'payoutDetails', 'photoUrl', 'updatedAt']
+        );
+      allow delete: if isAdmin();
+    }
+
     match /payment_notifications/{notificationId} {
       allow get: if isSignedIn() && (
         resource.data.get('userId', '') == uid() || isAdmin() || isAccountant()
       );
       allow list: if isAdmin() || isAccountant();
       allow create, update, delete: if false;
+    }
+
+    // Unified notification store (Phase: notifications). Server writes via
+    // Admin SDK (bypasses rules); clients read/update ONLY their own rows.
+    // Templates/sounds/routing: admin write, signed-in read. Dedupe +
+    // dead-letter: server-only.
+    match /notifications/{userId}/items/{itemId} {
+      allow get, list: if isSignedIn() && (userId == uid() || isAdmin());
+      allow create, delete: if false;
+      allow update: if isSignedIn() && userId == uid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt', 'acknowledgedAt']);
+    }
+    match /notification_preferences/{userId} {
+      allow get: if isSignedIn() && (userId == uid() || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isSignedIn() && userId == uid()
+        && request.resource.data.keys().hasOnly(['categories', 'channels', 'quiet', 'urgentBypass', 'locale', 'updatedAt']);
+      allow delete: if false;
+    }
+    match /device_tokens/{tokenId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+    match /notification_templates/{templateId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /notification_routing/{eventId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /notification_sounds/{soundId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /notification_deliveries/{deliveryId} {
+      allow get: if isSignedIn() && (resource.data.get('userId', '') == uid() || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+    match /notification_dedupe/{dedupeId} {
+      allow read, write: if false;
+    }
+    match /notification_deadletter/{deadId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // Webhook audit and sync records contain provider payloads and are never

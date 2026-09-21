@@ -514,8 +514,7 @@ verifyToken), never raw SQL. Full provider research: `KYC-INTEGRATION.md`.
 ### Env + tests
 - Env: `KYC_ENVIRONMENT`, `KYC_MASTER_KEY`, `DIDIT_API_KEY`,
   `KYC_WORKFLOW_TIER1/2`, `DIDIT_WEBHOOK_SECRET`, `KYC_RETURN_URL` (.env.example).
-- `npm run test:unit`: `kyc-status-machine` (all docs statuses, downgrade guard),
-  `kyc-didit` (V2/raw/simple vectors, fake-signature close, timestamp bounds,
+- `npm run test:unit`: `kyc-status-machine` (all docs statuses, downgrade guard),  `kyc-didit` (V2/raw/simple vectors, fake-signature close, timestamp bounds,
   envelope validation), `kyc-vault` (GCM round-trip/randomness/wrong-key,
   masking, unlock issue/verify/expiry/tamper).
 - Manual matrix (needs backends): sandbox verify → webhook → tier flip; decline/
@@ -525,3 +524,205 @@ verifyToken), never raw SQL. Full provider research: `KYC-INTEGRATION.md`.
   secrets absent from responses/logs (audit shows metadata only); non-superadmin
   blocked from vault without grant; mobile deep-link return; sandbox payload
   against production (ENV_MISMATCH 401).
+
+---
+
+## 16. Mobile platform + marketplace (Expo + PWA)
+
+Monorepo: `pnpm-workspace.yaml` + `turbo.json` (npm root untouched);
+`packages/` — types, utils (minor-unit math, shared Zod), i18n (EN/FR +
+parity helper), api-client (typed FX/KYC/wallet/locations/listings/hotels,
+token injection, backoff), auth (secure-store sessions, guarded biometrics),
+ui (same `el-*` values, Reanimated Button). `mobile/*` stays until
+`scripts/mobile-to-monorepo.mjs` runs (dry-run first). SDK upgrades via
+`mobile/EXPO-UPGRADE.md` (`expo upgrade`, never blind pins). Env/channel
+strategy: `mobile/EAS-STRATEGY.md`. Full audit: `MOBILE-AUDIT.md`.
+
+### User app parity (`mobile/customer` + `mobile/shared`)
+- `shared/fx.ts` (geo-detect → server preference → manual, live board,
+  signed quotes + countdowns, minor formatting), `shared/kyc.ts`,
+  `shared/security.ts` (secure-store PIN, optional biometrics/jailbreak/
+  screenshot modules), `shared/updates.ts` (OTA contract), `shared/locale.ts`
+  (EN/FR for new screens), `shared/logger.ts` (secret-redacting),
+  `shared/sentry.ts` + `ErrorBoundary.tsx` (both apps), transport-only retry
+  in `shared/api.ts`.
+- Screens: KYC (in-app browser + `eatalyft://kyc/return` listener + polling),
+  wallet convert/send, currency picker, account deletion (soft-delete API +
+  login block), listings browse, hotel search/book/trips.
+- Backend additions: `POST /api/user/request-deletion`, `deleted` block in
+  v2 login (mirrors `suspended`), phone OTP (`/api/auth/otp/*`, WhatsApp).
+
+### Locations + Realtor (`apps/eatalyft-realtor`)
+- Migration `20260920_locations` (+reverse): countries/cities/neighborhoods,
+  enabled flags, RLS public-enabled-read, CEMAC+neighbors seed.
+- Public APIs + admin CRUD (`/api/admin/locations`, console in Phase 4 set).
+- App: welcome → email/password + WhatsApp OTP → market picker (API registry
+  + GPS auto-detect + override) → profile setup (`realtors/{uid}`) →
+  mandatory KYC (own scheme `eatalyft-realtor://kyc/return`) → dashboard
+  (real KPIs, publishing lock banner), listings manager, wizard (draft
+  autosave, compressed picks, offline photo outbox), inbox (copy-to-clipboard
+  quick replies), stays, full profile (payouts editing, delete).
+
+### Listings marketplace
+- Migration `20260920_listings` (+reverse): PostGIS `listings`, inquiries
+  (contact revealed to participants only), reports, viewings, `listing-photos`
+  bucket, per-tier live caps. Radius = bbox (exact distance client-side).
+- APIs: public browse (+owner scope, FX-converted display price), gated create
+  (realtor + VERIFIED + enabled location + cap; duplicates auto-`flagged`),
+  owner PATCH/retire/duplicate, inquiries, reports, viewings (+owner feed),
+  service-role photo upload (5MB, 12 max).
+- PWA `/listings` + `/listings/[id]`; admin Locations/Moderation/Realtors/
+  Reports pages + sidebar links.
+
+### Hotels (booking.com-style)
+- Migration `20260920_hotels` (+reverse): properties, rooms, rate plans,
+  per-night availability, 15-min holds, idempotent bookings, ledger payments,
+  cancellation policies, completed-stay-only reviews, manager payouts +
+  `hold_hotel_inventory()` (`FOR UPDATE` row locks, piggyback expiry).
+- Guest APIs: search (filters/sort/map coords), detail (+dated rates),
+  hold (KYC-gated estimate), book (idempotent → reprice → gate → wallet
+  debit → booking + commission/payout rows → hold consumed; compensating
+  refund on failure), trips, policy cancel + wallet refund, completed-stay
+  reviews. XAF charging v1.
+- Manager APIs: properties/rooms/rates/availability-bulk (booked untouched),
+  reservations + check-in/out (payout →payable), earnings. Admin: properties,
+  bookings (cancel/dispute/resolve/refund — payouts perm), payouts (+commission
+  editor), reviews + dispute surfacing. All audited.
+- PWA `/hotels`, `/hotels/[id]`, `/hotels/trips`; manager pages (property,
+  availability, reservations, earnings; nav wired); user app native
+  search/book/trips + entry on legacy tab; realtor Stays tab.
+
+### Quality (Phase 6)
+- `tests/mobile-contracts.test.ts` (money math, schemas, i18n parity) in
+  `npm run test:unit`; `maestro/flows/*` (signup, KYC gating, listing,
+  hotel, send/currency/delete); `.github/workflows/mobile.yml` (unit +
+  per-app `expo-doctor` + manual preview builds).
+- Store readiness: `mobile/STORE-LISTING.md`. Honest ledger: `BUG-REPORT.md`
+  (found-fixed table, open verification list, known limitations, rollout log).
+
+---
+
+## 17. WhatsApp OTP signup (Meta Cloud API)
+
+Phone → OTP → profile → dashboard. Firebase Auth + Supabase stay the stack;
+KYC remains post-signup (tier gating untouched). Full provider research:
+`WHATSAPP-OTP.md` (endpoint, auth templates, webhook handshake/signature,
+statuses, error taxonomy).
+
+### Schema (`supabase/migrations/20260920_otp_signup.sql` + reverse)
+- `otp_requests` (hash-only codes, masked phones, country, delivery ticks),
+  `otp_blocks` (phone/ip/device/country + strikes), `signup_sessions`
+  (rotating token hash + profile payload), `reserved_phones` (registered +
+  deleted numbers stay taken). Deny-all RLS, service-role only.
+- `purge_expired_otp()` janitor; knobs + `otp:*` RBAC seeds. Deleted-account
+  numbers are reserved at deletion time.
+
+### Core (`src/lib/otp/`)
+- `crypto.ts` (CSPRNG, HMAC hash, timing-safe compare, phone hash/mask,
+  single-use state-bound signup tokens), `phone.ts` (libphonenumber E.164 —
+  requires `npm i libphonenumber-js`), `config.ts` (cached admin knobs),
+  `store.ts` (hash-keyed Supabase CRUD), `abuse.ts` (Redis-hot + persisted
+  blocks, escalation ladder, shared 3-strikes IP rule), `errors.ts` (Meta
+  error taxonomy), `flow.ts` (request/verify/profile/activate state machine;
+  registered numbers get a same-UX login code — no enumeration).
+- `channels.ts`: `OtpChannel` seam + `WhatsAppChannel` (auth template, code
+  in body + button params, TRANSIENT-only retry, fallback signaling),
+  SMS/email honest stubs, spend cap + anomaly auto-pause with admin alerts.
+- `integrity.ts` (Turnstile verify, Play Integrity JWT via Google JWKS,
+  App Attest shape check), `edge.ts` (Upstash REST block check for
+  middleware, fail-open).
+
+### Routes + webhook
+- `POST /api/auth/signup/{phone,verify,profile,complete}` — zod, rate
+  limits, Turnstile/integrity/device gates, generic responses pre-ownership.
+  Web sessions get the HTTP-only cookie; mobile gets a custom token.
+- OTP delivery ticks hook into the live `/api/webhooks/whatsapp` status
+  handler (Redis-deduped, best-effort); no second endpoint.
+- Middleware checks the shared block store first on auth entry paths
+  (edge-safe, fail-open; API routes enforce authoritatively).
+
+### UI + admin
+- PWA `/signup` (geo-detected country, dial map, script-loaded Turnstile,
+  6-box OTP with paste/autofill/countdown/attempts/blocked states, short
+  profile stepper, success → dashboard; ~30 EN/FR `otp_*` keys).
+- Expo customer `app/signup/*` (same flow, deep-link resume
+  `eatalyft://signup`, secure Firebase persistence), entry on welcome.
+- Admin (`otp:view`/`otp:manage`): settings (all knobs incl. templates,
+  channels, whitelist, integrity toggle), masked logs, blocks (live
+  countdowns, unblock), analytics (verify/delivery rates, cost, failure mix).
+  Sidebar under Security & Compliance. Secrets live in the vault/env —
+  never in responses, logs, or `NEXT_PUBLIC_*`.
+
+### Env + tests
+- Env: Meta sender set (`WHATSAPP_*`), `TURNSTILE_*`,
+  `UPSTASH_REDIS_*` (optional), `OTP_INTEGRITY_PACKAGES`, plus
+  `npm i libphonenumber-js`.
+- `tests/otp-core.test.ts` in `npm run test:unit` (CSPRNG/hash/tamper,
+  masking, token issue/parse/expiry, ladder, Meta taxonomy).
+- Manual matrix (needs backends): correct/wrong/expired/reused/6th-attempt
+  codes; 3-sends-then-block with countdown; escalation 1h→6h→24h; IP interplay;
+  concurrent resends (single live code); forged webhook (401); duplicate
+  webhook (no-op); skipped/replayed signup token (409/401); registered number
+  → login path without enumeration; template-paused + offline-number fallbacks;
+  mobile deep-link resume; cookie vs custom-token sessions; sandbox→prod switch.
+
+## 18. Release engineering (push-ready)
+
+- `ENV-REGISTRY.md` — single source of truth for every env var (scope, req/opt,
+  secret/config/vault, used-by, obtain-from) + change protocol.
+- `src/lib/env.ts` — typed schema; placeholders count as missing; boot-critical
+  keys fail fast (`MISSING_ENV: KEY (used by: …, purpose: …)`, never values)
+  via `instrumentation.ts` (skipped during `next build`); `envStatus()` powers
+  `GET /api/health/env` (names + booleans only) and `npm run env:check`.
+- `.env.example` extended to the full registry; all four `mobile/*/.env.example`
+  scrubbed to placeholders (real Firebase/Maps keys removed — rotate the Maps
+  key, it was committed); `.gitignore` += `google-services.json`,
+  `GoogleService-Info.plist`, `.expo/`; `scripts/scan-secrets.mjs` + pre-commit
+  hook (`.githooks/`, `git config core.hooksPath .githooks`) + `secret-scan` CI.
+- Auth hardening in `FIXES.md`: shared password policy (v2 signup + OTP secret),
+  atomic email claim (`user_index_claims`, race → 409), OTP typo/IP-block
+  decoupling + success reset, `?redirect=` preserved through `useLogin`.
+- `ENDPOINTS.md` — release route map + `npm run smoke` (status-code smoke,
+  invalid input only, no secrets/money movement).
+- Tests: `tests/auth-fixes.test.ts`, `tests/env-registry.test.ts` in
+  `npm run test:unit`. Unverifiable here (shell dead): typecheck, unit run,
+  smoke run, parallel-signup race probe, OTP lockout matrix, login redirect
+  matrix — owner runs per ENDPOINTS.md checklist before push.
+
+## 19. Unified notifications + realtor panel (Phases 1–7)
+
+- Spec + verified platform facts: `NOTIFICATIONS.md` (RFC 8030/8292, Apple
+  install-gated iOS push, Expo APNs/FCM, Android 13 `POST_NOTIFICATIONS`,
+  Supabase Realtime broadcast/RLS). QA: `TEST-REPORT.md`.
+- Store: Firestore authoritative (`notifications/{uid}/items`, prefs, tokens,
+  templates, routing, deliveries, sounds, dedupe, dead-letter; rules own-read,
+  server-write) + Supabase `notifications_mirror` analytics. One entry point:
+  `notifyEvent()` in `src/lib/notify/service.ts` extends legacy `notifyUser()`
+  (whatsapp/fcm/email) — never forked.
+- Matrix (`matrix.ts` + admin overrides in `notification_routing/*`): event →
+  channels/priority/category/roles/quiet-bypass/sound/escalation. Templates
+  EN/FR server-rendered, admin-overridable (`notification_templates/*`, 60s
+  cache). Prefs + quiet hours enforced server-side; urgent bypass explicit-only.
+- Push senders: Web Push/VAPID (`web-push`), Expo Push Service (tickets +
+  receipts, prune on `DeviceNotRegistered`), FCM-direct (firebase-admin);
+  keys vault-first (`webpush`/`expo_push` catalog) env-fallback. Token
+  lifecycle: register on login, revoke on logout/deletion, prune on 404/410.
+- In-app: `NotificationBell` in every `PanelTopbar`, `useNotifyCenter`
+  (Supabase broadcast → 15s poll → cross-tab sync), `/notifications` APIs.
+- Dispatch: lifecycle hooks (`order.placed/confirmed/assigned/delivered`,
+  `ride.*`) across 12 service routes; `NewOrderAlertHost` (popup, urgent loop
+  ≤120s, title flash, ack); `/api/dispatch/alerts` + 5-min admin escalation;
+  party-guarded `/api/orders/transition`.
+- Realtor: submit → moderation → approve/reject (+reason) → `listing.live`
+  to savers + saved-search matches; inquiry/viewing/booking flows with
+  both-side realtime; contact reveal (E.164, Verified-only-KYC, visibility,
+  country kill-switch, logged + rate-limited); post-interaction ratings
+  (moderated, hidden until ≥1); photo cap 20 + captions; PWA `/realtor/*`
+  panel (desktop sidebar + mobile pill, role wired through 12 routing files).
+- Prompts: one `PromptManager` queue (cookie → install → notify → location),
+  legacy timer banner retired (choices migrated); mobile pre-prompts + Settings
+  escape hatch. Admin: `/admin/notify/*` (settings/templates/sounds/
+  broadcast/logs) + vault cards; `notifications:view/manage/broadcast`.
+- Tests: `notify-core` (13), `notify-push` (5), `dispatch-alerts` (2),
+  `listing-workflow` (3), `prompt-manager` (4); smoke 30+ checks; live matrix
+  in TEST-REPORT.md (owner-run).

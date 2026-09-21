@@ -1,0 +1,13 @@
+# Realtor: create listing (draft) — KYC-verified test account required.
+appId: cm.eatalyft.realtor
+---
+- launchApp
+- tapOn: "Listings"
+- tapOn: "New listing"
+- tapOn: "rent"
+- tapOn: "Continue"
+- inputText: "Maestro 2BR test apartment Akwa"
+- tapOn: "Continue"
+- tapOn: "Continue"
+- tapOn: "Save draft"
+- assertVisible: "Draft saved"

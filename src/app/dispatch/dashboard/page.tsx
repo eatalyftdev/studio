@@ -28,6 +28,7 @@ import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { adminAssignMissionAction } from '@/app/admin/admin-actions';
 import { playNotificationSound } from '@/lib/sound';
+import { NewOrderAlertHost } from '@/components/dispatch/NewOrderAlertHost';
 import { GoogleMap, InfoWindowF } from '@react-google-maps/api';
 import { AdvancedMarker } from '@/components/advanced-marker';
 import { useGoogleMaps } from '@/hooks/use-google-maps';
@@ -304,6 +305,8 @@ export default function DispatchDashboard() {
 
     return (
         <div className={cn("flex flex-col h-screen overflow-hidden text-foreground font-display", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
+            {/* Phase 3: instant new-order popups + urgent sound loop + escalation */}
+            <NewOrderAlertHost />
             {/* Header */}
             <header className="h-20 bg-white border-b border-border/50 px-6 flex items-center justify-between shrink-0 z-50 shadow-sm">
                 <div className="flex items-center gap-4">

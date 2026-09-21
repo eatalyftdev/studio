@@ -323,7 +323,11 @@ self.addEventListener('push', (event) => {
       title          = data.notification?.title || data.title || title;
       const body     = data.notification?.body  || data.body  || options.body;
       const notifData = data.data || {};
-      const notifType = notifData.type || '';
+      const notifType = notifData.type || notifData.event || '';
+      try {
+        const count = Number(notifData.unreadCount || 0);
+        if (typeof self.navigator !== 'undefined' && self.navigator.setAppBadge && count > 0) self.navigator.setAppBadge(count);
+      } catch { /* badging best-effort */ }
 
       let actions = [];
       if (notifType.includes('ride_request') || notifType.includes('delivery_request') || notifType.includes('job')) {
@@ -366,7 +370,8 @@ self.addEventListener('notificationclick', (event) => {
   // Don't navigate if the user dismissed the persistent GPS notification
   if (event.notification.tag === 'gps-active') return;
 
-  let url = notifData.url || '/dashboard';
+  // Unified notify contract (Phase 2): prefer data.deepLink.
+  let url = notifData.deepLink || notifData.url || '/dashboard';
   if (action === 'accept'  && notifData.rideId)  url = `/driver/dashboard`;
   if (action === 'accept'  && notifData.jobId)   url = `/handyman/dashboard`;
   if (action === 'reply'   && notifData.chatId)  url = `/chat/${notifData.chatId}`;

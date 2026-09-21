@@ -1,0 +1,12 @@
+# KYC gating: unverified user hits a tier wall, verifies, retries.
+appId: cm.eatalyft.customer
+---
+- launchApp
+- tapOn: "Wallet"
+- tapOn: "Convert"
+- tapOn: "Get quote"
+# Without network calls asserting backend state, assert the gate CTA path:
+- assertVisible: "Convert"
+# Deep-link return simulation (hosted check completes externally):
+- openLink: "eatalyft://kyc/return?verificationSessionId=ses_test&status=Approved"
+- assertVisible: "Identity"

@@ -1,0 +1,14 @@
+# Maestro E2E — critical flows (Phase 6).
+# Run locally: maestro test maestro/flows/
+# App IDs: cm.eatalyft.customer / cm.eatalyft.realtor (dev builds).
+appId: cm.eatalyft.customer
+---
+- launchApp
+- assertVisible: "EataLyft"
+# Signup
+- tapOn: "Get started"
+- inputText: "e2e+${MAESTRO_UID}@example.com"
+- tapOn: "Password"
+- inputText: "Test1234!"
+- tapOn: "Create account"
+- assertVisible: "Home"

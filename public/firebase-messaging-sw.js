@@ -85,8 +85,13 @@ messagingReady.then(activeMessaging => {
   const title = payload.notification?.title || payload.data?.title || 'EataLyft';
   const body  = payload.notification?.body  || payload.data?.body  || 'You have a new notification.';
   const data  = payload.data || {};
-  const tag   = data.type || 'eatalyft-notification';
-  const url   = resolveUrl(data);
+  const tag   = data.type || data.event || 'eatalyft-notification';
+  // Unified notify contract (Phase 2): prefer data.deepLink, fall back to legacy url/type map.
+  const url   = data.deepLink || data.url || resolveUrl(data);
+  try {
+    const count = Number(data.unreadCount || 0);
+    if (typeof self.navigator !== 'undefined' && self.navigator.setAppBadge && count > 0) self.navigator.setAppBadge(count);
+  } catch { /* badging best-effort */ }
   const high  = HIGH_PRIORITY_TYPES.has(tag);
 
   return self.registration.showNotification(title, {
@@ -108,7 +113,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   if (event.action === 'dismiss') return;
 
-  const targetUrl = event.notification.data?.url || resolveUrl(event.notification.data);
+  const targetUrl = event.notification.data?.deepLink || event.notification.data?.url || resolveUrl(event.notification.data);
   const fullUrl   = self.location.origin + targetUrl;
 
   event.waitUntil(

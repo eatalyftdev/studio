@@ -35,7 +35,9 @@ export type PageSeoKey =
   // ── Dispatcher ────────────────────────────────────────
   | 'signup_dispatch'
   // ── Creator ───────────────────────────────────────────
-  | 'creator_signup';
+  | 'creator_signup'
+  // ── Realtor ────────────────────────────────────────────
+  | 'realtor_login' | 'realtor_home';
 
 export interface PageSeoConfig {
   title: string;
@@ -350,6 +352,24 @@ export const PAGE_SEO: Record<PageSeoKey, PageSeoConfig> = {
     keywords: ['delivery agent EataLyft', 'livreur inscription EataLyft', 'become delivery agent Cameroon', 'EataLyft agent signup', 'delivery job Bamenda', 'courier registration Cameroon', 'agent livraison Cameroun', 'earn delivery Cameroon', 'rider registration EataLyft', 'logisticien Cameroun'],
     canonical: `${BASE_URL}/signup/delivery`,
     noindex: true,
+  },
+
+  // ══════════════════════════════════════════════════════════
+  // REALTOR  (/realtor/*)
+  // ══════════════════════════════════════════════════════════
+  realtor_login: {
+    title: 'Realtor Login | EataLyft Realty Workspace – Cameroon',
+    description: 'Sign in to your EataLyft Realtor workspace. Manage listings, answer inquiries, host viewings, and track your verified rating.',
+    keywords: ['EataLyft realtor login', 'agent immobilier connexion', 'realtor portal Cameroon', 'realty workspace login EataLyft'],
+    canonical: `${BASE_URL}/realtor/login`,
+    noindex: true,
+  },
+  realtor_home: {
+    title: 'EataLyft Realty for Realtors | List Properties – Cameroon',
+    description: 'Join EataLyft Realty as a realtor. Publish verified listings, receive inquiries instantly, schedule viewings, and build your rating across Cameroon.',
+    keywords: ['realtor EataLyft', 'list property Cameroon', 'agent immobilier Cameroun', 'publish listing Douala', 'real estate partner EataLyft'],
+    canonical: `${BASE_URL}/realtor`,
+    noindex: false,
   },
 
   // ══════════════════════════════════════════════════════════

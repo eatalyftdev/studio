@@ -11,6 +11,11 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left:   env(safe-area-inset-left,   0px);
 
+  /* ── Overlay z-index scale (prompts sit above navs/CTAs, below critical modals) ── */
+  --z-prompt:    90;
+  --z-modal:     100;
+  --z-toast:     110;
+
   /* ── Layout Shell Tokens ── */
   --nav-h:        64px;
   --bottom-nav-h: 64px;

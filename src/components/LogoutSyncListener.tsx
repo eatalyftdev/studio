@@ -35,7 +35,7 @@ const PUBLIC_PREFIXES = [
   '/user/login', '/driver/login', '/agent/login', '/vendor/login',
   '/admin/login', '/agency/login', '/creator/login', '/dispatch/login',
   '/ledger/login', '/hotel/login', '/handyman/login', '/nanny/login',
-  '/station/login', '/auth/',
+  '/station/login', '/realtor/login', '/auth/',
   // Public discovery pages — unauthenticated browsing is allowed
   '/bus', '/trips',
 ];

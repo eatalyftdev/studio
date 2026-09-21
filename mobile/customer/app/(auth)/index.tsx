@@ -43,6 +43,14 @@ export default function WelcomeScreen() {
 
         <TouchableOpacity
           style={styles.secondaryBtn}
+          onPress={() => router.push('/signup/phone' as never)}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.secondaryBtnText}>Sign up with WhatsApp</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.secondaryBtn}
           onPress={() => router.push('/(auth)/login')}
           activeOpacity={0.85}
         >

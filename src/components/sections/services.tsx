@@ -6,8 +6,8 @@ import { useRef } from 'react'
 import { Bus, BedDouble, Wrench, Baby, Send, ShoppingBag, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-// Map icon names to actual components
-const iconMap: Record<string, React.ComponentType> = {
+// Map icon names to actual components (sized icons)
+const iconMap: Record<string, React.ComponentType<{ size?: number | string; className?: string }>> = {
   Bus,
   BedDouble,
   Wrench,

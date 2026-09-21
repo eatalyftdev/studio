@@ -1,0 +1,62 @@
+# Mobile CI — typecheck, unit tests, Expo doctor on every PR.
+# EAS preview builds run on manual dispatch (tag builds separate).
+name: mobile
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'apps/**'
+      - 'packages/**'
+      - 'tests/mobile-*.test.ts'
+      - 'maestro/**'
+  workflow_dispatch:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install -g pnpm tsx
+      - run: pnpm install --frozen-lockfile=false --ignore-scripts
+      - run: npm run test:unit
+      - run: npx tsc --noEmit -p packages/utils/tsconfig.json
+      - run: npx tsc --noEmit -p packages/i18n/tsconfig.json
+      - run: npx tsc --noEmit -p packages/types/tsconfig.json
+      - run: npx tsc --noEmit -p packages/api-client/tsconfig.json
+
+  expo-doctor:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [mobile/customer, mobile/driver, mobile/vendor, mobile/agent, apps/eatalyft-realtor]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install -g pnpm eas-cli
+      - run: pnpm install --frozen-lockfile=false --ignore-scripts
+      - working-directory: ${{ matrix.app }}
+        run: npx expo-doctor
+
+  preview-build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [mobile/customer, apps/eatalyft-realtor]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - working-directory: ${{ matrix.app }}
+        run: eas build --platform android --profile preview --non-interactive

@@ -30,7 +30,15 @@ import { ACCESS_TTL } from '@/lib/auth/types';
 import type { UserRole } from '@/lib/auth/types';
 import { signAccessToken, signRefreshToken } from '@/lib/auth/jwt-tokens';
 import { createSession } from '@/lib/auth/session-store';
-import { upsertUserIndex, emailExists } from '@/lib/auth/user-index';
+import {
+  upsertUserIndex,
+  emailExists,
+  emailClaimDocId,
+  isAlreadyExistsError,
+  EMAIL_CLAIM_COLLECTION,
+} from '@/lib/auth/user-index';
+import { COLLECTIONS } from '@/lib/auth/collections';
+import { passwordSchema } from '@/lib/auth/password';
 import { createWallet } from '@/lib/auth/wallet-service';
 import { getClientIp, serverRateLimit, rateLimitResponse, handleCors } from '@/lib/api-auth';
 
@@ -44,7 +52,8 @@ const BaseSchema = z.object({
   fullName: z.string().min(2).max(120),
   email:    z.string().email(),
   phone:    z.string().min(8).max(20),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  // Shared strength policy (min 8 + 3/4 char classes + blocklist) — see src/lib/auth/password.ts
+  password: passwordSchema,
 });
 
 const RiderSchema     = BaseSchema;
@@ -111,12 +120,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const data = parsed.data;
   const email = data.email.toLowerCase().trim();
 
-  // 4. Check uniqueness
+  // 4. Check uniqueness (fast pre-check for the common case; the atomic claim
+  //    in step 7 is what actually prevents duplicate registrations under race)
   const taken = await emailExists(email);
   if (taken) {
     return NextResponse.json(
       { error: 'EMAIL_TAKEN', message: 'An account with this email already exists.' },
       { status: 409 }
+    );
+  }
+
+  // 4b. Fail before the expensive bcrypt hash when the server has no DB
+  const { getAdminFirestore: getFs } = await import('@/lib/firebase-admin');
+  if (!getFs()) {
+    return NextResponse.json(
+      { error: 'INTERNAL_ERROR', message: 'Firebase not configured on this server.' },
+      { status: 503 }
     );
   }
 
@@ -174,13 +193,41 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // 7. Write user doc to role collection
-    await firestore.collection(collection).doc(uid).set(baseDoc);
+    // 7. ATOMIC reservation: claim the email (deterministic doc id) + write
+    //    the user doc + index entry in one transaction. A concurrent signup
+    //    with the same email loses the claim → 409 below. Wallet creation
+    //    stays outside (idempotent, non-transactional side effect).
+    try {
+      await firestore.runTransaction(async (tx) => {
+        const claimRef = firestore.collection(EMAIL_CLAIM_COLLECTION).doc(emailClaimDocId(email));
+        const existing = await tx.get(claimRef);
+        if (existing.exists) {
+          const race = new Error('EMAIL_TAKEN') as Error & { code: number };
+          race.code = 6; // ALREADY_EXISTS — see isAlreadyExistsError
+          throw race;
+        }
+        tx.create(claimRef, { uid, email, claimedAt: FieldValue.serverTimestamp() });
+        tx.set(firestore.collection(collection).doc(uid), baseDoc);
+        tx.set(
+          firestore.collection(COLLECTIONS.USER_INDEX).doc(uid),
+          { uid, role: userRole, email, phone: data.phone, updatedAt: FieldValue.serverTimestamp() },
+          { merge: true }
+        );
+      });
+    } catch (txErr: unknown) {
+      if (isAlreadyExistsError(txErr) || (txErr as Error)?.message === 'EMAIL_TAKEN') {
+        return NextResponse.json(
+          { error: 'EMAIL_TAKEN', message: 'An account with this email already exists.' },
+          { status: 409 }
+        );
+      }
+      throw txErr;
+    }
 
-    // 8. Write user_index
+    // 8. Index write kept as a best-effort mirror (already written in the tx)
     await upsertUserIndex({ uid, role: userRole, email, phone: data.phone });
 
-    // 9. Create wallet
+    // 9. Create wallet (idempotent — safe to retry / re-run)
     await createWallet(uid, userRole);
 
     // 10. Mint tokens

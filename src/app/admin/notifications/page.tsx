@@ -172,6 +172,21 @@ export default function AdminNotificationsPage() {
                 </div>
             </div>
 
+            {/* Unified notify section (Phases 1–6) */}
+            <div className="flex flex-wrap gap-2">
+                {[
+                    { href: '/admin/notify/settings', label: 'Settings + Routing' },
+                    { href: '/admin/notify/templates', label: 'Templates EN/FR' },
+                    { href: '/admin/notify/sounds', label: 'Sound Library' },
+                    { href: '/admin/notify/broadcast', label: 'Broadcast + Test' },
+                    { href: '/admin/notify/logs', label: 'Delivery Logs' },
+                ].map((l) => (
+                    <Button key={l.href} variant="outline" size="sm" asChild className="h-10 rounded-xl text-[10px] font-black uppercase tracking-widest">
+                        <a href={l.href}>{l.label}</a>
+                    </Button>
+                ))}
+            </div>
+
             {/* Push Notification Broadcast Panel */}
             <Card className="border border-primary/10 shadow-md overflow-hidden bg-card">
                 <CardHeader className="bg-primary/5 border-b border-primary/10 pb-5">

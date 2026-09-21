@@ -11,6 +11,9 @@ export const Colors = {
   textPrimary: '#FFFFFF',
   textSecondary: '#A1A1A1',
   textMuted: '#6B6B6B',
+  // Aliases used by Phase-2+ screens (same values, shorter names).
+  muted: '#A1A1A1',
+  card: '#1A1A1A',
   success: '#22C55E',
   warning: '#F59E0B',
   error: '#EF4444',

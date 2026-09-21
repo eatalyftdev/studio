@@ -23,7 +23,9 @@ export type EatalyftRole =
   | 'dispatch'
   | 'agency'
   | 'station'
-  | 'ledger';
+  | 'ledger'
+  | 'realtor'
+  | 'owner';
 
 export interface RoleEntry {
   collection: string;
@@ -53,6 +55,8 @@ export const ROLE_CONFIG: Record<EatalyftRole, RoleEntry> = {
   agency:       { collection: 'agencies',        loginPath: '/agency/login',     signupPath: '/agency/signup',     dashboardPath: '/agency/dashboard',    label: 'Agency',        allowSelfSignup: true  },
   station:      { collection: 'sub_agents',      loginPath: '/station/login',    signupPath: null,                 dashboardPath: '/station/dashboard',   label: 'Station Agent', allowSelfSignup: false },
   ledger:       { collection: 'accountants',     loginPath: '/ledger/login',     signupPath: null,  dashboardPath: '/ledger/dashboard',    label: 'Accountant',    allowSelfSignup: false },
+  realtor:      { collection: 'realtors',        loginPath: '/realtor/login',    signupPath: null,  dashboardPath: '/realtor/dashboard',  label: 'Realtor',       allowSelfSignup: false },
+  owner:        { collection: 'realtors',        loginPath: '/realtor/login',    signupPath: null,  dashboardPath: '/realtor/dashboard',  label: 'Property Owner', allowSelfSignup: false },
 };
 
 export const VALID_EATALYFT_ROLES = Object.keys(ROLE_CONFIG) as EatalyftRole[];

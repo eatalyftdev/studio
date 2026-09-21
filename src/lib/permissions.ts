@@ -81,6 +81,15 @@ export const PERMISSION_REGISTRY: PermissionGroup[] = [
     ],
   },
   {
+    id: 'notifications',
+    label: 'Notifications',
+    permissions: [
+      { id: 'notifications:view', label: 'Notification Logs', description: 'View notification deliveries, logs and device token counts (no raw tokens)', group: 'notifications' },
+      { id: 'notifications:manage', label: 'Notification Settings', description: 'Edit routing matrix, escalation timers, templates and sound library', group: 'notifications' },
+      { id: 'notifications:broadcast', label: 'Broadcast & Campaigns', description: 'Send broadcasts to role/city/country audiences and test-send', group: 'notifications' },
+    ],
+  },
+  {
     id: 'fx',
     label: 'Foreign Exchange',
     permissions: [
@@ -98,6 +107,8 @@ export const PERMISSION_REGISTRY: PermissionGroup[] = [
       { id: 'kyc:view', label: 'KYC Queue & Sessions', description: 'View KYC profiles, sessions and results (every view is audited)', group: 'security' },
       { id: 'kyc:review', label: 'KYC Manual Review', description: 'Approve or decline verifications with a required reason', group: 'security' },
       { id: 'kyc:configure', label: 'KYC Settings', description: 'Edit tiers, limits, retention, attempts and cooldown', group: 'security' },
+      { id: 'otp:view', label: 'OTP Logs & Analytics', description: 'View masked OTP traffic and analytics', group: 'security' },
+      { id: 'otp:manage', label: 'OTP Settings & Blocks', description: 'Edit OTP limits, manage blocks and whitelist', group: 'security' },
     ],
   },
   {

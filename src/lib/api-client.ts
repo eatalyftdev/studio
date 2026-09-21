@@ -17,6 +17,7 @@ function handlePermanent401(currentPath?: string): void {
   else if (pathname.startsWith('/hotel'))      login = '/hotel/login';
   else if (pathname.startsWith('/station'))    login = '/station/login';
   else if (pathname.startsWith('/ledger'))     login = '/ledger/login';
+  else if (pathname.startsWith('/realtor'))    login = '/realtor/login';
   window.location.replace(login);
 }
 

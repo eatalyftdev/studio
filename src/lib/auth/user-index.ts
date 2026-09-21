@@ -100,3 +100,53 @@ export async function removeUserIndex(uid: string): Promise<void> {
   if (!firestore) return;
   await firestore.collection(COLLECTIONS.USER_INDEX).doc(uid).delete();
 }
+
+// ─── Atomic email claim (duplicate-registration race fix) ───────────────────
+//
+// Uniqueness was enforced read-then-write (emailExists → set), so two
+// concurrent signups with the same email could both pass the check and create
+// two accounts. The claim doc has a DETERMINISTIC id derived from the email,
+// so Firestore's create-if-absent gives us an atomic reservation: the loser
+// of the race gets ALREADY_EXISTS (gRPC code 6) and the route maps it to 409.
+
+export const EMAIL_CLAIM_COLLECTION = 'user_index_claims';
+
+export function emailClaimDocId(email: string): string {
+  return encodeURIComponent(email.toLowerCase().trim());
+}
+
+/**
+ * Atomically reserve an email for a uid. Throws an error with `code === 6`
+ * (ALREADY_EXISTS) when the email is already claimed — including by a
+ * concurrent signup that passed its emailExists pre-check.
+ */
+export async function claimEmail(email: string, uid: string): Promise<void> {
+  const firestore = await db();
+  if (!firestore) throw new Error('DB_OFFLINE');
+  const ref = firestore.collection(EMAIL_CLAIM_COLLECTION).doc(emailClaimDocId(email));
+  await firestore.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists) {
+      const err = new Error('EMAIL_TAKEN') as Error & { code: number };
+      err.code = 6; // mirror Firestore ALREADY_EXISTS so callers have one check
+      throw err;
+    }
+    tx.create(ref, {
+      uid,
+      email: email.toLowerCase().trim(),
+      claimedAt: FieldValue.serverTimestamp(),
+    });
+  });
+}
+
+/** Release an email claim (compensation when a later signup step fails). */
+export async function releaseEmailClaim(email: string): Promise<void> {
+  const firestore = await db();
+  if (!firestore) return;
+  await firestore.collection(EMAIL_CLAIM_COLLECTION).doc(emailClaimDocId(email)).delete().catch(() => {});
+}
+
+/** True when a Firestore/transaction error means "already exists" (code 6). */
+export function isAlreadyExistsError(err: unknown): boolean {
+  return (err as { code?: number | string })?.code === 6;
+}

@@ -245,6 +245,15 @@ export function SiteFooter() {
             <ShieldCheck className="size-3.5 text-brand" aria-hidden="true" />
             {t('footer_copyright').replace(/{{\s*year\s*}}/, String(year))}
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              import('@/lib/consent').then((m) => m.openCookieSettings()).catch(() => {});
+            }}
+            className="h-11 text-xs font-semibold text-muted-foreground underline hover:text-foreground"
+          >
+            {t('prompt_cookie_settings')}
+          </button>
         </div>
       </div>
     </footer>

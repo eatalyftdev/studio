@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../../../shared/firebase';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { ensurePushWithPrePrompt } from '../../../shared/permissions';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -23,6 +24,12 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      // Push lifecycle (Phase 5): contextual pre-prompt at the meaningful
+      // moment (post-login) — native dialog only on accept. Non-blocking.
+      ensurePushWithPrePrompt('customer', {
+        title: 'Stay in the loop?',
+        body: 'Get order updates, ride ETAs, and price drops instantly.',
+      }).catch(() => {});
       router.replace('/(tabs)');
     } catch (e: any) {
       const msg = e.code === 'auth/invalid-credential'

@@ -28,6 +28,8 @@ export const ROLE_DASHBOARD: Record<string, string> = {
   sub_agent:      '/station/dashboard',
   ledger:         '/ledger/dashboard',
   customer:       '/user/dashboard',
+  realtor:        '/realtor/dashboard',
+  owner:          '/realtor/dashboard',
 }
 
 export const ROLE_LOGIN: Record<string, string> = {
@@ -49,6 +51,8 @@ export const ROLE_LOGIN: Record<string, string> = {
   sub_agent:      '/station/login',
   ledger:         '/ledger/login',
   customer:       '/login',
+  realtor:        '/realtor/login',
+  owner:          '/realtor/login',
 }
 
 export const LOGIN_ALLOWED_ROLES: Record<string, string[]> = {
@@ -66,12 +70,14 @@ export const LOGIN_ALLOWED_ROLES: Record<string, string[]> = {
   '/station/login':   ['sub_agent'],
   '/ledger/login':    ['ledger', 'accountant'],
   '/login':           ['customer'],
+  '/realtor/login':   ['realtor', 'owner'],
 }
 
 export const PROTECTED_PREFIXES = [
   '/admin', '/vendor', '/driver', '/agent',
   '/influencer', '/creator', '/user',
   '/handyman', '/nanny', '/hotel', '/agency', '/station', '/ledger', '/dispatch',
+  '/realtor',
 ]
 
 export const ALL_LOGIN_PAGES = [...new Set(Object.values(ROLE_LOGIN))]
@@ -102,6 +108,7 @@ export function getLoginForPath(pathname: string): string {
   if (pathname.startsWith('/station'))   return '/station/login'
   if (pathname.startsWith('/ledger'))    return '/ledger/login'
   if (pathname.startsWith('/dispatch'))  return '/dispatch/login'
+  if (pathname.startsWith('/realtor'))   return '/realtor/login'
   return '/login'
 }
 

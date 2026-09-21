@@ -72,6 +72,19 @@ export const ROLE_REGISTRY: Record<string, RoleConfig> = {
         logo_icon: "📦",
         permissions: ["ORDERS_ACCEPT", "ORDERS_PICKUP", "ORDERS_DELIVER", "LOCATION_SHARE", "EARNINGS_VIEW", "PROFILE_MANAGE"]
     },
+    "realtor": {
+        key: "realtor",
+        label: "Realtor",
+        subdomain: null,
+        login_path: "/realtor/login",
+        dashboard_path: "/realtor/dashboard",
+        signup_enabled: false,
+        invite_only: false,
+        theme_color: "#07120D",
+        theme_accent: "#10B981",
+        logo_icon: "🏠",
+        permissions: ["LISTINGS_CREATE", "LISTINGS_MANAGE", "INQUIRIES_REPLY", "VIEWINGS_MANAGE", "PROFILE_MANAGE", "REVIEWS_VIEW"]
+    },
     "creator": {
         key: "creator",
         label: "Content Creator",

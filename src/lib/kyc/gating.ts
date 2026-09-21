@@ -18,7 +18,7 @@ import { ensureProfile } from './service';
 
 export type KycGateService =
   | 'wallet' | 'transfer' | 'convert' | 'topup' | 'payout'
-  | 'cards' | 'giftcards' | 'esim' | 'tickets';
+  | 'cards' | 'giftcards' | 'esim' | 'tickets' | 'hotels';
 
 const DEFAULT_MIN_TIER: Record<KycGateService, number> = {
   wallet: 0,
@@ -30,6 +30,7 @@ const DEFAULT_MIN_TIER: Record<KycGateService, number> = {
   giftcards: 0,
   esim: 0,
   tickets: 0,
+  hotels: 0,
 };
 
 export class KycGateError extends Error {

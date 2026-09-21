@@ -80,6 +80,17 @@ export async function POST(request: NextRequest) {
     const docRef = db.collection(collectionName).doc();
     await docRef.set({ id: docRef.id, ...data });
 
+    // Unified notify: customer + dispatch roles (matrix). Fire-and-forget.
+    if (type === 'ride' || type === 'food' || type === 'parcel') {
+      import('@/lib/notify/order-workflow').then((m) =>
+        m.emitOrderEvent({
+          collection: collectionName as 'rides' | 'food_orders' | 'parcels',
+          docId: docRef.id,
+          event: 'order.placed',
+        }).catch(() => {}),
+      ).catch(() => {});
+    }
+
     return NextResponse.json({ success: true, id: docRef.id, trackingId: data.trackingId });
 
   } catch {

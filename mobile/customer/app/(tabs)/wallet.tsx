@@ -4,6 +4,7 @@ import {
   TextInput, Alert, ActivityIndicator, Modal, ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { doc, onSnapshot, collection, addDoc, serverTimestamp, query, where, orderBy, limit } from 'firebase/firestore';
 import { db } from '../../../shared/firebase';
 import { useAuthStore, useWalletStore } from '../../../shared/store';
@@ -15,6 +16,7 @@ import { Transaction } from '../../../shared/types';
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000, 20000, 50000];
 
 export default function WalletScreen() {
+  const router = useRouter();
   const { user } = useAuthStore();
   const { wallet, setWallet } = useWalletStore();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -146,13 +148,17 @@ export default function WalletScreen() {
             <Text style={styles.balanceActionIcon}>➕</Text>
             <Text style={styles.balanceActionText}>Top Up</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.balanceAction}>
+          <TouchableOpacity style={styles.balanceAction} onPress={() => router.push('/wallet/send' as never)}>
             <Text style={styles.balanceActionIcon}>↑</Text>
             <Text style={styles.balanceActionText}>Send</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.balanceAction}>
+          <TouchableOpacity style={styles.balanceAction} onPress={() => router.push('/history/' as never)}>
             <Text style={styles.balanceActionIcon}>📋</Text>
             <Text style={styles.balanceActionText}>History</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.balanceAction} onPress={() => router.push('/wallet/convert' as never)}>
+            <Text style={styles.balanceActionIcon}>💱</Text>
+            <Text style={styles.balanceActionText}>Convert</Text>
           </TouchableOpacity>
         </View>
       </LinearGradient>

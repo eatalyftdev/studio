@@ -1,0 +1,20 @@
+# Send money + currency switch + account deletion (destructive — test account only).
+appId: cm.eatalyft.customer
+---
+- launchApp
+- tapOn: "Profile"
+- tapOn: "Currency"
+- tapOn: "USD"
+- back
+- tapOn: "Wallet"
+- tapOn: "Send"
+- inputText: "test-recipient-uid"
+- tapOn: "Amount"
+- inputText: "1000"
+- tapOn: "Send"
+# Deletion last (account unusable afterwards — re-provision per run):
+- tapOn: "Profile"
+- tapOn: "Delete Account"
+- inputText: "DELETE"
+- tapOn: "Yes, delete my account"
+- assertVisible: "Account deleted"

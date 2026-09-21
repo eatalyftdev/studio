@@ -1,0 +1,9 @@
+# pnpm workspace — mobile monorepo (Phase 1).
+# The Next.js PWA/admin at repo root stays on npm and is intentionally
+# EXCLUDED here (this file is inert for npm). Everything mobile lives in
+# apps/* + packages/* (mobile/* until the move script runs — see
+# scripts/mobile-to-monorepo.mjs).
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'mobile/*'

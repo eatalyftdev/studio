@@ -94,6 +94,15 @@ export async function POST(request: NextRequest) {
         return { success: true, partnerId: targetWorker.id };
     });
 
+    // Unified notify: customer + assigned partner. Fire-and-forget.
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({
+        collection: collectionMap[type] as 'rides' | 'food_orders' | 'parcels',
+        docId: serviceId,
+        event: 'order.assigned',
+      }).catch(() => {}),
+    ).catch(() => {});
+
     return NextResponse.json(result);
 
   } catch {

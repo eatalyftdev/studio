@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useRole } from '@/lib/subdomainContext';
+import { safeRedirectTarget } from '@/lib/auth/password';
 import { supabase } from '@/lib/supabase/client';
 import { sendPasswordReset } from '@/services/auth.service';
 import { useLogin } from '@/hooks/useLogin';
@@ -23,6 +25,7 @@ const PORTAL_ALLOWED_ROLES: Record<string, string[]> = {
   hotel:          ['hotel', 'hotel_manager'],
   agency:         ['agency', 'agency_manager'],
   station:        ['sub_agent'],
+  realtor:        ['realtor', 'owner'],
   ledger:         ['ledger', 'accountant'],
   user:           ['customer', 'user'],   // 'user' = old accounts pre-normalisation
   customer:       ['customer', 'user'],
@@ -36,7 +39,12 @@ export function SubdomainLogin() {
   const config  = ROLE_AUTH_CONFIG[roleKey] ?? ROLE_AUTH_CONFIG['user'];
 
   const allowedRoles = PORTAL_ALLOWED_ROLES[roleKey] ?? [];
-  const { login, loading, error: loginError, setError: setLoginError } = useLogin({ allowedRoles });
+  // Middleware appends ?redirect=<path> when bouncing unauthenticated users
+  // to login — honour it so deep-links survive auth (validated, same-origin).
+  // (Parent login pages render inside <Suspense>, satisfying useSearchParams.)
+  const searchParams = useSearchParams();
+  const redirectTo = safeRedirectTarget(searchParams?.get('redirect'));
+  const { login, loading, error: loginError, setError: setLoginError } = useLogin({ allowedRoles, redirectTo });
 
   // Local form state
   const [identifier,   setIdentifier]   = useState('');

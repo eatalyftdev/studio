@@ -74,6 +74,11 @@ export async function POST(request: NextRequest) {
       }
     });
 
+    // Unified notify: inapp record (provider sends above cover whatsapp/fcm).
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'parcels', docId: parcelId, event: 'order.delivered', channels: ['inapp'] }).catch(() => {}),
+    ).catch(() => {});
+
     /* Notify customer — parcel delivered (non-blocking) */
     if (parcelUserId) {
       // FCM + legacy notification

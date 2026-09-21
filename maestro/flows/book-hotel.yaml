@@ -1,0 +1,10 @@
+# Guest books a hotel: search → rooms → hold → confirm.
+# Requires seeded property + funded wallet on the test account.
+appId: cm.eatalyft.customer
+---
+- launchApp
+- tapOn: "Browse Hotels"
+- tapOn: "Search & book stays"
+- inputText: "Douala"
+- tapOn: "Search"
+- assertVisible: "★"

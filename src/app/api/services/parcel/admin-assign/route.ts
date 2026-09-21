@@ -77,6 +77,11 @@ export async function POST(request: NextRequest) {
       tx.update(agentRef, { availability: 'busy', currentJobId: parcelId, jobType: 'parcel', updatedAt: FieldValue.serverTimestamp() });
     });
 
+    // Unified notify: customer + assigned agent. Fire-and-forget.
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'parcels', docId: parcelId, event: 'order.assigned' }).catch(() => {}),
+    ).catch(() => {});
+
     return NextResponse.json({ success: true, status: "admin_assigned" });
 
   } catch {

@@ -119,6 +119,17 @@ export default function HotelDiscoveryScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+        {/* Bookable stays (new backend) */}
+        <TouchableOpacity
+          style={{ backgroundColor: Colors.primary, borderRadius: 14, padding: 14, marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+          onPress={() => router.push('/hotel/search' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Search and book stays"
+          activeOpacity={0.85}
+        >
+          <Text style={{ color: Colors.white, fontWeight: '800', fontSize: 15 }}>🛏️ Search & book stays</Text>
+          <Text style={{ color: Colors.white, fontWeight: '800' }}>→</Text>
+        </TouchableOpacity>
         {/* Search */}
         <View style={styles.searchRow}>
           <View style={styles.searchBox}>

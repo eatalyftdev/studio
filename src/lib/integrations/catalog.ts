@@ -9,11 +9,13 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BadgeCheck,
+  Bell,
   Bus,
   CreditCard,
   Mail,
   MessageSquare,
   Plane,
+  Smartphone,
   TrendingUp,
   Wifi,
 } from 'lucide-react';
@@ -150,5 +152,29 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
     ],
     testable: false,
     instructions: ['Sandbox schedules are fixtures; production mirrors operator feeds.'],
+  },
+  {
+    id: 'webpush',
+    label: 'Web Push (VAPID)',
+    description: 'PWA + desktop push. Generate: npx web-push generate-vapid-keys.',
+    icon: Bell,
+    fields: [
+      { key: 'public_key', label: 'VAPID public key', secret: false },
+      { key: 'private_key', label: 'VAPID private key', secret: true },
+      { key: 'subject', label: 'Subject (mailto)', secret: false, placeholder: 'mailto:support@eatalyft.cm' },
+    ],
+    testable: false,
+    instructions: ['Use one keypair per environment; the public key must match NEXT_PUBLIC_VAPID_PUBLIC_KEY.'],
+  },
+  {
+    id: 'expo_push',
+    label: 'Expo Push Service',
+    description: 'Native iOS/Android push. Token: expo.dev → Account → Access Tokens.',
+    icon: Smartphone,
+    fields: [
+      { key: 'access_token', label: 'Access token', secret: true },
+    ],
+    testable: false,
+    instructions: ['One token per Expo account; production pushes require production builds.'],
   },
 ];

@@ -37,7 +37,12 @@ export async function POST(request: NextRequest) {
         updatedAt: FieldValue.serverTimestamp()
     });
 
-    // 2. Trigger Auto-Assignment Proxy
+    // 2. Unified notify: customer (order confirmed / being prepared).
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.confirmed' }).catch(() => {}),
+    ).catch(() => {});
+
+    // 3. Trigger Auto-Assignment Proxy
     // In a production environment, this would ideally be an internal service call
     // Here we return instructions for the client to hit /services/assign
     return NextResponse.json({ 

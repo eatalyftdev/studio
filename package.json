@@ -21,7 +21,11 @@
     "redis:warmup": "node scripts/redis-warmup.js",
     "redis:validate": "node scripts/redis-validate.js",
     "check:links": "node scripts/check-links.mjs",
-    "seed:admin": "tsx scripts/seed-superadmin.ts"
+    "seed:admin": "tsx scripts/seed-superadmin.ts",
+    "env:check": "tsx scripts/env-check.ts",
+    "env:check:strict": "tsx scripts/env-check.ts --strict",
+    "secret-scan": "node scripts/scan-secrets.mjs",
+    "smoke": "node scripts/smoke-endpoints.mjs"
   },
   "dependencies": {
     "@firebase/app": "^0.14.13",
@@ -107,6 +111,7 @@
     "tsx": "^4.22.1",
     "uuid": "^11.1.1",
     "vaul": "^1.1.2",
+    "web-push": "^3.6.7",
     "ws": "^8.20.1",
     "zod": "^3.25.76",
     "zustand": "^5.0.13"
@@ -126,6 +131,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/recharts": "^1.8.29",
     "@types/uuid": "^10.0.0",
+    "@types/web-push": "^3.6.5",
     "@types/ws": "^8.18.1",
     "autoprefixer": "^10.4.21",
     "encoding": "^0.1.13",

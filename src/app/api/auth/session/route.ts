@@ -46,6 +46,7 @@ const COLLECTION_ROLES: Array<{ collection: string; role: string }> = [
   { collection: 'sub_agents',       role: 'sub_agent'      },
   { collection: 'creators',         role: 'creator'        },
   { collection: 'dispatch',         role: 'dispatch'       },
+  { collection: 'realtors',         role: 'realtor'        },
 ]
 
 /**

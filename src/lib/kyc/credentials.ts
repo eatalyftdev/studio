@@ -52,6 +52,14 @@ const ENV_FALLBACK: Record<string, Record<string, string[]>> = {
     workflow_tier2: ['KYC_WORKFLOW_TIER2'],
     webhook_secret: ['DIDIT_WEBHOOK_SECRET'],
   },
+  webpush: {
+    public_key: ['VAPID_PUBLIC_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY'],
+    private_key: ['VAPID_PRIVATE_KEY'],
+    subject: ['VAPID_SUBJECT'],
+  },
+  expo_push: {
+    access_token: ['EXPO_ACCESS_TOKEN'],
+  },
 };
 
 function envFallback(provider: string, keyName: string): string | null {

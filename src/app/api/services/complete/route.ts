@@ -307,6 +307,19 @@ export async function POST(request: NextRequest) {
     const finalResult = result as { success: boolean; error?: string; message?: string };
     if (finalResult.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
 
+    // Unified notify (food/parcel): inapp record + fan-out. Channels forced to
+    // inapp — legacy WhatsApp/FCM below already covers provider sends.
+    if ((type === 'food' || type === 'parcel') && finalResult.success) {
+      import('@/lib/notify/order-workflow').then((m) =>
+        m.emitOrderEvent({
+          collection: type === 'food' ? 'food_orders' : 'parcels',
+          docId: serviceId,
+          event: 'order.delivered',
+          channels: ['inapp'],
+        }).catch(() => {}),
+      ).catch(() => {});
+    }
+
     // WhatsApp delivery notifications — food and parcel only (fire-and-forget)
     const r = result as any;
     if (r._userId && (r._type === 'food' || r._type === 'parcel')) {

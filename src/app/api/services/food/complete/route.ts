@@ -113,6 +113,11 @@ export async function POST(request: NextRequest) {
     const r = result as any;
     const deliveredUserId: string | undefined = r._userId;
 
+    // Unified notify: inapp record (provider sends below cover whatsapp/fcm/email).
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.delivered', channels: ['inapp'] }).catch(() => {}),
+    ).catch(() => {});
+
     if (deliveredUserId) {
       // FCM + legacy notification (non-blocking)
       fetchUserForNotification(deliveredUserId).then(u => {

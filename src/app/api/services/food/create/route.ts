@@ -155,6 +155,11 @@ export async function POST(request: NextRequest) {
         eta: '30–45 min',
       }).catch(() => {});
     }).catch(() => {});
+    // Unified notify: customer + dispatch roles (matrix). Fire-and-forget.
+    import('@/lib/notify/order-workflow').then((m) =>
+      m.emitOrderEvent({ collection: 'food_orders', docId: orderRef.id, event: 'order.placed' }).catch(() => {}),
+    ).catch(() => {});
+
     return NextResponse.json({ success: true, orderId: orderRef.id });
   } catch (error) {
     logger.error('[Food/Create] Order creation failed', { route: '/api/services/food/create', userId, extra: { error: (error as Error).message } });

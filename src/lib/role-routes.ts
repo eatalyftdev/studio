@@ -41,6 +41,8 @@ export const ROLE_DASHBOARD_MAP: Record<string, string> = {
   nanny:           '/nanny/dashboard',
   station:         '/station/dashboard',
   support:         '/admin/dashboard',
+  realtor:         '/realtor/dashboard',
+  owner:           '/realtor/dashboard',
 };
 
 /** Every recognized role → its login page URL. */
@@ -74,6 +76,8 @@ export const ROLE_LOGIN_MAP: Record<string, string> = {
   nanny:           '/nanny/login',
   station:         '/station/login',
   support:         '/admin/login',
+  realtor:         '/realtor/login',
+  owner:           '/realtor/login',
 };
 
 /**
@@ -97,6 +101,7 @@ export function getLoginPathForRoute(pathname: string): string {
   if (pathname.startsWith('/store'))      return '/store/login';
   if (pathname.startsWith('/shop'))       return '/shop/login';
   if (pathname.startsWith('/staff'))      return '/staff/login';
+  if (pathname.startsWith('/realtor'))    return '/realtor/login';
   if (pathname.startsWith('/user'))       return '/user/login';
   if (pathname.startsWith('/dashboard'))  return '/user/login';
   return '/user/login';

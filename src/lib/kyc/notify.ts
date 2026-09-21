@@ -29,4 +29,9 @@ setKycNotifier(async (uid: string, _from: KycInternalStatus, to: KycInternalStat
   const user = await fetchUserForNotification(uid).catch(() => null);
   if (!user) return;
   await notifyUser(user, ['fcm'], event, { status: to }).catch(() => {});
+  // Unified notify: inapp record + fan-out (provider sends above cover FCM).
+  try {
+    const { notifyEvent } = await import('@/lib/notify/service');
+    await notifyEvent({ event: 'kyc.updated', entityId: uid, targets: [{ userId: uid }], params: { status: to }, channels: ['inapp'] });
+  } catch { /* best-effort */ }
 });

@@ -203,6 +203,18 @@ function FoodTrackingContent() {
             if (snap.exists()) {
                 const data = { ...(snap.data() as Omit<Order, 'id'>), id: snap.id };
                 setOrder(data);
+                // Contextual notify moment (Phase 5): order tracking is the
+                // meaningful moment — PromptManager queues the pre-prompt
+                // (once per order, never on load). Native dialog only on accept.
+                try {
+                  const key = `eatalyft_notify_moment_${orderId}`;
+                  if (!sessionStorage.getItem(key)) {
+                    sessionStorage.setItem(key, '1');
+                    window.dispatchEvent(
+                      new CustomEvent('eatalyft:notify-moment', { detail: 'Get live updates for this order?' }),
+                    );
+                  }
+                } catch { /* noop */ }
 
                 if (data.status === 'cancelled') {
                     router.push(`/canceled/food/${orderId}`);
