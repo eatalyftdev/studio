@@ -1,5 +1,5 @@
 import { Nav } from '@/components/marketing/nav';
-import { Hero } from '@/components/marketing/hero';
+import { HeroSection as Hero } from '@/components/marketing/hero';
 import { LiveStats } from '@/components/marketing/live-stats';
 import { CTA, Footer, Quotes, Services, Steps } from '@/components/marketing/sections';
 

@@ -86,6 +86,7 @@
     "json2csv": "^5.0.7",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.475.0",
+    "libphonenumber-js": "^1.12.15",
     "mailgun.js": "^10.4.0",
     "motion-dom": "^12.40.0",
     "motion-utils": "^12.39.0",

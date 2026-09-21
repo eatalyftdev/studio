@@ -2,7 +2,7 @@
 
 /** /admin/fintech/refunds — refunds & disputes queue (read + triage via tickets). */
 import Link from 'next/link';
-import { TransfersView } from '@/app/admin/fintech/transfers/page';
+import { TransfersView } from '@/components/admin/fintech/transfers-view';
 import { useAdminText } from '@/components/admin/admin-ui';
 
 export default function RefundsPage() {

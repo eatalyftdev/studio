@@ -28,7 +28,7 @@ async function audit(actor: string, action: string, id: string, details: unknown
   }
 }
 
-export const GET_QUEUE = withAdminAuth(async (request: NextRequest, auth: AuthContext) => {
+const GET_QUEUE = withAdminAuth(async (request: NextRequest, auth: AuthContext) => {
   const p = request.nextUrl.searchParams;
   const status = p.get('status') || 'pending_review';
   const limit = Math.min(Math.max(Number(p.get('limit') ?? 100), 1), 300);
@@ -54,7 +54,7 @@ const ReviewSchema = z.object({
   reason: z.string().max(500).optional(),
 });
 
-export const REVIEW = withAdminAuth(async (request: NextRequest, auth: AuthContext) => {
+const REVIEW = withAdminAuth(async (request: NextRequest, auth: AuthContext) => {
   let raw: unknown;
   try {
     raw = await request.json();
