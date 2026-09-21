@@ -21,7 +21,11 @@ export default function ShopDashboardLayout({ children }: { children: React.Reac
   const auth = useAuth();
 
   const handleLogout = async () => {
-    await signOut(auth ?? firebaseAuth);
+    if (auth) {
+      await auth.signOut();
+    } else {
+      await signOut(firebaseAuth);
+    }
     await fetch('/api/auth/logout', { method: 'POST' });
     router.replace('/shop/login');
   };
