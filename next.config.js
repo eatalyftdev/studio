@@ -3,15 +3,17 @@ const { withSentryConfig } = require('@sentry/nextjs');
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
-  // Vercel build (2 vCPU / 8 GB) OOMs during the post-compile
-  // "Linting and checking validity of types" phase. These flags cap the
-  // webpack persistent cache serialization (the recurring "132kiB strings"
-  // warnings) and worker parallelism so the build stays under the container
-  // memory limit. Persistent cache is still kept, just trimmed.
+  // Vercel build (2 vCPU / 8 GB) OOMs in the post-compile bundling/type-check
+  // phase. These flags reduce peak webpack memory (persistent-cache
+  // serialization — the recurring "132kiB strings" warnings — plus worker
+  // parallelism and per-package barrel imports). Heap raised to 6 GB in
+  // vercel.json (4096 → 6144) to leave headroom under the 8 GB container.
   experimental: {
     webpackMemoryOptimizations: true,
-    cpus: 2,
+    cpus: 1,
+    optimizePackageImports: ['framer-motion', 'recharts', 'date-fns', 'lucide-react'],
   },
+  productionBrowserSourceMaps: false,
   allowedDevOrigins: [
     '*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev',
     '*.spock.replit.dev', '*.janeway.replit.dev', '*.picard.replit.dev',
