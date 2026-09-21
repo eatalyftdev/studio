@@ -91,7 +91,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 const xaf = (n: number) => `${Math.round(n).toLocaleString('en-US')} XAF`;
 
-function getInitials(name?: string) {
+function getInitials(name?: string | null) {
   return (name || 'U')
     .split(' ')
     .map((p) => p[0])

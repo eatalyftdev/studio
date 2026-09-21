@@ -71,7 +71,7 @@ const topLinks = [
 const navItemClass =
   'inline-flex h-9 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 focus-visible:ring-offset-background';
 
-function getInitials(name?: string) {
+function getInitials(name?: string | null) {
   return (name || 'U')
     .split(' ')
     .map((p) => p[0])
