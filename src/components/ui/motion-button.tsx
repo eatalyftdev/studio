@@ -63,6 +63,14 @@ export const MotionButton = React.forwardRef<HTMLButtonElement, MotionButtonProp
       onDrag: _onDrag,
       onDragStart: _onDragStart,
       onDragEnd: _onDragEnd,
+      // These animation handlers conflict with Framer Motion's HTMLMotionProps
+      // signatures (they accept AnimationDefinition, not DOM events). Pull them
+      // out of `...props` so they don't break the motion.button spread.
+      onAnimationStart: _onAnimationStart,
+      onAnimationEnd: _onAnimationEnd,
+      onAnimationIteration: _onAnimationIteration,
+      onTransitionStart: _onTransitionStart,
+      onTransitionEnd: _onTransitionEnd,
       type = 'button',
       ...props
     },

@@ -13,3 +13,23 @@ Retrying 1/3...
 <w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (132kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
  ✓ Compiled successfully in 14.8min
    Linting and checking validity of types ...
+Failed to compile.
+
+./src/components/ui/motion-button.tsx:104:8
+Type error: Type '{ children: (false | Element | Element[])[]; role?: AriaRole | undefined; name?: string | undefined; value?: string | number | readonly string[] | undefined; prefix?: string | undefined; ... 284 more ...; className: string; }' is not assignable to type 'Omit<HTMLMotionProps<"button">, "ref">'.
+  Types of property 'onAnimationStart' are incompatible.
+    Type 'AnimationEventHandler<HTMLButtonElement> | undefined' is not assignable to type '((definition: AnimationDefinition) => void) | undefined'.
+      Type 'AnimationEventHandler<HTMLButtonElement>' is not assignable to type '(definition: AnimationDefinition) => void'.
+        Types of parameters 'event' and 'definition' are incompatible.
+          Type 'AnimationDefinition' is not assignable to type 'AnimationEvent<HTMLButtonElement>'.
+            Type 'string' is not assignable to type 'AnimationEvent<HTMLButtonElement>'.
+
+[0m [90m 102 |[39m
+ [90m 103 |[39m     [36mreturn[39m (
+[31m[1m>[22m[39m[90m 104 |[39m       [33m<[39m[33mmotion[39m[33m.[39mbutton
+ [90m     |[39m        [31m[1m^[22m[39m
+ [90m 105 |[39m         ref[33m=[39m{ref}
+ [90m 106 |[39m         type[33m=[39m{type}
+ [90m 107 |[39m         disabled[33m=[39m{isDisabled}[0m
+Next.js build worker exited with code: 1 and signal: null
+EXIT=0  
