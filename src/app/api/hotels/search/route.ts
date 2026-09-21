@@ -7,7 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { nightsBetween, priceRoom } from '@/lib/hotels';
+import { nightsBetween, priceRoom, type PricedRoom } from '@/lib/hotels';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -64,7 +64,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const items: Array<Record<string, unknown>> = [];
     for (const pr of properties) {
       const { data: rooms } = await supabaseAdmin.from('hotel_room_types').select('*').eq('property_id', pr.id).eq('is_active', true).gte('capacity', guests);
-      const priced = [];
+      const priced: PricedRoom[] = [];
       for (const r of ((rooms ?? []) as Array<Record<string, unknown>>)) {
         if (!withStay) {
           priced.push({ room: r, subtotalMinor: Number(r.base_price_minor ?? 0), available: true, minStayOk: true, nightly: [] });
