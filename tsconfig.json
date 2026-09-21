@@ -24,5 +24,9 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "mobile", "src/lib/mobile", "supabase", "scripts", "supabase/seed.ts", "dist-scripts"]
+  // Expo apps + workspace packages have their own tsconfigs and are verified
+  // by mobile CI (per-package tsc + expo-doctor). They must not be part of the
+  // Next.js web build — their native modules (expo-*, react-native) cannot
+  // resolve in the web toolchain.
+  "exclude": ["node_modules", "mobile", "apps", "packages", "src/lib/mobile", "supabase", "scripts", "supabase/seed.ts", "dist-scripts"]
 }

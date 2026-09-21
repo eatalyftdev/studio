@@ -27,6 +27,14 @@ jobs:
       - run: npx tsc --noEmit -p packages/i18n/tsconfig.json
       - run: npx tsc --noEmit -p packages/types/tsconfig.json
       - run: npx tsc --noEmit -p packages/api-client/tsconfig.json
+      - run: npx tsc --noEmit -p packages/auth/tsconfig.json
+      - run: npx tsc --noEmit -p packages/ui/tsconfig.json
+      # Expo apps have their own tsconfigs (web tsconfig excludes apps/mobile).
+      - run: npx tsc --noEmit -p apps/eatalyft-realtor/tsconfig.json
+      - run: npx tsc --noEmit -p mobile/customer/tsconfig.json
+      - run: npx tsc --noEmit -p mobile/driver/tsconfig.json
+      - run: npx tsc --noEmit -p mobile/vendor/tsconfig.json
+      - run: npx tsc --noEmit -p mobile/agent/tsconfig.json
 
   expo-doctor:
     runs-on: ubuntu-latest
