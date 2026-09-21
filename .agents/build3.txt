@@ -10,3 +10,6 @@
 socket hang up
 
 Retrying 1/3...
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (132kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+ ✓ Compiled successfully in 14.8min
+   Linting and checking validity of types ...
