@@ -18,6 +18,7 @@ import { useAdmin } from '@/hooks/use-admin';
 import { useAdminActivities, type ActivityItem } from '@/hooks/use-admin-activities';
 import { performLogout } from '@/lib/logout';
 import { PendingSetupBanner } from '@/components/auth/PendingSetupBanner';
+import { BorderAvatar } from '@/components/shadcn-space/avatar/avatar-04';
 import type { UserRole } from '@/services/auth.service';
 import { PanelShell } from '@/components/shell/PanelShell';
 import type { NotificationItem } from '@/components/shell/PanelTopbar';
@@ -34,6 +35,12 @@ function activityIcon(type: ActivityItem['type']) {
     default: return Receipt;
   }
 }
+
+
+
+
+
+
 
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin, isLoading, role, adminProfile } = useAdmin();

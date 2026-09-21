@@ -60,18 +60,18 @@ export function DataTable<TData, TValue>({
 
   return (
     <div>
-        <div className="flex items-center justify-between py-4">
+        <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
             <Input
             placeholder={`Filter by ${filterColumn}...`}
             value={(table.getColumn(filterColumn)?.getFilterValue() as string) ?? ""}
             onChange={(event) =>
                 table.getColumn(filterColumn)?.setFilterValue(event.target.value)
             }
-            className="max-w-sm"
+            className="max-w-sm rounded-full bg-muted/40 px-4 shadow-none"
             />
-            {onAddClick && <Button onClick={onAddClick}>Add New</Button>}
+            {onAddClick && <Button onClick={onAddClick} className="rounded-full"><span className="mr-1">+</span> Add New</Button>}
       </div>
-      <div className="rounded-md border">
+      <div className="overflow-x-auto rounded-2xl border border-border/60 bg-card shadow-sm">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -94,8 +94,7 @@ export function DataTable<TData, TValue>({
           <TableBody>
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
+                              <TableRow key={row.id} className="transition-colors hover:bg-muted/30"
                   data-state={row.getIsSelected() && 'selected'}
                 >
                   {row.getVisibleCells().map((cell) => (
@@ -130,6 +129,7 @@ export function DataTable<TData, TValue>({
             <Button
             variant="outline"
             size="sm"
+            className="rounded-full"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             >
@@ -138,6 +138,7 @@ export function DataTable<TData, TValue>({
             <Button
             variant="outline"
             size="sm"
+            className="rounded-full"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             >

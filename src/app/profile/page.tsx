@@ -51,6 +51,7 @@ import { BorderAvatar } from '@/components/shadcn-space/avatar/avatar-04';
 import { performLogout } from '@/lib/logout';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { useModules } from '@/hooks/use-modules';
 import { KycStatusBanner } from '@/components/kyc/KycStatusBanner';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { Trash2, AlertTriangle } from 'lucide-react';
@@ -83,6 +84,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const pathname = usePathname();
   const firestore = useFirestore();
+  const { isModuleActive } = useModules();
   const { language, t } = useTranslation();
   const [hideBalance, setHideBalance] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -103,9 +105,9 @@ export default function ProfilePage() {
   const { data: wallet,  isLoading: walletLoading }  = useDoc<{ balance?: number }>(walletRef);
 
   // All-time totals (any status)
-  const ridesAllQ   = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'rides'),       where('userId', '==', user.uid)) : null, [firestore, user]);
-  const ordersAllQ  = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'food_orders'), where('userId', '==', user.uid)) : null, [firestore, user]);
-  const parcelsAllQ = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'parcels'),     where('userId', '==', user.uid)) : null, [firestore, user]);
+  const ridesAllQ   = useMemoFirebase(() => (firestore && user && isModuleActive('lyftgo')) ? query(collection(firestore, 'rides'), where('userId', '==', user.uid)) : null, [firestore, user, isModuleActive]);
+  const ordersAllQ  = useMemoFirebase(() => (firestore && user && isModuleActive('food_delivery')) ? query(collection(firestore, 'food_orders'), where('userId', '==', user.uid)) : null, [firestore, user, isModuleActive]);
+  const parcelsAllQ = useMemoFirebase(() => (firestore && user && isModuleActive('parcel_mail')) ? query(collection(firestore, 'parcels'), where('userId', '==', user.uid)) : null, [firestore, user, isModuleActive]);
 
   const { data: ridesAll }   = useCollection<any>(ridesAllQ);
   const { data: ordersAll }  = useCollection<any>(ordersAllQ);
@@ -230,7 +232,7 @@ export default function ProfilePage() {
         {/* Identity card */}
         <Link
           href="/profile/edit"
-          className="block rounded-3xl bg-zinc-900 dark:bg-zinc-950 text-white p-4 shadow-xl active:scale-[0.99] transition-transform"
+          className="block rounded-2xl bg-zinc-900 dark:bg-zinc-950 text-white p-4 shadow-xl active:scale-[0.99] transition-transform"
         >
           <div className="flex items-center gap-4">
             {user.photoURL ? (
@@ -277,7 +279,7 @@ export default function ProfilePage() {
         {!profileComplete && (
           <Link
             href="/profile/edit"
-            className="block rounded-3xl bg-amber-500/10 border border-amber-500/30 p-4 active:scale-[0.99] transition-transform"
+            className="block rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 active:scale-[0.99] transition-transform"
           >
             <div className="flex items-start justify-between gap-3 mb-3">
               <div>
@@ -329,7 +331,7 @@ export default function ProfilePage() {
         />
 
         {/* EataPay Wallet */}
-        <section className="rounded-3xl bg-card border border-border/50 p-4 shadow-sm">
+        <section className="rounded-2xl bg-card border border-border/50 p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">EataPay Wallet</span>
             <button type="button" onClick={() => setHideBalance(v => !v)} className="text-muted-foreground hover:text-foreground" aria-label={hideBalance ? 'Show balance' : 'Hide balance'}>
@@ -372,8 +374,8 @@ export default function ProfilePage() {
         {/* Preferences */}
         <SectionHeading>Preferences</SectionHeading>
         <MenuList>
-          <MenuRow icon={Car}           label="Default Ride Type" trailing={rideTypeLabel}                 href="/profile/preferences" />
-          <MenuRow icon={Utensils}      label="Food Preferences"  trailing={(profile?.preferences?.foodPreferences?.length || 0) ? `${profile?.preferences?.foodPreferences!.length} chosen` : 'Set'} href="/profile/preferences" />
+          {isModuleActive('lyftgo') && <MenuRow icon={Car} label="Default Ride Type" trailing={rideTypeLabel} href="/profile/preferences" />}
+          {isModuleActive('food_delivery') && <MenuRow icon={Utensils} label="Food Preferences" trailing={(profile?.preferences?.foodPreferences?.length || 0) ? `${profile?.preferences?.foodPreferences!.length} chosen` : 'Set'} href="/profile/preferences" />}
           <MenuRow icon={Globe}         label="Language"          trailing={langLabel}                     href="/profile/settings" />
           <MenuRow
             icon={theme === 'dark' ? Moon : Sun}
@@ -387,7 +389,7 @@ export default function ProfilePage() {
         {/* Premium Subscription */}
         <Link
           href="/profile/subscriptions"
-          className="block rounded-3xl bg-zinc-900 dark:bg-zinc-950 text-white p-4 shadow-xl active:scale-[0.99] transition-transform"
+          className="block rounded-2xl bg-zinc-900 dark:bg-zinc-950 text-white p-4 shadow-xl active:scale-[0.99] transition-transform"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
@@ -417,7 +419,7 @@ export default function ProfilePage() {
         </Link>
 
         {/* Activity Summary */}
-        <section className="rounded-3xl bg-card border border-border/50 p-4 shadow-sm">
+        <section className="rounded-2xl bg-card border border-border/50 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-black tracking-tight">Activity Summary</h3>
             <div className="relative">
@@ -435,9 +437,9 @@ export default function ProfilePage() {
           </div>
 
           <div className="space-y-2.5">
-            <SummaryRow icon={Car}         label="Rides"        value={stats.rides.value}        delta={stats.rides.pct} />
-            <SummaryRow icon={ShoppingBag} label="Food Orders"  value={stats.orders.value}       delta={stats.orders.pct} />
-            <SummaryRow icon={Box}         label="Parcels"      value={stats.parcels.value}      delta={stats.parcels.pct} />
+            {isModuleActive('lyftgo') && <SummaryRow icon={Car} label="Rides" value={stats.rides.value} delta={stats.rides.pct} />}
+            {isModuleActive('food_delivery') && <SummaryRow icon={ShoppingBag} label="Food Orders" value={stats.orders.value} delta={stats.orders.pct} />}
+            {isModuleActive('parcel_mail') && <SummaryRow icon={Box} label="Parcels" value={stats.parcels.value} delta={stats.parcels.pct} />}
             <SummaryRow icon={CreditCard}  label="Total Spent"  value={`XAF ${stats.totalSpent.value.toLocaleString()}`} delta={stats.totalSpent.pct} highlight />
           </div>
         </section>
@@ -452,7 +454,7 @@ export default function ProfilePage() {
         </button>
 
         {/* Danger Zone */}
-        <section className="rounded-3xl border border-red-500/20 bg-red-500/5 p-4 space-y-3">
+        <section className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4 space-y-3">
           <div className="flex items-center gap-2 text-red-600">
             <AlertTriangle size={15} />
             <span className="text-[11px] font-black uppercase tracking-widest">Danger Zone</span>
@@ -548,7 +550,7 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 }
 
 function MenuList({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-3xl bg-card border border-border/50 overflow-hidden divide-y divide-border/40 shadow-sm">{children}</div>;
+  return <div className="rounded-2xl bg-card border border-border/50 overflow-hidden divide-y divide-border/40 shadow-sm">{children}</div>;
 }
 
 function MenuRow({ icon: Icon, label, href, trailing, onClick }: { icon: React.ElementType; label: string; href?: string; trailing?: string; onClick?: () => void }) {

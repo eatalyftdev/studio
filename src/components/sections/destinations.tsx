@@ -81,7 +81,7 @@ export default function DestinationsSection() {
              )) : filteredDests.map((dest) => {
                 // Ensure imageUrl is valid or provide a high-fidelity fallback
                 const isValidImage = dest.imageUrl && dest.imageUrl.startsWith('http');
-                const finalImageUrl = isValidImage ? dest.imageUrl : `https://picsum.photos/seed/${dest.id}/600/800`;
+                const finalImageUrl = isValidImage ? dest.imageUrl : '/images/services/bus-booking.jpg';
 
                 return (
                     <CarouselItem key={dest.id} className="pl-4 basis-full sm:basis-1/2 lg:basis-1/4">
@@ -92,7 +92,8 @@ export default function DestinationsSection() {
                             alt={dest.name}
                             fill
                             className="object-cover transition-transform [transition-duration:3000ms] group-hover/card:scale-110"
-                            unoptimized={!isValidImage} // Don't optimize if we're not sure about the host
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                            unoptimized={Boolean(isValidImage)}
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
                             

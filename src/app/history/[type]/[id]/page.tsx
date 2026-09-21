@@ -66,6 +66,10 @@ export default function MissionDetailPage() {
                     nanny:       { col: 'nanny_jobs',      label: 'Ride'        },
                     transaction: { col: 'transactions',    label: 'Transaction' },
                     payment:     { col: 'transactions',    label: 'Transaction' },
+                    payments:    { col: 'transactions',    label: 'Transaction' },
+                    wallet:      { col: 'transactions',    label: 'Transaction' },
+                    payout:      { col: 'payout_requests', label: 'Transaction' },
+                    payouts:     { col: 'payout_requests', label: 'Transaction' },
                 };
 
                 const mapping = TYPE_MAP[type];

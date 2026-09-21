@@ -56,8 +56,10 @@ function basePaymentFields(params: {
     service_id: params.serviceId ?? null,
     amount_xaf: amount,
     amount,
-    currency: params.currency || 'XAF',
-    provider: params.provider ?? null,
+    currency: 'XAF',
+    // The EataPay payments table stores the gateway in `service`; it does not
+    // expose a `provider` column. Keep the mirror payload aligned with the
+    // live Supabase schema to avoid PostgREST schema-cache failures.
     service: params.provider ?? null,
     provider_ref: params.providerRef ?? null,
     status,

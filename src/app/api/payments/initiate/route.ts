@@ -155,6 +155,7 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
     //    Doc key = trxID (the prefixed reference). This lets the webhook
     //    handler look it up directly via `transactions.doc(reference)`.
     const transactionRef = db.collection('transactions').doc(trxID);
+    const userTransactionRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(trxID);
 
     await transactionRef.set({
       id:               trxID,
@@ -172,6 +173,22 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       reference:        trxID,
       transactionDate:  Timestamp.now(),
       updatedAt:        Timestamp.now(),
+    }, { merge: true });
+    await userTransactionRef.set({
+      id: trxID,
+      paymentRequestId,
+      userId: paymentData.userId,
+      amount: netAmount,
+      fee: protocolFee,
+      totalAmount: totalToCharge,
+      type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+      status: 'pending',
+      details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
+      serviceType,
+      method: service === 'MTN' ? 'MTN Mobile Money' : 'Orange Money',
+      reference: trxID,
+      transactionDate: Timestamp.now(),
+      updatedAt: Timestamp.now(),
     }, { merge: true });
 
     await paymentRef.update({
@@ -223,6 +240,11 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
         errorCode,
         updatedAt: Timestamp.now(),
       });
+      batch.update(userTransactionRef, {
+        status: 'failed',
+        errorCode,
+        updatedAt: Timestamp.now(),
+      });
       await batch.commit();
 
       const retryableGatewayErrors = new Set(['GATEWAY_BLOCKED', 'NETWORK_ERROR', 'TIMEOUT', 'MALFORMED_RESPONSE', 'HTTP_502', 'HTTP_503', 'HTTP_504']);
@@ -247,6 +269,12 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       gatewayRef,
       paymentId:  msResult.paymentId || null,
       updatedAt:  Timestamp.now(),
+    });
+    batch.update(userTransactionRef, {
+      status: 'processing',
+      gatewayRef,
+      paymentId: msResult.paymentId || null,
+      updatedAt: Timestamp.now(),
     });
     batch.update(paymentRef, {
       status:     'PROCESSING',

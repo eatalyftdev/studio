@@ -48,7 +48,7 @@ export default function Footer() {
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6b6b74]">{t('footer_company')}</p>
             <ul className="mt-5 space-y-3">
               <li><Link href="/#about" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_mission')}</Link></li>
-              <li><Link href="/#how" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_how_it_works')}</Link></li>
+              <li><Link href="/payments#how-it-works" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_how_it_works')}</Link></li>
               <li><Link href="/agency" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_partners')}</Link></li>
               <li><Link href="/games" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_games')}</Link></li>
             </ul>

@@ -734,8 +734,19 @@ service cloud.firestore {
       }
     }
 
+    match /payments/{id} {
+      // Payment mirrors are written only by the Admin SDK webhook and status
+      // reconciler. Clients may read their own mirror; finance staff may read
+      // the ledger for support and reconciliation.
+      allow read: if isAdmin() || isAccountant() ||
+                  (isSignedIn() && resource.data.userId == uid());
+      allow write: if false;
+    }
+
     match /transactions/{id} {
-      allow read: if isAdmin() || isAccountant() || isCreator() ||
+      // The Admin SDK/webhook is the only writer. Client readers may access
+      // their own transaction, while finance staff can read the ledger.
+      allow read: if isAdmin() || isAccountant() ||
                   (isSignedIn() && resource.data.userId == uid());
       allow write: if isAdmin();
     }
@@ -782,7 +793,10 @@ service cloud.firestore {
     }
 
     match /payment_requests/{id} {
-      allow create: if isSignedIn();
+      // The client creates the request before dispatch; it may only create
+      // a request on behalf of the authenticated user. Terminal status
+      // updates come from the Firebase Admin SDK webhook/status reconciler.
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
       allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
       allow list: if isAdmin() || isAccountant();
       allow update: if isAdmin();

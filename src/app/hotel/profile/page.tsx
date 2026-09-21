@@ -224,7 +224,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                 {/* Visual Identity Aside */}
                 <aside className="lg:col-span-4 space-y-8">
                     <div className="relative aspect-[4/5] rounded-[3rem] overflow-hidden group shadow-2xl border border-border/50">
-                        <Image src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"} alt={hotel.name} fill className="object-cover transition-transform [transition-duration:3000ms] group-hover:scale-110" />
+                        <Image src={hotel.photoUrl || '/images/services/hotel-stay.jpg'} alt={hotel.name} fill sizes="(max-width: 1024px) 100vw, 33vw" className="object-cover transition-transform [transition-duration:3000ms] group-hover:scale-110" unoptimized={Boolean(hotel.photoUrl)} />
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent"></div>
                         <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity">
                             <input type="file" id="hotel-hero-sync" className="sr-only" onChange={handlePhotoUpload} accept="image/*" disabled={isUploading} />

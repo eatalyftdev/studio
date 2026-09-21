@@ -363,7 +363,7 @@ export default function HotelRoomsPage() {
                     {rooms.filter(r => r.id !== '_init').map((room) => (
                         <div key={room.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]">
                             <div className="aspect-[16/10] relative overflow-hidden">
-                                <Image src={room.imageUrls?.[0] || 'https://picsum.photos/seed/room/800/500'} alt={room.name} fill className="object-cover transition-transform [transition-duration:2000ms] group-hover:scale-110" />
+                                <Image src={room.imageUrls?.[0] || '/images/services/hotel-stay.jpg'} alt={room.name} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition-transform [transition-duration:2000ms] group-hover:scale-110" unoptimized={Boolean(room.imageUrls?.[0])} />
                                 <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-60"></div>
                                 <div className="absolute top-4 left-4 flex gap-2">
                                     <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black text-[8px] uppercase tracking-widest h-6 px-3">

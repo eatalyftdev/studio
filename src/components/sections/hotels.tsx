@@ -107,10 +107,12 @@ export default function HotelsSection() {
                     <Card className="h-full bg-card border-border/50 hover:border-primary/30 rounded-[3rem] transition-all duration-1000 shadow-sm hover:shadow-2xl active:scale-[0.98] overflow-hidden relative">
                       <div className="relative aspect-[4/5] w-full overflow-hidden">
                         <Image
-                          src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"}
+                          src={hotel.photoUrl || "/images/services/hotel-stay.jpg"}
                           alt={hotel.name}
                           fill
                           className="object-cover transition-transform [transition-duration:3000ms] group-hover/card:scale-110"
+                          sizes="(max-width: 768px) 100vw, (max-width: 1280px) 33vw, 25vw"
+                          unoptimized={Boolean(hotel.photoUrl)}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />
                         

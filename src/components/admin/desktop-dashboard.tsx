@@ -62,10 +62,10 @@ const ROLE_COLORS = [
 const StatCard = ({
   title, value, detail, trend, icon: Icon, color,
 }: { title: string; value: string; detail: string; trend: 'up' | 'down'; icon: React.ElementType; color: string }) => (
-  <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group bg-card h-full">
+  <Card className="rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-200 group hover:-translate-y-0.5 hover:shadow-lg h-full">
     <CardContent className="p-5 flex flex-col h-full justify-between">
       <div className="flex justify-between items-start mb-4">
-        <div className={cn('size-11 rounded-xl flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110', color)}>
+        <div className={cn('size-11 rounded-2xl flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-105', color)}>
           <Icon className="size-5" />
         </div>
         {trend === 'up' ? (
@@ -109,8 +109,8 @@ const ADMIN_QUICK_LINKS = [
 
 function AdminQuickLinks() {
   return (
-    <Card className="border-none shadow-sm bg-card">
-      <CardHeader className="bg-secondary/30 border-b border-border/10 pb-4">
+    <Card className="rounded-2xl border border-border/60 shadow-sm bg-card">
+      <CardHeader className="bg-muted/30 border-b border-border/10 pb-4">
         <CardTitle className="text-lg font-black">Quick Access</CardTitle>
         <CardDescription className="text-xs font-medium uppercase tracking-wider mt-1">Admin tools and management pages</CardDescription>
       </CardHeader>
@@ -122,7 +122,7 @@ function AdminQuickLinks() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="group flex flex-col gap-3 p-4 rounded-2xl border border-border/50 hover:border-border hover:shadow-md transition-all bg-background"
+                className="group flex flex-col gap-3 p-4 rounded-2xl border border-border/60 hover:border-primary/30 hover:shadow-md transition-all bg-background"
               >
                 <div className={cn('p-2.5 rounded-xl w-fit', item.bg)}>
                   <Icon size={18} className={item.color} />

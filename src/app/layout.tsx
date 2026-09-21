@@ -9,7 +9,7 @@ import { CurrencyProvider } from '@/lib/currency';
 import { CartProvider } from '@/context/cart-context';
 import { SocketProvider } from '@/context/socket-context';
 import AppInitializer from '@/components/AppInitializer';
-import CookieConsent from '@/components/CookieConsent';
+import { PromptManager } from '@/components/prompts/PromptManager';
 import StructuredData from '@/components/StructuredData';
 import OfflineDetector from '@/components/OfflineDetector';
 import OfflineQueueBanner from '@/components/OfflineQueueBanner';
@@ -18,6 +18,7 @@ import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { AuthListener } from '@/components/auth/AuthListener';
 import SiteEnhancements from '@/components/SiteEnhancements';
+import { Analytics } from '@vercel/analytics/next';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -30,9 +31,6 @@ export const viewport: Viewport = {
   themeColor: '#09090B',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  minimumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-visual',
 };
@@ -204,7 +202,7 @@ export default function RootLayout({
         <meta name="msapplication-square310x310logo" content="/icons/icon-384x384.png" />
         <StructuredData />
       </head>
-      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full" suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full overflow-x-hidden" suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
@@ -221,10 +219,10 @@ export default function RootLayout({
                   <CartProvider>
                     <SocketProvider>
                       <AppInitializer>
-                        <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col min-h-dvh w-full">
+                        <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col min-h-dvh w-full overflow-x-hidden">
                           {children}
                         </main>
-                        <CookieConsent />
+                        <PromptManager />
                       </AppInitializer>
                     </SocketProvider>
                   </CartProvider>
@@ -238,6 +236,7 @@ export default function RootLayout({
             <OfflineQueueBanner />
             <ModalRenderer />
             <SiteEnhancements />
+            <Analytics />
           </SubdomainProvider>
         </ThemeProvider>
       </body>

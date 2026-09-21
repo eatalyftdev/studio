@@ -25,11 +25,11 @@ export default function DownloadAppSection() {
 
   const title = showcase?.title || "Stay connected effortlessly with our social mobile app";
   const description = showcase?.description || "Discover a seamless way to connect, share, and engage with our powerful social mobile app. Stay in touch effortlessly, anytime, anywhere.";
-  const leftScreen = showcase?.leftScreenUrl || "https://picsum.photos/seed/app1/400/800";
-  const centerScreen = showcase?.centerScreenUrl || "https://picsum.photos/seed/app2/400/800";
-  const rightScreen = showcase?.rightScreenUrl || "https://picsum.photos/seed/app3/400/800";
+  const leftScreen = showcase?.leftScreenUrl || "/icons/icon-512x512.png";
+  const centerScreen = showcase?.centerScreenUrl || "/icons/icon-512x512.png";
+  const rightScreen = showcase?.rightScreenUrl || "/icons/icon-512x512.png";
   const footerText = showcase?.footerText || "Connected by Thousands of Eatalyft Communities";
-  const iosUrl = showcase?.iosUrl || "#";
+  const iosUrl = showcase?.iosUrl?.trim() || null;
   const androidUrl = showcase?.androidUrl || "https://play.google.com/store/apps/details?id=com.zeego.user";
 
   return (
@@ -52,19 +52,21 @@ export default function DownloadAppSection() {
           </div>
 
           <div className="flex flex-wrap justify-center gap-4">
-            <Button
-              size="lg"
-              className="h-16 px-8 rounded-2xl bg-black text-white hover:bg-zinc-900 border border-white/10 shadow-2xl transition-all active:scale-95 group"
-              asChild
-            >
-              <a href={iosUrl} target="_blank" rel="noopener noreferrer">
-                <AppleLogo className="h-8 w-8 mr-3 group-hover:scale-110 transition-transform" />
-                <div className="text-left leading-none">
-                  <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">Download on the</p>
-                  <p className="text-lg font-black uppercase tracking-tighter">App Store</p>
-                </div>
-              </a>
-            </Button>
+            {iosUrl ? (
+              <Button
+                size="lg"
+                className="h-16 px-8 rounded-2xl bg-black text-white hover:bg-zinc-900 border border-white/10 shadow-2xl transition-all active:scale-95 group"
+                asChild
+              >
+                <a href={iosUrl} target="_blank" rel="noopener noreferrer">
+                  <AppleLogo className="h-8 w-8 mr-3 group-hover:scale-110 transition-transform" />
+                  <div className="text-left leading-none">
+                    <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">Download on the</p>
+                    <p className="text-lg font-black uppercase tracking-tighter">App Store</p>
+                  </div>
+                </a>
+              </Button>
+            ) : null}
             <Button
               size="lg"
               className="h-16 px-8 rounded-2xl bg-black text-white hover:bg-zinc-900 border border-white/10 shadow-2xl transition-all active:scale-95 group"
@@ -92,7 +94,7 @@ export default function DownloadAppSection() {
               <div className="relative w-40 md:w-64 aspect-[9/19] rounded-[2rem] md:rounded-[3rem] border-[6px] md:border-[10px] border-zinc-900 bg-black shadow-2xl z-10 -rotate-12 translate-y-8 animate-in slide-in-from-left-10 duration-1000">
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/3 h-4 bg-zinc-900 rounded-b-xl z-20"></div>
                 <div className="relative w-full h-full rounded-[1.2rem] md:rounded-[2.2rem] overflow-hidden">
-                  <Image src={leftScreen} alt="App UI Left" fill className="object-cover object-top opacity-90 group-hover:opacity-100 transition-opacity" unoptimized />
+                  <Image src={leftScreen} alt="App UI Left" fill sizes="160px" className="object-cover object-top opacity-90 group-hover:opacity-100 transition-opacity" unoptimized={leftScreen.startsWith('http')} />
                 </div>
               </div>
 
@@ -102,7 +104,7 @@ export default function DownloadAppSection() {
                   <div className="w-8 h-1 bg-white/10 rounded-full"></div>
                 </div>
                 <div className="relative w-full h-full rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden">
-                  <Image src={centerScreen} alt="App UI Center" fill className="object-cover object-top" unoptimized />
+                  <Image src={centerScreen} alt="App UI Center" fill sizes="(max-width: 768px) 192px, 320px" className="object-cover object-top" unoptimized={centerScreen.startsWith('http')} />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
                 </div>
               </div>
@@ -111,7 +113,7 @@ export default function DownloadAppSection() {
               <div className="relative w-40 md:w-64 aspect-[9/19] rounded-[2rem] md:rounded-[3rem] border-[6px] md:border-[10px] border-zinc-900 bg-black shadow-2xl z-10 rotate-12 translate-y-8 animate-in slide-in-from-right-10 duration-1000">
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/3 h-4 bg-zinc-900 rounded-b-xl z-20"></div>
                 <div className="relative w-full h-full rounded-[1.2rem] md:rounded-[2.2rem] overflow-hidden">
-                  <Image src={rightScreen} alt="App UI Right" fill className="object-cover object-top opacity-90 group-hover:opacity-100 transition-opacity" unoptimized />
+                  <Image src={rightScreen} alt="App UI Right" fill sizes="160px" className="object-cover object-top opacity-90 group-hover:opacity-100 transition-opacity" unoptimized={rightScreen.startsWith('http')} />
                 </div>
               </div>
             </div>

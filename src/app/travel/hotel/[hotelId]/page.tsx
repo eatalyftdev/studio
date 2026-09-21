@@ -147,7 +147,7 @@ export default function HotelDetailPage() {
     if (!hotel) return <div className="p-20 text-center uppercase font-black opacity-20">Hub Node Offline</div>;
 
     const filteredRooms = rooms?.filter(r => r.id !== '_init') || [];
-    const hotelPhoto = hotel.photoUrl || "https://picsum.photos/seed/hotel/1200/800";
+    const hotelPhoto = hotel.photoUrl || '/images/services/hotel-stay.jpg';
 
     const handleBookRoom = (room: Room) => {
         router.push(`/checkout?type=Hotel&fare=${room.price1}&hotelId=${hotel.id}&roomId=${room.id}&name=${encodeURIComponent(hotel.name)}`);
@@ -282,7 +282,7 @@ export default function HotelDetailPage() {
                                     <div className="flex flex-col md:flex-row">
                                         <div className="relative h-64 md:h-auto md:w-2/5 overflow-hidden shrink-0">
                                             <Image 
-                                                src={room.imageUrls?.[0] || "https://picsum.photos/seed/room/600/400"} 
+                                                src={room.imageUrls?.[0] || '/images/services/hotel-stay.jpg'}
                                                 alt={room.name} 
                                                 fill 
                                                 className="object-cover transition-transform [transition-duration:3000ms] group-hover:scale-110" 

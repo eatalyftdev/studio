@@ -237,6 +237,7 @@ export default function WalletPage() {
     // Polling ref — cleared on unmount or when status resolves
     const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const snapshotUnsubRef = useRef<(() => void) | null>(null);
+    const pollingAttemptsRef = useRef(0);
 
     useEffect(() => {
         const stored = localStorage.getItem('user_last_read_notif') || '0';
@@ -293,18 +294,36 @@ export default function WalletPage() {
         return () => clearInterval(iv);
     }, [modalState]);
 
+    const stopAllListeners = useCallback(() => {
+        if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
+        pollingAttemptsRef.current = 0;
+        if (snapshotUnsubRef.current) { snapshotUnsubRef.current(); snapshotUnsubRef.current = null; }
+    }, []);
+
     /** Poll the transaction status endpoint as a fallback safety net */
     const startPolling = useCallback((reference: string) => {
         if (pollingRef.current) clearInterval(pollingRef.current);
+        pollingAttemptsRef.current = 0;
+        const MAX_ATTEMPTS = 45; // 3 minutes at a 4-second interval
+
         pollingRef.current = setInterval(async () => {
+            pollingAttemptsRef.current += 1;
+            if (pollingAttemptsRef.current >= MAX_ATTEMPTS) {
+                stopAllListeners();
+                setFailureMessage(PAYMENT_ERROR_MESSAGES.TIMEOUT);
+                setModalState('failed');
+                setIsProcessing(false);
+                return;
+            }
+
             try {
                 const res = await apiClient(`/api/transactions/${encodeURIComponent(reference)}`);
                 if (!res.ok) return;
                 const data = await res.json();
-                const s: string = data.status ?? '';
+                const s: string = String(data.status ?? '').toLowerCase();
+
                 if (s === 'success') {
-                    if (pollingRef.current) clearInterval(pollingRef.current);
-                    if (snapshotUnsubRef.current) snapshotUnsubRef.current();
+                    stopAllListeners();
                     setProcessingProgress(100);
                     setTimeout(() => {
                         setSuccessAmount(depositAmount);
@@ -313,22 +332,16 @@ export default function WalletPage() {
                         setIsProcessing(false);
                     }, 500);
                 } else if (s === 'failed') {
-                    if (pollingRef.current) clearInterval(pollingRef.current);
-                    if (snapshotUnsubRef.current) snapshotUnsubRef.current();
-                    setFailureMessage(PAYMENT_ERROR_MESSAGES.UNKNOWN);
+                    stopAllListeners();
+                    setFailureMessage(mapErrorCodeToMessage(data.failureCode) || PAYMENT_ERROR_MESSAGES.UNKNOWN);
                     setModalState('failed');
                     setIsProcessing(false);
                 }
             } catch {
-                // Polling failure is non-fatal — keep trying
+                // Transient polling failures do not reset the bounded attempt budget.
             }
         }, 4000);
-    }, [depositAmount, balance]);
-
-    const stopAllListeners = useCallback(() => {
-        if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
-        if (snapshotUnsubRef.current) { snapshotUnsubRef.current(); snapshotUnsubRef.current = null; }
-    }, []);
+    }, [depositAmount, balance, stopAllListeners]);
 
     const handleDeposit = useCallback(async () => {
         if (!user || !firestore || isProcessing || depositAmount < 100) return;
@@ -403,10 +416,12 @@ export default function WalletPage() {
                 return;
             }
 
-            // 4. Start polling as a fallback safety net
-            //    If onSnapshot fires first, polling is stopped. If tab is backgrounded
-            //    or snapshot is delayed, polling catches the final status.
-            startPolling(requestRef.id);
+            // 4. Poll the authoritative transaction reference returned by the
+            //    initiate route. The request document remains the realtime UI
+            //    channel, while the transaction reference is the webhook key.
+            const transactionReference = result.reference || result.trxID || result.transactionId || requestRef.id;
+            setCurrentReference(transactionReference);
+            startPolling(transactionReference);
 
             // 5. Status is now "processing" — UI already shows spinner
             //    Webhook will update payment_request → snapshot or polling fires

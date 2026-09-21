@@ -31,7 +31,7 @@ export function Nav() {
       }`}
     >
       <nav className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-6 md:px-12">
-        <a href="#" className="group flex items-center gap-2.5">
+        <a href="/" className="group flex items-center gap-2.5">
           <span className="grid size-9 place-items-center rounded-xl bg-[var(--mkt-accent-soft)] text-[var(--mkt-accent)] transition-transform duration-300 group-hover:-rotate-6">
             <Route size={18} strokeWidth={1.75} />
           </span>

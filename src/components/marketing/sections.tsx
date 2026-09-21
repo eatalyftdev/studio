@@ -16,13 +16,13 @@ import { MagneticButton } from './magnetic-button';
 /* ── Services — asymmetric zig-zag rows (no 3-column card rows) ─────────── */
 
 const SERVICES = [
-  { icon: Bus, title: 'Bus booking', body: 'Book inter-city seats from trusted agencies. Choose your route, pay in XAF, and board with a digital ticket.', image: 'https://picsum.photos/seed/eatalyft-svc-bus/1200/800', alt: 'EataLyft bus booking' },
-  { icon: BedDouble, title: 'Hotel stays', body: 'Find comfortable stays and manage your booking through one clear travel flow, from search to confirmation.', image: 'https://picsum.photos/seed/eatalyft-svc-hotel/1200/800', alt: 'EataLyft hotel booking' },
-  { icon: Wrench, title: 'Handyman services', body: 'Request trusted technicians for repairs and maintenance. Clear requests, verified providers, and dependable follow-through.', image: 'https://picsum.photos/seed/eatalyft-svc-handyman/1200/800', alt: 'EataLyft handyman service' },
-  { icon: Baby, title: 'Nanny & care', body: 'Connect with dependable home-care support through a verified local network built for families in Cameroon.', image: 'https://picsum.photos/seed/eatalyft-svc-nanny/1200/800', alt: 'EataLyft nanny and care service' },
-  { icon: Send, title: 'Agent delivery', body: 'Request, assign, fulfill, and confirm deliveries. Agent operations are designed without driver-style live GPS matching.', image: 'https://picsum.photos/seed/eatalyft-svc-agent-delivery/1200/800', alt: 'EataLyft Agent delivery' },
-  { icon: ShoppingBag, title: 'Agent shopping', body: 'Ask an Agent to source essentials from trusted partners and coordinate a clear hand-off to your door.', image: 'https://picsum.photos/seed/eatalyft-svc-agent-shopping/1200/800', alt: 'EataLyft Agent shopping' },
-  { icon: Wallet, title: 'EataPay', body: 'Pay securely in XAF with MTN MoMo, Orange Money, or your EataPay wallet across the active EataLyft core.', image: 'https://picsum.photos/seed/eatalyft-svc-eatapay/1200/800', alt: 'EataPay mobile payments' },
+  { icon: Bus, title: 'Bus booking', body: 'Book inter-city seats from trusted agencies. Choose your route, pay in XAF, and board with a digital ticket.', href: '/services/bus', image: '/images/services/bus-booking.jpg', alt: 'EataLyft bus booking' },
+  { icon: BedDouble, title: 'Hotel stays', body: 'Find comfortable stays and manage your booking through one clear travel flow, from search to confirmation.', href: '/services/hotel', image: '/images/services/hotel-stay.jpg', alt: 'EataLyft hotel booking' },
+  { icon: Wrench, title: 'Handyman services', body: 'Request trusted technicians for repairs and maintenance. Clear requests, verified providers, and dependable follow-through.', href: '/services/handyman', image: '/images/services/handyman-repair.jpg', alt: 'EataLyft handyman service' },
+  { icon: Baby, title: 'Nanny & care', body: 'Connect with dependable home-care support through a verified local network built for families in Cameroon.', href: '/services/nanny', image: '/images/services/nanny-care.jpg', alt: 'EataLyft nanny and care service' },
+  { icon: Send, title: 'Agent delivery', body: 'Request, assign, fulfill, and confirm deliveries. Agent operations are designed without driver-style live GPS matching.', href: '/parcel', image: '/images/services/agent-delivery.jpg', alt: 'EataLyft Agent delivery' },
+  { icon: ShoppingBag, title: 'Agent shopping', body: 'Ask an Agent to source essentials from trusted partners and coordinate a clear hand-off to your door.', href: '/shop', image: '/images/services/agent-delivery.jpg', alt: 'EataLyft Agent shopping' },
+  { icon: Wallet, title: 'EataPay', body: 'Pay securely in XAF with MTN MoMo, Orange Money, or your EataPay wallet across the active EataLyft core.', href: '/payments', image: '/images/services/agent-delivery.jpg', alt: 'EataPay mobile payments' },
 ];
 
 export function Services() {
@@ -56,7 +56,7 @@ export function Services() {
                 {s.body}
               </p>
               <a
-                href="#cta"
+                href={s.href}
                 className="group mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--mkt-accent)] transition-colors hover:text-[var(--mkt-accent-strong)]"
               >
                 Book {s.title.toLowerCase()}
@@ -245,9 +245,9 @@ export function CTA() {
 /* ── Footer ─────────────────────────────────────────────────────────────── */
 
 const FOOTER_COLS = [
-  { title: 'Core services', links: ['Bus booking', 'Hotel stays', 'Handyman', 'Nanny & care', 'Agent delivery', 'Agent shopping'] },
-  { title: 'EataLyft', links: ['Mission', 'How it works', 'Partners & agencies', 'Games & rewards'] },
-  { title: 'Support', links: ['Help centre', 'Track a request', 'Terms', 'Privacy'] },
+  { title: 'Core services', links: [{ label: 'Bus booking', href: '/services/bus' }, { label: 'Hotel stays', href: '/services/hotel' }, { label: 'Handyman', href: '/services/handyman' }, { label: 'Nanny & care', href: '/services/nanny' }, { label: 'Agent delivery', href: '/parcel' }, { label: 'Agent shopping', href: '/shop' }] },
+  { title: 'EataLyft', links: [{ label: 'Mission', href: '/#about' }, { label: 'How it works', href: '/payments#how-it-works' }, { label: 'Partners & agencies', href: '/agency' }, { label: 'Games & rewards', href: '/games' }] },
+  { title: 'Support', links: [{ label: 'Help centre', href: '/faq' }, { label: 'Track a request', href: '/track' }, { label: 'Terms', href: '/terms' }, { label: 'Privacy', href: '/privacy' }] },
 ];
 
 export function Footer() {
@@ -273,12 +273,12 @@ export function Footer() {
               </p>
               <ul className="mt-5 space-y-3">
                 {col.links.map((l) => (
-                  <li key={l}>
+                  <li key={l.href}>
                     <a
-                      href="#"
+                      href={l.href}
                       className="text-sm text-[var(--mkt-muted)] transition-colors hover:text-[var(--mkt-text)]"
                     >
-                      {l}
+                      {l.label}
                     </a>
                   </li>
                 ))}
