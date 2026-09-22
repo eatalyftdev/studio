@@ -1,0 +1,27 @@
+MASTER_CHARS: 164667
+FWD_ON_DISK: 24
+001_schema.sql: 17283 bytes -> contained=True
+002_rls.sql: 8132 bytes -> contained=True
+003_wallet_rpc.sql: 4562 bytes -> contained=True
+004_maid_profiles_bookings.sql: 2045 bytes -> contained=True
+009_must_change_password.sql: 926 bytes -> contained=True
+20260605_auth_jwt_role_hook.sql: 3183 bytes -> contained=True
+20260607_geo_functions.sql: 7724 bytes -> contained=True
+20260607_geo_services.sql: 8424 bytes -> contained=True
+20260607_live_locations_v2.sql: 8179 bytes -> contained=True
+20260607_rls_policies.sql: 4569 bytes -> contained=True
+20260817_webhook_rls_realtime.sql: 12693 bytes -> contained=True
+20260820_dashboard_media_storage.sql: 2428 bytes -> contained=True
+20260820_payments_firebase_ref_unique.sql: 538 bytes -> contained=True
+20260920_hotels.sql: 13506 bytes -> contained=True
+20260920_kyc_didit.sql: 11473 bytes -> contained=True
+20260920_listings.sql: 6192 bytes -> contained=True
+20260920_locations.sql: 4398 bytes -> contained=True
+20260920_multi_currency.sql: 22656 bytes -> contained=True
+20260920_otp_signup.sql: 6502 bytes -> contained=True
+20260921_notifications.sql: 2916 bytes -> contained=True
+20260922_listings_phase4.sql: 5245 bytes -> contained=True
+20260923_notify_admin.sql: 896 bytes -> contained=True
+20261000_google_apple_provider_columns.sql: 2106 bytes -> contained=True
+20261001_integration_status.sql: 2016 bytes -> contained=True
+ALL_CONTAINED: True

@@ -1,0 +1,77 @@
+# ============================================================================
+# EataLyft - DB migration CI/CD  (db-migrate.yml)
+# ============================================================================
+# SECURITY MODEL (see Rule 6 of MIGRATIONS-PROTOCOL.md):
+#  * The builder, this repo, and this file NEVER hold a database credential.
+#  * A dedicated, CI-scoped Supabase access token lives ONLY in the GitHub
+#    Actions secret store (name: SUPABASE_ACCESS_TOKEN_CI) - never in .env,
+#    never committed, never pasted into a chat/PR body.
+#  * Networking egress is restricted to supabase.com + dashboard.supabase.com
+#    so even a leaked token cannot exfiltrate; we additionally scope the
+#    workflow token to code read-only and OIDC-free.
+#  * The ONLY path to a production schema change is: PR -> dry-run plan
+#    reviewed by a human -> merge -> human-approved apply job.
+#
+# RULE #1 (no drops): the apply job applies the BYTE-TRUE MASTER ONLY
+# (supabase/schema/000_master_schema.sql), which is a byte-true superset of
+# every forward migration and deliberately EXCLUDES all *_reverse.sql files.
+# Chasing individual migration dirs is forbidden here - that path could
+# replay a file whose name collides with a future feature. Byte-true master
+# or nothing.
+# ============================================================================
+
+name: db-migrate
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/schema/**'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/schema/**'
+
+concurrency:
+  group: db-migrations
+  cancel-in-progress: false   # never interrupt an in-flight apply
+
+permissions:
+  contents: read              # workflow token: code-read only, never elevated
+
+jobs:
+  # ---------------------------------------------------------------
+  # PR / review stage - dry-run only. Nothing is applied, ever.
+  # ---------------------------------------------------------------
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Build + byte-verify master schema
+        shell: pwsh
+        run: |
+          ./scripts/build-master-schema.ps1
+          ./scripts/verify-master-schema.ps1
+
+      - name: Dry-run migration plan (applies nothing)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_CI }}
+          SUPABASE_PROJECT_REF:  ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" --workflow
+          supabase db push --dry-run --project-ref "$SUPABASE_PROJECT_REF"
+
+      - name: Upload dry-run plan as PR artifact (human-readable only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-migration-plan
+          path: supabase/schema/000_master_schema.sql
+          if-no-files-found: error

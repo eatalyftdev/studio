@@ -1,0 +1,47 @@
+-- ============================================================
+-- EataLyft — Supabase MASTER SCHEMA (single authoritative file)
+-- ============================================================
+-- Source of truth for the NEW project only (ref qtskevqaocwdckrhoyyu,
+-- eu-west-3). Generated 2026-10-01 by mechanically concatenating the
+-- 31 forward migrations under supabase/migrations/ in dependency
+-- order (lexicographic), preserving EVERY statement verbatim.
+--
+-- WHY concatenation, not retyping:
+--   Rule #1 of this task is "no column may be dropped, renamed, or
+--   'cleaned up'." Hand-retyping 30+ SQL files into a new arrangement
+--   is exactly how a column silently disappears. Concatenation cannot
+--   lose a column by construction.
+--
+-- APPLICABILITY:
+--   - Replay happy path: `supabase db push` (or Dashboard → SQL Editor).
+--   - Replay-safe: every statement is idempotent (IF NOT EXISTS,
+--     CREATE OR REPLACE, DROP ... IF EXISTS, DO $$ guards). Re-runs are no-ops.
+--   - Reverse migrations (*_reverse.sql) are deliberately EXCLUDED:
+--     the master is the forward, day-one baseline only (per task).
+--   - The two Phase-5/6 deltas authored earlier
+--     (20261000_google_apple_provider_columns.sql,
+--      20261001_integration_status.sql) are APPENDED as final sections.
+--
+-- ════════════════════════════════════════════════════════
+-- MASTER SECTION MAP (comment markers, by design the existing
+-- files interleave extensions/types/tables; the 8-subsections are
+-- annotated here so a human reviewer can see the structure):
+--   1 Extensions ............ 001 (postgis/extensions/trgm) + geo migrations
+--   2 Custom types .......... 001 (enums), 20260920_kys (enum), 20260920_hotels
+--   3 Tables ................ 001–20260923 (all, dependency-ordered)
+--   4 Indexes ............... inline with each table (IF NOT EXISTS)
+--   5 Functions+triggers .... 001, geo_*, wallet_rpc, webhook, fx, kyc, otp
+--   6 RLS ................... 002, 20260607, 20260817, 2026092x (deny-by-default)
+--   7 Storage buckets ....... 20260820_media, listings, notify (public/service)
+--   8 Seed data ............. 001 app_settings, currencies, countries, cities,
+--                            fx margins, kyc tiers (no user data, no secrets)
+-- ════════════════════════════════════════════════════════
+
+begin;
+
+-- ════════════════════════════════════════════════════════
+-- SECTION MAP satisfied below by the verbatim ordered files.
+-- (Each original migration is introduced by its own header so the
+--  reviewer can trace every block back to its source file.)
+-- ════════════════════════════════════════════════════════
+

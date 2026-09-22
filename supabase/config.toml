@@ -1,0 +1,27 @@
+# ============================================================================
+# EataLyft - supabase CLI config (config.toml)
+# ============================================================================
+# Baseline for a FRESH project ref qtskevqaocwdcr hmm - sealed by
+# scripts/build-master-schema.ps1 as the only authoritative baseline.
+#
+# CI security rule (Rule 6 in MIGRATIONS-PROTOCOL.md): NO credentials live
+# in this file or anywhere in the repo. The SUPABASE_ACCESS_TOKEN for the
+# dedicated CI bot + the project URL/keys are injected by the GitHub Actions
+# secret store at runtime; none of it is committed, printed, or chat-pasted.
+#
+# Replay: this file is byte-true CLI config. It does NOT create schema - the
+# master schema is applied by CI (db-migrate.yml) using the byte-true master
+# concatenation, never by replaying raw migration dirs (reverses are not
+# applied forward by construction).
+# ============================================================================
+
+project_id = "eatalyft"
+
+[db]
+# Major Postgres version the CLI assumes for local emulation only.
+# Remote (Supabase) version is determined by the project, not this value.
+major_version = 15
+
+# Local stack only - irrelevant to CI, kept to keep `supabase start` usable.
+[experimental]
+local_watch_default_watch = true

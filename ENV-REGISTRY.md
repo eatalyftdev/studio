@@ -70,8 +70,8 @@ Conventions used across the registry:
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | public | REQ | CONFIG | firebase client | Project ID. |
 | `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | public | REQ | CONFIG | firebase client | `*.firebasestorage.app`. |
 | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | public | REQ | CONFIG | firebase client | Sender ID. |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | public | REQ | CONFIG | firebase client | Web app ID. |
 | `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` | public | OPT | CONFIG | analytics | GA measurement ID. |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | public | REQ | CONFIG | firebase client | Web app ID. |
 | `NEXT_PUBLIC_FIREBASE_DATABASE_URL` | public | REQ | CONFIG | `firebase-admin.ts` fallback, RTDB | `https://[pid]-default-rtdb.[region].firebasedatabase.app`. |
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` / `NEXT_PUBLIC_FCM_VAPID_KEY` | public | REQ* | CONFIG | `useLogin.ts`, `use-fcm.ts` | Web-push VAPID public key. *Two names exist — set both to the same value until unified (Phase 4 fix).* |
 | `FIREBASE_DATABASE_URL` | server | OPT | CONFIG | `firebase-admin.ts` | Server-side RTDB URL override. |
@@ -145,9 +145,12 @@ Conventions used across the registry:
 | `NEXT_PUBLIC_GOOGLE_MAP_ID` | public | OPT | CONFIG | maps styling | Map style ID. |
 | `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` | public | OPT | CONFIG+VAULT(`recaptcha-config`) | captcha client | reCAPTCHA v2/v3 site key. |
 | `RECAPTCHA_SECRET_KEY` | server | OPT | SECRET+VAULT | captcha verify | reCAPTCHA secret. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | public | OPT | CONFIG | `src/components/otp/PhoneStep.tsx` | Cloudflare Turnstile site key. |
+| `TURNSTILE_SECRET_KEY` | server | OPT | SECRET+CONFIG | `src/lib/otp/flow.ts`, `src/lib/otp/integrity.ts` | Cloudflare Turnstile secret. Enforced only when set (bot gate). |
 | `GOOGLE_GENAI_API_KEY` | server | OPT | SECRET+VAULT | AI features | Google AI Studio. |
 | `AWS_REGION` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_S3_BUCKET` | server | OPT | SECRET+CONFIG | S3 storage lib | KYC docs / uploads bucket. **Note:** `health-checker.ts` reads `S3_BUCKET_NAME` — set that alias too (Phase 4 unification). |
 | `REDIS_URL` / `REDIS_PASSWORD` / `REDIS_TLS` / `REDIS_KEY_PREFIX` / `REDIS_DB` | server | OPT | SECRET+CONFIG | realtime/cache/session | `redis://localhost:6379` dev. |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | server | OPT | SECRET | `src/lib/otp/edge.ts` edge block checks | Upstash REST API. Unset = edge check alone skips open. |
 | `JARVIS_URL` / `NEXT_PUBLIC_JARVIS_URL` | mixed | OPT | CONFIG | jarvis client | `http://localhost:4000` dev. |
 | `JARVIS_SERVICE_KEY` | server | OPT | SECRET | jarvis auth | Shared key with jarvis service. |
 | `NEXT_PUBLIC_RIDE_API` / `NEXT_PUBLIC_FOOD_API` / `NEXT_PUBLIC_PARCEL_API` | public | OPT | CONFIG | service links | Microservice base URLs. |
@@ -211,6 +214,10 @@ See `eatalyft-jarvis/.env.example`: `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID`, `WABA_I
 | `VAPID_SUBJECT` | server | OPT | CONFIG | `src/lib/notify/webpush.ts` | `mailto:` contact for push services (default `mailto:support@eatalyft.cm`). |
 | `EXPO_ACCESS_TOKEN` | server | REQ* | SECRET | `src/lib/notify/expo-push.ts` | Expo Push Service token — expo.dev → Account → Access Tokens. *Required for native push. |
 | `NOTIFY_DEFAULT_LOCALE` | server | OPT | CONFIG | notify service | `en` \| `fr` fallback when profile locale unknown. |
+| `FCM_V1_SERVICE_ACCOUNT` | server | OPT | SECRET | `src/lib/notify/fcm.ts` (planned, NOTIFICATIONS.md §8) | FCM v1 service-account JSON **on one line**. Server only. Firebase console → Project settings → Service accounts. |
+| `APNS_KEY_ID` | server | OPT | CONFIG | direct-APNs fallback (planned) | Apple Developer → Keys → APNs key ID. Expo-managed by default. |
+| `APNS_TEAM_ID` | server | OPT | CONFIG | direct-APNs fallback (planned) | Apple Developer → Membership → Team ID. |
+| `APNS_PRIVATE_KEY` | server | OPT | SECRET | direct-APNs fallback (planned) | APNs `.p8` private key contents. Server only. |
 
 FCM-direct reuses the existing Firebase Admin credential (§4) — no extra key.
 
