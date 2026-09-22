@@ -120,7 +120,7 @@ export default function RealtorLayout({ children }: { children: ReactNode }) {
         <main className="relative flex min-w-0 flex-1 flex-col">
           <div className="flex-1 overflow-y-auto pb-28 md:pb-8">{children}</div>
           {/* Mobile bottom pill */}
-          <nav className="fixed inset-x-0 bottom-4 z-50 mx-auto flex max-w-lg justify-center px-4 md:hidden" aria-label="Realtor">
+          <nav className="fixed inset-x-0 bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+1rem))] z-50 mx-auto flex max-w-lg justify-center px-4 md:hidden" aria-label="Realtor">
             <div className="pointer-events-auto flex h-20 w-full items-center justify-around rounded-[2.5rem] border border-border/50 bg-background/80 p-2.5 shadow-2xl backdrop-blur-2xl">
               {navItems.map((item) => {
                 const active = pathname.startsWith(item.href);

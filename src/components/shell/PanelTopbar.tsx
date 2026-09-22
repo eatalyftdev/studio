@@ -70,7 +70,7 @@ export function PanelTopbar({
   const { theme, setTheme } = useTheme();
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 w-full items-center gap-2 border-b border-border/50 bg-background/95 px-3 backdrop-blur-md md:px-5">
+    <div className="flex h-16 w-full items-center gap-2 px-3 md:px-5">
       {/* Breadcrumbs */}
       <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
         <ol className="flex min-w-0 items-center gap-1 text-sm">
@@ -228,7 +228,7 @@ export function PanelTopbar({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-    </header>
+    </div>
   );
 }
 

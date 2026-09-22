@@ -68,7 +68,7 @@ export default function HandymanNav() {
     ];
 
     return (
-        <nav className="fixed bottom-6 left-6 right-6 z-50 flex justify-center pointer-events-none md:hidden">
+        <nav className="fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))] left-6 right-6 z-50 flex justify-center pointer-events-none md:hidden">
             <div className="bg-background-dark/90 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20 w-full max-w-md pointer-events-auto transition-all duration-700">
                 {navItems.map((item, idx) => {
                     const isActive = pathname === item.href;

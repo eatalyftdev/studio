@@ -219,7 +219,7 @@ export default function AgentLayout({
 
           {/* Mobile bottom pill nav — hidden on desktop */}
           {showNav && (
-            <nav className="md:hidden fixed bottom-6 left-0 right-0 z-50 px-6 flex justify-center pointer-events-none max-w-lg mx-auto">
+            <nav className="md:hidden fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))] left-0 right-0 z-50 px-6 flex justify-center pointer-events-none max-w-lg mx-auto">
               <div className="bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 w-full pointer-events-auto transition-all duration-700 group/nav">
 
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-[1px] bg-gradient-to-r from-transparent via-primary to-transparent opacity-20 group-hover/nav:opacity-100 transition-opacity duration-700"></div>

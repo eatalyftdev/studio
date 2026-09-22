@@ -12,6 +12,7 @@ import { resolveUserRole } from '@/lib/resolve-user-role';
 import { performLogout } from '@/lib/logout';
 import { PanelShell } from '@/components/shell/PanelShell';
 import { hotelPanel } from '@/components/shell/panel-config';
+import HotelNav from '@/components/hotel/hotel-nav';
 
 /**
  * @fileOverview Universal Hospitality Authorization & Layout Core.
@@ -84,6 +85,7 @@ export default function HotelLayout({ children }: { children: ReactNode }) {
             showCurrency
         >
             {children}
+            <HotelNav />
         </PanelShell>
     );
 }

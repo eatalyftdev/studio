@@ -18,7 +18,7 @@ export default function StationNav() {
     const pathname = usePathname();
 
     return (
-        <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20 pointer-events-auto">
+        <nav className="md:hidden fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))] left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20 pointer-events-auto">
             {navItems.map((item) => {
                 const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
 

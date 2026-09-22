@@ -4,10 +4,10 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Globe, Download, Smartphone, ArrowUpRight, Home, Sparkles, CreditCard, Gamepad2, Mail, LayoutGrid } from "lucide-react";
+import { User as UserIcon, LogOut, Globe, Download, Smartphone, ArrowUpRight, Home, Sparkles, CreditCard, Gamepad2, Mail, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { AnimatedHamburger, MobileNavDrawer } from '@/components/nav';
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { performLogout } from '@/lib/logout';
 import {
@@ -285,86 +285,94 @@ export default function Header({ compact = false }: { compact?: boolean } = {}) 
         </div>
 
         {isClient && (
-            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-            <SheetTrigger asChild>
-                <Button variant="outline" size="icon" className="lg:hidden rounded-full border-border/50 bg-background/70 shadow-sm">
-                <Menu className="h-5 w-5" />
-                <span className="sr-only">Toggle navigation menu</span>
-                </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-[300px] border-l border-border/50 bg-background flex flex-col p-0">
-                <SheetHeader className="p-6 border-b border-border/10">
-                  <SheetTitle className="text-left text-2xl font-semibold tracking-tight text-primary leading-tight">EataLyft</SheetTitle>
-                  <SheetDescription className="text-left text-xs font-medium uppercase tracking-widest opacity-60">
-                    Core services · Agent fulfillment · XAF payments
-                  </SheetDescription>
-                </SheetHeader>
-                
-                <div className="flex-1 overflow-y-auto py-6">
-                  <nav className="flex flex-col px-2">
-                      {navLinks.map((link) => (
-                      <Link
-                          key={link.href}
-                          href={link.href}
-                          className="flex items-center h-14 px-4 rounded-xl text-lg font-bold transition-all hover:bg-accent hover:text-primary active:scale-95"
-                          onClick={() => setMobileMenuOpen(false)}
-                          prefetch={false}
-                      >
-                          <link.Icon className="size-4 text-primary/70" aria-hidden="true" />
-                          <span>{t(link.label) === link.label ? link.label : t(link.label)}</span>
-                      </Link>
-                      ))}
-                  </nav>
+          <>
+            <AnimatedHamburger
+              open={mobileMenuOpen}
+              onOpenChange={setMobileMenuOpen}
+              openLabel="Toggle navigation menu"
+              closeLabel="Close menu"
+              controlsId="app-header-menu"
+              className="lg:hidden border-border/50 bg-background/70 shadow-sm"
+            />
+            <MobileNavDrawer
+              open={mobileMenuOpen}
+              onOpenChange={setMobileMenuOpen}
+              title="EataLyft"
+              description="Core services · Agent fulfillment · XAF payments"
+              side="left"
+              widthClass="w-[300px]"
+            >
+              <div className="p-6 border-b border-border/10">
+                <div className="text-left text-2xl font-semibold tracking-tight text-primary leading-tight">EataLyft</div>
+                <p className="mt-1 text-left text-xs font-medium uppercase tracking-widest opacity-60">
+                  Core services · Agent fulfillment · XAF payments
+                </p>
+              </div>
+
+              <div className="flex-1 overflow-y-auto py-6">
+                <nav className="flex flex-col px-2">
+                  {navLinks.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      className="flex items-center h-14 px-4 rounded-xl text-lg font-bold transition-all hover:bg-accent hover:text-primary active:scale-95"
+                      onClick={() => setMobileMenuOpen(false)}
+                      prefetch={false}
+                    >
+                      <link.Icon className="size-4 text-primary/70" aria-hidden="true" />
+                      <span>{t(link.label) === link.label ? link.label : t(link.label)}</span>
+                    </Link>
+                  ))}
+                </nav>
+              </div>
+
+              <div className="p-6 border-t border-border/10 bg-secondary/20 space-y-6">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold uppercase tracking-widest opacity-60">Preferences</span>
+                  <div className="flex items-center gap-2">
+                    <LanguageToggleButton />
+                    <ThemeToggleButton />
+                  </div>
                 </div>
 
-                <div className="p-6 border-t border-border/10 bg-secondary/20 space-y-6">
-                    <div className="flex items-center justify-between">
-                        <span className="text-sm font-bold uppercase tracking-widest opacity-60">Preferences</span>
-                        <div className="flex items-center gap-2">
-                          <LanguageToggleButton />
-                          <ThemeToggleButton />
-                        </div>
-                    </div>
+                {!isStandalone && (isInstallable || isIOS) && (
+                  <button
+                    onClick={async () => {
+                      if (isIOS) { setShowIOSGuide(true); return; }
+                      await promptInstall();
+                    }}
+                    className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm bg-primary text-white flex items-center justify-center gap-2 shadow-lg shadow-primary/20 active:scale-95 transition-transform"
+                  >
+                    <Download className="w-4 h-4" />
+                    Install EataLyft App
+                  </button>
+                )}
 
-                    {/* PWA Install in mobile menu */}
-                    {!isStandalone && (isInstallable || isIOS) && (
-                      <button
-                        onClick={async () => {
-                          if (isIOS) { setShowIOSGuide(true); return; }
-                          await promptInstall();
-                        }}
-                        className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm bg-primary text-white flex items-center justify-center gap-2 shadow-lg shadow-primary/20 active:scale-95 transition-transform"
-                      >
-                        <Download className="w-4 h-4" />
-                        Install EataLyft App
-                      </button>
-                    )}
-
-                    <div className="flex flex-col gap-3">
-                        {user ? (
-                        <>
-                            <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm" asChild onClick={() => setMobileMenuOpen(false)} disabled={!dashboardUrl}>
-                                <Link href={dashboardUrl || '/user/dashboard'}>{t('go_to_dashboard')}</Link>
-                            </Button>
-                            <Button variant="ghost" className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm text-destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
-                                <LogOut className="mr-2 h-4 w-4" />
-                                {t('logout')}
-                            </Button>
-                        </>
-                        ) : (
-                        <>
-                            <Button variant="outline" className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/user/login">{t('login')}</Link>
-                            </Button>
-                            <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/user/signup">{t('signup')}</Link>
-                            </Button>
-                        </>
-                        )}
-                    </div>
+                <div className="flex flex-col gap-3">
+                  {user ? (
+                    <>
+                      <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm" asChild onClick={() => setMobileMenuOpen(false)} disabled={!dashboardUrl}>
+                        <Link href={dashboardUrl || '/user/dashboard'}>{t('go_to_dashboard')}</Link>
+                      </Button>
+                      <Button variant="ghost" className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm text-destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
+                        <LogOut className="mr-2 h-4 w-4" />
+                        {t('logout')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button variant="outline" className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm" asChild onClick={() => setMobileMenuOpen(false)}>
+                        <Link href="/user/login">{t('login')}</Link>
+                      </Button>
+                      <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20" asChild onClick={() => setMobileMenuOpen(false)}>
+                        <Link href="/user/signup">{t('signup')}</Link>
+                      </Button>
+                    </>
+                  )}
                 </div>
-            </SheetContent>
-            </Sheet>
+              </div>
+            </MobileNavDrawer>
+          </>
         )}
         </div>
       </div>

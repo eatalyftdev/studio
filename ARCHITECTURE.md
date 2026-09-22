@@ -419,18 +419,43 @@ Poppins, 4px spacing, motion 100/200/300ms. No raw hex in components — tokens 
 - `panel-config.ts` — ONE typed nav config per panel (13 ops panels). Items declare
   `permission`; the shell hides denied items (UX only — every route still verifies
   server-side via layout guards / `withAdminAuth`, unchanged).
-- `PanelShell.tsx` — sidebar + topbar + content + mobile drawer + bottom tabs (≤5,
-  optional raised `centerAction` for Live/online toggles) + global Cmd+K.
+- `PanelShell.tsx` — sidebar + topbar + content + shared mobile drawer + shared
+  bottom pill nav (≤5, optional raised `centerAction` for Live/online toggles) +
+  global Cmd+K. Duplicate `#main-content` removed (root layout is the sole skip
+  target).
 - `PanelSidebar.tsx` — collapse w/ persisted state, animated active pill, collapsed
   tooltips, sub-menus, badges, search filter, persisted favorites, profile footer.
 - `PanelTopbar.tsx` — breadcrumbs, palette trigger, notifications, currency
-  selector, EN/FR, theme, wallet chip, profile menu.
+  selector, EN/FR, theme, wallet chip, profile menu. Sticky chrome + safe-top
+  moved to the PanelShell top row (notch/standalone status-bar clearance).
 - `CommandPalette.tsx` — cmdk dialog fed by nav config + caller actions.
 - Adopted by: admin, agency, station, vendor, shop-dashboard, dispatch, ledger,
   hotel, handyman, nanny, creator. Agent + driver keep bespoke shells (RTDB presence
   lifecycle, chrome-less mission pages — see PANELS-AUDIT.md). Customer app keeps
-  `BottomNav`. Per-page mobile navs preserved where they own toggles (station,
-  agency, hotel, handyman, nanny) — those configs render no shell tab bar.
+  `BottomNav`. Panels that own presence toggles (station, agency, hotel, handyman,
+  nanny) keep their per-page floating mobile pills instead of the shell pill
+  (`bottomTabs: []`); all pills now clear `env(safe-area-inset-bottom)` and use
+  `md:hidden` (tablet = sidebar only, no double-nav). Hotel's pill is mounted in
+  the hotel layout so every hotel page has mobile nav.
+
+### Shared navigation primitives (`src/components/nav/`)
+One source for cross-cutting mobile nav behavior, reused by marketing, the PWA
+user app, PanelShell and the bespoke role shells:
+- `hooks.ts` — `useIsRtl` (dir-aware drawer sides), `useLockBodyScroll` (fixed-body
+  pattern preserving scroll), `useFocusTrap` (traps Tab, restores focus on close),
+  `useBottomNavVisibility` (keyboard/visualViewport + hide-on-scroll for pills).
+- `animated-hamburger.tsx` — three-line → X morph (transform/opacity only),
+  `prefers-reduced-motion` crossfade, `aria-expanded`/`aria-controls`.
+- `mobile-nav-drawer.tsx` — slide-in drawer + backdrop (200–240ms ease-out),
+  swipe-to-close (directional), ESC, scroll lock, focus trap, safe-area padding,
+  RTL-aware side resolution. Replaces radix `Sheet` usages in site-nav / header /
+  PanelShell.
+- `bottom-pill-nav.tsx` — floating pill (safe-area padded, keyboard/scroll hide,
+  badge-safe, reduced-motion aware) with optional raised `centerAction`. Replaces
+  the divergent flat tab bars (customer app, PanelShell).
+- Breakpoint contract: ≥1024 desktop full nav → 768–1023 one condensed surface
+  (tablet = sidebar for panels; drawer for marketing) → <768 hamburger drawer +
+  pill. Never sidebar + pill simultaneously.
 
 ### Admin console (`src/components/admin/` + `/admin/**`)
 - Primitives: `admin-ui.tsx` (`AdminTable` w/ search/CSV/bulk/skeleton/empty/error,

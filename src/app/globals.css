@@ -562,6 +562,43 @@ body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Pages that use the floating bottom nav: add bottom clearance */
 .has-bottom-nav { padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom))); }
 
+/* ── Unified Nav System (Phase 2) ──────────────────────────────────── */
+/* Kill double-tap-to-zoom delay on nav/control elements. `manipulation`
+   keeps pan/pinch intact (needed for scrollable drawers), only drops the
+   300ms double-tap zoom + tap highlight delay. */
+button,
+a,
+[role='button'],
+input,
+select,
+textarea,
+summary {
+  touch-action: manipulation;
+}
+
+/* Prevent iOS auto-zoom when focusing forms (font-size < 16px triggers it). */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Bottom pill navs must clear the on-screen keyboard + gesture bar. The
+   element stays in-flow-hidden via visibility so focus order/aria tree
+   stay intact while the OS keyboard is up. */
+.bottom-nav-visually-hidden {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Drawer panel touch contract: vertical panning stays native so the menu
+   scrolls; horizontal dragging is claimed by the swipe-to-close gesture. */
+.nav-drawer-panel {
+  touch-action: pan-y;
+}
+
 /* ── iOS PWA Safe-Area Header Fix ─────────────────────────────────── */
 /* In standalone (home-screen PWA) mode, all page headers must clear    */
 /* the iOS status bar / Dynamic Island. The header component applies    */

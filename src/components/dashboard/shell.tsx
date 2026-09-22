@@ -23,6 +23,7 @@ import {
   Sun,
   Wifi,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { performLogout } from '@/lib/logout';
@@ -40,6 +41,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CommandMenu } from '@/components/dashboard/command-menu';
+import { BottomPillNav } from '@/components/nav';
+import type { BottomPillItem } from '@/components/nav';
 
 interface NavItem {
   label: string;
@@ -196,6 +199,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const filteredMain = MAIN_NAV.filter(visible);
   const filteredAccount = ACCOUNT_NAV.filter(visible);
 
+  const mobileTabs: BottomPillItem[] = MOBILE_TABS.map((item) => ({
+    href: item.href,
+    label: t(item.label),
+    Icon: item.icon as LucideIcon,
+    match: (pathnameValue: string) => isActive(item.href),
+  }));
+
   const closeAnd = (fn: () => void) => () => {
     setMenuOpen(false);
     fn();
@@ -350,7 +360,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
+        <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl" style={{ paddingTop: 'var(--safe-top)', paddingLeft: 'var(--safe-left)', paddingRight: 'var(--safe-right)' }}>
           <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex items-center gap-3">
               <Link href="/" className="flex size-9 items-center justify-center rounded-xl bg-brand-gradient text-base font-extrabold text-white shadow-glow-brand lg:hidden">
@@ -453,28 +463,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 pb-28 lg:pb-10">{children}</main>
 
-        {/* Bottom tab bar — mobile */}
-        <nav
-          aria-label={t('shell_nav')}
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/95 backdrop-blur-xl lg:hidden"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-        >
-          <div className="grid grid-cols-5">
-            {MOBILE_TABS.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={cn(
-                  'flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
-                  isActive(item.href) && 'text-brand',
-                )}
-              >
-                <item.icon className="size-5" aria-hidden="true" />
-                {t(item.label)}
-              </Link>
-            ))}
-          </div>
-        </nav>
+        {/* Bottom pill nav — < lg */}
+        <BottomPillNav
+          items={mobileTabs}
+          ariaLabel={t('shell_nav')}
+          hideBreakpoint="lg"
+        />
       </div>
     </div>
   );

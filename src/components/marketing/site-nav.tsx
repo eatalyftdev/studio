@@ -14,7 +14,6 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
-  Menu,
   Package,
   Plane,
   Send,
@@ -31,15 +30,6 @@ import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -49,6 +39,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { BrandMark } from '@/components/marketing/brand-mark';
+import { AnimatedHamburger, MobileNavDrawer } from '@/components/nav';
 
 const megaItems = [
   { href: '/payments', icon: Send, title: 'mm_send', desc: 'mm_send_desc' },
@@ -237,6 +228,11 @@ export function SiteNav() {
           ? 'border-border/70 bg-background/85 backdrop-blur-xl'
           : 'border-transparent bg-transparent',
       )}
+      style={{
+        paddingTop: 'var(--safe-top)',
+        paddingLeft: 'var(--safe-left)',
+        paddingRight: 'var(--safe-right)',
+      }}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <BrandMark />
@@ -387,114 +383,115 @@ export function SiteNav() {
           <CurrencyToggle />
           <LanguageToggle />
           <ThemeToggle size="sm" />
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger asChild>
-              <button
-                type="button"
-                aria-label="Menu"
-                className="inline-flex size-10 items-center justify-center rounded-full border border-border bg-muted/70 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                <Menu className="size-5" aria-hidden="true" />
-              </button>
-            </SheetTrigger>
-            <SheetContent
-              side="right"
-              className="flex w-[min(380px,92vw)] flex-col gap-0 overflow-y-auto p-0"
-            >
-              <SheetHeader className="flex-row items-center justify-between border-b border-border/70 px-5 py-4">
-                <SheetTitle className="sr-only">Menu</SheetTitle>
-                <SheetDescription className="sr-only">EataLyft navigation</SheetDescription>
-                <BrandMark />
-                <SheetClose asChild>
-                  <button
-                    type="button"
-                    aria-label="Close menu"
-                    className="inline-flex size-10 items-center justify-center rounded-full border border-border bg-muted/70 text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <X className="size-5" aria-hidden="true" />
-                  </button>
-                </SheetClose>
-              </SheetHeader>
+          <AnimatedHamburger
+            open={mobileOpen}
+            onOpenChange={setMobileOpen}
+            openLabel="Menu"
+            closeLabel="Close menu"
+            controlsId="site-mobile-menu"
+          />
+        </div>
 
-              <nav aria-label="Mobile" className="flex flex-col gap-1 px-5 py-4">
-                {topLinks.map((link) => (
+        <MobileNavDrawer
+          open={mobileOpen}
+          onOpenChange={setMobileOpen}
+          title="EataLyft"
+          description={t('nav_mega_desc')}
+          side="left"
+          widthClass="w-[min(380px,92vw)]"
+          className="border-r border-border/60"
+        >
+          <div className="flex items-center justify-between border-b border-border/70 px-5 py-4">
+            <BrandMark />
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setMobileOpen(false)}
+              className="inline-flex size-10 items-center justify-center rounded-full border border-border bg-muted/70 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto">
+            <nav aria-label="Mobile" className="flex flex-col gap-1 px-5 py-4">
+              {topLinks.map((link) => (
+                <Link
+                  key={link.label}
+                  href={link.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(
+                    navItemClass,
+                    'h-12 justify-between rounded-2xl px-4 text-base font-semibold hover:bg-muted/60',
+                  )}
+                >
+                  {t(link.label)}
+                  <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                </Link>
+              ))}
+            </nav>
+
+            <div className="px-5 pb-4">
+              <p className="mb-3 px-1 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                {t('nav_mega')}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {megaItems.map((item) => (
                   <Link
-                    key={link.label}
-                    href={link.href}
+                    key={item.title}
+                    href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={cn(
-                      navItemClass,
-                      'h-12 justify-between rounded-2xl px-4 text-base font-semibold hover:bg-muted/60',
-                    )}
+                    className="flex items-center gap-2.5 rounded-2xl border border-border/70 bg-muted/30 p-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
-                    {t(link.label)}
-                    <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                      <item.icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">{t(item.title)}</span>
                   </Link>
                 ))}
-              </nav>
+              </div>
+            </div>
+          </div>
 
-              <div className="px-5 pb-4">
-                <p className="mb-3 px-1 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                  {t('nav_mega')}
+          <div className="mt-auto border-t border-border/70 px-5 py-5">
+            {user ? (
+              <>
+                <p className="mb-3 text-sm font-bold text-foreground">
+                  {user.displayName || 'User'}
                 </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {megaItems.map((item) => (
-                    <Link
-                      key={item.title}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-2.5 rounded-2xl border border-border/70 bg-muted/30 p-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                    >
-                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                        <item.icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="text-sm font-semibold text-foreground">{t(item.title)}</span>
+                <div className="flex flex-col gap-2">
+                  <Button asChild className="h-12 rounded-2xl text-sm font-semibold shadow-card">
+                    <Link href={dashboardUrl || '/user/dashboard'} onClick={() => setMobileOpen(false)}>
+                      <LayoutDashboard className="mr-2 size-4" aria-hidden="true" />
+                      {t('go_to_dashboard')}
                     </Link>
-                  ))}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="h-12 rounded-2xl text-sm font-semibold text-error hover:text-error"
+                    onClick={handleLogout}
+                  >
+                    <LogOut className="mr-2 size-4" aria-hidden="true" />
+                    {t('logout')}
+                  </Button>
                 </div>
+              </>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <Button asChild className="h-12 rounded-2xl text-sm font-semibold shadow-card">
+                  <Link href="/user/signup" onClick={() => setMobileOpen(false)}>
+                    {t('get_started')}
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild className="h-12 rounded-2xl text-sm font-semibold">
+                  <Link href="/user/login" onClick={() => setMobileOpen(false)}>
+                    {t('sign_in')}
+                  </Link>
+                </Button>
               </div>
-
-              <div className="mt-auto border-t border-border/70 px-5 py-5">
-                {user ? (
-                  <>
-                    <p className="mb-3 text-sm font-bold text-foreground">
-                      {user.displayName || 'User'}
-                    </p>
-                    <div className="flex flex-col gap-2">
-                      <Button asChild className="h-12 rounded-2xl text-sm font-semibold shadow-card">
-                        <Link href={dashboardUrl || '/user/dashboard'} onClick={() => setMobileOpen(false)}>
-                          <LayoutDashboard className="mr-2 size-4" aria-hidden="true" />
-                          {t('go_to_dashboard')}
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className="h-12 rounded-2xl text-sm font-semibold text-error hover:text-error"
-                        onClick={handleLogout}
-                      >
-                        <LogOut className="mr-2 size-4" aria-hidden="true" />
-                        {t('logout')}
-                      </Button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    <Button asChild className="h-12 rounded-2xl text-sm font-semibold shadow-card">
-                      <Link href="/user/signup" onClick={() => setMobileOpen(false)}>
-                        {t('get_started')}
-                      </Link>
-                    </Button>
-                    <Button variant="outline" asChild className="h-12 rounded-2xl text-sm font-semibold">
-                      <Link href="/user/login" onClick={() => setMobileOpen(false)}>
-                        {t('sign_in')}
-                      </Link>
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </SheetContent>
-          </Sheet>
-        </div>
+            )}
+          </div>
+        </MobileNavDrawer>
       </div>
     </header>
   );
