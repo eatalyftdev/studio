@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "buildCommand": "NODE_OPTIONS=--max-old-space-size=6144 NODE_ENV=production next build",
+  "buildCommand": "NODE_OPTIONS=--max-old-space-size=5120 NODE_ENV=production next build",
   "outputDirectory": ".next",
   "crons": [
     {

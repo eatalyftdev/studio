@@ -6,8 +6,9 @@ const nextConfig = {
   // Vercel build (2 vCPU / 8 GB) OOMs in the post-compile bundling/type-check
   // phase. These flags reduce peak webpack memory (persistent-cache
   // serialization — the recurring "132kiB strings" warnings — plus worker
-  // parallelism and per-package barrel imports). Heap raised to 6 GB in
-  // vercel.json (4096 → 6144) to leave headroom under the 8 GB container.
+  // parallelism and per-package barrel imports). Heap capped at 5120 MB in
+  // vercel.json (60% of the 8 GB container) to leave headroom for the build
+  // harness/Sentry/sourcemap processes; 6144 (>75%) was SIGKILL-ing.
   experimental: {
     webpackMemoryOptimizations: true,
     cpus: 1,
