@@ -1,4 +1,9 @@
 import type {Config} from 'tailwindcss';
+// ESM import — `require()` is not defined in an ES module (this file is loaded
+// as ESM on modern Node). The previous `require('tailwindcss-animate')` passed
+// `tsc` but threw "ReferenceError: require is not defined" at PostCSS runtime,
+// which killed the dev server on the first page compile.
+import tailwindcssAnimate from 'tailwindcss-animate';
 
 export default {
   darkMode: ['class'],
@@ -232,5 +237,5 @@ export default {
       }
     },
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [tailwindcssAnimate],
 } satisfies Config;

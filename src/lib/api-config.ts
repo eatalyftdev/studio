@@ -1,53 +1,47 @@
 /**
- * EataLyft External API Configuration
- * Central registry for all microservice base URLs.
+ * EataLyft API Configuration — RETIRED microservice proxy (monolith).
  *
- * Canonical server-only variable names:
- *   RIDE_API_URL   — Rides microservice base URL
- *   FOOD_API_URL   — Food microservice base URL
- *   PARCEL_API_URL — Parcel/logistics microservice base URL
+ * Phase 1 monolith consolidation: the standalone Railway microservices
+ * (rides / food / parcel) and the EataPay/MeSomb payment microservice were
+ * folded into this Next.js app. Every route executes in-app via the Firebase
+ * Admin SDK; nothing proxies outward anymore.
+ *
+ * This module is kept as a deprecated stub so any lingering import does not
+ * break the build. New code must NOT use it — call the in-app logic directly.
+ *
+ * Removal log (see ARCHITECTURE.md §20):
+ *   - RIDE_API_URL / FOOD_API_URL / PARCEL_API_URL env vars: retired.
+ *   - proxyToService: retired; always returns null (no upstream).
+ *   - MESOMB_MICROSERVICE_URL / EATAPAY_INTERNAL_KEY / MESOMB_SERVICE_KEY /
+ *     USE_EXTERNAL_PAYMENT_SERVICE: retired (native in-system execution).
+ *   - mesomb-microservice/ directory: deleted.
+ *   - Only JARVIS / Elyft AI remains a separate service (by design).
+ *
+ * @deprecated Do not import in new code.
  */
 
-export const RIDE_API_URL = process.env.RIDE_API_URL || '';
+export const RIDE_API_URL = '';
 
-export const PARCEL_API_URL = process.env.PARCEL_API_URL || '';
+export const PARCEL_API_URL = '';
 
-export const FOOD_API_URL = process.env.FOOD_API_URL || '';
+export const FOOD_API_URL = '';
 
 export const API_TIMEOUT_MS = 12000;
 
 /**
- * Proxy a request to a Railway microservice.
- * Passes through the Authorization header and body.
- * Returns null if the upstream is unavailable or unconfigured (caller should fallback).
+ * Retired proxy — always resolves to null so callers fall through to the
+ * in-app implementation. Preserved only for backward-compatible imports.
+ *
+ * @deprecated All traffic is served by the monolith. Do not call.
  */
 export async function proxyToService(
-  url: string,
-  method: 'GET' | 'POST',
-  authHeader: string | null,
-  body?: object
+  _url: string,
+  _method: 'GET' | 'POST',
+  _authHeader: string | null,
+  _body?: object
 ): Promise<Response | null> {
-  if (!url) {
-    process.stdout.write(JSON.stringify({ level: 'warn', message: '[API Proxy] Service URL not configured', timestamp: new Date().toISOString() }) + '\n');
-    return null;
+  if (process.env.NODE_ENV === 'development') {
+    console.warn('[API Proxy] proxyToService is retired — serving from the monolith.');
   }
-  try {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'User-Agent': 'EataLyft-Core/1.0',
-    };
-    if (authHeader) headers['Authorization'] = authHeader;
-
-    const res = await fetch(url, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(API_TIMEOUT_MS),
-    });
-
-    return res;
-  } catch (err: any) {
-    process.stdout.write(JSON.stringify({ level: 'warn', message: `[API Proxy] Upstream unreachable: ${url}`, error: err.message, timestamp: new Date().toISOString() }) + '\n');
-    return null;
-  }
+  return null;
 }

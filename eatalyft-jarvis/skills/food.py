@@ -10,9 +10,11 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-API_URL: str = os.getenv("FOOD_API_URL", "https://eatalyft-food-service-production.up.railway.app")
+API_URL: str = os.getenv("EATALYFT_API_URL", "https://api.eatalyft.cm")
 SERVICE_KEY: str = os.getenv("JARVIS_SERVICE_KEY", "")
 TIMEOUT = 15.0
+# All food intents go through the monolith Jarvis routes (/api/v1/*).
+V1 = "/api/v1"
 
 
 def _headers(user_id: str = "", role: str = "user") -> dict:
@@ -50,7 +52,7 @@ async def search_restaurants(
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/restaurants",
+                f"{API_URL}{V1}/restaurants",
                 headers=_headers(),
                 params=params,
             )
@@ -76,7 +78,7 @@ async def get_menu(restaurant_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/restaurants/{restaurant_id}/menu",
+                f"{API_URL}{V1}/restaurants/{restaurant_id}/menu",
                 headers=_headers(),
             )
             resp.raise_for_status()
@@ -100,21 +102,31 @@ async def place_order(
     Args:
         user_id:          Firebase UID of the ordering user.
         restaurant_id:    ID of the restaurant.
-        items:            List of {"item_id": str, "quantity": int} dicts.
+        items:            List of {"name": str, "qty": int, "price": int(XAF)}
+                          dicts (legacy {"item_id","quantity"} also accepted
+                          when name/price are provided).
         delivery_address: Full delivery address string.
 
     Returns:
         A dict with order_id, total_xaf, estimated_delivery_minutes,
         or {"error": "..."}.
     """
+    priced = [
+        {
+            "name": it.get("name") or it.get("item_id") or "Item",
+            "qty": it.get("qty", it.get("quantity", 1)),
+            "price": it.get("price", 0),
+        }
+        for it in (items or [])
+    ]
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.post(
-                f"{API_URL}/api/orders",
+                f"{API_URL}{V1}/orders",
                 headers=_headers(user_id),
                 json={
                     "restaurant_id": restaurant_id,
-                    "items": items,
+                    "items": priced,
                     "delivery_address": delivery_address,
                 },
             )
@@ -140,7 +152,7 @@ async def track_order(order_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/orders/{order_id}/track",
+                f"{API_URL}{V1}/orders/{order_id}/track",
                 headers=_headers(),
             )
             resp.raise_for_status()
@@ -166,7 +178,7 @@ async def cancel_order(order_id: str, user_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.post(
-                f"{API_URL}/api/orders/{order_id}/cancel",
+                f"{API_URL}{V1}/orders/{order_id}/cancel",
                 headers=_headers(user_id),
             )
             resp.raise_for_status()

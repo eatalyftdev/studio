@@ -57,6 +57,8 @@ await check('admin OTP settings need auth', 'GET', '/api/admin/otp/settings', { 
 await check('admin integrations need auth', 'GET', '/api/admin/integrations', { expect: [401, 403] });
 await check('webhook GET verify rejects bad token', 'GET', '/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=1', { expect: [403] });
 await check('didit webhook rejects unsigned', 'POST', '/api/webhooks/didit', { body: {}, expect: [400, 401] });
+await check('notchpay webhook rejects unsigned', 'POST', '/api/webhook/notchpay', { body: {}, expect: [400, 401] });
+await check('notchpay webhook rejects bad signature', 'POST', '/api/webhook/notchpay', { body: { id: 'evt_smoke', type: 'payment.complete', data: {} }, headers: { 'x-notch-signature': 'bad' }, expect: [401] });
 await check('notify list needs auth', 'GET', '/api/notifications', { expect: [401] });
 await check('notify prefs need auth', 'GET', '/api/notifications/preferences', { expect: [401] });
 await check('dispatch alerts need auth', 'GET', '/api/dispatch/alerts', { expect: [401] });
@@ -74,7 +76,7 @@ await check('admin notify broadcast needs auth', 'POST', '/api/admin/notify/broa
 await check('realtor login page public', 'GET', '/realtor/login', { expect: [200] });
 await check('realtor dashboard guards', 'GET', '/realtor/dashboard', { expect: [200, 307, 308] });
 await check('realtor rating public', 'GET', '/api/realtors/00000000-0000-0000-0000-000000000000/rating', { expect: [200] });
-await check('mesomb webhook rejects unsigned', 'POST', '/api/webhook/mesomb', { body: {}, expect: [400, 401] });
+await check('mesomb webhook rejects unsigned (drain only)', 'POST', '/api/webhook/mesomb', { body: {}, expect: [400, 401] });
 
 console.log(results.join('\n'));
 console.log(`\nsmoke: ${pass} passed, ${fail} failed (base ${BASE})`);

@@ -74,6 +74,9 @@ Conventions used across the registry:
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | public | REQ | CONFIG | firebase client | Web app ID. |
 | `NEXT_PUBLIC_FIREBASE_DATABASE_URL` | public | REQ | CONFIG | `firebase-admin.ts` fallback, RTDB | `https://[pid]-default-rtdb.[region].firebasedatabase.app`. |
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` / `NEXT_PUBLIC_FCM_VAPID_KEY` | public | REQ* | CONFIG | `useLogin.ts`, `use-fcm.ts` | Web-push VAPID public key. *Two names exist — set both to the same value until unified (Phase 4 fix).* |
+| `FIREBASE_DATABASE_ID` | server | OPT | CONFIG | `src/lib/firebase/database-id.ts`, `firebase-admin.ts`, `ai/firebase.ts` | **Firestore** named database ID. Defaults to `eatalyft` in code — only set to override. **Do not confuse with `FIREBASE_DATABASE_URL`** (that is Realtime Database). Project has **no `(default)` database**; omitting this targets a non-existent DB and fails `NOT_FOUND`, which looks like empty data. |
+| `NEXT_PUBLIC_FIREBASE_DATABASE_ID` | public | OPT | CONFIG | `src/firebase/index.ts`, `src/lib/firebase/client.ts`, `analytics.ts`, `error-logger.ts` | Browser **Firestore** database ID. Defaults to `eatalyft`. |
+| `EXPO_PUBLIC_FIREBASE_DATABASE_ID` | public | OPT | CONFIG | `mobile/shared/firebase.ts`, all Expo apps | Mobile **Firestore** database ID. Defaults to `eatalyft`. |
 | `FIREBASE_DATABASE_URL` | server | OPT | CONFIG | `firebase-admin.ts` | Server-side RTDB URL override. |
 | `FIREBASE_SERVICE_ACCOUNT_KEY` | server | REQ | SECRET | `firebase-admin.ts`, `bus/book-trip`, `elyft/chat` | **Full service-account JSON (one line). Server only.** Obtain: Firebase console → Project settings → Service accounts → Generate new private key. |
 | `FB_PROJECT_ID` / `FIREBASE_PROJECT_ID` | server | OPT | CONFIG | `firebase-admin.ts`, microservice | Project ID for individual-field admin init. |
@@ -107,19 +110,37 @@ Conventions used across the registry:
 | `KYC_RETURN_URL` | server | OPT | CONFIG | `src/lib/kyc/service.ts` | Deep-link return; default `${APP_URL}/kyc/return`. |
 | `KYC_MASTER_KEY` | server | REQ | SECRET (**env-only**) | vault encrypt/decrypt | 64-hex (or strong passphrase) — encrypts **all** vault credentials at rest. Lose it = re-enter vault. |
 
-## 7. Payments — MeSomb/EataPay
+## 7. Payments — Notch Pay (primary) + MeSomb (fallback / drain)
+
+Routing: `resolveGatewayForMethod()` prefers **Notch Pay** when
+`isNotchConfigured()` is true; otherwise it falls back to **MeSomb** for
+MTN/ORANGE. When neither is configured the initiate route returns a structured
+`503 INIT_FAILED` (`NoActiveGatewayError`).
+
+### Notch Pay (primary gateway)
 
 | Name | Scope | Req | Kind | Used by | Purpose / obtain from |
 |---|---|---|---|---|---|
-| `MESOMB_APPLICATION_KEY` | server | REQ | SECRET+VAULT | `mesomb-service.ts`, microservice | MeSomb Business Dashboard → Settings → Applications. |
-| `MESOMB_ACCESS_KEY` | server | REQ | SECRET+VAULT | same | Same. |
-| `MESOMB_SECRET_KEY` | server | REQ | SECRET+VAULT | same (HMAC) | Same. |
-| `MESOMB_WEBHOOK_SECRET` | server | REQ | SECRET | `/api/webhooks/mesomb` (`X-MeSomb-Webhook-Signature`) | MeSomb Dashboard → Webhooks. |
-| `MESOMB_SERVICE_KEY` | server | REQ | SECRET | main app → microservice (`x-service-key`) | Generate: `openssl rand -hex 32`. Must match microservice env. |
-| `MESOMB_MICROSERVICE_URL` | server | REQ | CONFIG | payment dispatch | `https://eatapay.eatalyft.cm` (prod). **NOT `mesomb.eatalyft.cm` (no DNS).** |
-| `EATAPAY_INTERNAL_KEY` | server | REQ | SECRET | EataPay internal auth | Generate: `openssl rand -hex 32`. |
-| `EATALYFT_MAIN_APP_URL` | server | OPT | CONFIG | microservice callbacks | `https://eatalyft.cm` (prod). |
+| `NOTCHPAY_PUBLIC_KEY` | server | REQ | SECRET+VAULT | `src/lib/notchpay-service.ts` (Authorization header) | Notch dashboard → Developers → API keys (sandbox vs live per env). |
+| `NOTCHPAY_PRIVATE_KEY` | server | OPT | SECRET+VAULT | `src/lib/notchpay-service.ts` (`X-Grant`, payouts only) | Same page. Transfers also need a **whitelisted egress IP** (Vercel IPs are not stable). |
+| `NOTCHPAY_WEBHOOK_HASH` | server | REQ | SECRET | `src/app/api/webhook/notchpay` (`x-notch-signature`) | Notch dashboard → Developers → Webhooks → hash key. Separate sandbox/live. |
+| `NOTCHPAY_API_BASE` | server | OPT | CONFIG | `src/lib/notchpay-service.ts` | Default `https://api.notchpay.co`; override for sandbox/proxy. |
+
+### MeSomb (fallback while Notch is unconfigured + drain of in-flight charges)
+
+| Name | Scope | Req | Kind | Used by | Purpose / obtain from |
+|---|---|---|---|---|---|
+| `MESOMB_APPLICATION_KEY` | server | OPT* | SECRET+VAULT | `mesomb-service.ts` | MeSomb Business Dashboard → Settings → Applications. *REQ only when Notch is off. |
+| `MESOMB_ACCESS_KEY` | server | OPT* | SECRET+VAULT | same | Same. |
+| `MESOMB_SECRET_KEY` | server | OPT* | SECRET+VAULT | same (HMAC) | Same. |
+| `MESOMB_WEBHOOK_SECRET` | server | OPT* | SECRET | `/api/webhook/mesomb` (`X-MeSomb-Webhook-Signature`) | MeSomb Dashboard → Webhooks. |
 | `PAYMENT_SIMULATION` | server | OPT | CONFIG | payment dispatch | `true` = instant SUCCESSFUL, no charges. **Never true in prod.** |
+
+> **Phase 1 monolith (retired):** `MESOMB_SERVICE_KEY`, `MESOMB_MICROSERVICE_URL`,
+> `EATAPAY_INTERNAL_KEY`, `USE_EXTERNAL_PAYMENT_SERVICE`, `EATALYFT_MAIN_APP_URL`
+> (microservice callbacks), `RIDE_API_URL` / `FOOD_API_URL` / `PARCEL_API_URL`
+> (Railway proxies) and the `mesomb-microservice/` deploy (§11) were removed.
+> Only JARVIS / Elyft AI remains a separate service (§12).
 
 ## 8. WebSocket / realtime (`server/`)
 
@@ -153,8 +174,7 @@ Conventions used across the registry:
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | server | OPT | SECRET | `src/lib/otp/edge.ts` edge block checks | Upstash REST API. Unset = edge check alone skips open. |
 | `JARVIS_URL` / `NEXT_PUBLIC_JARVIS_URL` | mixed | OPT | CONFIG | jarvis client | `http://localhost:4000` dev. |
 | `JARVIS_SERVICE_KEY` | server | OPT | SECRET | jarvis auth | Shared key with jarvis service. |
-| `NEXT_PUBLIC_RIDE_API` / `NEXT_PUBLIC_FOOD_API` / `NEXT_PUBLIC_PARCEL_API` | public | OPT | CONFIG | service links | Microservice base URLs. |
-| `RIDE_API_URL` / `FOOD_API_URL` / `PARCEL_API_URL` | server | OPT | CONFIG | server calls | Same, server scope. |
+| `NEXT_PUBLIC_RIDE_API` / `NEXT_PUBLIC_FOOD_API` / `NEXT_PUBLIC_PARCEL_API` | public | OPT | CONFIG | service links | Legacy deep-link bases (in-app execution; no microservice). |
 | `NEXT_PUBLIC_ENABLE_V2_CHECKOUT` / `NEXT_PUBLIC_ENABLE_AI_RECOMMENDATIONS` / `NEXT_PUBLIC_ENABLE_DARK_MODE` | public | OPT | CONFIG | feature flags | UI gates. |
 | `GOOGLE_SITE_VERIFICATION` | public | OPT | CONFIG | SEO | Search Console token. |
 | `NEXT_PUBLIC_SENTRY_DSN` | public | OPT | CONFIG | `instrumentation-client`, sentry configs | Sentry DSN (public). |
@@ -170,16 +190,18 @@ Provided via `supabase secrets set` (NOT `.env.local`):
 | `SUPABASE_SERVICE_ROLE_KEY` | REQ | Service-role key (set via `supabase secrets set`). |
 | `SUPABASE_ANON_KEY` | REQ | Anon key (set via `supabase secrets set`). |
 
-## 11. MeSomb microservice (`mesomb-microservice/`, separate deploy)
+## 11. MeSomb microservice — RETIRED (Phase 1 monolith)
 
-| Name | Req | Purpose |
-|---|---|---|
-| `PORT` | OPT | Listen port (default 5000). |
-| `MESOMB_SERVICE_KEY` | REQ | Must equal main-app `MESOMB_SERVICE_KEY` (`x-service-key` check). |
-| `MESOMB_APPLICATION_KEY` / `MESOMB_ACCESS_KEY` / `MESOMB_SECRET_KEY` | REQ | MeSomb credentials (same values as main app). |
-| `MESOMB_WEBHOOK_SECRET` | REQ | Webhook HMAC verify. |
-| `EATALYFT_MAIN_APP_URL` | OPT | Callback base (`https://eatalyft.cm`). |
-| `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | OPT | Admin SDK init (individual-field path). |
+The `mesomb-microservice/` Express deploy was folded into the Next.js app
+(native in-system execution via `src/lib/mesomb-service.ts`). No separate
+process, no `PORT`, no `x-service-key`, no callback URL. The table below is
+kept for historical reference only — do not set these vars.
+
+| Name | Status |
+|---|---|
+| `PORT`, `MESOMB_SERVICE_KEY`, `EATALYFT_MAIN_APP_URL` | Retired with the microservice. |
+| `MESOMB_APPLICATION_KEY` / `MESOMB_ACCESS_KEY` / `MESOMB_SECRET_KEY` | Still live — now consumed directly by the main app (§7). |
+| `MESOMB_WEBHOOK_SECRET` | Still live — `/api/webhook/mesomb` (§7). |
 
 ## 12. Jarvis service (`eatalyft-jarvis/`, separate deploy)
 

@@ -11,6 +11,7 @@
  */
 import { collect, deposit, checkStatus, isMeSombConfigured } from '@/lib/mesomb-service';
 import type { NativePaymentResponse } from '@/lib/mesomb-service';
+import { buildPaymentReference } from '../reference';
 import type { PaymentProvider, PaymentProviderInitInput, PaymentProviderResult } from '../types';
 
 /** Normalize the service response into the provider result shape. */
@@ -42,7 +43,12 @@ export const mesombProvider: PaymentProvider = {
       service: input.service,
       type: input.type,
       userId: input.userId,
-      trxID: input.reference,
+      trxID: input.reference || buildPaymentReference({
+        serviceType: input.serviceCode || input.type,
+        agencySlug: input.agencySlug,
+        branchSlug: input.branchSlug,
+        uniqueId: `${input.userId}-${Date.now()}`,
+      }),
       mode: input.mode ?? 'asynchronous',
       customer: input.customer,
     });

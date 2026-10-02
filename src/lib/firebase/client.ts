@@ -3,6 +3,7 @@ import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 import { getStorage } from 'firebase/storage'
 import { getMessaging, isSupported } from 'firebase/messaging'
+import { FIRESTORE_DATABASE_ID } from './database-id'
 
 const firebaseConfig = {
   apiKey:            process.env.NEXT_PUBLIC_FIREBASE_API_KEY!,
@@ -22,7 +23,7 @@ export const firebaseAuth: ReturnType<typeof getAuth> = (() => {
 })()
 
 export const firestore: ReturnType<typeof getFirestore> = (() => {
-  try { return getFirestore(app) } catch { return null as any }
+  try { return getFirestore(app, FIRESTORE_DATABASE_ID) } catch { return null as any }
 })()
 
 let _storage: ReturnType<typeof getStorage> | null = null

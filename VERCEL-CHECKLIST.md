@@ -17,6 +17,8 @@
 - [ ] **EATAPAY_INTERNAL_KEY** — generate: `openssl rand -hex 32` — EataPay internal auth
 - [ ] **JARVIS_SERVICE_KEY** — generate: `openssl rand -hex 32` — jarvis auth
 - [ ] **WEBSOCKET_SECRET** — generate: `openssl rand -hex 32` — WS handshake HMAC
+~~- [ ] **MESOMB_SERVICE_KEY** — generate: `openssl rand -hex 32` — main app → EataPay microservice~~ (retired with the `mesomb-microservice/` deploy — do not generate)
+~~- [ ] **EATAPAY_INTERNAL_KEY** — generate: `openssl rand -hex 32` — EataPay internal auth~~ (retired — do not generate)
 - [ ] **SUPABASE_SERVICE_ROLE_KEY** — get from: Supabase dashboard → Settings → API — bypasses RLS, server only
 - [ ] **KYC_MASTER_KEY** — generate: `openssl rand -hex 32` — AES-256-GCM vault master key (env-only; losing it = re-enter vault)
 
@@ -44,7 +46,7 @@
 - [ ] **MESOMB_ACCESS_KEY** — get from: MeSomb dashboard
 - [ ] **MESOMB_SECRET_KEY** — get from: MeSomb dashboard
 - [ ] **MESOMB_WEBHOOK_SECRET** — get from: MeSomb Dashboard → Webhooks → Signing Secret
-- [ ] **MESOMB_MICROSERVICE_URL** — value: `https://eatapay.eatalyft.cm` — do NOT use `mesomb.eatalyft.cm` (no DNS)
+- [ ] **MESOMB_MICROSERVICE_URL** — ~~value: `https://eatapay.eatalyft.cm` — do NOT use `mesomb.eatalyft.cm` (no DNS)~~ retired with the `mesomb-microservice/` deploy — do not set
 
 - [ ] **MAILGUN_API_KEY** — get from: mailgun.com → Account settings
 - [ ] **MAILGUN_DOMAIN** — get from: mailgun.com → Sending → Domains
@@ -105,15 +107,15 @@
 - [ ] **NEXT_PUBLIC_WS_URL** — value: production WebSocket origin (falls back to origin detection when unset)
 - [ ] **NEXT_PUBLIC_VAPID_PUBLIC_KEY** — same value as `VAPID_PUBLIC_KEY`
 - [ ] **NEXT_PUBLIC_TURNSTILE_SITE_KEY** — get from: Cloudflare dashboard → Turnstile
-- [ ] **NEXT_PUBLIC_RIDE_API** — value: ride microservice URL (or `https://eatalyft.cm` if self-hosted)
-- [ ] **NEXT_PUBLIC_FOOD_API** — value: food microservice URL
-- [ ] **NEXT_PUBLIC_PARCEL_API** — value: parcel microservice URL
+- [ ] **NEXT_PUBLIC_RIDE_API** — ~~value: ride microservice URL (or `https://eatalyft.cm` if self-hosted)~~ retired — monolith needs no service URLs; do not set
+- [ ] **NEXT_PUBLIC_FOOD_API** — ~~value: food microservice URL~~ retired — do not set
+- [ ] **NEXT_PUBLIC_PARCEL_API** — ~~value: parcel microservice URL~~ retired — do not set
 - [ ] **NEXT_PUBLIC_JARVIS_URL** — value: jarvis service URL
 
 **Service URLs (all environments)**
 
-- [ ] **MESOMB_MICROSERVICE_URL** — value: `https://eatapay.eatalyft.cm`
-- [ ] **EATALYFT_MAIN_APP_URL** — value: `https://eatalyft.cm` (microservice callbacks)
+- [ ] **MESOMB_MICROSERVICE_URL** — ~~value: `https://eatapay.eatalyft.cm`~~ retired with the `mesomb-microservice/` deploy — do not set
+- [ ] **EATALYFT_MAIN_APP_URL** — ~~value: `https://eatalyft.cm` (microservice callbacks)~~ retired — do not set
 - [ ] **PAYMENT_SIMULATION** — value: `false` (MUST be `false` in production)
 - [ ] **JARVIS_URL** — value: same as `NEXT_PUBLIC_JARVIS_URL` (server-side)
 - [ ] **JARVIS_SERVICE_KEY** — value: shared with jarvis service
@@ -158,17 +160,17 @@
 - [ ] **SUPABASE_SERVICE_ROLE_KEY** — get from: Supabase dashboard → Settings → API
 - [ ] **SUPABASE_ANON_KEY** — get from: Supabase dashboard → Settings → API
 
-**MeSomb microservice (separate deploy — NOT Vercel)**
+**MeSomb microservice (RETIRED — do not deploy or set any of the below)**
 
-> Set via the microservice platform's env config (Fly, Railway, Render, etc.).
+> The standalone Express app was deleted (`ARCHITECTURE.md` §20). Native in-system execution in the main app only. Section kept so nobody re-provisions this.
 
-- [ ] **PORT** — value: `5000` (or your platform's assigned port)
-- [ ] **MESOMB_SERVICE_KEY** — must equal main-app `MESOMB_SERVICE_KEY`
-- [ ] **MESOMB_APPLICATION_KEY** — get from: MeSomb dashboard
-- [ ] **MESOMB_ACCESS_KEY** — get from: MeSomb dashboard
-- [ ] **MESOMB_SECRET_KEY** — get from: MeSomb dashboard
-- [ ] **MESOMB_WEBHOOK_SECRET** — get from: MeSomb dashboard → Webhooks
-- [ ] **EATALYFT_MAIN_APP_URL** — value: `https://eatalyft.cm`
-- [ ] **FIREBASE_PROJECT_ID** — Firebase service account
-- [ ] **FIREBASE_CLIENT_EMAIL** — Firebase service account email
-- [ ] **FIREBASE_PRIVATE_KEY** — Firebase service account private key
+- [ ] ~~**PORT** — value: `5000`~~ retired
+- [ ] ~~**MESOMB_SERVICE_KEY** — must equal main-app `MESOMB_SERVICE_KEY`~~ retired
+- [ ] ~~**MESOMB_APPLICATION_KEY** — get from: MeSomb dashboard~~ → still live, set on the **main app** instead
+- [ ] ~~**MESOMB_ACCESS_KEY** — get from: MeSomb dashboard~~ → still live, set on the **main app** instead
+- [ ] ~~**MESOMB_SECRET_KEY** — get from: MeSomb dashboard~~ → still live, set on the **main app** instead
+- [ ] ~~**MESOMB_WEBHOOK_SECRET** — get from: MeSomb dashboard → Webhooks~~ → still live, set on the **main app** instead
+- [ ] ~~**EATALYFT_MAIN_APP_URL** — value: `https://eatalyft.cm`~~ retired
+- [ ] ~~**FIREBASE_PROJECT_ID** — Firebase service account~~ retired from this deploy (kept on main app)
+- [ ] ~~**FIREBASE_CLIENT_EMAIL** — Firebase service account email~~ retired from this deploy (kept on main app)
+- [ ] ~~**FIREBASE_PRIVATE_KEY** — Firebase service account private key~~ retired from this deploy (kept on main app)

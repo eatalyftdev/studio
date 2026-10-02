@@ -11,6 +11,7 @@
 import { initializeApp, getApps, cert, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { firestoreDatabaseId } from './firebase/database-id';
 
 let _app: App | null = null;
 
@@ -55,10 +56,13 @@ export function getAdminAuth(): Auth | null {
   return app ? getAuth(app) : null;
 }
 
-/** Firebase Admin Firestore instance. */
+/**
+ * Firebase Admin Firestore instance.
+ * Targets the named `eatalyft` database — never `(default)`.
+ */
 export function getAdminFirestore(): Firestore | null {
   const app = getAdminApp();
-  return app ? getFirestore(app) : null;
+  return app ? getFirestore(app, firestoreDatabaseId()) : null;
 }
 
 export function isAdminConfigured(): boolean {

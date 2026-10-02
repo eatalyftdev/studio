@@ -20,13 +20,17 @@ const firebaseConfig = {
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
+// Named Firestore database. This project has no `(default)` database, so
+// omitting the ID makes every read/write fail with NOT_FOUND.
+const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || 'eatalyft';
+
 export const auth = getApps().length
   ? getAuth(app)
   : initializeAuth(app, {
       persistence: getReactNativePersistence(AsyncStorage),
     });
 
-export const db = getFirestore(app);
+export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 export const rtdb = getDatabase(app);
 
 export default app;

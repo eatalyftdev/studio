@@ -20,13 +20,27 @@ async def test_book_ride_success():
     }
 
     with patch("httpx.AsyncClient") as mock_client:
-        mock_client.return_value.__aenter__.return_value.post = AsyncMock(
-            return_value=mock_resp
+        post = AsyncMock(return_value=mock_resp)
+        mock_client.return_value.__aenter__.return_value.post = post
+        result = await book_ride(
+            "user_123", "Akwa, Douala", "Bonaberi, Douala",
+            origin_coords={"latitude": 4.05, "longitude": 9.7},
+            destination_coords={"latitude": 4.07, "longitude": 9.68},
+            fare=3500,
         )
-        result = await book_ride("user_123", "Akwa, Douala", "Bonaberi, Douala")
 
     assert result["ride_id"] == "ride_001"
     assert "estimated_fare_xaf" in result
+    called_url = post.call_args[0][0]
+    assert called_url.endswith("/api/v1/rides/request")
+
+
+@pytest.mark.asyncio
+async def test_book_ride_needs_coords():
+    from skills.rides import book_ride
+
+    result = await book_ride("user_123", "Akwa, Douala", "Bonaberi, Douala")
+    assert "error" in result
 
 
 @pytest.mark.asyncio
@@ -41,7 +55,12 @@ async def test_book_ride_http_error():
         mock_client.return_value.__aenter__.return_value.post = AsyncMock(
             side_effect=httpx.HTTPStatusError("err", request=MagicMock(), response=mock_resp)
         )
-        result = await book_ride("user_123", "A", "B")
+        result = await book_ride(
+            "user_123", "A", "B",
+            origin_coords={"latitude": 4.0, "longitude": 9.0},
+            destination_coords={"latitude": 4.1, "longitude": 9.1},
+            fare=2000,
+        )
 
     assert "error" in result
 
@@ -93,3 +112,48 @@ async def test_track_parcel_error_handled():
         result = await track_parcel("parcel_xyz")
 
     assert "error" in result
+
+
+@pytest.mark.asyncio
+async def test_book_parcel_hits_v1_send():
+    from skills.parcels import book_parcel
+
+    mock_resp = MagicMock()
+    mock_resp.raise_for_status = MagicMock()
+    mock_resp.json.return_value = {"parcel_id": "p1", "status": "requested"}
+
+    with patch("httpx.AsyncClient") as mock_client:
+        post = AsyncMock(return_value=mock_resp)
+        mock_client.return_value.__aenter__.return_value.post = post
+        result = await book_parcel(
+            "user_1", "Akwa", "Bonaberi", "237600000000", 1.5, "Books",
+            sender_coords={"lat": 4.05, "lng": 9.7},
+            receiver_coords={"lat": 4.07, "lng": 9.68},
+            price=2500,
+        )
+
+    assert result["parcel_id"] == "p1"
+    assert post.call_args[0][0].endswith("/api/v1/parcels/send")
+
+
+@pytest.mark.asyncio
+async def test_place_order_hits_v1_orders():
+    from skills.food import place_order
+
+    mock_resp = MagicMock()
+    mock_resp.raise_for_status = MagicMock()
+    mock_resp.json.return_value = {"order_id": "o1"}
+
+    with patch("httpx.AsyncClient") as mock_client:
+        post = AsyncMock(return_value=mock_resp)
+        mock_client.return_value.__aenter__.return_value.post = post
+        result = await place_order(
+            "user_1", "r1",
+            [{"name": "Ndole", "qty": 2, "price": 1500}],
+            "Akwa, Douala",
+        )
+
+    assert result["order_id"] == "o1"
+    sent = post.call_args[1]["json"]
+    assert post.call_args[0][0].endswith("/api/v1/orders")
+    assert sent["items"][0]["qty"] == 2

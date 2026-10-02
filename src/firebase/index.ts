@@ -4,6 +4,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import type { FirebaseApp } from '@firebase/app';
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { firebaseConfig } from '@/firebase/config';
+import { FIRESTORE_DATABASE_ID } from '@/lib/firebase/database-id';
 
 /**
  * Initializes the Firebase Firestore client (Auth is now Supabase).
@@ -39,9 +40,9 @@ export function getSdks(firebaseApp: FirebaseApp) {
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
-    });
+    }, FIRESTORE_DATABASE_ID);
   } catch {
-    firestore = getFirestore(firebaseApp);
+    firestore = getFirestore(firebaseApp, FIRESTORE_DATABASE_ID);
   }
 
   return { firebaseApp, firestore };

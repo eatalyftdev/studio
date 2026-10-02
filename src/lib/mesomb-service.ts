@@ -56,14 +56,28 @@ export interface NativePaymentResponse {
   error?: string;
 }
 
-const CONFIG = {
-  applicationKey: process.env.MESOMB_APPLICATION_KEY || '',
-  accessKey:      process.env.MESOMB_ACCESS_KEY || '',
-  secretKey:      process.env.MESOMB_SECRET_KEY || '',
-};
+/**
+ * Credentials are read at CALL time (not module load) so tests and runtime
+ * config reloads see current values. Placeholders count as unset.
+ */
+function mesombConfig() {
+  return {
+    applicationKey: process.env.MESOMB_APPLICATION_KEY || '',
+    accessKey:      process.env.MESOMB_ACCESS_KEY || '',
+    secretKey:      process.env.MESOMB_SECRET_KEY || '',
+  };
+}
+
+function hasCredential(value: string): boolean {
+  const v = value.trim();
+  if (!v) return false;
+  const l = v.toLowerCase();
+  return !['your-', 'replace-', 'example', 'xxx'].some((p) => l.startsWith(p));
+}
 
 export function isMeSombConfigured(): boolean {
-  return Boolean(CONFIG.applicationKey && CONFIG.accessKey && CONFIG.secretKey);
+  const c = mesombConfig();
+  return Boolean(hasCredential(c.applicationKey) && hasCredential(c.accessKey) && hasCredential(c.secretKey));
 }
 
 /** Normalize a SDK TransactionResponse into our internal shape. */
@@ -106,10 +120,11 @@ export async function collect(input: NativeCollectInput): Promise<NativePaymentR
   }
 
   try {
+    const cfg = mesombConfig();
     const payment = new PaymentOperation({
-      applicationKey: CONFIG.applicationKey,
-      accessKey:      CONFIG.accessKey,
-      secretKey:      CONFIG.secretKey,
+      applicationKey: cfg.applicationKey,
+      accessKey:      cfg.accessKey,
+      secretKey:      cfg.secretKey,
     });
 
     const nonce = RandomGenerator.nonce();
@@ -165,10 +180,11 @@ export async function deposit(input: NativeDepositInput): Promise<NativePaymentR
   }
 
   try {
+    const cfg = mesombConfig();
     const payment = new PaymentOperation({
-      applicationKey: CONFIG.applicationKey,
-      accessKey:      CONFIG.accessKey,
-      secretKey:      CONFIG.secretKey,
+      applicationKey: cfg.applicationKey,
+      accessKey:      cfg.accessKey,
+      secretKey:      cfg.secretKey,
     });
 
     const nonce = RandomGenerator.nonce();
@@ -211,10 +227,11 @@ export async function checkStatus(reference: string): Promise<NativePaymentRespo
   }
 
   try {
+    const cfg = mesombConfig();
     const payment = new PaymentOperation({
-      applicationKey: CONFIG.applicationKey,
-      accessKey:      CONFIG.accessKey,
-      secretKey:      CONFIG.secretKey,
+      applicationKey: cfg.applicationKey,
+      accessKey:      cfg.accessKey,
+      secretKey:      cfg.secretKey,
     });
 
     const [tx] = await payment.checkTransactions([reference]);

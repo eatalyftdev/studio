@@ -1,24 +1,70 @@
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/ai/firebase';
+import { getDb, getAuth } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { haversineDistance } from '@/lib/utils';
+import {
+  verifyToken,
+  getClientIp,
+  serverRateLimit,
+  rateLimitResponse,
+} from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
+import { z } from 'zod';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
+const AssignSchema = z.object({
+  serviceId: z.string().trim().min(1).max(128),
+  type: z.enum(['ride', 'food', 'parcel']),
+});
+
+const DISPATCH_ROLES = new Set(['admin', 'super_admin', 'superadmin', 'dispatch', 'dispatcher']);
+
 /**
  * @fileOverview Mission Dispatch Authority.
  * Ranks and assigns the nearest available partner to a manifest.
+ *
+ * Auth: Firebase token + dispatch role (admin/dispatch). Never anonymous:
+ * an open dispatch endpoint lets anyone drain partner availability.
+ * Rate limited: 30/min/IP. Inputs validated with zod.
  */
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rl = serverRateLimit(ip, '/api/services/assign', 30, 60_000);
+  if (!rl.allowed) return rateLimitResponse(rl.resetAt);
+
+  const tokenResult = await verifyToken(request);
+  if ('error' in tokenResult) return tokenResult.error;
+  const callerUid = tokenResult.decoded.uid;
+
+  // Dispatch role required (custom claims, users-doc fallback).
   try {
-    const { serviceId, type } = await request.json();
-
-    if (!serviceId || !type) {
-      return NextResponse.json({ error: "Missing dispatch parameters." }, { status: 400 });
+    const rec = await getAuth().getUser(callerUid);
+    const claimRole = String((rec.customClaims as { role?: unknown } | undefined)?.role || '');
+    let role = claimRole;
+    if (!DISPATCH_ROLES.has(role)) {
+      const db0 = getDb();
+      const uSnap = await db0.collection('users').doc(callerUid).get();
+      role = String(uSnap.exists ? ((uSnap.data() as Record<string, unknown>).role || '') : '');
     }
+    if (!DISPATCH_ROLES.has(role)) {
+      return NextResponse.json({ error: 'FORBIDDEN', message: 'Dispatch role required.' }, { status: 403 });
+    }
+  } catch (err) {
+    logger.warn('assign: role check failed', { extra: { err: (err as Error).message } });
+    return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
+  }
 
+  let body: z.infer<typeof AssignSchema>;
+  try {
+    body = AssignSchema.parse(await request.json());
+  } catch {
+    return NextResponse.json({ error: 'Missing dispatch parameters.' }, { status: 400 });
+  }
+  const { serviceId, type } = body;
+  try {
     const db = getDb();
     const collectionMap: Record<string, string> = {
         ride: 'rides',

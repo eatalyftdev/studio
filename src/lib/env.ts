@@ -78,7 +78,16 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'FB_PROJECT_ID', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_PROJECT_ID', boot: false },
   { key: 'FB_CLIENT_EMAIL', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_CLIENT_EMAIL', boot: false },
   { key: 'FB_PRIVATE_KEY', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_PRIVATE_KEY', boot: false },
-  // FX engine
+  // Firestore database ID (NOT the RTDB URL). This project has no `(default)`
+  // database; omitting the ID silently targets `(default)` and fails NOT_FOUND.
+  { key: 'FIREBASE_DATABASE_ID', usedBy: 'src/lib/firebase/database-id.ts', purpose: 'Named Firestore database (live DB is `eatalyft`); code defaults to eatalyft', boot: false },
+  { key: 'NEXT_PUBLIC_FIREBASE_DATABASE_ID', usedBy: 'src/firebase/index.ts, src/lib/firebase/client.ts', purpose: 'Browser-side Firestore database ID (eatalyft)', boot: false },
+  { key: 'EXPO_PUBLIC_FIREBASE_DATABASE_ID', usedBy: 'mobile/shared/firebase.ts, apps/eatalyft-realtor', purpose: 'Mobile Firestore database ID (eatalyft)', boot: false },
+  // Notch Pay (single gateway — MTN/Orange/cards/wallets)
+  { key: 'NOTCHPAY_PUBLIC_KEY', usedBy: 'src/lib/notchpay-service.ts', purpose: 'Notch Pay public key (Authorization header); sandbox vs live per env', boot: false },
+  { key: 'NOTCHPAY_PRIVATE_KEY', usedBy: 'src/lib/notchpay-service.ts (transfers only)', purpose: 'Notch Pay private key (X-Grant for payouts); needs whitelisted egress IP', boot: false },
+  { key: 'NOTCHPAY_WEBHOOK_HASH', usedBy: 'src/app/api/webhook/notchpay (x-notch-signature)', purpose: 'Notch webhook hash key (HMAC-SHA256 of raw body); sandbox vs live per env', boot: false },
+  { key: 'NOTCHPAY_API_BASE', usedBy: 'src/lib/notchpay-service.ts', purpose: 'Override Notch API base (default https://api.notchpay.co)', boot: false },
   { key: 'FX_QUOTE_SECRET', usedBy: 'src/lib/fx/quotes.ts', purpose: 'HMAC for FX quotes (falls back to ADMIN_SECRET)', boot: false, schema: minSecret(16) },
   // KYC / vault
   { key: 'KYC_MASTER_KEY', usedBy: 'src/lib/kyc/credentials.ts', purpose: 'AES-256-GCM vault master key — lose it = re-enter vault', boot: false, schema: minSecret(16) },
@@ -104,9 +113,6 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'MESOMB_ACCESS_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb access key', boot: false },
   { key: 'MESOMB_SECRET_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb secret (HMAC)', boot: false },
   { key: 'MESOMB_WEBHOOK_SECRET', usedBy: 'src/app/api/webhooks/mesomb', purpose: 'MeSomb webhook HMAC', boot: false },
-  { key: 'MESOMB_SERVICE_KEY', usedBy: 'main app → microservice x-service-key', purpose: 'Must match microservice env', boot: false },
-  { key: 'MESOMB_MICROSERVICE_URL', usedBy: 'payment dispatch', purpose: 'https://eatapay.eatalyft.cm (NOT mesomb.eatalyft.cm)', boot: false, schema: urlLike },
-  { key: 'EATAPAY_INTERNAL_KEY', usedBy: 'EataPay internal auth', purpose: 'Server-to-server key (64-hex)', boot: false },
   // Realtime / misc servers
   { key: 'WEBSOCKET_SECRET', usedBy: 'server/websocket.*', purpose: 'WS handshake HMAC', boot: false },
   { key: 'NEXT_PUBLIC_WS_URL', usedBy: 'src/lib/socket.ts', purpose: 'WS origin', boot: false },

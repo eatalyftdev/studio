@@ -6,6 +6,14 @@
     {
       "path": "/api/fx/refresh",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/parcel-reassign",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/ledger-reconcile",
+      "schedule": "0 1 * * *"
     }
   ]
 }

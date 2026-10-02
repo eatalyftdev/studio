@@ -116,45 +116,80 @@ interface AdminStatusData {
 const SERVICE_LABELS: Record<string, string> = {
     website: 'EataLyft Website',
     firebase: 'Firebase / Firestore',
-    payment_api: 'MeSomb Payments',
-    dispatch_api: 'Agent Fulfillment Workflow',
+    auth: 'Authentication',
+    database: 'Database (Supabase)',
+    gateway: 'Payment Gateway Layer',
+    notchpay: 'Notch Pay',
+    mesomb: 'MeSomb (fallback)',
     maps_api: 'Location Services',
     hotel: 'Hotel Booking',
     handyman: 'Handyman Services',
     nanny: 'Nanny & Care',
     agent: 'Agent Fulfillment',
     wallet: 'EataPay Wallet',
+    ledger: 'Wallet / Ledger',
+    withdrawals: 'Withdrawals',
     bus: 'Bus Ticketing',
+    chat: 'Chat / Realtime',
+    push: 'Push Notifications',
+    hotels_listings: 'Hotels & Listings',
+    whatsapp: 'WhatsApp OTP',
+    kyc: 'KYC (Didit)',
+    s3: 'Storage',
 };
 
 const SERVICE_DESCRIPTIONS: Record<string, string> = {
     website: 'Main customer-facing portal',
     firebase: 'Backend database & authentication',
-    payment_api: 'Mobile money payment gateway',
-    dispatch_api: 'Request, assignment, fulfillment, and confirmation workflow',
+    auth: 'Firebase session auth for all panels',
+    database: 'Supabase Postgres — system of record',
+    gateway: 'Notch Pay primary → MeSomb fallback routing',
+    notchpay: 'Primary gateway: MTN/Orange/cards/wallets',
+    mesomb: 'Fallback gateway for mobile money',
     maps_api: 'Location context for active service requests',
     hotel: 'Hotel discovery and reservation service',
     handyman: 'Verified repair and maintenance requests',
     nanny: 'Verified nanny and home-care requests',
     agent: 'Agent delivery and shopping fulfillment',
     wallet: 'XAF wallet and payment ledger',
+    ledger: 'Double-entry ledger + nightly reconciliation',
+    withdrawals: 'Wallet → MoMo/Orange payouts',
     bus: 'Inter-city trip and ticket booking',
+    chat: 'In-app conversations + realtime delivery',
+    push: 'Web Push, FCM and Expo push channels',
+    hotels_listings: 'Hotel properties + realtor marketplace',
+    whatsapp: 'Meta Cloud API OTP + notifications',
+    kyc: 'Didit identity verification',
+    s3: 'File and media storage',
 };
 
 const SERVICE_EMOJI: Record<string, string> = {
     website: '🌐',
     firebase: '🔥',
-    payment_api: '💳',
-    dispatch_api: '🚗',
+    auth: '🔐',
+    database: '🗄️',
+    gateway: '🔀',
+    notchpay: '💳',
+    mesomb: '📲',
     maps_api: '🗺️',
     rides: '🏎️',
     food: '🍔',
     wallet: '👛',
+    ledger: '📒',
+    withdrawals: '💸',
     bus: '🚌',
+    chat: '💬',
+    push: '🔔',
+    hotels_listings: '🏨',
+    whatsapp: '✅',
+    kyc: '🪪',
+    s3: '🗂️',
 };
 
-const INFRA_SERVICES = ['website', 'firebase', 'payment_api', 'dispatch_api', 'maps_api'];
+const INFRA_SERVICES = ['website', 'firebase', 'auth', 'database', 'maps_api', 's3'];
 const APP_SERVICES = ['rides', 'food', 'wallet', 'bus'];
+const PAYMENT_SERVICES = ['gateway', 'notchpay', 'mesomb', 'ledger', 'withdrawals'];
+const COMMS_SERVICES = ['chat', 'push', 'whatsapp', 'kyc', 'hotels_listings'];
 
 const UPTIME_ENDPOINTS = [
     { path: '/api/health', label: 'Full system health', method: 'GET' },
@@ -315,8 +350,8 @@ function ServiceCard({
                     <p className="text-xs text-muted-foreground hidden sm:block">
                         {SERVICE_DESCRIPTIONS[svcKey]}
                     </p>
-                    {svc?.message && status === 'down' && (
-                        <p className="text-xs text-red-500 mt-0.5 truncate">{svc.message}</p>
+                    {svc?.message && status !== 'up' && (
+                        <p className={`text-xs mt-0.5 truncate ${status === 'down' ? 'text-red-500' : 'text-amber-600'}`}>{svc.message}</p>
                     )}
                 </div>
             </div>
@@ -542,6 +577,38 @@ export default function StatusPage() {
                     </h2>
                     <div className="space-y-3">
                         {APP_SERVICES.map((key) => (
+                            <ServiceCard
+                                key={key}
+                                svcKey={key}
+                                svc={services[key]}
+                                loading={loading}
+                            />
+                        ))}
+                    </div>
+                </section>
+
+                <section>
+                    <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">
+                        Payments & Money
+                    </h2>
+                    <div className="space-y-3">
+                        {PAYMENT_SERVICES.map((key) => (
+                            <ServiceCard
+                                key={key}
+                                svcKey={key}
+                                svc={services[key]}
+                                loading={loading}
+                            />
+                        ))}
+                    </div>
+                </section>
+
+                <section>
+                    <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">
+                        Comms & Marketplace
+                    </h2>
+                    <div className="space-y-3">
+                        {COMMS_SERVICES.map((key) => (
                             <ServiceCard
                                 key={key}
                                 svcKey={key}

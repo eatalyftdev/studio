@@ -190,23 +190,23 @@ export default function PaymentsPage() {
                     <div className="size-12 rounded-xl bg-white/20 flex items-center justify-center mb-6">
                         <Wallet size={24} />
                     </div>
-                    <h3 className="text-xl font-black uppercase tracking-tight">EataPay Core</h3>
+                    <h3 className="text-xl font-black uppercase tracking-tight">Payment Core</h3>
                     <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed">
-                        The definitive settlement node for the Eatalyft ecosystem in Cameroon.
+                        In-app settlement for the EataLyft ecosystem in Cameroon — Notch Pay primary, MeSomb fallback.
                     </p>
                     <div className="mt-8 space-y-4">
                         <div className="p-4 rounded-2xl bg-white/10 border border-white/10 flex items-start gap-3">
                             <LinkIcon className="size-4 shrink-0 mt-0.5" />
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-white">Payment Microservice</p>
-                                <p className="text-[9px] font-mono break-all opacity-60">https://eatapay.eatalyft.cm</p>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-white">Payment Providers</p>
+                                <p className="text-[9px] font-mono break-all opacity-60">In-app execution: Notch Pay primary · MeSomb fallback (`payment_providers` table, `/admin/payments/providers` console)</p>
                             </div>
                         </div>
                         <div className="p-4 rounded-2xl bg-white/10 border border-white/10 flex items-start gap-3">
                             <LinkIcon className="size-4 shrink-0 mt-0.5" />
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-white">MeSomb Webhook URL</p>
-                                <p className="text-[9px] font-mono break-all opacity-60">https://eatapay.eatalyft.cm/webhooks/mesomb</p>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-white">Notch Pay Webhook URL</p>
+                                <p className="text-[9px] font-mono break-all opacity-60">https://eatalyft.cm/api/webhook/notchpay</p>
                             </div>
                         </div>
                     </div>
@@ -220,7 +220,7 @@ export default function PaymentsPage() {
                         <div>
                             <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-1">Critical Notice</p>
                             <p className="text-xs font-medium text-muted-foreground leading-relaxed uppercase tracking-tighter">
-                                Configure the MeSomb Webhook URL in the microservice and MeSomb dashboard. All settlements route through eatapay.eatalyft.cm — no direct SDK calls are made from this backend.
+                                Payments run entirely inside this Next.js app (no microservice). Configure the Notch Pay webhook in the Notch Pay dashboard at `https://eatalyft.cm/api/webhook/notchpay` (events `payment.complete|failed|canceled|expired`), copy the webhook hash into `NOTCHPAY_WEBHOOK_HASH`, and manage provider priority at `/admin/payments/providers`.
                             </p>
                         </div>
                     </div>

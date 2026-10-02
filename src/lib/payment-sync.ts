@@ -16,15 +16,25 @@ const STATUS_MAP: Record<string, string> = {
   refunded: 'refunded', REFUNDED: 'refunded',
 };
 
+/**
+ * Canonical Supabase `service_type` per canonical reference code
+ * (see payments/reference.ts). Kept lowercase to match the column CHECK.
+ */
 const SERVICE_TYPE_MAP: Record<string, string> = {
-  Ride: 'ride', ride: 'ride', Food: 'food', food: 'food',
-  Parcel: 'parcel', parcel: 'parcel', Bus: 'ride',
-  Wallet: 'topup', 'Top-Up': 'topup', topup: 'topup',
+  RIDE: 'ride', Ride: 'ride', ride: 'ride',
+  FOOD: 'food', Food: 'food', food: 'food',
+  PARCEL: 'parcel', Parcel: 'parcel', parcel: 'parcel',
+  BUS: 'bus', Bus: 'bus', bus: 'bus',
+  HOTEL: 'hotel', Hotel: 'hotel', hotel: 'hotel',
+  RENTAL: 'rental', Rental: 'rental', rental: 'rental',
+  WALLET: 'topup', Wallet: 'topup', wallet: 'topup',
+  'Top-Up': 'topup', topup: 'topup', TOPUP: 'topup',
   subscription: 'subscription',
 };
 
 const MISSION_TABLE_MAP: Record<string, string> = {
-  ride: 'rides', Ride: 'rides', food: 'food_orders', Food: 'food_orders',
+  ride: 'rides', Ride: 'rides',
+  food: 'food_orders', Food: 'food_orders',
   parcel: 'parcels', Parcel: 'parcels',
 };
 
@@ -32,35 +42,55 @@ function normalizedStatus(status: string): string {
   return STATUS_MAP[status] ?? 'processing';
 }
 
+function normalizedServiceType(serviceType?: string, serviceCode?: string | null): string | null {
+  const key = serviceCode || serviceType;
+  if (!key) return null;
+  return SERVICE_TYPE_MAP[key] ?? SERVICE_TYPE_MAP[String(key).toUpperCase()] ?? 'topup';
+}
+
+
 function basePaymentFields(params: {
   firebaseRef: string;
   reference?: string;
   userId?: string;
   serviceType?: string;
+  serviceCode?: string | null;
   serviceId?: string | null;
   amountXaf?: number;
   currency?: string;
   provider?: string;
   providerRef?: string | null;
+  gateway?: string;
+  agencyId?: string | null;
+  agencySlug?: string | null;
+  branchId?: string | null;
+  branchSlug?: string | null;
   status: string;
   metadata?: Record<string, unknown>;
   completedAt?: string;
 }) {
   const status = normalizedStatus(params.status);
   const amount = params.amountXaf ?? null;
+  const gateway = params.gateway ?? params.provider ?? null;
   return {
     firebase_ref: params.firebaseRef,
     reference: params.reference ?? params.firebaseRef,
     user_id: params.userId ?? null,
-    service_type: params.serviceType ? (SERVICE_TYPE_MAP[params.serviceType] ?? 'topup') : null,
+    service_type: normalizedServiceType(params.serviceType, params.serviceCode),
     service_id: params.serviceId ?? null,
     amount_xaf: amount,
     amount,
     currency: 'XAF',
-    // The EataPay payments table stores the gateway in `service`; it does not
-    // expose a `provider` column. Keep the mirror payload aligned with the
-    // live Supabase schema to avoid PostgREST schema-cache failures.
-    service: params.provider ?? null,
+    // `service` is the legacy gateway column; `gateway` is the new one added by
+    // 20261001_notchpay_multiservice.sql. Both are written for compatibility.
+    service: gateway,
+    provider: gateway,
+    gateway,
+    notch_reference: params.providerRef ?? null,
+    agency_id: params.agencyId ?? null,
+    agency_slug: params.agencySlug ?? null,
+    branch_id: params.branchId ?? null,
+    branch_slug: params.branchSlug ?? null,
     provider_ref: params.providerRef ?? null,
     status,
     metadata: params.metadata ?? {},
@@ -69,11 +99,39 @@ function basePaymentFields(params: {
   };
 }
 
+/** Columns guaranteed on the live table before the 20261001 migration. */
+const LEGACY_PAYMENT_COLUMNS = [
+  'firebase_ref', 'reference', 'user_id', 'service_type', 'service_id',
+  'amount_xaf', 'amount', 'currency', 'service', 'provider_ref',
+  'status', 'metadata', 'completed_at', 'updated_at',
+] as const;
+
+function pruneToLegacy(payload: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of LEGACY_PAYMENT_COLUMNS) {
+    if (key in payload) out[key] = payload[key];
+  }
+  return out;
+}
+
+/**
+ * Upsert a payment mirror row. If the extended columns (gateway /
+ * notch_reference / agency / branch) are not present yet — i.e. the
+ * 20261001_notchpay_multiservice migration has not been applied — the write is
+ * retried with the legacy column set so mirroring never breaks.
+ */
 async function upsertPayment(payload: Record<string, unknown>, reference: string): Promise<boolean> {
-  try {
-    const { error } = await (supabaseAdmin as any)
+  const attempt = async (body: Record<string, unknown>) =>
+    (supabaseAdmin as any)
       .from('payments')
-      .upsert(payload, { onConflict: 'firebase_ref' });
+      .upsert(body, { onConflict: 'firebase_ref' });
+
+  try {
+    let { error } = await attempt(payload);
+    if (error && /column|schema cache/i.test(error.message ?? '')) {
+      console.warn('[PaymentSync] Extended payment columns missing — retrying legacy payload:', reference);
+      ({ error } = await attempt(pruneToLegacy(payload)));
+    }
     if (error) {
       console.warn('[PaymentSync] Supabase mirror failed:', reference, error.message);
       return false;
@@ -90,11 +148,17 @@ export interface PendingSyncParams {
   firebaseRef: string;
   userId: string;
   serviceType: string;
+  serviceCode?: string | null;
   serviceId?: string | null;
   amountXaf: number;
   currency?: string;
   provider?: string;
   providerRef?: string | null;
+  gateway?: string;
+  agencyId?: string | null;
+  agencySlug?: string | null;
+  branchId?: string | null;
+  branchSlug?: string | null;
   initiatedAt?: string;
 }
 
@@ -111,11 +175,17 @@ export interface FinalSyncParams {
   reference?: string;
   userId?: string;
   serviceType?: string;
+  serviceCode?: string | null;
   serviceId?: string | null;
   amountXaf?: number;
   currency?: string;
   provider?: string;
   providerRef?: string | null;
+  gateway?: string;
+  agencyId?: string | null;
+  agencySlug?: string | null;
+  branchId?: string | null;
+  branchSlug?: string | null;
   status: string;
   metadata?: Record<string, unknown>;
   completedAt?: string;

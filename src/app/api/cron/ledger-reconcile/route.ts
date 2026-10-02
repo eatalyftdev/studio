@@ -1,0 +1,37 @@
+export const runtime = 'nodejs';
+import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/server-logger';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * POST /api/cron/ledger-reconcile — nightly ledger integrity job.
+ * Runs flag_ledger_mismatches() (cached account balance vs summed entries);
+ * any new flags are logged loud for finance review. Done = zero new flags.
+ * Auth: CRON_SECRET (or ADMIN_SECRET) Bearer. Vercel Cron: daily 01:00.
+ */
+export async function POST(request: NextRequest) {
+  const presented = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  const allowed = [process.env.CRON_SECRET, process.env.ADMIN_SECRET].filter(Boolean);
+  if (allowed.length === 0 || !presented || !allowed.includes(presented)) {
+    return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
+  }
+  try {
+    const { getAdminClient } = await import('@/lib/supabase/admin');
+    const sb = getAdminClient();
+    if (!sb) return NextResponse.json({ success: true, mismatches: -1, note: 'supabase-unavailable' });
+    const { data, error } = await sb.rpc('flag_ledger_mismatches');
+    if (error) throw new Error(error.message);
+    const mismatches = Number(data ?? 0);
+    if (mismatches > 0) {
+      logger.error('ledger reconcile: mismatches flagged', { extra: { mismatches } });
+    } else {
+      logger.info('ledger reconcile: clean', { extra: { mismatches } });
+    }
+    return NextResponse.json({ success: true, mismatches });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Reconcile failed.';
+    logger.error('ledger reconcile failed', { extra: { err: message } });
+    return NextResponse.json({ error: 'INTERNAL_ERROR' }, { status: 500 });
+  }
+}

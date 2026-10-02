@@ -1,10 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
-import { requireAdmin } from '@/lib/api-auth';
+import {
+  requireAdmin,
+  getClientIp,
+  serverRateLimit,
+  rateLimitResponse,
+} from '@/lib/api-auth';
+import { z } from 'zod';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
+
+const OverrideSchema = z.object({
+  serviceId: z.string().trim().min(1).max(128),
+  type: z.enum(['ride', 'food', 'parcel']),
+  partnerId: z.string().trim().min(1).max(128),
+});
 
 /**
  * @fileOverview High-Authority Admin Dispatch Node.
@@ -12,16 +24,21 @@ export const dynamic = 'force-dynamic';
  * Now enforces the One-Active-Job rule.
  */
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rl = serverRateLimit(ip, '/api/services/admin-assign', 30, 60_000);
+  if (!rl.allowed) return rateLimitResponse(rl.resetAt);
+
   const authResult = await requireAdmin(request);
   if ('error' in authResult) return authResult.error;
 
+  let body: z.infer<typeof OverrideSchema>;
   try {
-    const { serviceId, type, partnerId } = await request.json();
-
-    if (!serviceId || !type || !partnerId) {
-      return NextResponse.json({ error: "Missing override parameters." }, { status: 400 });
-    }
-
+    body = OverrideSchema.parse(await request.json());
+  } catch {
+    return NextResponse.json({ error: "Missing override parameters." }, { status: 400 });
+  }
+  const { serviceId, type, partnerId } = body;
+  try {
     const db = getDb();
     const collectionMap: Record<string, string> = {
         ride: 'rides',

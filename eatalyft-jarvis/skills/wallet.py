@@ -36,8 +36,9 @@ async def get_balance(user_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/wallet/{user_id}/balance",
+                f"{API_URL}/api/v1/wallet/balance",
                 headers=_headers(user_id),
+                params={"user_id": user_id},
             )
             resp.raise_for_status()
             return resp.json()
@@ -63,9 +64,9 @@ async def get_transactions(user_id: str, limit: int = 5) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/wallet/{user_id}/transactions",
+                f"{API_URL}/api/v1/wallet/transactions",
                 headers=_headers(user_id),
-                params={"limit": limit},
+                params={"user_id": user_id, "limit": limit},
             )
             resp.raise_for_status()
             return resp.json()

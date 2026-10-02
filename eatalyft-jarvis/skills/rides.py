@@ -10,9 +10,11 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-API_URL: str = os.getenv("EATALYFT_API_URL", "https://rides-production.up.railway.app")
+API_URL: str = os.getenv("EATALYFT_API_URL", "https://api.eatalyft.cm")
 SERVICE_KEY: str = os.getenv("JARVIS_SERVICE_KEY", "")
 TIMEOUT = 15.0
+# All ride intents go through the monolith Jarvis routes (/api/v1/rides/*).
+V1 = "/api/v1/rides"
 
 
 def _headers(user_id: str = "", role: str = "user") -> dict:
@@ -29,25 +31,38 @@ async def book_ride(
     origin: str,
     destination: str,
     ride_type: str = "standard",
+    origin_coords: dict | None = None,
+    destination_coords: dict | None = None,
+    fare: float | None = None,
 ) -> dict:
     """Book a LyftGo ride for a user.
 
     Args:
-        user_id:     Firebase UID of the requesting user.
-        origin:      Pickup location address or coordinates.
-        destination: Drop-off location address or coordinates.
-        ride_type:   Ride category — "standard", "comfort", or "xl".
+        user_id:            Firebase UID of the requesting user.
+        origin:             Pickup address.
+        destination:        Drop-off address.
+        ride_type:          Ride category — "standard", "comfort", or "xl".
+        origin_coords:      {"latitude": float, "longitude": float} pickup point.
+        destination_coords: {"latitude": float, "longitude": float} drop-off point.
+        fare:               Pre-quoted fare in XAF (required with coords).
 
     Returns:
         A dict with ride_id, estimated_fare_xaf, eta_minutes, driver info,
         or {"error": "..."} on failure.
     """
+    if not origin_coords or not destination_coords or not fare:
+        return {"error": "Pickup/drop-off coordinates and a pre-quoted fare are required to book."}
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.post(
-                f"{API_URL}/api/rides/book",
+                f"{API_URL}{V1}/request",
                 headers=_headers(user_id),
-                json={"origin": origin, "destination": destination, "ride_type": ride_type},
+                json={
+                    "origin": {"address": origin, **origin_coords},
+                    "destination": {"address": destination, **destination_coords},
+                    "ride_type": ride_type,
+                    "fare": fare,
+                },
             )
             resp.raise_for_status()
             return resp.json()
@@ -72,7 +87,7 @@ async def get_ride_status(ride_id: str, user_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/rides/{ride_id}",
+                f"{API_URL}{V1}/{ride_id}/status",
                 headers=_headers(user_id),
             )
             resp.raise_for_status()
@@ -98,7 +113,7 @@ async def cancel_ride(ride_id: str, user_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.post(
-                f"{API_URL}/api/rides/{ride_id}/cancel",
+                f"{API_URL}{V1}/{ride_id}/cancel",
                 headers=_headers(user_id),
             )
             resp.raise_for_status()
@@ -124,7 +139,7 @@ async def get_nearby_drivers(lat: float, lng: float) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/rides/nearby-drivers",
+                f"{API_URL}{V1}/nearby",
                 headers=_headers(),
                 params={"lat": lat, "lng": lng},
             )

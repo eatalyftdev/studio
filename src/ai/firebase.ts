@@ -7,6 +7,8 @@
 import * as admin from 'firebase-admin';
 import type { UpdateRequest } from 'firebase-admin/auth';
 import type { Message } from 'firebase-admin/messaging';
+import { getFirestore } from 'firebase-admin/firestore';
+import { firestoreDatabaseId } from '@/lib/firebase/database-id';
 
 /**
  * Lazily initializes the Firebase Admin app instance.
@@ -56,10 +58,11 @@ function getAdminApp(): any {
 }
 
 // Singleton Instance Getters with internal safety catch
-export function getDb(): FirebaseFirestore.Firestore { 
+export function getDb(): FirebaseFirestore.Firestore {
     const app = getAdminApp();
     if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
-    return admin.firestore(app); 
+    // Named `eatalyft` database — `(default)` does not exist on this project.
+    return getFirestore(app, firestoreDatabaseId());
 }
 
 export function getAuth() { 

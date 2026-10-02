@@ -1,10 +1,23 @@
 export const runtime = "nodejs";
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
-import { verifyToken } from '@/lib/api-auth';
+import {
+  verifyToken,
+  getClientIp,
+  serverRateLimit,
+  rateLimitResponse,
+} from '@/lib/api-auth';
+import { resolveAgencyScope, canAccessAgency } from '@/lib/bus/agency-scope';
 import { logger } from '@/lib/server-logger';
+import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
+
+const QuerySchema = z.object({
+  agencyId: z.string().trim().min(1).max(128),
+  stationId: z.string().trim().max(128).optional(),
+  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+});
 
 /**
  * GET /api/agency/station-report?agencyId=xxx&stationId=xxx&month=YYYY-MM
@@ -26,18 +39,29 @@ export const dynamic = 'force-dynamic';
  * }
  */
 export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rl = serverRateLimit(ip, '/api/agency/station-report', 60, 60_000);
+  if (!rl.allowed) return rateLimitResponse(rl.resetAt);
+
   const tokenResult = await verifyToken(request);
   if ('error' in tokenResult) return tokenResult.error;
 
   const callerUid = tokenResult.decoded.uid;
 
-  const { searchParams } = new URL(request.url);
-  const agencyId = searchParams.get('agencyId');
-  const stationId = searchParams.get('stationId');
-  const monthParam = searchParams.get('month'); // YYYY-MM
+  const params = Object.fromEntries(request.nextUrl.searchParams.entries());
+  const parsed = QuerySchema.safeParse(params);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid query' },
+      { status: 400 }
+    );
+  }
+  const { agencyId, stationId } = parsed.data;
+  const monthParam = parsed.data.month; // YYYY-MM
 
-  if (!agencyId) {
-    return NextResponse.json({ success: false, error: 'agencyId is required' }, { status: 400 });
+  const scope = await resolveAgencyScope(callerUid);
+  if (!canAccessAgency(scope, agencyId)) {
+    return NextResponse.json({ success: false, error: 'Forbidden: not authorised for this agency' }, { status: 403 });
   }
 
   const db = getDb();

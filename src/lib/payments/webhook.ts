@@ -1,21 +1,22 @@
 /**
- * EataLyft Payments — Shared Webhook Signature Verification
+ * EataLyft Payments — Shared Webhook Signature Verification (Notch Pay).
  *
- * MeSomb webhook scheme (docs.mesomb.com, v2+):
- *   X-MeSomb-Webhook-Signature: t=<unix_ts>,v1=<hmac-sha256 hex>
- *   Signed payload = `${t}.<raw_body>`  (HMAC-SHA256 with MESOMB_WEBHOOK_SECRET)
- *
- * Security posture:
- *   - Fail closed: missing/garbled header ⇒ 401.
- *   - Constant-time comparison to defeat timing attacks.
- *   - 5-minute timestamp tolerance blocks replay attacks; nonce/DEDUP happens
- *     in the handler via the event id and the transaction status guard.
- *
- * Kept here (rather than in the route) so every payment provider can reuse the
- * same verification entry point; other providers provide their own verifier
- * through the `verifyWebhook` hook in PaymentProvider.
+ * Notch scheme: x-notch-signature = HMAC-SHA256 hex of RAW body with
+ * NOTCHPAY_WEBHOOK_HASH. No timestamp is signed → replay protection comes
+ * from event-id dedup (notchpay_events) + retrievePayment() re-verify.
+ * Drain-only MeSomb verifier is kept below for pre-cutover reconciliation.
  */
 import { createHmac, timingSafeEqual } from 'crypto';
+import { verifyNotchSignature } from '@/lib/notchpay-service';
+
+export function verifyNotchWebhook(rawBody: string, signatureHeader: string | null): WebhookVerifyResult {
+  const hashKey = process.env.NOTCHPAY_WEBHOOK_HASH || '';
+  if (!signatureHeader) return { ok: false, reason: 'Missing x-notch-signature header', rawBody };
+  if (!hashKey) return { ok: false, reason: 'NOTCHPAY_WEBHOOK_HASH not configured', rawBody };
+  if (!rawBody) return { ok: false, reason: 'Empty raw request body', rawBody };
+  const ok = verifyNotchSignature(rawBody, signatureHeader, hashKey);
+  return ok ? { ok: true, reason: 'ok', rawBody } : { ok: false, reason: 'Signature mismatch', rawBody };
+}
 
 export interface WebhookVerifyResult {
   ok: boolean;
@@ -26,6 +27,7 @@ export interface WebhookVerifyResult {
   rawBody: string;
 }
 
+/** Drain-only MeSomb verifier (pre-cutover in-flight txns). Do not use for new payments. */
 export function verifyMeSombSignature(
   rawBody: string,
   signatureHeader: string | null,

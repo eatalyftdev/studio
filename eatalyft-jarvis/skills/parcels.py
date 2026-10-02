@@ -10,9 +10,11 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-API_URL: str = os.getenv("PARCEL_API_URL", "https://parcel-service-production-af09.up.railway.app")
+API_URL: str = os.getenv("EATALYFT_API_URL", "https://api.eatalyft.cm")
 SERVICE_KEY: str = os.getenv("JARVIS_SERVICE_KEY", "")
 TIMEOUT = 15.0
+# All parcel intents go through the monolith Jarvis routes (/api/v1/parcels/*).
+V1 = "/api/v1/parcels"
 
 
 def _headers(user_id: str = "", role: str = "user") -> dict:
@@ -31,6 +33,9 @@ async def book_parcel(
     receiver_phone: str,
     weight_kg: float,
     description: str,
+    sender_coords: dict | None = None,
+    receiver_coords: dict | None = None,
+    price: float | None = None,
 ) -> dict:
     """Book a parcel delivery.
 
@@ -41,22 +46,30 @@ async def book_parcel(
         receiver_phone:   Recipient's phone number (e.g. "237XXXXXXXXX").
         weight_kg:        Approximate weight in kilograms.
         description:      Brief description of the parcel contents.
+        sender_coords:    {"lat": float, "lng": float} pickup point.
+        receiver_coords:  {"lat": float, "lng": float} drop-off point.
+        price:            Pre-quoted price in XAF (required with coords).
 
     Returns:
         A dict with parcel_id, estimated_cost_xaf, pickup_eta,
         or {"error": "..."}.
     """
+    if not sender_coords or not receiver_coords or not price:
+        return {"error": "Pickup/drop-off coordinates and a pre-quoted price are required to book."}
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.post(
-                f"{API_URL}/api/parcels/book",
+                f"{API_URL}{V1}/send",
                 headers=_headers(user_id),
                 json={
                     "sender_address": sender_address,
+                    "sender_coords": sender_coords,
                     "receiver_address": receiver_address,
+                    "receiver_coords": receiver_coords,
                     "receiver_phone": receiver_phone,
                     "weight_kg": weight_kg,
                     "description": description,
+                    "price": price,
                 },
             )
             resp.raise_for_status()
@@ -82,7 +95,7 @@ async def track_parcel(parcel_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/parcels/{parcel_id}/track",
+                f"{API_URL}{V1}/{parcel_id}/track",
                 headers=_headers(),
             )
             resp.raise_for_status()
@@ -108,7 +121,7 @@ async def get_parcel_eta(parcel_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             resp = await client.get(
-                f"{API_URL}/api/parcels/{parcel_id}/eta",
+                f"{API_URL}{V1}/{parcel_id}/eta",
                 headers=_headers(),
             )
             resp.raise_for_status()

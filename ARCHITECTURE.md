@@ -1,6 +1,33 @@
 # EataLyft Technologies — Architecture Reference
 
-> **Stack**: Next.js 15 (App Router) · Firebase Auth + Firestore · Supabase (payments sync only) · Socket.IO real-time engine · MeSomb SDK (in-system) · Expo/React Native
+> **Stack**: Next.js 15 (App Router) · Firebase Auth + Firestore · Supabase (payments sync only) · Socket.IO real-time engine · Notch Pay (primary, in-system fetch) + MeSomb (fallback) · Expo/React Native
+
+> ## !! READ FIRST — what is actually live
+>
+> This document mixes **verified-live** behaviour with **designed-but-unbuilt**
+> schema. Read the labels literally.
+>
+> **Live today**
+> - Firebase Auth + Firestore are the system of record for users, wallets,
+>   transactions, rides, orders, parcels and every money balance.
+> - Notch Pay + MeSomb execute payments in-process (no external service).
+> - Firestore database is the **named** instance `eatalyft`
+>   (`projects/eatalyft237/databases/eatalyft`, ENTERPRISE, europe-west4).
+>   There is **no `(default)` database** on this project — see §30.
+>
+> **NOT live**
+> - **No Postgres migration has been applied.** `20261002`–`20261009` exist as
+>   files only. Every table, RLS policy, trigger and function they define is
+>   scaffolding. `wallet_transfer()` does not exist in the live database.
+> - **`service_role` cannot read most Postgres tables** — `profiles`, `rides`,
+>   `food_orders`, `parcels`, `listings`, `kyc_profiles`, `app_settings`,
+>   `role_permissions` and all `*_profiles` return HTTP 403. Only `wallets`
+>   reads clean. See §31.
+> - **The Postgres ledger is not the money path.** 34 files write Firestore
+>   balances; none call the ledger. Plan: `docs/LEDGER-CUTOVER-PLAN.md`.
+> - **Firestore security rules have never been deployed.** The Firebaserules
+>   API reports zero rulesets and zero releases for this project. See §30.
+> - `next build` does not complete; `npm run lint` is not a real gate.
 
 ---
 
@@ -72,10 +99,11 @@ Runs at the **edge** on every request. Responsibilities:
 | `handymen` | Home-services profiles |
 | `wallets` | One doc per uid — balance + transactions |
 | `payment_requests` | Payment manifest per charge (amount, mission metadata, status) |
-| `transactions` | Doc ID = prefixed `trxID` (EATALYFT-*); status-driven by webhook |
+| `transactions` | Doc ID = the unified reference `EATALYFT-<SERVICE>[-<AGENCY>][-<BRANCH>]-<ID>`; status-driven by webhook |
 | `payments` | Mirror doc clients listen to for realtime status |
 | `payment_sync_outbox` | Pending mirror writes for Supabase sync |
-| `mesomb_events` | Raw MeSomb webhook events (audit/dedup) |
+| `mesomb_events` | Raw MeSomb webhook events (audit/dedup) — drain only |
+| `notchpay_events` | Raw Notch Pay webhook events (audit + unique event-id dedup) |
 | `payment_notifications` | Payment notification dedup (reference:status) |
 | `auth_sessions` | v2 refresh token store |
 | `user_index` | Fast email/phone → uid+role lookup |
@@ -118,7 +146,8 @@ Document ID convention: `<app>_<screenKey>` (e.g. `user_home`).
 ## 4. Supabase (Payments Only)
 
 Supabase is **not used for auth**. It is used exclusively for:
-- Payment sync (MeSomb/EataPay transactions)
+- Payment sync (Notch Pay transactions — `gateway`, `notch_reference`,
+  `service_type`, `agency_*`, `branch_*` via `20261001_notchpay_multiservice.sql`)
 - Mailgun configuration storage (`mailgun_api_key`, `mailgun_domain`, etc.)
 
 **Critical rules:**
@@ -128,78 +157,115 @@ Supabase is **not used for auth**. It is used exclusively for:
 
 ---
 
-## 5. Payments — In-System MeSomb (no microservice)
+## 5. Payments — Notch Pay (primary) + MeSomb (fallback / drain)
 
-MeSomb runs **directly inside the Next.js server runtime** (`@hachther/mesomb` SDK).
-The standalone EataPay microservice (`eatapay.eatalyft.cm`) is **retired** — it is
-only reachable if `USE_EXTERNAL_PAYMENT_SERVICE=true` is explicitly set.
-Final payment outcomes come ONLY from the main-app webhook.
+Notch Pay runs **directly inside the Next.js server runtime** via plain `fetch`
+(`src/lib/notchpay-service.ts`, no SDK). MeSomb (`@hachther/mesomb`) remains as a
+**graceful fallback** for MTN/ORANGE while Notch is unconfigured, and for
+**draining** pre-cutover in-flight charges. Final payment outcomes come ONLY
+from the main-app webhook, and every outcome is re-verified against the gateway
+API before any money is credited.
 
+**Gateway routing** (`src/lib/payments/providers/registry.ts` → `resolveGatewayForMethod`):
+
+| `isNotchConfigured()` | `isMeSombConfigured()` | Method | Routes to |
+|---|---|---|---|
+| yes | any | MTN · ORANGE · CARD · WALLET | **Notch Pay** |
+| no | yes | MTN · ORANGE | **MeSomb** (fallback) |
+| no | yes | CARD · WALLET | `503 INIT_FAILED` (unsupported on fallback) |
+| no | no | any | `503 INIT_FAILED` — `NoActiveGatewayError` |
+| yes | any | unknown method | `400 UNSUPPORTED_METHOD` |
+
+**Reference specification** (`src/lib/payments/reference.ts` → `buildPaymentReference`):
+
+```text
+EATALYFT-<SERVICE_TYPE>[-<AGENCY_SLUG>][-<BRANCH_SLUG>]-<UNIQUE_ID>
+
+SERVICE_TYPE = RIDE | FOOD | PARCEL | BUS | HOTEL | RENTAL | WALLET
+agency/branch segments are OPTIONAL (legacy refs keep the shorter shape)
+
+EATALYFT-BUS-TRANSAMCAM-DOUALA-987654
+EATALYFT-FOOD-PIZZAHUT-BONAPRISO-456789
+EATALYFT-WALLET-USR123456-1727788800
 ```
-Client ──POST /api/payments/initiate──► Next.js
-                                          │  withAuth + rate-limit
-                                          ▼
-                               payment_requests/{id} (manifest)
-                                          │  transactions/{trxID} (pending)
-                                          ▼
-                        mesomb-client.collectPayment  (native-first)
-                                          │  PaymentOperation.makeCollect
-                                          │    { payer, trxID, nonce, mode, feesIncluded }
-                                          ▼
-                                        MeSomb (USSD prompt on handset)
-                                          │  webhook event → /api/webhook/mesomb
-                                          ▼
-                              verify X-MeSomb-Webhook-Signature (HMAC-SHA256,
-                              t=<ts>.rawBody, 5-min replay tolerance, constant-time)
-                                          ▼
-                          Firestore transaction:
-                            • transactions/{trxID} → success|failed
-                            • payments/{trxID}     → mirror (realtime listeners)
-                            • wallets/{uid}        → credit (ONLY here)
-                            • payment_requests → SUCCESS / mission activation
-                                          ▼
-                         WebSocket push "payment:status" → user:{uid} room
-                                          ▼
-                     syncPaymentFinal → Supabase + FCM/WhatsApp notifications
+
+The reference is the Firestore `transactions/{trxID}` doc id, the
+`payment_requests.trxID`, the gateway `reference`, and `payments.reference` in
+Supabase — one reconcilable key across web, PWA and the four Expo apps.
+
+```text
+(Client) POST /api/payments/initiate -> Next.js   [withAuth + KYC + rate-limit]
+   -> payment_requests/{id}   (manifest)
+   -> transactions/{ref}      (pending, + service/agency/branch/gateway fields)
+   -> resolveGatewayForMethod(method)
+        Notch configured  -> notchpayProvider
+        else MeSomb       -> mesombProvider (fallback)
+        neither           -> 503 INIT_FAILED
+   -> card/wallet : return authorization_url, client opens hosted checkout
+      mtn/orange  : chargeMobileMoney push (Notch) / makeCollect USSD (MeSomb)
+   -> webhook  /api/webhook/notchpay   (or /api/webhook/mesomb when fallback)
+        verify signature
+        dedupe event id (notchpay_events / mesomb_events)
+        retrievePayment() re-verify
+        amount + currency check -> mismatch = review, no credit
+        Firestore transaction:
+          transactions/{ref}  -> success|failed
+          payments/{ref}      -> realtime mirror
+          wallets/{uid}       -> credit (ONLY here)
+          payment_requests    -> SUCCESS / mission activation
+        WebSocket "payment:status" -> user:{uid}
+        syncPaymentFinal -> Supabase + FCM/WhatsApp
 ```
 
 **Key files**
-- `src/lib/mesomb-service.ts` — native SDK wrapper (collect / deposit / checkStatus).
-  SDK v1.1.1 contract: `makeCollect` uses `payer`, `makeDeposit` uses `receiver`;
-  `trxID` is echoed back as `reference` on every webhook event (reconciliation key);
-  `TransactionResponse` exposes props + `isOperationSuccess()`/`isTransactionSuccess()`
-  (no getters).
-- `src/lib/mesomb-client.ts` — typed client over the service; legacy microservice
-  dispatch only under `USE_EXTERNAL_PAYMENT_SERVICE=true`.
-- `src/app/api/payments/initiate/route.ts` — dispatch node (manifest → dispatch →
-  `processing`). Never credits wallets.
-- `src/app/api/webhook/mesomb/route.ts` — SINGLE source of truth for outcomes.
-- `src/lib/payments/webhook.ts` — shared webhook signature verifier (all providers).
-- `src/lib/payments/providers/` — adapter seam + provider registry:
-  `PaymentsProvider` interface (`initiate`/`deposit`/`check`/`verifyWebhook`).
-  `resolveProviderForService("MTN")` → MeSomb adapter. Cards/bank/remittance
-  providers register here without touching route handlers.
+- `src/lib/payments/reference.ts` — unified reference generator/parser
+  (`buildPaymentReference`, `parsePaymentReference`, `serviceTypeCode`).
+- `src/lib/notchpay-service.ts` — Notch fetch wrapper (`initializePayment`,
+  `chargeMobileMoney`, `retrievePayment`, `sendTransfer`) plus pure helpers
+  `verifyNotchSignature`, `parseNotchEvent`, `resolveTrxID`, `mapNotchStatus`,
+  `isNotchConfigured`.
+- `src/lib/payments/providers/registry.ts` — `resolveGatewayForMethod`
+  (Notch → MeSomb → `NoActiveGatewayError`), `hasActiveGateway`.
+- `src/lib/payments/providers/notchpay.ts` · `mesomb.ts` — adapters
+  (`initiate` / `deposit` / `check` / `verifyWebhook`).
+- `src/app/api/payments/initiate/route.ts` — dispatch node (manifest →
+  reference → gateway routing → dispatch → `processing`). Never credits wallets.
+- `src/app/api/webhook/notchpay/route.ts` — SINGLE source of truth for Notch
+  outcomes. `src/app/api/webhook/mesomb/route.ts` handles fallback/drain.
+- `src/lib/payments/webhook.ts` — `verifyNotchWebhook` (+ drain MeSomb verifier).
+- `src/app/payment/return/page.tsx` — hosted-checkout return; polls
+  `/api/transactions/<ref>` and never trusts query params.
 
-**Webhook verification (MeSomb v2 scheme)**
+**Webhook verification (Notch)**
+```text
+x-notch-signature: HMAC_SHA256(rawBody, NOTCHPAY_WEBHOOK_HASH) -> hex
 ```
+Rejection policy: empty body → 400; missing/invalid signature → 401 (never
+enters logic). The signature carries no timestamp, so replay protection comes
+from (1) event-id dedup in `notchpay_events` and (2) mandatory re-verification
+via `retrievePayment()` — the webhook is a trigger, the API response is truth.
+
+**Webhook verification (MeSomb — fallback / drain)**
+```text
 X-MeSomb-Webhook-Signature: t=<unix_ts>,v1=<hmac-sha256 hex>
 signedPayload = `${timestamp}.${rawBody}`   secret = MESOMB_WEBHOOK_SECRET
 ```
-Rejection policy: missing/empty body → 400; missing/invalid header, stale
-timestamp (>5 min) or failed constant-time compare → 401 (never enters logic).
+Missing/empty body → 400; missing/invalid header, stale timestamp (>5 min) or a
+failed constant-time compare → 401.
 
-**trxID contract** — every reference is prefixed for reconciliation:
-`EATALYFT-RIDE-<id>`, `EATALYFT-FOOD-<id>`, `EATALYFT-PARCEL-<id>`,
-`EATALYFT-BUS-<id>`, `EATALYFT-HOTEL-<id>`, `EATALYFT-WALLET-<uid>-<ts>`.
-The webhook looks up `transactions/{reference}` directly.
+**Status mapping (webhook only)** — Notch `complete → success`,
+`failed|canceled|expired → failed`, anything else → `processing`. MeSomb
+`SUCCESSFUL|SUCCESS|COMPLETED|PAID → success`, `FAILED|FAIL|ERROR|CANCELLED|
+EXPIRED → failed`, else `processing`. `event.message` is a display string and is
+NEVER used for status.
 
-**Status mapping (webhook only)** — `SUCCESSFUL|SUCCESS|COMPLETED|PAID → success`,
-`FAILED|FAIL|ERROR|CANCELLED|EXPIRED → failed`, else `processing`. `event.message`
-is a display string and is NEVER used for status.
+**Amount integrity** — before crediting, the verified payment's `amount` and
+`currency` must equal the stored `transactions/{ref}`; a mismatch marks the
+transaction `review` and alerts admins instead of crediting.
 
 **Realtime for mobile + PWA** — after commit, the webhook emits
 `payment:status` to `user:{uid}` via the WebSocket engine internal endpoint
-(`WEBSOCKET_INTERNAL_URL` + `WEBSOCKET_SECRET`). Firestore `payments/{trxID}`
+(`WEBSOCKET_INTERNAL_URL` + `WEBSOCKET_SECRET`). Firestore `payments/{ref}`
 listeners remain the fallback source of truth; Redis is used for transport
 dedup/cache across the engine (`safeGetJSON`/`withLock`, memory fallback).
 
@@ -751,3 +817,423 @@ statuses, error taxonomy).
 - Tests: `notify-core` (13), `notify-push` (5), `dispatch-alerts` (2),
   `listing-workflow` (3), `prompt-manager` (4); smoke 30+ checks; live matrix
   in TEST-REPORT.md (owner-run).
+
+---
+
+## 20. Monolith consolidation log (Phase 1, 2026-10-02)
+
+Only JARVIS / Elyft AI remains a separate service (`eatalyft-jarvis/`,
+`JARVIS_URL`). Everything else executes in this Next.js app.
+
+### Retired
+| Removed | Replaced by |
+|---|---|
+| `mesomb-microservice/` (Express: `src/index.js`, `routes/`, `services/`, `config/`) — deleted | Native in-system execution: `src/lib/mesomb-service.ts` (MeSomb SDK) + `src/lib/notchpay-service.ts` (fetch) + adapters in `src/lib/payments/providers/` |
+| Proxy-first Railway calls in 9 routes (`/api/rides/request|accept|complete`, `/api/services/food/create|complete|admin-assign`, `/api/services/parcel/create|complete|admin-assign`) | In-app Firebase Admin SDK logic (was already the fallback; now the only path) |
+| `proxyToService` + `RIDE/FOOD/PARCEL_API_URL` in `src/lib/api-config.ts` | Retired stub (exports empty strings + null-proxy for stale imports) |
+| External fallback in `src/lib/mesomb-client.ts` (`callMicroservice`, gateway-block retry) | Direct native calls; `refundTransaction` returns `REFUND_REQUIRES_GATEWAY` (manual gateway reversals) |
+| Microservice `/health` pings in `src/lib/health-checker.ts` | In-app table checks (Supabase) + gateway probes |
+| `RIDE_API_URL`/`FOOD_API_URL`/`PARCEL_API_URL` in `/api/admin/env-vars` manifest | Removed (monolith needs no service URLs) |
+
+### Env vars retired
+`MESOMB_MICROSERVICE_URL`, `MESOMB_SERVICE_KEY`, `EATAPAY_INTERNAL_KEY`,
+`USE_EXTERNAL_PAYMENT_SERVICE`, `RIDE_API_URL`, `FOOD_API_URL`,
+`PARCEL_API_URL` (removed from `src/lib/env.ts`, `.env.example`,
+`ENV-REGISTRY.md`; §11 rewritten as a retirement notice).
+
+### Webhook hardening (kept, in-app)
+- Notch: `x-notch-signature = HMAC-SHA256 hex(raw body, NOTCHPAY_WEBHOOK_HASH)`,
+  constant-time compare, 401 on mismatch; replay protection = event-id dedup
+  (`notchpay_events` + `gateway_webhook_events`) + mandatory
+  `retrievePayment()` re-verify before any credit.
+- MeSomb: `t=<ts>,v1=<hmac>` over `${ts}.${rawBody}`, 5-min freshness, constant-time.
+- Verified against developer.notchpay.co (verify page + transfers/retrieve
+  OpenAPI): header name, hash-key scheme, `POST /transfers` + `X-Grant`,
+  `GET /payments/{ref}` (202/401/404), `GET /transfers/{ref}`.
+
+---
+
+## 21. Payment gateway layer (Phase 2)
+
+> **Status: CODE live, POSTGRES UNAPPLIED.** Notch Pay/MeSomb execute in-process
+> and are verified. The payment_providers / payment_attempts /
+> gateway_webhook_events tables and their RLS are UNAPPLIED; the router
+> falls back to env-only config until they exist.
+
+- Spec surface `GatewayProvider` (`src/lib/payments/providers/gateway.ts`):
+  `name · isHealthy() · initiatePayment() · verifyPayment() ·
+  handleWebhook() · initiateTransfer() · verifyTransfer()` for
+  `notchpayGateway` + `mesombGateway`, built on the existing adapters.
+- DB routing (`payment_providers`: enabled/priority/health/last_checked/
+  failure_count/circuit_state) — migration `20261003` (+`payment_attempts`,
+  `gateway_webhook_events`; name avoids the legacy MeSomb-era
+  `webhook_events` table, whose global-UNIQUE event_id shape is incompatible).
+- Router (`src/lib/payments/router.ts`): ONE internal reference created
+  upstream (`/api/payments/initiate`); definite/config failures fall back
+  under the same ref; UNKNOWN outcomes (timeout/5xx/network) are verified
+  with the first provider before falling back (verified success = no second
+  charge). Circuit breaker (`circuit-breaker.ts`): 3 failures/2min → open
+  5min → half-open probe; skips recorded as `circuit_open`.
+- Every try → `payment_attempts` (fallback reason taxonomy: disabled,
+  missing_keys, health_failing, timeout, http_5xx, network_error,
+  circuit_open, unknown_outcome_verified).
+- Cards/Wallets → Notch hosted checkout (unchanged); XAF minor units;
+  multi-currency display conversion unchanged (`converted_minor`).
+- Admin: `/api/admin/payments/providers` (GET live health + PATCH
+  toggle/reorder, `transactions` permission, audit-logged),
+  `/api/admin/payments/attempts` (last 100 + filters); console at
+  `/admin/payments/providers`.
+- Tests: `tests/payment-fallback.test.ts` (9) — breaker transitions,
+  classification, same-ref fallback, verify-before-fallback both ways,
+  circuit skip, missing-keys skip.
+
+---
+
+## 22. Canonical people + organizations (Phase 3)
+
+> **Status: POSTGRES UNAPPLIED.** organizations, memberships,
+> gency_managers, sub_agents, data_merge_conflicts and the conflict
+> backfill DO NOT EXIST in the live database. No merge-conflict reporting is
+> possible today; duplicate resolution is still manual. Role isolation currently
+> depends on Firestore, not these tables.
+
+- Supabase `profiles` is canonical (UUID PK = auth user id; `firebase_uid`
+  maps Firebase). Added: `kyc_status/kyc_tier/country/preferred_currency/
+  address`. Role tables hold role-only fields + `profile_id` FK:
+  existing `*_profiles` were already clean; new: `agency_managers`,
+  `sub_agents`, `station_staff`, `hotel_owners`, `realtors`.
+- `organizations` (bus_agency|hotel|realtor_agency|vendor) + `memberships`
+  (owner/manager/sub_agent/staff/member); backfilled from `agencies` +
+  `hotel_properties` (owner linked via `firebase_uid`; unmatched →
+  `data_merge_conflicts`). Views: `v_organization_members`, `v_sub_agents`.
+- RLS: service-role full; own-row/member-org reads; `is_admin()` reads all;
+  no client writes. Firestore rule (app-level): `users/{uid}` holds person
+  fields, role docs hold role-only fields. Migration `20261004`.
+
+## 23. Bus / agency system (Phase 4)
+
+> **Status: CODE live on Firestore, POSTGRES UNAPPLIED.** The ctivity_logs table,
+> trip FKs and RLS do not exist. Ticket QR parsing, reconciliation flags and
+> cross-agency scope checks work in application code and are unit-tested
+> (	ests/bus-tickets.test.ts, 7); the database-level guarantees are not.
+
+- New tables (`20261005`): `buses`, `bus_routes`, `activity_logs`
+  (append-only trigger), ticket verify columns (`sub_agent_id`,
+  `verified_by/at`, `boarded_at`), no-unverify trigger,
+  `v_ticket_reconciliation`, agency-scoped member RLS (via
+  memberships→organizations source links) + seller-only ticket reads.
+- Endpoints: `validate-ticket` hardened (zod, 60/min/IP, trip-match,
+  dual audit); `station-report` cross-agency hole closed (scope+zod+RL);
+  `station/book-seat` rate-limited; `services/assign` was UNAUTHENTICATED →
+  now dispatch-role + zod + RL; `admin-assign` +zod/RL.
+- New: `GET /api/agency/sub-agents` (list+30d sales),
+  `GET/PATCH/DELETE /api/agency/sub-agents/[id]` (detail/trips/logs,
+  edit, suspend-never-delete),
+  `GET /api/agency/reconciliation` (sold vs boarded + wallet/cash split +
+  flags), `GET /api/agency/sales-report` (JSON+CSV export).
+- Panels: `/agency/reconciliation`, `/agency/reports`,
+  `/agency/sub-agents/[id]`; nav entries added.
+- Pure helpers + tests: `src/lib/bus/tickets.ts` (QR parse, recon flags,
+  seller normalization unifying both ticket write paths),
+  `src/lib/bus/agency-scope.ts` (server scope). `tests/bus-tickets.test.ts` (6).
+- Ticket sales attribution: `book-trip` writes `subAgentId/subAgentName/
+  totalCharge`; `station/book-seat` writes `agentId/amount` (cash) —
+  `normalizeTicket` unifies both for reports.
+
+## 24. Hotels / listings (Phase 5)
+
+> **Status: CODE live on Firestore, POSTGRES UNAPPLIED.** Owner/admin RLS and the
+> org<->profile backfill do not exist. Ownership checks rely on Firestore
+> documents, not the _owner_listings view.
+
+- `20261006`: `organization_id` + `owner_profile_id` on `listings` +
+  `hotel_properties` (+backfill, conflict log), owner-update/delete RLS +
+  admin-all RLS, `v_owner_listings`. Listing tables never held owner PII.
+- KYC before publishing enforced at BOTH gates: submit (`checkPublish`,
+  pre-existing) + approval (`review:approve` re-checks `kycTierOf`;
+  hotel `mutateProperties` →live re-checks; 422 `KYC_REQUIRED` otherwise).
+- `/api/listings/[id]`: owner-enforced CRUD + platform-admin override
+  (admin edits apply directly, owner edits re-queue moderation).
+
+## 25. Parcels (Phase 6)
+
+> **Status: CODE live on Firestore, POSTGRES UNAPPLIED.** The state machine, hashed
+> OTP, assignment engine and transition guard are real and unit-tested
+> (	ests/parcel-flow.test.ts, 6). The parcel_events table, transition
+> trigger and RLS do not exist. Agent proximity uses Firestore haversine, not
+> PostGIS ST_DWithin.
+
+- `20261007`: status set widened (legacy kept), proof/earnings columns
+  (OTP stored HASHED only), `parcel_events` timeline, `parcel_assignments`
+  (offered/accepted/declined/expired/reassigned, 5-min TTL), transition-guard
+  trigger, RLS.
+- Machine (`src/lib/parcels/machine.ts`, tested) mirrors the DB guard.
+  OTP (`otp.ts`, tested): 6-digit code, SHA-256 stored, timing-safe verify.
+- Endpoints: `POST /api/parcels/[id]/transition` (RBAC: assigned
+  agent/sender-cancel/dispatch; OTP+photo on delivered; earnings credit),
+  `/assign` (manual or nearest-available auto-suggest),
+  `/respond` (accept → assigned+OTP; decline → next-nearest),
+  `POST /api/cron/parcel-reassign` (`CRON_SECRET`, 5-min cron in vercel.json).
+- Earnings: 85% agent / 15% platform (`AGENT_EARNING_RATE`, documented;
+  admin knob reserved for Phase 7 console), wallet credit + transaction
+  records on delivery (ledger inputs). `tests/parcel-flow.test.ts` (6).
+- Proximity uses Firestore presence (haversine, proven pattern):
+  Supabase `live_locations` is Supabase-auth keyed and cannot map Firebase
+  agent UIDs — documented limitation, revisit on auth unification.
+
+## 26. Wallets / ledger / withdrawals (Phase 7)
+
+> **Status: ledger NOT live.** The migration below is unapplied and no code
+> calls `wallet_transfer()`. Firestore remains the sole balance writer
+> (34 files). See §read-first, §31 and `docs/LEDGER-CUTOVER-PLAN.md`.
+
+- `20261008`: `ledger_accounts` (user/agency/platform_revenue/fees/escrow/
+  withdrawals_pending/provider_clearing; `balance_minor` cached head +
+  `opening_minor` backfilled from legacy wallets), `ledger_entries`
+  (append-only trigger + deferred balanced-commit trigger),
+  `transfer_idempotency`, `wallet_transfer()` SECURITY DEFINER (ordered
+  locks, KYC≥1, per-txn/daily limits via `app_settings`, idempotent,
+  auto-provisions accounts, overwrites the NUMERIC mirror from the ledger
+  head), `withdrawals` + `withdrawal_events` (+transition guard),
+  `flag_ledger_mismatches()` (expected = opening + legs) + RLS
+  (own reads + `is_finance_role()` reads).
+- Live transfer route hardened: `Idempotency-Key` (in-tx claim + replay),
+  transaction PIN (bcrypt, `/api/wallet/pin/setup`), 3-wrong-PIN → 5h IP
+  block (`recordIpFailure`), per-txn max + daily cap + velocity
+  flag(5/h)/block(10/h), failure log. `src/lib/wallet/{fees,pin}.ts` +
+  `tests/wallet-fees.test.ts` (4).
+- !! **AUDIT GAP — Postgres ledger is NOT the live transfer path.**
+  `POST /api/wallet/transfer` settles entirely in Firestore
+  (`wallets` + `transactions` + `platform_fees`, one `runTransaction`) and
+  never calls `wallet_transfer()` nor writes `ledger_entries`. Until
+  `20261008_ledger_wallets.sql` is applied and the route is switched to the
+  RPC, the Firestore documents are the real system of record and
+  `ledger_accounts`/`ledger_entries` are unwritten scaffolding. Do not treat
+  `flag_ledger_mismatches()` as a meaningful reconciliation yet, and do not
+  cut over the route until the migration is applied and the RPC is proven
+  against live data.
+- Withdrawals (`src/lib/withdrawals/service.ts`): KYC VERIFIED + PIN +
+  min/max (1k–500k) + 2% fee; hold on request; <50k auto → Notch
+  `POST /transfers` (X-Grant); else `pending_approval`. `completed` ONLY
+  after `retrieveTransfer()` (poll endpoint); failures auto-reverse.
+  Routes: `POST /api/withdrawals/request`, `GET mine`,
+  `GET [id]/verify`, admin queue + `approve/reject/retry` (`payouts`
+  permission), `/admin/fintech/withdrawals` console.
+- Ledger UI: `GET /api/ledger/history` (own + CSV), `GET /api/admin/ledger`
+  (ref search, Supabase→Firestore fallback). Nightly
+  `POST /api/cron/ledger-reconcile` (daily 01:00) — done = 0 new flags.
+
+## 27. Chat (Phase 8)
+
+> **Status: CODE live on Firestore, POSTGRES UNAPPLIED.** Conversations, messages,
+> receipts and reports exist as Firestore docs with app-level auth. The
+> conversations/messages tables, RLS policies and Realtime publication are
+> NOT live, so Postgres Realtime does not deliver chat.
+
+- `20261009`: `conversations`, `conversation_members` (mute/block),
+  `messages` (soft-delete), `message_receipts`, `conversation_reports`;
+  member-only RLS + `is_conversation_member()` + admin reads + report
+  filing; `messages`+`conversations` in `supabase_realtime`.
+- Routes: `POST/GET /api/chat/conversations` (1:1 dedupe),
+  `GET/POST [id]/messages` (30/min send, block-aware, notify fan-out),
+  `[id]/read`, `[id]/report(+block)`. Firebase→UUID bridge via
+  `profiles.firebase_uid`.
+- Delivery: `notifyEvent('message.received')` → inapp + webpush + expo
+  (existing senders, token lifecycle, per-user prefs — §19). Realtime:
+  Supabase broadcast (PWA) + WS/redis (panels). Device E2E (offline push →
+  tap → thread) is owner-run; matrix in final report.
+
+## 28. Status page (Phase 9)
+
+> **Status: live.** Gateway checks now perform real HTTP probes (401 =>
+> reachable, 5xx/network/timeout => down) instead of reporting green from env keys
+> alone. Verified by 	ests/health-checker.test.ts. Note that checks derived from
+> Supabase tables report degraded while section 32's migrations remain unapplied.
+
+- `runFullHealthCheck()` now covers 22 live services: core, database,
+  auth, gateway (fallback-aware: open circuit → **degraded + reason**),
+  notchpay, mesomb, rides/food/parcel (tables), wallet, ledger (24h flags →
+  degraded + count), withdrawals (queue depth), bus, chat, push (channel
+  inventory), hotels_listings, whatsapp, kyc, mailgun, maps, s3, firebase.
+  Retired-proxy probes (`PAYMENT_API_URL`, `parcel_bookings`,
+  `DISPATCH_API_URL`) removed/fixed.
+- `/status` sections: Infrastructure, Application, Payments & Money,
+  Comms & Marketplace; degraded reasons displayed (not just outages);
+  incidents + UptimeRobot endpoints unchanged. Admin status view reads the
+  same `/api/status` + `/api/health` sources (no EataPay service remains).
+
+## 29. Endpoint verification table (Phase 10)
+
+Auth: F=Firebase Bearer, A=Admin (permission), C=Cron secret. Tested:
+U=unit-tested logic, M=manual verification required (owner).
+
+| Route | Method | Auth | Roles | Validation | Rate limit | Tested |
+|---|---|---|---|---|---|---|
+| /api/payments/initiate | POST | F | owner of manifest | manual+zod-ish | 10/min | M |
+| /api/webhook/notchpay | POST | HMAC | — | signature+reverify | — | M (matrix) |
+| /api/webhook/mesomb | POST | HMAC | — | signature+reverify | — | M (matrix) |
+| /api/admin/payments/providers | GET/PATCH | A | transactions | zod | 120/min | M |
+| /api/admin/payments/attempts | GET | A | transactions | query clamp | 120/min | M |
+| /api/agency/validate-ticket | POST | F | agency scope | zod | 60/min | M (E2E scan) |
+| /api/agency/create-sub-manager | POST | F | agency mgr/admin | manual | — | M |
+| /api/agency/sub-agents | GET | F | agency scope | zod | 60/min | M |
+| /api/agency/sub-agents/[id] | GET/PATCH/DELETE | F | agency scope | zod | 60/30/30 | M |
+| /api/agency/reconciliation | GET | F | agency scope | zod | 60/min | M |
+| /api/agency/sales-report | GET | F | agency scope | zod | 30/min | M |
+| /api/agency/station-report | GET | F | agency scope | zod | 60/min | M |
+| /api/agency/stations | GET | F | ? | ? | — | M (audit) |
+| /api/station/book-seat | POST | F | roles | manual | 60/min | M |
+| /api/station/update-ticket | POST | F | roles+owner | manual | — | M (audit) |
+| /api/bus/book-trip | POST | F | authed | manual | — | M (audit) |
+| /api/bus/manifest | GET | F | ? | ? | — | M (audit) |
+| /api/services/assign | POST | F | dispatch/admin | zod | 30/min | M |
+| /api/services/admin-assign | POST | A | admin | zod | 30/min | M |
+| /api/services/parcel/* | POST | F | authed | manual | — | M (legacy paths) |
+| /api/parcels/[id]/transition | POST | F | agent/sender/dispatch | zod | 20/min | M |
+| /api/parcels/[id]/assign | POST | F | dispatch/admin | zod | 30/min | M |
+| /api/parcels/[id]/respond | POST | F | offered agent | zod | 30/min | M |
+| /api/cron/parcel-reassign | POST | C | — | secret | — | M (cron logs) |
+| /api/wallet/transfer | POST | F | sender+PIN | zod | 10/min | U helpers + M E2E |
+| /api/wallet/pin/setup | POST | F | self | zod | 5/min | M |
+| /api/withdrawals/request | POST | F | KYC+PIN | zod | 5/min | M (sandbox) |
+| /api/withdrawals/mine | GET | F | self | clamp | 60/min | M |
+| /api/withdrawals/[id]/verify | GET | F | owner/admin | — | 20/min | M (sandbox) |
+| /api/admin/withdrawals | GET | A | payouts | clamp | 120/min | M |
+| /api/admin/withdrawals/[id] | POST | A | payouts | zod | 120/min | M |
+| /api/ledger/history | GET | F | self | clamp | 60/min | M |
+| /api/admin/ledger | GET | A | transactions | clamp | 120/min | M |
+| /api/cron/ledger-reconcile | POST | C | — | secret | — | M (cron logs) |
+| /api/listings (GET/POST) | GET/POST | F* | realtor+KYC (POST) | zod | 60/20 | M |
+| /api/listings/[id] | GET/PATCH/DELETE/POST | F | owner/admin | zod | 30 (PATCH) | M |
+| /api/admin/listings/queue | GET/POST | A | content/moderation | zod | 120/min | M |
+| /api/hotel/manage/* | GET/POST | F | manager doc | zod | 30/min | M |
+| /api/admin/hotels/* | GET/POST | A | content | zod-ish | 120/min | M |
+| /api/chat/conversations | GET/POST | F | profile-linked | zod | 60/20 | M |
+| /api/chat/conversations/[id]/messages | GET/POST | F | member | zod | 60/30 | M |
+| /api/chat/conversations/[id]/read | POST | F | member | zod | 60/min | M |
+| /api/chat/conversations/[id]/report | POST | F | member | zod | 10/min | M |
+| /api/notifications/tokens | POST/DELETE | F | self | zod | — | M (pre-existing) |
+| /api/v1/restaurants | GET | J | jarvis svc key | query | quota | M (stub→real) |
+| /api/v1/restaurants/[id]/menu | GET | J | jarvis svc key | — | quota | M (stub→real) |
+| /api/v1/orders | POST | J | jarvis svc key | manual | quota | M (pre-existing) |
+| /api/v1/orders/[id]/track | GET | J | owner | — | — | M (stub→real) |
+| /api/v1/orders/[id]/cancel | POST | J | owner | — | quota | M (stub→real) |
+| /api/v1/parcels/send | POST | J | jarvis svc key | manual | quota | M (pre-existing) |
+| /api/v1/parcels/[id]/track | GET | J | sender/agent | — | — | M (stub→real) |
+| /api/v1/parcels/[id]/eta | GET | J | sender/agent | — | — | M (stub→real, honest nulls) |
+| /api/v1/rides/request | POST | J | jarvis svc key | manual | quota | M (pre-existing) |
+| /api/v1/rides/nearby | GET | J | jarvis svc key | zod-ish | — | M (new) |
+| /api/v1/rides/[id]/status | GET | J | rider/driver | — | — | M (stub→real) |
+| /api/v1/rides/[id]/cancel | POST | J | owner/dispatch | — | quota | M (stub→real) |
+| /api/v1/wallet/balance | GET | J | jarvis svc key | query | — | M (pre-existing) |
+| /api/v1/wallet/transactions | GET | J | jarvis svc key | query | — | M (stub→real) |
+| /api/health (+/*) | GET | — | public | — | — | M (UptimeRobot) |
+| /api/status | GET | — | public | — | 30s cache | M |
+
+Pure-logic unit coverage (all passing, `npm run test:unit` **154/154**):
+`payment-fallback` (9), `bus-tickets` (7), `parcel-flow` (6),
+`wallet-fees` (4), `health-checker` (4), `payment-webhooks` (4),
+`firestore-database-id` (6), plus the pre-existing suites.
+`npx tsc --noEmit` clean.
+
+Jarvis Python suite: `eatalyft-jarvis/tests/test_skills.py` 8/8 — **must be run
+with cwd `eatalyft-jarvis/`** (the tests load skill scripts by relative path, so
+running pytest from the repo root fails all 8). `tests/test_webhook.py`
+additionally needs `fastapi` installed; it is not in the current environment and
+has therefore never been executed here.
+
+## 30. Firestore database identity + rules reality (audited 2026-10-02)
+
+### The database is named `eatalyft`, not `(default)`
+
+```
+firebase firestore:databases:list --project=eatalyft237
+  projects/eatalyft237/databases/eatalyft   ENTERPRISE   FIRESTORE_NATIVE
+```
+
+Location `europe-west4`, created `2025-12-07`. There is **no `(default)`
+database**, so every SDK call that omits the database ID silently targets a
+non-existent database and fails `NOT_FOUND` — which presents as "empty data",
+not as a config error.
+
+Every init site now passes the ID explicitly. Source of truth:
+`src/lib/firebase/database-id.ts`.
+
+| Entry point | File |
+|---|---|
+| Admin singleton (most of `src/`) | `src/lib/firebase-admin.ts` → `getFirestore(app, firestoreDatabaseId())` |
+| Legacy admin singleton | `src/ai/firebase.ts` → `getFirestore(app, firestoreDatabaseId())` |
+| Browser (App Router) | `src/firebase/index.ts` → `initializeFirestore(app, settings, FIRESTORE_DATABASE_ID)` |
+| Browser (lightweight) | `src/lib/firebase/client.ts`, `analytics.ts`, `error-logger.ts` |
+| Expo mobile (4 apps) | `mobile/shared/firebase.ts` |
+| Realtor app | `apps/eatalyft-realtor/lib/firebase.ts` |
+| `firebase.json` deploy target | `"firestore": [{ "database": "eatalyft", ... }]` |
+
+Env: `FIREBASE_DATABASE_ID`, `NEXT_PUBLIC_FIREBASE_DATABASE_ID`,
+`EXPO_PUBLIC_FIREBASE_DATABASE_ID` (all default to `eatalyft` in code).
+Guarded by `tests/firestore-database-id.test.ts` (6 assertions, static scan of
+every `getFirestore()` call in `src`/`mobile`/`apps`).
+
+Note: `src/api/bus/book-trip/route.ts` used to build its **own** app instance
+from `FIREBASE_SERVICE_ACCOUNT_KEY`; it now uses the shared singleton so all
+writers resolve the same database. `src/api/auth/delete-account/route.ts` now
+passes the ID explicitly.
+
+### Security rules: NOT open, NOT expired — ABSENT
+
+Queried the Firebaserules API directly (Firebase CLI has no export command):
+
+```
+GET /v1/projects/eatalyft237/rulesets   → 200 {}   ← zero rulesets
+GET /v1/projects/eatalyft237/releases   → 200 {}   ← zero releases
+GET /v1/projects/eatalyft237/databases/eatalyft/rules → 404
+```
+
+**No ruleset has ever been deployed to this project.** The 925-line
+`firestore.rules` in this repo has never been live. Practical effect:
+
+- **Client SDK reads/writes are denied** (no ruleset ⇒ default deny). This is
+  safe, but it also means every browser/mobile Firestore read fails today.
+- **Admin SDK bypasses rules entirely**, so all server-side traffic works.
+  That is why the app functions despite having no rules.
+- There is no "expired" or "test-mode" rule set to diff against — the honest
+  answer is that live rules do not exist.
+
+**Before the first rules deploy**, install a JRE and run
+`firebase emulators:start --only firestore` to exercise real client reads
+against the candidate rules. The emulator could not be run in this environment
+(`java` not installed), so **do not deploy rules unverified**.
+
+## 31. Supabase grant defect (blocks the ledger cutover)
+
+`service_role` cannot read most tables even with a valid service-role key:
+
+```
+GET /rest/v1/wallets   → 200   (14 rows)
+GET /rest/v1/profiles  → 403   "permission denied for table profiles"
+GET /rest/v1/rides     → 403   "permission denied for table rides"
+```
+
+Hint returned by Postgres: `GRANT SELECT ON public.profiles TO service_role`.
+Almost certainly caused by `002_rls.sql` never being applied.
+
+Affects: `profiles`, `rides`, `food_orders`, `parcels`, `hotel_properties`,
+`listings`, `kyc_profiles`, `app_settings`, `role_permissions`, and all
+`*_profiles` tables.
+
+Consequence: the ledger cutover cannot read the state it must reconcile
+against. Fix the grants before starting `docs/LEDGER-CUTOVER-PLAN.md`.
+
+## 32. Migration state (verified via `supabase migration list --linked`)
+
+Applied: `001`–`004`, `009`, `20260605`, `20260607`, `20260817`, `20260820`,
+`20260920`, `20260921`, `20260922`, `20260923`, `20261000`, `20261001`.
+
+**Not applied:** `20261002` (bus agency schema), `20261003`, `20261004`,
+`20261005`, `20261006`, `20261007`, `20261008`, `20261009`.
+
+`supabase db push` fails on this layout (`schema_migrations.pkey` duplicate,
+version `20260607`) because the directory mixes forward and reverse files with
+date-only version names. Apply via the SQL editor in version order, or repair
+history deliberately — do not `supabase migration repair` blindly.
+

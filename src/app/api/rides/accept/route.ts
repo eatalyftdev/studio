@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
-import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 import { verifyToken } from '@/lib/api-auth';
 import { triggerRideBooked } from '@/lib/mail/triggers';
@@ -17,28 +16,8 @@ export async function POST(request: NextRequest) {
   const driverId = authResult.decoded.uid;
 
   const body = await request.json();
-  const authHeader = request.headers.get('Authorization');
 
-  // 1. Try Railway rides microservice
-  const upstream = await proxyToService(
-    `${RIDE_API_URL}/api/rides/accept`,
-    'POST',
-    authHeader,
-    body
-  );
-
-  if (upstream) {
-    if (upstream.ok) {
-      const data = await upstream.json();
-      return NextResponse.json(data);
-    }
-    if (upstream.status < 500) {
-      const data = await upstream.json().catch(() => ({}));
-      return NextResponse.json(data, { status: upstream.status });
-    }
-  }
-
-  // 2. Fallback: internal Firebase Admin SDK
+  // Monolith: ride acceptance executes in-app (no external microservice).
   const db = getDb();
   if (!db) {
     return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });

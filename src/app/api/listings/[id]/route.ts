@@ -28,6 +28,18 @@ async function ownerUid(request: NextRequest): Promise<string | null> {
   return 'error' in r ? null : r.decoded.uid;
 }
 
+/** Platform admins (custom claims) may read/edit any listing. Never throws. */
+async function isPlatformAdmin(uid: string): Promise<boolean> {
+  try {
+    const { getAuth } = await import('@/ai/firebase');
+    const rec = await getAuth().getUser(uid);
+    const role = String((rec.customClaims as { role?: unknown } | undefined)?.role || '');
+    return role === 'admin' || role === 'super_admin' || role === 'superadmin';
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(request: NextRequest, ctx: Ctx): Promise<NextResponse> {
   const preflight = handleCors(request);
   if (preflight) return preflight;
@@ -35,7 +47,7 @@ export async function GET(request: NextRequest, ctx: Ctx): Promise<NextResponse>
   const row = await load(id);
   if (!row) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   const uid = await ownerUid(request);
-  if (row.status !== 'live' && uid !== row.owner_uid) {
+  if (row.status !== 'live' && uid !== row.owner_uid && !(uid && (await isPlatformAdmin(uid)))) {
     return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   }
   try {
@@ -72,7 +84,8 @@ export async function PATCH(request: NextRequest, ctx: Ctx): Promise<NextRespons
   const uid = tokenResult.decoded.uid;
   const { id } = await ctx.params;
   const row = await load(id);
-  if (!row || row.owner_uid !== uid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const adminOverride = await isPlatformAdmin(uid);
+  if (!row || (row.owner_uid !== uid && !adminOverride)) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
   let raw: unknown;
   try {
@@ -83,10 +96,12 @@ export async function PATCH(request: NextRequest, ctx: Ctx): Promise<NextRespons
   const parsed = PatchSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
   const patch = parsed.data as Record<string, unknown>;
+  // Any content edit on a live listing re-queues moderation (owner path).
+  // Admin edits apply directly (moderation override, audit-logged below).
   // Any content edit on a live listing re-queues moderation.
   const touchesContent = ['title', 'description', 'priceMinor', 'photos', 'amenities'].some((k) => patch[k] !== undefined);
   const update: Record<string, unknown> = { ...patch, updated_at: new Date().toISOString() };
-  if (touchesContent && row.status === 'live' && !patch.status) update.status = 'pending_review';
+  if (touchesContent && row.status === 'live' && !patch.status && !adminOverride) update.status = 'pending_review';
   const { error } = await supabaseAdmin.from('listings').update(update).eq('id', id);
   if (error) return NextResponse.json({ error: 'UPDATE_FAILED', message: error.message }, { status: 500 });
   // Price drop on a live listing → ping savers. Fire-and-forget.
@@ -112,7 +127,7 @@ export async function DELETE(request: NextRequest, ctx: Ctx): Promise<NextRespon
   const uid = tokenResult.decoded.uid;
   const { id } = await ctx.params;
   const row = await load(id);
-  if (!row || row.owner_uid !== uid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  if (!row || (row.owner_uid !== uid && !(await isPlatformAdmin(uid)))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   await supabaseAdmin.from('listings').update({ status: 'expired', updated_at: new Date().toISOString() }).eq('id', id);
   return NextResponse.json({ success: true, status: 'expired' });
 }
@@ -132,7 +147,7 @@ export async function POST(request: NextRequest, ctx: Ctx): Promise<NextResponse
     return NextResponse.json({ error: 'INVALID_BODY', message: 'Send { duplicate: true }.' }, { status: 400 });
   }
   const row = await load(id);
-  if (!row || row.owner_uid !== uid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  if (!row || (row.owner_uid !== uid && !(await isPlatformAdmin(uid)))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   const { id: _i, created_at: _c, updated_at: _u, views: _v, saves: _s, inquiries: _q, ...copy } = row;
   void _i; void _c; void _u; void _v; void _s; void _q;
   const { data, error } = await supabaseAdmin

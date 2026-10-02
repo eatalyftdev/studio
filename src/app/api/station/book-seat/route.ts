@@ -2,7 +2,12 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
-import { verifyToken } from '@/lib/api-auth';
+import {
+    verifyToken,
+    getClientIp,
+    serverRateLimit,
+    rateLimitResponse,
+} from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +24,10 @@ export const dynamic = 'force-dynamic';
  * Body: { tripId, agencyId, stationId, seatNumber, name, phone, paid, agentId }
  */
 export async function POST(req: NextRequest) {
+    const ip = getClientIp(req);
+    const rl = serverRateLimit(ip, '/api/station/book-seat', 60, 60_000);
+    if (!rl.allowed) return rateLimitResponse(rl.resetAt);
+
     const tokenResult = await verifyToken(req);
     if ('error' in tokenResult) return tokenResult.error;
     const uid = tokenResult.decoded.uid;

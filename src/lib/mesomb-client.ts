@@ -1,5 +1,5 @@
 /**
- * @fileOverview EataLyft Payment Client — In-System Execution
+ * @fileOverview EataLyft Payment Client — In-System Execution (monolith).
  * Central wrapper for all payment operations. MeSomb runs DIRECTLY inside the
  * Next.js server runtime via `@/lib/mesomb-service` (no external microservice).
  * Other providers (cards, deposits, remittances) plug in through the provider
@@ -8,21 +8,15 @@
  * Set PAYMENT_SIMULATION=true in environment variables to simulate payments
  * without a live MeSomb connection (useful for development and testing).
  *
- * The legacy external microservice (https://eatapay.eatalyft.cm) is only used
- * if USE_EXTERNAL_PAYMENT_SERVICE=true is explicitly set in the environment.
+ * Phase 1 monolith: the retired `mesomb-microservice/` (EataPay) Express app
+ * and its env vars (MESOMB_MICROSERVICE_URL, EATAPAY_INTERNAL_KEY,
+ * MESOMB_SERVICE_KEY, USE_EXTERNAL_PAYMENT_SERVICE) were removed. There is no
+ * external fallback — every operation executes in this process.
  *
  * IMPORTANT: The dispatch result tells us the payment was DISPATCHED, not
  * confirmed. Final status ALWAYS comes from the MeSomb webhook
  * (/api/webhook/mesomb). Never credit wallets based on this response.
  */
-
-const MICROSERVICE_URL =
-  process.env.MESOMB_MICROSERVICE_URL ||
-  'https://eatapay.eatalyft.cm';
-
-const MESOMB_SERVICE_KEY = process.env.MESOMB_SERVICE_KEY || '';
-const EATAPAY_INTERNAL_KEY = process.env.EATAPAY_INTERNAL_KEY || '';
-const EATAPAY_USER_AGENT = 'EataLyft-MainApp/1.0';
 
 const IS_SIMULATION = process.env.PAYMENT_SIMULATION === 'true';
 
@@ -85,7 +79,7 @@ export interface MicroservicePaymentResult {
 }
 
 /**
- * Maps a raw MeSomb/microservice status string to our internal enum.
+ * Maps a raw MeSomb status string to our internal enum.
  * This is the ONLY place where external status strings are converted.
  */
 export function normalizeTransactionStatus(rawStatus: string | undefined): TransactionStatus {
@@ -113,113 +107,6 @@ function simulatePaymentSuccess(input?: object): MicroservicePaymentResult {
   };
 }
 
-function isHtmlChallenge(text: string): boolean {
-  const normalized = text.toLowerCase();
-  return normalized.includes('<!doctype html')
-    || normalized.includes('<html')
-    || normalized.includes('just a moment...')
-    || normalized.includes('cf-chl-')
-    || normalized.includes('cloudflare');
-}
-
-function isGatewayBlock(result: MicroservicePaymentResult): boolean {
-  return result.error === 'GATEWAY_BLOCKED';
-}
-
-function logGatewayBlock(path: string, status: number, contentType: string, retried: boolean): void {
-  console.error('[EataPay] Gateway block detected:', {
-    timestamp: new Date().toISOString(),
-    route: path,
-    status,
-    responseType: contentType.includes('html') ? 'html-challenge' : 'non-json-or-json-error',
-    retried,
-  });
-}
-
-async function callMicroserviceOnce(
-  path: string,
-  method: 'GET' | 'POST',
-  body: object | undefined,
-  timeoutMs: number,
-): Promise<MicroservicePaymentResult> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    console.log('[EataPay] Sending to MeSomb:', {
-      url: `${MICROSERVICE_URL}${path}`,
-      method,
-      hasPayload: !!body,
-    });
-
-    const res = await fetch(`${MICROSERVICE_URL}${path}`, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-service-key': MESOMB_SERVICE_KEY,
-        'X-Internal-Service-Key': EATAPAY_INTERNAL_KEY,
-        'User-Agent': EATAPAY_USER_AGENT,
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-
-    const text = await res.text();
-    const contentType = res.headers.get('content-type') || '';
-    clearTimeout(timer);
-
-    if (res.status === 403 && isHtmlChallenge(text)) {
-      return { success: false, error: 'GATEWAY_BLOCKED' };
-    }
-
-    let data: any;
-    if (contentType.includes('application/json')) {
-      try {
-        data = JSON.parse(text);
-      } catch (jsonErr) {
-        console.error('[MeSomb Client] JSON Parse Error:', jsonErr);
-        return { success: false, error: 'MALFORMED_RESPONSE' };
-      }
-    } else {
-      console.warn(`[MeSomb Client] Non-JSON response (${res.status})`);
-      return { success: false, error: `HTTP_${res.status}` };
-    }
-
-    if (!res.ok && data.success === undefined) data.success = false;
-    return data as MicroservicePaymentResult;
-  } catch (err: any) {
-    clearTimeout(timer);
-    const isAbort = err?.name === 'AbortError';
-    const errorCode = isAbort ? 'TIMEOUT' : 'NETWORK_ERROR';
-    console.error(`[MeSomb Client] ${path} failed:`, isAbort ? 'Timed out' : err?.message);
-    return { success: false, error: errorCode };
-  }
-}
-
-async function callMicroservice(
-  path: string,
-  method: 'GET' | 'POST',
-  body?: object,
-  timeoutMs = 120_000,
-): Promise<MicroservicePaymentResult> {
-  if (!IS_SIMULATION && !EATAPAY_INTERNAL_KEY) {
-    console.error('[EataPay] EATAPAY_INTERNAL_KEY is not configured; refusing live dispatch.', {
-      route: path,
-      timestamp: new Date().toISOString(),
-    });
-    return { success: false, error: 'CONFIGURATION_ERROR' };
-  }
-
-  let result = await callMicroserviceOnce(path, method, body, timeoutMs);
-  if (!isGatewayBlock(result)) return result;
-
-  logGatewayBlock(path, 403, 'text/html', false);
-  await new Promise((resolve) => setTimeout(resolve, 750));
-  result = await callMicroserviceOnce(path, method, body, timeoutMs);
-  if (isGatewayBlock(result)) logGatewayBlock(path, 403, 'text/html', true);
-  return result;
-}
-
 /**
  * Collect (charge) a mobile money payment.
  * MeSomb pushes a USSD prompt to the user's handset.
@@ -234,7 +121,7 @@ export async function collectPayment(
 ): Promise<MicroservicePaymentResult> {
   if (IS_SIMULATION) return simulatePaymentSuccess(input);
 
-  // Native In-System Execution: execute directly on the server without external microservice
+  // Native In-System Execution: execute directly on the server.
   try {
     const { collect } = await import('@/lib/mesomb-service');
     const res = await collect({
@@ -257,21 +144,7 @@ export async function collectPayment(
       raw: res.raw,
     };
   } catch (err: any) {
-    console.error('[EataPay Native] collectPayment error:', err);
-    // If native fails, fallback to callMicroservice if MICROSERVICE_URL is defined
-    if (MICROSERVICE_URL && process.env.USE_EXTERNAL_PAYMENT_SERVICE === 'true') {
-      const body: Record<string, any> = {
-        phone:   input.phone,
-        amount:  input.amount,
-        service: input.service,
-        type:    input.type,
-        userId:  input.userId,
-        mode:    input.mode || 'asynchronous',
-      };
-      if (input.trxID)    body.trxID    = input.trxID;
-      if (input.customer) body.customer = input.customer;
-      return callMicroservice('/api/payments/collect', 'POST', body);
-    }
+    console.error('[MeSomb Native] collectPayment error:', err);
     return {
       success: false,
       error: 'PAYMENT_FAILED',
@@ -306,7 +179,7 @@ export async function depositPayment(
       raw: res.raw,
     };
   } catch (err: any) {
-    console.error('[EataPay Native] depositPayment error:', err);
+    console.error('[MeSomb Native] depositPayment error:', err);
     return {
       success: false,
       error: 'DEPOSIT_FAILED',
@@ -317,22 +190,19 @@ export async function depositPayment(
 
 /**
  * Refund a previously collected transaction.
+ *
+ * No automatic refund route exists in the monolith — MeSomb handles reversals
+ * out-of-band. Refunds are processed manually against the gateway.
  */
 export async function refundTransaction(
-  input: RefundPaymentInput
+  _input: RefundPaymentInput
 ): Promise<MicroservicePaymentResult> {
-  if (IS_SIMULATION) return simulatePaymentSuccess(input);
-
-  // No native refund endpoint exists in the API — MeSomb handles reversals
-  // out-of-band. Refuse silently rather than calling the retired microservice.
-  if (process.env.USE_EXTERNAL_PAYMENT_SERVICE !== 'true') {
-    return {
-      success: false,
-      error: 'REFUND_REQUIRES_GATEWAY',
-      message: 'Refunds are processed manually against the gateway. No automatic refund route is configured.',
-    };
-  }
-  return callMicroservice('/api/payments/refund', 'POST', input);
+  if (IS_SIMULATION) return simulatePaymentSuccess(_input);
+  return {
+    success: false,
+    error: 'REFUND_REQUIRES_GATEWAY',
+    message: 'Refunds are processed manually against the gateway. No automatic refund route is configured.',
+  };
 }
 
 /**
@@ -347,7 +217,7 @@ export async function getTransactions(ids: string[]): Promise<MicroservicePaymen
     );
     return { success: true, transactions: results };
   } catch (err: any) {
-    console.error('[EataPay Native] getTransactions error:', err?.message);
+    console.error('[MeSomb Native] getTransactions error:', err?.message);
     return { success: false, error: 'TRANSACTIONS_FAILED', message: err?.message || 'Failed to fetch transactions' };
   }
 }
@@ -382,7 +252,7 @@ export async function checkTransaction(
       raw: res.raw,
     };
   } catch (err: any) {
-    console.error('[EataPay Native] checkTransaction error:', err?.message);
+    console.error('[MeSomb Native] checkTransaction error:', err?.message);
     return { success: false, error: 'CHECK_FAILED', message: err?.message || 'Status check failed' };
   }
 }

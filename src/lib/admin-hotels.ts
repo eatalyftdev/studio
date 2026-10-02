@@ -99,6 +99,21 @@ export async function mutateProperties(auth: AuthContext, b: AdminBody): Promise
   if (!b.id || !['live', 'paused', 'rejected', 'pending_review'].includes(b.status ?? '')) {
     return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
   }
+  if (b.status === 'live') {
+    // KYC required before publishing: the owning manager must be VERIFIED.
+    const { data: target } = await supabaseAdmin.from('hotel_properties').select('manager_uid').eq('id', b.id).maybeSingle();
+    const managerUid = (target as { manager_uid?: string } | null)?.manager_uid;
+    if (!managerUid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+    const { kycTierOf } = await import('@/lib/listings');
+    const { status: kyc } = await kycTierOf(managerUid);
+    if (kyc !== 'VERIFIED') {
+      await audit(auth.uid, 'properties:live-blocked-kyc', b.id, { managerUid, kyc });
+      return NextResponse.json(
+        { error: 'KYC_REQUIRED', message: 'Manager identity verification (VERIFIED) is required to publish.' },
+        { status: 422 }
+      );
+    }
+  }
   const { error } = await supabaseAdmin.from('hotel_properties').update({
     status: b.status, rejection_reason: b.status === 'rejected' ? (b.rejection_reason ?? null) : null,
     updated_at: new Date().toISOString(),
