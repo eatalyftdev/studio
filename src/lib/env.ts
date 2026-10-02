@@ -105,9 +105,9 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'META_APP_SECRET', usedBy: 'src/app/api/webhooks/whatsapp', purpose: 'Alt name for Meta app secret', boot: false },
   { key: 'WEBHOOK_VERIFY_TOKEN', usedBy: 'src/app/api/webhooks/whatsapp', purpose: 'Meta webhook verify token', boot: false },
   { key: 'WHATSAPP_ADMIN_NUMBER', usedBy: 'src/lib/otp/*', purpose: 'E.164 admin number for OTP alerts', boot: false },
-  { key: 'TWILIO_ACCOUNT_SID', usedBy: 'src/api/whatsapp/twilio.ts', purpose: 'Twilio alt channel', boot: false },
-  { key: 'TWILIO_AUTH_TOKEN', usedBy: 'src/api/whatsapp/twilio.ts', purpose: 'Twilio alt channel', boot: false },
-  { key: 'TWILIO_WHATSAPP_FROM', usedBy: 'src/api/whatsapp/twilio.ts', purpose: 'Twilio whatsapp:+ sender', boot: false },
+  // NOTE: Twilio (TWILIO_*) was removed. The only caller was the dead
+  // src/api/whatsapp/twilio.ts, which sat outside src/app/ and was never
+  // routed. Live WhatsApp delivery is Meta Cloud API via src/lib/meta-whatsapp.ts.
   // Payments
   { key: 'MESOMB_APPLICATION_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb application key', boot: false },
   { key: 'MESOMB_ACCESS_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb access key', boot: false },
