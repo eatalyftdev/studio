@@ -1,4 +1,4 @@
-﻿import type { Pool } from "pg";
+import type { Pool } from "pg";
 import type { FirebaseExportPayload, SerializedAuthUser } from "@/lib/migration/firebase-export";
 import type { MigrationCheck, MigrationReport } from "@/lib/migration/types";
 
