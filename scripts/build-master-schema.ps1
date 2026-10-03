@@ -15,8 +15,8 @@
 # ============================================================================
 $ErrorActionPreference = 'Stop'
 
-$srcDir = 'F:\Git Projects\studio\supabase\migrations'
-$outDir = 'F:\Git Projects\studio\supabase\schema'
+$srcDir = Join-Path $PSScriptRoot '..' 'supabase' 'migrations'
+$outDir = Join-Path $PSScriptRoot '..' 'supabase' 'schema'
 if (-not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path $outDir | Out-Null }
 $outFile = Join-Path $outDir '000_master_schema.sql'
 $manifestFile = Join-Path $outDir '000_master_schema.sources.csv'
