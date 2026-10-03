@@ -1,5 +1,26 @@
 # EATALYFT Jarvis v2.0
 
+> ## ⏸️ PAUSED — NOT DEPLOYED
+>
+> **This service is paused as of 2026-10-03. It is merged as source code only.
+> It is not deployed, not hosted, and not wired to any environment.**
+>
+> - There is **no live JARVIS host**. `jarvis.eatalyft.cm` does not resolve
+>   (DNS NXDOMAIN), and no Railway/Fly/Render/Vercel deployment target is
+>   configured in this repo. Do not point the monolith at a JARVIS URL until a
+>   host is deliberately provisioned.
+> - `.vercelignore` excludes `eatalyft-jarvis/` from the web deployment, and the
+>   folder contains no `.ts`/`.tsx`, so it cannot affect the Next.js build.
+> - **The webhook signature fix IS in this branch and is NOT deployed.**
+>   Before this branch, `POST /webhook` accepted unauthenticated requests and
+>   `GET /webhook` accepted a hardcoded default token. Both are fixed here and
+>   verified against a locally booted instance (anonymous POST → 401, default
+>   token → 403, correct token → 200). That fix reaches production only when a
+>   JARVIS host is stood up from this code.
+> - Hosting decision and rationale: `docs/JARVIS-HOSTING.md`
+>   (recommends a separate always-on host; `torch` alone is a 528.9 MB wheel
+>   against Vercel's 500 MB Python function limit).
+
 WhatsApp AI assistant for the EATALYFT super-app — built on the official Meta WhatsApp Cloud API.
 
 ## What it does

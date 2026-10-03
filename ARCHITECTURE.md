@@ -113,6 +113,22 @@ Next.js side — it is the bearer token JARVIS presents to every `/api/v1/*` and
 `/api/admin/*` call, verified in `src/lib/jarvis-auth.ts` with a timing-safe
 compare that fails closed (503 when unconfigured).
 
+### Deployment status: ⏸️ PAUSED — not deployed (2026-10-03)
+
+JARVIS is merged as **source code only**. It is not deployed, not hosted and not
+wired to any environment:
+
+- `jarvis.eatalyft.cm` does not resolve (DNS NXDOMAIN); no Railway/Fly/Render
+  deployment target is configured in this repo.
+- `.vercelignore` excludes `eatalyft-jarvis/` from the web deployment, and the
+  folder holds no `.ts`/`.tsx`, so it cannot affect the Next.js build.
+- **The webhook authentication fix is in the tree but is NOT live.** Before it,
+  `POST /webhook` accepted anonymous requests (verified: HTTP 200 with the full
+  pipeline queued) and `GET /webhook` accepted the hardcoded token
+  `eatalyft-jarvis-verify`. Both are fixed and verified locally; the fix only
+  reaches users once a host is stood up.
+- Hosting rationale and config: `docs/JARVIS-HOSTING.md`.
+
 ### Security model
 
 | Endpoint | Auth |
