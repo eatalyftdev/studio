@@ -9,8 +9,12 @@
  *      (Vercel Cron sends CRON_SECRET; see vercel.json `crons`). Actor: 'cron'.
  *   2. Admin session — Firebase credentials + `rates:override` permission (or `*`).
  *
- * Schedule: every 15 min (`fx_refresh_interval_seconds`), wired in vercel.json.
- * Overlapping ticks collapse via the engine's single-flight lock.
+ * Schedule: daily at 00:00 UTC via vercel.json. This was previously a
+ * 15-minute schedule, which Vercel Hobby rejects at deploy time (sub-daily
+ * crons are a paid-plan feature), so the interval is now one day. If rates
+ * must stay fresher than daily, add an in-app/on-demand trigger rather than
+ * a sub-daily schedule. Overlapping ticks collapse via the engine's
+ * single-flight lock.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';

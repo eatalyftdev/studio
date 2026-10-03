@@ -575,7 +575,7 @@ XAF stays the base/default currency (pegged to EUR at 655.957). Firestore is aut
 - Types extended: `src/types/database.types.ts` (7 tables), `Wallet.currency` widened + `WalletBalance` in `src/lib/auth/types.ts`, FX group in `src/lib/permissions.ts`, `currency` passthrough in `payment-sync.ts`, currency/country options in `mesomb-service.ts` (defaults XAF/CM).
 
 ### Routes
-- Public: `GET /api/fx/rates`, `POST /api/fx/quote`, `GET /api/fx/detect`, `GET /api/fx/currencies`, `GET|POST /api/fx/refresh` (cron via `ADMIN_SECRET`/`CRON_SECRET` bearer, or admin with `rates:override`; Vercel cron `*/15 * * * *` in `vercel.json`).
+- Public: `GET /api/fx/rates`, `POST /api/fx/quote`, `GET /api/fx/detect`, `GET /api/fx/currencies`, `GET|POST /api/fx/refresh` (cron via `ADMIN_SECRET`/`CRON_SECRET` bearer, or admin with `rates:override`; Vercel cron `0 0 * * *` — daily, UTC — in `vercel.json`).
 - Authed users: `GET|POST /api/fx/preference`, `GET /api/wallet/balances`, `POST /api/wallet/convert` (consumes signed quotes).
 - Admin: `GET /api/admin/fx/overview` (`currencies:view`), `POST /api/admin/fx/override` (`rates:override`), `POST /api/admin/fx/margins` (`fx_margins:manage`); console at `/admin/currencies` (sidebar: FX & Currencies).
 

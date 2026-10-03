@@ -5,15 +5,24 @@ import { logger } from '@/lib/server-logger';
 export const dynamic = 'force-dynamic';
 
 /**
- * POST /api/cron/ledger-reconcile — nightly ledger integrity job.
+ * POST|GET /api/cron/ledger-reconcile — nightly ledger integrity job.
  * Runs flag_ledger_mismatches() (cached account balance vs summed entries);
  * any new flags are logged loud for finance review. Done = zero new flags.
- * Auth: CRON_SECRET (or ADMIN_SECRET) Bearer. Vercel Cron: daily 01:00.
+ * Auth: CRON_SECRET (or ADMIN_SECRET) Bearer. Vercel Cron: daily 01:00 UTC.
+ *
+ * Vercel Cron invokes the configured path with an HTTP **GET** request
+ * (docs: vercel.com/docs/cron-jobs "How cron jobs work"), so GET must exist or
+ * the schedule 405s and silently never runs. POST is kept for manual reruns.
  */
-export async function POST(request: NextRequest) {
+function isAuthorised(request: NextRequest): boolean {
   const presented = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
   const allowed = [process.env.CRON_SECRET, process.env.ADMIN_SECRET].filter(Boolean);
-  if (allowed.length === 0 || !presented || !allowed.includes(presented)) {
+  // Fail closed: no configured secret, no header, or a wrong secret all reject.
+  return allowed.length > 0 && presented.length > 0 && allowed.includes(presented);
+}
+
+async function handle(request: NextRequest): Promise<NextResponse> {
+  if (!isAuthorised(request)) {
     return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
   }
   try {
@@ -34,4 +43,12 @@ export async function POST(request: NextRequest) {
     logger.error('ledger reconcile failed', { extra: { err: message } });
     return NextResponse.json({ error: 'INTERNAL_ERROR' }, { status: 500 });
   }
+}
+
+export async function GET(request: NextRequest) {
+  return handle(request);
+}
+
+export async function POST(request: NextRequest) {
+  return handle(request);
 }
