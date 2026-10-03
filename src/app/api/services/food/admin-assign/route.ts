@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
-import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
 import { requireAdmin } from '@/lib/api-auth';
 
 export const runtime = "nodejs";
@@ -11,7 +10,6 @@ export async function POST(request: NextRequest) {
   const authResult = await requireAdmin(request);
   if ('error' in authResult) return authResult.error;
 
-  const authHeader = request.headers.get('Authorization');
   const body = await request.json();
   const { orderId, agentId } = body;
 
@@ -19,26 +17,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'MISSING_PARAMS', message: 'orderId and agentId are required.' }, { status: 400 });
   }
 
-  // 1. Try Railway food microservice
-  const upstream = await proxyToService(
-    `${FOOD_API_URL}/services/food/admin-assign`,
-    'POST',
-    authHeader,
-    body
-  );
-
-  if (upstream) {
-    if (upstream.ok) {
-      const data = await upstream.json();
-      return NextResponse.json(data);
-    }
-    if (upstream.status < 500) {
-      const data = await upstream.json().catch(() => ({}));
-      return NextResponse.json(data, { status: upstream.status });
-    }
-  }
-
-  // 2. Fallback: internal Firebase Admin SDK
+  // Monolith: assignment executes in-app (no external microservice).
   const db = getDb();
 
   try {

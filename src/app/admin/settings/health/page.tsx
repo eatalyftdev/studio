@@ -51,11 +51,6 @@ const DEFAULT_SERVICES: Record<string, ServiceHealth> = {
         url: '',
         description: 'Main Next.js API server',
     },
-    'payment-service': {
-        name: 'Payment Service',
-        url: 'https://eatapay.eatalyft.cm/api/payments/status',
-        description: 'MeSomb payment microservice',
-    },
     'websocket': {
         name: 'WebSocket Engine',
         url: '',

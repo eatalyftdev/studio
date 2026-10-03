@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
-import { collectPayment } from '@/lib/mesomb-client';
+import {
+  notchSupportsMethod,
+  mesombSupportsMethod,
+} from '@/lib/payments/providers/registry';
+import { initiateWithFallback } from '@/lib/payments/router';
+import { buildPaymentReference, serviceTypeCode } from '@/lib/payments/reference';
 import { withAuth } from '@/lib/api-auth';
 import { syncPaymentPending } from '@/lib/payment-sync';
 import { KycGateError, gateResponse, requireKycTier } from '@/lib/kyc/gating';
@@ -10,63 +15,29 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 /**
- * @fileOverview Payment Initiation Node — EataPay
+ * @fileOverview Payment Initiation Node — Notch Pay (primary) / MeSomb (fallback).
  *
  * ARCHITECTURE CONTRACT (do not break):
  * ──────────────────────────────────────────────────────────────────────────────
- * 1. This route creates a `transactions` record as "pending" BEFORE calling
- *    the microservice.
- * 2. It then dispatches the collection request to the MeSomb microservice.
- * 3. If the microservice call itself fails (network error, Cloudflare block,
- *    HTTP 5xx), we immediately mark the transaction as "failed" and return 502.
- * 4. If the microservice ACCEPTS the request (dispatched), we mark the
- *    transaction as "processing" and return { status: "processing" } to the client.
- *    We do NOT determine success/failure from the sync response.
- * 5. The MeSomb WEBHOOK (/api/webhook/mesomb) is the ONLY place that:
- *    - Marks a transaction as "success" or "failed"
- *    - Credits the user's wallet
- *    - Activates missions
- *    - Sends notifications
+ * 1. This route creates a `transactions` record as "pending" BEFORE dispatch.
+ * 2. Gateway routing (see payments/router.ts → initiateWithFallback):
+ *      • Order comes from the DB `payment_providers` table (priority 1 =
+ *        Notch Pay primary, 2 = MeSomb fallback), env-key fallback when the
+ *        DB is unreachable. Unknown channels → 400 UNSUPPORTED_METHOD.
+ *      • Runtime fallback on disabled/missing-keys/health/circuit-open/
+ *        timeout/5xx/network error — all under the SAME trxID (no double
+ *        charge). Unknown outcomes are verified with the first provider
+ *        before falling back. Every try is logged to `payment_attempts`.
+ * 3. Dispatch failure → mark "failed", return 502/503. Dispatch accept →
+ *    mark "processing", return { status: "processing" }. Never credit here.
+ * 4. The provider WEBHOOK (/api/webhook/notchpay · /api/webhook/mesomb) is the
+ *    ONLY place that marks success/failed, credits wallets, activates missions.
  *
- * trxID contract:
- *    All trxIDs are prefixed for microservice reconciliation:
- *      EATALYFT-RIDE-<id>    EATALYFT-FOOD-<id>   EATALYFT-PARCEL-<id>
- *      EATALYFT-BUS-<id>     EATALYFT-HOTEL-<id>  EATALYFT-WALLET-<uid>-<ts>
- *    The trxID becomes the `reference` field in ALL webhook events.
- *    The `transactions` Firestore doc uses trxID as its document ID.
+ * Reference contract (payments/reference.ts):
+ *    EATALYFT-<SERVICE_TYPE>[-<AGENCY_SLUG>][-<BRANCH_SLUG>]-<UNIQUE_ID>
+ *    e.g. EATALYFT-BUS-TRANSAMCAM-DOUALA-987654
  * ──────────────────────────────────────────────────────────────────────────────
  */
-
-/** Maps serviceType to the trxID prefix segment */
-const TRX_PREFIX_MAP: Record<string, string> = {
-  Ride:      'RIDE',
-  ride:      'RIDE',
-  Food:      'FOOD',
-  food:      'FOOD',
-  Parcel:    'PARCEL',
-  parcel:    'PARCEL',
-  Bus:       'BUS',
-  bus:       'BUS',
-  Hotel:     'HOTEL',
-  hotel:     'HOTEL',
-  Wallet:    'WALLET',
-  wallet:    'WALLET',
-  'Top-Up':  'WALLET',
-  topup:     'WALLET',
-  TOPUP:     'WALLET',
-  Handyman:  'WALLET',
-  Nanny:     'WALLET',
-  Logistics: 'WALLET',
-  SERVICE:   'WALLET',
-};
-
-function buildTrxID(serviceType: string, missionId: string | undefined, userId: string): string {
-  const segment = TRX_PREFIX_MAP[serviceType] || 'WALLET';
-  if (missionId) {
-    return `EATALYFT-${segment}-${missionId}`;
-  }
-  return `EATALYFT-${segment}-${userId}-${Date.now()}`;
-}
 
 export const POST = withAuth(async (request: NextRequest, decoded) => {
   const callerUid = decoded.uid;
@@ -79,17 +50,28 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       return NextResponse.json({ error: 'Invalid JSON format.' }, { status: 400 });
     }
 
-    const { paymentRequestId, phoneNumber, service } = body;
+    const {
+      paymentRequestId,
+      phoneNumber,
+      service,
+      method,
+      agencyId: bodyAgencyId,
+      agencySlug: bodyAgencySlug,
+      branchId: bodyBranchId,
+      branchSlug: bodyBranchSlug,
+    } = body;
+    const rawService = String(service || method || 'MTN');
 
-    if (!paymentRequestId || !phoneNumber || !service) {
+    if (!paymentRequestId || !rawService) {
       return NextResponse.json(
-        { error: 'Missing required parameters (paymentRequestId, phoneNumber, service).' },
+        { error: 'Missing required parameters (paymentRequestId, service).' },
         { status: 400 }
       );
     }
 
-    const rawPhone = String(phoneNumber).replace(/\D/g, '');
-    if (rawPhone.length < 9) {
+    const isCard = rawService.toUpperCase() === 'CARD';
+    const rawPhone = phoneNumber ? String(phoneNumber).replace(/\D/g, '') : '';
+    if (!isCard && rawPhone.length < 9) {
       return NextResponse.json({ error: 'INVALID_PHONE' }, { status: 400 });
     }
 
@@ -130,12 +112,39 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       throw err;
     }
 
-    // ── 3. Build prefixed trxID for microservice reconciliation ──────────────
+    // ── 3. Multi-service context + unified reference ─────────────────────────
+    //    Reference: EATALYFT-<SERVICE>[-<AGENCY>][-<BRANCH>]-<UNIQUE_ID>
     const serviceType: string = paymentData.missionMetadata?.type || paymentData.type || 'Wallet';
     const missionId: string | undefined = paymentData.missionMetadata?.id;
-    const trxID = buildTrxID(serviceType, missionId, paymentData.userId);
 
-    // ── 4. Fetch customer info for MeSomb (best-effort) ──────────────────────
+    // Agency/branch context: explicit request body wins, then the manifest,
+    // then any nested mission metadata (multi-service reference spec).
+    const agencyId: string | null =
+      bodyAgencyId ?? paymentData.agencyId ?? paymentData.missionMetadata?.agencyId ?? null;
+    const agencySlug: string | null =
+      bodyAgencySlug ?? paymentData.agencySlug ?? paymentData.missionMetadata?.agencySlug ?? null;
+    const branchId: string | null =
+      bodyBranchId ?? paymentData.branchId ?? paymentData.missionMetadata?.branchId ?? null;
+    const branchSlug: string | null =
+      bodyBranchSlug ?? paymentData.branchSlug ?? paymentData.missionMetadata?.branchSlug ?? null;
+
+    const serviceCode = serviceTypeCode(serviceType);
+    const trxID = buildPaymentReference({
+      serviceType,
+      agencySlug,
+      branchSlug,
+      uniqueId: missionId ?? `${paymentData.userId}-${Date.now()}`,
+    });
+
+    // ── 3b. Channel validation (routing itself happens at dispatch) ────────
+    //    Unknown channels are rejected here; everything known goes through
+    //    the DB-driven fallback router (Notch Pay → MeSomb).
+    if (!notchSupportsMethod(rawService) && !mesombSupportsMethod(rawService)) {
+      return NextResponse.json({ error: 'UNSUPPORTED_METHOD' }, { status: 400 });
+    }
+    const methodUpper = rawService.toUpperCase();
+
+    // ── 4. Fetch customer info (best-effort) ─────────────────────────────────
     let customer: { firstName?: string; lastName?: string; email?: string } = {};
     try {
       const riderSnap = await db.collection('riders').doc(callerUid).get();
@@ -157,6 +166,33 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
     const transactionRef = db.collection('transactions').doc(trxID);
     const userTransactionRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(trxID);
 
+    const methodLabel = isCard
+      ? 'Card'
+      : rawService.toUpperCase() === 'ORANGE'
+        ? 'Orange Money'
+        : rawService.toUpperCase() === 'WALLET'
+          ? 'Wallet'
+          : 'MTN Mobile Money';
+
+    // Shared multi-service tracking fields (mirrored on both docs + Supabase).
+    // `service` + `uid` back the composite indexes in firestore.indexes.json
+    // (transactions/service/status/createdAt, transactions/uid/gateway/createdAt)
+    // and the ownership checks in firestore.rules.
+    // NOTE: `gateway` is a placeholder until dispatch — the fallback router
+    // owns the final provider and sections 7/8 overwrite it (+fallbackFrom).
+    const trackingFields = {
+      gateway: 'pending',
+      provider: 'pending',
+      service: serviceCode,
+      serviceCode,
+      uid: paymentData.userId,
+      agencyId,
+      agencySlug,
+      branchId,
+      branchSlug,
+      methodLabel,
+    };
+
     await transactionRef.set({
       id:               trxID,
       paymentRequestId, // reverse-lookup key for payment_requests doc
@@ -168,7 +204,8 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       status:           'pending',
       details:          paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
       serviceType,
-      method:           service === 'MTN' ? 'MTN Mobile Money' : 'Orange Money',
+      ...trackingFields,
+      method:           methodLabel,
       phone:            rawPhone,
       reference:        trxID,
       transactionDate:  Timestamp.now(),
@@ -185,7 +222,8 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       status: 'pending',
       details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
       serviceType,
-      method: service === 'MTN' ? 'MTN Mobile Money' : 'Orange Money',
+      ...trackingFields,
+      method: methodLabel,
       reference: trxID,
       transactionDate: Timestamp.now(),
       updatedAt: Timestamp.now(),
@@ -197,57 +235,89 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       trxID,
       reference:    trxID,
       status:       'PROCESSING',
+      ...trackingFields,
       updatedAt:    Timestamp.now(),
     });
 
     // ── 5b. Mirror PENDING state to Supabase (fire-and-forget) ───────────────
-    syncPaymentPending({
+    //    Deferred until after dispatch so the REAL gateway is mirrored (the
+    //    router may fall back). See section 8b.
+    const pendingMirror = {
       firebaseRef:  trxID,
       userId:       paymentData.userId,
       serviceType,
       serviceId:    missionId ?? null,
       amountXaf:    netAmount,
-      provider:     service,
-      providerRef:  null,
+      serviceCode,
+      agencyId,
+      agencySlug,
+      branchId,
+      branchSlug,
       initiatedAt:  new Date().toISOString(),
-    });
+    };
 
-    // ── 6. Dispatch to MeSomb microservice ───────────────────────────────────
-    const msResult = await collectPayment({
-      phone:    rawPhone,
-      amount:   totalToCharge,
-      service:  service as 'MTN' | 'ORANGE',
-      type:     serviceType,
-      userId:   paymentData.userId,
-      trxID,
-      mode:     'asynchronous',
-      customer: Object.keys(customer).length > 0 ? customer : undefined,
+    // ── 6. Dispatch through the fallback router (ONE trxID, no double charge)
+    const routed = await initiateWithFallback({
+      method: methodUpper,
+      type: serviceType,
+      reference: trxID,
+      amount: totalToCharge,
+      currency: 'XAF',
+      feesMinor: protocolFee,
+      buildInput: () => ({
+        phone: rawPhone || undefined,
+        amount: totalToCharge,
+        service: methodUpper,
+        type: serviceType,
+        userId: paymentData.userId,
+        reference: trxID,
+        mode: 'asynchronous',
+        customer: Object.keys(customer).length > 0 ? customer : undefined,
+        agencyId,
+        agencySlug,
+        branchId,
+        branchSlug,
+        serviceCode,
+      }),
     });
+    const dispatch = routed.result;
+    const gateway = routed.provider ?? 'none';
+    const fallback = routed.fallbackFrom !== null;
 
-    // ── 7. Handle microservice DISPATCH result ───────────────────────────────
-    if (!msResult.success) {
-      const errorCode = msResult.error || 'MICROSERVICE_ERROR';
-      console.error('[EataPay] Microservice dispatch failed:', errorCode);
+    // ── 7. Handle DISPATCH result ────────────────────────────────────────────
+    if (!dispatch.success) {
+      const errorCode = dispatch.error || 'GATEWAY_ERROR';
+      console.error(`[${gateway}] dispatch failed:`, errorCode, routed.fallbackReason ? `(fallback: ${routed.fallbackReason})` : '');
 
       const batch = db.batch();
       batch.update(paymentRef, {
         status:      'FAILED',
         failureCode: errorCode,
+        gateway,
+        gatewayRef:  null,
+        fallbackFrom: routed.fallbackFrom,
+        fallbackReason: routed.fallbackReason,
         updatedAt:   Timestamp.now(),
       });
       batch.update(transactionRef, {
         status:    'failed',
         errorCode,
+        gateway,
+        fallbackFrom: routed.fallbackFrom,
+        fallbackReason: routed.fallbackReason,
         updatedAt: Timestamp.now(),
       });
       batch.update(userTransactionRef, {
         status: 'failed',
         errorCode,
+        gateway,
+        fallbackFrom: routed.fallbackFrom,
+        fallbackReason: routed.fallbackReason,
         updatedAt: Timestamp.now(),
       });
       await batch.commit();
 
-      const retryableGatewayErrors = new Set(['GATEWAY_BLOCKED', 'NETWORK_ERROR', 'TIMEOUT', 'MALFORMED_RESPONSE', 'HTTP_502', 'HTTP_503', 'HTTP_504']);
+      const retryableGatewayErrors = new Set(['GATEWAY_BLOCKED', 'NETWORK_ERROR', 'TIMEOUT', 'MALFORMED_RESPONSE', 'HTTP_502', 'HTTP_503', 'HTTP_504', 'GATEWAY_ERROR', 'INIT_FAILED', 'NO_PROVIDER']);
       const retryable = retryableGatewayErrors.has(errorCode);
       const message = errorCode === 'GATEWAY_BLOCKED'
         ? 'The payment gateway is temporarily unavailable. No payment was completed. Please wait a few minutes and try again, or use another payment method.'
@@ -255,50 +325,78 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
           ? 'The payment service is temporarily unavailable. No payment was completed. Please try again shortly.'
           : 'Payment could not be processed. Please verify your details and try again.';
       return NextResponse.json(
-        { error: errorCode, reason: errorCode, status: 'failed', message, retryable },
+        { error: errorCode, reason: errorCode, status: 'failed', message, retryable, gateway, fallbackFrom: routed.fallbackFrom, fallbackReason: routed.fallbackReason },
         { status: retryable ? 503 : 502 }
       );
     }
 
     // ── 8. Mark transaction as PROCESSING — webhook will finalize ─────────────
-    const gatewayRef = msResult.reference || msResult.transactionId || trxID;
+    const gatewayRef = dispatch.notchReference || dispatch.providerRef || trxID;
 
     const batch = db.batch();
     batch.update(transactionRef, {
       status:     'processing',
+      gateway,
       gatewayRef,
-      paymentId:  msResult.paymentId || null,
+      notchReference: dispatch.notchReference || null,
+      fallbackFrom: routed.fallbackFrom,
+      fallbackReason: routed.fallbackReason,
       updatedAt:  Timestamp.now(),
     });
     batch.update(userTransactionRef, {
       status: 'processing',
+      gateway,
       gatewayRef,
-      paymentId: msResult.paymentId || null,
-      updatedAt: Timestamp.now(),
+      notchReference: dispatch.notchReference || null,
+      fallbackFrom: routed.fallbackFrom,
+      fallbackReason: routed.fallbackReason,
+      updatedAt:  Timestamp.now(),
     });
     batch.update(paymentRef, {
       status:     'PROCESSING',
+      gateway,
       gatewayRef,
-      paymentId:  msResult.paymentId || null,
+      notchReference: dispatch.notchReference || null,
+      fallbackFrom: routed.fallbackFrom,
+      fallbackReason: routed.fallbackReason,
       updatedAt:  Timestamp.now(),
     });
     await batch.commit();
 
+    // ── 8b. Mirror PENDING state to Supabase with the REAL gateway ────────────
+    syncPaymentPending({
+      ...pendingMirror,
+      provider:     gateway,
+      providerRef:  gatewayRef,
+      gateway,
+    });
+
     // ── 9. Return "dispatched/processing" + trxID to client ──────────────────
-    // Client must listen on Firestore `payments/{trxID}` (microservice writes
-    // here on webhook receipt) or fall back to `payment_requests/{id}`.
+    // MTN/Orange: "check your phone". Card: open authorizationUrl in hosted page.
     return NextResponse.json({
       success:     true,
       status:      'processing',
       trxID,
       reference:   trxID,
-      paymentId:   msResult.paymentId || null,
+      gateway,
       gatewayRef,
-      message:     'Payment dispatched. Confirm the USSD prompt on your handset.',
+      notchReference: dispatch.notchReference || null,
+      authorizationUrl: dispatch.authorizationUrl || null,
+      // Fallback visibility for support/telemetry — MeSomb used when Notch is
+      // unconfigured, unhealthy, or its circuit is open.
+      fallback:    fallback || false,
+      fallbackFrom: routed.fallbackFrom,
+      fallbackReason: routed.fallbackReason,
+      serviceCode,
+      agencySlug,
+      branchSlug,
+      message:     dispatch.authorizationUrl && isCard
+        ? 'Open the secure checkout to complete payment.'
+        : 'Payment dispatched. Confirm the prompt on your handset.',
     });
 
   } catch (error) {
-    console.error('[EataPay] Unexpected error in initiate:', error);
+    console.error('[Payments] Unexpected error in initiate:', error);
     return NextResponse.json({ error: 'INTERNAL_ERROR', status: 'failed' }, { status: 500 });
   }
 }, {

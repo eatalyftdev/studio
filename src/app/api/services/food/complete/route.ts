@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
-import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
 import { verifyToken } from '@/lib/api-auth';
 import { loadCommissionRates } from '@/lib/commission-loader';
 import { calculateCommission } from '@/lib/commission-engine';
@@ -17,32 +16,12 @@ export async function POST(request: NextRequest) {
   const authResult = await verifyToken(request);
   if ('error' in authResult) return authResult.error;
 
-  const authHeader = request.headers.get('Authorization');
   const body = await request.json();
   const { orderId } = body;
 
   if (!orderId) return NextResponse.json({ error: 'MISSING_ORDER_ID', message: 'orderId is required.' }, { status: 400 });
 
-  // 1. Try Railway food microservice
-  const upstream = await proxyToService(
-    `${FOOD_API_URL}/services/food/complete`,
-    'POST',
-    authHeader,
-    body
-  );
-
-  if (upstream) {
-    if (upstream.ok) {
-      const data = await upstream.json();
-      return NextResponse.json(data);
-    }
-    if (upstream.status < 500) {
-      const data = await upstream.json().catch(() => ({}));
-      return NextResponse.json(data, { status: upstream.status });
-    }
-  }
-
-  // 2. Fallback: internal Firebase Admin SDK
+  // Monolith: food completion executes in-app (no external microservice).
   const db = getDb();
   if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
 

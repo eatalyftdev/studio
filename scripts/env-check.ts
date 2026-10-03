@@ -8,10 +8,10 @@
  */
 import { config } from 'dotenv';
 import { resolve } from 'node:path';
+import { envStatus } from '../src/lib/env';
 
 config({ path: resolve(process.cwd(), '.env.local') });
 
-const { envStatus } = await import('../src/lib/env.ts');
 const strict = process.argv.includes('--strict');
 
 const status = envStatus();

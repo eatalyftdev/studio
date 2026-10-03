@@ -151,6 +151,7 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
       const gatewayTrxId = transaction.fin_trx_id || transaction.pk || transaction.id || null;
       tx.update(transactionRef, {
         status: newStatus,
+        gateway: 'mesomb',
         gatewayTrxId,
         mesombPk: transaction.pk || transaction.id || null,
         webhookPayload: event,
@@ -158,6 +159,7 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
       });
       tx.set(userTransactionRef, {
         status: newStatus,
+        gateway: 'mesomb',
         gatewayTrxId,
         mesombPk: transaction.pk || transaction.id || null,
         webhookPayload: event,
@@ -172,6 +174,7 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
       tx.set(db.collection('payments').doc(reference), {
         status:    newStatus === 'success' ? 'SUCCESS' : 'FAILED',
         trxID:     reference,
+        gateway:   'mesomb',
         finTrxId:  transaction.fin_trx_id || transaction.id || null,
         mesombPk:  transaction.pk || transaction.id || null,
         amount:    txData.amount,
@@ -278,10 +281,16 @@ async function processWebhook(rawBody: string, _headers?: Headers) {
       firebaseRef:  reference,
       userId:       txData.userId,
       serviceType:  txData.serviceType,
+      serviceCode:  txData.serviceCode ?? null,
       serviceId:    (prData as any)?.missionMetadata?.id ?? null,
       amountXaf:    txData.amount,
-      provider:     transaction.service || txData.method,
+      provider:     'mesomb',
+      gateway:      'mesomb',
       providerRef: transaction.fin_trx_id || transaction.pk || transaction.id || null,
+      agencyId:     txData.agencyId ?? null,
+      agencySlug:   txData.agencySlug ?? null,
+      branchId:     txData.branchId ?? null,
+      branchSlug:   txData.branchSlug ?? null,
       status:       newStatus,
       metadata:     { webhookEvent: event },
       completedAt:  new Date().toISOString(),

@@ -6,7 +6,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminApp } from '@/lib/firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
+import { firestoreDatabaseId } from '@/lib/firebase/database-id';
+import { getFirestore as getAdminFirestoreRaw } from 'firebase-admin/firestore';
 import { verifySession } from '@/lib/session-jwt';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
   if (!app) return NextResponse.json({ error: 'Server not configured' }, { status: 500 });
 
   const adminAuth = getAuth(app);
-  const adminDb   = getAdminFirestore(app);
+  const adminDb   = getAdminFirestoreRaw(app, firestoreDatabaseId());
   const supabase  = getSupabaseAdmin();
 
   const results: Record<string, string> = {};

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
-import { FOOD_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 import { verifyToken } from '@/lib/api-auth';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
@@ -16,7 +15,6 @@ export async function POST(request: NextRequest) {
   if ('error' in authResult) return authResult.error;
   const userId = authResult.decoded.uid;
 
-  const authHeader = request.headers.get('Authorization');
   const body = await request.json();
   const { vendorId, items, totalAmount, deliveryFee, deliveryAddress } = body;
 
@@ -103,32 +101,7 @@ export async function POST(request: NextRequest) {
   // Keep backward-compatible alias used below
   const fireFoodEmail = fireFoodNotifications;
 
-  const upstream = await proxyToService(`${FOOD_API_URL}/services/food/create`, 'POST', authHeader, { ...body, userId });
-
-  if (upstream) {
-    if (upstream.ok) {
-      const data = await upstream.json();
-      logger.info('[Food/Create] Handled by food microservice', { route: '/api/services/food/create', userId });
-      const oid = data?.orderId || data?.id;
-      if (oid) {
-        fireFoodEmail(oid);
-        fetchUserForNotification(userId).then(u => {
-          if (u) notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_CONFIRMED, {
-            orderId: oid,
-            total: Number(body.totalAmount || 0) + Number(body.deliveryFee || 0),
-            eta: '30–45 min',
-          }).catch(() => {});
-        }).catch(() => {});
-      }
-      return NextResponse.json(data);
-    }
-    if (upstream.status < 500) {
-      const data = await upstream.json().catch(() => ({}));
-      return NextResponse.json(data, { status: upstream.status });
-    }
-  }
-
-  logger.warn('[Food/Create] Food microservice unavailable — using Firebase fallback', { route: '/api/services/food/create', userId });
+  // Monolith: food orders execute in-app (no external microservice).
   const db = getDb();
 
   try {

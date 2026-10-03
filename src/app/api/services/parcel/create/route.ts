@@ -3,7 +3,6 @@ import { getDb } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
 import { haversineDistance } from '@/lib/utils';
-import { PARCEL_API_URL, proxyToService } from '@/lib/api-config';
 import { logger } from '@/lib/server-logger';
 import { generatePublicId } from '@/lib/public-id';
 import { triggerParcelCreated } from '@/lib/mail/triggers';
@@ -34,29 +33,9 @@ export async function POST(request: NextRequest) {
   if ('error' in authResult) return authResult.error;
   const authUserId = authResult.decoded.uid;
 
-  const authHeader = request.headers.get('Authorization');
   const payload = await request.json();
 
-  // 1. Try Railway parcel microservice
-  const upstream = await proxyToService(
-    `${PARCEL_API_URL}/services/parcel/create`,
-    'POST',
-    authHeader,
-    payload
-  );
-
-  if (upstream) {
-    if (upstream.ok) {
-      const data = await upstream.json();
-      return NextResponse.json(data);
-    }
-    if (upstream.status < 500) {
-      const data = await upstream.json().catch(() => ({}));
-      return NextResponse.json(data, { status: upstream.status });
-    }
-  }
-
-  // 2. Fallback: internal Firebase Admin SDK
+  // Monolith: parcels execute in-app (no external microservice).
   const db = getDb();
   if (!db) {
     return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });

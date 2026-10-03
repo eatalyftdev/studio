@@ -68,6 +68,22 @@ const REVIEW = withAdminAuth(async (request: NextRequest, auth: AuthContext) => 
     return NextResponse.json({ error: 'REASON_REQUIRED', message: 'Rejecting requires a reason.' }, { status: 400 });
   }
   const status = decision === 'approve' ? 'live' : decision === 'reject' ? 'rejected' : 'flagged';
+  if (decision === 'approve') {
+    // KYC required before publishing: re-check at approval time (the owner
+    // may have lost VERIFIED status between submit and review).
+    const { data: target } = await supabaseAdmin.from('listings').select('owner_uid').eq('id', id).maybeSingle();
+    const ownerUid = (target as { owner_uid?: string } | null)?.owner_uid;
+    if (!ownerUid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+    const { kycTierOf } = await import('@/lib/listings');
+    const { status: kyc } = await kycTierOf(ownerUid);
+    if (kyc !== 'VERIFIED') {
+      await audit(auth.uid, 'review:approve-blocked-kyc', id, { ownerUid, kyc });
+      return NextResponse.json(
+        { error: 'KYC_REQUIRED', message: 'Owner identity verification (VERIFIED) is required to publish.' },
+        { status: 422 }
+      );
+    }
+  }
   const { error } = await supabaseAdmin.from('listings').update({
     status,
     rejection_reason: decision === 'approve' ? null : (reason?.trim() || 'flagged by moderation'),

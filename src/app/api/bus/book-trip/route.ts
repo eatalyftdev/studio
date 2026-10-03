@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { verifyToken, corsHeaders, handleCors } from '@/lib/api-auth';
 import { triggerBusTicketBooked } from '@/lib/mail/triggers';
 import { calculateBusBreakdown, loadBusConfigAdmin } from '@/lib/bus/pricing';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 import { notifyBusBookingConfirmed } from '@/lib/whatsapp/triggers/bus';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
+// Named `eatalyft` database — shares the shared singleton so every writer
+// targets the same DB and there is only one app instance.
 function getAdminDb() {
-  if (!getApps().length) {
-    initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY!)) });
-  }
-  return getFirestore();
+  const db = getAdminFirestore();
+  if (!db) throw new Error('[Admin SDK] Firebase Firestore unavailable');
+  return db;
 }
 
 function generateTicketCode(): string {

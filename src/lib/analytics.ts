@@ -2,10 +2,11 @@
 
 import { collection, addDoc, serverTimestamp, getFirestore } from 'firebase/firestore';
 import { getApp } from 'firebase/app';
+import { FIRESTORE_DATABASE_ID } from './firebase/database-id';
 
 function getDb() {
   try {
-    return getFirestore(getApp());
+    return getFirestore(getApp(), FIRESTORE_DATABASE_ID);
   } catch {
     return null;
   }

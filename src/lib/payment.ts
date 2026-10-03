@@ -1,7 +1,5 @@
 /**
- * @fileOverview Universal Payment Initiation Bridge.
- * Delegates payment collection to the EataLyft MeSomb microservice.
- * Microservice: https://eatapay.eatalyft.cm
+ * @fileOverview Universal Payment Initiation Bridge (Notch Pay — single gateway).
  */
 import { apiClient } from '@/lib/api-client';
 
@@ -9,11 +7,18 @@ export type PaymentInitiationData = {
   paymentRequestId: string;
   userId: string;
   amount: number;
-  phoneNumber: string;
-  service: 'MTN' | 'ORANGE';
+  phoneNumber?: string;
+  service: 'MTN' | 'ORANGE' | 'CARD' | 'WALLET' | string;
   serviceType: string;
   missionId: string;
   token?: string;
+  method?: 'mtn' | 'orange' | 'card' | string;
+  /** Agency context for the unified reference (EATALYFT-<SVC>-<AGENCY>-<BRANCH>-<ID>). */
+  agencyId?: string | null;
+  agencySlug?: string | null;
+  /** Branch / station context for the unified reference. */
+  branchId?: string | null;
+  branchSlug?: string | null;
 };
 
 export type PaymentInitiationResult = {
@@ -21,6 +26,8 @@ export type PaymentInitiationResult = {
   /** Prefixed reconciliation key — e.g. "EATALYFT-RIDE-<id>".
    *  Listen on Firestore `payments/{trxID}` for the final status. */
   trxID: string;
+  /** Hosted-checkout URL for card/wallet (open in-app browser; callback polls server truth). */
+  authorizationUrl?: string | null;
   data: Record<string, any>;
 };
 
@@ -108,13 +115,13 @@ function classifyError(errorText: string): PaymentErrorReason {
 
 /**
  * Dispatches a payment initiation request to the internal Next.js Route Handler,
- * which in turn forwards it to the MeSomb microservice at https://eatapay.eatalyft.cm.
+ * which routes it to Notch Pay (MTN/Orange handset push; card via hosted page).
  *
  * Throws a PaymentError with a structured reason code and user-friendly message
  * on any failure. Never triggers a sign-out on payment failure.
  */
 export async function initiateRailwayPayment(data: PaymentInitiationData) {
-  console.log(`[EataPay Bridge] Routing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
+  console.log(`[NotchPay Bridge] Routing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
 
   let response: Response;
   try {
@@ -128,11 +135,16 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
         paymentRequestId: data.paymentRequestId,
         phoneNumber: data.phoneNumber,
         service: data.service,
+        method: data.method,
+        agencyId: data.agencyId ?? null,
+        agencySlug: data.agencySlug ?? null,
+        branchId: data.branchId ?? null,
+        branchSlug: data.branchSlug ?? null,
       }),
     });
   } catch (networkErr: any) {
     const reason: PaymentErrorReason = classifyError(networkErr?.message || '');
-    console.error('[EataPay Bridge] Network failure:', networkErr?.message);
+    console.error('[NotchPay Bridge] Network failure:', networkErr?.message);
     throw new PaymentError(reason === 'UNKNOWN' ? 'NETWORK_ERROR' : reason, networkErr?.message);
   }
 
@@ -146,13 +158,14 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
   if (!response.ok) {
     const rawError: string = result?.reason || result?.error || result?.detail || result?.message || 'Gateway handshake rejected.';
     const reason: PaymentErrorReason = (result?.reason as PaymentErrorReason) || classifyError(rawError);
-    console.error('[EataPay Bridge] Payment rejected:', rawError);
+    console.error('[NotchPay Bridge] Payment rejected:', rawError);
     throw new PaymentError(reason, rawError);
   }
 
   return {
     success: true,
     trxID: (result?.trxID || result?.reference || '') as string,
+    authorizationUrl: (result?.authorizationUrl as string) || null,
     data: result,
   } satisfies PaymentInitiationResult;
 }

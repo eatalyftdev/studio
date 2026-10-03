@@ -65,3 +65,17 @@ GoogleService-Info.plist
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# python bytecode (jarvis test runs)
+__pycache__/
+*.py[cod]
+
+# supabase CLI local state (contains project ref / pooler url)
+supabase/.temp/
+
+# stray tool artifacts
+gemini-code-*.json
+firebase-debug.log
+ui-debug.log
+firestore-debug.log
+*.pidb

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { calculateRideFare } from '@/lib/fare';
-import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { fetchDriverRequestsInTx, syncDriverRequestsWrite } from '@/lib/sync-driver-request';
 import { verifyToken } from '@/lib/api-auth';
 import { loadCommissionRates } from '@/lib/commission-loader';
@@ -20,26 +19,8 @@ export async function POST(request: NextRequest) {
   const driverId = authResult.decoded.uid;
 
   const body = await request.json();
-  const authHeader = request.headers.get('Authorization');
 
-  const upstream = await proxyToService(
-    `${RIDE_API_URL}/api/rides/complete`,
-    'POST',
-    authHeader,
-    body
-  );
-
-  if (upstream) {
-    if (upstream.ok) {
-      const data = await upstream.json();
-      return NextResponse.json(data);
-    }
-    if (upstream.status < 500) {
-      const data = await upstream.json().catch(() => ({}));
-      return NextResponse.json(data, { status: upstream.status });
-    }
-  }
-
+  // Monolith: ride completion executes in-app (no external microservice).
   const db = getDb();
   if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'Service temporarily unavailable.' }, { status: 503 });
 

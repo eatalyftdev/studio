@@ -11,6 +11,7 @@
 
 import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { getApp } from 'firebase/app';
+import { FIRESTORE_DATABASE_ID } from './firebase/database-id';
 
 /* ─────────────────────────────────────────────────────────────────────────── */
 /*  Firebase / SDK error code → friendly message map                           */
@@ -148,7 +149,7 @@ export async function logServerError(entry: ServerLogEntry): Promise<void> {
   if (typeof window === 'undefined') return;
 
   try {
-    const db = getFirestore(getApp());
+    const db = getFirestore(getApp(), FIRESTORE_DATABASE_ID);
     await addDoc(collection(db, 'server_logs'), {
       title: entry.title || 'Error',
       userMessage: entry.userMessage || '',

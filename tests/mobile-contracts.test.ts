@@ -28,7 +28,9 @@ test('XAF→target conversion stays integer', () => {
 });
 
 test('formatMinor renders currency-tagged strings', () => {
-  assert.match(formatMinor(25000, 'XAF'), /25[ , ]?000/);
+  // Group separator may be a regular space, NBSP (U+00A0) or narrow NBSP
+  // (U+202F) depending on the Intl locale data — accept all three.
+  assert.match(formatMinor(25000, 'XAF'), /25[, \u00a0\u202f]?000/);
   assert.match(formatMinor(25000, 'XAF'), /FCFA|XAF|₣/);
   assert.match(formatMinor(1600, 'USD', 'en-US'), /\$/);
 });

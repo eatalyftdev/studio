@@ -76,10 +76,18 @@ weak password and expects `400` (Fix 1 proof).
 
 | Method | Path | Auth | Expect |
 |---|---|---|---|
-| POST | `/api/webhook/mesomb` | `hmac` (`X-MeSomb-Webhook-Signature`) | unsigned → `401`; only place that settles payments |
+| POST | `/api/webhook/notchpay` | `hmac` (`x-notch-signature`, raw body) | empty body → `400`; bad signature → `401`; duplicate event id → `200` no-op. **Single source of truth for Notch-routed payments.** |
+| POST | `/api/webhook/mesomb` | `hmac` (`X-MeSomb-Webhook-Signature`) | unsigned → `401`; drain/fallback only (MeSomb-routed payments) |
 | POST | `/api/mesomb/callback` | delegates to above | — |
 | POST | `/api/webhooks/whatsapp` | `hmac` (`X-Hub-Signature-256`, raw body) | GET verify: bad token → `403` |
-| POST | `/api/payments/initiate` | `session`/`v2` | dispatch (simulation flag honoured) |
+| POST | `/api/payments/initiate` | `session`/`v2` | routes Notch → MeSomb; **no active gateway → `503 INIT_FAILED`**; unknown method → `400 UNSUPPORTED_METHOD` |
+| GET | `/api/payments/status?ref=<trxID>` | `session` | Notch-routed → API re-verify; MeSomb-routed → Firestore status |
+| GET | `/api/transactions/<trxID>` | `session` | poll fallback (owns check) |
+| GET | `/payment/return?trxID=<trxID>` | public | hosted-checkout return — polls server truth, never trusts query params |
+
+**Reference format (all payments):** `EATALYFT-<SERVICE_TYPE>[-<AGENCY_SLUG>][-<BRANCH_SLUG>]-<UNIQUE_ID>` —
+service types `RIDE · FOOD · PARCEL · BUS · HOTEL · RENTAL · WALLET`
+(see `src/lib/payments/reference.ts`).
 
 ## 6. Admin (RBAC)
 

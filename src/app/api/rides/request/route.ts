@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getMessaging } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { haversineDistance } from '@/lib/utils';
-import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 import { withAuth } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
@@ -36,7 +35,6 @@ export const dynamic = 'force-dynamic';
 
 export const POST = withAuth(async (request, decoded) => {
   const userId = decoded.uid;
-  const authHeader = request.headers.get('Authorization');
 
   let payload;
   try {
@@ -45,26 +43,7 @@ export const POST = withAuth(async (request, decoded) => {
     return NextResponse.json({ error: "Invalid JSON format." }, { status: 400 });
   }
 
-  // 1. Try Railway rides microservice first
-  const upstream = await proxyToService(
-    `${RIDE_API_URL}/api/rides/request`,
-    'POST',
-    authHeader,
-    payload
-  );
-
-  if (upstream) {
-    if (upstream.ok) {
-      const data = await upstream.json();
-      return NextResponse.json(data);
-    }
-    if (upstream.status < 500) {
-      const data = await upstream.json().catch(() => ({}));
-      return NextResponse.json(data, { status: upstream.status });
-    }
-  }
-
-  // 2. Fallback: internal Firebase Admin SDK logic
+  // Monolith: rides execute in-app (no external microservice).
   const db = getDb();
   const messaging = getMessaging();
 

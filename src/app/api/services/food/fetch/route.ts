@@ -7,8 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * @fileOverview Privileged Food Mission Fetch Node.
- * Uses Admin SDK to retrieve vendor-specific manifests.
- * Synchronized with the Railway backend architecture.
+ * Uses Admin SDK to retrieve vendor-specific manifests (monolith: in-app only).
  */
 export async function GET(request: NextRequest) {
   const authResult = await verifyToken(request);

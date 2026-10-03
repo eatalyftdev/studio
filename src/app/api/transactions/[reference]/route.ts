@@ -3,7 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { withAuth } from '@/lib/api-auth';
 import { normalizePaymentStatus } from '@/lib/payment-status';
-import { checkTransaction } from '@/lib/mesomb-client';
+import { retrievePayment } from '@/lib/notchpay-service';
 import { syncPaymentFinal } from '@/lib/payment-sync';
 
 export const runtime = 'nodejs';
@@ -18,9 +18,9 @@ export const dynamic = 'force-dynamic';
  *
  * Status values returned:
  *   pending    — created, not yet dispatched
- *   processing — dispatched to MeSomb, awaiting USSD confirmation
+ *   processing — dispatched to Notch Pay, awaiting confirmation
  *   success    — webhook confirmed SUCCESSFUL
- *   failed     — webhook confirmed FAILED or microservice rejected
+ *   failed     — webhook confirmed FAILED or gateway rejected
  *
  * The caller owns this transaction (uid check enforced).
  */
@@ -83,69 +83,92 @@ export const GET = withAuth(async (request: NextRequest, decoded) => {
     // gateway status endpoint is a safe reconciliation fallback when a webhook
     // is delayed or lost: no funds are credited, but all UI readers converge.
     if (status === 'processing') {
-      const gatewayResult = await checkTransaction(reference);
-      const gatewayStatus = normalizePaymentStatus(
-        gatewayResult.status,
-        gatewayResult.event_type || gatewayResult.eventType || gatewayResult.type
-      );
-
-      if (gatewayStatus === 'failed' || gatewayStatus === 'success') {
-        status = gatewayStatus;
-        gatewayTrxId = gatewayResult.transactionId || gatewayResult.fin_trx_id || gatewayResult.pk || gatewayTrxId;
-        const completedAt = new Date();
-        const terminalUpdate = {
-          status: gatewayStatus,
-          gatewayTrxId,
-          gatewayStatus: gatewayResult.status ?? null,
-          updatedAt: completedAt,
-          completedAt,
-        };
-
-        // Reconcile in a Firestore transaction so a webhook racing this poll
-        // cannot double-credit a wallet or regress a terminal state.
-        await db.runTransaction(async (firestoreTx) => {
-          const currentSnap = await firestoreTx.get(txRef);
-          const current = currentSnap.data() ?? {};
-          const currentStatus = normalizePaymentStatus(current.status ?? 'PENDING');
-          if (currentStatus !== 'processing') return;
-
-          firestoreTx.set(txRef, terminalUpdate, { merge: true });
-          firestoreTx.set(db.collection('users').doc(txData.userId).collection('transactions').doc(reference), terminalUpdate, { merge: true });
-          firestoreTx.set(db.collection('payments').doc(reference), {
-            status: gatewayStatus === 'success' ? 'SUCCESS' : 'FAILED',
-            trxID: reference,
-            finTrxId: gatewayTrxId,
+      // Prefer the stored Notch reference for re-verification; fall back to trxID.
+      // MeSomb-fallback charges hold a MeSomb reference, so only re-verify via
+      // the Notch API when this transaction was routed to Notch Pay.
+      const gatewayName = String(txData.gateway || txData.provider || 'notchpay').toLowerCase();
+      const verifyRef = (txData.notchReference as string) || reference;
+      let gatewayStatus: ReturnType<typeof normalizePaymentStatus> = 'processing';
+      let gatewayTrxIdOut: string | null = gatewayTrxId;
+      let gatewayRawStatus: string | null = null;
+      try {
+        const r = gatewayName === 'notchpay' ? await retrievePayment(verifyRef) : null;
+        if (!r) {
+          // Non-Notch (MeSomb drain) rows keep their Firestore status until the
+          // MeSomb webhook or manual reconciliation finalizes them.
+          throw new Error('non-notch gateway — skip API re-verify');
+        }
+        gatewayStatus = normalizePaymentStatus(
+          r.status === 'success' ? 'SUCCESS' : r.status === 'failed' ? 'FAILED' : 'PENDING'
+        );
+        gatewayTrxIdOut = ((r.transaction as any)?.reference as string) || gatewayTrxId;
+        gatewayRawStatus = r.status;
+        if (gatewayStatus === 'failed' || gatewayStatus === 'success') {
+          status = gatewayStatus;
+          gatewayTrxId = gatewayTrxIdOut;
+          const completedAt = new Date();
+          const terminalUpdate = {
+            status: gatewayStatus,
+            gateway: gatewayName,
+            gatewayTrxId,
+            notchReference: (txData.notchReference as string) || gatewayTrxId,
+            gatewayStatus: gatewayRawStatus,
             updatedAt: completedAt,
-          }, { merge: true });
+            completedAt,
+          };
 
-          if (txData.paymentRequestId) {
-            firestoreTx.set(db.collection('payment_requests').doc(txData.paymentRequestId), {
+          await db.runTransaction(async (firestoreTx) => {
+            const currentSnap = await firestoreTx.get(txRef);
+            const current = currentSnap.data() ?? {};
+            const currentStatus = normalizePaymentStatus(current.status ?? 'PENDING');
+            if (currentStatus !== 'processing') return;
+
+            firestoreTx.set(txRef, terminalUpdate, { merge: true });
+            firestoreTx.set(db.collection('users').doc(txData.userId).collection('transactions').doc(reference), terminalUpdate, { merge: true });
+            firestoreTx.set(db.collection('payments').doc(reference), {
               status: gatewayStatus === 'success' ? 'SUCCESS' : 'FAILED',
-              ...(gatewayStatus === 'failed' ? { failureCode: gatewayResult.status ?? 'PAYMENT_FAILED' } : {}),
-              updatedAt: completedAt,
-              completedAt,
-            }, { merge: true });
-          }
-
-          if (gatewayStatus === 'success' && (txData.type === 'credit' || txData.serviceType === 'Wallet' || txData.serviceType === 'Top-Up') && txData.userId && Number(txData.amount) > 0) {
-            firestoreTx.set(db.collection('wallets').doc(txData.userId), {
-              balance: FieldValue.increment(Number(txData.amount)),
+              trxID: reference,
+              finTrxId: gatewayTrxId,
               updatedAt: completedAt,
             }, { merge: true });
-          }
-        });
 
-        await syncPaymentFinal({
-          firebaseRef: reference,
-          userId: txData.userId,
-          serviceType: txData.serviceType,
-          serviceId: txData.serviceId ?? null,
-          amountXaf: txData.amount,
-          provider: txData.method,
-          providerRef: gatewayTrxId,
-          status: gatewayStatus,
-          metadata: { reconciledBy: 'transaction-status-poll', gatewayStatus: gatewayResult.status ?? null },
-        });
+            if (txData.paymentRequestId) {
+              firestoreTx.set(db.collection('payment_requests').doc(txData.paymentRequestId), {
+                status: gatewayStatus === 'success' ? 'SUCCESS' : 'FAILED',
+                ...(gatewayStatus === 'failed' ? { failureCode: gatewayRawStatus ?? 'PAYMENT_FAILED' } : {}),
+                updatedAt: completedAt,
+                completedAt,
+              }, { merge: true });
+            }
+
+            if (gatewayStatus === 'success' && (txData.type === 'credit' || txData.serviceType === 'Wallet' || txData.serviceType === 'Top-Up') && txData.userId && Number(txData.amount) > 0) {
+              firestoreTx.set(db.collection('wallets').doc(txData.userId), {
+                balance: FieldValue.increment(Number(txData.amount)),
+                updatedAt: completedAt,
+              }, { merge: true });
+            }
+          });
+
+          await syncPaymentFinal({
+            firebaseRef: reference,
+            userId: txData.userId,
+            serviceType: txData.serviceType,
+            serviceCode: txData.serviceCode ?? null,
+            serviceId: txData.serviceId ?? null,
+            amountXaf: txData.amount,
+            provider: gatewayName,
+            gateway: gatewayName,
+            providerRef: gatewayTrxId,
+            agencyId: txData.agencyId ?? null,
+            agencySlug: txData.agencySlug ?? null,
+            branchId: txData.branchId ?? null,
+            branchSlug: txData.branchSlug ?? null,
+            status: gatewayStatus,
+            metadata: { reconciledBy: 'transaction-status-poll', gatewayStatus: gatewayRawStatus },
+          });
+        }
+      } catch {
+        // Gateway unreachable — stay on Firestore status; webhook remains authoritative.
       }
     }
 

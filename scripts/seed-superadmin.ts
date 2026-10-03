@@ -16,13 +16,24 @@
 import * as dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 
+import { randomBytes } from 'node:crypto';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { firestoreDatabaseId } from '../src/lib/firebase/database-id';
 
-const ADMIN_EMAIL    = process.env.SEED_ADMIN_EMAIL    ?? 'admin@eatalyft.cm';
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? 'Eatalyft@2025!';
-const ADMIN_NAME     = 'Super Admin';
+/**
+ * ⚠️  PASSWORD POLICY (was: hardcoded 'Eatalyft@2025!' fallback)
+ * A committed default password is a public credential — anyone with repo read
+ * access could sign in as super_admin on any deployment that ran the old
+ * script. The password must now be EXPLICIT, or a strong random one is
+ * generated and printed once. There is deliberately no default.
+ */
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@eatalyft.cm';
+const ADMIN_PASSWORD =
+  process.env.SEED_ADMIN_PASSWORD ?? `El!${randomBytes(15).toString('base64url')}9`;
+const GENERATED_PASSWORD = !process.env.SEED_ADMIN_PASSWORD;
+const ADMIN_NAME = 'Super Admin';
 
 async function main() {
   const projectId   = process.env.FIREBASE_PROJECT_ID;
@@ -35,32 +46,44 @@ async function main() {
     process.exit(1);
   }
 
-  if (!getApps().length) {
-    initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
+  // Initialize the app ONCE, then pass it explicitly — `getFirestore()` has no
+  // `(databaseId)` overload: only `(app?, databaseId?)`.
+  let app = getApps()[0];
+  if (!app) {
+    app = initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
   }
 
-  const auth = getAuth();
-  const db   = getFirestore();
+  const auth = getAuth(app);
+  // ⚠️  MUST pass the named database. `getFirestore()` alone targets
+  // `(default)`, which does not exist on this project — the write would fail
+  // (NOT_FOUND) or land where the app never reads.
+  const db = getFirestore(app, firestoreDatabaseId());
+  console.log(`ℹ️  Firestore database: ${firestoreDatabaseId()}`);
 
   let uid: string;
+  let existed = true;
 
   try {
     const existing = await auth.getUserByEmail(ADMIN_EMAIL);
     uid = existing.uid;
-    console.log(`ℹ️  Firebase Auth user already exists (uid: ${uid})`);
   } catch (err: any) {
-    if (err.code === 'auth/user-not-found') {
-      const newUser = await auth.createUser({
-        email:         ADMIN_EMAIL,
-        password:      ADMIN_PASSWORD,
-        displayName:   ADMIN_NAME,
-        emailVerified: true,
-      });
-      uid = newUser.uid;
-      console.log(`✅ Firebase Auth user created (uid: ${uid})`);
-    } else {
-      throw err;
-    }
+    if (err?.code !== 'auth/user-not-found') throw err; // real failure — don't misreport
+    const newUser = await auth.createUser({
+      email:         ADMIN_EMAIL,
+      password:      ADMIN_PASSWORD,
+      displayName:   ADMIN_NAME,
+      emailVerified: true,
+    });
+    uid = newUser.uid;
+    existed = false;
+    console.log(`✅ Firebase Auth user created (uid: ${uid})`);
+  }
+
+  if (existed) {
+    // The printed password must actually work — reset it on the existing user
+    // too, otherwise the script reports credentials that were never applied.
+    await auth.updateUser(uid, { password: ADMIN_PASSWORD, emailVerified: true });
+    console.log(`ℹ️  Firebase Auth user already exists (uid: ${uid}) — password reset to the value below`);
   }
 
   await auth.setCustomUserClaims(uid, { role: 'super_admin', isSuperAdmin: true });
@@ -90,13 +113,20 @@ async function main() {
     isActive:      true,
   }, { merge: true });
 
-  console.log('✅ Firestore admin + users records upserted');
+  console.log('✅ Firestore admin + users records upserted (named `eatalyft` database)');
   console.log('');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log('  Superadmin seeded successfully!');
   console.log(`  Email:    ${ADMIN_EMAIL}`);
   console.log(`  Password: ${ADMIN_PASSWORD}`);
-  console.log('  ⚠️  Change this password immediately after first login!');
+  if (GENERATED_PASSWORD) {
+    console.log('  ℹ️  This password was GENERATED (SEED_ADMIN_PASSWORD was not set).');
+    console.log('     Copy it now — it will not be shown again.');
+  } else {
+    console.log('  ⚠️  Change this password immediately after first login!');
+  }
+  console.log('  ↳ mustChangePassword=true → you will be forced to /admin/change-password on first login.');
+  console.log('  ↳ To revoke: npm run revoke:admin -- ' + ADMIN_EMAIL);
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 }
 

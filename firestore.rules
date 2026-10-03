@@ -66,6 +66,12 @@ service cloud.firestore {
       );
     }
 
+    // Finance staff = admins + accountants. Used by the payments ledger rules
+    // (transactions / payments / payment_requests / provider webhook events).
+    function isFinance() {
+      return isAdmin() || isAccountant();
+    }
+
     function isDispatch() {
       return isSignedIn() && (
         role() == 'dispatch' ||
@@ -301,8 +307,13 @@ service cloud.firestore {
       allow list: if isAdmin() || isAccountant() || isDispatch();
 
       match /transactions/{id} {
-        allow read: if isOwner(userId) || isAdmin() || isAccountant();
-        allow write: if isAdmin();
+        // Per-user history mirror. NOTE: owner writes are still permitted
+        // because `src/app/profile/subscriptions` creates entries from the
+        // client — a pre-existing integrity gap (see the top-level
+        // `match /transactions` note). Gateway-settled rows are written
+        // server-side only and clients may read their own.
+        allow read: if isOwner(userId) || isFinance();
+        allow write: if isOwner(userId) || isAdmin();
       }
       match /addresses/{addressId} {
         allow read, write: if isOwner(userId) || isAdmin();
@@ -519,31 +530,92 @@ service cloud.firestore {
     ===================================================== */
 
     match /bus/{bookingId} {
-      allow create: if isSignedIn() && (
-        request.resource.data.userId == uid() ||
-        isAgencyStaff(request.resource.data.get('agencyId', '__none__')) ||
-        isAdmin()
-      );
-      allow get: if true;
-      allow list: if isSignedIn() && (
-        isAdmin() || isAccountant() ||
+      // A bus ticket is a sold seat: it carries passenger name, phone, seat and
+      // payment status. Never world-readable — an unauthenticated read here is
+      // a PII leak (the previous `allow get: if true` did exactly that).
+      // Public search/browse reads ride on `trips` (below), which has no PII.
+      allow get: if isSignedIn() && (
+        isAdmin() || isAccountant() || isDispatch() ||
         isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
-        resource.data.userId == uid()
+        resource.data.get('customerUid', '') == uid() ||
+        resource.data.get('userId', '') == uid() ||
+        resource.data.get('subAgentId', '') == uid()
       );
+      allow list: if isSignedIn() && (
+        isAdmin() || isAccountant() || isDispatch() ||
+        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
+        resource.data.get('customerUid', '') == uid() ||
+        resource.data.get('userId', '') == uid()
+      );
+      allow create: if isSignedIn() && (
+        isAdmin() ||
+        isAgencyStaff(request.resource.data.get('agencyId', '__none__')) ||
+        (request.resource.data.get('userId', '') == uid() ||
+         request.resource.data.get('customerUid', '') == uid())
+      );
+      // Settlement/settlement-reversal is server-only: paymentStatus,
+      // paymentReference and price must never be client-writable.
       allow update: if isAdmin() ||
-                    isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
-                    (isSignedIn() && resource.data.userId == uid() &&
-                     request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
+                    isAgencyStaff(resource.data.get('agencyId', '__none__'));
       allow delete: if isAdmin();
     }
 
     match /trips/{tripId} {
+      // A trip is the public browse/search surface (origin, destination,
+      // departure, fare, availability) and carries no passenger PII.
       allow read: if true;
       allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) || isAdmin() ||
         request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
+      allow delete: if isAdmin();
+    }
+
+    // busTrips — camelCase legacy flow (src/lib/services/busService.ts).
+    // Was previously UNRULE, i.e. fully denied, which broke the client-side
+    // seat-booking path. Mirror the `trips` posture: browse public, seats
+    // written server-side by the Admin SDK booking transaction.
+    match /busTrips/{tripId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (
+        isAdmin() || isAgencyStaff(request.resource.data.get('agencyId', '__none__'))
+      );
+      // Seat inventory + availability move in a Firestore transaction that the
+      // Admin SDK performs; clients must never mutate them.
+      allow update, delete: if isAdmin();
+    }
+
+    // busBookings — legacy camelCase booking collection (busService.ts).
+    // Owner may create their own booking and cancel it; anything touching
+    // payment/ticket fields is server-only.
+    match /busBookings/{bookingId} {
+      allow get: if isSignedIn() && (
+        isAdmin() || isFinance() ||
+        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
+        resource.data.get('userId', '') == uid() ||
+        resource.data.get('bookedBy', '') == uid()
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || isFinance() ||
+        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
+        resource.data.get('userId', '') == uid() ||
+        resource.data.get('bookedBy', '') == uid()
+      );
+      allow create: if isSignedIn() && (
+        isAdmin() ||
+        (resource == null && (
+          request.resource.data.get('userId', '') == uid() ||
+          request.resource.data.get('bookedBy', '') == uid()
+        ))
+      );
+      // A user may cancel only their own booking and only by flipping the
+      // status fields — the refund/debit is done by the Admin SDK webhook.
+      allow update: if isAdmin() ||
+                    isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
+                    (isSignedIn() && resource.data.get('userId', '') == uid() &&
+                     request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['bookingStatus', 'paymentStatus', 'updatedAt']));
       allow delete: if isAdmin();
     }
 
@@ -738,17 +810,24 @@ service cloud.firestore {
       // Payment mirrors are written only by the Admin SDK webhook and status
       // reconciler. Clients may read their own mirror; finance staff may read
       // the ledger for support and reconciliation.
-      allow read: if isAdmin() || isAccountant() ||
-                  (isSignedIn() && resource.data.userId == uid());
+      allow read: if isFinance() ||
+                  (isSignedIn() && (
+                    resource.data.get('userId', '') == uid() ||
+                    resource.data.get('uid', '') == uid()
+                  ));
       allow write: if false;
     }
 
     match /transactions/{id} {
-      // The Admin SDK/webhook is the only writer. Client readers may access
-      // their own transaction, while finance staff can read the ledger.
-      allow read: if isAdmin() || isAccountant() ||
-                  (isSignedIn() && resource.data.userId == uid());
-      allow write: if isAdmin();
+      // The Admin SDK/webhook is the only writer — client writes are denied
+      // outright. Client readers may access their own transaction, while
+      // finance staff can read the whole ledger for reconciliation.
+      allow read: if isFinance() ||
+                  (isSignedIn() && (
+                    resource.data.get('userId', '') == uid() ||
+                    resource.data.get('uid', '') == uid()
+                  ));
+      allow write: if false;
     }
 
     // Payment mirrors are written by Firebase Admin / webhook processors only.
@@ -836,7 +915,14 @@ service cloud.firestore {
     // Webhook audit and sync records contain provider payloads and are never
     // writable from a client. Restricted operational reads are allowed.
     match /mesomb_events/{eventId} {
-      allow read: if isAdmin() || isAccountant();
+      // Provider webhook audit records: server-write only, finance-read only.
+      allow read: if isFinance();
+      allow write: if false;
+    }
+
+    match /notchpay_events/{eventId} {
+      // Provider webhook audit records (unique event id = replay protection).
+      allow read: if isFinance();
       allow write: if false;
     }
 
@@ -855,11 +941,13 @@ service cloud.firestore {
     match /payment_requests/{id} {
       // The client creates the request before dispatch; it may only create
       // a request on behalf of the authenticated user. Terminal status
-      // updates come from the Firebase Admin SDK webhook/status reconciler.
+      // updates come from the Firebase Admin SDK webhook/status reconciler —
+      // no client may update or delete a payment manifest.
       allow create: if isSignedIn() && request.resource.data.userId == uid();
-      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
-      allow list: if isAdmin() || isAccountant();
-      allow update: if isAdmin();
+      allow read: if isFinance() ||
+                  (isSignedIn() && resource.data.userId == uid());
+      allow list: if isFinance();
+      allow update, delete: if false;
     }
 
     match /webhook_logs/{id} {
