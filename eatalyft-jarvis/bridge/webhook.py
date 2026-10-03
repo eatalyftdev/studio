@@ -4,6 +4,8 @@ GET  /webhook — Meta verification handshake
 POST /webhook — Incoming message processor
 """
 
+import hashlib
+import hmac
 import logging
 import os
 from typing import Any
@@ -17,9 +19,36 @@ from bridge import voice
 
 logger = logging.getLogger(__name__)
 
-WEBHOOK_VERIFY_TOKEN: str = os.environ.get("WEBHOOK_VERIFY_TOKEN", "eatalyft-jarvis-verify")
+# NOTE: no default. A hardcoded fallback token meant anyone who guessed (or read
+# the source) could complete the Meta handshake against a deployment whose
+# operator had not set one. Required-vars validation in bridge.config now
+# refuses to start without it.
+WEBHOOK_VERIFY_TOKEN: str = os.environ.get("WEBHOOK_VERIFY_TOKEN", "")
+
+# Meta signs the RAW request body with the App Secret and sends the digest in
+# X-Hub-Signature-256. This is distinct from the access token.
+META_APP_SECRET: str = os.environ.get("META_APP_SECRET", "")
+
+SIGNATURE_HEADER = "x-hub-signature-256"
 
 webhook_router = APIRouter()
+
+
+def verify_meta_signature(raw_body: bytes, header: str | None, app_secret: str) -> bool:
+    """Validate Meta's ``X-Hub-Signature-256`` HMAC over the raw body.
+
+    Returns False when the header is absent, malformed, or does not match.
+    Comparison is constant-time so the endpoint is not a timing oracle.
+    """
+    if not header or not app_secret:
+        return False
+    if not header.startswith("sha256="):
+        return False
+
+    expected = "sha256=" + hmac.new(
+        app_secret.encode("utf-8"), raw_body, hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected, header)
 
 
 @webhook_router.get("", response_class=PlainTextResponse)
@@ -40,7 +69,23 @@ async def verify_webhook(request: Request) -> str:
 
 @webhook_router.post("")
 async def receive_message(request: Request, background_tasks: BackgroundTasks) -> dict:
-    """Receive and immediately acknowledge an incoming WhatsApp message."""
+    """Receive and immediately acknowledge an incoming WhatsApp message.
+
+    The body is authenticated BEFORE it is parsed or handed to any background
+    work. Without this check anyone who learned the public webhook URL could
+    drive the whole pipeline - mark-read against Meta, invoke the LLM, and send
+    WhatsApp replies to arbitrary phone numbers.
+    """
+    raw_body = await request.body()
+
+    signature = request.headers.get(SIGNATURE_HEADER)
+    if not verify_meta_signature(raw_body, signature, META_APP_SECRET):
+        logger.warning(
+            "Rejected unsigned/invalid webhook POST (signature present: %s)",
+            bool(signature),
+        )
+        raise HTTPException(status_code=401, detail="Invalid signature")
+
     try:
         body: dict[str, Any] = await request.json()
     except Exception:

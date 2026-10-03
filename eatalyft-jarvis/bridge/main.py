@@ -11,10 +11,16 @@ import redis.asyncio as aioredis
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from bridge.config import assert_ready, load_env
 from bridge.meta_api import MetaCloudAPI
 from bridge.session import SessionManager
 from bridge.webhook import webhook_router
 from jarvis.agent import JarvisAgent
+
+# Load .env BEFORE any module reads os.getenv at import time, and validate
+# before the lifespan opens sockets. Previously a missing WHATSAPP_TOKEN
+# surfaced as a bare KeyError from MetaCloudAPI's constructor.
+load_env()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -28,6 +34,7 @@ REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting EATALYFT Jarvis …")
+    assert_ready()
     app.state.redis = await aioredis.from_url(REDIS_URL, decode_responses=True)
     app.state.session = SessionManager(app.state.redis)
     app.state.jarvis = JarvisAgent()

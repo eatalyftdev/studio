@@ -70,6 +70,44 @@ next-env.d.ts
 __pycache__/
 *.py[cod]
 
+# python virtualenv for eatalyft-jarvis (local only, never commit)
+eatalyft-jarvis/.venv/
+.venv/
+venv/
+ENV/
+env/
+
+# python bytecode/artifacts inside the jarvis service
+eatalyft-jarvis/memory/
+*.egg-info/
+
+# ── stray tracked artifacts (untracked 2026-10-03) ──────────────────
+# Local run logs. *.log was already ignored but these two were force-added
+# before that rule existed, so the ignore never applied to them.
+/dev.log
+/dev-server.out.log
+/dev-server.err.log
+/dev-local.out.log
+/dev-local.err.log
+
+# Stray editor/OS marker file
+/.modified
+
+# Local tool state. .freebuff holds a SQLite DB plus -wal/-shm sidecars;
+# those must never be committed (a -wal can hold uncommitted transactions).
+/.freebuff/
+
+# Generated code-intelligence index. Its .md/.mmd write-ups are generated
+# from the source tree and go stale; regenerate rather than review in git.
+/.code-intelligence/
+
+# Never commit SQLite or its sidecars, anywhere.
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
 # supabase CLI local state (contains project ref / pooler url)
 supabase/.temp/
 
