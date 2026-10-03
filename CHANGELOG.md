@@ -1,5 +1,56 @@
 # EataLyft CHANGELOG (human-verified edits only)
 
+## 2026-10-03 — JARVIS Python service: install/run reliability + webhook auth
+
+### Security: the WhatsApp webhook accepted anonymous requests (fixed)
+
+`POST /webhook` performed **no authentication at all**. Verified against the
+running service: an anonymous POST returned `HTTP 200 {"status":"ok"}` and
+queued the full pipeline — mark-read against Meta, an LLM invocation, and a
+WhatsApp reply to a caller-chosen phone number. Anyone who learned the public
+webhook URL could send messages as the business.
+
+`GET /webhook` also fell back to a hardcoded token `eatalyft-jarvis-verify`, so
+the Meta handshake succeeded on any deployment whose operator had not set one
+(verified: `HTTP 200`, challenge echoed).
+
+- `POST /webhook` now verifies Meta's `X-Hub-Signature-256` HMAC-SHA256 over
+  the **raw body** against `META_APP_SECRET`, constant-time, **before** the body
+  is parsed or any background work is scheduled.
+- `WEBHOOK_VERIFY_TOKEN` has no default and is a required variable.
+- Tests sign payloads the way Meta does, and assert 401 for unsigned,
+  bad-signature and tampered-body requests.
+
+After: anonymous POST `401`, default token `403`, correct token `200`.
+
+### Config: fail fast instead of a bare `KeyError`
+
+Missing config used to surface as `KeyError: 'WHATSAPP_TOKEN'` from inside the
+lifespan handler, with no hint what to set. New `bridge/config.py` resolves
+`.env` relative to the service root (so the service boots identically from the
+repo root, from `eatalyft-jarvis/`, or a container), lists every unset required
+variable with its purpose, and exits 1.
+
+### Dependencies and hygiene
+
+- `numpy` declared explicitly — imported by `jarvis/memory.py` but previously
+  only present transitively.
+- `.env.example` reduced to names only, so nothing can be pasted into
+  production by accident; added the variables it was missing (`META_APP_SECRET`,
+  `ANTHROPIC_MODEL`, `EMBEDDING_MODEL`, `MEMORY_DIR`, `MEMORY_TOP_K`).
+- `eatalyft-jarvis/.venv/` gitignored.
+
+### Hosting decision (documented, not deployed)
+
+**Separate always-on host (Railway), not Vercel serverless.** `torch` is a
+528.9 MB wheel against Vercel's 500 MB Python function limit, and
+`jarvis/memory.py` writes a FAISS index to local disk that serverless discards
+on every cold start. Existing `deploy/Dockerfile`, `deploy/railway.toml`,
+`deploy/docker-compose.yml` and `deploy/nginx.conf` are ready to use. Rationale
+and measured limits: `docs/JARVIS-HOSTING.md`.
+
+Python suite: **17 → 23 passing**.
+
 ## 2026-10-02 — Firestore database identity + ledger cutover audit
 
 ### Firestore targets the named database `eatalyft` (fixed)

@@ -31,6 +31,112 @@
 
 ---
 
+## Running the Python service (JARVIS)
+
+JARVIS is the only Python in the monolith. It is a WhatsApp AI assistant
+(FastAPI + uvicorn) and the sole exception to the "JARVIS stays separate" rule.
+
+### Working directory
+
+**All commands must run from `eatalyft-jarvis/`.** The skill modules under
+`skills/` load by relative path, so running pytest from the repo root fails
+every skill test.
+
+### Local setup
+
+```bash
+# Windows (PowerShell)
+cd eatalyft-jarvis
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install -r requirements-voice.txt   # optional Kokoro TTS
+
+# bash equivalent
+cd eatalyft-jarvis
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+CI installs only the core deps (`fastapi`, `httpx`, `redis`, `pytest`,
+`pytest-asyncio`). Whisper/Kokoro/FAISS are optional at runtime — `voice.py`
+and `memory.py` log a warning and degrade instead of failing.
+
+### Run
+
+```bash
+# Windows
+.venv\Scripts\python.exe -m uvicorn bridge.main:app --host 127.0.0.1 --port 8000
+
+# bash
+python -m uvicorn bridge.main:app --host 127.0.0.1 --port 8000
+```
+
+Smoke test:
+
+```bash
+curl http://127.0.0.1:8000/health
+# {"status":"ok|degraded","version":"2.0.0","services":{...}}
+```
+
+`degraded` means a dependency is down — most commonly `redis`, which is not
+running locally. It is not an error state.
+
+Note `npm run dev` boots a **production** Next server (`next start`) and needs
+a completed build; it is unrelated to this service.
+
+### Tests
+
+```bash
+cd eatalyft-jarvis
+.venv\Scripts\python.exe -m pytest -q     # 23 passed
+```
+
+### Environment variables
+
+`bridge/config.py` loads `.env` from the **service root** (not cwd) and refuses
+to start if a required variable is missing, printing each one with its purpose.
+
+Required: `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID`, `META_APP_SECRET`,
+`WEBHOOK_VERIFY_TOKEN`, `JARVIS_SERVICE_KEY`, `EATALYFT_API_URL`, `REDIS_URL`.
+
+Optional: `ADMIN_PHONE`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `JARVIS_ENGINE`,
+`JARVIS_MODEL`, `OLLAMA_BASE_URL`, `EMBEDDING_MODEL`, `MEMORY_DIR`,
+`MEMORY_TOP_K`, `SESSION_TTL`, `WHISPER_MODEL`, `ENABLE_VOICE_REPLY`,
+`GOOGLE_APPLICATION_CREDENTIALS`.
+
+`JARVIS_SERVICE_KEY` must match `JARVIS_SERVICE_KEY` / `EATALYFT_API_KEY` on the
+Next.js side — it is the bearer token JARVIS presents to every `/api/v1/*` and
+`/api/admin/*` call, verified in `src/lib/jarvis-auth.ts` with a timing-safe
+compare that fails closed (503 when unconfigured).
+
+### Security model
+
+| Endpoint | Auth |
+|---|---|
+| `GET /health` | Public. Returns service status only — never config values. |
+| `GET /webhook` | Meta subscribe handshake against `WEBHOOK_VERIFY_TOKEN`. No hardcoded default. |
+| `POST /webhook` | `X-Hub-Signature-256` HMAC-SHA256 over the raw body, verified against `META_APP_SECRET` with a constant-time compare, **before** the body is parsed or any work is scheduled. |
+
+JARVIS is never callable anonymously. Both were exploitable before this
+section existed — see CHANGELOG.
+
+### Hosting
+
+**Separate always-on host (Railway), not Vercel serverless.** `torch` alone is
+a 528.9 MB wheel against Vercel's 500 MB Python function limit, and the service
+also writes a FAISS index to local disk, which serverless discards on every
+cold start. Full rationale, measured limits and config: `docs/JARVIS-HOSTING.md`.
+
+Existing, ready to use: `deploy/Dockerfile`, `deploy/railway.toml`,
+`deploy/docker-compose.yml` (bridge + celery + redis + ollama + nginx),
+`deploy/nginx.conf`.
+
+---
+
 ## 1. Auth System
 
 ### Primary Auth — Firebase + Custom Session JWT
