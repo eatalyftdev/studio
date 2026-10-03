@@ -20,6 +20,12 @@ _PLACEHOLDERS = {
     "PHONE_NUMBER_ID": "000000000000000",
     # Keep the lifespan handler from trying to dial a real Redis.
     "REDIS_URL": "redis://localhost:6379",
+    # bridge.config.assert_ready() refuses to start without these. The webhook
+    # handshake and the X-Hub-Signature-256 check both read them.
+    "WEBHOOK_VERIFY_TOKEN": "test-verify-token-not-real",
+    "META_APP_SECRET": "test-app-secret-not-real",
+    "JARVIS_SERVICE_KEY": "test-service-key-not-real",
+    "EATALYFT_API_URL": "http://localhost:5000",
 }
 
 for _key, _value in _PLACEHOLDERS.items():
