@@ -10,9 +10,9 @@
 
 $ErrorActionPreference = 'Stop'
 
-$root   = 'F:\Git Projects\studio'
-$srcDir = Join-Path $root 'supabase\migrations'
-$master = Join-Path $root 'supabase\schema\000_master_schema.sql'
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$srcDir = Join-Path $repoRoot 'supabase\migrations'
+$master = Join-Path $repoRoot 'supabase\schema\000_master_schema.sql'
 
 if (-not (Test-Path -LiteralPath $master)) { throw 'Master schema missing - nothing to verify.' }
 $mRaw = [IO.File]::ReadAllText($master)
@@ -36,6 +36,6 @@ foreach ($f in $forwards) {
 $report.Add('ALL_CONTAINED: ' + $ok)
 $reportText = ($report -join [Environment]::NewLine)
 
-$outFile = Join-Path $root 'supabase/schema/CONTAINMENT-REPORT.txt'
+$outFile = Join-Path $repoRoot 'supabase\schema\CONTAINMENT-REPORT.txt'
 [IO.File]::WriteAllText($outFile, $reportText + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding($false)))
 Write-Output ('WROTE: ' + $outFile)
