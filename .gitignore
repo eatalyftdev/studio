@@ -73,6 +73,13 @@ __pycache__/
 # supabase CLI local state (contains project ref / pooler url)
 supabase/.temp/
 
+# playwright e2e artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.last-run.json
+
 # stray tool artifacts
 gemini-code-*.json
 firebase-debug.log
