@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import { firestoreDatabaseId } from "../src/lib/firebase/database-id";
 
 let _app: admin.app.App | null = null;
 
@@ -32,8 +33,20 @@ export function getFirebaseAdmin(): admin.app.App {
   return _app;
 }
 
-export function getFirestore(): admin.firestore.Firestore {
-  return getFirebaseAdmin().firestore();
+/**
+ * MUST pass the named database. `App.firestore()` with no argument resolves to
+ * `(default)`, which does not exist on this project — reads would come back
+ * empty (or NOT_FOUND) while the app happily serves data from `eatalyft`.
+ *
+ * Named `getNamedFirestore`, NOT `getFirestore`: this wrapper shadows the
+ * firebase-admin export of the same name, and the repo's CI guard
+ * (tests/firestore-database-id.test.ts) is a text scanner that cannot tell a
+ * local wrapper from the admin import — so `getFirestore()` call sites below
+ * were reported as bare calls targeting `(default)` even though this function
+ * supplies the database ID. The distinct name keeps the guard strict.
+ */
+export function getNamedFirestore(): admin.firestore.Firestore {
+  return getFirebaseAdmin().firestore(firestoreDatabaseId());
 }
 
 export function getAuth(): admin.auth.Auth {
@@ -61,7 +74,7 @@ export async function listAllAuthUsers(): Promise<admin.auth.UserRecord[]> {
 export async function getAllDocs(
   collectionPath: string
 ): Promise<Array<{ id: string; data: Record<string, unknown> }>> {
-  const db = getFirestore();
+  const db = getNamedFirestore();
   const snap = await db.collection(collectionPath).get();
   return snap.docs.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
 }
@@ -70,7 +83,7 @@ export async function getAllSubDocs(
   parentPath: string,
   subCollection: string
 ): Promise<Array<{ parentId: string; id: string; data: Record<string, unknown> }>> {
-  const db = getFirestore();
+  const db = getNamedFirestore();
   const parentSnap = await db.collection(parentPath).get();
   const results: Array<{ parentId: string; id: string; data: Record<string, unknown> }> = [];
 
@@ -88,7 +101,7 @@ export async function getAllSubDocs(
 }
 
 export async function countCollection(collectionPath: string): Promise<number> {
-  const db = getFirestore();
+  const db = getNamedFirestore();
   try {
     const snap = await db.collection(collectionPath).count().get();
     return snap.data().count;

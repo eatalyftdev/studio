@@ -18,9 +18,10 @@ export const auth = getApps().length
   ? getAuth(app)
   : initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
 
-// Named Firestore database. This project has no `(default)` database, so
-// omitting the ID makes every read/write fail with NOT_FOUND.
-const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || 'eatalyft';
+// Firestore database ID. This project has exactly one database, `(default)`,
+// which is also the SDK default; it is passed explicitly so the target can
+// never drift with an environment override.
+const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
 
 export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 export default app;
