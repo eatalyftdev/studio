@@ -39,6 +39,7 @@ jobs:
   expo-doctor:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         app: [mobile/customer, mobile/driver, mobile/vendor, mobile/agent, apps/eatalyft-realtor]
     steps:
