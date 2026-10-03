@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic';
  * POST /api/cron/parcel-reassign — expire stale assignment offers and
  * re-offer to the next-nearest agent (timeout reassignment).
  *
- * Auth: CRON_SECRET (or ADMIN_SECRET) Bearer — called by Vercel Cron every
- * minute. Never exposed to clients.
+ * Auth: CRON_SECRET (or ADMIN_SECRET) Bearer — called by Vercel Cron daily
+ * (Hobby limit). Never exposed to clients.
  */
 export async function POST(request: NextRequest) {
   const presented = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
