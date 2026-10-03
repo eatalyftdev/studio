@@ -58,10 +58,9 @@ const ENV_MANIFEST: EnvVar[] = [
   { name: 'AWS_SECRET_ACCESS_KEY', required: false, description: 'AWS secret access key' },
   { name: 'AWS_S3_BUCKET',         required: false, description: 'S3 bucket name for file uploads' },
 
-  /* WhatsApp — Twilio */
-  { name: 'TWILIO_ACCOUNT_SID',     required: false, description: 'Twilio account SID for WhatsApp messaging' },
-  { name: 'TWILIO_AUTH_TOKEN',      required: false, description: 'Twilio auth token' },
-  { name: 'TWILIO_WHATSAPP_FROM',   required: false, description: 'Twilio WhatsApp sender number' },
+  /* WhatsApp — Twilio: REMOVED. The only caller was src/api/whatsapp/twilio.ts,
+     which sat outside src/app/ and was therefore never routed. Live WhatsApp
+     delivery is the Meta Cloud API via src/lib/meta-whatsapp.ts. */
 ];
 
 let checked = false;

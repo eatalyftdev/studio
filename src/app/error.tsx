@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { releaseAllScrollLocks } from '@/lib/scroll-lock';
 
 export default function Error({
   error,
@@ -14,6 +15,9 @@ export default function Error({
 
   useEffect(() => {
     console.error('[RouteError]', error);
+    // The subtree that crashed may have held a body scroll lock whose cleanup
+    // React discarded along with it. Release it so the fallback UI works.
+    releaseAllScrollLocks();
   }, [error]);
 
   const isPermissionError =

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { acquireScrollLock, releaseScrollLock } from '@/lib/scroll-lock';
 
 /**
  * Returns `true` when the document is in RTL mode. Watches the `dir`
@@ -31,23 +32,18 @@ export function useIsRtl(): boolean {
  * open. Uses the body-fixed pattern so iOS Safari doesn't rubber-band.
  */
 export function useLockBodyScroll(locked: boolean): void {
+  // The pre-lock snapshot now lives in the scroll-lock registry rather than in
+  // this closure, so `releaseAllScrollLocks()` can restore the body even if
+  // this component never gets to run its cleanup (throw during init, error
+  // boundary swap, unhandled rejection). Without that, a single failure left
+  // the body at `position: fixed` and the page could not be scrolled or
+  // clicked at all.
+  const KEY = 'nav-drawer';
+
   React.useEffect(() => {
     if (!locked) return;
-    const prevOverflow = document.body.style.overflow;
-    const scrollY = window.scrollY;
-
-    document.body.style.overflow = 'hidden';
-    document.body.style.position = 'fixed';
-    document.body.style.top = `${-scrollY}px`;
-    document.body.style.width = '100%';
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.body.style.position = '';
-      document.body.style.top = '';
-      document.body.style.width = '';
-      window.scrollTo(0, scrollY);
-    };
+    acquireScrollLock(KEY);
+    return () => releaseScrollLock(KEY);
   }, [locked]);
 }
 

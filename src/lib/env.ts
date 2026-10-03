@@ -78,11 +78,13 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'FB_PROJECT_ID', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_PROJECT_ID', boot: false },
   { key: 'FB_CLIENT_EMAIL', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_CLIENT_EMAIL', boot: false },
   { key: 'FB_PRIVATE_KEY', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_PRIVATE_KEY', boot: false },
-  // Firestore database ID (NOT the RTDB URL). This project has no `(default)`
-  // database; omitting the ID silently targets `(default)` and fails NOT_FOUND.
-  { key: 'FIREBASE_DATABASE_ID', usedBy: 'src/lib/firebase/database-id.ts', purpose: 'Named Firestore database (live DB is `eatalyft`); code defaults to eatalyft', boot: false },
-  { key: 'NEXT_PUBLIC_FIREBASE_DATABASE_ID', usedBy: 'src/firebase/index.ts, src/lib/firebase/client.ts', purpose: 'Browser-side Firestore database ID (eatalyft)', boot: false },
-  { key: 'EXPO_PUBLIC_FIREBASE_DATABASE_ID', usedBy: 'mobile/shared/firebase.ts, apps/eatalyft-realtor', purpose: 'Mobile Firestore database ID (eatalyft)', boot: false },
+  // Firestore database ID (NOT the RTDB URL). Project studio-5970129460-290fb
+  // has exactly one database, `(default)` (STANDARD), which is also the SDK
+  // default. The ID is still passed explicitly everywhere so that the target is
+  // never inferred and cannot drift via an environment override.
+  { key: 'FIREBASE_DATABASE_ID', usedBy: 'src/lib/firebase/database-id.ts', purpose: 'Firestore database id (server-side); live DB is `(default)`', boot: false },
+  { key: 'NEXT_PUBLIC_FIREBASE_DATABASE_ID', usedBy: 'NOT WIRED - browser code reads the FIRESTORE_DATABASE_ID constant instead', purpose: 'Reserved for browser-side overrides; currently unused', boot: false },
+  { key: 'EXPO_PUBLIC_FIREBASE_DATABASE_ID', usedBy: 'mobile/shared/firebase.ts, apps/eatalyft-realtor', purpose: 'Mobile Firestore database id ((default))', boot: false },
   // Notch Pay (single gateway — MTN/Orange/cards/wallets)
   { key: 'NOTCHPAY_PUBLIC_KEY', usedBy: 'src/lib/notchpay-service.ts', purpose: 'Notch Pay public key (Authorization header); sandbox vs live per env', boot: false },
   { key: 'NOTCHPAY_PRIVATE_KEY', usedBy: 'src/lib/notchpay-service.ts (transfers only)', purpose: 'Notch Pay private key (X-Grant for payouts); needs whitelisted egress IP', boot: false },
@@ -105,9 +107,9 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'META_APP_SECRET', usedBy: 'src/app/api/webhooks/whatsapp', purpose: 'Alt name for Meta app secret', boot: false },
   { key: 'WEBHOOK_VERIFY_TOKEN', usedBy: 'src/app/api/webhooks/whatsapp', purpose: 'Meta webhook verify token', boot: false },
   { key: 'WHATSAPP_ADMIN_NUMBER', usedBy: 'src/lib/otp/*', purpose: 'E.164 admin number for OTP alerts', boot: false },
-  { key: 'TWILIO_ACCOUNT_SID', usedBy: 'src/api/whatsapp/twilio.ts', purpose: 'Twilio alt channel', boot: false },
-  { key: 'TWILIO_AUTH_TOKEN', usedBy: 'src/api/whatsapp/twilio.ts', purpose: 'Twilio alt channel', boot: false },
-  { key: 'TWILIO_WHATSAPP_FROM', usedBy: 'src/api/whatsapp/twilio.ts', purpose: 'Twilio whatsapp:+ sender', boot: false },
+  // NOTE: Twilio (TWILIO_*) was removed. The only caller was the dead
+  // src/api/whatsapp/twilio.ts, which sat outside src/app/ and was never
+  // routed. Live WhatsApp delivery is Meta Cloud API via src/lib/meta-whatsapp.ts.
   // Payments
   { key: 'MESOMB_APPLICATION_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb application key', boot: false },
   { key: 'MESOMB_ACCESS_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb access key', boot: false },

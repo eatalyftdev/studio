@@ -930,7 +930,7 @@ async function phase10(uidMap: UidMap) {
   phaseHeader(10, "Settings + audit logs");
 
   try {
-    const db = (await import("./firebase-export")).getFirestore();
+    const db = (await import("./firebase-export")).getNamedFirestore();
     const settingsDoc = await db.doc("system/settings").get();
     if (settingsDoc.exists) {
       for (const [key, value] of Object.entries(settingsDoc.data() ?? {})) {

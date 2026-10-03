@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { usePWAInstall } from '@/hooks/use-pwa-install';
 import { X, Download, Smartphone, RefreshCw, CheckCircle2, Bell, ChevronUp, Monitor } from 'lucide-react';
+import { safeAddEventListener } from '@/lib/safe-event';
 
 const SNOOZE_KEY = 'eatalyft_pwa_snoozed_until';
 const SNOOZE_MS = 2 * 60 * 1000;
@@ -92,27 +93,44 @@ export default function PWAInstallBanner() {
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
-    navigator.serviceWorker.ready.then((reg) => {
-      reg.addEventListener('updatefound', () => {
-        const newWorker = reg.installing;
-        if (!newWorker) return;
-        newWorker.addEventListener('statechange', () => {
-          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            setWaitingWorker(newWorker);
-            setUpdateAvailable(true);
-          }
-        });
+    let disposed = false;
+    const disposers: Array<() => void> = [];
+
+    // `ready` rejects when the registration is torn down (and on some
+    // browsers when no SW is controlling the page). The previous `.then()`
+    // had no `.catch()`, so that surfaced as an UNHANDLED REJECTION during
+    // homepage init instead of a handled no-op.
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        if (disposed || !reg) return;
+        disposers.push(safeAddEventListener(reg, 'updatefound', () => {
+          const newWorker = reg.installing;
+          if (!newWorker) return;
+          disposers.push(safeAddEventListener(newWorker, 'statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker?.controller) {
+              setWaitingWorker(newWorker);
+              setUpdateAvailable(true);
+            }
+          }));
+        }));
+      })
+      .catch(() => {
+        /* No active registration yet - nothing to watch. Not an error. */
       });
-    });
 
     // Only reload on controllerchange when the USER explicitly clicked "Update".
     // Without this guard, the old SW's auto-skipWaiting would fire controllerchange
     // mid-form and reload the page, breaking login.
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
+    disposers.push(safeAddEventListener(navigator.serviceWorker, 'controllerchange', () => {
       if (userInitiatedUpdate.current) {
         window.location.reload();
       }
-    });
+    }));
+
+    return () => {
+      disposed = true;
+      disposers.forEach((d) => d());
+    };
   }, []);
 
   const handleInstall = async () => {

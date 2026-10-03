@@ -14,7 +14,18 @@ const nextConfig = {
     cpus: 1,
     optimizePackageImports: ['framer-motion', 'recharts', 'date-fns', 'lucide-react'],
   },
-  productionBrowserSourceMaps: false,
+  // MUST be true: with it off, Sentry receives minified frames as
+  // `<script>:1:59189` with no filename or symbol, which is why the
+  // `addEventListener` TypeError (release 6bc389c4) had an anonymous stack
+  // that could not be attributed to app code.
+  //
+  // Trade-off: source maps add build-time memory, and this config already
+  // OOMs a 2 vCPU / 8 GB Vercel builder. next.config.js caps webpack
+  // parallelism (cpus: 1) and vercel.json caps the Node heap at 5120 MB for
+  // exactly this reason. If the build starts getting SIGKILLed again, lower
+  // the heap cap before disabling this — unreadable production stack traces
+  // are far more expensive to debug than the build minutes.
+  productionBrowserSourceMaps: true,
   allowedDevOrigins: [
     '*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev',
     '*.spock.replit.dev', '*.janeway.replit.dev', '*.picard.replit.dev',
