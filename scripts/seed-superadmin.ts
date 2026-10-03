@@ -113,7 +113,11 @@ async function main() {
     isActive:      true,
   }, { merge: true });
 
-  console.log('✅ Firestore admin + users records upserted (named `eatalyft` database)');
+  // Print the database actually used, not a hardcoded name — this message
+  // previously claimed "named `eatalyft` database" while writing to
+  // `(default)`, which is exactly the sort of stale claim that hides a
+  // wrong-database bug during incident triage.
+  console.log(`✅ Firestore admin + users records upserted (database: \`${firestoreDatabaseId()}\`)`);
   console.log('');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log('  Superadmin seeded successfully!');

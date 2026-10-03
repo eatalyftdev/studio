@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import * as Sentry from '@sentry/nextjs';
+import { releaseAllScrollLocks } from '@/lib/scroll-lock';
 
 export default function GlobalError({
   error,
@@ -12,6 +13,10 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error('[GlobalError]', error);
+    // If the crashed subtree owned a body scroll lock, its cleanup will never
+    // run — React discards it. Release it here so the error screen itself is
+    // scrollable and usable.
+    releaseAllScrollLocks();
     Sentry.captureException(error);
   }, [error]);
 
