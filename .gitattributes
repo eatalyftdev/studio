@@ -1,0 +1,41 @@
+# Normalize text files to LF in the repository AND in every checkout.
+#
+# Without this, line endings depend on each developer's local
+# core.autocrlf. On this machine core.autocrlf=true, which is why the working
+# copy of ARCHITECTURE.md held 36 lone-LF lines among 1203 CRLF while the blob
+# stored in git was clean LF (CRLF=0, loneLF=1239). The committed content was
+# never wrong, but the checkout was - and any tool that reads raw bytes (lint
+# rules, diff tools, editors) sees the checkout, not the blob.
+#
+# `eol=lf` also stops git printing "LF will be replaced by CRLF" warnings on
+# Windows checkouts.
+* text=auto eol=lf
+
+# Windows-native scripts must keep CRLF to remain executable.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets: never line-ending translated or diffed as text.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.ico  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.eot  binary
+*.mp3  binary
+*.mp4  binary
+*.pdf  binary
+*.zip  binary
+*.gz   binary
+*.wasm binary
+
+# Local tool databases and caches that are (or should not be) tracked.
+*.sqlite binary
+*.db     binary
+*.db-wal binary
+*.db-shm binary
+*.pyc    binary

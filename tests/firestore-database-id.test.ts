@@ -289,6 +289,45 @@ test('the scanner flags a bare app.firestore() call', () => {
   assert.ok(sites[0].args.length < REQUIRED_ARITY['.firestore']!);
 });
 
+/**
+ * Table-driven coverage of the guard, added after the `(default)` migration.
+ *
+ * Each row is a construction that really appears in this codebase, run through
+ * the exact same scanner the repo-wide assertion uses. `flagged` states whether
+ * the scanner MUST report it. This pins the behaviour the earlier
+ * arg-count heuristics got wrong, and proves the one-arg
+ * `getFirestore(app)` form is caught rather than only the zero-arg form.
+ */
+const GUARD_CASES: Array<{ code: string; flagged: boolean; why: string }> = [
+  { code: 'const db = getFirestore();', flagged: true, why: 'zero args - silently targets (default)' },
+  { code: 'const db = getFirestore(app);', flagged: true, why: 'ONE-ARG: app but no databaseId' },
+  { code: 'const db = initializeFirestore(app, settings);', flagged: true, why: 'missing databaseId' },
+  { code: 'const db = getFirebaseAdmin().firestore();', flagged: true, why: 'app.firestore() with no args' },
+  { code: 'const db = getFirestore(app, "(default)");', flagged: false, why: 'explicit database id' },
+  { code: 'const db = getFirestore(app, firestoreDatabaseId());', flagged: false, why: 'resolved database id' },
+  { code: 'const db = initializeFirestore(app, settings, "(default)");', flagged: false, why: 'explicit database id' },
+  { code: 'const db = getFirebaseAdmin().firestore(firestoreDatabaseId());', flagged: false, why: 'explicit database id' },
+];
+
+test('the database-id guard flags every unsafe construction and no safe one', () => {
+  const failures: string[] = [];
+
+  for (const c of GUARD_CASES) {
+    const src = stripComments(c.code);
+    const caught = Object.entries(REQUIRED_ARITY).some(([callee, need]) =>
+      findCallSites(src, callee, 'fixture.ts').some((s) => s.args.length < need),
+    );
+
+    if (caught !== c.flagged) {
+      failures.push(
+        `${c.flagged ? 'MISSED (should flag)' : 'FALSE POSITIVE (should pass)'}: ${c.code}\n    ${c.why}`,
+      );
+    }
+  }
+
+  assert.deepEqual(failures, [], `guard misclassified:\n${failures.join('\n')}`);
+});
+
 test('the database constant matches the real deployed database', () => {
   // studio-5970129460-290fb has exactly ONE Firestore database: `(default)`,
   // per `firebase firestore:databases:list`. The old `'eatalyft'` constant

@@ -14,17 +14,31 @@ const nextConfig = {
     cpus: 1,
     optimizePackageImports: ['framer-motion', 'recharts', 'date-fns', 'lucide-react'],
   },
-  // MUST be true: with it off, Sentry receives minified frames as
+  // MUST be true, but the maps are NOT meant to be served.
+  //
+  // Why true: with it off, Sentry receives minified frames as
   // `<script>:1:59189` with no filename or symbol, which is why the
   // `addEventListener` TypeError (release 6bc389c4) had an anonymous stack
   // that could not be attributed to app code.
   //
-  // Trade-off: source maps add build-time memory, and this config already
-  // OOMs a 2 vCPU / 8 GB Vercel builder. next.config.js caps webpack
-  // parallelism (cpus: 1) and vercel.json caps the Node heap at 5120 MB for
-  // exactly this reason. If the build starts getting SIGKILLed again, lower
-  // the heap cap before disabling this — unreadable production stack traces
-  // are far more expensive to debug than the build minutes.
+  // Why it does NOT leak: @sentry/nextjs only auto-enables this for
+  // TURBOPACK builds (see maybeEnableTurbopackSourcemaps in
+  // getFinalConfigObjectBundlerUtils.js). This repo builds with webpack, so we
+  // must set it ourselves - and we pair it with
+  // `sourcemaps.deleteSourcemapsAfterUpload: true` below so the generated maps
+  // are uploaded and then deleted from `.next` before deployment.
+  //
+  // NOTE: the option's TSDoc claims it "Defaults to true". That is wrong for
+  // 10.70.0 - getBuildPluginOptions.js line 179 reads
+  //   `sentryBuildOptions.sourcemaps?.deleteSourcemapsAfterUpload ?? false`
+  // so the effective default is FALSE. Without setting it explicitly the maps
+  // stay in .next/static and are publicly downloadable, exposing original
+  // source. Set it explicitly.
+  //
+  // Trade-off: source maps add build-time memory, and this config already OOMs
+  // a 2 vCPU / 8 GB Vercel builder. next.config.js caps webpack parallelism
+  // (cpus: 1) and vercel.json caps the Node heap at 5120 MB for exactly this
+  // reason. Measure the build before merging.
   productionBrowserSourceMaps: true,
   allowedDevOrigins: [
     '*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev',
@@ -469,4 +483,16 @@ module.exports = withSentryConfig(nextConfig, {
   authToken: process.env.SENTRY_AUTH_TOKEN,
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
+
+  // Build-time source map upload. `deleteSourcemapsAfterUpload` MUST be set
+  // explicitly: the TSDoc says it defaults to true, but in 10.70.0
+  // getBuildPluginOptions.js line 179 defaults it to FALSE. Without this the
+  // maps stay in .next/static and are publicly downloadable, which leaks the
+  // original source of the whole application.
+  sourcemaps: {
+    deleteSourcemapsAfterUpload: true,
+    // Belt-and-braces: even if the boolean above is ever ignored, this glob
+    // is the explicit deletion set.
+    filesToDeleteAfterUpload: ['.next/static/**/*.map', '.next/server/**/*.map'],
+  },
 });
