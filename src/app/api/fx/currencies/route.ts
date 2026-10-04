@@ -22,11 +22,19 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const all = await loadCurrencyCatalog();
     const currencies = all.filter((c) => c.isSelectable);
-    return NextResponse.json({ base: 'XAF', currencies, count: currencies.length });
+    return NextResponse.json({
+      base: 'XAF',
+      currencies,
+      count: currencies.length,
+      degraded: currencies.length === 0,
+    });
   } catch (err) {
+    // Public nav endpoint, called on every page: never 5xx. The currency
+    // selector degrades to an empty list instead of breaking the page.
+    console.error('[fx/currencies] catalog unavailable:', (err as Error)?.message);
     return NextResponse.json(
-      { error: 'CATALOG_UNAVAILABLE', message: (err as Error)?.message ?? 'Could not load currencies.' },
-      { status: 503 },
+      { base: 'XAF', currencies: [], count: 0, degraded: true },
+      { status: 200 },
     );
   }
 }

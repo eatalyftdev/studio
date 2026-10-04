@@ -41,12 +41,24 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       })),
       count: rates.length,
       stale,
+      degraded: rates.length === 0,
       lastRefresh: last,
     });
   } catch (err) {
+    // Public endpoint called on every page: never 5xx. Answer a well-formed
+    // empty board the UI can render, and flag it degraded + stale so callers
+    // know not to present these as live rates.
+    console.error('[fx/rates] falling back to empty board:', (err as Error)?.message);
     return NextResponse.json(
-      { error: 'RATES_UNAVAILABLE', message: (err as Error)?.message ?? 'Could not load rates.' },
-      { status: 503 },
+      {
+        pivot: 'XAF',
+        rates: [],
+        count: 0,
+        stale: true,
+        degraded: true,
+        lastRefresh: null,
+      },
+      { status: 200 },
     );
   }
 }

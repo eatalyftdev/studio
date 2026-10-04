@@ -42,6 +42,8 @@ export enum NotificationEvent {
   OTP_CODE             = 'OTP_CODE',
   PROMO_CODE           = 'PROMO_CODE',
   VENDOR_NEW_ORDER     = 'VENDOR_NEW_ORDER',
+  /** Security: a session was created from a device we have not seen before. */
+  NEW_DEVICE_LOGIN     = 'NEW_DEVICE_LOGIN',
 }
 
 export type NotificationChannel = 'whatsapp' | 'fcm' | 'email';

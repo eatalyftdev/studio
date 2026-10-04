@@ -5,9 +5,11 @@
  *
  * Rules:
  *  - Placeholder values (`your-*`, `replace-*`, empty) count as MISSING.
- *  - Boot-critical keys throw `MISSING_ENV: NAME (used by: ..., purpose: ...)` via
- *    assertBootEnv(), wired into instrumentation.ts (server boot only, skipped
- *    during `next build` via NEXT_PHASE).
+ *  - Boot-critical keys are reported (loudly) at boot via reportBootEnv(), wired
+ *    into instrumentation.ts (server boot only, skipped during `next build` via
+ *    NEXT_PHASE). They are NOT fatal: an unconfigured key degrades only the
+ *    routes that declare it via requireEnv(), which answer 503 + a stable code.
+ *    A boot-time throw here previously 500'd every server-runtime route at once.
  *  - Feature keys (KYC/OTP/payments/...) never throw at boot — they report via
  *    envStatus() so /api/health/env + `npm run env:check` show per-subsystem state.
  *  - NEVER log or return raw values. Status surfaces names + booleans only.
@@ -172,16 +174,68 @@ export function missingBootEnv(): EnvIssue[] {
   return out;
 }
 
+/** One `MISSING_ENV: ...` line per issue. Names + metadata only, never values. */
+export function formatEnvIssues(missing: EnvIssue[]): string[] {
+  return missing.map((m) => `MISSING_ENV: ${m.key} (used by: ${m.usedBy}, purpose: ${m.purpose})`);
+}
+
 /**
  * Fail fast at server boot. Throws a single aggregated error in the exact format:
  *   MISSING_ENV: KEY (used by: ..., purpose: ...)
  * one line per missing key. Never includes values.
+ *
+ * NOTE: deliberately NOT called from instrumentation.ts any more. Throwing here
+ * aborted every server-runtime route site-wide (one missing key took down FX,
+ * auth/session and /api/health/env alike). Use reportBootEnv() at boot and
+ * requireEnv() per route instead.
  */
 export function assertBootEnv(): void {
   const missing = missingBootEnv();
   if (missing.length === 0) return;
-  const lines = missing.map((m) => `MISSING_ENV: ${m.key} (used by: ${m.usedBy}, purpose: ${m.purpose})`);
-  throw new Error(`Environment not push-ready:\n${lines.join('\n')}`);
+  throw new Error(`Environment not push-ready:\n${formatEnvIssues(missing).join('\n')}`);
+}
+
+export interface BootEnvReport {
+  ok: boolean;
+  missing: EnvIssue[];
+  lines: string[];
+  /** Single stable token for logs/alerts, e.g. `MISSING_ENV:CRON_SECRET`. */
+  code: string | null;
+}
+
+/**
+ * Non-throwing boot report. Used by instrumentation so a missing key is loud in
+ * logs but no longer fatal to the whole runtime.
+ */
+export function reportBootEnv(): BootEnvReport {
+  const missing = missingBootEnv();
+  return {
+    ok: missing.length === 0,
+    missing,
+    lines: formatEnvIssues(missing),
+    code: missing.length === 0 ? null : `MISSING_ENV:${missing.map((m) => m.key).join(',')}`,
+  };
+}
+
+/** The subset of `keys` that is missing/placeholder/invalid. Empty = all good. */
+export function missingEnvFor(keys: readonly string[]): EnvIssue[] {
+  return missingBootEnv().filter((m) => keys.includes(m.key));
+}
+
+/**
+ * Scoped guard for a single route. Returns null when the route's own keys are
+ * present, otherwise an issue list the caller turns into a 503 + stable code.
+ * Lets one unconfigured key degrade exactly the routes that need it, instead of
+ * every dynamic route on the deployment.
+ */
+export function requireEnv(keys: readonly string[]): EnvIssue[] | null {
+  const missing = missingEnvFor(keys);
+  return missing.length === 0 ? null : missing;
+}
+
+/** Stable, client-safe code for a 503 body. Never leaks key values. */
+export function envIssueCode(missing: EnvIssue[]): string {
+  return `MISSING_ENV:${missing.map((m) => m.key).join(',')}`;
 }
 
 /** Full snapshot for /api/health/env + env:check. Names + booleans only, never values. */

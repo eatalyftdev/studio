@@ -25,11 +25,23 @@ export const FX_KEYS = {
   config: 'fx:config',
   catalog: 'fx:catalog',
   rates: 'fx:rates:current',
+  /**
+   * Last-known-good rate snapshot. Kept far longer than `rates` (7 days vs 5
+   * minutes) so a provider outage, an expired 300s cache, or an unreachable
+   * Firestore/Supabase still serves the last board we successfully fetched
+   * instead of an empty rate list.
+   */
+  ratesLastKnown: 'fx:rates:lastKnown',
   lastRefresh: 'fx:meta:lastRefresh',
   lockRefresh: 'fx:lock:refresh',
   margin: (base: string, quote: string) => `fx:margin:${base}:${quote}`,
   quote: (id: string) => `fx:quote:${id}`,
 } as const;
+
+/** TTL for the short-lived current-rates cache. */
+const RATES_CACHE_TTL_SECONDS = 300;
+/** TTL for the last-known-good snapshot used as the final fallback. */
+const RATES_LAST_KNOWN_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const PAIR = (base: string, quote: string) => `${base}_${quote}`;
 
@@ -194,6 +206,16 @@ function toRatePoint(base: string, quote: string, v: any): FxRatePoint {
   };
 }
 
+/**
+ * Rate resolution order (first non-empty wins):
+ *   1. Redis short cache (5 min)
+ *   2. Firestore `system/rates/current` (authoritative)
+ *   3. Supabase `exchange_rates` mirror
+ *   4. Redis last-known-good snapshot (7 days)
+ *
+ * Never throws. Returns [] only when every tier is empty, so the public FX
+ * endpoints can answer with a degraded payload instead of a 5xx.
+ */
 export async function loadCurrentRates(): Promise<FxRatePoint[]> {
   const cached = await safeGetJSON<FxRatePoint[]>(FX_KEYS.rates);
   if (cached && cached.length > 0) return cached;
@@ -209,7 +231,8 @@ export async function loadCurrentRates(): Promise<FxRatePoint[]> {
           return toRatePoint(base ?? '', quote ?? '', d.data());
         }).filter((p) => p.base && p.quote && p.rate > 0);
         if (points.length > 0) {
-          await safeSetJSON(FX_KEYS.rates, points, 300);
+          await safeSetJSON(FX_KEYS.rates, points, RATES_CACHE_TTL_SECONDS);
+          await safeSetJSON(FX_KEYS.ratesLastKnown, points, RATES_LAST_KNOWN_TTL_SECONDS);
           return points;
         }
       }
@@ -231,11 +254,25 @@ export async function loadCurrentRates(): Promise<FxRatePoint[]> {
         isManualOverride: r.is_manual_override,
       }),
     ).filter((p) => p.rate > 0);
-    if (points.length > 0) await safeSetJSON(FX_KEYS.rates, points, 300);
+    if (points.length > 0) {
+      await safeSetJSON(FX_KEYS.rates, points, RATES_CACHE_TTL_SECONDS);
+      await safeSetJSON(FX_KEYS.ratesLastKnown, points, RATES_LAST_KNOWN_TTL_SECONDS);
+    }
     return points;
   } catch {
-    return [];
+    // fall through to the last-known-good snapshot
   }
+
+  // Final fallback: the last board we successfully fetched. Stale by
+  // definition — callers surface that via the existing `stale` flag.
+  try {
+    const lastKnown = await safeGetJSON<FxRatePoint[]>(FX_KEYS.ratesLastKnown);
+    if (lastKnown && lastKnown.length > 0) return lastKnown;
+  } catch {
+    // nothing left to try
+  }
+
+  return [];
 }
 
 /** Persist engine output: Firestore first, Supabase mirror, then Redis cache. */
@@ -296,8 +333,11 @@ export async function writeRatePoints(points: FxRatePoint[]): Promise<void> {
     console.warn('[fx] Supabase rate mirror failed:', (err as Error)?.message);
   }
 
-  await safeSetJSON(FX_KEYS.rates, points, 300);
-  await safeSetJSON(FX_KEYS.lastRefresh, { at: nowIso, pairs: points.length }, 3600);
+await safeSetJSON(FX_KEYS.rates, points, RATES_CACHE_TTL_SECONDS);
+    // Refresh the last-known-good snapshot so the outage fallback tracks the
+    // newest successful engine run, not whatever it first ever cached.
+    await safeSetJSON(FX_KEYS.ratesLastKnown, points, RATES_LAST_KNOWN_TTL_SECONDS);
+    await safeSetJSON(FX_KEYS.lastRefresh, { at: nowIso, pairs: points.length }, 3600);
 }
 
 export async function loadLastRefresh(): Promise<{ at: string; pairs: number } | null> {

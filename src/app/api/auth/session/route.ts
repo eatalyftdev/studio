@@ -22,11 +22,26 @@ import {
   signSession,
   buildCookieAttributes,
   isSessionConfigured,
+  verifySession,
+  createSessionId,
+  SESSION_COOKIE,
 } from '@/lib/session-jwt'
 import { NextRequest, NextResponse } from 'next/server'
+import {
+  clientIpFromHeaders,
+  deviceLabelFromUserAgent,
+  recordDeviceSession,
+  resolveProfileId,
+  revokeDeviceSession,
+} from '@/lib/auth/device-sessions'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+/** 503 body for server misconfiguration. `code` is stable, values never leak. */
+function misconfigured(detail: string, code: string): NextResponse {
+  return NextResponse.json({ error: 'server_misconfigured', code, detail }, { status: 503 })
+}
 
 /** Firestore collection → role value mapping for implicit role detection.
  *  Checked in order — most-specific first. `users` is NOT in this list;
@@ -114,20 +129,20 @@ async function resolveRoleFromFirestore(uid: string): Promise<string | null> {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isSessionConfigured()) {
-    return NextResponse.json(
-      { error: 'server_misconfigured', detail: 'SESSION_JWT_SECRET missing or too short' },
-      { status: 503 }
+    return misconfigured(
+      'SESSION_JWT_SECRET missing or too short',
+      'SESSION_JWT_SECRET_UNCONFIGURED',
     )
   }
 
-  let body: { idToken?: string; rememberMe?: boolean; fcmToken?: string }
+  let body: { idToken?: string; rememberMe?: boolean; fcmToken?: string; deviceLabel?: string }
   try {
     body = await request.json()
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   }
 
-  const { idToken, rememberMe = false, fcmToken } = body
+  const { idToken, rememberMe = false, fcmToken, deviceLabel } = body
 
   if (!idToken || typeof idToken !== 'string') {
     return NextResponse.json({ error: 'missing_id_token' }, { status: 400 })
@@ -203,7 +218,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  const jwt    = await signSession({ uid, role, email, rememberMe, mustChangePassword })
+  const sessionId = createSessionId()
+  const jwt      = await signSession({ uid, role, email, rememberMe, mustChangePassword, sessionId })
   const cookie = buildCookieAttributes({ rememberMe })
 
   const response = NextResponse.json({
@@ -213,15 +229,109 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     uid,
     name,
     mustChangePassword,
+    sessionId,
   })
 
   response.cookies.set({ ...cookie.options, name: cookie.name, value: jwt })
+
+  // ── Register this device (best-effort) ───────────────────────────────────
+  // Recorded AFTER the cookie is minted so a registry outage can never block
+  // login. Adds a row only: it never revokes other devices' sessions, so
+  // signing in here leaves existing devices signed in.
+  void (async () => {
+    try {
+      const profileId = await resolveProfileId(uid)
+      if (!profileId) return
+      const userAgent = request.headers.get('user-agent')
+      const label = deviceLabel?.trim() || deviceLabelFromUserAgent(userAgent)
+      const ip = clientIpFromHeaders(request.headers)
+      await recordDeviceSession({
+        profileId,
+        sessionId,
+        deviceLabel: label,
+        userAgent,
+        ipAddress: ip,
+      })
+      await notifyNewLogin({ uid, role, deviceLabel: label, ipAddress: ip })
+    } catch {
+      /* registry/notification failures must never fail login */
+    }
+  })()
+
   return response
 }
 
-export async function DELETE(): Promise<NextResponse> {
-  const cookie = buildCookieAttributes({ clearing: true })
-  const response = NextResponse.json({ ok: true })
-  response.cookies.set({ ...cookie.options, name: cookie.name, value: '' })
-  return response
+/** New-login alert. Best-effort; resolves the notify user without a hard dep. */
+async function notifyNewLogin(input: {
+  uid: string
+  role: string
+  deviceLabel: string
+  ipAddress: string | null
+}): Promise<void> {
+  try {
+    const { fetchUserForNotification, notifyUser, NotificationEvent } =
+      await import('@/lib/notifications')
+    const user = await fetchUserForNotification(input.uid)
+    if (!user) return
+    // FCM only: there is no 'inapp' channel in this codebase, and adding one
+    // would mean changing the dispatcher contract, not a call site.
+    await notifyUser(user, ['fcm'], NotificationEvent.NEW_DEVICE_LOGIN, {
+      device: input.deviceLabel,
+      ip: input.ipAddress ?? 'unknown',
+      role: input.role,
+    })
+  } catch {
+    /* never block on notification delivery */
+  }
+}
+
+/**
+ * DELETE /api/auth/session — idempotent logout for THIS device.
+ *
+ * Contract:
+ *  - Never returns 500. A failed revoke still clears the cookie and returns 200,
+ *    because the caller's intent ("log me out here") is satisfied by the cookie
+ *    clear regardless of the audit row.
+ *  - Idempotent: logging out twice, or with no cookie at all, is a 200 no-op.
+ *  - Revokes only this device's session row. Other devices stay signed in.
+ */
+export async function DELETE(request: NextRequest): Promise<NextResponse> {
+  const cookieName = SESSION_COOKIE
+  let revoked = false
+
+  try {
+    // Identify this device's session from the cookie being cleared.
+    const token = request.cookies.get(cookieName)?.value
+    const claims = token ? await verifySession(token) : null
+
+    if (claims?.jti) {
+      const profileId = await resolveProfileId(claims.uid)
+      if (profileId) revoked = await revokeDeviceSession(profileId, claims.jti, 'logout')
+    }
+  } catch (err) {
+    // Deliberately swallowed — see contract above.
+    console.warn('[/api/auth/session] logout revoke step failed (cookie still cleared):', (err as Error)?.message)
+  }
+
+  try {
+    // Clearing must not depend on buildCookieAttributes succeeding.
+    const cookie = buildCookieAttributes({ clearing: true })
+    const response = NextResponse.json({ ok: true, revoked })
+    response.cookies.set({ ...cookie.options, name: cookie.name, value: '' })
+    return response
+  } catch (err) {
+    console.error('[/api/auth/session] cookie clear failed:', (err as Error)?.message)
+    // Last resort: a bare Set-Cookie with no dependency on session config.
+    const response = NextResponse.json({ ok: true, revoked, degraded: true })
+    response.cookies.set({
+      name: cookieName,
+      value: '',
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    })
+    return response
+  }
 }

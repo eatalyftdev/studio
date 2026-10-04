@@ -23,11 +23,11 @@ import type { JWTPayload } from 'jose';
 /** Cookie name for the session JWT. Same name across all subdomains. */
 export const SESSION_COOKIE = '__eatalyft_session';
 
-/** Session lifetime (default — "stay logged in"): 30 days. */
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+/** Hard ceiling on session lifetime. 14 days, per the session policy. */
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14;
 
-/** Session lifetime with explicit "Remember me": same 30 days. */
-export const SESSION_EXTENDED_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+/** Session lifetime with explicit "Remember me": still capped at 14 days. */
+export const SESSION_EXTENDED_MAX_AGE_SECONDS = 60 * 60 * 24 * 14;
 
 /** JWT issuer claim. */
 const ISSUER = 'eatalyft.cm';
@@ -45,6 +45,12 @@ export interface SessionClaims extends JWTPayload {
   email?: string | null;
   /** When true the user must change their password before accessing any dashboard */
   mustChangePassword?: boolean;
+  /**
+   * Opaque per-session id. Identifies THIS device's session in the
+   * `user_sessions` registry so it can be revoked individually. Carries no
+   * authority on its own — the signature still covers it.
+   */
+  jti?: string;
 }
 
 let _cachedKey: Uint8Array | null = null;
@@ -68,22 +74,44 @@ export function isSessionConfigured(): boolean {
   return !!s && s.length >= 32;
 }
 
-/** Sign a new session JWT. Returns the compact JWT string. */
+/** Random opaque session id (JWT `jti`). Not a secret, not derived from the uid. */
+export function createSessionId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    /* fall through */
+  }
+  // Collision-safe enough for a registry key. Never used to derive authority.
+  return `s_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+}
+
+/**
+ * Sign a new session JWT. Returns the compact JWT string.
+ *
+ * Pass `sessionId` (from createSessionId) to embed the opaque `jti` that the
+ * `user_sessions` registry keys on. When omitted, an id is generated inline so
+ * every session is still individually identifiable.
+ */
 export async function signSession(claims: {
   uid: string;
   role: string;
   email?: string | null;
   rememberMe?: boolean;
   mustChangePassword?: boolean;
+  sessionId?: string;
 }): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const maxAge = claims.rememberMe
     ? SESSION_EXTENDED_MAX_AGE_SECONDS
     : SESSION_MAX_AGE_SECONDS;
+  const sessionId = claims.sessionId ?? createSessionId();
   return new SignJWT({
     uid: claims.uid,
     role: claims.role,
     email: claims.email ?? null,
+    jti: sessionId,
     ...(claims.mustChangePassword ? { mustChangePassword: true } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
@@ -92,6 +120,7 @@ export async function signSession(claims: {
     .setIssuedAt(now)
     .setExpirationTime(now + maxAge)
     .setSubject(claims.uid)
+    .setJti(sessionId)
     .sign(getKey());
 }
 

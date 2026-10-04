@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { safeGetJSON, safeSetJSON } from '@/lib/redis/helpers';
-import { detectCountry, fallbackCurrencyFor } from '@/lib/fx/geo';
+import { detectCountry, fallbackCurrencyFor, HOME_COUNTRY, HOME_CURRENCY } from '@/lib/fx/geo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,14 +49,24 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const { allowed, resetAt } = serverRateLimit(ip, '/api/fx/detect', 60, 60_000);
   if (!allowed) return rateLimitResponse(resetAt);
 
-  const params = request.nextUrl.searchParams;
-  const { country, via: detectedVia } = detectCountry({
-    override: params.get('country') || request.headers.get('x-app-country'),
-    vercelCountry: request.headers.get('x-vercel-ip-country'),
-    cfCountry: request.headers.get('cf-ipcountry'),
-    acceptLanguage: request.headers.get('accept-language'),
-  });
+  try {
+    const params = request.nextUrl.searchParams;
+    const { country, via: detectedVia } = detectCountry({
+      override: params.get('country') || request.headers.get('x-app-country'),
+      vercelCountry: request.headers.get('x-vercel-ip-country'),
+      cfCountry: request.headers.get('cf-ipcountry'),
+      acceptLanguage: request.headers.get('accept-language'),
+    });
 
-  const { currency, isSupported } = await currencyForCountry(country);
-  return NextResponse.json({ country, currency, isSupported, detectedVia });
+    const { currency, isSupported } = await currencyForCountry(country);
+    return NextResponse.json({ country, currency, isSupported, detectedVia });
+  } catch (err) {
+    // Public endpoint on every page: never 5xx. Fall back to the platform home
+    // market, which is also the documented default in the detection chain.
+    console.error('[fx/detect] detection failed, using home default:', (err as Error)?.message);
+    return NextResponse.json(
+      { country: HOME_COUNTRY, currency: HOME_CURRENCY, isSupported: true, detectedVia: 'fallback', degraded: true },
+      { status: 200 },
+    );
+  }
 }
