@@ -5,15 +5,26 @@
  * Why this exists
  * ---------------
  * next.config.js sets `productionBrowserSourceMaps: true` so webpack emits maps
- * for Sentry to upload, and `sourcemaps.deleteSourcemapsAfterUpload: true` so
- * the Sentry plugin removes them afterwards. If either half silently stops
- * working, every `.map` file stays in `.next/static` and Vercel serves it —
+ * for Sentry to upload, and `sourcemaps.deleteSourcemapsAfterUpload` so the
+ * Sentry plugin removes them afterwards. If either half silently stops
+ * working, every `.map` file stays in `.next/static` and Vercel serves it -
  * exposing the original TypeScript/JSX of the whole application, including
  * internal route structure and comment-level detail.
  *
  * That failure is invisible in a normal build: it still succeeds, it just ships
  * source. So this check runs as the last step of the build and exits non-zero
  * when anything is left behind.
+ *
+ * Scope: `.next/static` ONLY - that is the public client output Vercel serves.
+ *
+ * `.next/server` is deliberately NOT scanned. Its maps are required on disk:
+ * Next writes `.nft.json` trace files listing the server chunk maps, and
+ * Vercel's output packaging lstat's every traced file. Deleting or guarding
+ * them breaks the deployment (ENOENT on '.next/server/chunks/<id>.js.map').
+ * Server maps are never served to the public, so they are not a leak risk and
+ * must be left alone.
+ *
+ * This script only reads (readdirSync/statSync). It never deletes anything.
  *
  * Exit codes: 0 = clean, 1 = maps found (build must fail).
  */
@@ -22,7 +33,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const TARGETS = ['.next/static', '.next/server'];
+const TARGETS = ['.next/static'];
 const MAX_REPORTED = 20;
 
 /** Recursively collect *.map under dir. Returns [] if dir is absent. */
@@ -81,9 +92,14 @@ if (found.length > MAX_REPORTED) {
 console.error('');
 console.error('  Fix: confirm next.config.js still sets');
 console.error('    productionBrowserSourceMaps: true');
-console.error('    sourcemaps: { deleteSourcemapsAfterUpload: true,');
-console.error('                   filesToDeleteAfterUpload: [...] }');
-console.error('  (@sentry/nextjs 10.70.0 defaults deleteSourcemapsAfterUpload to');
-console.error('  FALSE despite the TSDoc claiming true - it must be explicit.)');
+console.error('    canUploadSourcemaps = Boolean(SENTRY_AUTH_TOKEN && SENTRY_ORG && SENTRY_PROJECT)');
+console.error('    sourcemaps: { deleteSourcemapsAfterUpload: canUploadSourcemaps,');
+console.error('                   filesToDeleteAfterUpload: [\'.next/static/**/*.map\'] }');
+console.error('');
+console.error('  If SENTRY_AUTH_TOKEN / SENTRY_ORG / SENTRY_PROJECT are missing this');
+console.error('  failure is INTENDED: deletion is disabled without upload credentials,');
+console.error('  the maps survive, and shipping them would leak source. Set the env');
+console.error('  vars in the build environment (they must be present, not just in a');
+console.error('  local .env) rather than weakening this check.');
 console.error('');
 process.exit(1);

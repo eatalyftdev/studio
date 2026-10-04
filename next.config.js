@@ -21,15 +21,14 @@ const nextConfig = {
   // `addEventListener` TypeError (release 6bc389c4) had an anonymous stack
   // that could not be attributed to app code.
   //
-  // Why it does NOT leak: @sentry/nextjs only auto-enables this for
-  // TURBOPACK builds (see maybeEnableTurbopackSourcemaps in
-  // getFinalConfigObjectBundlerUtils.js). This repo builds with webpack, so we
-  // must set it ourselves - and we pair it with
-  // `sourcemaps.deleteSourcemapsAfterUpload: true` below so the generated maps
-  // are uploaded and then deleted from `.next` before deployment.
+  // Why it does NOT leak: we pair it with
+  // `sourcemaps.deleteSourcemapsAfterUpload` below so the generated maps are
+  // uploaded and then removed from `.next/static` before deployment. Deletion
+  // deliberately covers `.next/static` only - see the sourcemaps block for why
+  // touching `.next/server` breaks the Vercel build.
   //
   // NOTE: the option's TSDoc claims it "Defaults to true". That is wrong for
-  // 10.70.0 - getBuildPluginOptions.js line 179 reads
+  // 10.70.0 - getBuildPluginOptions.js line 181 reads
   //   `sentryBuildOptions.sourcemaps?.deleteSourcemapsAfterUpload ?? false`
   // so the effective default is FALSE. Without setting it explicitly the maps
   // stay in .next/static and are publicly downloadable, exposing original
@@ -472,6 +471,14 @@ const nextConfig = {
   },
 };
 
+// Source map upload needs an auth token, an org and a project - see
+// `canUploadSourceMaps` in @sentry/bundler-plugins. When any is missing,
+// Sentry only logs a warning and skips the upload, so we must NOT ask it to
+// delete the maps afterwards (see the sourcemaps block below).
+const canUploadSourcemaps = Boolean(
+  process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+);
+
 module.exports = withSentryConfig(nextConfig, {
   silent: true,
   tunnelRoute: '/monitoring',
@@ -484,15 +491,35 @@ module.exports = withSentryConfig(nextConfig, {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
 
-  // Build-time source map upload. `deleteSourcemapsAfterUpload` MUST be set
-  // explicitly: the TSDoc says it defaults to true, but in 10.70.0
-  // getBuildPluginOptions.js line 179 defaults it to FALSE. Without this the
-  // maps stay in .next/static and are publicly downloadable, which leaks the
-  // original source of the whole application.
+  // Build-time source map upload, and removal of the maps afterwards.
+  //
+  // Deletion is scoped to `.next/static` ONLY, and is requested only when the
+  // upload credentials are actually present.
+  //
+  // Why `.next/server/**/*.map` must never be deleted: Next emits `.nft.json`
+  // trace files that list the server chunk maps among their required files.
+  // Deleting the maps after the build leaves those traces pointing at files
+  // that no longer exist, and Vercel's output packaging step then fails with
+  //   ENOENT: no such file or directory, lstat '.next/server/chunks/<id>.js.map'
+  // which is exactly how the main build failed at eb744d18 - after
+  // "[sourcemap-guard] OK" and after all 398 pages had compiled.
+  // Sentry's own default is already `.next/static/**` and nothing else
+  // (`createFilesToDeleteAfterUploadPattern`, getBuildPluginOptions.js line
+  // 135), so dropping the extra glob restores upstream behaviour. Server maps
+  // are never served to the public, so keeping them exposes no source.
+  //
+  // Why deletion is conditional on credentials: without them Sentry logs
+  // "No auth token provided. Will not upload source maps"
+  // (`canUploadSourceMaps`, build-plugin-manager.js line 561) but
+  // `deleteArtifacts()` still runs unconditionally (handleRunAfterProductionCompile.js
+  // line 51). That would delete the maps without ever uploading them and the
+  // build guard would pass - a silent, permanent loss of symbolication. With
+  // deletion disabled instead, the maps survive in `.next/static`,
+  // verify-no-sourcemaps.mjs finds them, and the build fails loudly.
   sourcemaps: {
-    deleteSourcemapsAfterUpload: true,
-    // Belt-and-braces: even if the boolean above is ever ignored, this glob
-    // is the explicit deletion set.
-    filesToDeleteAfterUpload: ['.next/static/**/*.map', '.next/server/**/*.map'],
+    deleteSourcemapsAfterUpload: canUploadSourcemaps,
+    ...(canUploadSourcemaps
+      ? { filesToDeleteAfterUpload: ['.next/static/**/*.map'] }
+      : {}),
   },
 });
