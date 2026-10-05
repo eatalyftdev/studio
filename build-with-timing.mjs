@@ -31,6 +31,8 @@
 
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import process from 'node:process';
 
 /**
@@ -48,86 +50,185 @@ const PHASES = [
   { phase: 'finalizing', re: /^Finalizing page optimization/ },
 ];
 
-const started = Date.now();
-const seen = new Map();
-const marks = [];
-
-function note(label, detail) {
-  const at = Date.now() - started;
-  marks.push({ label, detail, at });
-  process.stdout.write(`[build-timing] +${(at / 1000).toFixed(1)}s  ${label}${detail ? ` :: ${detail}` : ''}\n`);
+/** Strip ANSI colour codes and leading indentation.
+ *
+ * Next indents every build progress line by four spaces, so an `^`-anchored
+ * marker regex silently matched nothing on the first real build and the table
+ * came out empty. Normalising here keeps the regexes anchored and readable.
+ */
+function normalize(line) {
+  return line.replace(/\u001b\[[0-9;]*m/g, '').replace(/^[ \t]+/, '');
 }
 
-const next = process.platform === 'win32' ? 'next.cmd' : 'next';
+/**
+ * Render the phase-timing table. Pure and exported so it can be unit-tested.
+ *
+ * This reporter crashed on its first live run — a `let prev` declared inside a
+ * block and read outside it — and turned a 6-minute successful build into a red
+ * deployment. Its only job is observation, so it must never be able to fail the
+ * build it is watching; the caller additionally guards it.
+ *
+ * @param seen  phase label -> ms offset at which it was first observed
+ * @param total total build seconds
+ */
+export function formatTimingTable(seen, total) {
+  const lines = ['[build-timing] ===== PHASE TIMING ====='];
+  // Sort chronologically. The PHASES declaration order is documentation order,
+  // not the order Next emits them in — using it as-is yields negative deltas.
+  const order = PHASES.map((p) => p.phase)
+    .filter((p) => seen.has(p))
+    .sort((a, b) => seen.get(a) - seen.get(b));
 
-const child = spawn(next, ['build'], {
-  stdio: ['ignore', 'pipe', 'pipe'],
-  env: process.env,
-  shell: process.platform === 'win32',
-});
-
-note('build:start', `pid=${child.pid}`);
-
-function observe(line) {
-  for (const { phase, re } of PHASES) {
-    if (seen.has(phase)) continue;
-    if (re.test(line)) {
-      seen.set(phase, Date.now() - started);
-      note(`phase-start`, phase);
-    }
+  if (order.length === 0) {
+    lines.push('[build-timing] (no phase markers observed - output format changed?)');
+    // Still report the wall-clock total: an unparseable transcript must not
+    // hide the one number that is always meaningful.
+    lines.push(`[build-timing] TOTAL next build = ${total.toFixed(1)}s  (limit 2700s)`);
+    return lines.join('\n') + '\n';
   }
-}
 
-function drain(stream, isError) {
-  const rl = createInterface({ input: stream, crlfDelay: Infinity });
-  rl.on('line', (line) => {
-    observe(line);
-    const clean = line.replace(/\u001b\[[0-9;]*m/g, '');
-    if (isError) process.stderr.write(`${clean}\n`);
-    else process.stdout.write(`${clean}\n`);
-  });
-  return new Promise((resolve) => rl.on('close', resolve));
-}
-
-await Promise.all([drain(child.stdout, false), drain(child.stderr, true)]);
-
-const code = await new Promise((resolve) => child.on('close', resolve));
-const total = (Date.now() - started) / 1000;
-
-process.stdout.write('\n[build-timing] ===== PHASE TIMING =====\n');
-
-const order = PHASES.map((p) => p.phase).filter((p) => seen.has(p));
-if (order.length === 0) {
-  process.stdout.write('[build-timing] (no phase markers observed - output format changed?)\n');
-} else {
-  const widths = order.map((p) => p.length);
-  const labelW = Math.max(...widths, 22);
+  const labelW = Math.max(...order.map((p) => p.length), 22);
   let prev = 0;
   for (const p of order) {
     const at = seen.get(p) / 1000;
     const delta = at - prev;
-    process.stdout.write(`[build-timing] ${p.padEnd(labelW)}  start=${at.toFixed(1).padStart(7)}s  delta=${delta.toFixed(1).padStart(7)}s\n`);
+    lines.push(`[build-timing] ${p.padEnd(labelW)}  start=${at.toFixed(1).padStart(7)}s  delta=${delta.toFixed(1).padStart(7)}s`);
     prev = at;
   }
+  const tail = total - prev;
+  lines.push(`[build-timing] ${'(after last marker)'.padEnd(labelW)}  start=${prev.toFixed(1).padStart(7)}s  delta=${tail.toFixed(1).padStart(7)}s`);
+  lines.push(`[build-timing] TOTAL next build = ${total.toFixed(1)}s  (limit 2700s)`);
+  return lines.join('\n') + '\n';
 }
 
-const tail = total - prev;
-if (order.length > 0) {
-  process.stdout.write(`[build-timing] ${'(after last marker)'.padEnd(22)}  start=${prev.toFixed(1).padStart(7)}s  delta=${tail.toFixed(1).padStart(7)}s\n`);
+/**
+ * Scan raw build output for phase markers, returning label -> ms offset.
+ *
+ * Exported so tests can drive it with a real Vercel transcript. `observe()`
+ * is the streaming wrapper around this; keeping one implementation means the
+ * tested path is the path that runs.
+ *
+ * @param lines   raw output lines, exactly as the child process emitted them
+ * @param elapsed function returning ms elapsed since build start
+ */
+export function detectPhases(lines, elapsed) {
+  const found = new Map();
+  for (const raw of lines) {
+    const line = normalize(raw);
+    for (const { phase, re } of PHASES) {
+      if (found.has(phase)) continue;
+      if (re.test(line)) found.set(phase, elapsed());
+    }
+  }
+  return found;
 }
-process.stdout.write(`[build-timing] TOTAL next build = ${total.toFixed(1)}s  (limit 2700s)\n`);
-process.stdout.write('[build-timing] ============================\n');
-process.stdout.write(`[build-timing] next build exit code = ${code}\n`);
 
-if (code !== 0) {
-  process.stdout.write('[build-timing] build FAILED - sourcemap guard not run (matches `next build && node verify-no-sourcemaps.mjs`)\n');
-  process.exit(code ?? 1);
+/**
+ * How to launch `next build`.
+ *
+ * Do NOT rely on `next` being on PATH. `npm run` augments PATH with
+ * node_modules/.bin, but this script is invoked as a bare `node <file>` by
+ * vercel.json's buildCommand, so nothing puts that directory on PATH. On a
+ * plain shell that surfaced as `'next.cmd' is not recognized` and a false
+ * build failure.
+ *
+ * We invoke Next's JS entrypoint through the current node binary instead. That
+ * is PATH-independent, works identically on Linux and Windows, and avoids
+ * `shell: true` (which is both a command-injection footgun and a source of
+ * Node's DEP0190 warning).
+ */
+export function nextInvocation(root = process.cwd()) {
+  const entry = resolve(root, 'node_modules/next/dist/bin/next');
+  if (existsSync(entry)) {
+    return { cmd: process.execPath, args: [entry, 'build'] };
+  }
+  // Fallback for an unusual install layout (pnpm store, global link).
+  const bin = process.platform === 'win32' ? 'next.cmd' : 'next';
+  return { cmd: bin, args: ['build'] };
 }
 
-// Preserve the existing post-build sourcemap guard exactly.
-note('guard:start', 'verify-no-sourcemaps.mjs');
-const guard = spawn(process.execPath, ['verify-no-sourcemaps.mjs'], { stdio: 'inherit' });
-const guardCode = await new Promise((resolve) => guard.on('close', resolve));
-note('guard:end', `exit=${guardCode}`);
+/** Spawn `next build`, stream its output, print the table, then run the guard.
+ *
+ * Split out of module scope so the file can be IMPORTED by tests without
+ * launching a build — an unguarded top-level `spawn` made this module
+ * unimportable (ERR_REQUIRE_ASYNC_MODULE) and therefore untestable.
+ *
+ * @returns process exit code
+ */
+export async function main() {
+  const startedAt = Date.now();
+  const seen = new Map();
 
-process.exit(guardCode ?? 1);
+  const note = (label, detail) => {
+    const at = Date.now() - startedAt;
+    process.stdout.write(`[build-timing] +${(at / 1000).toFixed(1)}s  ${label}${detail ? ` :: ${detail}` : ''}\n`);
+  };
+
+  const { cmd, args } = nextInvocation();
+  const child = spawn(cmd, args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: process.env,
+  });
+
+  note('build:start', `pid=${child.pid}`);
+
+  function drain(stream, isError) {
+    const rl = createInterface({ input: stream, crlfDelay: Infinity });
+    rl.on('line', (raw) => {
+      // detectPhases normalises internally; `clean` is only for echoing.
+      for (const phase of detectPhases([raw], () => Date.now() - startedAt).keys()) {
+        if (!seen.has(phase)) {
+          seen.set(phase, Date.now() - startedAt);
+          note('phase-start', phase);
+        }
+      }
+      const clean = normalize(raw);
+      if (isError) process.stderr.write(`${clean}\n`);
+      else process.stdout.write(`${clean}\n`);
+    });
+    return new Promise((resolve) => rl.on('close', resolve));
+  }
+
+  await Promise.all([drain(child.stdout, false), drain(child.stderr, true)]);
+
+  const code = await new Promise((resolve) => child.on('close', resolve));
+  const total = (Date.now() - startedAt) / 1000;
+
+  // Reporting must never change the build's verdict. A throw here previously
+  // discarded a fully successful build; swallow and say so instead.
+  try {
+    process.stdout.write(formatTimingTable(seen, total));
+    process.stdout.write('[build-timing] ============================\n');
+    process.stdout.write(`[build-timing] next build exit code = ${code}\n`);
+  } catch (err) {
+    process.stdout.write(`[build-timing] timing report failed (non-fatal): ${err?.message}\n`);
+  }
+
+  if (code !== 0) {
+    process.stdout.write('[build-timing] build FAILED - sourcemap guard not run (matches `next build && node verify-no-sourcemaps.mjs`)\n');
+    return code ?? 1;
+  }
+
+  // Preserve the existing post-build sourcemap guard exactly.
+  note('guard:start', 'verify-no-sourcemaps.mjs');
+  const guard = spawn(process.execPath, ['verify-no-sourcemaps.mjs'], { stdio: 'inherit' });
+  const guardCode = await new Promise((resolve) => guard.on('close', resolve));
+  note('guard:end', `exit=${guardCode}`);
+
+  return guardCode ?? 1;
+}
+
+const invokedDirectly =
+  process.argv[1] && import.meta.url === new URL(`file://${process.argv[1].replace(/\\/g, '/')}`).href;
+
+if (invokedDirectly) {
+  // No top-level await: this file is also imported by tsx --test, which
+  // transpiles to CJS where top-level await is a hard transform error.
+  main().then(
+    (code) => process.exit(code),
+    (err) => {
+      process.stderr.write(`[build-timing] fatal: ${err?.stack ?? err}\n`);
+      process.exit(1);
+    },
+  );
+}

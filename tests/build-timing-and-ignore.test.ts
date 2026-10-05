@@ -4,8 +4,103 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { isNonWebFile, decide } from '../vercel-ignore-command.mjs';
+import { formatTimingTable, detectPhases } from '../build-with-timing.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+
+// --- timing reporter ---------------------------------------------------------
+// Regression cover for the first live run: `let prev` was scoped inside a block
+// and read outside it, so the reporter threw ReferenceError AFTER a successful
+// `next build` and Vercel marked the whole deployment failed.
+
+// Verbatim progress lines from Vercel build dpl of commit af625de. Next indents
+// each by four spaces — that indentation is what defeated the `^`-anchored regexes.
+const REAL_BUILD_LINES = [
+  '    ▲ Next.js 15.5.23',
+  '    Creating an optimized production build ...',
+  '  ✓ Compiled successfully in 3.5min',
+  '    Linting and checking validity of types ...',
+  '    Collecting page data ...',
+  '    Generating static pages (0/398) ...',
+  '  ✓ Generating static pages (398/398)',
+  '    Finalizing page optimization ...',
+  '    Collecting build traces ...',
+];
+
+test('timing table renders without throwing for a real build transcript', () => {
+  // Drive detection off the VERBATIM Vercel log. This is the assertion that
+  // would have caught the original bug: the 4-space indent made every
+  // `^`-anchored regex miss, so the table rendered empty.
+  let clock = 0;
+  const seen = detectPhases(REAL_BUILD_LINES, () => {
+    clock += 1000;
+    return clock;
+  });
+
+  const out = formatTimingTable(seen, clock / 1000);
+
+  // Each phase really present in the log must be detected.
+  for (const phase of [
+    'compile (webpack)',
+    'lint + type-check',
+    'collect page data',
+    'generating static pages',
+    'collecting build traces',
+    'finalizing',
+  ]) {
+    assert.ok(seen.has(phase), `phase not detected from real log: ${phase}`);
+  }
+
+  assert.doesNotMatch(out, /no phase markers observed/);
+  assert.match(out, /TOTAL next build/);
+});
+
+test('timing table tolerates the empty-marker case (must not throw)', () => {
+  // This is the case that reached `prev` before it was declared.
+  const out = formatTimingTable(new Map(), 12.5);
+  assert.match(out, /no phase markers observed/);
+  // Still reports the total — an unparseable log must not hide how long we took.
+  assert.match(out, /12\.5s/);
+});
+
+test('timing table reports phases in chronological order with non-negative deltas', () => {
+  // Declaration order in PHASES is documentation order, NOT emission order.
+  // Reading it as-is produced negative deltas.
+  const seen = new Map();
+  seen.set('lint + type-check', 190_000);
+  seen.set('compile (webpack)', 3_000);
+
+  const out = formatTimingTable(seen, 200);
+  const compileIdx = out.indexOf('compile (webpack)');
+  const lintIdx = out.indexOf('lint + type-check');
+  assert.ok(compileIdx < lintIdx, 'compile must be reported before lint');
+
+  for (const m of out.matchAll(/delta=\s*(-?[\d.]+)s/g)) {
+    assert.ok(Number(m[1]) >= 0, `delta must never be negative, got ${m[1]}`);
+  }
+});
+
+test('normalize strips ANSI codes and indentation from real Next output', () => {
+  // Behavioural, not textual: asserting on source text broke the moment the
+  // streaming loop was refactored. Assert what normalize actually does.
+  assert.equal(
+    detectPhases(['    Collecting page data ...'], () => 0).has('collect page data'),
+    true,
+    'leading indentation must not defeat the marker',
+  );
+  assert.equal(
+    detectPhases(['\u001b[32m    Collecting page data ...\u001b[39m'], () => 0).has('collect page data'),
+    true,
+    'ANSI colour codes must not defeat the marker',
+  );
+});
+
+test('the reporter is guarded so it can never fail a successful build', () => {
+  const src = readFileSync(resolve(root, 'build-with-timing.mjs'), 'utf8');
+  assert.match(src, /timing report failed \(non-fatal\)/);
+  // Importing the module must not launch a build (that made it untestable).
+  assert.match(src, /if \(invokedDirectly\)/);
+});
 
 // --- exit-code contract -----------------------------------------------------
 // 0 = skip the build, 1 = run it. Every unknown/ambiguous input must be 1.

@@ -181,8 +181,11 @@ test('vercel.json runs the guard as the last build step', () => {
   assert.match(vercel.buildCommand, /node build-with-timing\.mjs\s*$/);
   const wrapper = fs.readFileSync(path.join(ROOT, 'build-with-timing.mjs'), 'utf8');
   assert.match(wrapper, /verify-no-sourcemaps\.mjs/);
-  assert.match(wrapper, /if \(code !== 0\)[\s\S]*?process\.exit\(code/);
-  assert.match(wrapper, /process\.exit\(guardCode/);
+  assert.match(wrapper, /if \(code !== 0\)[\s\S]*?return code/);
+  // Assert the intent, not one exact call shape: the guard's exit code must be
+  // what the process exits with, so a failing guard can never be swallowed.
+  assert.match(wrapper, /return guardCode/, 'guard exit code must be returned');
+  assert.match(wrapper, /process\.exit\(code\)/, 'that code must become the process exit code');
 });
 
 test('the heap cap and NODE_ENV are preserved in the build command', () => {
