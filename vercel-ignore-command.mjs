@@ -106,6 +106,28 @@ export function main(env = process.env) {
 
   let changed;
   try {
+    // Vercel clones with --depth 1, so the previous deployment's commit is NOT
+    // in the object database and `git diff prev..cur` fails with
+    //   "could not diff <sha>..<sha> - building to be safe".
+    // That fail-safe is correct but makes this command a permanent no-op: every
+    // deploy builds regardless of what changed. Fetch the one commit we need
+    // before diffing. `cat-file -e` avoids a fetch entirely on the first
+    // deployment, where VERCEL_GIT_PREVIOUS_SHA is typically all zeros.
+    const hasCommit = (sha) => {
+      try {
+        execFileSync('git', ['cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    if (!hasCommit(prev)) {
+      execFileSync('git', ['fetch', '--no-tags', '--depth=1', 'origin', prev], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    }
+
     changed = execFileSync('git', ['diff', '--name-only', `${prev}..${cur}`], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -115,7 +137,8 @@ export function main(env = process.env) {
       .map((s) => s.trim())
       .filter(Boolean);
   } catch (err) {
-    return { code: 1, why: `could not diff ${prev}..${cur} - building to be safe`, changed: [] };
+    const step = /fetch/.test(String(err.message)) ? 'fetch failed' : 'diff failed';
+    return { code: 1, why: `${step} for ${prev}..${cur} - building to be safe`, changed: [] };
   }
 
   const verdict = decide(changed);
