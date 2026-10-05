@@ -1,6 +1,7 @@
 {
   "framework": "nextjs",
-  "buildCommand": "NODE_OPTIONS=--max-old-space-size=5120 NODE_ENV=production next build && node verify-no-sourcemaps.mjs",
+  "buildCommand": "NODE_OPTIONS=--max-old-space-size=5120 NODE_ENV=production node build-with-timing.mjs",
+  "ignoreCommand": "node vercel-ignore-command.mjs",
   "outputDirectory": ".next",
   "crons": [
     {

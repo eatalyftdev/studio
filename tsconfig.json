@@ -23,10 +23,58 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  // Expo apps + workspace packages have their own tsconfigs and are verified
-  // by mobile CI (per-package tsc + expo-doctor). They must not be part of the
-  // Next.js web build — their native modules (expo-*, react-native) cannot
-  // resolve in the web toolchain.
-  "exclude": ["node_modules", "mobile", "apps", "packages", "src/lib/mobile", "supabase", "scripts", "supabase/seed.ts", "dist-scripts"]
+"include": [
+    "next-env.d.ts",
+    "middleware.ts",
+    "proxy.ts",
+    "tailwind.config.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    ".next/types/**/*.ts"
+  ],
+  // The Vercel build runs this config, so it must cover the web app and nothing
+  // else. The include list above is ALLOW-list shaped on purpose: the previous
+  // form used `**/*.ts` + a long exclude blacklist, which meant any new
+  // top-level directory (or a test file added beside app code) silently joined
+  // the production type-check until someone remembered to exclude it.
+  //
+  // Measured on this tree before the change: 4753 files resolved by
+  // `tsc --noEmit --listFiles` = 3310 node_modules + 1443 first-party, of which
+  // src/ is 1398, tests/ 30, root-level 15. mobile/, apps/, packages/,
+  // eatalyft-jarvis/, docs/ and scripts/ already contributed 0 files, so the
+  // exclude list below is mostly documentation - the allow-list is what makes
+  // the scope durable.
+  //
+  // Root-level lib/ and server/ are excluded deliberately: they are legacy
+  // firebase/supabase shims and the standalone dev+websocket server, neither of
+  // which is reachable from src/ (verified by grep: 0 relative imports of
+  // ../lib or @/../lib from src/**). Removing them from the production
+  // type-check is safe only because that grep holds; re-check it before adding
+  // an import.
+  //
+  // Mobile, workspace packages and apps keep their OWN tsconfigs
+  // (mobile/*/tsconfig.json, apps/*/tsconfig.json, packages/*/tsconfig.json) and
+  // are type-checked in GitHub Actions, never on the Vercel builder. Their
+  // native modules (expo-*, react-native) cannot resolve in the web toolchain.
+  "exclude": [
+    "node_modules",
+    ".next/cache",
+    "mobile",
+    "apps",
+    "packages",
+    "eatalyft-jarvis",
+    "mesomb-microservice",
+    "docs",
+    "tests",
+    "scripts",
+    "server",
+    "lib",
+    "supabase",
+    "playwright.config.ts",
+    "src/lib/mobile",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx"
+  ]
 }

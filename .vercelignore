@@ -68,6 +68,14 @@ mesomb-microservice/
 /supabase/
 server/
 
+# Standalone npm packages. Verified unused by the web build: there are no
+# `workspaces` / `packageManager` entries in the root package.json, tsconfig
+# `paths` maps only `@/* -> ./src/*`, and a grep for '@eatalyft/<pkg>' across
+# src/**/*.{ts,tsx} returns 0 hits. They ship their own package.json +
+# tsconfig and are built by mobile/workspace CI, not by this deployment.
+apps/
+packages/
+
 # Development-only scripts and local tooling
 scripts/
 tests/
@@ -89,3 +97,11 @@ __tests__/
 !postcss.config.js
 !postcss.config.mjs
 !vercel.json
+
+# Build entrypoints that MUST reach the Vercel builder. Both are referenced by
+# vercel.json (buildCommand / ignoreCommand) and neither is matched by any ignore
+# pattern above; they are re-included explicitly because getting this wrong is
+# exactly what previously forced verify-no-sourcemaps.mjs to live at the root.
+!build-with-timing.mjs
+!vercel-ignore-command.mjs
+!verify-no-sourcemaps.mjs
