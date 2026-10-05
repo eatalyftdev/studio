@@ -174,5 +174,27 @@ test('vercel.json runs the guard as the last build step', () => {
   const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')) as {
     buildCommand: string;
   };
-  assert.match(vercel.buildCommand, /next build && node verify-no-sourcemaps\.mjs\s*$/);
+  // The guard is still the last thing the build does, but it is now invoked by
+  // build-with-timing.mjs rather than by an inline `&&`. The wrapper must run
+  // it only on build success and must propagate its exit code, otherwise a
+  // failing guard would be silently swallowed.
+  assert.match(vercel.buildCommand, /node build-with-timing\.mjs\s*$/);
+  const wrapper = fs.readFileSync(path.join(ROOT, 'build-with-timing.mjs'), 'utf8');
+  assert.match(wrapper, /verify-no-sourcemaps\.mjs/);
+  assert.match(wrapper, /if \(code !== 0\)[\s\S]*?return code/);
+  // Assert the intent, not one exact call shape: the guard's exit code must be
+  // what the process exits with, so a failing guard can never be swallowed.
+  assert.match(wrapper, /return guardCode/, 'guard exit code must be returned');
+  assert.match(wrapper, /process\.exit\(code\)/, 'that code must become the process exit code');
+});
+
+test('the heap cap and NODE_ENV are preserved in the build command', () => {
+  // The wrapper changed how the build is invoked, not what it is allowed to
+  // consume. Both flags were chosen to avoid OOM/SIGKILL on the 2 vCPU / 8 GB
+  // builder and must not be dropped in passing.
+  const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')) as {
+    buildCommand: string;
+  };
+  assert.match(vercel.buildCommand, /NODE_OPTIONS=--max-old-space-size=5120/);
+  assert.match(vercel.buildCommand, /NODE_ENV=production/);
 });
