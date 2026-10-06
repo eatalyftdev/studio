@@ -51,7 +51,7 @@ async function authenticate(request: NextRequest): Promise<Caller | NextResponse
   // 2. Admin session with the rates:override grant.
   const tokenResult = await verifyToken(request);
   if ('error' in tokenResult) return tokenResult.error;
-  const ctx = await resolveAdminContext(tokenResult.decoded.uid);
+  const ctx = await resolveAdminContext(tokenResult.decoded.uid, tokenResult.decoded);
   if (!ctx) {
     return NextResponse.json({ error: 'FORBIDDEN', message: 'Not an admin account.' }, { status: 403 });
   }

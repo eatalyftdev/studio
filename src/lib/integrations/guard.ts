@@ -7,6 +7,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveAdminContext, verifyToken } from '@/lib/api-auth';
+import { logger } from '@/lib/server-logger';
 
 export interface VaultCaller {
   uid: string;
@@ -15,13 +16,30 @@ export interface VaultCaller {
 
 export async function requireVaultAdmin(request: NextRequest): Promise<VaultCaller | NextResponse> {
   const tokenResult = await verifyToken(request);
-  if ('error' in tokenResult) return tokenResult.error;
-  const ctx = await resolveAdminContext(tokenResult.decoded.uid);
+  if ('error' in tokenResult) {
+    logger.warn('[RBAC] Vault access denied', {
+      route: request.nextUrl.pathname,
+      extra: { reason: 'TOKEN_INVALID', status: 401 },
+    });
+    return tokenResult.error;
+  }
+  const uid = tokenResult.decoded.uid;
+  const ctx = await resolveAdminContext(uid, tokenResult.decoded);
   if (!ctx) {
+    logger.warn('[RBAC] Vault access denied', {
+      route: request.nextUrl.pathname,
+      userId: uid,
+      extra: { reason: 'NOT_ADMIN', status: 403 },
+    });
     return NextResponse.json({ error: 'FORBIDDEN', message: 'Not an admin account.' }, { status: 403 });
   }
   const ok = ctx.isSuperAdmin || ctx.permissions.includes('*') || ctx.permissions.includes('integrations:manage');
   if (!ok) {
+    logger.warn('[RBAC] Vault access denied', {
+      route: request.nextUrl.pathname,
+      userId: uid,
+      extra: { reason: 'MISSING_PERMISSION', required: 'integrations:manage', held: ctx.permissions, status: 403 },
+    });
     return NextResponse.json({ error: 'FORBIDDEN', message: 'Missing permission: integrations:manage' }, { status: 403 });
   }
   return { uid: ctx.uid, email: ctx.email };

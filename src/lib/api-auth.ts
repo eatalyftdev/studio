@@ -5,7 +5,8 @@
  *  - verifyToken(request)       — Firebase ID token verification
  *  - requireAdmin(request)      — Verifies token AND checks admin/superAdmin role
  *  - withAdminAuth(handler, p)  — HOF wrapping handler with full RBAC enforcement
- *  - resolveAdminContext(uid)   — Loads permissions from Firestore (supports roleId)
+ *  - resolveAdminContext(uid, token?) — Resolves admin grants (ADMIN_UID env,
+ *                                       trusted role claim, or `admins/{uid}` doc)
  *  - serverRateLimit(...)       — In-memory per-IP rate limiting for API routes
  *  - corsHeaders(origin)        — Strict CORS origin validation
  *  - ADMIN_ROLES                — Set of roles with admin privileges
@@ -34,6 +35,13 @@ const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
 
 export const ADMIN_ROLES = new Set([
   'admin',
+  'superAdmin',
+  'super_admin',
+  'superadmin',
+]);
+
+/** Subset of ADMIN_ROLES that denotes a full super-admin. */
+const SUPER_ADMIN_ROLES = new Set([
   'superAdmin',
   'super_admin',
   'superadmin',
@@ -157,6 +165,11 @@ export async function verifyToken(request: NextRequest): Promise<{ decoded: Deco
               role: session.role,
               sub: session.uid,
               mustChangePassword: session.mustChangePassword,
+              // Marks a session-JWT (not a Firebase ID token). A session cookie
+              // outlives a deleted Firebase user until it expires, so the
+              // admin-claim fallback in resolveAdminContext must NOT apply to
+              // it — otherwise a revoked admin keeps access until cookie expiry.
+              isSessionCredential: true,
             } as unknown as DecodedIdToken,
           };
         }
@@ -191,35 +204,28 @@ export async function requireAdmin(
   request: NextRequest
 ): Promise<{ decoded: DecodedIdToken; uid: string } | { error: NextResponse }> {
   const result = await verifyToken(request);
-  if ('error' in result) return result;
+  if ('error' in result) {
+    logger.warn('[RBAC] Admin access denied', {
+      route: request.nextUrl.pathname,
+      extra: { reason: 'TOKEN_INVALID', status: 401 },
+    });
+    return result;
+  }
 
   const { decoded } = result;
-  const role: string | undefined = decoded.role || (decoded as any).customClaims?.role;
   const uid = decoded.uid;
 
-  // Fast-path: token claims already mark this user as admin.
-  if (ADMIN_ROLES.has(role ?? '')) {
-    return { decoded, uid };
-  }
-
-  // Fall back to Firestore-based admin context — admins created via the UI
-  // may not have custom-claims set on their tokens yet.  We look ONLY in the
-  // `admins` collection.  The `users` collection is for customers and must
-  // never be used to grant admin access.
-  try {
-    const ctx = await resolveAdminContext(uid);
-    if (ctx) return { decoded, uid };
-  } catch (err: any) {
-    logger.warn('[RBAC] Admin Firestore fallback check failed', {
-      route: request.nextUrl.pathname,
-      userId: uid,
-      extra: { err: err?.message },
-    });
-  }
+  // Single source of truth: resolveAdminContext now applies the designated
+  // ADMIN_UID, a trusted role claim, AND the Firestore `admins/{uid}` doc
+  // (never the `users` collection). Delegating keeps this legacy guard
+  // consistent with `withAdminAuth` — including the isActive check.
+  const ctx = await resolveAdminContext(uid, decoded as TokenClaims);
+  if (ctx) return { decoded, uid };
 
   logger.warn('[RBAC] Unauthorized admin access attempt', {
     route: request.nextUrl.pathname,
     userId: uid,
+    extra: { reason: 'NOT_ADMIN', status: 403, adminUidConfigured: !!designatedAdminUid() },
   });
   return {
     error: NextResponse.json({ error: 'FORBIDDEN', message: 'Insufficient privileges.' }, { status: 403 }),
@@ -315,28 +321,100 @@ export interface AuthContext {
   permissions: string[];
   role: string;
   roleId?: string;
+  /** Which grant path resolved this admin (diagnostics only, set by resolveAdminContext). */
+  grantedBy?: 'admin_uid' | 'admins_doc' | 'admin_claim';
 }
 
-const SUPER_ADMIN_UID = process.env.ADMIN_UID || '';
+/** The subset of a decoded Firebase token that resolveAdminContext reads. */
+export interface TokenClaims {
+  uid?: string;
+  email?: string;
+  role?: string;
+  customClaims?: { role?: string };
+  /** Set by verifyToken when the credential is a session JWT, not an ID token. */
+  isSessionCredential?: boolean;
+}
 
 /**
- * Resolve admin permissions for a given UID from Firestore.
- * Merges direct permissions + role-based permissions.
+ * The operator-designated super-admin UID. Both env names are honoured so the
+ * API guard matches `/api/auth/session`, which accepts either. Previously the
+ * session route granted super_admin via NEXT_PUBLIC_ADMIN_UID while every
+ * `withAdminAuth` route denied the same user with a silent 403.
  */
-export async function resolveAdminContext(uid: string): Promise<AuthContext | null> {
+function designatedAdminUid(): string {
+  return process.env.ADMIN_UID || process.env.NEXT_PUBLIC_ADMIN_UID || '';
+}
+
+/**
+ * Grant from a trusted admin role claim when there is no usable `admins/{uid}`
+ * doc. Mirrors `requireAdmin()`'s long-standing behaviour (any ADMIN_ROLES
+ * claim is a full admin) so `withAdminAuth` no longer denies admins it should
+ * allow — including the ADMIN_SECRET / CRON_SYSTEM server-to-server bypass.
+ */
+function claimGrant(uid: string, email: string, claimRole: string): AuthContext | null {
+  if (!ADMIN_ROLES.has(claimRole)) return null;
+  return {
+    uid,
+    email,
+    isSuperAdmin: SUPER_ADMIN_ROLES.has(claimRole),
+    permissions: ['*'],
+    role: claimRole,
+    grantedBy: 'admin_claim',
+  };
+}
+
+/**
+ * Resolve admin permissions for a given UID.
+ *
+ * Grant paths, in order:
+ *   1. Designated ADMIN_UID / NEXT_PUBLIC_ADMIN_UID           → super_admin, '*'
+ *   2. Trusted admin role claim with no `admins/{uid}` doc    → full admin, '*'
+ *   3. `admins/{uid}` Firestore doc (authoritative, scoped)   → doc permissions
+ *
+ * Pass the decoded token whenever available so the claim paths can apply; a
+ * uid-only call still resolves doc-based admins. Inactive admins are refused.
+ */
+export async function resolveAdminContext(uid: string, token?: TokenClaims): Promise<AuthContext | null> {
+  const email = token?.email || '';
+  const claimRole = token?.role || token?.customClaims?.role || '';
+  // A session cookie outlives user deletion until it expires, so it must NOT
+  // be able to grant admin from a stale role claim alone — it needs a live
+  // `admins/{uid}` doc. Genuine Firebase ID tokens and the ADMIN_SECRET
+  // server bypass may fall back to the trusted claim (revocation safe).
+  const allowClaimGrant = !token?.isSessionCredential;
+
+  const adminUid = designatedAdminUid();
+  if (adminUid && uid === adminUid) {
+    return { uid, email, isSuperAdmin: true, permissions: ['*'], role: 'super_admin', grantedBy: 'admin_uid' };
+  }
+
   try {
     const { getDb } = await import('@/ai/firebase');
     const db = getDb();
-    if (!db) return null;
-
-    if (uid === SUPER_ADMIN_UID) {
-      return { uid, email: '', isSuperAdmin: true, permissions: ['*'], role: 'super_admin' };
+    if (!db) {
+      logger.warn('[RBAC] resolveAdminContext: admin DB unavailable', {
+        userId: uid,
+        extra: { reason: 'CONTEXT_DB_UNAVAILABLE' },
+      });
+      return allowClaimGrant ? claimGrant(uid, email, claimRole) : null;
     }
 
     const adminSnap = await db.collection('admins').doc(uid).get();
-    if (!adminSnap.exists) return null;
+    if (!adminSnap.exists) {
+      return allowClaimGrant ? claimGrant(uid, email, claimRole) : null;
+    }
 
     const data = adminSnap.data()!;
+
+    // Deactivated admins must not be granted, regardless of any role claim.
+    if (data.isActive === false || (typeof data.status === 'string' && data.status !== 'active')) {
+      logger.warn('[RBAC] resolveAdminContext: admin account inactive', {
+        userId: uid,
+        extra: { reason: 'ADMIN_INACTIVE', status: data.status ?? null },
+      });
+      return null;
+    }
+
     let permissions: string[] = data.permissions || [];
 
     if (data.roleId) {
@@ -347,16 +425,30 @@ export async function resolveAdminContext(uid: string): Promise<AuthContext | nu
       }
     }
 
+    const docRole: string = data.role || 'admin';
+    const isSuper =
+      data.isSuperAdmin === true ||
+      SUPER_ADMIN_ROLES.has(docRole) ||
+      SUPER_ADMIN_ROLES.has(claimRole);
+    if (isSuper) permissions = [...new Set([...permissions, '*'])];
+
     return {
       uid,
-      email: data.email || '',
-      isSuperAdmin: data.isSuperAdmin === true,
+      email: data.email || email,
+      isSuperAdmin: isSuper,
       permissions,
-      role: data.role || 'admin',
+      role: docRole,
       roleId: data.roleId,
+      grantedBy: 'admins_doc',
     };
-  } catch {
-    return null;
+  } catch (err: any) {
+    logger.warn('[RBAC] resolveAdminContext: unexpected error', {
+      userId: uid,
+      extra: { reason: 'CONTEXT_RESOLVE_ERROR', err: err?.message },
+    });
+    // Firebase/Firestore failure must not lock out a trusted claim admin —
+    // matches requireAdmin()'s DB-independent claim fast-path.
+    return allowClaimGrant ? claimGrant(uid, email, claimRole) : null;
   }
 }
 
@@ -382,12 +474,23 @@ export function withAdminAuth(
     if (!allowed) return rateLimitResponse(Date.now() + 60_000);
 
     const tokenResult = await verifyToken(request);
-    if ('error' in tokenResult) return tokenResult.error;
+    if ('error' in tokenResult) {
+      logger.warn('[RBAC] Admin access denied', {
+        route: request.nextUrl.pathname,
+        extra: { reason: 'TOKEN_INVALID', status: 401 },
+      });
+      return tokenResult.error;
+    }
 
     const uid = tokenResult.decoded.uid;
-    const authCtx = await resolveAdminContext(uid);
+    const authCtx = await resolveAdminContext(uid, tokenResult.decoded as TokenClaims);
 
     if (!authCtx) {
+      logger.warn('[RBAC] Admin access denied', {
+        route: request.nextUrl.pathname,
+        userId: uid,
+        extra: { reason: 'NOT_ADMIN', status: 403, adminUidConfigured: !!designatedAdminUid() },
+      });
       return NextResponse.json({ error: 'FORBIDDEN', message: 'Not an admin account.' }, { status: 403 });
     }
 
@@ -398,7 +501,7 @@ export function withAdminAuth(
         logger.warn('[RBAC] Permission denied', {
           route: request.nextUrl.pathname,
           userId: uid,
-          extra: { required: requiredPermission, held: authCtx.permissions },
+          extra: { reason: 'MISSING_PERMISSION', required: requiredPermission, held: authCtx.permissions },
         });
         return NextResponse.json(
           { error: 'FORBIDDEN', message: `Missing permission: ${requiredPermission}` },
@@ -498,8 +601,13 @@ export function withAuth(
         let isAdminRequired = config.requireRole === 'admin' || (Array.isArray(config.requireRole) && config.requireRole.includes('admin'));
 
         if (isAdminRequired) {
-           const authCtx = await resolveAdminContext(decoded.uid);
+           const authCtx = await resolveAdminContext(decoded.uid, decoded as TokenClaims);
            if (!authCtx) {
+             logger.warn('[RBAC] Admin access denied', {
+               route: request.nextUrl.pathname,
+               userId: decoded.uid,
+               extra: { reason: 'NOT_ADMIN', status: 403, adminUidConfigured: !!designatedAdminUid() },
+             });
              return NextResponse.json({ error: 'FORBIDDEN', message: 'Not an admin account.' }, { status: 403 });
            }
         } else {
