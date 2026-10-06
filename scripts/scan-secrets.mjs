@@ -47,6 +47,23 @@ const REAL_VALUE_PATTERNS = [
 // design but still belong in .env (local/host), never in committed examples.
 const PLACEHOLDER = /^(your-[^ ]*|replace-[^ ]*|example\.com.*|xxx+|changeme[^ ]*|https?:\/\/(localhost|127\.0\.0\.1)[^ ]*|wss?:\/\/(localhost|127\.0\.0\.1)[^ ]*|postgresql:\/\/[^ ]*|redis:\/\/[^ ]*|true|false|[0-9]+|sandbox|production|(no-reply|support)@eatalyft\.cm|qwen3:8b|ollama|base|INFO|INFO|NOWEB|default|86400|8000|4000|300[0-9]|5000|6379)$/i;
 
+// Credentials embedded in a connection URL — `scheme://user:PASSWORD@host`.
+// This is deliberately independent of the `KEY=value` rule above: the leak
+// this gate missed was a BARE url pasted at the end of .env.example with no
+// `KEY=`, which the key/value regex never looked at.
+const CONNECTION_STRING = /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^@\s/]*:([^@\s/]+)@/i;
+
+// Password segments that are clearly placeholders, not real credentials.
+const PLACEHOLDER_PASSWORD = /^(your-.*|your_.*|replace-.*|replace_.*|password|pass|pwd|secret|token|changeme.*|xxx+|\*+|\.\.\.|\[[^\]]*\]|<[^>]*>|placeholder|example|sample|test|dev|local|\$\{[^}]*\})$/i;
+
+/** True when a line contains a connection URL carrying a real (non-placeholder) password. */
+function hasRealConnectionPassword(line) {
+  const m = line.match(CONNECTION_STRING);
+  if (!m) return false;
+  const pw = decodeURIComponent(m[1]);
+  return !!pw && !PLACEHOLDER_PASSWORD.test(pw);
+}
+
 function listFiles() {
   if (stagedOnly) {
     try {
@@ -88,6 +105,12 @@ for (const rel of listFiles()) {
         fail(`${rel}:${i + 1}`, `real-looking value in example file (key ${line.split('=')[0].trim()}) — replace with placeholder`);
       }
     }
+    // Bare connection strings (no KEY= prefix) — e.g. a pasted DATABASE_URL.
+    for (const [i, line] of text.split('\n').entries()) {
+      if (hasRealConnectionPassword(line)) {
+        fail(`${rel}:${i + 1}`, 'connection URL with a real password in example file — use a placeholder');
+      }
+    }
     continue;
   }
 
@@ -98,6 +121,11 @@ for (const rel of listFiles()) {
     const srcPatterns = REAL_VALUE_PATTERNS.slice(0, 6);
     for (const re of srcPatterns) {
       if (re.test(text)) fail(rel, `hardcoded secret shape (${re}) — move to env`);
+    }
+    for (const [i, line] of text.split('\n').entries()) {
+      if (hasRealConnectionPassword(line)) {
+        fail(`${rel}:${i + 1}`, 'hardcoded connection URL with a real password — move to env');
+      }
     }
   }
 }
