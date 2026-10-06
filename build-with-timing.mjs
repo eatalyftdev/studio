@@ -21,12 +21,14 @@
  * class of bug that made verify-no-sourcemaps.mjs have to live at the root.
  *
  * Contract:
- *   - Next's stdout/stderr is piped through verbatim (Vercel parses it).
+ *   - Next's stdout/stderr is forwarded verbatim except for ANSI colour codes,
+ *     which are stripped so the text Vercel parses stays clean.
  *   - The exit code of `next build` is preserved exactly.
  *   - verify-no-sourcemaps.mjs runs ONLY if the build succeeded, preserving the
  *     previous `next build && node verify-no-sourcemaps.mjs` semantics.
  *   - The timing table is printed on both success and failure, because the
  *     failure case is the one we are trying to diagnose.
+ *   - Nothing in the reporting path can change the build's verdict.
  */
 
 import { spawn } from 'node:child_process';
@@ -36,8 +38,17 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 
 /**
- * Ordered markers. `phase` is the label; `re` matches the first line of that
+ * Phase markers. `phase` is the label; `re` matches the first line of that
  * phase in Next's output. Only the FIRST match of each phase is recorded.
+ *
+ * Lines are compared AFTER normalize() strips indentation + ANSI, so these stay
+ * `^`-anchored. Markers are matched against `next build`'s own stdout only —
+ * `install (deps)` is effectively unreachable here because Vercel prints
+ * "Installing dependencies..." before it ever invokes this script. It is kept
+ * so a locally-run `npm run build` still annotates that phase.
+ *
+ * Declaration order is documentation order, NOT emission order; the renderer
+ * sorts chronologically.
  */
 const PHASES = [
   { phase: 'install (deps)', re: /^(?:Installing dependencies|Running "npm install"|Packages:)/ },
@@ -147,7 +158,49 @@ export function nextInvocation(root = process.cwd()) {
   return { cmd: bin, args: ['build'] };
 }
 
+/**
+ * Resolve the local TypeScript binary. Same rationale as nextInvocation():
+ * do not depend on ambient PATH.
+ */
+export function resolveTsBin(root = process.cwd()) {
+  const entry = resolve(root, 'node_modules/typescript/bin/tsc');
+  if (existsSync(entry)) return entry;
+  // TypeScript ships no .cmd shim concern here: node can run bin/tsc directly.
+  return 'tsc';
+}
+
+/**
+ * Run a command, streaming its stdout through `note` (annotated) and its
+ * stderr verbatim. Resolves the process exit code (null if killed by signal —
+ * callers treat that as failure via `?? 1`).
+ */
+export function runInherited(cmd, args, onLine) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+    child.on('error', reject);
+    for (const [stream, tagged] of [[child.stdout, true], [child.stderr, false]]) {
+      const rl = createInterface({ input: stream, crlfDelay: Infinity });
+      rl.on('line', (raw) => {
+        if (tagged && onLine) {
+          onLine(raw.replace(/\u001b\[[0-9;]*m/g, '').replace(/^[ \t]+/, ''));
+        } else {
+          process.stdout.write(`${raw}\n`);
+        }
+      });
+    }
+    child.on('close', resolve);
+  });
+}
+
 /** Spawn `next build`, stream its output, print the table, then run the guard.
+ *
+ * Order of operations (each step blocks the next):
+ *   1. `npx tsc --noEmit` — a LONE type-check in its own process. Next's
+ *      in-band type-check is disabled (next.config `ignoreBuildErrors: true`)
+ *      because running webpack + tsc in one 8 GB container SIGKILLs it.
+ *      A tsc failure fails the build immediately, with tsc's own diagnostics.
+ *   2. `next build` (timed + streamed).
+ *   3. `verify-no-sourcemaps.mjs` — only if the build succeeded.
  *
  * Split out of module scope so the file can be IMPORTED by tests without
  * launching a build — an unguarded top-level `spawn` made this module
@@ -163,6 +216,22 @@ export async function main() {
     const at = Date.now() - startedAt;
     process.stdout.write(`[build-timing] +${(at / 1000).toFixed(1)}s  ${label}${detail ? ` :: ${detail}` : ''}\n`);
   };
+
+  // Step 1: standalone type-check in its own process. Blocking by design —
+  // `next build` must not start with known type errors, and this is the step
+  // whose memory is provably bounded (~1 GB for this tree) unlike the in-band
+  // pass it replaces.
+  note('tsc:start', 'npx tsc --noEmit');
+  const tscCode = await runInherited(
+    process.execPath,
+    [resolveTsBin(), '--noEmit'],
+    (line) => note('tsc', line),
+  );
+  note('tsc:end', `exit=${tscCode}`);
+  if (tscCode !== 0) {
+    process.stdout.write('[build-timing] tsc FAILED - next build not started (matches CI gate in .github/workflows/check.yml)\n');
+    return tscCode ?? 1;
+  }
 
   const { cmd, args } = nextInvocation();
   const child = spawn(cmd, args, {

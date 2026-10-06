@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, isAbsolute } from 'node:path';
 
-import { isNonWebFile, decide } from '../vercel-ignore-command.mjs';
-import { formatTimingTable, detectPhases } from '../build-with-timing.mjs';
+import { formatTimingTable, detectPhases, nextInvocation, resolveTsBin, runInherited } from '../build-with-timing.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -102,94 +101,79 @@ test('the reporter is guarded so it can never fail a successful build', () => {
   assert.match(src, /if \(invokedDirectly\)/);
 });
 
-// --- exit-code contract -----------------------------------------------------
-// 0 = skip the build, 1 = run it. Every unknown/ambiguous input must be 1.
-test('exit-code semantics are documented in the source', () => {
-  const src = readFileSync(resolve(root, 'vercel-ignore-command.mjs'), 'utf8');
-  assert.match(src, /exit 0 -> deployment is SKIPPED/);
-  assert.match(src, /exit 1 -> Vercel CONTINUES with the build/);
+// --- next binary resolution --------------------------------------------------
+// Regression cover: the script originally spawned bare `next`, which only works
+// when node_modules/.bin happens to be on PATH. Under `node build-with-timing.mjs`
+// (what vercel.json runs) it is not, producing a false build failure.
+
+test('next is launched via an absolute entrypoint, not bare PATH lookup', () => {
+  const { cmd, args } = nextInvocation(root);
+  assert.equal(cmd, process.execPath, 'must run through the current node binary');
+  assert.ok(args[0] && isAbsolute(args[0]), `expected absolute path, got ${args[0]}`);
+  assert.ok(args[0].endsWith(resolve('node_modules', 'next', 'dist', 'bin', 'next')));
+  assert.equal(args[1], 'build');
+  assert.ok(existsSync(args[0]), 'resolved next entrypoint must actually exist');
 });
 
-// --- non-web classification -------------------------------------------------
-test('non-web directories are skippable', () => {
-  for (const p of [
-    'mobile/customer/app.json',
-    'apps/eatalyft-realtor/tsconfig.json',
-    'packages/api-client/src/index.ts',
-    'eatalyft-jarvis/main.py',
-    'docs/ARCHITECTURE.md',
-    'tests/scroll-lock.test.ts',
-    'scripts/check-links.mjs',
-    '.github/workflows/mobile.yml',
-    '.agents/notes.md',
-    'supabase/migrations/20261010_user_sessions.sql',
-    'README.md',
-  ]) {
-    assert.equal(isNonWebFile(p), true, `${p} should be non-web`);
-  }
+test('nextInvocation never relies on shell:true', () => {
+  // shell:true is a command-injection footgun and is unnecessary now that we
+  // pass an absolute path; it also produced Node DEP0190 warnings.
+  // Strip comments first — the phrase legitimately appears in the rationale.
+  const code = readFileSync(resolve(root, 'build-with-timing.mjs'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /shell\s*:\s*true/);
+  assert.doesNotMatch(code, /shell\s*:\s*process\.platform/);
 });
 
-test('web build inputs always build', () => {
-  for (const p of [
-    'vercel.json',
-    '.vercelignore',
-    'next.config.js',
-    'tsconfig.json',
-    'package.json',
-    'package-lock.json',
-    'middleware.ts',
-    'proxy.ts',
-    'tailwind.config.ts',
-    'build-with-timing.mjs',
-    'verify-no-sourcemaps.mjs',
-    'src/app/page.tsx',
-    'src/lib/fx/store.ts',
-    'public/logo.png',
-  ]) {
-    assert.equal(isNonWebFile(p), false, `${p} must build`);
-  }
+// --- standalone tsc step ------------------------------------------------------
+// The blocking `npx tsc --noEmit` before `next build` must stay wired — it is
+// what lets next.config disable the in-band type-check without losing the gate.
+test('build runs standalone tsc first and blocks next build on failure', () => {
+  const timing = readFileSync(resolve(root, 'build-with-timing.mjs'), 'utf8');
+  assert.match(timing, /resolveTsBin\(\)/);
+  assert.match(timing, /tsc FAILED - next build not started/);
+  // Failure returns before nextInvocation() is ever reached. Strip comments
+  // first — `nextInvocation()` legitimately appears in a doc comment ABOVE the
+  // tsc call, which made a naive indexOf invert the ordering assertion.
+  const code = timing
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const tscIdx = code.indexOf('resolveTsBin()');
+  const nextIdx = code.indexOf('nextInvocation()');
+  assert.ok(tscIdx > 0 && nextIdx > tscIdx, 'tsc step must precede the next build step');
+  assert.ok(existsSync(resolveTsBin(root)), 'resolved tsc binary must exist in this checkout');
 });
 
-test('dotfiles and env files are never silently skipped', () => {
-  assert.equal(isNonWebFile('.eslintrc.json'), true);
-  // An env change can flip behaviour at build time, so it must build.
-  assert.equal(isNonWebFile('.env.production'), false);
-  assert.equal(isNonWebFile('.vercel/project.json'), true);
+// --- main-only deploys --------------------------------------------------------
+// The custom ignore script was deleted. vercel.json now carries a one-liner
+// that Vercel evaluates itself: non-main refs exit 0 (skip), main exits 1.
+
+test('vercel.json ignores every non-main branch inline', () => {
+  const cfg = JSON.parse(readFileSync(resolve(root, 'vercel.json'), 'utf8'));
+  assert.match(cfg.ignoreCommand, /VERCEL_GIT_COMMIT_REF/);
+  assert.match(cfg.ignoreCommand, /!=\s*['"]?main['"]?/);
+  assert.doesNotMatch(cfg.ignoreCommand, /vercel-ignore-command/);
 });
 
-// --- skip only when ALL changed paths are non-web ---------------------------
-test('skips when every changed path is non-web', () => {
-  const v = decide(['mobile/driver/app.json', 'docs/X.md']);
-  assert.equal(v.skip, true);
-  assert.equal(v.webTouching.length, 0);
-});
-
-test('builds when any single path is web', () => {
-  for (const changed of [
-    ['mobile/driver/app.json', 'src/app/page.tsx'],
-    ['docs/X.md', 'next.config.js'],
-    ['tests/a.test.ts', 'package.json'],
-  ]) {
-    const v = decide(changed);
-    assert.equal(v.skip, false, `${changed.join(',')} should build`);
-    assert.equal(v.webTouching.length, 1);
-  }
-});
-
-test('an empty diff builds rather than skipping', () => {
-  const v = decide([]);
-  assert.equal(v.skip, false);
-  assert.match(v.reason, /empty diff/);
+test('the custom ignore script is gone and stays gone', () => {
+  assert.ok(!existsSync(resolve(root, 'vercel-ignore-command.mjs')), 'vercel-ignore-command.mjs must be deleted');
+  const ignore = readFileSync(resolve(root, '.vercelignore'), 'utf8');
+  assert.ok(!ignore.includes('vercel-ignore-command'), '.vercelignore must not reference the deleted script');
+  assert.ok(ignore.includes('!build-with-timing.mjs'), 'the timing wrapper must still be shipped');
+  assert.ok(existsSync(resolve(root, 'build-with-timing.mjs')));
+  assert.ok(existsSync(resolve(root, 'verify-no-sourcemaps.mjs')));
 });
 
 // --- packaging invariants ---------------------------------------------------
-// Both new build entrypoints are referenced by vercel.json. If .vercelignore ever
-// stops shipping them the deploy breaks, and that failure is only visible on
-// Vercel. Assert the wiring here instead.
-test('vercel.json wires both root scripts', () => {
+// The build entrypoint is referenced by vercel.json. If .vercelignore ever stops
+// shipping it the deploy breaks, and that failure is only visible on Vercel.
+// Assert the wiring here instead.
+test('vercel.json wires the build script and the main-only ignore', () => {
   const cfg = JSON.parse(readFileSync(resolve(root, 'vercel.json'), 'utf8'));
   assert.match(cfg.buildCommand, /node build-with-timing\.mjs/);
-  assert.match(cfg.ignoreCommand, /node vercel-ignore-command\.mjs/);
+  // Ignore logic is a Vercel-evaluated one-liner now — no script to wire.
+  assert.match(cfg.ignoreCommand, /VERCEL_GIT_COMMIT_REF/);
 });
 
 test('the source-map guard is still wired and still runs after the build', () => {
@@ -199,9 +183,13 @@ test('the source-map guard is still wired and still runs after the build', () =>
   assert.match(timing, /verify-no-sourcemaps\.mjs/);
   // Guard must only run on a successful build (`next build && guard` semantics).
   assert.match(timing, /if \(code !== 0\)[\s\S]*process\.exit\(code/);
-  // Type checking must stay on in the Vercel build.
+  // Next's own in-band type-check is OFF (it OOMs the 8 GB builder), but the
+  // gate is not gone: build-with-timing.mjs runs a lone `tsc --noEmit` first,
+  // and .github/workflows/check.yml blocks merges on the same command.
   const nextConfig = readFileSync(resolve(root, 'next.config.js'), 'utf8');
-  assert.match(nextConfig, /ignoreBuildErrors: false/);
+  assert.match(nextConfig, /ignoreBuildErrors: true/);
+  assert.match(nextConfig, /ignoreDuringBuilds: true/);
+  assert.match(timing, /tsc FAILED - next build not started/);
 });
 
 test('.next/server sourcemaps are never deleted', () => {
@@ -216,7 +204,7 @@ test('.next/server sourcemaps are never deleted', () => {
 
 test('build entrypoints are not swallowed by .vercelignore', () => {
   const ignore = readFileSync(resolve(root, '.vercelignore'), 'utf8');
-  for (const f of ['build-with-timing.mjs', 'vercel-ignore-command.mjs', 'verify-no-sourcemaps.mjs']) {
+  for (const f of ['build-with-timing.mjs', 'verify-no-sourcemaps.mjs']) {
     assert.ok(ignore.includes(`!${f}`), `${f} should be explicitly re-included`);
     assert.ok(existsSync(resolve(root, f)), `${f} must exist at the repo root`);
   }

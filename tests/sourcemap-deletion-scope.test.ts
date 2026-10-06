@@ -195,6 +195,10 @@ test('the heap cap and NODE_ENV are preserved in the build command', () => {
   const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')) as {
     buildCommand: string;
   };
-  assert.match(vercel.buildCommand, /NODE_OPTIONS=--max-old-space-size=5120/);
+  // Heap is 4096 (half the 8 GB Vercel builder). 6144 SIGKILL-ed, and 5120
+  // still OOM'd once Next's own type-check ran in-band beside the webpack
+  // heap — the type-check now runs as a separate sequential step, so 4096
+  // is enough for webpack + the Sentry plugin + sourcemap generation.
+  assert.match(vercel.buildCommand, /NODE_OPTIONS=--max-old-space-size=4096/);
   assert.match(vercel.buildCommand, /NODE_ENV=production/);
 });

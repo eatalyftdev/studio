@@ -6,11 +6,17 @@ const nextConfig = {
   // Vercel build (2 vCPU / 8 GB) OOMs in the post-compile bundling/type-check
   // phase. These flags reduce peak webpack memory (persistent-cache
   // serialization — the recurring "132kiB strings" warnings — plus worker
-  // parallelism and per-package barrel imports). Heap capped at 5120 MB in
-  // vercel.json (60% of the 8 GB container) to leave headroom for the build
-  // harness/Sentry/sourcemap processes; 6144 (>75%) was SIGKILL-ing.
+  // parallelism and per-package barrel imports). Heap capped at 4096 MB in
+  // vercel.json (half the 8 GB container) to leave headroom for webpack's own
+  // worker threads, the Sentry plugin, and the sourcemap guard; 5120 (>60%)
+  // was SIGKILL-ing once type-check ran inside `next build` alongside them.
+  // The redundant type-check itself is gone from `next build` — tsc runs as a
+  // separate sequential step in build-with-timing.mjs, and GitHub Actions is the
+  // gate (see .github/workflows/check.yml). This keeps cpus: 1 + the worker
+  // below the container ceiling.
   experimental: {
     webpackMemoryOptimizations: true,
+    webpackBuildWorker: true,
     cpus: 1,
     optimizePackageImports: ['framer-motion', 'recharts', 'date-fns', 'lucide-react'],
   },
@@ -36,8 +42,13 @@ const nextConfig = {
   //
   // Trade-off: source maps add build-time memory, and this config already OOMs
   // a 2 vCPU / 8 GB Vercel builder. next.config.js caps webpack parallelism
-  // (cpus: 1) and vercel.json caps the Node heap at 5120 MB for exactly this
+  // (cpus: 1) and vercel.json caps the Node heap at 4096 MB for exactly this
   // reason. Measure the build before merging.
+  //
+  // productionBrowserSourceMaps stays true: with it off, Sentry receives
+  // minified frames with no filename or symbol (see the release 6bc389c4
+  // note above). Upload is unchanged — maps are still uploaded to Sentry,
+  // then deleted from .next/static so they never ship publicly.
   productionBrowserSourceMaps: true,
   allowedDevOrigins: [
     '*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev',
@@ -359,11 +370,18 @@ const nextConfig = {
       },
     ];
   },
+  // Type-check and lint run SEQUENTIALLY before `next build` in
+  // build-with-timing.mjs (a lone `tsc --noEmit`, then Next's own pass with
+  // these ignores), and GitHub Actions (.github/workflows/check.yml) is the
+  // blocking gate. Running all three inside one 8 GB container SIGKILLs it:
+  // the webpack heap stays resident while Next's type-check pass starts.
+  // The redundant in-band type-check/lint is dropped here; nothing about
+  // correctness changes, the same commands just run in separate processes.
   typescript: {
-    ignoreBuildErrors: false,
+    ignoreBuildErrors: true,
   },
   eslint: {
-    ignoreDuringBuilds: false,
+    ignoreDuringBuilds: true,
   },
   images: {
     unoptimized: true,

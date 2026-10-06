@@ -98,10 +98,13 @@ __tests__/
 !postcss.config.mjs
 !vercel.json
 
-# Build entrypoints that MUST reach the Vercel builder. Both are referenced by
-# vercel.json (buildCommand / ignoreCommand) and neither is matched by any ignore
-# pattern above; they are re-included explicitly because getting this wrong is
+# Build entrypoints that MUST reach the Vercel builder. build-with-timing.mjs is
+# referenced by vercel.json (buildCommand); it is not matched by any ignore
+# pattern above but is re-included explicitly because getting this wrong is
 # exactly what previously forced verify-no-sourcemaps.mjs to live at the root.
+#
+# There is intentionally no ignoreCommand script any more: vercel.json uses a
+# single-line `test "$VERCEL_GIT_COMMIT_REF" != "main"` (main-only deploys).
+# Do NOT add another .mjs here for that purpose.
 !build-with-timing.mjs
-!vercel-ignore-command.mjs
 !verify-no-sourcemaps.mjs
