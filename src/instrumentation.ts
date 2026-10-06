@@ -29,6 +29,37 @@ export async function register() {
           /* reporting must never itself break boot */
         }
       }
+
+      // Supabase target guard — is the configured host the same project the
+      // anon key belongs to, and does it resolve?
+      //
+      // Production once pointed at oiiysdiwbgmolqutghsy.supabase.co, which is
+      // NXDOMAIN, so app_settings/realtime/admins all 503'd while the key
+      // itself stayed valid. Non-fatal by the same rule as above: a guard that
+      // aborts boot would take down /api/health/supabase, the endpoint that
+      // reports it.
+      try {
+        const { checkSupabaseTarget, targetCode, targetLines } = await import('./lib/supabase-target');
+        const target = await checkSupabaseTarget({
+          url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        });
+        if (!target.ok) {
+          const code = targetCode(target);
+          console.error(`[supabase] TARGET MISMATCH (${code}) — callers will fail:\n${targetLines(target).join('\n')}`);
+          try {
+            const Sentry = await import('@sentry/nextjs');
+            Sentry.captureMessage(`Supabase target misconfigured: ${code}`, {
+              level: 'error',
+              tags: { phase: 'supabase-target', code },
+            });
+          } catch {
+            /* reporting must never itself break boot */
+          }
+        }
+      } catch {
+        /* guard must never itself break boot */
+      }
     }
     await import('./sentry.server.config');
   }
