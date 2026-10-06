@@ -29,6 +29,7 @@ import {
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import LoadingSpinner from '@/components/loading-spinner';
+import EnvStatusPanel from '@/components/admin/env-status-panel';
 
 type ServiceHealth = {
     name: string;
@@ -365,6 +366,8 @@ export default function SystemHealthPage() {
                     </div>
                 ))}
             </div>
+
+            <EnvStatusPanel />
 
             {showAddForm && (
                 <Card className="border-none shadow-lg bg-card rounded-[2.5rem] overflow-hidden">
