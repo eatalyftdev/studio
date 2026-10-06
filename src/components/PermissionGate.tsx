@@ -18,6 +18,9 @@ import { useFCM } from '@/hooks/use-fcm';
 import { Button } from '@/components/ui/button';
 
 const PERMISSION_EXEMPT_PATHS = [
+  '/',
+  '/listings',
+  '/explore',
   '/status',
   '/launch',
   '/admin',
@@ -29,8 +32,20 @@ const PERMISSION_EXEMPT_PATHS = [
   '/agency',
   '/hotel',
   '/influencer',
+  '/care',
+  '/handyman',
+  '/nanny',
+  '/store',
+  '/station',
+  '/shop',
+  '/realtor',
+  '/creator',
+  '/bus',
+  '/staff',
   '/signup',
   '/login',
+  '/user/login',
+  '/user/signup',
   '/forgot-password',
   '/verify-email',
 ];
