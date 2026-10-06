@@ -340,7 +340,7 @@ export default function CreatorsDashboardPage() {
                     <div className={cn('rounded-2xl border p-5', card)}>
                         <div className="flex items-center justify-between mb-4">
                             <p className={cn('text-sm font-black', txt)}>Leaderboard</p>
-                            <Link href="/creators/referrals" className="text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity flex items-center gap-1">
+                            <Link href="/creator/referrals" className="text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity flex items-center gap-1">
                                 See all <ChevronRight size={11} />
                             </Link>
                         </div>
@@ -444,7 +444,7 @@ export default function CreatorsDashboardPage() {
                                     style={{ width: `${progressPct}%` }} />
                             </div>
                         </div>
-                        <Link href="/creators/rewards"
+                        <Link href="/creator/rewards"
                             className="text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity flex items-center gap-1">
                             View all rewards <ChevronRight size={11} />
                         </Link>
@@ -508,7 +508,7 @@ export default function CreatorsDashboardPage() {
                                 </span>
                             </div>
                         )}
-                        <Link href="/creators/earnings"
+                        <Link href="/creator/earnings"
                             className="text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity flex items-center gap-1">
                             View payout history <ChevronRight size={11} />
                         </Link>
@@ -564,7 +564,7 @@ export default function CreatorsDashboardPage() {
                                 +12K
                             </div>
                         </div>
-                        <Link href="/creators/referrals"
+                        <Link href="/creator/referrals"
                             className="mt-4 flex items-center gap-1 text-[11px] font-black text-[#f20d0d] hover:opacity-80 transition-opacity">
                             Join the network <ChevronRight size={11} />
                         </Link>

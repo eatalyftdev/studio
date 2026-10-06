@@ -110,7 +110,7 @@ export default function KycSettingsPage() {
         title="KYC Settings"
         sub="Attempts, cooldown, retention and per-tier limits. Provider keys live in Third-Party Configuration."
         actions={
-          <Link href="/admin/system/integrations" className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted/60">
+          <Link href="/admin/settings/integrations" className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted/60">
             Third-Party Configuration →
           </Link>
         }

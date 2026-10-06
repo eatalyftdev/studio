@@ -129,7 +129,7 @@ export default function EarningsPage() {
                                 className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#f20d0d] hover:bg-[#d40b0b] text-white font-black text-sm uppercase tracking-widest transition-all active:scale-[0.98] touch-manipulation disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-[#f20d0d]/25">
                                 Request Payout <ArrowRight size={15} />
                             </button>
-                            <Link href="/creators/campaigns"
+                            <Link href="/creator/campaigns"
                                 className={cn('flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl font-black text-sm uppercase tracking-widest transition-all active:scale-[0.98] touch-manipulation border',
                                     isDark ? 'bg-white/5 border-white/10 text-white hover:bg-white/10' : 'bg-gray-100 border-gray-200 text-gray-700 hover:bg-gray-200')}>
                                 View Campaigns <TrendingUp size={14} />
