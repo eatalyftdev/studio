@@ -47,12 +47,7 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
   const pathname = usePathname();
 
-  useEffect(() => {
-    if (!isLoading && !isAdmin) {
-      router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
-    }
-  }, [isAdmin, isLoading, router, pathname]);
-
+  // During initial load, show spinner while checking auth
   if (isLoading) {
     return (
       <div className="flex min-h-screen flex-1 items-center justify-center bg-background">
@@ -64,8 +59,14 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
-  if (!isAdmin) return null;
+  // If not authenticated, redirect to login with returnUrl state
+  if (!isAdmin) {
+    // Use push instead of replace to keep login in history stack
+    router.push(`/admin/login?next=${encodeURIComponent(pathname)}`);
+    return null;
+  }
 
+  // isAdmin is true - render the admin shell
   const profileStatus: string = (adminProfile as { status?: string } | null)?.status ?? 'active';
 
   return (

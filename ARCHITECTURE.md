@@ -37,6 +37,26 @@
 
 ---
 
+---
+
+## Fonts (self-hosted — no build-time or runtime network)
+
+`next/font/google` is no longer used anywhere, so builds no longer reach
+`fonts.googleapis.com` / `fonts.gstatic.com`.
+
+- **Poppins** (root layout, weights 300–800, latin) — `next/font/local` from
+  `src/app/fonts/poppins/Poppins-*.woff2`, variable `--font-poppins`.
+- **Geist Sans/Mono** (`bento`, `marketing`, `settle` layouts) — the bundled
+  `geist` package (`geist/font/sans`, `geist/font/mono`), variables
+  `--font-geist-sans` / `--font-geist-mono` (unchanged names).
+- Space Grotesk (offline screen only) — local `@font-face` over
+  `public/fonts/SpaceGrotesk-Variable.woff2`.
+
+Removed the render-blocking Google Material Symbols stylesheet and its two
+`preconnect`s from the root layout; its only consumer
+(`src/components/icons-material.tsx`) was unimported dead code and was deleted,
+dropping a ~4 MB icon font from every page.
+
 ## Running the Python service (JARVIS)
 
 JARVIS is the only Python in the monolith. It is a WhatsApp AI assistant

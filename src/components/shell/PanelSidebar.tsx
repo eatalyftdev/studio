@@ -311,7 +311,7 @@ export function PanelSidebar({
             )}
             <div className="space-y-1">
               {group.items.map((item) => (
-                <NavRow key={item.href} item={item} pathname={pathname} pillId={pillId} collapsed={collapsed} counts={counts} fav={favs.includes(item.href)} onToggleFav={() => toggleFav(item.href)} />
+                <NavRow key={item.label} item={item} pathname={pathname} pillId={pillId} collapsed={collapsed} counts={counts} fav={favs.includes(item.href)} onToggleFav={() => toggleFav(item.href)} />
               ))}
             </div>
           </div>
