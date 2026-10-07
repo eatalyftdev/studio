@@ -76,6 +76,17 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Dynamic API routes must never be served stale (proxies, browser
+        // back/forward cache). Scoped to /api/* so static assets keep
+        // their cache-friendly headers.
+        source: '/api/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
+          { key: 'Pragma', value: 'no-cache' },
+          { key: 'Expires', value: '0' },
+        ],
+      },
+      {
         source: '/(.*)',
         headers: [
           { key: 'X-Content-Type-Options',  value: 'nosniff' },
@@ -570,17 +581,4 @@ module.exports = withSentryConfig(nextConfig, {
       ? { filesToDeleteAfterUpload: ['.next/static/**/*.map'] }
       : {}),
   },
-  // 🛡️ Cache control: disable aggressive caching on all API routes so
-  // updates propagate immediately. Vercel automatically adds HTTPS caching
-  // headers; this is for self-hosted / Node platforms.
-  headers: [
-    {
-      source: '/(.*)',
-      headers: [
-        { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
-        { key: 'Pragma', value: 'no-cache' },
-        { key: 'Expires', value: '0' },
-      ],
-    },
-  ],
-},
+});

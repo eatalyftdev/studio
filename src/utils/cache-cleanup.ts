@@ -37,10 +37,11 @@ export function clearAllCache(): void {
     });
   }
 
-  // 4. Notify service workers to refresh (if registered)
+  // 4. Notify service workers to refresh (if registered).
+  // Background Sync is not in the default TS DOM lib, so cast.
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.ready.then((registration) => {
-      registration.sync?.register('clear-cache').catch(() => {
+      (registration as any).sync?.register('clear-cache').catch(() => {
         // Ignore if sync is not supported
       });
     });
@@ -75,7 +76,7 @@ export function reloadAndClearCache(): void {
  */
 export function getLastCacheClearTime(): number | null {
   if (typeof window === 'undefined') return null;
-  const timestamp = localStorage.getItem('__cache_clear_timestamp__);
+  const timestamp = localStorage.getItem('__cache_clear_timestamp__');
   return timestamp ? parseInt(timestamp, 10) : null;
 }
 
