@@ -345,8 +345,26 @@ img, video { max-width: 100%; display: block; }
        scroll container. overflow:hidden on body can confuse the browser
        scroll root in Safari/Chromium, causing desktop scroll to lock. */
     overflow-x: clip;
+    /* Scroll-ownership rule (see ARCHITECTURE.md §scroll): public pages have
+       exactly ONE scroller — the document. The body must never claim its own
+       scroll container, or wheel + touch land in a dead nested scroller while
+       the document stays put (identical symptom for both input types). Panels
+       may own ONE inner scroller, declared only as [data-scroll-owner="panel"]
+       in PanelShell. `100dvh` (not `100vh`) so the iOS standalone status bar
+       / home indicator never traps content under a fixed-height box. */
+    min-height: 100dvh;
     /* NOTE: safe-area padding is handled by the fixed nav bars (header/bottom-nav),
        NOT the body — setting it here causes double-padding in PWA standalone mode. */
+  }
+
+  /* PanelShell's single inner scroller. Nothing else in the tree may declare
+     its own overflow-y scroller — nested h-screen/100vh + overflow-hidden
+     boxes are the trap this rule exists to prevent. */
+  [data-scroll-owner="panel"] {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    height: 100dvh;
   }
 }
 

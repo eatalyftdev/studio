@@ -160,11 +160,9 @@ export const adminPanel: PanelConfig = {
     {
       label: 'Payments & Cards', labelKey: 'pg_payments',
       items: [
-        { href: '/admin/settings/payments', label: 'Payment Gateway', icon: Zap, permission: 'settings' },
-        { href: '/admin/payments/providers', label: 'Payment Providers', labelKey: 'pg_providers', icon: Plug2, permission: 'settings' },
-        { href: '/admin/payments/routing', label: 'Routing Rules', labelKey: 'pg_routing', icon: Navigation, permission: 'settings' },
-        { href: '/admin/payments/cards', label: 'Card Issuing', labelKey: 'pg_cards', icon: CreditCard, permission: 'settings' },
-        { href: '/admin/payments/webhooks', label: 'Webhooks Log', labelKey: 'pg_webhooks', icon: Radio, permission: 'settings' },
+        // ONE gateway console: /admin/payments?tab=. Old per-tab URLs redirect
+        // permanently (see next.config.js) so bookmarks keep working.
+        { href: '/admin/payments', label: 'Payments', labelKey: 'pg_payments_all', icon: Zap, permission: 'settings' },
       ],
     },
     {

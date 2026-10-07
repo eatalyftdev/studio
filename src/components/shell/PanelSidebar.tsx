@@ -65,6 +65,11 @@ function NavRow({
   const row = (
     <Link
       href={item.href}
+      // Large sidebars (admin has 60+ links) would otherwise prefetch every
+      // route on hover/idle, hammering RSC endpoints and tripping the "works
+      // only in a new tab" version-skew failure. Only the active row
+      // prefetches; everything else navigates on demand.
+      prefetch={active ? true : false}
       aria-current={active ? 'page' : undefined}
       onClick={item.children ? (e) => { e.preventDefault(); setOpen((v) => !v); } : undefined}
       className={cn(
@@ -132,6 +137,7 @@ function NavRow({
                   <Link
                     key={child.href}
                     href={child.href}
+                    prefetch={false}
                     aria-current={isActive(pathname, child.href) ? 'page' : undefined}
                     className={cn(
                       'flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors duration-200',

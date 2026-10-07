@@ -27,7 +27,13 @@
 >   balances; none call the ledger. Plan: `docs/LEDGER-CUTOVER-PLAN.md`.
 > - **Firestore security rules have never been deployed.** The Firebaserules
 >   API reports zero rulesets and zero releases for this project. See §30.
-> - `next build` does not complete; `npm run lint` is not a real gate.
+> - `next build` completes ONLY with an explicit heap cap. `vercel.json` sets
+>   `NODE_OPTIONS=--max-old-space-size=4096`; the local `build` script now does
+>   too. At Node's default (~2.1 GB) it dies with "JavaScript heap out of
+>   memory" during compile. `npm run lint` is not a real gate (no in-tree ESLint
+>   config); `tsc --noEmit` is the real typed gate
+>   (`.github/workflows/check.yml`). Verified 2026-10-07: `npm run build`
+>   exit 0, `tsc --noEmit` clean, unit tests 251/251.
 
 ---
 

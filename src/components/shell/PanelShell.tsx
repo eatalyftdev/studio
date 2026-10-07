@@ -19,6 +19,7 @@ import { PanelSidebar, type SidebarProfile } from './PanelSidebar';
 import { PanelTopbar, type NotificationItem } from './PanelTopbar';
 import { CommandPalette, paletteItemsFromGroups, type PaletteItem } from './CommandPalette';
 import { AnimatedHamburger, BottomPillNav, MobileNavDrawer } from '@/components/nav';
+import { useHardNavFallback } from './use-hard-nav-fallback';
 import type { BottomPillItem } from '@/components/nav';
 import type { CanAccess, PanelConfig } from './panel-config';
 import { allowAll } from './panel-config';
@@ -77,6 +78,7 @@ export function PanelShell({
   const { t } = useTranslation();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
+  useHardNavFallback();
 
   // Cmd+K / Ctrl+K opens the palette.
   React.useEffect(() => {
@@ -140,7 +142,7 @@ export function PanelShell({
   }));
 
   return (
-    <div className="flex min-h-dvh w-full bg-background">
+    <div className="flex min-h-dvh w-full bg-background" data-scroll-owner="document">
       <PanelSidebar
         config={config}
         pathname={pathname}

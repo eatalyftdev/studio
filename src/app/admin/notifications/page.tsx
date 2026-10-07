@@ -179,7 +179,7 @@ export default function AdminNotificationsPage() {
                     { href: '/admin/notify/templates', label: 'Templates EN/FR' },
                     { href: '/admin/notify/sounds', label: 'Sound Library' },
                     { href: '/admin/notify/broadcast', label: 'Broadcast + Test' },
-                    { href: '/admin/notify/logs', label: 'Delivery Logs' },
+                    { href: '/admin/notifications', label: 'Delivery Logs' },
                 ].map((l) => (
                     <Button key={l.href} variant="outline" size="sm" asChild className="h-10 rounded-xl text-[10px] font-black uppercase tracking-widest">
                         <a href={l.href}>{l.label}</a>

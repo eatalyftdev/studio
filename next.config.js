@@ -355,6 +355,36 @@ const nextConfig = {
         destination: '/admin/settings/modules',
         permanent: true,
       },
+      // Merged gateway console: ONE page at /admin/payments?tab=. The old
+      // per-tab URLs redirect permanently so bookmarks keep working.
+      // /admin/settings/payments (legacy MeSomb form) → providers tab; its
+      // content is preserved verbatim in git history, superseded by the vault
+      // + providers console (keys are write-only now, never rendered).
+      {
+        source: '/admin/settings/payments',
+        destination: '/admin/payments?tab=providers',
+        permanent: true,
+      },
+      {
+        source: '/admin/payments/providers',
+        destination: '/admin/payments?tab=providers',
+        permanent: true,
+      },
+      {
+        source: '/admin/payments/routing',
+        destination: '/admin/payments?tab=routing',
+        permanent: true,
+      },
+      {
+        source: '/admin/payments/webhooks',
+        destination: '/admin/payments?tab=webhooks',
+        permanent: true,
+      },
+      {
+        source: '/admin/payments/cards',
+        destination: '/admin/payments?tab=cards',
+        permanent: true,
+      },
       {
         source: '/:path*',
         has: [{ type: 'header', key: 'x-forwarded-proto', value: 'http' }],
