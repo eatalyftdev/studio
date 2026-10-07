@@ -44,7 +44,7 @@ export default function CardsPage() {
         <StatusBadge status="not connected" />
         <p className="mt-2 text-muted-foreground">
           No issuer API is wired. Configure one under{' '}
-          <Link href="/admin/payments/providers" className="font-semibold text-brand hover:underline">Payment Providers</Link>{' '}
+          <Link href="/admin/payments?tab=providers" className="font-semibold text-brand hover:underline">Payment Providers</Link>{' '}
           (add a `cards: true` field) and it will appear below.
         </p>
       </div>

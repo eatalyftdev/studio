@@ -9,7 +9,6 @@ import MaintenancePage from '@/app/maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useNotifications } from '@/hooks/use-notifications';
 import { useFCM } from '@/hooks/use-fcm';
-import PWAInstallBanner from '@/components/PWAInstallBanner';
 import SplashScreen from '@/components/SplashScreen';
 import { supabase } from '@/lib/supabase/client';
 import { resolveUserRole } from '@/lib/resolve-user-role';
@@ -285,7 +284,6 @@ export default function AppInitializer({ children }: { children: React.ReactNode
       <PwaRedirect />
       <RoleGuard />
       {children}
-      <PWAInstallBanner />
     </>
   );
 }

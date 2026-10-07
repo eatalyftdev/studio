@@ -27,9 +27,35 @@
 >   balances; none call the ledger. Plan: `docs/LEDGER-CUTOVER-PLAN.md`.
 > - **Firestore security rules have never been deployed.** The Firebaserules
 >   API reports zero rulesets and zero releases for this project. See §30.
-> - `next build` does not complete; `npm run lint` is not a real gate.
+> - `next build` completes ONLY with an explicit heap cap. `vercel.json` sets
+>   `NODE_OPTIONS=--max-old-space-size=4096`; the local `build` script now does
+>   too. At Node's default (~2.1 GB) it dies with "JavaScript heap out of
+>   memory" during compile. `npm run lint` is not a real gate (no in-tree ESLint
+>   config); `tsc --noEmit` is the real typed gate
+>   (`.github/workflows/check.yml`). Verified 2026-10-07: `npm run build`
+>   exit 0, `tsc --noEmit` clean, unit tests 251/251.
 
 ---
+
+---
+
+## Fonts (self-hosted — no build-time or runtime network)
+
+`next/font/google` is no longer used anywhere, so builds no longer reach
+`fonts.googleapis.com` / `fonts.gstatic.com`.
+
+- **Poppins** (root layout, weights 300–800, latin) — `next/font/local` from
+  `src/app/fonts/poppins/Poppins-*.woff2`, variable `--font-poppins`.
+- **Geist Sans/Mono** (`bento`, `marketing`, `settle` layouts) — the bundled
+  `geist` package (`geist/font/sans`, `geist/font/mono`), variables
+  `--font-geist-sans` / `--font-geist-mono` (unchanged names).
+- Space Grotesk (offline screen only) — local `@font-face` over
+  `public/fonts/SpaceGrotesk-Variable.woff2`.
+
+Removed the render-blocking Google Material Symbols stylesheet and its two
+`preconnect`s from the root layout; its only consumer
+(`src/components/icons-material.tsx`) was unimported dead code and was deleted,
+dropping a ~4 MB icon font from every page.
 
 ## Running the Python service (JARVIS)
 

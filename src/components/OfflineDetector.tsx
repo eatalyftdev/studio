@@ -45,7 +45,6 @@ export default function OfflineDetector() {
       style={{ backgroundColor: '#101012', fontFamily: "'Space Grotesk', sans-serif" }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;900&display=swap');
         @keyframes pulse-ring {
           0%, 100% { opacity: 0.2; transform: scale(1); }
           50% { opacity: 0.5; transform: scale(1.04); }

@@ -1,0 +1,122 @@
+/**
+ * Route classification — ONE config for the whole system.
+ *
+ * `public`  — marketing / site / legal / discovery pages. These render the
+ *             floating PublicNav on mobile and have exactly ONE scroller
+ *             (the document).
+ * `app`     — the signed-in customer web app (BottomNav + headers). PublicNav
+ *             must NEVER mount here.
+ * `panel`   — every ops panel (admin/agency/vendor/driver/agent/hotel/…).
+ *             Panels render PanelShell (which may own ONE inner scroller) and
+ *             must NEVER mount PublicNav or BottomNav.
+ *
+ * Anything not matched is `unknown` — the route-classification test fails on
+ * `unknown` so new routes are classified deliberately, never by accident.
+ */
+export type RouteKind = 'public' | 'app' | 'panel' | 'unknown';
+
+const PUBLIC_PREFIXES = [
+  '/',
+  '/about',
+  '/blog',
+  '/bus',
+  '/contact',
+  '/cookie-policy',
+  '/esim',
+  '/faq',
+  '/food',
+  '/gallery',
+  '/gift-cards',
+  '/hotels',
+  '/listings',
+  '/marketing',
+  '/offers',
+  '/payments',
+  '/privacy',
+  '/services',
+  '/status',
+  '/terms',
+  '/travel',
+  '/trips',
+  // Transitional / entry routes — they render public chrome, never BottomNav
+  // or PanelShell, so they classify as `public`.
+  '/canceled',
+  '/games',
+  '/history',
+  '/kyc',
+  '/payment',
+  '/payout',
+  '/realty',
+  '/service-unavailable',
+  '/store',
+  '/unauthorized',
+];
+
+const APP_PREFIXES = [
+  '/user',
+  '/profile',
+  '/wallet',
+  '/ride',
+  '/parcel',
+  '/checkout',
+  '/chat',
+  '/cart',
+  '/scan',
+  '/track',
+  '/shop',
+  '/notifications',
+];
+
+const PANEL_PREFIXES = [
+  '/admin',
+  '/agency',
+  '/vendor',
+  '/driver',
+  '/agent',
+  '/hotel',
+  '/handyman',
+  '/nanny',
+  '/realtor',
+  '/creator',
+  '/influencer',
+  '/dispatch',
+  '/ledger',
+  '/station',
+  '/staff',
+];
+
+function matches(pathname: string, prefixes: string[]): boolean {
+  if (prefixes.includes(pathname)) return true;
+  return prefixes.some((p) => p !== '/' && (pathname === p || pathname.startsWith(`${p}/`)));
+}
+
+/** Auth/entry pages. They render the public chrome (never BottomNav/PanelShell). */
+const AUTH_PREFIXES = [
+  '/login',
+  '/signup',
+  '/auth',
+  '/forgot-password',
+  '/verify-email',
+  '/verify',
+  '/session-expired',
+  '/launch',
+  '/maintenance',
+  '/bento',
+  '/settle',
+  '/app-entry',
+];
+
+export function classifyRoute(pathname: string): RouteKind {
+  const path = pathname.split('?')[0].split('#')[0] || '/';
+  if (matches(path, PANEL_PREFIXES)) return 'panel';
+  if (matches(path, APP_PREFIXES)) return 'app';
+  if (AUTH_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`) || path.startsWith(`${p}-`))) return 'public';
+  // Role login/signup pages (e.g. /driver/login) belong to their panel.
+  if (/^\/(driver|vendor|agent|agency|hotel|handyman|nanny|creator|dispatch|ledger|station|admin|realtor)\/(login|signup|otp)/.test(path)) return 'panel';
+  if (matches(path, PUBLIC_PREFIXES)) return 'public';
+  return 'unknown';
+}
+
+export function isPublicRoute(pathname: string): boolean {
+  return classifyRoute(pathname) === 'public';
+}

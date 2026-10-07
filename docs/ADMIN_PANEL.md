@@ -39,7 +39,7 @@ Overview of platform metrics: active rides, orders, agents online, revenue today
 ### Financial
 - **Ledger** (`/ledger/dashboard`) — accountant view
 - **Wallet** — balance overview per user
-- **Payments** (`/admin/settings/payments`) — payment gateway configuration
+- **Payments** (`/admin/payments`) — payment gateway console (Providers/Routing/Webhooks/Attempts/Cards/Fees tabs)
 
 ### Remote App Config (`/admin/app-config`)
 Push settings to all mobile apps without a new release.
