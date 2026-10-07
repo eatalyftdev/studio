@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Poppins } from 'next/font/google';
+import localFont from 'next/font/local';
 import { ThemeProvider } from 'next-themes';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
@@ -20,11 +20,18 @@ import { AuthListener } from '@/components/auth/AuthListener';
 import SiteEnhancements from '@/components/SiteEnhancements';
 import { Analytics } from '@vercel/analytics/next';
 
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700', '800'],
+const poppins = localFont({
+  src: [
+    { path: './fonts/poppins/Poppins-300.woff2', weight: '300', style: 'normal' },
+    { path: './fonts/poppins/Poppins-400.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/poppins/Poppins-500.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/poppins/Poppins-600.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/poppins/Poppins-700.woff2', weight: '700', style: 'normal' },
+    { path: './fonts/poppins/Poppins-800.woff2', weight: '800', style: 'normal' },
+  ],
   variable: '--font-poppins',
   display: 'swap',
+  fallback: ['system-ui', 'sans-serif'],
 });
 
 export const viewport: Viewport = {
@@ -156,12 +163,6 @@ export default function RootLayout({
             window.__pwa_install_prompt = null;
           });
         `.trim() }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
-          rel="stylesheet"
-        />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

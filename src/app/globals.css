@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Self-hosted; used only by the offline screen, so the browser downloads it
+   only when an element actually renders with 'Space Grotesk'. */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/SpaceGrotesk-Variable.woff2') format('woff2');
+}
+
 @layer base {
 /* ── EataLyft Design System Tokens ── */
 :root {
