@@ -192,6 +192,9 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     // emission can be null even when the user is genuinely logged in. We give
     // it a brief grace period before treating null as "genuinely signed out".
     let initialLoad = true;
+    // Track whether we've already minted a session cookie for this session
+    // to avoid re-minting on token refresh (which triggers onAuthStateChanged).
+    let hasMintedCookie = false;
 
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
       try {
@@ -201,11 +204,16 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
           setUser(compat);
           setError(null);
 
-          // Sync session cookie with Firebase ID token (always 30-day persist)
-          try {
-            const idToken = await fbUser.getIdToken();
-            await setSessionFromIdToken(idToken);
-          } catch {}
+          // Sync session cookie with Firebase ID token — ONLY on first login,
+          // not on token refresh (which also triggers onAuthStateChanged).
+          // The login page already minted the cookie with the correct portal role.
+          if (!hasMintedCookie) {
+            hasMintedCookie = true;
+            try {
+              const idToken = await fbUser.getIdToken();
+              await setSessionFromIdToken(idToken);
+            } catch {}
+          }
         } else {
           // On initial load: Firebase may emit null before restoring auth from
           // IndexedDB. Check whether there is still a valid server session
@@ -222,6 +230,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
           } else {
             // This is a genuine sign-out (user clicked logout or token revoked)
             setUser(null);
+            hasMintedCookie = false;
             try { await clearSessionCookie(); } catch {}
           }
         }

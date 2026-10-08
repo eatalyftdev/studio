@@ -1,9 +1,7 @@
 'use client';
 
-import { useUser, useFirestore } from '@/firebase';
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { doc, getDoc, onSnapshot } from 'firebase/firestore';
-import type { Unsubscribe } from '@firebase/firestore';
+import { useUser } from '@/firebase';
+import { useEffect, useState, useCallback } from 'react';
 import { checkPermission } from '@/lib/permissions';
 
 // Superadmin identity is determined server-side by the is_superadmin() DB function.
@@ -65,7 +63,6 @@ export interface AdminProfile {
 
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
-  const firestore = useFirestore();
 
   const [isAdmin, setIsAdmin] = useState(() => readSessionCache());
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -74,28 +71,30 @@ export function useAdmin() {
   const [adminProfile, setAdminProfile] = useState<AdminProfile | null>(null);
   const [isCheckingAdmin, setIsCheckingAdmin] = useState(false);
 
-  const unsubscribeRef = useRef<Unsubscribe | null>(null);
-  const unsubscribeRoleRef = useRef<Unsubscribe | null>(null);
-
-  const applyAdminData = useCallback((data: any, uid: string) => {
-    const perms: string[] = data.permissions || [];
-    const adminRole: string = data.role || 'admin';
-
+  const applyAdminData = useCallback((data: {
+    uid: string;
+    email: string;
+    displayName: string;
+    role: string;
+    roleId?: string;
+    permissions: string[];
+    isSuperAdmin: boolean;
+  }) => {
     writeSessionCache(true);
-    writePermCache(perms);
-    writeRoleCache(adminRole);
+    writePermCache(data.permissions);
+    writeRoleCache(data.role);
 
     setIsAdmin(true);
-    setPermissions(perms);
-    setRole(adminRole);
+    setPermissions(data.permissions);
+    setRole(data.role);
     setAdminProfile({
-      uid,
+      uid: data.uid,
       email: data.email || '',
       displayName: data.displayName || '',
-      role: adminRole,
+      role: data.role,
       roleId: data.roleId,
-      permissions: perms,
-      isSuperAdmin: data.isSuperAdmin === true,
+      permissions: data.permissions,
+      isSuperAdmin: data.isSuperAdmin,
     });
   }, []);
 
@@ -106,18 +105,16 @@ export function useAdmin() {
     setPermissions([]);
     setRole('admin');
     setAdminProfile(null);
-    unsubscribeRef.current?.();
-    unsubscribeRoleRef.current?.();
   }, []);
 
-  useEffect(() => {
-    if (isUserLoading) return;
-
+  // Fetch admin status from the session endpoint (single source of truth: session JWT claims)
+  const checkAdminStatus = useCallback(async () => {
     if (!user) {
       clearAdmin();
       return;
     }
 
+    // Superadmin UID hard-wire (mirrors server-side logic)
     if (user.uid === SUPER_ADMIN_UID) {
       writeSessionCache(true);
       writePermCache(['*']);
@@ -137,61 +134,71 @@ export function useAdmin() {
       return;
     }
 
-    if (!firestore) return;
-
     setIsCheckingAdmin(true);
-
-    const adminDocRef = doc(firestore, 'admins', user.uid);
-
-    const unsubscribeAdmin = onSnapshot(
-      adminDocRef,
-      async (snap) => {
-        if (!snap.exists()) {
-          clearAdmin();
-          setIsCheckingAdmin(false);
-          return;
-        }
-
-        const data = snap.data();
-        let mergedPermissions: string[] = data.permissions || [];
-
-        if (data.roleId && firestore) {
-          unsubscribeRoleRef.current?.();
-          const roleDocRef = doc(firestore, 'roles', data.roleId);
-          const unsubscribeRole = onSnapshot(roleDocRef, (roleSnap) => {
-            if (roleSnap.exists()) {
-              const roleData = roleSnap.data();
-              const rolePerms: string[] = roleData.permissions || [];
-              const combined = [...new Set([...(data.permissions || []), ...rolePerms])];
-              writePermCache(combined);
-              setPermissions(combined);
-              setAdminProfile(prev => prev ? { ...prev, permissions: combined } : null);
-            }
-          });
-          unsubscribeRoleRef.current = unsubscribeRole;
-
-          const roleSnap = await getDoc(roleDocRef);
-          if (roleSnap.exists()) {
-            const roleData = roleSnap.data();
-            mergedPermissions = [...new Set([...mergedPermissions, ...(roleData.permissions || [])])];
-          }
-        }
-
-        applyAdminData({ ...data, permissions: mergedPermissions }, user.uid);
-        setIsCheckingAdmin(false);
-      },
-      () => {
-        setIsCheckingAdmin(false);
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error('Failed to fetch admin status');
       }
-    );
+      const { user: adminData } = await res.json();
+      
+      if (!adminData || !adminData.role) {
+        clearAdmin();
+        return;
+      }
 
-    unsubscribeRef.current = unsubscribeAdmin;
+      // Check if the resolved role is an admin role
+      const adminRoles = new Set([
+        'admin', 'superadmin', 'super_admin', 'superAdmin', 'accountant', 'support',
+        'super_admin', 'dispatch', 'accountant',
+      ]);
+      
+      const role = adminData.role;
+      const isAdminRole = adminRoles.has(role);
+      
+      if (!isAdminRole) {
+        clearAdmin();
+        return;
+      }
 
-    return () => {
-      unsubscribeAdmin();
-      unsubscribeRoleRef.current?.();
-    };
-  }, [user, isUserLoading, firestore, applyAdminData, clearAdmin]);
+      // Build permissions from role (server is source of truth for permissions)
+      // For now, use a simple mapping; in future, fetch from role doc if needed
+      let permissions: string[] = [];
+      let isSuperAdmin = false;
+      
+      if (role === 'superadmin' || role === 'super_admin' || role === 'superAdmin') {
+        isSuperAdmin = true;
+        permissions = ['*'];
+      } else if (role === 'admin') {
+        permissions = ['*'];
+      } else if (role === 'accountant') {
+        permissions = ['transactions', 'accountants'];
+      } else if (role === 'dispatch') {
+        permissions = ['dispatch'];
+      } else if (role === 'support') {
+        permissions = ['support'];
+      }
+
+      applyAdminData({
+        uid: user.uid,
+        email: user.email || '',
+        displayName: user.displayName || '',
+        role,
+        permissions,
+        isSuperAdmin,
+      });
+    } catch (err) {
+      console.warn('[useAdmin] Failed to verify admin status:', err);
+      clearAdmin();
+    } finally {
+      setIsCheckingAdmin(false);
+    }
+  }, [user, clearAdmin]);
+
+  useEffect(() => {
+    if (isUserLoading) return;
+    checkAdminStatus();
+  }, [user, isUserLoading, checkAdminStatus]);
 
   const hasPermission = useCallback(
     (section: string) => {
@@ -218,3 +225,5 @@ export function useAdmin() {
     error: userError,
   };
 }
+
+export default useAdmin;

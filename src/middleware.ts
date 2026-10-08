@@ -44,6 +44,35 @@ const PASSTHROUGH_EXACT = new Set([
 /** Path users with must_change_password=true are redirected to (and allowed through). */
 const CHANGE_PASSWORD_PATH = '/admin/change-password';
 
+/** Map role → allowed path prefix. User can only access paths under their role's prefix. */
+function rolePrefixForRole(role: string): string | null {
+  if (!role) return null;
+  // Admin family
+  if (role === 'admin' || role === 'superadmin' || role === 'super_admin' || role === 'superAdmin' || role === 'accountant' || role === 'support') {
+    return '/admin';
+  }
+  // Role-specific prefixes
+  const prefixMap: Record<string, string> = {
+    driver: '/driver',
+    agent: '/agent',
+    vendor: '/vendor',
+    dispatch: '/dispatch',
+    agency: '/agency',
+    hotel: '/hotel',
+    handyman: '/handyman',
+    nanny: '/nanny',
+    station: '/station',
+    ledger: '/ledger',
+    creator: '/creator',
+    staff: '/staff',
+    store: '/store',
+    shop: '/shop',
+    realtor: '/realtor',
+    sub_agent: '/station',
+  };
+  return prefixMap[role] || null;
+}
+
 /** Prefixes that bypass auth enforcement (login forms, public pages, infra). */
 const PASSTHROUGH_PREFIXES = [
   '/api/',
@@ -151,6 +180,21 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     if (session.mustChangePassword === true && pathname !== CHANGE_PASSWORD_PATH) {
       const url = request.nextUrl.clone();
       url.pathname = CHANGE_PASSWORD_PATH;
+      url.search = '';
+      const res = NextResponse.redirect(url);
+      addNoCacheHeaders(res);
+      if (hasLegacyCookies) clearLegacyCookies(res);
+      return res;
+    }
+
+    // Role-based path access control: verify session.role matches pathname prefix
+    // Prevents a user with role 'customer' from accessing /admin/*, etc.
+    const rolePrefix = rolePrefixForRole(session.role);
+    if (rolePrefix && !pathname.startsWith(rolePrefix)) {
+      // Role doesn't match path — redirect to the correct login for their role
+      const loginPath = getLoginPathForRoute(session.role);
+      const url = request.nextUrl.clone();
+      url.pathname = loginPath;
       url.search = '';
       const res = NextResponse.redirect(url);
       addNoCacheHeaders(res);

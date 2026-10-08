@@ -8,16 +8,23 @@
  *   3. HS256 JWT set as HTTP-only cookie (__eatalyft_session)
  *   4. Middleware reads + verifies cookie using jose (edge-compatible, no DB)
  *
- * Role resolution order (most-specific first):
- *   a. Firebase custom claim `role` on the token                 (fast, no DB)
- *   b. Firestore `admins/{uid}`  → role field or 'admin'         (fallback)
- *   c. Firestore `users/{uid}`   → role field                    (fallback)
- *   d. Implicit Firestore checks for driver/vendor/agent/etc.    (fallback)
+ * Role resolution order (single source of truth — verified session claims):
+ *   a. Firebase custom claim `role` on the token (canonicalised)      (fast)
+ *   b. ADMIN_UID hard-wire → 'superadmin'                            (env)
+ *   c. Firestore `admins/{uid}` fallback ONLY when the claim is absent
+ *      — auto-stamped so the NEXT login carries the claim. The client
+ *      forces a token refresh (`getIdToken(user, true)`) before POSTing,
+ *      so a claim changed by the seed script is picked up immediately.
  *
- * When a role is resolved from Firestore the custom claim is auto-stamped so
- * subsequent logins skip the DB round-trip.
+ * The client may pass `role` (the portal it is logging into). When present
+ * and it does not match the resolved role, this endpoint returns 403
+ * ROLE_MISMATCH instead of minting a cookie for the wrong portal.
+ *
+ * Guards (middleware + layout) read the role from the verified session JWT
+ * only — never from a Firestore/Supabase lookup that can disagree.
  */
 import { adminAuth } from '@/lib/firebase/admin'
+import { canonicalRole, isAdminRole, devAuthLog } from '@/lib/auth/role-canonical'
 import {
   signSession,
   buildCookieAttributes,
@@ -135,7 +142,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  let body: { idToken?: string; rememberMe?: boolean; fcmToken?: string; deviceLabel?: string }
+  let body: { idToken?: string; rememberMe?: boolean; fcmToken?: string; deviceLabel?: string; role?: string }
   try {
     body = await request.json()
   } catch {
@@ -143,6 +150,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const { idToken, rememberMe = false, fcmToken, deviceLabel } = body
+  // Portal the client is logging into ('admin', 'customer', ...). Optional for
+  // backward compatibility; when present it MUST match the resolved role.
+  const requestedRole = typeof body.role === 'string' ? canonicalRole(body.role) : ''
 
   if (!idToken || typeof idToken !== 'string') {
     return NextResponse.json({ error: 'missing_id_token' }, { status: 400 })
@@ -159,8 +169,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     uid   = decoded.uid
     email = decoded.email ?? null
     name  = (decoded.name as string | undefined) ?? null
-    role  = (decoded.role as string | undefined) ?? ''
+    role  = canonicalRole((decoded.role as string | undefined) ?? '')
     mustChangePassword = decoded.must_change_password === true
+    devAuthLog('session.verify', { ok: true, hasRoleClaim: !!role })
   } catch (err: any) {
     console.error('[/api/auth/session] verifyIdToken failed:', err?.message)
     return NextResponse.json(
@@ -184,29 +195,62 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   // ── Role normalisation ────────────────────────────────────────────────────
-  // Old accounts may carry the stale claim `role: 'user'` (before we switched
-  // to `'customer'`). Normalise it here so portal role-gates work correctly.
-  if (role === 'user') {
-    role = 'customer'
-    // Stamp the corrected claim so future logins skip this branch.
-    adminAuth.setCustomUserClaims(uid, { role: 'customer' }).catch(() => {})
-    console.log(`[session] Normalised stale role 'user' → 'customer' for uid=${uid}`)
+  // Canonicalise aliases (`super_admin`/`superAdmin` → `superadmin`,
+  // `user` → `customer`, ...). The claim is re-stamped when it differs so the
+  // NEXT forced token refresh carries the canonical value.
+  {
+    const rawRole = role
+    role = canonicalRole(role) || 'customer'
+    if (rawRole && rawRole !== role) {
+      adminAuth
+        .getUser(uid)
+        .then((u) => adminAuth.setCustomUserClaims(uid, { ...(u.customClaims ?? {}), role }))
+        .catch(() => {})
+      devAuthLog('session.canonicalise', { from: rawRole, to: role })
+    }
   }
 
   // ── Role resolution fallback ───────────────────────────────────────────────
-  // If the Firebase token has no role claim (or an empty one), the user was
-  // created before custom claims were stamped.  Fall back to Firestore so that
-  // admin@eatalyft.cm and other pre-claim users can still log in, and stamp
-  // the claim so the next login is instantaneous.
+  // Only reached when the token carried NO role claim (accounts created before
+  // claims were stamped). Firestore is consulted once, the claim is stamped,
+  // and the CURRENT response already carries the resolved role — the client
+  // force-refreshes the ID token on every login so subsequent requests match.
   if (!role || role === 'customer') {
     const firestoreRole = await resolveRoleFromFirestore(uid)
     if (firestoreRole) {
-      role = firestoreRole
+      role = canonicalRole(firestoreRole)
+      devAuthLog('session.roleFallback', { source: 'firestore', role })
     } else {
-      // Genuine customer — keep the default
       role = 'customer'
+      devAuthLog('session.roleFallback', { source: 'default', role })
     }
   }
+
+  // ── Portal role gate ───────────────────────────────────────────────────────
+  // The login page declares which portal it is. Minting a cookie for a role
+  // the portal doesn't serve would let a user silently land in the wrong
+  // dashboard (the historical "admin bounced to user login" bug). Reject loudly.
+  if (requestedRole) {
+    const isPortalMatch =
+      requestedRole === role ||
+      // Admin portal serves the whole admin family.
+      (requestedRole === 'admin' && isAdminRole(role)) ||
+      // Super-admins may use any staff portal.
+      (role === 'superadmin' && isAdminRole(requestedRole))
+    if (!isPortalMatch) {
+      devAuthLog('session.roleMismatch', { requested: requestedRole, resolved: role })
+      return NextResponse.json(
+        {
+          error: 'role_mismatch',
+          code: 'ROLE_MISMATCH',
+          detail: `This account's role (${role}) cannot sign in at this portal.`,
+        },
+        { status: 403 },
+      )
+    }
+  }
+
+  devAuthLog('session.mint', { uid, role, mustChangePassword, requestedRole: requestedRole || null })
 
   // ── FCM token — persist in custom claims alongside role ───────────────────
   if (fcmToken && typeof fcmToken === 'string') {
