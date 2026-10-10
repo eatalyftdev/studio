@@ -101,8 +101,8 @@ export default function HotelLandingPage() {
                     <span className="text-[9px] font-black text-indigo-500/40 uppercase tracking-[0.6em]">Hospitality Protocol v2.1.0</span>
                 </div>
                 <div className="flex gap-8">
-                    <Link href="/hotel-policy" className="text-[10px] font-black text-white/10 hover:text-indigo-400 transition-colors uppercase tracking-[0.2em]">Property Agreement</Link>
-                    <Link href="/hospitality-support" className="text-[10px] font-black text-white/10 hover:text-indigo-400 transition-colors uppercase tracking-[0.2em]">Support Terminal</Link>
+      <Link href="/terms" className="text-[10px] font-black text-white/10 hover:text-indigo-400 transition-colors uppercase tracking-[0.2em]">Property Agreement</Link>
+      <Link href="/contact" className="text-[10px] font-black text-white/10 hover:text-indigo-400 transition-colors uppercase tracking-[0.2em]">Support Terminal</Link>
                 </div>
             </footer>
         </div>

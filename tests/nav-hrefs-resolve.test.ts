@@ -108,32 +108,19 @@ test('hardcoded internal links resolve to a real page or asset', () => {
   // would be a false positive.
   const isAsset = (h: string): boolean => /\.(png|jpe?g|svg|webp|ico|json|webmanifest|txt|xml|woff2?|mp4)$/.test(h);
 
-  // DEAD-LINK LEDGER. Pre-existing pages that were already 404 before this
-  // test existed, each with no equivalent page to repoint to (legal/support
-  // documents that were never built, plus a few ambiguous root-level targets).
+  // DEAD-LINK LEDGER. Empty.
+  //
+  // Every entry that was here — 8 unwritten policy documents, 5 role support
+  // inboxes, /help, /signup/vendor and /login — has now been resolved: the
+  // source hrefs point at real routes (/terms, /contact, /faq, /vendor/signup,
+  // /user/login, /creator/*) and next.config.js carries 308/307 redirects so the
+  // original URLs still land somewhere useful rather than 404-ing.
+  //
+  // With nothing outstanding the ledger stops being an allowance and becomes a
+  // full guard: any dead link from now on fails this test on sight.
   //
   // This list may only SHRINK. Adding to it requires building the page.
-  // `repoint` below fixes the four that had a real equivalent
-  // (/creators/* -> /creator/*); the rest are product decisions, not code
-  // defects, so they are recorded here rather than silently dropped.
-  const KNOWN_DEAD_LINKS = new Set([
-    '/agency-agreement',
-    '/fleet-support',
-    '/policy', // src/app/agent - no root-level policy page
-    '/support', // src/app/agent - only /profile/support exists (auth-gated)
-    '/protocol', // src/app/dispatch
-    '/command-support', // src/app/dispatch
-    '/pro-agreement', // src/app/handyman
-    '/help', // src/app/handyman - no help page exists anywhere
-    '/hotel-policy',
-    '/hospitality-support',
-    '/fiscal-policy',
-    '/ledger-support',
-    '/care-terms', // src/app/nanny - /terms is a different document
-    '/safety', // src/app/nanny - no safety page exists
-    '/signup/vendor', // wrong segment order; /vendor/signup exists
-    '/login', // root /login does not exist; 21 role-specific logins do
-  ]);
+  const KNOWN_DEAD_LINKS = new Set<string>([]);
 
   const found: string[] = [];
   const detail: string[] = [];

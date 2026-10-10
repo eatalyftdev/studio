@@ -14,8 +14,7 @@ import {
     Receipt, 
     CreditCard, 
     Zap,
-    FileText,
-    Settings
+    FileText
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -27,7 +26,8 @@ export default function LedgerNav() {
         { href: '/ledger/transactions', label: 'Ledger', icon: Receipt },
         { label: 'Audit', icon: Zap, isCentral: true, href: '/ledger/settlements' },
         { href: '/ledger/reports', label: 'Reports', icon: FileText },
-        { href: '/ledger/profile', label: 'Config', icon: Settings },
+        // Config: /ledger/profile is not implemented yet; held back rather than
+        // left as a dead bottom-nav item. Reinstate when the route exists.
     ];
 
     return (

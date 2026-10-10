@@ -123,7 +123,7 @@ export default function VerifyEmailPage() {
             {resendLoading ? 'Sending...' : 'Resend Verification Email'}
           </Button>
           <Button variant="outline" className="w-full" asChild>
-            <Link href="/login">Back to Login</Link>
+            <Link href="/user/login">Back to Login</Link>
           </Button>
         </CardContent>
       </Card>

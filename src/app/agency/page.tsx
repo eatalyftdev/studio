@@ -101,8 +101,8 @@ export default function AgencyLandingPage() {
                     <span className="text-[9px] font-black text-emerald-500/40 uppercase tracking-[0.6em]">E-Travey Protocol v2.5.1</span>
                 </div>
                 <div className="flex gap-8">
-                    <Link href="/agency-agreement" className="text-[10px] font-black text-white/10 hover:text-emerald-400 transition-colors uppercase tracking-[0.2em]">Agency Agreement</Link>
-                    <Link href="/fleet-support" className="text-[10px] font-black text-white/10 hover:text-emerald-400 transition-colors uppercase tracking-[0.2em]">Support Terminal</Link>
+      <Link href="/terms" className="text-[10px] font-black text-white/10 hover:text-emerald-400 transition-colors uppercase tracking-[0.2em]">Agency Agreement</Link>
+      <Link href="/contact" className="text-[10px] font-black text-white/10 hover:text-emerald-400 transition-colors uppercase tracking-[0.2em]">Support Terminal</Link>
                 </div>
             </footer>
         </div>

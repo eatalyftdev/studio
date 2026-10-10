@@ -182,8 +182,8 @@ export default function CreatorProfilePage() {
     const ACCOUNT_SETTINGS = [
         { label: 'Security & Privacy',  sub: 'Password, 2FA, sessions',       icon: Lock,     action: () => {} },
         { label: 'Notifications',        sub: 'Email, push, WhatsApp alerts',  icon: Bell,     action: () => {} },
-        { label: 'Growth Analytics',     sub: 'View your performance stats',   icon: TrendingUp, href: '/creators/growth' },
-        { label: 'Reward Milestones',    sub: 'Track your next reward',        icon: Gift,     href: '/creators/rewards' },
+        { label: 'Growth Analytics',     sub: 'View your performance stats',   icon: TrendingUp, href: '/creator/growth' },
+        { label: 'Reward Milestones',    sub: 'Track your next reward',        icon: Gift,     href: '/creator/rewards' },
     ];
 
     return (

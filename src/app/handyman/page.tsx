@@ -101,8 +101,8 @@ export default function HandymanLandingPage() {
                     <span className="text-[9px] font-black text-amber-500/40 uppercase tracking-[0.6em]">FixHub Protocol v1.9.3</span>
                 </div>
                 <div className="flex gap-8">
-                    <Link href="/pro-agreement" className="text-[10px] font-black text-white/10 hover:text-amber-400 transition-colors uppercase tracking-[0.2em]">Pro Agreement</Link>
-                    <Link href="/help" className="text-[10px] font-black text-white/10 hover:text-amber-400 transition-colors uppercase tracking-[0.2em]">Help Terminal</Link>
+      <Link href="/terms" className="text-[10px] font-black text-white/10 hover:text-amber-400 transition-colors uppercase tracking-[0.2em]">Pro Agreement</Link>
+      <Link href="/faq" className="text-[10px] font-black text-white/10 hover:text-amber-400 transition-colors uppercase tracking-[0.2em]">Help Terminal</Link>
                 </div>
             </footer>
         </div>

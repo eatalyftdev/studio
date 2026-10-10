@@ -58,7 +58,7 @@ export default function VendorLandingPage() {
                         Access Dashboard <ArrowRight className="size-5" />
                     </Link>
                     <Link
-                        href="/signup/vendor"
+                        href="/vendor/signup"
                         className="flex items-center gap-2 px-8 py-4 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-white font-bold text-lg transition-all duration-300"
                     >
                         Request Access

@@ -22,6 +22,33 @@ const SRC_DIR = join(root, 'src');
 
 const ignoredPrefixes = ['http:', 'https:', 'mailto:', 'tel:', 'whatsapp:', '//', 'data:', 'blob:', 'javascript:', '/api/', '/_next/', '/static/'];
 
+/*
+ * PENDING LINKS - destinations that are deliberate, not broken.
+ *
+ * Use this for a feature whose page has not shipped, or a URL that only ever
+ * resolves at runtime. Listing one here keeps this script green without hiding
+ * it: every run reports how many are outstanding.
+ *
+ * Deliberately NOT an allowlist you can grow freely: entries are Map values
+ * keyed by the URL so each one must carry a written reason, and
+ * tests/nav-hrefs-resolve.test.ts applies the same "may only SHRINK" guard to
+ * its own ledger - a stale entry there fails the suite. Treat that as the
+ * backstop and keep this list short.
+ *
+ * Empty as of the pre-launch link cleanup: the 21 broken links were resolved by
+ * repointing their hrefs at real routes (/terms, /contact, /faq, /vendor/signup,
+ * /user/login, /creator/*), with next.config.js redirects keeping the original
+ * URLs alive.
+ */
+const PENDING_LINKS = new Map([
+  // '/route-that-does-not-exist-yet': 'blocked on <page> - remove when it ships',
+]);
+
+function isPendingLink(raw) {
+  const target = raw.split('?')[0].split('#')[0];
+  return PENDING_LINKS.has(target) || PENDING_LINKS.has(target.replace(/\/+$/, ''));
+}
+
 function walk(dir) {
   const out = [];
   try {
@@ -108,6 +135,7 @@ function resolveTarget(raw) {
 
 let issues = 0;
 let checked = 0;
+let pending = 0;
 
 for (const file of walk(SRC_DIR)) {
   if (!/\.(tsx?|mjs)$/.test(file)) continue;
@@ -128,6 +156,10 @@ for (const file of walk(SRC_DIR)) {
     const resolved = resolveTarget(value);
     if (resolved === null) continue;
     if (resolved === false) {
+      if (isPendingLink(raw)) {
+        pending += 1;
+        continue;
+      }
       issues += 1;
       console.log(`  BROKEN  ${file.replace(root + '\\', '').split('\\').join('/')}  ->  ${raw}`);
     } else {
@@ -137,8 +169,19 @@ for (const file of walk(SRC_DIR)) {
 }
 
 console.log(`\nChecked ${checked} internal URL(s).`);
+if (pending > 0) {
+  console.log(
+    `Skipped ${pending} pending link(s) declared in PENDING_LINKS. ` +
+      `They are unresolved on purpose - shrink that list as pages ship, never grow it.`,
+  );
+  for (const [route, reason] of PENDING_LINKS) console.log(`  pending  ${route}  -  ${reason}`);
+}
 if (issues) {
   console.log(`Found ${issues} broken internal link(s).`);
   process.exit(1);
 }
-console.log('All internal links resolve. No broken links.');
+if (pending > 0) {
+  console.log(`All other internal links resolve (${pending} pending).`);
+} else {
+  console.log('All internal links resolve. No broken links.');
+}

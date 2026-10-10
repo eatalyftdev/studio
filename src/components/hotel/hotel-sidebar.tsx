@@ -25,12 +25,9 @@ import {
     DollarSign, 
     Power, 
     User as UserIcon, 
-    Settings, 
     Activity, 
     ShieldCheck,
-    Zap,
-    MessageSquare,
-    History
+    Zap
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -59,9 +56,13 @@ export default function HotelSidebar() {
       { href: '/hotel/reviews', label: 'Trust Reports', icon: Star },
     ];
 
-    const commsItems = [
-        { href: '/hotel/messages', label: 'Guest Comms', icon: MessageSquare },
-        { href: '/hotel/activity', label: 'Audit Log', icon: History },
+    // Typed from menuItems so the empty group still iterates as a nav item
+    // rather than collapsing to never[].
+    const commsItems: typeof menuItems = [
+        // Guest comms and audit log are planned but unimplemented, and a nav
+        // entry whose page does not exist is worse than no entry: it leads to a
+        // dead end. Reinstate alongside the routes when /hotel/messages and
+        // /hotel/activity ship.
     ];
 
     const financeItems = [

@@ -95,8 +95,8 @@ export default function LedgerLandingPage() {
                     <span className="text-[9px] font-black text-emerald-500/40 uppercase tracking-[0.6em]">Ledger Protocol v4.2.1</span>
                 </div>
                 <div className="flex gap-8">
-                    <Link href="/fiscal-policy" className="text-[10px] font-black text-white/10 hover:text-emerald-400 transition-colors uppercase tracking-[0.2em]">Fiscal Policy</Link>
-                    <Link href="/ledger-support" className="text-[10px] font-black text-white/10 hover:text-emerald-400 transition-colors uppercase tracking-[0.2em]">Authority Support</Link>
+      <Link href="/terms" className="text-[10px] font-black text-white/10 hover:text-emerald-400 transition-colors uppercase tracking-[0.2em]">Fiscal Policy</Link>
+      <Link href="/contact" className="text-[10px] font-black text-white/10 hover:text-emerald-400 transition-colors uppercase tracking-[0.2em]">Authority Support</Link>
                 </div>
             </footer>
         </div>

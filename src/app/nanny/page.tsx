@@ -101,8 +101,8 @@ export default function NannyLandingPage() {
                     <span className="text-[9px] font-black text-pink-500/40 uppercase tracking-[0.6em]">LyftCare Protocol v1.4.2</span>
                 </div>
                 <div className="flex gap-8">
-                    <Link href="/care-terms" className="text-[10px] font-black text-white/10 hover:text-pink-400 transition-colors uppercase tracking-[0.2em]">Caregiver Agreement</Link>
-                    <Link href="/safety" className="text-[10px] font-black text-white/10 hover:text-pink-400 transition-colors uppercase tracking-[0.2em]">Safety Protocol</Link>
+      <Link href="/terms" className="text-[10px] font-black text-white/10 hover:text-pink-400 transition-colors uppercase tracking-[0.2em]">Caregiver Agreement</Link>
+      <Link href="/terms" className="text-[10px] font-black text-white/10 hover:text-pink-400 transition-colors uppercase tracking-[0.2em]">Safety Protocol</Link>
                 </div>
             </footer>
         </div>

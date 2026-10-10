@@ -95,8 +95,8 @@ export default function DispatchLandingPage() {
                     <span className="text-[9px] font-black text-white/10 uppercase tracking-[0.6em]">Dispatch Protocol v3.0.4</span>
                 </div>
                 <div className="flex gap-8">
-                    <Link href="/protocol" className="text-[10px] font-black text-white/10 hover:text-white transition-colors uppercase tracking-[0.2em]">Operator Protocol</Link>
-                    <Link href="/command-support" className="text-[10px] font-black text-white/10 hover:text-white transition-colors uppercase tracking-[0.2em]">Command Support</Link>
+      <Link href="/terms" className="text-[10px] font-black text-white/10 hover:text-white transition-colors uppercase tracking-[0.2em]">Operator Protocol</Link>
+      <Link href="/contact" className="text-[10px] font-black text-white/10 hover:text-white transition-colors uppercase tracking-[0.2em]">Command Support</Link>
                 </div>
             </footer>
         </div>
