@@ -8,14 +8,34 @@ import {
   CheckCircle2,
   Lock,
   ShieldCheck,
-  Smartphone,
-  Download,
+  Mail,
   MapPin,
+  Phone,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { BrandMark } from '@/components/marketing/brand-mark';
+import {
+  APP_STORE_IOS,
+  COMPANY_ADDRESS,
+  PLAY_STORE_ANDROID,
+  SUPPORT_EMAIL,
+  SUPPORT_PHONE,
+} from '@/lib/app-links';
+
+// Width/height hints mirror each file's intrinsic size so the reserved box has
+// the right aspect ratio. They are laid out at a uniform height rather than a
+// uniform box: the wordmarks (Visa 151×48, MeSomb 200×60) are naturally wide and
+// letterboxing them into a square next to the 48×48 MTN mark makes them unreadable.
+const PAYMENT_LOGOS = [
+  { src: '/logos/mtn.svg', alt: 'MTN Mobile Money', w: 48, h: 48 },
+  { src: '/logos/orange.svg', alt: 'Orange Money', w: 48, h: 48 },
+  { src: '/logos/visa.svg', alt: 'Visa', w: 151, h: 48 },
+  { src: '/logos/mastercard.svg', alt: 'Mastercard', w: 60, h: 37 },
+  { src: '/logos/mesomb.svg', alt: 'MeSomb', w: 200, h: 60 },
+  { src: '/logos/flutterwave.svg', alt: 'Flutterwave', w: 251, h: 48 },
+] as const;
 
 const linkColumns = [
   {
@@ -23,7 +43,7 @@ const linkColumns = [
     links: [
       { href: '/about', label: 'footer_about' },
       { href: '/#how', label: 'footer_how_it_works' },
-      { href: '/about', label: 'footer_careers' },
+      { href: '/contact', label: 'footer_careers' },
       { href: '/blog', label: 'footer_blog' },
     ],
   },
@@ -58,6 +78,112 @@ const linkColumns = [
   },
 ];
 
+/* ── Store badges ─────────────────────────────────────────────────────────── */
+
+/**
+ * Official-style store badges. Plain text links get skipped over; a badge reads
+ * as "this is a real app you can install".
+ */
+function StoreBadge({
+  href,
+  label,
+  children,
+}: {
+  href: string;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={label}
+      className="inline-flex h-12 items-center gap-2.5 rounded-2xl border border-border/70 bg-black px-4 text-white transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+    >
+      {children}
+    </Link>
+  );
+}
+
+function AppleGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6 shrink-0" fill="currentColor" aria-hidden="true">
+      <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.09ZM12.03 7.25c-.15-2.23 1.66-4.25 3.74-4.25.29 2.58-2.34 4.32-3.74 4.25Z" />
+    </svg>
+  );
+}
+
+function GooglePlayGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6 shrink-0" aria-hidden="true">
+      <path d="M3.6 1.8 13.4 12 3.6 22.2A1.8 1.8 0 0 1 3 20.8V3.2c0-.55.22-1.05.6-1.4Z" fill="#34a853" />
+      <path d="M17.5 8.1 13.4 12 3.6 1.8a1.8 1.8 0 0 1 1.53-.01l12.37 6.31Z" fill="#4285f4" />
+      <path d="M21.4 10.9c.73.38.73 1.88 0 2.26l-3.9 1.96-4.1-4.11 4.1-4.11 3.9 1.99Z" fill="#fbbc04" />
+      <path d="M5.13 22.21a1.8 1.8 0 0 1-1.53-.01L17.5 15.9l3.9 1.96L5.13 22.21Z" fill="#ea4335" />
+    </svg>
+  );
+}
+
+function StoreBadges() {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <StoreBadge href={APP_STORE_IOS} label={t('ft_app_ios')}>
+        <AppleGlyph />
+        <span className="text-left leading-tight">
+          <span className="block text-[9px] font-medium uppercase tracking-wider text-white/70">
+            Download on the
+          </span>
+          <span className="block text-sm font-bold">App Store</span>
+        </span>
+      </StoreBadge>
+      <StoreBadge href={PLAY_STORE_ANDROID} label={t('ft_app_android')}>
+        <GooglePlayGlyph />
+        <span className="text-left leading-tight">
+          <span className="block text-[9px] font-medium uppercase tracking-wider text-white/70">
+            Get it on
+          </span>
+          <span className="block text-sm font-bold">Google Play</span>
+        </span>
+      </StoreBadge>
+    </div>
+  );
+}
+
+/* ── Trust marks ──────────────────────────────────────────────────────────── */
+
+function PaymentLogos() {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-8">
+      <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
+        {t('ft_payments_title')}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {PAYMENT_LOGOS.map(({ src, alt, w, h }) => (
+          <img
+            key={src}
+            src={src}
+            alt={alt}
+            width={w}
+            height={h}
+            loading="lazy"
+            decoding="async"
+            className="h-7 w-auto rounded-md border border-border/60 bg-background px-2"
+          />
+        ))}
+      </div>
+      <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        <Lock className="size-3.5 text-brand" aria-hidden="true" />
+        {t('footer_payments_note')}
+      </p>
+    </div>
+  );
+}
+
+/* ── Newsletter ───────────────────────────────────────────────────────────── */
+
 function NewsletterForm() {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
@@ -71,10 +197,13 @@ function NewsletterForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="w-full">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <label className="sr-only" htmlFor="footer-newsletter-email">
-          {t('ft_newsletter_placeholder')}
-        </label>
+      <label
+        htmlFor="footer-newsletter-email"
+        className="block text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground"
+      >
+        {t('ft_newsletter_label')}
+      </label>
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
         <input
           id="footer-newsletter-email"
           type="email"
@@ -94,12 +223,19 @@ function NewsletterForm() {
         />
         <Button
           type="submit"
-          className="h-12 shrink-0 rounded-2xl px-6 text-sm font-semibold shadow-card"
+          className="h-12 shrink-0 rounded-2xl bg-brand-gradient px-6 text-sm font-bold text-white shadow-card"
         >
           {t('ft_newsletter_cta')}
           <ArrowRight className="ml-2 size-4" aria-hidden="true" />
         </Button>
       </div>
+      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        <ShieldCheck className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+        {t('ft_newsletter_privacy')}{' '}
+        <Link href="/privacy" className="font-semibold text-foreground underline hover:text-brand">
+          {t('footer_privacy')}
+        </Link>
+      </p>
       <AnimatePresence mode="wait" initial={false}>
         {status === 'success' && (
           <motion.p
@@ -128,6 +264,43 @@ function NewsletterForm() {
         )}
       </AnimatePresence>
     </form>
+  );
+}
+
+/* ── Contact ──────────────────────────────────────────────────────────────── */
+
+function FooterContact() {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-8">
+      <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
+        {t('ft_contact_title')}
+      </p>
+      <ul className="mt-3 space-y-2.5">
+        <li className="flex items-start gap-2.5 text-sm text-muted-foreground">
+          <MapPin className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+          {t('ft_address')}
+        </li>
+        <li>
+          <a
+            href={`tel:${SUPPORT_PHONE}`}
+            className="inline-flex items-center gap-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Phone className="size-4 shrink-0 text-brand" aria-hidden="true" />
+            {t('ft_phone')}
+          </a>
+        </li>
+        <li>
+          <a
+            href={`mailto:${SUPPORT_EMAIL}`}
+            className="inline-flex items-center gap-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Mail className="size-4 shrink-0 text-brand" aria-hidden="true" />
+            {t('ft_email')}
+          </a>
+        </li>
+      </ul>
+    </div>
   );
 }
 
@@ -183,31 +356,11 @@ export function SiteFooter() {
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
                 {t('ft_getapp')}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  asChild
-                  className="h-11 rounded-2xl border-border/70 bg-background/60 px-4 text-xs font-semibold"
-                >
-                  <Link href="/app-entry">
-                    <Smartphone className="mr-2 size-4 text-brand" aria-hidden="true" />
-                    EataLyft for iOS
-                  </Link>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  asChild
-                  className="h-11 rounded-2xl border-border/70 bg-background/60 px-4 text-xs font-semibold"
-                >
-                  <Link href="/app-entry">
-                    <Download className="mr-2 size-4 text-brand" aria-hidden="true" />
-                    EataLyft for Android
-                  </Link>
-                </Button>
-              </div>
+              <StoreBadges />
             </div>
+
+            <FooterContact />
+            <PaymentLogos />
           </motion.div>
 
           {linkColumns.map((col) => (
@@ -237,9 +390,8 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-col items-center justify-between gap-4 border-t border-border/70 py-8 md:flex-row">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-            <Lock className="size-3.5 text-brand" aria-hidden="true" />
-            {t('footer_payments_note')}
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {t('made_in')}
           </p>
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <ShieldCheck className="size-3.5 text-brand" aria-hidden="true" />
