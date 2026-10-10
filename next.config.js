@@ -396,6 +396,48 @@ const nextConfig = {
         destination: '/admin/payments?tab=cards',
         permanent: true,
       },
+      /*
+       * ── Pre-launch link debt ──────────────────────────────────────────────
+       *
+       * Each entry below is a URL that was linked from somewhere in the app
+       * with no page behind it. The source hrefs have now been repointed at the
+       * real destinations, and these redirects exist so the original URLs still
+       * land somewhere useful: they have been indexed, bookmarked, and pasted
+       * into SMS/WhatsApp templates and printed flyers.
+       *
+       * Redirected at build time, so nothing in src/ has to reference a missing
+       * page to keep them alive.
+       *
+       * 308 (permanent: true) is used only where the old URL was simply WRONG
+       * and should leave the index — a mistyped segment order, a root path that
+       * never existed.
+       *
+       * 307 (permanent: false) is used where the document/support desk is
+       * expected to ship and the original URL should stay eligible for the
+       * index. Promoting one of these is a one-word change once the page lands.
+       *
+       * Note `check:links` never reads this file, so a stale entry here is
+       * invisible to it. Delete an entry only when its page ships.
+       */
+
+      // Wrong segment order — the pages exist, the URLs pointed past them.
+      { source: '/signup/vendor', destination: '/vendor/signup', permanent: true },
+      { source: '/creators/growth', destination: '/creator/growth', permanent: true },
+      { source: '/creators/rewards', destination: '/creator/rewards', permanent: true },
+      // Root /login never existed; 21 role-specific logins do.
+      { source: '/login', destination: '/user/login', permanent: true },
+
+      // Policy documents not yet written. Canonical terms stands in for all of
+      // them so a user who lands on a legal link reads actual obligations.
+      ...['/safety', '/policy', '/protocol', '/fiscal-policy', '/hotel-policy', '/care-terms', '/agency-agreement', '/pro-agreement'].map(
+        (source) => ({ source, destination: '/terms', permanent: false }),
+      ),
+      // Support inboxes: no per-role help desk exists yet.
+      ...['/support', '/fleet-support', '/command-support', '/hospitality-support', '/ledger-support'].map(
+        (source) => ({ source, destination: '/contact', permanent: false }),
+      ),
+      // "Help" is a self-service destination, so the FAQ is the better first hop.
+      { source: '/help', destination: '/faq', permanent: false },
       {
         source: '/:path*',
         has: [{ type: 'header', key: 'x-forwarded-proto', value: 'http' }],
