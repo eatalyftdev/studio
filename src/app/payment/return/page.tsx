@@ -43,7 +43,7 @@ function ReturnInner() {
       {status === 'failed' && <p>The payment did not complete. Please try again.</p>}
       {status === 'review' && <p>Your payment is under manual review. Support will contact you.</p>}
       {(status === 'pending' || status === 'processing') && <p>Waiting for confirmation… do not close this page.</p>}
-      <a href="/wallet">Back to wallet</a>
+      <a href="/profile/wallet">Back to wallet</a>
     </main>
   );
 }

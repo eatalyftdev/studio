@@ -46,7 +46,7 @@ const SERVICE_CONFIG: ServiceConfig[] = [
   },
   {
     id: 'payments', title: 'EATAPAY', subtitle: 'Pay securely in XAF with local payment methods', badge: 'Payments',
-    href: '/wallet', variant: 'red', imageUrl: '/images/services/agent-delivery.jpg', icon: Wallet, module: 'eatapay',
+    href: '/profile/wallet', variant: 'red', imageUrl: '/images/services/agent-delivery.jpg', icon: Wallet, module: 'eatapay',
   },
 ];
 
