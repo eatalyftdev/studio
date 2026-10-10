@@ -131,7 +131,6 @@ test('hardcoded internal links resolve to a real page or asset', () => {
     '/ledger-support',
     '/care-terms', // src/app/nanny - /terms is a different document
     '/safety', // src/app/nanny - no safety page exists
-    '/wallet', // src/app/payment/return - /profile/wallet is auth-gated
     '/signup/vendor', // wrong segment order; /vendor/signup exists
     '/login', // root /login does not exist; 21 role-specific logins do
   ]);
