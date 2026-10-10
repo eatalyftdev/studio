@@ -15,7 +15,8 @@ export type ServiceOverviewProps = {
   title: string;
   accentTitle: string;
   description: string;
-  heroImage: string;
+  /** Optional hero photo. Omit and the hero renders a brand gradient instead. */
+  heroImage?: string;
   heroAlt: string;
   accentClass: string;
   heroOverlayClass: string;
@@ -40,7 +41,9 @@ export function ServiceOverview({
       <Header />
       <main>
         <section className="relative isolate overflow-hidden bg-foreground px-4 pb-20 pt-28 text-background md:px-8 md:pb-28 md:pt-36">
-          <Image src={heroImage} alt={heroAlt} fill priority className="absolute inset-0 -z-20 object-cover opacity-25" sizes="100vw" />
+          {heroImage && (
+            <Image src={heroImage} alt={heroAlt} fill priority className="absolute inset-0 -z-20 object-cover opacity-25" sizes="100vw" />
+          )}
           <div className={`absolute inset-0 -z-10 bg-gradient-to-r ${heroOverlayClass}`} />
           <div className="absolute -bottom-32 right-0 -z-10 size-96 rounded-full bg-primary/20 blur-3xl" />
           <div className="mx-auto grid max-w-7xl items-end gap-12 lg:grid-cols-[1.1fr_0.9fr]">

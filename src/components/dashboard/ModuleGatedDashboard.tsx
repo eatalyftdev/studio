@@ -27,12 +27,12 @@ const MODULE_CONFIG: Record<ModuleId, {
   gradient: string;
   emoji: string;
 }> = {
-  rides:    { icon: Car,      label: 'Rides',     href: '/rides',    gradient: 'from-blue-500 to-blue-600',    emoji: '🚗' },
-  food:     { icon: Utensils, label: 'Food',      href: '/food',     gradient: 'from-orange-500 to-red-500',   emoji: '🍔' },
-  parcels:  { icon: Package,  label: 'Parcels',   href: '/parcels',  gradient: 'from-purple-500 to-violet-600',emoji: '📦' },
-  bus:      { icon: Bus,      label: 'Bus',       href: '/bus',      gradient: 'from-green-500 to-emerald-600',emoji: '🚌' },
-  hotels:   { icon: Hotel,    label: 'Hotels',    href: '/hotels',   gradient: 'from-pink-500 to-rose-600',    emoji: '🏨' },
-  services: { icon: Wrench,   label: 'Services',  href: '/services', gradient: 'from-yellow-500 to-amber-600', emoji: '🔧' },
+  rides:    { icon: Car,      label: 'Rides',     href: '/ride',    gradient: 'from-blue-500 to-blue-600',     emoji: '🚗' },
+  food:     { icon: Utensils, label: 'Food',      href: '/food',    gradient: 'from-orange-500 to-red-500',    emoji: '🍔' },
+  parcels:  { icon: Package,  label: 'Parcels',   href: '/parcel',  gradient: 'from-purple-500 to-violet-600', emoji: '📦' },
+  bus:      { icon: Bus,      label: 'Bus',       href: '/bus',     gradient: 'from-green-500 to-emerald-600', emoji: '🚌' },
+  hotels:   { icon: Hotel,    label: 'Hotels',    href: '/hotels',  gradient: 'from-pink-500 to-rose-600',     emoji: '🏨' },
+  services: { icon: Wrench,   label: 'Services',  href: '/services', gradient: 'from-yellow-500 to-amber-600',  emoji: '🔧' },
 };
 
 const MODULE_ORDER: ModuleId[] = ['rides', 'food', 'parcels', 'bus', 'hotels', 'services'];

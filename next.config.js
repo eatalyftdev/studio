@@ -49,7 +49,7 @@ const nextConfig = {
   // minified frames with no filename or symbol (see the release 6bc389c4
   // note above). Upload is unchanged — maps are still uploaded to Sentry,
   // then deleted from .next/static so they never ship publicly.
-  productionBrowserSourceMaps: true,
+  productionBrowserSourceMaps: false,
   allowedDevOrigins: [
     '*.replit.dev', '*.kirk.replit.dev', '*.riker.replit.dev',
     '*.spock.replit.dev', '*.janeway.replit.dev', '*.picard.replit.dev',
@@ -402,6 +402,18 @@ const nextConfig = {
         destination: 'https://eatalyft.cm/:path*',
         permanent: true,
       },
+      // Legacy public service URLs → canonical /services/{slug}-service.
+      // Keep this list in sync with ACTIVE_SERVICES in src/lib/services-config.ts
+      // (next.config.js is .js and cannot import it directly).
+      // NOTE: /services/ride and /services/rentals are NOT in the registry and
+      // stay live as-is.
+      ...['bus', 'parcel', 'food', 'handyman', 'nanny', 'hotel', 'wallet', 'games', 'shop', 'money-transfer', 'esim', 'gift-cards'].map(
+        (slug) => ({
+          source: `/services/${slug}`,
+          destination: `/services/${slug}-service`,
+          permanent: true,
+        }),
+      ),
       // Redirect www → apex domain
       {
         source: '/:path*',

@@ -233,6 +233,63 @@ Runs at the **edge** on every request. Responsibilities:
 
 **Login redirect preservation:** unauthenticated hits on protected paths append `?redirect=<path>` to the login URL. Login pages read this param and redirect back after successful auth.
 
+### 2a. Public / app route policy (verified 2026-10-10)
+
+The public/app split is enforced by three modules that used to disagree
+(`public-routes.ts` called `/bus` public while the middleware protected it).
+They are now aligned and pinned by `tests/route-policy.test.ts`:
+
+| Module | Responsibility |
+|---|---|
+| `src/lib/public-routes.ts` | `classifyRoute()` → `public` / `app` / `panel` — decides which nav chrome mounts (PublicNav / BottomNav / PanelShell) |
+| `src/lib/subdomains.ts` | `isProtectedPath()`, `isPublicMarketingPath()`, `isPublicTrackingPath()` — the auth allowlist/denylist the middleware runs |
+| `src/lib/auth/panel-access.ts` | `canAccessPanel()` — per-role access inside a panel prefix |
+| `src/lib/services-config.ts` | Service registry — one entry drives hub, nav, footer, sitemap and `getActiveAppRoutes()` |
+
+**Public (no session, SEO-indexed):** `/services` and `/services/{slug}-service`,
+`/track` (the one public app route — non-guessable IDs, minimal
+status/timeline/ETA response, rate-limited), home, about, blog, contact, FAQ,
+legal, status, listings, realty, travel, trips, offers, gallery, payments.
+
+**App (customer session required):** `/bus`, `/parcel`, `/food`, `/games`,
+`/hotels`, `/esim`, `/gift-cards`, `/wallet`, `/profile`, `/user`, `/cart`,
+`/checkout`, `/chat`, `/scan`, `/notifications`.
+
+**Guard order (single, loop-free):** public marketing → public tracking →
+`/service/*` → `/services/*` **308** → infra allowlist → verify
+`__eatalyft_session` → protected check → `evaluateAccess()`. Unauthenticated
+lands on that route's own login with `?redirect=`; authenticated with the wrong
+role lands on `/unauthorized` (**403**), never a login page.
+
+`/handyman`, `/nanny`, `/creator` and `/shop` are dual-use: they keep their
+role **and** `'customer'` so a signed-in customer can still reach the booking
+flow.
+
+### 2b. Public service pages (`/services/{slug}-service`)
+
+One **dynamic** route (`src/app/services/[slug]/page.tsx`) renders every active
+service, driven by `src/lib/services-config.ts` + `src/lib/service-content.ts`.
+Adding a service to the registry yields a page, unique title/description/
+canonical/OG metadata, `Service` + `FAQPage` JSON-LD, and a `generateStaticParams`
+entry — no new route folder. `ServiceOverview` takes `heroImage?` and falls back
+to a brand gradient, so a service needs no image asset to ship.
+
+A known **inactive** service renders a noindex "coming soon" page rather than a
+404. Legacy short URLs (`/services/bus`) 308 to their `-service` equivalent via
+`next.config.js redirects()` (keep that list in sync with `ACTIVE_SERVICES`;
+`next.config.js` is `.js` and cannot import the TS registry). `/services/ride`
+and `/services/rentals` are not in the registry and stay live as-is. The hub
+(`/services`) is public and lists `ACTIVE_SERVICES` only, so turning a service
+off removes it from the hub, nav copy and sitemap together.
+
+**Known issue (pre-existing, not introduced here):** this app serves its
+not-found boundary with HTTP **200** (verified: `/services/nothing-here` returns
+`200`). Soft-404s are an SEO defect — worth a separate fix.
+
+`npm run check:links` reports 31 pre-existing broken links (e.g. `/wallet`,
+`/rides`, `/parcels` from `ModuleGatedDashboard`, plus missing legal pages).
+None sit on the routes reclassified above.
+
 ---
 
 ## 3. Firestore Collections
