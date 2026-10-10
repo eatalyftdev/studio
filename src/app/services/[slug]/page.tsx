@@ -149,7 +149,7 @@ export default async function ServiceSlugPage({ params }: Params) {
         accentClass="text-primary"
         heroOverlayClass={content.heroOverlayClass}
         primaryLabel={content.primaryLabel}
-        primaryHref={service.appRoute ?? '/services'}
+        primaryHref={service.hasAppRoute && service.appRoute ? service.appRoute : '/services'}
         secondaryLabel={content.secondaryLabel}
         secondaryHref={content.secondaryHref}
         features={content.features}
