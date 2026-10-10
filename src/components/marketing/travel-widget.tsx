@@ -25,6 +25,7 @@ export function TravelWidget() {
   const [tab, setTab] = React.useState<Tab>('flights');
   const [from, setFrom] = React.useState('Douala');
   const [to, setTo] = React.useState('');
+  const [date, setDate] = React.useState('');
 
   const fields = [
     { icon: MapPin, label: t('travel_from'), value: from, ph: 'Douala', set: setFrom, swapable: true },
@@ -36,9 +37,24 @@ export function TravelWidget() {
     setTo(from);
   };
 
+  // The primary CTA has to describe the trip being searched, otherwise it is a
+  // dead-end button that reads the same whatever the visitor typed.
+  const tripLabel = React.useMemo(() => {
+    const route = [from.trim(), to.trim()].filter(Boolean).join(' → ');
+    if (!route && !date) return t('tab_search');
+    return [t('tab_search'), route, date].filter(Boolean).join(' · ');
+  }, [date, from, t, to]);
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    router.push(tab === 'flights' ? '/travel' : '/bus');
+    // Carry the selection so the destination page can act on it instead of
+    // silently discarding what the visitor entered.
+    const params = new URLSearchParams();
+    if (from.trim()) params.set('from', from.trim());
+    if (to.trim()) params.set('to', to.trim());
+    if (date) params.set('date', date);
+    const query = params.toString();
+    router.push(`${tab === 'flights' ? '/travel' : '/bus'}${query ? `?${query}` : ''}`);
   };
 
   return (
@@ -122,6 +138,8 @@ export function TravelWidget() {
                   <input
                     id="travel-date"
                     type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
                     className="w-full min-w-0 bg-transparent text-sm font-semibold leading-tight text-foreground outline-none"
                   />
                 </div>
@@ -147,9 +165,12 @@ export function TravelWidget() {
                 </div>
               </div>
 
-              <Button type="submit" className="col-span-2 h-12 rounded-2xl text-sm font-semibold shadow-card sm:col-span-4">
-                <Search className="mr-2 size-4" aria-hidden="true" />
-                {t('tab_search')}
+              <Button
+                type="submit"
+                className="col-span-2 h-14 rounded-2xl bg-brand-gradient text-base font-bold shadow-glow-brand transition-transform hover:-translate-y-0.5 active:translate-y-0 sm:col-span-4"
+              >
+                <Search className="mr-2 size-5" aria-hidden="true" />
+                {tripLabel}
               </Button>
             </div>
           </form>

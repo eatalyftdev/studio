@@ -80,16 +80,19 @@ export function HeroSection() {
           </motion.p>
 
           <motion.div {...stag(3)} className="flex flex-wrap items-center gap-3">
-            <Button asChild className="h-12 rounded-2xl px-7 text-base font-semibold shadow-card">
+            <Button
+              asChild
+              className="h-14 rounded-2xl bg-brand-gradient px-8 text-base font-bold shadow-glow-brand transition-transform hover:-translate-y-0.5 active:translate-y-0"
+            >
               <Link href="/user/signup">
                 {t('get_started')}
-                <ArrowRight className="ml-2 size-4" aria-hidden="true" />
+                <ArrowRight className="ml-2 size-5" aria-hidden="true" />
               </Link>
             </Button>
             <Button
               variant="outline"
               asChild
-              className="h-12 rounded-2xl border-border/70 bg-background/60 px-7 text-base font-semibold"
+              className="h-12 rounded-2xl border-border/70 bg-background/60 px-6 text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               <Link href="#services">{t('hero_cta_secondary')}</Link>
             </Button>

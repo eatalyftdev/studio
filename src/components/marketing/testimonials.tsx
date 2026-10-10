@@ -1,8 +1,10 @@
 'use client';
 
-import { Quote } from 'lucide-react';
+import Link from 'next/link';
+import { MessageSquare, Quote } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
-import { SectionHeading } from '@/components/marketing/section-heading';
+import { Button } from '@/components/ui/button';
+import { Reveal, SectionHeading } from '@/components/marketing/section-heading';
 
 const rows = [
   { from: 0, to: 5, dir: 'animate-marquee' },
@@ -72,6 +74,43 @@ export function Testimonials() {
             </ul>
           </div>
         ))}
+      </div>
+
+      {/* Next step, placed where doubt is highest: after the social proof and
+          before the FAQ absorbs the remaining objections. */}
+      <div className="mx-auto mt-16 max-w-3xl px-4 sm:px-6 lg:px-8">
+        <Reveal>
+          <div className="rounded-[2rem] border border-border/70 bg-surface p-8 text-center shadow-sm sm:p-10">
+            <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+              <MessageSquare className="size-5" aria-hidden="true" />
+            </span>
+            <h2 className="mt-5 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {t('stories_cta_h')}
+            </h2>
+            <p className="mx-auto mt-3 max-w-[46ch] text-sm leading-relaxed text-muted-foreground">
+              {t('stories_cta_sub')}
+            </p>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <Button
+                asChild
+                className="h-12 rounded-2xl bg-brand-gradient px-7 text-base font-bold text-white shadow-glow-brand transition-transform hover:-translate-y-0.5 active:translate-y-0"
+              >
+                <Link href="/contact">
+                  <MessageSquare className="mr-2 size-4" aria-hidden="true" />
+                  {t('stories_cta_btn')}
+                </Link>
+              </Button>
+              <Button
+                variant="outline"
+                asChild
+                className="h-12 rounded-2xl border-border/70 bg-background/60 px-6 text-sm font-medium text-muted-foreground hover:text-foreground"
+              >
+                <Link href="/user/signup">{t('stories_cta_secondary')}</Link>
+              </Button>
+            </div>
+            <p className="mt-5 text-xs text-muted-foreground">{t('stories_cta_note')}</p>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
