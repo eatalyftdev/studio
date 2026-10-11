@@ -52,7 +52,7 @@ export function ServiceOverview({
               <h1 className="mt-7 text-5xl font-black uppercase leading-[0.88] tracking-[-0.07em] md:text-8xl">{title}<br /><span className={accentClass}>{accentTitle}</span></h1>
               <p className="mt-7 max-w-2xl text-base font-medium leading-relaxed text-background/70 md:text-xl">{description}</p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <Button asChild size="lg" className="h-14 rounded-2xl bg-primary px-7 font-black uppercase tracking-widest hover:bg-primary/90"><Link href={primaryHref}>{primaryLabel}<ArrowRight className="ml-2 size-4" /></Link></Button>
+                <Button asChild size="lg" className="h-14 rounded-2xl bg-primary px-7 font-black uppercase tracking-widest text-white hover:bg-primary/90"><Link href={primaryHref}>{primaryLabel}<ArrowRight className="ml-2 size-4" /></Link></Button>
                 {secondaryLabel && secondaryHref && <Button asChild size="lg" variant="outline" className="h-14 rounded-2xl border-background/20 bg-transparent px-7 font-black uppercase tracking-widest text-background hover:bg-background/10"><Link href={secondaryHref}>{secondaryLabel}</Link></Button>}
               </div>
             </div>

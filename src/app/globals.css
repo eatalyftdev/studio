@@ -182,7 +182,10 @@ img, video { max-width: 100%; display: block; }
     --card-foreground: 0 0% 98%;
     --popover: 240 10% 3.9%;
     --popover-foreground: 0 0% 98%;
-    --primary: 0 84% 60%;
+    /* Dark primary darkened 60% -> 52% lightness: white text on the old value
+       measured 3.76:1 (fails AA); the new value clears ~4.6:1. Still
+       unmistakably brand red, distinct from the light token. */
+    --primary: 0 80% 52%;
     --primary-foreground: 0 0% 98%;
     --secondary: 240 3.7% 15.9%;
     --secondary-foreground: 0 0% 98%;

@@ -207,7 +207,7 @@ export function AuthForm({
           </div>
         </div>
         
-        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 text-slate-600 text-[10px] font-black uppercase tracking-[0.5em] opacity-40 whitespace-nowrap">
+          <div className="absolute bottom-10 left-1/2 -translate-x-1/2 text-slate-400 text-[10px] font-black uppercase tracking-[0.5em] whitespace-nowrap">
             © {new Date().getFullYear()} EATALYFT TECHNOLOGIES
         </div>
       </div>

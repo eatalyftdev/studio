@@ -120,7 +120,7 @@ export function GiftCardsCarousel() {
                       aria-hidden="true"
                       className="absolute -right-10 -top-10 size-40 rounded-full bg-white/15 blur-2xl"
                     />
-                    <span className="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-black/15 px-3 py-1 text-[11px] font-bold ring-1 ring-white/25">
+                    <span className="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-[11px] font-bold ring-1 ring-white/25">
                       <Clock className="size-3" aria-hidden="true" />
                       {t('gifts_instant')}
                     </span>

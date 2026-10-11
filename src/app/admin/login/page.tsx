@@ -183,7 +183,7 @@ const res = await fetch('/api/auth/session', {
           </form>
         </div>
 
-        <p className="text-center text-[11px] text-gray-600 mt-6 uppercase tracking-widest">
+        <p className="text-center text-[11px] text-gray-400 mt-6 uppercase tracking-widest">
           Authorised personnel only
         </p>
       </div>

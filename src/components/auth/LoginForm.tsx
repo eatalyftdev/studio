@@ -227,7 +227,7 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
           )}
         </div>
 
-        <p className="text-center text-xs text-zinc-700 mt-6 uppercase tracking-widest font-bold">
+        <p className="text-center text-xs text-zinc-500 mt-6 uppercase tracking-widest font-bold">
           © {new Date().getFullYear()} EataLyft Technologies
         </p>
       </div>
