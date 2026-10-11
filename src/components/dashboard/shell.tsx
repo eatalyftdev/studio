@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  Activity,
   Bell,
   Bus,
   ChevronsLeft,
@@ -13,6 +14,7 @@ import {
   Gamepad2,
   Gift,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Moon,
   Package,
@@ -71,8 +73,8 @@ const ACCOUNT_NAV: NavItem[] = [
 const MOBILE_TABS: NavItem[] = [
   { label: 'shell_tab_home', href: '/', icon: LayoutDashboard },
   { label: 'shell_tab_wallet', href: '/profile/wallet', icon: Send },
-  { label: 'shell_tab_cards', href: '/gift-cards', icon: Gift },
-  { label: 'shell_tab_esim', href: '/esim', icon: Wifi },
+  { label: 'shell_tab_services', href: '/services', icon: LayoutGrid },
+  { label: 'shell_tab_activity', href: '/notifications', icon: Activity },
   { label: 'shell_tab_profile', href: '/profile/settings', icon: Settings },
 ];
 

@@ -530,6 +530,8 @@
   "shell_tab_wallet": "Portefeuille",
   "shell_tab_cards": "Cartes",
   "shell_tab_esim": "eSIM",
+  "shell_tab_services": "Services",
+  "shell_tab_activity": "Activité",
   "shell_tab_profile": "Profil",
   "shell_favorites": "Favoris",
   "pg_overview": "Aperçu",

@@ -15,6 +15,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { getDashboardForRole, getLoginForRole } from '@/lib/route-policy';
+import { KycStatusBanner } from '@/components/kyc/KycStatusBanner';
 import { useFCM } from '@/hooks/use-fcm';
 import LoadingSpinner from '@/components/loading-spinner';
 import { DashboardShell } from '@/components/dashboard/shell';
@@ -25,22 +27,7 @@ import { StatsRow } from '@/components/dashboard/stats-row';
 import { BottomSection } from '@/components/dashboard/bottom-section';
 
 type Wallet = { balance: number; points: number };
-
-const ROLE_ROUTES: Record<string, string> = {
-  admin:          '/admin/dashboard',
-  dispatch:       '/dispatch/dashboard',
-  agent:          '/agent/dashboard',
-  driver:         '/driver/dashboard',
-  vendor:         '/vendor/dashboard',
-  handyman:       '/handyman/dashboard',
-  nanny:          '/nanny/dashboard',
-  hotel_manager:  '/hotel/dashboard',
-  agency_manager: '/agency/dashboard',
-  sub_agent:      '/station/dashboard',
-  creator:        '/creator/dashboard',
-  influencer:     '/creator/dashboard',
-  accountant:     '/ledger/dashboard',
-};
+type KycState = { kycStatus?: string; rejectionReason?: string | null };
 
 export default function DashboardPage() {
   const { user, isUserLoading, userError } = useUser();
@@ -56,10 +43,18 @@ export default function DashboardPage() {
 
   const { data: wallet, isLoading: walletLoading } = useDoc<Wallet>(walletRef);
 
-  // Auth + role guard
+  // KYC status is mirrored to users/{uid} by the KYC service
+  // (syncFirestoreUser); drives the verification banner below.
+  const kycRef = useMemoFirebase(
+    () => (firestore && user ? doc(firestore, 'users', user.uid) : null),
+    [firestore, user],
+  );
+  const { data: kycDoc } = useDoc<KycState>(kycRef);
+
+  // Auth + role guard (single policy module — no hardcoded role map here).
   useEffect(() => {
     if (isUserLoading) return;
-    if (userError || !user) { router.replace('/login'); return; }
+    if (userError || !user) { router.replace(getLoginForRole('user')); return; }
 
     (async () => {
       if (!firestore) { setChecking(false); return; }
@@ -67,7 +62,8 @@ export default function DashboardPage() {
         const snap = await getDoc(doc(firestore, 'users', user.uid));
         if (snap.exists()) {
           const role = snap.data().role || 'user';
-          if (ROLE_ROUTES[role]) { router.replace(ROLE_ROUTES[role]); return; }
+          const target = getDashboardForRole(role);
+          if (target !== '/user/dashboard') { router.replace(target); return; }
           if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
             router.replace('/verify-email'); return;
           }
@@ -92,8 +88,13 @@ export default function DashboardPage() {
         {/* 2. Service grid (2×2) + quick ride banner */}
         <ServiceGrid />
 
-        {/* 3. EataPay wallet card */}
-        <WalletCardNew balance={balance} />
+          {/* 3. EataPay wallet card */}
+          <WalletCardNew balance={balance} />
+
+          {/* 3b. KYC / verification status */}
+          {kycDoc?.kycStatus && kycDoc.kycStatus !== 'approved' && (
+            <KycStatusBanner kycStatus={kycDoc.kycStatus} rejectionReason={kycDoc.rejectionReason ?? null} />
+          )}
 
         {/* 4. Monthly stats */}
         <StatsRow />
