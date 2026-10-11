@@ -94,7 +94,22 @@ export type AccessDecision =
   | { type: 'public' }
   | { type: 'login'; loginPath: string; redirectTo: string | null }
   | { type: 'forbidden'; from: string }
+  | { type: 'redirect'; to: string; from: string }
   | { type: 'change-password' };
+
+/**
+ * Prefixes where an authenticated user with the wrong role is redirected to a
+ * friendlier destination instead of the 403 page.
+ *
+ * `/hotel/*` is the hotel PARTNER portal; a signed-in non-partner (e.g. a
+ * customer tapping a stale partner link) belongs on `/hotels`, the customer
+ * search/booking page — not on a dead-end 403. Logged-OUT visitors still go
+ * through the normal `login` decision first (this only applies when a session
+ * exists but the role is wrong).
+ */
+const REDIRECT_INSTEAD_OF_FORBIDDEN: Record<string, string> = {
+  '/hotel': '/hotels',
+};
 
 /**
  * Evaluate one request/navigation against the guard order.
@@ -123,8 +138,22 @@ export function evaluateAccess(input: AccessInput): AccessDecision {
   // allow any flagged session through (a password form grants no data access)
   // — this also keeps the gate loop-free for non-admin roles.
   if (pathname !== CHANGE_PASSWORD_PATH && !canAccessPanel(session.role, pathname)) {
+    const friendly = redirectInsteadOfForbidden(pathname);
+    if (friendly) return { type: 'redirect', to: friendly, from: pathname };
     return { type: 'forbidden', from: pathname };
   }
 
   return { type: 'allow' };
+}
+
+/**
+ * Friendly destination when an authenticated-but-wrong-role user hits a
+ * prefix listed in REDIRECT_INSTEAD_OF_FORBIDDEN, else null (→ 403).
+ * Shared by middleware and client guards so both agree.
+ */
+export function redirectInsteadOfForbidden(pathname: string): string | null {
+  for (const [prefix, to] of Object.entries(REDIRECT_INSTEAD_OF_FORBIDDEN)) {
+    if (pathname === prefix || pathname.startsWith(prefix + '/')) return to;
+  }
+  return null;
 }

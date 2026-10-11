@@ -260,6 +260,18 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       return finish(redirectTo(request, '/unauthorized'), hasLegacyCookies);
     }
 
+    case 'redirect': {
+      // Authenticated but wrong role on a prefix with a friendlier destination
+      // (e.g. a customer on /hotel/* → /hotels). Single hop by construction:
+      // the target is never a protected prefix that maps back here.
+      devAuthLog('middleware.decision', {
+        path: pathname,
+        decision: 'redirect',
+        to: decision.to,
+      });
+      return finish(redirectTo(request, decision.to), hasLegacyCookies);
+    }
+
     case 'allow':
     default:
       devAuthLog('middleware.decision', { path: pathname, decision: 'allow', role: session?.role });

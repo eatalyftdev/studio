@@ -426,6 +426,10 @@ const nextConfig = {
       { source: '/creators/rewards', destination: '/creator/rewards', permanent: true },
       // Root /login never existed; 21 role-specific logins do.
       { source: '/login', destination: '/user/login', permanent: true },
+      // Root /signup is now an alias: the canonical customer signup is
+      // /user/signup (WhatsApp OTP flow, shared component). Permanent — the
+      // Firebase-OTP page it used to serve is retired.
+      { source: '/signup', destination: '/user/signup', permanent: true },
 
       // Role consolidation (Task 1): creator absorbs influencer; bus-operator
       // login lives at /agency/login; vendor absorbs shop + store. All 308 so

@@ -47,7 +47,7 @@ const navigationLinks = [
   { href: '/', label: 'Home' },
   { href: '/services', label: 'Services' },
   { href: '/listings', label: 'Listings' },
-  { href: '/hotels', label: 'Hotels' },
+    { href: '/hotels', label: 'Book hotels' },
   { href: '/payments', label: 'Payments' },
   { href: '/about', label: 'About' },
 ];

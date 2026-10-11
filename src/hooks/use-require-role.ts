@@ -1,94 +1,90 @@
 'use client';
 
 /**
- * @fileOverview EataLyft — useRequireRole Hook (Supabase)
+ * @fileOverview EataLyft — useRequireRole Hook
  *
- * Drop into any dashboard or protected panel page to enforce role-based access.
+ * Drop into any panel page to enforce role-based access.
+ *
+ * Role source of truth: the VERIFIED session cookie via /api/auth/me —
+ * never a Supabase/Firestore lookup (admins have no `profiles` row, which
+ * historically defaulted the role to 'user' and bounced admins to
+ * /user/dashboard — the original bug).
+ *
+ * Redirect rule (same as middleware, see src/lib/auth/panel-access.ts):
+ *   unauthenticated            → this path's login page
+ *   authenticated + wrong role → /unauthorized (403), NEVER a login page
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
-import { supabase } from '@/lib/supabase/client';
+import { useRouter, usePathname } from 'next/navigation';
+import { canonicalRole, devAuthLog } from '@/lib/auth/role-canonical';
+import { canAccessPanel, redirectInsteadOfForbidden, CHANGE_PASSWORD_PATH } from '@/lib/auth/panel-access';
+import { getLoginPathForRoute } from '@/lib/role-routes';
 
 export interface RequireRoleResult {
   isChecking: boolean;
 }
 
-function getRoleDashboard(role: string): string {
-  switch (role) {
-    case 'admin':
-    case 'super_admin':
-    case 'superAdmin':
-    case 'superadmin':
-      return '/admin/dashboard';
-    case 'dispatch':
-    case 'dispatcher':     return '/dispatch/dashboard';
-    case 'vendor':         return '/vendor/dashboard';
-    case 'accountant':     return '/ledger/dashboard';
-    case 'agency_manager':
-    case 'agency':         return '/agency/dashboard';
-    case 'sub_agent':      return '/station/dashboard';
-    case 'creator':
-    case 'influencer':     return '/creator/dashboard';
-    case 'driver':         return '/driver/dashboard';
-    case 'agent':          return '/agent/dashboard';
-    case 'handyman':       return '/handyman/dashboard';
-    case 'nanny':          return '/nanny/dashboard';
-    case 'hotel_manager':
-    case 'hotel':          return '/hotel/dashboard';
-    default:               return '/user/dashboard';
-  }
-}
-
 export function useRequireRole(allowedRoles: string[]): RequireRoleResult {
-  const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
   const [roleConfirmed, setRoleConfirmed] = useState(false);
   const didHandle = useRef(false);
-  const rolesKey = allowedRoles.join(',');
+  // Canonicalise the caller's list once (`super_admin` → `superadmin`, …).
+  const rolesKey = [...new Set(allowedRoles.map(canonicalRole))].join(',');
 
   useEffect(() => {
-    if (isUserLoading || didHandle.current) return;
-
-    if (!user) {
-      didHandle.current = true;
-      router.replace('/login');
-      return;
-    }
+    if (didHandle.current) return;
+    didHandle.current = true;
+    let cancelled = false;
 
     const check = async () => {
-      didHandle.current = true;
       try {
-        // First check cached role from CompatUser (from profiles table, fetched at login)
-        const cachedRole = user.role;
-        if (cachedRole && rolesKey.split(',').includes(cachedRole)) {
-          setRoleConfirmed(true);
+        // Single source of truth: the verified session claims (server-side JWT).
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const body = await res.json().catch(() => ({ user: null }));
+        if (cancelled) return;
+
+        const sessionRole = body?.user?.role ? canonicalRole(body.user.role as string) : null;
+
+        if (!sessionRole) {
+          devAuthLog('pageGuard.decision', { path: pathname, role: null, decision: 'login' });
+          router.replace(getLoginPathForRoute(pathname));
           return;
         }
 
-        // Fallback: fresh Supabase query for role
-        const { data } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.uid)
-          .single();
+        const allowed = rolesKey.split(',').filter(Boolean);
+        const roleAllowed =
+          allowed.includes(sessionRole) ||
+          // Panel rules are the security boundary (e.g. accountant on /admin).
+          canAccessPanel(sessionRole, pathname) ||
+          // /admin/change-password is reachable by any admin-family session.
+          (pathname === CHANGE_PASSWORD_PATH && allowed.includes('admin'));
 
-        const role = (data as any)?.role ?? 'user';
-
-        if (rolesKey.split(',').includes(role)) {
-          setRoleConfirmed(true);
-        } else {
-          router.replace(getRoleDashboard(role));
+        if (!roleAllowed) {
+          // Same friendly-redirect rule as middleware (panel-access.ts): a
+          // signed-in user on the wrong panel goes to the friendlier page
+          // (e.g. customer on /hotel/* → /hotels) instead of the 403 page.
+          const friendly = redirectInsteadOfForbidden(pathname);
+          devAuthLog('pageGuard.decision', { path: pathname, role: sessionRole, decision: friendly ? 'redirect' : 'forbidden' });
+          router.replace(friendly ?? '/unauthorized');
+          return;
         }
-      } catch {
+
+        devAuthLog('pageGuard.decision', { path: pathname, role: sessionRole, decision: 'allow' });
         setRoleConfirmed(true);
+      } catch {
+        // Network/transient failure — never lock the user out client-side;
+        // middleware already enforced authoritatively for this navigation.
+        if (!cancelled) setRoleConfirmed(true);
       }
     };
 
     check();
+    return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isUserLoading, router, rolesKey]);
+  }, [rolesKey, pathname, router]);
 
-  return { isChecking: isUserLoading || (Boolean(user) && !roleConfirmed) };
+  return { isChecking: !roleConfirmed };
 }
+
