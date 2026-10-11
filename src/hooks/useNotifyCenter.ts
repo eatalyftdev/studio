@@ -26,13 +26,26 @@ export function useNotifyCenter(pollMs = 15000) {
   const [items, setItems] = useState<CenterItem[]>([]);
   const [unread, setUnread] = useState(0);
   const [connected, setConnected] = useState(false);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const failures = useRef(0);
+  const authorized = useRef(true);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch('/api/notifications?limit=20', { credentials: 'same-origin' });
-      if (!res.ok) return;
+      // 401/403 → not authenticated. Stop polling entirely; a login will
+      // remount this hook and resume. Never hammer an unauthorized endpoint.
+      if (res.status === 401 || res.status === 403) {
+        authorized.current = false;
+        setItems([]);
+        setUnread(0);
+        return;
+      }
+      if (!res.ok) {
+        failures.current += 1;
+        return;
+      }
       const json = await res.json();
+      failures.current = 0;
       setItems((json.items ?? []) as CenterItem[]);
       setUnread(Number(json.unread ?? 0));
     } catch { /* offline — keep stale list */ }
@@ -54,19 +67,52 @@ export function useNotifyCenter(pollMs = 15000) {
     } catch { /* noop */ }
   }, []);
 
+  // Polling with backoff + visibility gating. Rebuilt only when pollMs changes;
+  // the interval closure reads mutable refs so it never needs refresh in deps.
   useEffect(() => {
-    refresh();
-    timer.current = setInterval(refresh, pollMs);
+    if (!authorized.current) return;
+
+    let timeout: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      // Stop the loop entirely once we've learned we're unauthenticated —
+      // never re-arm after a 401 (a fresh login remounts the hook and resumes).
+      if (!authorized.current) return;
+      // Skip while the tab is hidden — resume on focus instead of polling blind.
+      // Don't re-arm here; `onVisible` restarts the loop on refocus.
+      if (document.visibilityState === 'hidden') return;
+      await refresh();
+      if (!authorized.current) return;
+      // Exponential backoff on repeated failures, capped at 2 min. A single
+      // failure still re-arms at the normal cadence via the 2× base floor.
+      const backoff = failures.current > 0
+        ? Math.min(pollMs * 2 ** failures.current, 120_000)
+        : pollMs;
+      timeout = setTimeout(tick, backoff);
+    };
+    tick();
+
+    // Visibility change: refresh immediately on refocus so the bell is current
+    // without waiting out a (possibly long) backoff window.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && authorized.current) {
+        failures.current = 0;
+        clearTimeout(timeout);
+        void refresh();
+        timeout = setTimeout(tick, pollMs);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
 
     // Supabase broadcast (private topic; RLS enforced server-side on join).
     let channel: { unsubscribe: () => void } | null = null;
+    let cancelled = false;
     (async () => {
       try {
         const { supabase } = await import('@/lib/supabase/client');
         // Topic needs our uid — ask the server (never trust client claims).
         const me = await fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
         const uid = me?.uid as string | undefined;
-        if (!uid || !supabase) return;
+        if (cancelled || !uid || !supabase) return;
         channel = supabase
           .channel(`notify:${uid}`, { config: { private: true } })
           .on('broadcast', { event: 'notification' }, () => refresh())
@@ -81,7 +127,9 @@ export function useNotifyCenter(pollMs = 15000) {
     };
     window.addEventListener('storage', onStorage);
     return () => {
-      if (timer.current) clearInterval(timer.current);
+      cancelled = true;
+      clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('storage', onStorage);
       try {
         channel?.unsubscribe();

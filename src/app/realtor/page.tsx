@@ -30,11 +30,8 @@ export default function RealtorLandingPage() {
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
-          <Link href="/realtor/login" className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-white/10 sm:px-6">
+          <Link href="/realtor/login" className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black uppercase tracking-widest shadow-xl shadow-emerald-500/20 hover:bg-emerald-500 sm:px-6">
             Sign In
-          </Link>
-          <Link href="/signup" className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black uppercase tracking-widest shadow-xl shadow-emerald-500/20 hover:bg-emerald-500 sm:px-6">
-            Join
           </Link>
         </div>
       </header>

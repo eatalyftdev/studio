@@ -27,25 +27,33 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
   if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
 
   const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get('limit') ?? 20), 1), 50);
-  let q = db.collection(NOTIFY_COLLECTIONS.ITEMS(decoded.uid)).orderBy('createdAt', 'desc').limit(limit + 1);
-  const cursor = request.nextUrl.searchParams.get('cursor');
-  if (cursor) {
-    const cur = await db.collection(NOTIFY_COLLECTIONS.ITEMS(decoded.uid)).doc(cursor).get();
-    if (cur.exists) q = q.startAfter(cur);
+  try {
+    let q = db.collection(NOTIFY_COLLECTIONS.ITEMS(decoded.uid)).orderBy('createdAt', 'desc').limit(limit + 1);
+    const cursor = request.nextUrl.searchParams.get('cursor');
+    if (cursor) {
+      const cur = await db.collection(NOTIFY_COLLECTIONS.ITEMS(decoded.uid)).doc(cursor).get();
+      if (cur.exists) q = q.startAfter(cur);
+    }
+    const snap = await q.get();
+    const docs = snap.docs.slice(0, limit).map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
+    const unreadSnap = await db
+      .collection(NOTIFY_COLLECTIONS.ITEMS(decoded.uid))
+      .where('readAt', '==', null)
+      .count()
+      .get()
+      .catch(() => null);
+    return NextResponse.json({
+      items: docs,
+      unread: unreadSnap?.data().count ?? docs.filter((d) => (d as { readAt?: unknown }).readAt == null).length,
+      nextCursor: snap.docs.length > limit ? snap.docs[limit - 1].id : null,
+    });
+  } catch (e) {
+    // Structured server-side log only — never a stack trace to the client.
+    console.error('[api/notifications GET] query failed:', (e as Error)?.message);
+    // Degrade to an empty, well-formed payload instead of 500: the bell must
+    // never crash a page. The next poll/broadcast retries transparently.
+    return NextResponse.json({ items: [], unread: 0, nextCursor: null, degraded: true });
   }
-  const snap = await q.get();
-  const docs = snap.docs.slice(0, limit).map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
-  const unreadSnap = await db
-    .collection(NOTIFY_COLLECTIONS.ITEMS(decoded.uid))
-    .where('readAt', '==', null)
-    .count()
-    .get()
-    .catch(() => null);
-  return NextResponse.json({
-    items: docs,
-    unread: unreadSnap?.data().count ?? docs.filter((d) => (d as { readAt?: unknown }).readAt == null).length,
-    nextCursor: snap.docs.length > limit ? snap.docs[limit - 1].id : null,
-  });
 });
 
 export const PATCH = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
@@ -65,19 +73,26 @@ export const PATCH = withAuth(async (request: NextRequest, decoded: { uid: strin
 
   const now = new Date().toISOString();
   const col = db.collection(NOTIFY_COLLECTIONS.ITEMS(decoded.uid));
-  if (parsed.data.all) {
-    const unread = await col.where('readAt', '==', null).limit(200).get();
+  try {
+    if (parsed.data.all) {
+      const unread = await col.where('readAt', '==', null).limit(200).get();
+      const batch = db.batch();
+      unread.docs.forEach((d) => batch.update(d.ref, { readAt: now }));
+      await batch.commit();
+      // Cross-device sync: other tabs/devices clear on next poll/broadcast.
+      return NextResponse.json({ ok: true, marked: unread.size });
+    }
+    const ids = parsed.data.ids ?? [];
     const batch = db.batch();
-    unread.docs.forEach((d) => batch.update(d.ref, { readAt: now }));
+    for (const id of ids) batch.update(col.doc(id), { readAt: now });
     await batch.commit();
-    // Cross-device sync: other tabs/devices clear on next poll/broadcast.
-    return NextResponse.json({ ok: true, marked: unread.size });
+    return NextResponse.json({ ok: true, marked: ids.length });
+  } catch (e) {
+    // Never surface a 500 to the bell — mark-read is best-effort. The client
+    // keeps its optimistic state and the next poll re-syncs from the server.
+    console.error('[api/notifications PATCH] mark-read failed:', (e as Error)?.message);
+    return NextResponse.json({ ok: false, marked: 0, degraded: true }, { status: 200 });
   }
-  const ids = parsed.data.ids ?? [];
-  const batch = db.batch();
-  for (const id of ids) batch.update(col.doc(id), { readAt: now });
-  await batch.commit();
-  return NextResponse.json({ ok: true, marked: ids.length });
 });
 
 export function OPTIONS(request: NextRequest) {

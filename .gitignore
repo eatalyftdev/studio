@@ -101,6 +101,10 @@ eatalyft-jarvis/memory/
 # from the source tree and go stale; regenerate rather than review in git.
 /.code-intelligence/
 
+
+# generated role-walk reports (re-run `node scripts/role-walk.mjs` to regenerate)
+/role-walk-report/
+
 # Never commit SQLite or its sidecars, anywhere.
 *.db
 *.db-wal

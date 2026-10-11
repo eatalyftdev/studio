@@ -1,8 +1,15 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import { releaseAllScrollLocks } from '@/lib/scroll-lock';
+
+const CHUNK_RELOAD_KEY = 'eatalyft_chunk_reload';
+
+function isChunkLoadError(error: Error & { digest?: string }): boolean {
+  const haystack = `${error?.name ?? ''} ${error?.message ?? ''}`;
+  return /chunkloaderror|loading chunk|loading css chunk|failed to fetch dynamically imported module/i.test(haystack);
+}
 
 export default function GlobalError({
   error,
@@ -11,6 +18,8 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const reloaded = useRef(false);
+
   useEffect(() => {
     console.error('[GlobalError]', error);
     // If the crashed subtree owned a body scroll lock, its cleanup will never
@@ -18,6 +27,20 @@ export default function GlobalError({
     // scrollable and usable.
     releaseAllScrollLocks();
     Sentry.captureException(error);
+
+    // A stale chunk after a deploy → reload once (sessionStorage-guarded loop
+    // breaker). A genuinely new deploy ships fresh chunks, so the retry sticks.
+    if (isChunkLoadError(error) && !reloaded.current) {
+      reloaded.current = true;
+      try {
+        if (!sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+          window.location.reload();
+          return;
+        }
+        sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      } catch { /* sessionStorage unavailable — fall through to the UI */ }
+    }
   }, [error]);
 
   return (
@@ -34,7 +57,7 @@ export default function GlobalError({
           </div>
           <button
             onClick={reset}
-            className="inline-flex items-center justify-center h-12 px-8 rounded-xl bg-primary text-primary-foreground font-black uppercase tracking-widest text-xs shadow-lg hover:opacity-90 transition-opacity"
+            className="inline-flex items-center justify-center h-12 px-8 rounded-xl bg-brand text-brand-fg font-black uppercase tracking-widest text-xs shadow-lg hover:opacity-90 transition-opacity"
           >
             Try Again
           </button>

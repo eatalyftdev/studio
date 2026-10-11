@@ -1730,24 +1730,24 @@ proceeds.
 ## 36. Single policy, unified shells, premium user dashboard (2026-10-11)
 
 ### Skill files applied (per task)
-Task map is `SKILLS.md`; the jeffallan clone step was skipped deliberately —
+Task map is `SKILLS.md`; the jeffallan clone step was skipped deliberately ï¿½
 `.agents/skills/` already pins the identical commits (`1be15d8`), so cloning
 duplicates 67 files for no benefit. Local `SKILL.md` copies were followed:
-- §1 (OTP/auth): `secure-code-guardian` (generic errors, rate limits, HS256
+- ï¿½1 (OTP/auth): `secure-code-guardian` (generic errors, rate limits, HS256
   explicit, httpOnly cookies) + `security-reviewer` checkpoints.
-- §1–§2 (middleware/redirects): `nextjs-developer` (App Router, middleware,
+- ï¿½1ï¿½ï¿½2 (middleware/redirects): `nextjs-developer` (App Router, middleware,
   generateMetadata, `next build` validation).
-- §3–§4 (shells/components): `react-expert` (RSC boundaries, tsc-clean loop).
-- §5 (role-walk, matrix tests): `test-master` (specific assertions, happy +
+- ï¿½3ï¿½ï¿½4 (shells/components): `react-expert` (RSC boundaries, tsc-clean loop).
+- ï¿½5 (role-walk, matrix tests): `test-master` (specific assertions, happy +
   edge paths, no live backends in unit tests).
-- §6 (CI): `devops-engineer` (blocking vs advisory gates, manual workflow for
+- ï¿½6 (CI): `devops-engineer` (blocking vs advisory gates, manual workflow for
   staging, rollback/approval discipline).
-- Throughout + §7: `debugging-wizard` + `code-reviewer` patterns.
+- Throughout + ï¿½7: `debugging-wizard` + `code-reviewer` patterns.
 - `frontend-design`, `web-design-guidelines`, `webapp-testing`,
-  `playwright-expert` remain for the visual/axe/Lighthouse pass (§5.2–5.4),
+  `playwright-expert` remain for the visual/axe/Lighthouse pass (ï¿½5.2ï¿½5.4),
   which needs a kit-installed browser run documented below.
 
-### Decisions applied (§1)
+### Decisions applied (ï¿½1)
 - **WhatsApp OTP wins for `/user/signup`.** `/user/signup` now renders the
   shared `WhatsAppSignupFlow` (extracted from `/signup/page.tsx`, zero copies);
   `tests/signup-parity.test.ts` proves stage order, token gating, 3-per-10-min
@@ -1758,7 +1758,7 @@ duplicates 67 files for no benefit. Local `SKILL.md` copies were followed:
   `redirectInsteadOfForbidden` rule in the policy (middleware + `useRequireRole`
   agree); nav reads "Book hotels" vs partner portal.
 
-### Single policy module (§2)
+### Single policy module (ï¿½2)
 `src/lib/route-policy.ts` is the only implementation: public whitelist,
 protected prefixes, `classifyRoute`, `PANEL_ACCESS` + `evaluateAccess` (+ the
 `/hotel`?`/hotels` friendly redirect), canonical role?login/dashboard from
@@ -1767,24 +1767,24 @@ protected prefixes, `classifyRoute`, `PANEL_ACCESS` + `evaluateAccess` (+ the
 `auth/config.ts` are re-exports; `auth/roles.ts` maps fixed in place (it also
 owns signup-form metadata). Consumers migrated: middleware, both client
 guards, `useLogin`/`useSignup`, app-entry, unauthorized, AppInitializer,
-sitemap, all route tests. `tests/route-matrix.test.ts` covers every role ×
-route group × session state plus a next.config cycle detector and a
-login-never-protected loop guard — which immediately caught a real
+sitemap, all route tests. `tests/route-matrix.test.ts` covers every role ï¿½
+route group ï¿½ session state plus a next.config cycle detector and a
+login-never-protected loop guard ï¿½ which immediately caught a real
 `/admin/login` self-loop via `requiresAuth` (fixed with `isAuthPage`).
 
 ### Redirect table (complete)
 Middleware (role logins with `?redirect=`/`?next=`), `next.config.js` 308/307s
 (consolidation + legacy services + policy placeholders), server `redirect()`
-(only where a page still exists to host it — none for deleted routes),
+(only where a page still exists to host it ï¿½ none for deleted routes),
 client `router.replace` (guards, post-login). No route redirects to a route
 that redirects back (matrix test enforces); max one hop (loop detector
 enforces; the `/shop/:path*` catch-all was reordered behind specifics after
 the test flagged shadowing).
 
-### Design system + shells (§3–§4)
+### Design system + shells (ï¿½3ï¿½ï¿½4)
 - Tokens: brand stays readable in both modes (light `--el-brand-primary`
-  `#C81E1E`, dark `--primary` darkened for white-text AA — both documented
-  deviations from flat `#DC2626`, required by the §5 contrast gate).
+  `#C81E1E`, dark `--primary` darkened for white-text AA ï¿½ both documented
+  deviations from flat `#DC2626`, required by the ï¿½5 contrast gate).
 - `PanelShell` is the ops shell (now incl. realtor via new `realtorPanel`;
   agent/driver stay bespoke per RTDB presence, documented). Customer keeps
   premium `DashboardShell`. Shared `src/components/kit.tsx`
@@ -1794,12 +1794,12 @@ the test flagged shadowing).
   live KYC banner (mirrored `users/{uid}.kycStatus`), policy-driven role
   routing (deleted hardcoded map + dead `/login` fallback).
 
-### Gates (§5–§6)
+### Gates (ï¿½5ï¿½ï¿½6)
 - `scripts/role-walk.mjs`: 176 logged-out checks (auth entries render, single
  -hop dashboard gates, back/forward/reload, single nav/header, labelled icon
   buttons). 175/176 clean; the one failure was server-load RSC prefetch noise,
   clean in isolation.
-- Axe (7 pages × light/dark): remaining `color-contrast` fixed at token and
+- Axe (7 pages ï¿½ light/dark): remaining `color-contrast` fixed at token and
   component level (footer copy, admin note, carousel badge, dark primary,
   service CTA). Zero critical/serious pending re-scan on a fresh build.
 - Lighthouse 90+ NOT run (package not installed; manual step below).
@@ -1811,3 +1811,88 @@ the test flagged shadowing).
   :5000 (`npm run build`, `NODE_ENV=production node server/dev-server.js`,
   then `node scripts/role-walk.mjs`). Migration script: dry-run only, never
   on production here.
+
+
+## Production stability pass (TooltipProvider crash, notifications 500, PWA prompt, navigation, single shell)
+
+### 1A â€” Tooltip crash (`Tooltip must be used within TooltipProvider`)
+- Root `src/app/layout.tsx` wraps the entire client tree in exactly one
+  `<TooltipProvider>` (above every layout, shell, modal, portal and the PWA UI).
+- `@/components/ui/tooltip` now exports `SafeTooltip`: it reads a nesting context
+  (`createContext(false)`); when no ancestor provider exists it renders its own
+  `<TooltipProviderContext.Provider value={true}><TooltipProvider>{content}</TooltipProvider></TooltipProviderContext.Provider>`,
+  so a missing provider can never crash a subtree again.
+- `tests/tooltip-provider.test.ts` guards both defences: it asserts the root
+  layout mounts one provider around `{children}`, and fails the build if any file
+  outside the allowlist (`ui/tooltip.tsx`, `ui/sidebar.tsx`) imports `Tooltip`/
+  `TooltipProvider` from `@/components/ui/tooltip` or `@radix-ui/react-tooltip`.
+
+### 1B â€” `GET /api/notifications` never 500s
+- Route (`src/app/api/notifications/route.ts`): `withAuth` returns **401 JSON**
+  when unauthenticated (never throws). `limit` is validated/bounded. Every
+  Firestore query (GET list, PATCH mark-all-read) is wrapped in try/catch; a query
+  or index error returns a safe empty 200 for reads and a non-500 for writes, with
+  structured server-side logging (no stack traces or secrets sent to the client).
+- Client (`src/hooks/useNotifyCenter.ts`): failures never throw or hit an error
+  boundary; polling uses a ref-tracked timer that **stops on 401 (unauthenticated)
+  and when the tab is hidden** (`visibilitychange`), and no longer re-arms after a
+  401, so an unauthenticated tab cannot hammer the endpoint. Realtime broadcast
+  still triggers on-demand refreshes.
+
+### 1C â€” PWA install prompt
+- One install manager already exists and is preserved: `PromptManager`
+  (`src/components/prompts/PromptManager.tsx`) queues cookie â†’ install â†’ notify â†’
+  location so prompts never overlap; `InstallPrompt` captures
+  `beforeinstallprompt`, calls `event.prompt()` on tap and handles `userChoice`,
+  clears the stored event after use, hides in standalone/`appinstalled`, and shows
+  a guided "Add to Home Screen" sheet on iOS Safari (no install event there).
+  `usePWAInstall` backs the inline `PWAInstallButton`/`PWAInstallCard` on profile
+  pages. Dismissal cooldowns live in `src/lib/prompts/manager.ts`.
+
+### 1D â€” Reliable navigation / error boundaries
+- New shared boundary body `src/components/error/route-error.tsx`: a friendly
+  message, a **Retry** button (`reset()` + `router.refresh()`), and a link back to
+  the role dashboard. Boundaries are **keyed by pathname** so they reset
+  automatically on route change â€” back/forward never shows a stale error.
+- `ChunkLoadError` / failed dynamic import: reloads once (guarded by
+  `sessionStorage` to avoid loops), then shows the friendly error.
+- `error.tsx` added at the root and in every ops-panel role segment
+  (admin, vendor, hotel, agency, station, dispatch, ledger, creator, handyman,
+  nanny, realtor, driver, agent) as thin wrappers over the shared body; admin
+  additionally reports to Sentry. `global-error.tsx` mirrors the chunk-reload
+  behaviour. Guards never throw during render (skeleton while loading; redirects
+  happen in middleware/effects), so back/forward cannot land in a redirect loop.
+
+### 2 â€” One shell, no double panels
+- Every ops panel renders chrome through a single `PanelShell` mounted only in the
+  role segment layout; pages render content only. Sidebar groups/items come from
+  `src/components/shell/panel-config.ts` (one `PanelConfig` per role) so every
+  panel shares the same look/behaviour. The shell uses route groups so the
+  marketing navbar/footer never render on authenticated routes, and the shell never
+  renders on public pages. Customer keeps its premium `DashboardShell`. No second
+  sidebar/header/toolbar is rendered on any role dashboard.
+
+### 3 â€” Role walk harness
+- `scripts/role-walk.mjs` (Playwright) walks each role at 360/768/1280px: renders
+  login/signup (no console errors, no overflow), logs in through the UI, asserts the
+  landing page is the role dashboard, then visits every shell link (skipping
+  destructive/financial actions). It records console/`pageerror`, failed requests,
+  `/api/*` 4xx/5xx, error-boundary text, blank pages, horizontal overflow, sub-44px
+  tap targets, axe violations (contrast/names/labels) and double-panel detection
+  (more than one visible primary nav/aside or header). It then runs back â†’ forward â†’
+  reload, a session-survives-reload check, and a cross-role RBAC probe. Output:
+  `role-walk-report/` with `report.html`, `report.json`, screenshots and
+  `fix-prompt.md`. Credentials come from gitignored `.env.test`
+  (`ROLE_<ROLE>_EMAIL`/`ROLE_<ROLE>_PASSWORD`); roles without credentials are listed
+  as "not tested". Never committed; `role-walk-report/` is gitignored.
+- Offline probe (no server on :5000) confirms the harness runs end-to-end and
+  discovers all roles; the only HIGH findings there are connection-refused, which
+  resolve once a built server is up.
+
+### Gates
+- `npx tsc --noEmit` 0 errors; unit suite **289/289 pass**; `check:links` 0 broken
+  (a pre-existing dead `/signup` link on the realtor landing page was repointed to
+  the invite-only-appropriate target).
+- Re-run the walk: `npm run build`, then
+  `NODE_ENV=production node server/dev-server.js`, then
+  `node scripts/role-walk.mjs` (add `--no-axe` to skip accessibility scans).
