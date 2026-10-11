@@ -150,7 +150,7 @@ export default function HotelSignupPage() {
 
         <p className="text-center text-gray-500 text-xs">
           Already registered?{' '}
-          <Link href="/hotel/login" className="text-purple-400 hover:underline">Sign in →</Link>
+          <Link href="/hotel/login" className="text-purple-400 underline">Sign in →</Link>
         </p>
       </form>
     </RoleAuthShell>

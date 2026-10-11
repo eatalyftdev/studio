@@ -141,7 +141,7 @@ export default function VendorSignupPage() {
 
         <p className="text-center text-gray-500 text-xs">
           Already registered?{' '}
-          <Link href="/vendor/login" className="text-green-400 hover:underline">Sign in →</Link>
+          <Link href="/vendor/login" className="text-green-400 underline">Sign in →</Link>
         </p>
       </form>
     </RoleAuthShell>

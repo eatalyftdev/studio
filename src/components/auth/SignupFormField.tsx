@@ -63,6 +63,7 @@ export function SignupFormField({ field, register, error, accent }: Props) {
       {field.type === 'select' ? (
         <select
           {...register(field.name)}
+          aria-label={field.label}
           style={{ ...baseInputStyle, height: 44, paddingTop: 0, paddingBottom: 0 }}
           defaultValue=""
         >

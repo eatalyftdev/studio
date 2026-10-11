@@ -142,7 +142,7 @@ export default function HandymanSignupPage() {
 
         <p className="text-center text-gray-500 text-xs">
           Already registered?{' '}
-          <Link href="/handyman/login" className="text-yellow-400 hover:underline">Sign in →</Link>
+          <Link href="/handyman/login" className="text-yellow-400 underline">Sign in →</Link>
         </p>
       </form>
     </RoleAuthShell>

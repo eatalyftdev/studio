@@ -74,15 +74,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     e('/realty',               0.7,  'weekly'),
 
     // ── Services hub & sub-pages ──────────────────────────────────────────
+    // Only URLs that actually render a page belong here. The legacy short
+    // /services/<slug> URLs were consolidated into /services/<slug>-service by
+    // next.config.js redirects, so listing them submitted 8 redirect targets to
+    // search engines as if they were destinations. /services/ride was a
+    // redirect-only stub page; it now lives in that same redirect table.
     e('/services',             0.9,  'weekly'),
-    e('/services/ride',        0.7,  'weekly'),
-    e('/services/food',        0.7,  'weekly'),
-    e('/services/parcel',      0.7,  'weekly'),
-    e('/services/bus',         0.7,  'weekly'),
-    e('/services/handyman',    0.7,  'weekly'),
-    e('/services/nanny',       0.7,  'weekly'),
-    e('/services/hotel',       0.7,  'weekly'),
-    e('/services/travel',      0.7,  'weekly'),
     e('/services/rentals',     0.6,  'monthly'),
 
     // ── Blog index ────────────────────────────────────────────────────────

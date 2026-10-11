@@ -122,6 +122,7 @@ export default function ShopSignupPage() {
             <ShoppingBag className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none z-10" />
             <select
               {...register('shopType')}
+              aria-label="Shop type"
               className="w-full h-12 rounded-xl border bg-gray-900/60 text-white text-sm pl-10 pr-4 transition-all outline-none appearance-none focus:border-gray-500 focus:ring-2 focus:ring-white/10 border-gray-700/60"
             >
               {SHOP_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
@@ -161,6 +162,7 @@ export default function ShopSignupPage() {
           <button
             type="button"
             onClick={() => setShowPw(v => !v)}
+            aria-label="Show or hide password"
             className="absolute right-4 top-3 text-gray-500 hover:text-white z-10"
           >
             {showPw ? <EyeOff size={16} /> : <Eye size={16} />}

@@ -64,7 +64,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const title       = seoData.title       || 'EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon';
   const description = seoData.description || 'Book affordable rides, order food & send packages across Bamenda and Cameroon. EataLyft — your all-in-one transport and delivery super app.';
   const keywords    = seoData.keywords    || 'ride-hailing Cameroon, food delivery Bamenda, parcel delivery Cameroon, EataLyft, taxi Bamenda, moto taxi Cameroon, livraison nourriture Cameroun, bus ticket Cameroon, handyman Bamenda, nanny service Cameroon';
-  const ogImage: string | undefined = seoData.ogImage   || undefined;
+  // src/app/opengraph-image.tsx auto-generates /opengraph-image, and
+  // metadataBase above resolves it. Falling back to undefined instead left
+  // 40 pages with no og:image at all, which the scan flagged on each one.
+  const ogImage: string = seoData.ogImage || '/opengraph-image';
   const favicon                     = seoData.faviconUrl || '/favicon.ico';
   const googleSiteVerification      = process.env.GOOGLE_SITE_VERIFICATION;
 

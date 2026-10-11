@@ -201,7 +201,7 @@ export default function AgentSignupPage() {
 
         <p className="text-center text-gray-500 text-xs pt-1">
           Already registered?{' '}
-          <Link href="/agent/login" className="text-orange-400 hover:underline">Sign in →</Link>
+          <Link href="/agent/login" className="text-orange-400 underline">Sign in →</Link>
         </p>
       </form>
     </RoleAuthShell>

@@ -140,7 +140,7 @@ export default function NannySignupPage() {
 
         <p className="text-center text-gray-500 text-xs">
           Already registered?{' '}
-          <Link href="/nanny/login" className="text-pink-400 hover:underline">Sign in →</Link>
+          <Link href="/nanny/login" className="text-pink-400 underline">Sign in →</Link>
         </p>
       </form>
     </RoleAuthShell>
