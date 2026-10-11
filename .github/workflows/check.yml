@@ -1,19 +1,35 @@
-# Web type + lint gate. Runs on every push to main and is the enforcement point
-# that lets `next build` skip its own in-band type-check/lint (next.config has
-# typescript.ignoreBuildErrors + eslint.ignoreDuringBuilds = true). Mark this
-# check as REQUIRED in GitHub branch protection (Settings → Branches → main →
-# "Require status checks to pass") so an untyped or unlinted main is impossible.
+# EataLyft release gates. Runs on pull requests and pushes to main.
+#
+# Blocking (fail the PR/push):
+#   tsc --noEmit ......... real typed gate (next.config skips in-band type-check)
+#   unit tests ........... node:test suite incl. route policy/matrix, redirects,
+#                          signup parity, prelaunch TODOs
+#   next build ........... production build with heap cap (see vercel.json)
+#   check:links .......... static internal-link checker, zero broken allowed
+#
+# Advisory (continue-on-error, do not gate):
+#   next lint ............ no in-tree eslint config yet and the tree is not
+#                          lint-clean; promoting to blocking requires landing
+#                          eslint.config.mjs + fixing every finding first.
+#                          Tracked as follow-up; untyped code is still blocked
+#                          by tsc above.
+#
+# Mark this check REQUIRED in branch protection (Settings → Branches → main →
+# "Require status checks to pass").
 name: check
 
 on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,6 +42,19 @@ jobs:
         run: npx tsc --noEmit
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+      # Blocking: unit suite (route policy/matrix, redirects, signup parity, TODOs, …).
+      - name: unit tests
+        run: npm test
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      # Blocking: zero broken internal links.
+      - name: check:links
+        run: npm run check:links
+      # Blocking: production build (heap-capped; see package.json build script).
+      - name: next build
+        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       # Non-blocking for now: no eslint config exists in-tree yet, so this step
       # installs eslint-config-next as a CI-only dependency and tolerates
       # findings until the codebase is clean. Do NOT fail the gate on purpose:

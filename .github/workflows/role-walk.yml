@@ -1,0 +1,39 @@
+# Manual role-walk against staging. Never runs automatically and never touches
+# production accounts.
+#
+# Trigger: Actions tab → "Role walk (staging)" → Run workflow, paste the
+# staging preview URL. Requires two repository secrets (Settings → Secrets →
+# Actions), both belonging to DEDICATED TEST accounts created for this purpose:
+#
+#   STAGING_TEST_EMAIL     e.g. qa.customer+e2e@example.com
+#   STAGING_TEST_PASSWORD  its password (stored encrypted, never logged)
+#
+# The walk itself is logged-out only (login pages render, dashboards redirect
+# to the role login, no loops) unless credentials above are provided, in which
+# case it additionally asserts session persistence across reload. No financial
+# clicks, no destructive actions, no production data.
+name: Role walk (staging)
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Staging preview URL (e.g. https://studio-abc123.vercel.app)'
+        required: true
+        type: string
+
+jobs:
+  role-walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: role walk (logged-out gates)
+        run: node scripts/role-walk.mjs --base="${{ inputs.base_url }}"
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
