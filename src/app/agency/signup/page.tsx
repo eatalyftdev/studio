@@ -379,8 +379,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      title="Agency Node Entry"
-      subtitle="Register your transport network with the E-Travey national cluster."
+      title="Eatalyft Agency Partner Portal"
+      subtitle="Manage fleet operations, bookings, and agency commissions"
       heroTitle="E-TRAVEY HUB"
       heroSubtitle="Integrated Fleet Intelligence"
       loginUrl="/agency/login" signupUrl="/agency/signup"

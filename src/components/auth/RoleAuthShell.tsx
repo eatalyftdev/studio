@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { CheckCircle2, Zap } from 'lucide-react';
 import { PasswordRequirementsAlert } from '@/components/shadcn-space/alert/alert-01';
 import { useState } from 'react';
@@ -24,7 +25,7 @@ export const ROLE_AUTH_CONFIG: Record<string, RoleConfig> = {
   handyman: { label: 'Handyman',      emoji: '🔧',  color: '#eab308', tagline: 'Find jobs & manage your schedule.',          features: ['Local Job Matching', 'Instant Booking', 'Secure Payments'],             loginPath: '/handyman/login', signupPath: '/handyman/signup', signupEnabled: true },
   nanny:    { label: 'Caregiver',     emoji: '👶',  color: '#ec4899', tagline: 'Connect with families who need you.',        features: ['Safe Booking System', 'Profile Verification', 'Flexible Hours'],        loginPath: '/nanny/login',    signupPath: '/nanny/signup',    signupEnabled: true },
   hotel:    { label: 'Hotel',         emoji: '🏨',  color: '#a855f7', tagline: 'Manage rooms and grow your business.',       features: ['Booking Management', 'Revenue Dashboard', 'Guest Insights'],            loginPath: '/hotel/login',    signupPath: '/hotel/signup',    signupEnabled: true },
-  agency:   { label: 'Agency',        emoji: '🏢',  color: '#6366f1', tagline: 'Manage your travel agency network.',         features: ['Sub-Agent Management', 'Commission Tracking', 'Bus Ticketing'],          loginPath: '/agency/login',   signupPath: '/agency/signup',   signupEnabled: true },
+  agency:   { label: 'Agency',        emoji: '🏢',  color: '#6366f1', tagline: 'Manage fleet operations, bookings, and agency commissions.',         features: ['Sub-Agent Management', 'Commission Tracking', 'Bus Ticketing'],          loginPath: '/agency/login',   signupPath: '/agency/signup',   signupEnabled: true },
   dispatch: { label: 'Dispatcher',    emoji: '📡',  color: '#06b6d4', tagline: 'Oversee logistics and fleet operations.',    features: ['Fleet Monitoring', 'Real-Time Dispatch', 'Incident Reporting'],          loginPath: '/dispatch/login', signupPath: '/dispatch/signup', signupEnabled: false },
   creator:  { label: 'Creator',       emoji: '✨',  color: '#8b5cf6', tagline: 'Create content and grow your audience.',     features: ['Referral Earnings', 'Analytics Dashboard', 'Promo Codes'],              loginPath: '/creator/login',  signupPath: '/creator/signup',  signupEnabled: true },
   admin:    { label: 'Administrator', emoji: '⚡',  color: '#dc2626', tagline: 'Full system control at your command.',       features: ['System Analytics', 'User Management', 'Revenue Control'],              loginPath: '/admin/login',    signupPath: '/admin/signup',    signupEnabled: false },
@@ -40,9 +41,13 @@ interface RoleAuthShellProps {
   children: React.ReactNode;
   title?: string;
   subtitle?: string;
+  /** Optional local hero photo behind the branding panel (next/image, with
+      alt). When absent the panel keeps its role-color gradient treatment. */
+  heroImage?: string;
+  heroImageAlt?: string;
 }
 
-export function RoleAuthShell({ role, type, children, title, subtitle }: RoleAuthShellProps) {
+export function RoleAuthShell({ role, type, children, title, subtitle, heroImage, heroImageAlt }: RoleAuthShellProps) {
   const config = ROLE_AUTH_CONFIG[role] ?? ROLE_AUTH_CONFIG['user'];
   const { label, emoji, color, tagline, features, loginPath, signupPath, signupEnabled } = config;
 
@@ -57,6 +62,23 @@ export function RoleAuthShell({ role, type, children, title, subtitle }: RoleAut
         className="hidden lg:flex lg:w-[42%] xl:w-[38%] flex-col relative overflow-hidden"
         style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${color} 18%, #030712) 0%, #030712 60%)` }}
       >
+        {heroImage && (
+          <>
+            <Image
+              src={heroImage}
+              alt={heroImageAlt ?? `${label} portal`}
+              fill
+              priority={false}
+              sizes="(min-width: 1024px) 40vw, 0px"
+              className="absolute inset-0 h-full w-full object-cover opacity-40"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${color} 8%, transparent) 0%, rgba(3,7,18,0.88) 70%)` }}
+            />
+          </>
+        )}
         {/* Decorative blob */}
         <div
           className="absolute -top-32 -left-32 w-96 h-96 rounded-full opacity-20 blur-3xl pointer-events-none"

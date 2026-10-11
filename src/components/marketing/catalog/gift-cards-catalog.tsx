@@ -7,10 +7,10 @@ import { cn } from '@/lib/utils';
 import { useTranslation } from '@/lib/i18n';
 import {
   GIFT_CARD_CATEGORIES,
-  GIFT_CARD_PRODUCTS,
   type GiftCardCategory,
   type GiftCardProduct,
 } from '@/lib/catalog/gift-cards-data';
+import { useGiftCards } from '@/hooks/use-gift-cards';
 
 const xaf = (n: number) => `${Math.round(n).toLocaleString('en-US')} XAF`;
 
@@ -88,12 +88,13 @@ function GiftCardTile({ product, amount, onAmount, onBuy }: {
 
 export function GiftCardsCatalog() {
   const { t } = useTranslation();
+  const { products: liveProducts, source } = useGiftCards();
   const [query, setQuery] = React.useState('');
   const [category, setCategory] = React.useState<(typeof GIFT_CARD_CATEGORIES)[number]>('All');
   const [amounts, setAmounts] = React.useState<Record<string, number>>({});
   const [selected, setSelected] = React.useState<GiftCardProduct | null>(null);
 
-  const products = GIFT_CARD_PRODUCTS.filter((p) => {
+  const products = liveProducts.filter((p) => {
     const q = query.trim().toLowerCase();
     const matchesQuery = !q || p.brand.toLowerCase().includes(q);
     const matchesCategory = category === 'All' || p.category === category;
@@ -104,9 +105,11 @@ export function GiftCardsCatalog() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-10 sm:px-6 lg:px-8">
-      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm font-semibold text-amber-800 dark:text-amber-200">
-        {t('gc_demo_note')} — {t('gc_demo_desc')}
-      </div>
+      {source === 'fallback' && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm font-semibold text-amber-800 dark:text-amber-200">
+          {t('gc_demo_note')} — {t('gc_demo_desc')}
+        </div>
+      )}
 
       <div className="mt-10 max-w-3xl">
         <p className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-muted/40 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-brand">

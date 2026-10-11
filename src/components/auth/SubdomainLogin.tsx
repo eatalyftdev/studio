@@ -32,10 +32,22 @@ const PORTAL_ALLOWED_ROLES: Record<string, string[]> = {
   shop:           ['shop'],
 }
 
-export function SubdomainLogin() {
+export function SubdomainLogin({ roleKey: roleKeyProp, title, subtitle, heroImage, heroImageAlt }: {
+  /** Explicit portal role. Wins over URL-derived context so a page can never
+      render another role's copy (previously: first paint used the 'user'
+      default until SubdomainProvider hydrated, flashing customer text on
+      agency/vendor logins). */
+  roleKey?: string;
+  /** Form heading/subheading overrides (RoleAuthShell title/subtitle). */
+  title?: string;
+  subtitle?: string;
+  /** Local hero photo for the branding panel (next/image, with alt). */
+  heroImage?: string;
+  heroImageAlt?: string;
+} = {}) {
   const roleCtx = useRole();
 
-  const roleKey = roleCtx?.key ?? 'user';
+  const roleKey = roleKeyProp ?? roleCtx?.key ?? 'user';
   const config  = ROLE_AUTH_CONFIG[roleKey] ?? ROLE_AUTH_CONFIG['user'];
 
   const allowedRoles = PORTAL_ALLOWED_ROLES[roleKey] ?? [];
@@ -102,7 +114,7 @@ export function SubdomainLogin() {
   }
 
   return (
-    <RoleAuthShell role={roleKey} type="login">
+    <RoleAuthShell role={roleKey} type="login" title={title} subtitle={subtitle} heroImage={heroImage} heroImageAlt={heroImageAlt}>
       {!showReset ? (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">

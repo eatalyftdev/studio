@@ -11,14 +11,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, Clock } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { SectionHeading } from '@/components/marketing/section-heading';
-
-const cards = [
-  { name: 'Netflix', tone: 'from-error-soft to-error' },
-  { name: 'Steam', tone: 'from-info-soft to-info' },
-  { name: 'PlayStation', tone: 'from-info-soft to-info' },
-  { name: 'iTunes', tone: 'from-brand-soft to-brand' },
-  { name: 'Amazon', tone: 'from-warning-soft to-warning' },
-] as const;
+import { useGiftCards } from '@/hooks/use-gift-cards';
 
 function TiltCard({ children, className }: { children: React.ReactNode; className?: string }) {
   const reduced = useReducedMotion();
@@ -57,7 +50,16 @@ function TiltCard({ children, className }: { children: React.ReactNode; classNam
 
 export function GiftCardsCarousel() {
   const { t } = useTranslation();
+  const { products } = useGiftCards();
   const trackRef = React.useRef<HTMLDivElement>(null);
+
+  // Brand tiles follow the admin-managed catalog (name + tone); when the
+  // endpoint is unreachable the hook serves the static list, so this never
+  // renders empty and stays in sync with /gift-cards.
+  const cards = React.useMemo(
+    () => products.map((p) => ({ name: p.brand, tone: p.gradient })),
+    [products],
+  );
 
   const scrollBy = (dir: 1 | -1) => {
     const el = trackRef.current;
