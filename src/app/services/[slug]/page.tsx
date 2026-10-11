@@ -14,7 +14,7 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { ServiceOverview } from '@/components/services/service-overview';
 import {
-  ACTIVE_SERVICES,
+  SERVICES,
   getServiceByMarketingSlug,
   getServiceBySlug,
   type ServiceConfig,
@@ -23,8 +23,18 @@ import { SERVICE_CONTENT } from '@/lib/service-content';
 
 const APEX = 'https://eatalyft.cm';
 
+// Statically generated per slug below; unknown slugs 404 at the router without
+// invoking the page at all — this is what guarantees HTTP 404 instead of a 200
+// soft-404 (notFound() thrown after streaming starts can no longer change a
+// committed 200 status). No force-dynamic: the registry is build-time source
+// code, so content freshness tracks deploys; ISR revalidates every 5 minutes.
+export const dynamicParams = false;
+export const revalidate = 300;
+
 export function generateStaticParams() {
-  return ACTIVE_SERVICES.map((s) => ({ slug: s.marketingSlug }));
+  // Every slug that may render: active services AND known-inactive ones (which
+  // get the noindex "coming soon" UI, not a 404).
+  return SERVICES.filter((s) => s.marketingSlug).map((s) => ({ slug: s.marketingSlug }));
 }
 
 type Params = { params: Promise<{ slug: string }> };
@@ -32,7 +42,16 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const service = getServiceByMarketingSlug(slug);
-  if (!service) return { title: 'Service not found', robots: { index: false, follow: false } };
+  // A missing entity must 404 from generateMetadata, not just from the page.
+  // Next streams metadata ahead of the page body, so by the time the page's
+  // notFound() throws the 200 is already committed and the browser receives a
+  // soft-404. Keep the legacy-redirect check first: an old URL moved, it is not
+  // a missing page.
+  if (!service) {
+    const legacy = getServiceBySlug(slug);
+    if (legacy) permanentRedirect(`/services/${legacy.marketingSlug}`);
+    notFound();
+  }
   if (!service.isActive || service.status !== 'active') {
     return { title: `${service.name} — coming soon`, robots: { index: false, follow: false } };
   }

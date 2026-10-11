@@ -1652,3 +1652,75 @@ proceeds.
   `/gift-cards` (`GiftCardsCatalog`) and the homepage carousel. Task 3 builds
   the admin API + panel + public read endpoint; the static catalog becomes the
   seed/fallback.
+
+---
+
+## 35. Role consolidation + public routes + gift cards (Tasks 1-7, 2026-10-11)
+
+### Removed / merged
+- `/influencer/login` → 308 `/creator/login`; tree deleted.
+  `canonicalRole('influencer') === 'creator'` already held, so existing
+  influencer sessions keep working with zero data migration.
+- `/bus/login` (was already a redirect stub) → 308 `/agency/login`.
+- `/shop/*` (13 pages) + `/store/login` → 308s to `/vendor/*` equivalents;
+  trees deleted. `canonicalRole` maps `shop`/`store` → `vendor` (added `store`);
+  `role-routes.ts` + `api-client.ts` login resolvers updated.
+- `/admin/signup` (client replace-stub) → 308 `/admin/login`; page deleted.
+  Admin stays login-only (`allowSelfSignup: false`).
+- `/admin/dispatch/{login,signup,dashboard}` → 308s to `/dispatch/*`; deleted.
+- `/agency/signup/login` (bare SubdomainLogin, malformed path) deleted.
+- `/tracking` (never existed) → 308 `/track`.
+- `/admin/modules` page deleted (next.config 308 to `/admin/settings/modules`
+  already existed). `/admin/migrate` vs `/admin/migration` verified DISTINCT
+  (runner vs monitor) — kept both, Task 0 table corrected.
+- Shop discovery UI removed with its destinations: `PopularShops` usage +
+  component, `supermarkets-nearby.tsx`, service-grid shopping card,
+  welcome-hero Shop entry, footer/marketing Agent-shopping links, dead
+  `footer.tsx`. Stale `/services/<slug>` short links in footers pointed at
+  `-service` canonicals.
+
+### Deliberately kept (conflicts resolved with evidence)
+- **`/signup` (root WhatsApp OTP) KEPT.** Redirecting to `/user/signup`
+  (Firebase OTP) would orphan the Phase-4 backend (§17) while Task 5 mandates
+  its rules. Both pages stay; both share the abuse module.
+- **`/hotels` (customer search) KEPT.** `/hotel/*` is the partner panel
+  (customers get 403); a 308 would break 7 wired refs (nav, sitemap, robots,
+  services-config).
+- **`/services/ride` + `/services/rentals` KEPT** per addendum (c)/(d).
+
+### Vendor model
+- `VENDOR_BUSINESS_TYPES` in `role-config.ts` (restaurant, ecommerce,
+  pharmacy, grocery, hardware) drives `/vendor/signup`; `canonicalBusinessType()`
+  normalizes legacy values. API already persisted `business_type`; dashboard
+  shows a type badge + type-adapted management card.
+- `scripts/migrate-vendor-roles.ts` (`--dry-run`, idempotent, never deletes)
+  copies `shops`/`stores` → `vendors`.
+
+### Public routes (Task 2)
+- `/gift-cards` + `/esim` protected → public (subdomains, panel-access,
+  public-routes, services-config `hasAppRoute: false`, middleware passthrough,
+  both route tests updated). Stale third role map fixed (`lib/auth/config.ts`,
+  `useLogin` fallback). No middleware/client loop beyond that found.
+
+### Gift cards (Task 3)
+- New: `GET/PATCH/DELETE /api/admin/gift-cards` (admin-gated, soft-delete),
+  public `GET /api/gift-cards` (active-only allowlist, static fallback,
+  `revalidate: 300`), `useGiftCards()` hook, `/admin/content/gift-cards` page +
+  sidebar entry (promotions entry now Promos-only).
+
+### Agency portal (Task 4)
+- `SubdomainLogin` takes explicit `roleKey`/`title`/`subtitle`/`heroImage`
+  (no flash-of-customer-copy); `/agency/login` passes spec copy + hero.
+  `RoleAuthShell` gained an optional `heroImage` slot. Agency signup copy
+  updated (bespoke fleet/city fields kept). Login posts to `/api/auth/session`
+  with the agency-only role gate — there is no separate agency endpoint by
+  design (§1: one session minter).
+
+### Verification (Task 7)
+- `tsc` 0, `next build` 0, **271/271** tests, `check:links` 0/831.
+- Logged-out: 7 public routes → 200; `/bus`→`/agency/login`,
+  `/parcel`+`/food`→`/user/login`, dashboards→role logins (307+`?redirect=`).
+- 11 removed URLs → correct 308s. Unknown routes → 404 (`/services/*` via
+  `dynamicParams=false` + static params; in-page `notFound()` alone committed
+  200 after streaming, and `force-dynamic` overrode the router guard).
+- `scan.mjs` SEEDS updated; `/_vercel/insights` console noise ignored locally.
