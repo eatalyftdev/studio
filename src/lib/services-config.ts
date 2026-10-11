@@ -264,28 +264,6 @@ export const SERVICES: ServiceConfig[] = [
     },
   },
 
-  // Marketplace
-  {
-    slug: 'shop',
-    name: 'Marketplace',
-    shortDescription: 'Buy and sell products locally.',
-    longDescription: 'Buy and sell new and used items locally. Verified sellers, secure payments, and local pickup/delivery.',
-    icon: 'Store',
-    category: 'marketplace',
-    status: 'active',
-    isActive: true,
-    marketingSlug: 'shop-service',
-    appRoute: '/shop',
-    features: ['Verified sellers', 'Secure payments', 'Local pickup/delivery', 'Buyer protection', 'Chat with sellers'],
-    hasAppRoute: true,
-    hasTracking: false,
-    seo: {
-      title: 'Marketplace | EataLyft',
-      description: 'Buy and sell locally with secure payments and buyer protection.',
-      keywords: ['marketplace', 'buy sell', 'online shopping', 'Cameroon'],
-    },
-  },
-
   // Travel
   {
     slug: 'travel',

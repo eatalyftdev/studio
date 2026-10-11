@@ -144,6 +144,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 import { SubdomainProvider } from '@/lib/subdomainContext';
 import { ModalRenderer } from '@/components/ModalRenderer';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 export default function RootLayout({
   children,
@@ -214,6 +215,13 @@ export default function RootLayout({
           disableTransitionOnChange
           storageKey="theme"
         >
+          {/* ── ONE TooltipProvider for the entire client tree ──
+             Above every layout (marketing, every PanelShell), every modal,
+             portal, drawer and the PWA notification UI, so Radix tooltip
+             context always exists. `SafeTooltip` in @/components/ui/tooltip
+             adds a nested provider only when it is missing, which keeps
+             isolated mounts (portals, storybook-style islands) safe too. */}
+          <TooltipProvider>
           <AuthListener />
           <SubdomainProvider>
             <LayoutMonitorProvider>
@@ -250,6 +258,7 @@ export default function RootLayout({
             <SiteEnhancements />
             <Analytics />
           </SubdomainProvider>
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -207,12 +207,18 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
           // Sync session cookie with Firebase ID token — ONLY on first login,
           // not on token refresh (which also triggers onAuthStateChanged).
           // The login page already minted the cookie with the correct portal role.
+          // Check if session cookie already exists to avoid re-minting on page reload/token refresh.
           if (!hasMintedCookie) {
-            hasMintedCookie = true;
-            try {
-              const idToken = await fbUser.getIdToken();
-              await setSessionFromIdToken(idToken);
-            } catch {}
+            const hasSessionCookie = document.cookie.split('; ').some(row => row.startsWith('__eatalyft_session='));
+            if (!hasSessionCookie) {
+              hasMintedCookie = true;
+              try {
+                const idToken = await fbUser.getIdToken();
+                await setSessionFromIdToken(idToken);
+              } catch {}
+            } else {
+              hasMintedCookie = true;
+            }
           }
         } else {
           // On initial load: Firebase may emit null before restoring auth from

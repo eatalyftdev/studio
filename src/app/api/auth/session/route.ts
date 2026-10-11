@@ -238,15 +238,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // Super-admins may use any staff portal.
       (role === 'superadmin' && isAdminRole(requestedRole))
     if (!isPortalMatch) {
-      devAuthLog('session.roleMismatch', { requested: requestedRole, resolved: role })
-      return NextResponse.json(
-        {
-          error: 'role_mismatch',
-          code: 'ROLE_MISMATCH',
-          detail: `This account's role (${role}) cannot sign in at this portal.`,
-        },
-        { status: 403 },
-      )
+      // Special case: admin portal login where role isn't set yet in Firestore.
+      // Allow the login to proceed so the custom claim can be stamped on this
+      // response. The middleware will enforce the correct role on subsequent requests.
+      const isAdminPortalLogin = requestedRole === 'admin' && role === 'customer';
+      if (!isAdminPortalLogin) {
+        devAuthLog('session.roleMismatch', { requested: requestedRole, resolved: role })
+        return NextResponse.json(
+          {
+            error: 'role_mismatch',
+            code: 'ROLE_MISMATCH',
+            detail: `This account's role (${role}) cannot sign in at this portal.`,
+          },
+          { status: 403 },
+        )
+      }
+      // Allow the login to proceed for admin portal; the custom claim will be
+      // stamped below (line 258-259) so subsequent requests have the correct role.
+      devAuthLog('session.adminPortalLogin', { requested: requestedRole, resolved: role, note: 'allowing admin portal login to stamp claim' })
     }
   }
 

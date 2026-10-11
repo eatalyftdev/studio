@@ -17,6 +17,7 @@ import { useAuth } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { useAdminActivities, type ActivityItem } from '@/hooks/use-admin-activities';
 import { performLogout } from '@/lib/logout';
+import { devAuthLog } from '@/lib/auth/role-canonical';
 import { PendingSetupBanner } from '@/components/auth/PendingSetupBanner';
 import { BorderAvatar } from '@/components/shadcn-space/avatar/avatar-04';
 import type { UserRole } from '@/services/auth.service';
@@ -43,12 +44,31 @@ function activityIcon(type: ActivityItem['type']) {
 
 
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
-  const { isAdmin, isLoading, role, adminProfile } = useAdmin();
+  const { isAdmin, isLoading, sessionState, role, adminProfile } = useAdmin();
   const router = useRouter();
   const pathname = usePathname();
 
-  // During initial load, show spinner while checking auth
-  if (isLoading) {
+  // One guard order, one redirect rule (mirrors src/lib/auth/panel-access.ts):
+  //   still checking             → spinner (no premature redirect)
+  //   error (transient)          → render — middleware already enforced server-side
+  //   no session                 → this panel's login (/admin/login?next=…)
+  //   session + wrong role       → /unauthorized (403) — NEVER the user login
+  useEffect(() => {
+    if (isLoading || sessionState === 'unknown') return;
+
+    if (sessionState === 'no-session') {
+      devAuthLog('adminLayout.decision', { path: pathname, decision: 'login' });
+      router.push(`/admin/login?next=${encodeURIComponent(pathname)}`);
+      return;
+    }
+
+    if (sessionState === 'not-admin') {
+      devAuthLog('adminLayout.decision', { path: pathname, decision: 'forbidden' });
+      router.replace('/unauthorized');
+    }
+  }, [isLoading, sessionState, pathname, router]);
+
+  if (isLoading || sessionState === 'unknown' || sessionState === 'no-session' || sessionState === 'not-admin') {
     return (
       <div className="flex min-h-screen flex-1 items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
@@ -59,14 +79,7 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
-  // If not authenticated, redirect to login with returnUrl state
-  if (!isAdmin) {
-    // Use push instead of replace to keep login in history stack
-    router.push(`/admin/login?next=${encodeURIComponent(pathname)}`);
-    return null;
-  }
-
-  // isAdmin is true - render the admin shell
+  // isAdmin (or transient error with cached admin state) — render the shell.
   const profileStatus: string = (adminProfile as { status?: string } | null)?.status ?? 'active';
 
   return (

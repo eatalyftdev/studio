@@ -56,7 +56,9 @@ type PageParams = Promise<{ slug: string }>;
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { slug } = await params;
   const post = await getPost(slug);
-  if (!post) return { title: 'Post Not Found — EataLyft Blog' };
+  // Must 404 from metadata, not only from the page body. Next streams metadata
+  // first, so relying on the page alone commits a 200 before notFound() throws.
+  if (!post) notFound();
   const title = `${post.title} — EataLyft Blog`;
   const description = post.excerpt || post.metaDescription || `Read "${post.title}" on the EataLyft Blog.`;
   const image = post.imageUrl || 'https://eatalyft.cm/opengraph-image';

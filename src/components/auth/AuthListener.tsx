@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { onAuthStateChanged } from 'firebase/auth'
 import { firebaseAuth } from '@/lib/firebase/client'
 import { ALL_LOGIN_PAGES, getLoginForPath } from '@/lib/auth/roles'
+import { devAuthLog } from '@/lib/auth/role-canonical'
 
 /** Paths that are publicly accessible without auth — no redirect on sign-out */
 const PUBLIC_PATH_PREFIXES = [
@@ -34,6 +35,15 @@ function isPublicPath(pathname: string): boolean {
  * Listens for Firebase sign-out events and clears the server session cookie.
  * Sign-in routing is handled by useLogin + middleware — no logic needed here.
  * Public pages (/bus, /trips, /, etc.) are exempt — unauthenticated browsing is allowed.
+ *
+ * IMPORTANT: before dropping the server session we VERIFY it against
+ * /api/auth/me. `onAuthStateChanged` emits `null` (a) while Firebase is still
+ * hydrating from IndexedDB on page load, and (b) permanently in a fresh
+ * browser context where only the session cookie was restored. Treating either
+ * as a sign-out deleted a perfectly valid __eatalyft_session cookie — the
+ * "admin logs in, then the session is dropped" bug. The verified session
+ * cookie is the source of truth; only when the SERVER also reports no
+ * session do we clear + redirect.
  */
 export function AuthListener() {
   const router   = useRouter()
@@ -42,13 +52,39 @@ export function AuthListener() {
   useEffect(() => {
     if (!firebaseAuth) return;
 
+    let initialLoad = true;
+
     const unsub = onAuthStateChanged(firebaseAuth, (firebaseUser) => {
-      if (!firebaseUser) {
-        if (isPublicPath(pathname)) return
+      if (firebaseUser) {
+        initialLoad = false;
+        return;
+      }
+
+      // Null emission: could be a real sign-out OR an auth-state hydration gap.
+      const wasInitialEmission = initialLoad;
+      initialLoad = false;
+
+      if (isPublicPath(pathname)) return;
+
+      (async () => {
+        try {
+          const res  = await fetch('/api/auth/me', { cache: 'no-store' })
+          const { user } = await res.json().catch(() => ({ user: null }))
+          if (user) {
+            // Server session still valid → keep it (hydration gap / cookie-only session).
+            devAuthLog('authListener.keepSession', { path: pathname, initial: wasInitialEmission })
+            return
+          }
+        } catch {
+          // Network failure — never destroy a session because a check failed.
+          return
+        }
+        // Server agrees there is no session: clear any stale cookie and leave.
+        devAuthLog('authListener.noSession', { path: pathname, initial: wasInitialEmission })
         fetch('/api/auth/session', { method: 'DELETE' }).finally(() => {
           router.replace(getLoginForPath(pathname))
         })
-      }
+      })()
     })
 
     return unsub

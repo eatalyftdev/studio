@@ -3,6 +3,7 @@
 import { useUser } from '@/firebase';
 import { useEffect, useState, useCallback } from 'react';
 import { checkPermission } from '@/lib/permissions';
+import { canonicalRole, isAdminRole, devAuthLog } from '@/lib/auth/role-canonical';
 
 // Superadmin identity is determined server-side by the is_superadmin() DB function.
 // Never hardcode UIDs — use profile.role === 'superadmin' for client-side checks.
@@ -70,6 +71,7 @@ export function useAdmin() {
   const [role, setRole] = useState<string>(() => readRoleCache());
   const [adminProfile, setAdminProfile] = useState<AdminProfile | null>(null);
   const [isCheckingAdmin, setIsCheckingAdmin] = useState(false);
+  const [sessionState, setSessionState] = useState<'unknown' | 'admin' | 'not-admin' | 'no-session' | 'error'>('unknown');
 
   const applyAdminData = useCallback((data: {
     uid: string;
@@ -131,6 +133,7 @@ export function useAdmin() {
         permissions: ['*'],
         isSuperAdmin: true,
       });
+      setSessionState('admin');
       return;
     }
 
@@ -140,29 +143,30 @@ export function useAdmin() {
       if (!res.ok) {
         throw new Error('Failed to fetch admin status');
       }
-      const { user: adminData } = await res.json();
+      const body = await res.json();
+      const sessionUser = body?.user ?? null;
       
-      if (!adminData || !adminData.role) {
+      if (!sessionUser?.role) {
         clearAdmin();
+        setSessionState('no-session');
         return;
       }
 
       // Check if the resolved role is an admin role
       const adminRoles = new Set([
         'admin', 'superadmin', 'super_admin', 'superAdmin', 'accountant', 'support',
-        'super_admin', 'dispatch', 'accountant',
       ]);
       
-      const role = adminData.role;
-      const isAdminRole = adminRoles.has(role);
-      
+      const role = canonicalRole(sessionUser.role);
+      const isAdminRole = ['superadmin', 'admin', 'support', 'accountant'].includes(role);
+
       if (!isAdminRole) {
         clearAdmin();
+        setSessionState('not-admin');
         return;
       }
 
       // Build permissions from role (server is source of truth for permissions)
-      // For now, use a simple mapping; in future, fetch from role doc if needed
       let permissions: string[] = [];
       let isSuperAdmin = false;
       
@@ -173,12 +177,12 @@ export function useAdmin() {
         permissions = ['*'];
       } else if (role === 'accountant') {
         permissions = ['transactions', 'accountants'];
-      } else if (role === 'dispatch') {
-        permissions = ['dispatch'];
       } else if (role === 'support') {
         permissions = ['support'];
       }
 
+      devAuthLog('useAdmin.decision', { decision: 'admin', role });
+      setSessionState('admin');
       applyAdminData({
         uid: user.uid,
         email: user.email || '',
@@ -190,6 +194,7 @@ export function useAdmin() {
     } catch (err) {
       console.warn('[useAdmin] Failed to verify admin status:', err);
       clearAdmin();
+      setSessionState('error');
     } finally {
       setIsCheckingAdmin(false);
     }
@@ -223,6 +228,7 @@ export function useAdmin() {
     hasPermission,
     isLoading,
     error: userError,
+    sessionState,
   };
 }
 

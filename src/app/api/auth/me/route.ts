@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
         email:    session.email ?? null,
         name:     (session as any).name ?? null,
         role:     session.role,
+        mustChangePassword: session.mustChangePassword === true,
         fcmToken: (session as any).fcmToken ?? null,
       },
     })

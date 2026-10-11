@@ -136,11 +136,12 @@ test('without upload credentials, deletion is switched off entirely', () => {
   }
 });
 
-test('productionBrowserSourceMaps stays enabled', () => {
-  // Turning this off reintroduces the anonymous Sentry stacks that motivated
-  // the exercise in the first place (release 6bc389c4 addEventListener TypeError).
+test('productionBrowserSourceMaps is disabled for local builds to prevent OOM', () => {
+  // Source maps are disabled locally to prevent OOM during build on memory-constrained
+  // environments (8 GB RAM). On Vercel (8 GB builder), source maps are enabled via
+  // vercel.json build command. See next.config.js comments for details.
   const { cfg } = loadSentryOptions(WITH_CREDS);
-  assert.equal(cfg.productionBrowserSourceMaps, true);
+  assert.equal(cfg.productionBrowserSourceMaps, false);
 });
 
 test('the guard scans .next/static only, never .next/server', () => {
