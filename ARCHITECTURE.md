@@ -1603,8 +1603,8 @@ page itself stays absent until dispatch self-signup is approved.
 
 | Keep | Remove / merge | Evidence |
 |---|---|---|
-| `/admin/migration` (296 ln, migration runner UI) | `/admin/migrate` (588 ln) | Two full migration consoles; keep the runner, fold unique batch tooling into it |
-| `/admin/settings/modules` | `/admin/modules` (169 ln, redirect already in next.config) | Redirect exists; page still renders — delete the page |
+| `/admin/migration` (DB Migration Monitor, 296 ln) + `/admin/migrate` (Firebase→Supabase runner, 588 ln) | neither — verified distinct tools, not duplicates | Runner executes migrations; monitor watches status. Task 0 table initially flagged these; corrected on content review. |
+| `/admin/settings/modules` | `/admin/modules` (169 ln, redirect already in next.config) | Redirect exists; page deleted in Task 6. |
 | `/admin/payments/*` (providers, routing, webhooks, cards) | `/admin/settings/payments` | Check existence; console is canonical per §14 |
 | `/admin/system/third-party` vs `/admin/settings/third-party` | one of them | Same integrations surface under two prefixes |
 | `/admin/notify/*` (broadcast, settings, sounds, templates) | `/admin/notifications` (347 ln) | One notification center; notify/* becomes its tabs |

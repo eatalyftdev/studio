@@ -11,6 +11,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
   Baby,
+  BadgePercent,
   BarChart3,
   BedDouble,
   Bell,
@@ -179,7 +180,8 @@ export const adminPanel: PanelConfig = {
       label: 'Products & Services', labelKey: 'pg_products',
       items: [
         { href: '/admin/management/menu', label: 'Global Menu', icon: LayoutGrid, permission: 'menu' },
-        { href: '/admin/management/promotions', label: 'Gift Cards & Promos', labelKey: 'pg_giftcards', icon: Gift, permission: 'promotions' },
+        { href: '/admin/content/gift-cards', label: 'Gift Cards', icon: Gift, permission: 'content' },
+        { href: '/admin/management/promotions', label: 'Promos', icon: BadgePercent, permission: 'promotions' },
         { href: '/admin/management/properties', label: 'House Listings', labelKey: 'pg_listings', icon: Home, permission: 'content' },
         { href: '/admin/locations', label: 'Locations', labelKey: 'pg_locations', icon: MapPin, permission: 'content' },
         { href: '/admin/listings/moderation', label: 'Listing Moderation', labelKey: 'pg_moderation', icon: ShieldCheck, permission: 'content' },
