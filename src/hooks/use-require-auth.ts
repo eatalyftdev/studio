@@ -17,7 +17,7 @@
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser } from '@/firebase';
-import { getLoginPathForRoute } from '@/lib/role-routes';
+import { getLoginPathForRoute } from '@/lib/route-policy';
 
 export interface RequireAuthResult {
   user: ReturnType<typeof useUser>['user'];

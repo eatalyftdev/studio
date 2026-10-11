@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useAuth, useFirestore } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
-import { getDashboardForRole, getLoginPathForRoute } from '@/lib/role-routes';
+import { getDashboardForRole, getLoginPathForRoute } from '@/lib/route-policy';
 import MaintenancePage from '@/app/maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useNotifications } from '@/hooks/use-notifications';

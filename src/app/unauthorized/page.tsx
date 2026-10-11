@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore } from '@/firebase';
-import { getDashboardForRole } from '@/lib/role-routes';
+import { getDashboardForRole } from '@/lib/route-policy';
 
 export default function UnauthorizedPage() {
   const router = useRouter();

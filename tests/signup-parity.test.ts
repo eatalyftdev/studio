@@ -18,11 +18,11 @@ const root = resolve(import.meta.dirname, '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
 test('both signup entries render the same shared WhatsApp flow', () => {
-  for (const page of ['src/app/user/signup/page.tsx', 'src/app/signup/page.tsx']) {
-    const src = read(page);
-    assert.match(src, /WhatsAppSignupFlow/, `${page} must render the shared flow`);
-    assert.doesNotMatch(src, /UserOtpSignupForm/, `${page} must not use the Firebase-OTP form`);
-  }
+  // /user/signup is the canonical page; the root /signup alias 308s to it
+  // (next.config.js) so there is exactly one implementation to keep in sync.
+  const src = read('src/app/user/signup/page.tsx');
+  assert.match(src, /WhatsAppSignupFlow/, '/user/signup must render the shared flow');
+  assert.doesNotMatch(src, /UserOtpSignupForm/, '/user/signup must not use the Firebase-OTP form');
 });
 
 test('OTP precedes details: stage order is phone -> otp -> profile -> done', () => {

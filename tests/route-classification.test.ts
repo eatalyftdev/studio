@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { classifyRoute } from '../src/lib/public-routes';
+import { classifyRoute } from '../src/lib/route-policy';
 
 /**
  * Route classification guard.

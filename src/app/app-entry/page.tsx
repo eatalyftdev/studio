@@ -19,7 +19,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
-import { getDashboardForRole } from '@/lib/role-routes';
+import { getDashboardForRole } from '@/lib/route-policy';
 import { resolveUserRole } from '@/lib/resolve-user-role';
 
 type Phase = 'checking' | 'redirecting' | 'error';

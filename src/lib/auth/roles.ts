@@ -172,8 +172,8 @@ export const ROLE_META: Record<Role, {
     bg: '#0F0808',
     icon: '🛍️',
     tagline: 'Launch your online shop and reach thousands of customers.',
-    features: ['Product Catalog', 'Order Management', 'EataPay Wallet'],
-    redirectAfterSignup: '/shop/dashboard',
+      features: ['Product Catalog', 'Order Management', 'EataPay Wallet'],
+      redirectAfterSignup: '/vendor/dashboard',
     defaultStatus: 'pending',
   },
   realtor: {
@@ -334,7 +334,7 @@ export const ROLE_DASHBOARD: Record<AppRole | string, string> = {
   sub_agent:      '/station/dashboard',
   ledger:         '/ledger/dashboard',
   customer:       '/user/dashboard',
-  shop:           '/shop/dashboard',
+  shop:           '/vendor/dashboard',
   realtor:        '/realtor/dashboard',
   owner:          '/realtor/dashboard',
 }
@@ -348,7 +348,7 @@ export const ROLE_LOGIN: Record<AppRole | string, string> = {
   vendor:         '/vendor/login',
   driver:         '/driver/login',
   agent:          '/agent/login',
-  influencer:     '/influencer/login',
+  influencer:     '/creator/login',
   creator:        '/creator/login',
   handyman:       '/handyman/login',
   nanny:          '/nanny/login',
@@ -358,8 +358,8 @@ export const ROLE_LOGIN: Record<AppRole | string, string> = {
   agency_manager: '/agency/login',
   sub_agent:      '/station/login',
   ledger:         '/ledger/login',
-  customer:       '/login',
-  shop:           '/shop/login',
+  customer:       '/user/login',
+  shop:           '/vendor/login',
   realtor:        '/realtor/login',
   owner:          '/realtor/login',
 }
@@ -406,7 +406,7 @@ export function getLoginForPath(path: string): string {
   if (path.startsWith('/vendor'))    return '/vendor/login'
   if (path.startsWith('/driver'))    return '/driver/login'
   if (path.startsWith('/agent'))     return '/agent/login'
-  if (path.startsWith('/influencer')) return '/influencer/login'
+  if (path.startsWith('/influencer')) return '/creator/login'
   if (path.startsWith('/creator'))   return '/creator/login'
   if (path.startsWith('/handyman'))  return '/handyman/login'
   if (path.startsWith('/nanny'))     return '/nanny/login'
@@ -415,7 +415,7 @@ export function getLoginForPath(path: string): string {
   if (path.startsWith('/station'))   return '/station/login'
   if (path.startsWith('/ledger'))    return '/ledger/login'
   if (path.startsWith('/dispatch'))  return '/dispatch/login'
-  if (path.startsWith('/shop'))      return '/shop/login'
+  if (path.startsWith('/shop'))      return '/vendor/login'
   if (path.startsWith('/realtor'))   return '/realtor/login'
   return '/user/login'
 }

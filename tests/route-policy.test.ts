@@ -4,9 +4,10 @@ import {
   isPublicMarketingPath,
   isPublicTrackingPath,
   isProtectedPath,
-} from '../src/lib/subdomains';
-import { canAccessPanel, evaluateAccess } from '../src/lib/auth/panel-access';
-import { classifyRoute } from '../src/lib/public-routes';
+  canAccessPanel,
+  evaluateAccess,
+  classifyRoute,
+} from '../src/lib/route-policy';
 import { ACTIVE_SERVICES, getActiveAppRoutes } from '../src/lib/services-config';
 
 /**

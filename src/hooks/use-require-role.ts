@@ -18,8 +18,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { canonicalRole, devAuthLog } from '@/lib/auth/role-canonical';
-import { canAccessPanel, redirectInsteadOfForbidden, CHANGE_PASSWORD_PATH } from '@/lib/auth/panel-access';
-import { getLoginPathForRoute } from '@/lib/role-routes';
+import { canAccessPanel, redirectInsteadOfForbidden, CHANGE_PASSWORD_PATH } from '@/lib/route-policy';
+import { getLoginPathForRoute } from '@/lib/route-policy';
 
 export interface RequireRoleResult {
   isChecking: boolean;

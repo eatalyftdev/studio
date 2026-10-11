@@ -8,7 +8,7 @@ import {
   getIdToken,
 } from 'firebase/auth'
 import { firebaseAuth, getFirebaseMessaging }   from '@/lib/firebase/client'
-import { getDashboardForRole, getLoginForRole }  from '@/lib/auth/config'
+import { getDashboardForRole, getLoginForRole } from '@/lib/route-policy'
 import { safeRedirectTarget } from '@/lib/auth/password'
 
 interface UseLoginOptions {

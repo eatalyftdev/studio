@@ -20,9 +20,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE, verifySession, isSessionConfigured } from '@/lib/session-jwt';
-import { evaluateAccess, CHANGE_PASSWORD_PATH } from '@/lib/auth/panel-access';
+// Single policy module (routes, whitelist, decisions). The legacy
+// src/lib/subdomains + src/lib/auth/panel-access modules re-export it.
+import { evaluateAccess, CHANGE_PASSWORD_PATH } from '@/lib/route-policy';
 import { devAuthLog } from '@/lib/auth/role-canonical';
-import { isPublicMarketingPath, isPublicTrackingPath, isProtectedPath, sanitizeNextParam } from '@/lib/subdomains';
+import { isPublicMarketingPath, isPublicTrackingPath, isProtectedPath, sanitizeNextParam } from '@/lib/route-policy';
 
 /* ── Paths that always pass through unchanged ─────────────────────────────── */
 

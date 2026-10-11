@@ -9,7 +9,7 @@ import {
   signOut as fbSignOut,
 }                                                from 'firebase/auth'
 import { firebaseAuth }                          from '@/lib/firebase/client'
-import { getDashboard }                          from '@/lib/auth/config'
+import { getDashboardForRole as getDashboard } from '@/lib/route-policy'
 
 interface SignupData {
   email:       string
