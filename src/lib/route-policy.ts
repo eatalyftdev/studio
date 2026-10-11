@@ -364,11 +364,13 @@ function roleEntry(role: string) {
   );
 }
 
-export function getLoginForRole(role: string): string {
+export function getLoginForRole(role: string | null | undefined): string {
+  if (!role) return '/user/login';
   return roleEntry(role)?.loginPath ?? '/user/login';
 }
 
-export function getDashboardForRole(role: string): string {
+export function getDashboardForRole(role: string | null | undefined): string {
+  if (!role) return '/user/dashboard';
   return roleEntry(role)?.dashboardPath ?? '/user/dashboard';
 }
 
