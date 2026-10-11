@@ -15,12 +15,12 @@ import { MagneticButton } from './magnetic-button';
 /* ── Services — asymmetric zig-zag rows (no 3-column card rows) ─────────── */
 
 const SERVICES = [
-  { icon: Bus, title: 'Bus booking', body: 'Book inter-city seats from trusted agencies. Choose your route, pay in XAF, and board with a digital ticket.', href: '/services/bus', image: '/images/services/bus-booking.jpg', alt: 'EataLyft bus booking' },
+    { icon: Bus, title: 'Bus booking', body: 'Book inter-city seats from trusted agencies. Choose your route, pay in XAF, and board with a digital ticket.', href: '/services/bus-service', image: '/images/services/bus-booking.jpg', alt: 'EataLyft bus booking' },
   { icon: BedDouble, title: 'Hotel stays', body: 'Find comfortable stays and manage your booking through one clear travel flow, from search to confirmation.', href: '/services/hotel-service', image: '/images/services/hotel-stay.jpg', alt: 'EataLyft hotel booking' },
   { icon: Wrench, title: 'Handyman services', body: 'Request trusted technicians for repairs and maintenance. Clear requests, verified providers, and dependable follow-through.', href: '/services/handyman-service', image: '/images/services/handyman-repair.jpg', alt: 'EataLyft handyman service' },
   { icon: Baby, title: 'Nanny & care', body: 'Connect with dependable home-care support through a verified local network built for families in Cameroon.', href: '/services/nanny-service', image: '/images/services/nanny-care.jpg', alt: 'EataLyft nanny and care service' },
-  { icon: Send, title: 'Agent delivery', body: 'Request, assign, fulfill, and confirm deliveries. Agent operations are designed without driver-style live GPS matching.', href: '/parcel', image: '/images/services/agent-delivery.jpg', alt: 'EataLyft Agent delivery' },
-  { icon: Wallet, title: 'EataPay', body: 'Pay securely in XAF with MTN MoMo, Orange Money, or your EataPay wallet across the active EataLyft core.', href: '/payments', image: '/images/services/agent-delivery.jpg', alt: 'EataPay mobile payments' },
+    { icon: Send, title: 'Agent delivery', body: 'Request, assign, fulfill, and confirm deliveries. Agent operations are designed without driver-style live GPS matching.', href: '/services/parcel-service', image: '/images/services/agent-delivery.jpg', alt: 'EataLyft Agent delivery' },
+    { icon: Wallet, title: 'EataPay', body: 'Pay securely in XAF with MTN MoMo, Orange Money, or your EataPay wallet across the active EataLyft core.', href: '/services/wallet-service', image: '/images/services/agent-delivery.jpg', alt: 'EataPay mobile payments' },
 ];
 
 export function Services() {

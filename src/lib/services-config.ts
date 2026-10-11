@@ -15,14 +15,22 @@ export type ServiceCategory = 'transport' | 'delivery' | 'services' | 'lifestyle
 export interface ServiceConfig {
   /** Unique identifier (kebab-case, used in URLs) */
   slug: string;
-  /** Human-readable name */
+  /** Human-readable name (English) */
   name: string;
-  /** Short description for cards/hub */
+  /** Human-readable name (French) */
+  nameFr: string;
+  /** Short description for cards/hub (English) */
   shortDescription: string;
-  /** Long description for marketing page */
+  /** Short description for cards/hub (French) */
+  shortDescriptionFr: string;
+  /** Long description for marketing page (English) */
   longDescription: string;
+  /** Long description for marketing page (French) */
+  longDescriptionFr: string;
   /** Icon name (lucide-react icon name) */
   icon: string;
+  /** Hero image path (falls back to brand gradient when absent) */
+  heroImage?: string;
   /** Service category for grouping */
   category: ServiceCategory;
   /** Current status */
@@ -35,6 +43,8 @@ export interface ServiceConfig {
   hasAppRoute: boolean;
   /** App route path (e.g., '/bus') */
   appRoute?: string;
+  /** Role required to use the app route (default 'customer') */
+  requiredRole?: string;
   /** Whether service has tracking */
   hasTracking: boolean;
   /** Feature flags */
@@ -67,8 +77,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'bus',
     name: 'Bus Booking',
+    nameFr: 'Bus Booking',
     shortDescription: 'Book intercity bus tickets instantly with real-time seat selection.',
+    shortDescriptionFr: 'Réservez vos billets de bus interurbains instantément avec choix de siège en temps réel.',
     longDescription: 'Book intercity bus tickets across Cameroon with real-time seat selection, live tracking, and secure payments. Choose from multiple operators, compare prices, and select your preferred seat — all in one app.',
+    longDescriptionFr: 'Réservez vos billets de bus interurbains à travers le Cameroun avec choix de siège en temps réel, suivi en direct et paiements sécurisés.',
     icon: 'Bus',
     category: 'transport',
     status: 'active',
@@ -94,8 +107,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'parcel',
     name: 'Parcel Delivery',
+    nameFr: 'Parcel Delivery',
     shortDescription: 'Send packages across Cameroon with real-time tracking and door-to-door delivery.',
+    shortDescriptionFr: 'Envoyez vos colis partout au Cameroun avec suivi en temps réel et livraison à domicile.',
     longDescription: 'Send parcels anywhere in Cameroon with door-to-door pickup and delivery. Real-time tracking, secure handling, and cash-on-delivery options available.',
+    longDescriptionFr: 'Envoyez vos colis partout au Cameroun avec enlèvement et livraison à domicile. Suivi en temps réel et paiement à la livraison.',
     icon: 'Package',
     category: 'delivery',
     status: 'active',
@@ -121,8 +137,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'food',
     name: 'Food Delivery',
+    nameFr: 'Food Delivery',
     shortDescription: 'Order from your favorite restaurants with real-time tracking.',
+    shortDescriptionFr: 'Commandez auprès de vos restaurants préférés avec suivi en temps réel.',
     longDescription: 'Order from hundreds of restaurants across major cities. Real-time order tracking, multiple payment options, and scheduled delivery.',
+    longDescriptionFr: 'Commandez auprès de centaines de restaurants dans les grandes villes. Suivi en temps réel et livraison planifiée.',
     icon: 'Utensils',
     category: 'delivery',
     status: 'active',
@@ -149,8 +168,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'handyman',
     name: 'Handyman Services',
+    nameFr: 'Handyman Services',
     shortDescription: 'Book verified handymen for repairs, installations, and home maintenance.',
+    shortDescriptionFr: 'Réservez des bricoleurs vérifiés pour réparations et entretien.',
     longDescription: 'Book verified professionals for plumbing, electrical, carpentry, painting, and general repairs. All handymen are verified and rated.',
+    longDescriptionFr: 'Réservez des professionnels vérifiés pour la plomberie, l’électricité, la menuiserie et les réparations générales.',
     icon: 'Wrench',
     category: 'services',
     status: 'active',
@@ -174,8 +196,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'nanny',
     name: 'Nanny & Childcare',
+    nameFr: 'Nanny & Childcare',
     shortDescription: 'Find trusted nannies and childcare providers.',
+    shortDescriptionFr: 'Trouvez des nounous et gardes d’enfants de confiance.',
     longDescription: 'Find verified nannies and childcare providers with background checks, references, and verified experience.',
+    longDescriptionFr: 'Trouvez des nounous vérifiées avec vérification des antécédents et références confirmées.',
     icon: 'Baby',
     category: 'services',
     status: 'active',
@@ -201,8 +226,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'hotel',
     name: 'Hotel Booking',
+    nameFr: 'Hotel Booking',
     shortDescription: 'Book hotels and accommodations across Cameroon.',
+    shortDescriptionFr: 'Réservez hôtels et hébergements partout au Cameroun.',
     longDescription: 'Book hotels, guesthouses, and apartments with verified reviews, photos, and flexible cancellation.',
+    longDescriptionFr: 'Réservez hôtels, maisons d’hôtes et appartements avec avis vérifiés et annulation flexible.',
     icon: 'Hotel',
     category: 'lifestyle',
     status: 'active',
@@ -224,8 +252,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'wallet',
     name: 'EataPay Wallet',
+    nameFr: 'EataPay Wallet',
     shortDescription: 'Digital wallet for payments, transfers, and savings.',
+    shortDescriptionFr: 'Portefeuille numérique pour paiements, transferts et épargne.',
     longDescription: 'Secure digital wallet for payments, money transfers, bill payments, and savings with competitive interest rates.',
+    longDescriptionFr: 'Portefeuille numérique sécurisé pour les paiements, les transferts d’argent et l’épargne.',
     icon: 'Wallet',
     category: 'finance',
     status: 'active',
@@ -246,8 +277,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'games',
     name: 'Games & Entertainment',
+    nameFr: 'Games & Entertainment',
     shortDescription: 'Play casual games and earn rewards.',
+    shortDescriptionFr: 'Jouez à des jeux occasionnels et gagnez des récompenses.',
     longDescription: 'Play casual games, enter tournaments, and earn rewards redeemable for rides, food, and more.',
+    longDescriptionFr: 'Jouez à des jeux occasionnels et participez à des tournois avec récompenses échangeables.',
     icon: 'Gamepad2',
     category: 'entertainment',
     status: 'active',
@@ -268,8 +302,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'travel',
     name: 'Travel & Tours',
+    nameFr: 'Travel & Tours',
     shortDescription: 'Book tours, experiences, and travel packages.',
+    shortDescriptionFr: 'Réservez visites, expériences et forfaits voyage.',
     longDescription: 'Discover and book unique experiences, tours, and travel packages across Cameroon.',
+    longDescriptionFr: 'Découvrez et réservez des expériences uniques à travers le Cameroun.',
     icon: 'Compass',
     category: 'travel',
     status: 'coming_soon',
@@ -290,8 +327,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'money-transfer',
     name: 'Money Transfer',
+    nameFr: 'Money Transfer',
     shortDescription: 'Send money instantly to friends and family.',
+    shortDescriptionFr: 'Envoyez de l’argent instantanément à vos proches.',
     longDescription: 'Instant money transfers to any phone number in Cameroon. Low fees, instant delivery, and multiple pickup options.',
+    longDescriptionFr: 'Transferts instantanés vers tout numéro au Cameroun. Frais réduits et livraison instantanée.',
     icon: 'Send',
     category: 'finance',
     status: 'active',
@@ -313,8 +353,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'esim',
     name: 'eSIM & Data Plans',
+    nameFr: 'eSIM & Data Plans',
     shortDescription: 'Instant eSIM activation for travelers.',
+    shortDescriptionFr: 'Activation eSIM instantanée pour les voyageurs.',
     longDescription: 'Instant eSIM activation for travelers. Data plans for Cameroon and international roaming.',
+    longDescriptionFr: 'Activation eSIM instantanée pour les voyageurs, au Cameroun et en itinérance.',
     icon: 'Smartphone',
     category: 'tech',
     status: 'active',
@@ -334,8 +377,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'gift-cards',
     name: 'Gift Cards',
+    nameFr: 'Gift Cards',
     shortDescription: 'Digital gift cards for any occasion.',
+    shortDescriptionFr: 'Cartes cadeaux numériques pour toutes les occasions.',
     longDescription: 'Send digital gift cards instantly for any occasion. Redeemable across all EataLyft services.',
+    longDescriptionFr: 'Envoyez des cartes cadeaux numériques instantanément, utilisables sur tous les services EataLyft.',
     icon: 'Gift',
     category: 'lifestyle',
     status: 'active',
@@ -355,8 +401,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'plane-tickets',
     name: 'Plane Tickets',
+    nameFr: 'Plane Tickets',
     shortDescription: 'Book domestic and international flights.',
+    shortDescriptionFr: 'Réservez vos vols intérieurs et internationaux.',
     longDescription: 'Book domestic and international flights with flexible dates, multiple airlines, and best prices.',
+    longDescriptionFr: 'Réservez vos vols avec dates flexibles et meilleurs prix.',
     icon: 'Plane',
     category: 'travel',
     status: 'coming_soon',
@@ -375,8 +424,11 @@ export const SERVICES: ServiceConfig[] = [
   {
     slug: 'delivery',
     name: 'Delivery Services',
+    nameFr: 'Delivery Services',
     shortDescription: 'On-demand delivery for anything.',
+    shortDescriptionFr: 'Livraison à la demande pour tout article.',
     longDescription: 'Get anything delivered — groceries, pharmacy, documents, or anything else.',
+    longDescriptionFr: 'Faites-vous livrer tout article — courses, pharmacie, documents et plus.',
     icon: 'Truck',
     category: 'delivery',
     status: 'coming_soon',
@@ -390,6 +442,55 @@ export const SERVICES: ServiceConfig[] = [
       title: 'Delivery Services | EataLyft',
       description: 'Get anything delivered on demand.',
       keywords: ['delivery', 'on-demand', 'courier', 'Cameroon'],
+    },
+  },
+
+  // Marketplace
+  {
+    slug: 'realty',
+    name: 'Real Estate Listings',
+    nameFr: 'Annonces immobilières',
+    shortDescription: 'Find homes, land, and rentals across Cameroon.',
+    shortDescriptionFr: 'Trouvez maisons, terrains et locations partout au Cameroun.',
+    longDescription: 'Browse verified property listings — homes, land, and rentals — with photos, transparent pricing, and direct contact with owners and agents.',
+    longDescriptionFr: 'Parcourez des annonces vérifiées — maisons, terrains et locations — avec photos, prix transparents et contact direct.',
+    icon: 'Home',
+    category: 'marketplace',
+    status: 'active',
+    isActive: true,
+    marketingSlug: 'realty-service',
+    appRoute: '/realty',
+    requiredRole: 'customer',
+    features: ['Verified listings', 'Photos & details', 'Direct owner contact', 'Transparent pricing'],
+    hasAppRoute: true,
+    hasTracking: false,
+    seo: {
+      title: 'Real Estate Listings | EataLyft',
+      description: 'Find homes, land, and rentals across Cameroon.',
+      keywords: ['real estate', 'property', 'rentals', 'Cameroon'],
+    },
+  },
+  {
+    slug: 'agent-shopping',
+    name: 'Agent Shopping',
+    nameFr: 'Courses par agent',
+    shortDescription: 'Have an agent source everyday essentials for you.',
+    shortDescriptionFr: 'Confiez vos courses quotidiennes à un agent.',
+    longDescription: 'Ask an agent to source groceries, pharmacy items, and everyday essentials from trusted partners, with a clear hand-off to your door.',
+    longDescriptionFr: 'Demandez à un agent de sourcer courses, pharmacie et essentiels auprès de partenaires de confiance, avec remise claire à domicile.',
+    icon: 'ShoppingBag',
+    category: 'marketplace',
+    status: 'active',
+    isActive: true,
+    marketingSlug: 'agent-shopping-service',
+    requiredRole: 'customer',
+    features: ['Trusted partners', 'Clear hand-off', 'Real-time updates', 'Secure payment'],
+    hasAppRoute: false,
+    hasTracking: false,
+    seo: {
+      title: 'Agent Shopping | EataLyft',
+      description: 'Have an agent source everyday essentials for you.',
+      keywords: ['agent shopping', 'groceries', 'delivery', 'Cameroon'],
     },
   },
 ];

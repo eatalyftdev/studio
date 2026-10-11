@@ -230,15 +230,19 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
     case 'login': {
       // Unauthenticated → this path's role login page, preserving the target.
+      // An explicit, valid ?redirect= already on the URL (e.g. a service page
+      // CTA pointing at its app route) wins over the app path itself, so the
+      // user returns where they came from instead of a generic landing.
       devAuthLog('middleware.decision', {
         path: pathname,
         decision: 'login',
         loginPath: decision.loginPath,
       });
       const url = request.nextUrl.clone();
+      const keep = sanitizeNextParam(url.searchParams.get('redirect'));
       url.pathname = decision.loginPath;
       url.search = '';
-      if (decision.redirectTo) url.searchParams.set('redirect', decision.redirectTo);
+      url.searchParams.set('redirect', keep ?? decision.redirectTo ?? pathname);
       const res = NextResponse.redirect(url);
       /* Stale/invalid cookie caused this — clear it so the loop can't repeat */
       if (cookieValue && !session) {

@@ -261,26 +261,6 @@ export const SERVICE_CONTENT: Record<string, ServiceContent> = {
     ...partner('Payment partners', 'Offer reliable settlement to customers who need instant, transparent transfers.', '/contact', 'Talk to us'),
   },
 
-  shop: {
-    eyebrow: 'Marketplace',
-    title: 'Marketplace',
-    accentTitle: 'buy and sell locally',
-    description: 'Buy and sell new and used items locally with verified sellers, secure payments, and buyer protection.',
-    heroOverlayClass: OVERLAY,
-    primaryLabel: 'Open the marketplace',
-    features: [
-      { title: 'Verified sellers', description: 'Seller profiles are reviewed so you can trade with confidence.', icon: ShieldCheck },
-      { title: 'Secure payments', description: 'Pay through supported methods with buyer protection.', icon: CreditCard },
-      { title: 'Local trading', description: 'Arrange pickup or delivery with sellers near you.', icon: Store },
-      { title: 'Clear listings', description: 'Review detailed listings before you commit to a purchase.', icon: PackageCheck },
-    ],
-    steps: [
-      { number: '01', title: 'Find what you need', description: 'Browse listings and confirm the details that matter.' },
-      { number: '02', title: 'Buy safely', description: 'Pay through supported methods with buyer protection.' },
-      { number: '03', title: 'Recieve your order', description: 'Arrange pickup or delivery and confirm your purchase.' },
-    ],
-    ...partner('Sellers', 'Reach local customers with clear listings, secure payments, and supported fulfilment.', '/contact', 'Start selling'),
-  },
 
   games: {
     eyebrow: 'Rewards',

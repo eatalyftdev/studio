@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { getActiveMarketingSlugs } from '@/lib/services-config';
 
 /**
  * @fileOverview EataLyft — Sitemap Generator
@@ -79,8 +80,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // next.config.js redirects, so listing them submitted 8 redirect targets to
     // search engines as if they were destinations. /services/ride was a
     // redirect-only stub page; it now lives in that same redirect table.
+    // Detail pages come from the registry so activating a service publishes it.
     e('/services',             0.9,  'weekly'),
     e('/services/rentals',     0.6,  'monthly'),
+    ...getActiveMarketingSlugs().map((slug) => e(`/services/${slug}`, 0.8, 'weekly')),
 
     // ── Blog index ────────────────────────────────────────────────────────
     e('/blog',                 0.9,  'daily'),
