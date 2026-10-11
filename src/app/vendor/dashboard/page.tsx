@@ -53,6 +53,33 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
+import { VENDOR_BUSINESS_TYPES, canonicalBusinessType } from '@/lib/auth/role-config';
+
+/**
+ * Management surface per business type. The unified /vendor/menu page is the
+ * catalog manager for every type; the label adapts so a pharmacy does not see
+ * "Edit Menu". Types without a dedicated surface fall back to the dashboard.
+ */
+function managementForType(rawType: unknown): { label: string; href: string; status: string } {
+  const t = canonicalBusinessType(rawType);
+  switch (t) {
+    case 'restaurant':
+      return { label: 'Edit Menu', href: '/vendor/menu', status: 'Kitchen Node: Live' };
+    case 'pharmacy':
+      return { label: 'Manage Catalog', href: '/vendor/menu', status: 'Pharmacy Node: Live' };
+    case 'grocery':
+      return { label: 'Manage Shelves', href: '/vendor/menu', status: 'Grocery Node: Live' };
+    case 'hardware':
+      return { label: 'Manage Inventory', href: '/vendor/menu', status: 'Hardware Node: Live' };
+    default:
+      return { label: 'Manage Catalog', href: '/vendor/menu', status: 'Store Node: Live' };
+  }
+}
+
+function businessTypeLabel(rawType: unknown): string {
+  const t = canonicalBusinessType(rawType);
+  return VENDOR_BUSINESS_TYPES.find((b) => b.value === t)?.label ?? t;
+}
 
 const VendorRevenueChart = dynamic(() => import('@/components/vendor-revenue-chart'), {
   ssr: false,
@@ -196,6 +223,11 @@ export default function VendorDashboardPage() {
               <Activity size={10} className="animate-pulse" />
               {(vendor as any)?.isOpen ? 'Broadcasting Active' : 'Terminal Offline'}
             </span>
+            {vendor?.business_type && (
+              <span className="mt-1.5 inline-flex w-fit items-center rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-primary">
+                {businessTypeLabel(vendor.business_type)}
+              </span>
+            )}
           </div>
         </div>
 
@@ -303,24 +335,29 @@ export default function VendorDashboardPage() {
                 </div>
               </CardHeader>
               <CardContent className="pt-10 p-8 space-y-8 flex-1">
-                <Link href="/vendor/menu" className="flex items-center justify-between p-6 rounded-[2rem] bg-secondary/50 border border-border/50 group cursor-pointer hover:bg-secondary transition-all shadow-inner active:scale-95">
-                  <div className="flex items-center gap-5">
-                    <div className={cn("size-12 rounded-2xl flex items-center justify-center border border-border/50 text-primary shadow-sm group-hover:scale-110 transition-transform", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
-                      <Utensils size={24} />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Asset Control</span>
-                      <span className="text-lg font-black uppercase tracking-tighter">Edit Menu</span>
-                    </div>
-                  </div>
-                  <ChevronRight className="size-5 text-muted-foreground opacity-20 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
-                </Link>
+                {(() => {
+                  const mgmt = managementForType(vendor?.business_type);
+                  return (
+                    <Link href={mgmt.href} className="flex items-center justify-between p-6 rounded-[2rem] bg-secondary/50 border border-border/50 group cursor-pointer hover:bg-secondary transition-all shadow-inner active:scale-95">
+                      <div className="flex items-center gap-5">
+                        <div className={cn("size-12 rounded-2xl flex items-center justify-center border border-border/50 text-primary shadow-sm group-hover:scale-110 transition-transform", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
+                          <Utensils size={24} />
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Asset Control</span>
+                          <span className="text-lg font-black uppercase tracking-tighter">{mgmt.label}</span>
+                        </div>
+                      </div>
+                      <ChevronRight className="size-5 text-muted-foreground opacity-20 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                    </Link>
+                  );
+                })()}
 
                 <div className="space-y-5 px-2">
                   <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">System Status</h4>
                   <div className="flex items-center gap-4 group">
                     <div className="size-2 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.6)]"></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-foreground/80 group-hover:text-foreground transition-colors">Kitchen Node: Live</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-foreground/80 group-hover:text-foreground transition-colors">{managementForType(vendor?.business_type).status}</span>
                   </div>
                   <div className="flex items-center gap-4 group">
                     <div className="size-2 rounded-full bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.6)]"></div>

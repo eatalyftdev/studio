@@ -427,6 +427,33 @@ const nextConfig = {
       // Root /login never existed; 21 role-specific logins do.
       { source: '/login', destination: '/user/login', permanent: true },
 
+      // Role consolidation (Task 1): creator absorbs influencer; bus-operator
+      // login lives at /agency/login; vendor absorbs shop + store. All 308 so
+      // the old URLs leave the index.
+      { source: '/influencer/login', destination: '/creator/login', permanent: true },
+      { source: '/bus/login', destination: '/agency/login', permanent: true },
+      { source: '/shop/login', destination: '/vendor/login', permanent: true },
+      { source: '/shop/signup', destination: '/vendor/signup', permanent: true },
+      { source: '/store/login', destination: '/vendor/login', permanent: true },
+      // Shop dashboard surfaces → closest vendor equivalent.
+      { source: '/shop/dashboard', destination: '/vendor/dashboard', permanent: true },
+      { source: '/shop/dashboard/orders', destination: '/vendor/orders', permanent: true },
+      { source: '/shop/dashboard/wallet', destination: '/vendor/wallet', permanent: true },
+      { source: '/shop/dashboard/profile', destination: '/vendor/profile', permanent: true },
+      { source: '/shop/dashboard/products', destination: '/vendor/menu', permanent: true },
+      ...['/shop/dashboard/categories', '/shop/dashboard/preferences', '/shop/dashboard/support', '/shop/dashboard/upload'].map(
+        (source) => ({ source, destination: '/vendor/dashboard', permanent: true }),
+      ),
+      // Public shop browser/storefront have no vendor equivalent; land on the
+      // vendor hub. After the specific entries above so they win.
+      { source: '/shop', destination: '/vendor', permanent: true },
+      { source: '/shop/:path*', destination: '/vendor', permanent: true },
+      // Admin is login-only; dispatch lives at /dispatch/*, not /admin/dispatch/*.
+      { source: '/admin/signup', destination: '/admin/login', permanent: true },
+      { source: '/admin/dispatch/login', destination: '/dispatch/login', permanent: true },
+      { source: '/admin/dispatch/signup', destination: '/dispatch/login', permanent: true },
+      { source: '/admin/dispatch/dashboard', destination: '/dispatch/dashboard', permanent: true },
+
       // Policy documents not yet written. Canonical terms stands in for all of
       // them so a user who lands on a legal link reads actual obligations.
       ...['/safety', '/policy', '/protocol', '/fiscal-policy', '/hotel-policy', '/care-terms', '/agency-agreement', '/pro-agreement'].map(
@@ -445,10 +472,10 @@ const nextConfig = {
         permanent: true,
       },
       // Legacy public service URLs → canonical /services/{slug}-service.
-      // Keep this list in sync with ACTIVE_SERVICES in src/lib/services-config.ts
-      // (next.config.js is .js and cannot import it directly).
-      // NOTE: /services/ride and /services/rentals are NOT in the registry and
-      // stay live as-is.
+      // Single source of truth lives in src/lib/services-config.ts
+      // (ACTIVE_SERVICES); next.config.js is .js and cannot import it, so the
+      // slugs are mirrored below — keep them in sync. /services/rentals is not
+      // in the registry and stays live as a page.
       ...['bus', 'parcel', 'food', 'handyman', 'nanny', 'hotel', 'wallet', 'games', 'shop', 'money-transfer', 'esim', 'gift-cards'].map(
         (slug) => ({
           source: `/services/${slug}`,
@@ -456,6 +483,23 @@ const nextConfig = {
           permanent: true,
         }),
       ),
+      // Same shape for the three inactive services. Their short URLs would
+      // otherwise fall through to the in-page fallback in
+      // src/app/services/[slug]/page.tsx, which issues the redirect from inside
+      // the React tree during hydration — that race is what shipped Minified
+      // React error #310 on /services/travel. A router-level 308 never enters
+      // the render path at all.
+      ...['travel', 'plane-tickets', 'delivery'].map(
+        (slug) => ({
+          source: `/services/${slug}`,
+          destination: `/services/${slug}-service`,
+          permanent: true,
+        }),
+      ),
+      // The /services/ride stub page offered nothing the route table could not
+      // do, and shipped a Minified React error #310 (hydration mismatch) on
+      // mobile and tablet. Routing it here removes the crash and the page.
+      { source: '/services/ride', destination: '/ride', permanent: true },
       // Redirect www → apex domain
       {
         source: '/:path*',

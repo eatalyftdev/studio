@@ -84,3 +84,52 @@ export function isAdminRole(role: string): boolean {
 export function canSelfSignup(role: string): boolean {
   return ROLE_CONFIG[role as EatalyftRole]?.allowSelfSignup ?? false;
 }
+
+/**
+ * Vendor business types — single source of truth for the unified vendor role.
+ * The first step of `/vendor/signup` renders from this array; the vendor
+ * dashboard adapts its management surface from the saved value; admin can
+ * extend it without touching either form. Values are stable identifiers stored
+ * on the vendor record (`business_type`); labels are display-only.
+ */
+export const VENDOR_BUSINESS_TYPES = [
+  { value: 'restaurant', label: 'Food / Restaurant' },
+  { value: 'ecommerce',  label: 'Ecommerce Store' },
+  { value: 'pharmacy',   label: 'Pharmacy' },
+  { value: 'grocery',    label: 'Grocery' },
+  { value: 'hardware',   label: 'Hardware' },
+] as const;
+
+export type VendorBusinessType =
+  (typeof VENDOR_BUSINESS_TYPES)[number]['value'];
+
+/**
+ * Legacy business_type values (pre-consolidation shop/store/vendor forms) map
+ * to the canonical set above. Unknown values pass through unchanged so the
+ * migration never destroys data it does not recognise.
+ */
+export function canonicalBusinessType(raw: unknown): string {
+  const v = String(raw ?? '').trim().toLowerCase();
+  switch (v) {
+    case 'restaurant':
+    case 'food':
+    case 'fast_food':
+    case 'bakery':
+      return 'restaurant';
+    case 'ecommerce':
+    case 'e-commerce':
+    case 'shop':
+    case 'store':
+    case 'retail':
+      return 'ecommerce';
+    case 'pharmacy':
+      return 'pharmacy';
+    case 'grocery':
+    case 'supermarket':
+      return 'grocery';
+    case 'hardware':
+      return 'hardware';
+    default:
+      return String(raw ?? '').trim() || 'ecommerce';
+  }
+}

@@ -9,6 +9,7 @@ import { signInWithEmailAndPassword, getIdToken } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/auth/RoleAuthShell';
+import { VENDOR_BUSINESS_TYPES } from '@/lib/auth/role-config';
 import { User, Building, Mail, Phone, Lock, MapPin, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 
@@ -108,12 +109,9 @@ export default function VendorSignupPage() {
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Business Type</label>
             <AuthSelect error={errors.businessType?.message} {...register('businessType')}>
-              <option value="restaurant">Restaurant</option>
-              <option value="fast_food">Fast Food</option>
-              <option value="bakery">Bakery</option>
-              <option value="grocery">Grocery / Shop</option>
-              <option value="pharmacy">Pharmacy</option>
-              <option value="other">Other</option>
+              {VENDOR_BUSINESS_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
             </AuthSelect>
           </div>
           <div className="space-y-1.5">

@@ -10,7 +10,7 @@ function handlePermanent401(currentPath?: string): void {
   else if (pathname.startsWith('/vendor'))     login = '/vendor/login';
   else if (pathname.startsWith('/dispatch'))   login = '/dispatch/login';
   else if (pathname.startsWith('/agency'))     login = '/agency/login';
-  else if (pathname.startsWith('/influencer')) login = '/influencer/login';
+  else if (pathname.startsWith('/influencer')) login = '/creator/login';
   else if (pathname.startsWith('/creator'))    login = '/creator/login';
   else if (pathname.startsWith('/handyman'))   login = '/handyman/login';
   else if (pathname.startsWith('/nanny'))      login = '/nanny/login';

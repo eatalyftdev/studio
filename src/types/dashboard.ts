@@ -44,6 +44,7 @@ export interface Vendor {
     name?: string;
     photoUrl?: string;
     isOpen?: boolean;
+    business_type?: string;
 }
 
 export interface ChartDataPoint {

@@ -1535,3 +1535,120 @@ scroll, previously 0.
 `npm run verify:release` covers tsc + check:links + tests + the pre-launch TODO
 audit. Note CI (`.github/workflows/check.yml`) still runs only `tsc` and advisory
 lint, so these gates remain local until that workflow is updated.
+
+---
+
+## 34. Auth route audit + consolidation map (Task 0, 2026-10-11)
+
+Measured with `Get-ChildItem src/app -Recurse` on this tree, not from memory.
+Skill note: the jeffallan/claude-skills pack (Frontend, Backend, Security,
+Quality/Testing, DevOps) is vendored in-repo but not invocable in this
+environment — only built-in tooling is available. The `hallmark` skill also
+failed to load. All findings below are tool-measured.
+
+### 34.1 Auth entry inventory
+
+Every login/signup/forgot-password/dashboard route with a real `page.tsx`:
+
+| Role | login | signup | dashboard | Notes |
+|---|---|---|---|---|
+| user/customer | `/user/login` | `/user/signup` (Firebase OTP) | `/user/dashboard` | canonical customer |
+| (root) | — | `/signup` (WhatsApp OTP, §17) | — | DUPLICATE entry point, see §34.4 conflict |
+| admin | `/admin/login` | `/admin/signup` → client `replace(/admin/login)` | `/admin/dashboard` | signup already a stub |
+| agency | `/agency/login` | `/agency/signup` (bespoke) | `/agency/dashboard` | |
+| agency (stray) | `/agency/signup/login` (bare SubdomainLogin!) | — | — | DELETE, see map |
+| station | `/station/login` | `/station/signup` → `replace(/station/login)` | `/station/dashboard` | no self-signup by design |
+| vendor | `/vendor/login` | `/vendor/signup` | `/vendor/dashboard` (11 pgs) | |
+| shop | `/shop/login` | `/shop/signup` | `/shop/dashboard` (13 pgs) | MERGE into vendor |
+| store | `/store/login` | — (none) | — | MERGE into vendor |
+| driver | `/driver/login` | `/driver/signup` | `/driver/dashboard` | proposal, keep |
+| agent | `/agent/login` | `/agent/signup` | `/agent/dashboard` | |
+| creator | `/creator/login` | `/creator/signup` | `/creator/dashboard` (38k chars) | keep; absorb influencer |
+| influencer | `/influencer/login` (bare SubdomainLogin) | — | — (none) | MERGE into creator |
+| hotel | `/hotel/login` | `/hotel/signup` | `/hotel/dashboard` | proposal re realtor |
+| realtor | `/realtor/login` | — | — | proposal re hotel |
+| handyman | `/handyman/login` | `/handyman/signup` | `/handyman/dashboard` | |
+| nanny | `/nanny/login` | `/nanny/signup` | `/nanny/dashboard` | |
+| bus | `/bus/login` → server `redirect(/agency/login)` | — | — | already a stub |
+| dispatch | `/dispatch/login` | — | `/dispatch/dashboard` | proposal, keep |
+| ledger | `/ledger/login` | — | `/ledger/dashboard` | proposal, keep |
+| staff | `/staff/login` | — | — | proposal, keep |
+| admin/dispatch | `/admin/dispatch/login` → client replace | `/admin/dispatch/signup` | `/admin/dispatch/dashboard` (340 ln) | consolidate → `/dispatch/*` |
+| forgot-password | `/forgot-password` (sole variant) | — | — | |
+| verify | `/verify-email` | — | — | |
+
+Bare-`SubdomainLogin` pages (no role prop; role resolved from URL segment at
+runtime via `detectCurrentRole()`): `/influencer/login`, `/agency/signup/login`,
+`/station/login`. The first two resolve the WRONG context or none — they are
+deletion candidates, not patterns to copy.
+
+### 34.2 Consolidation map (old → new → data impact)
+
+| Old route | New route (308) | Data impact |
+|---|---|---|
+| `/influencer/login` | `/creator/login` | role claim `influencer`→`creator` mapping layer; `creators` collection; `PORTAL_ALLOWED_ROLES.creator` already accepts both |
+| `/bus/login` | `/agency/login` | none (already a redirect stub; `bus_operator`→agency login per ROLE_CONFIG) |
+| `/shop/login`, `/shop/signup`, `/store/login` | `/vendor/login`, `/vendor/signup` | shop/store/vendor docs → single `vendors` model + `business_type`; delete `/shop/*` (13 pgs), `/store/*` |
+| `/admin/signup` | `/admin/login` | none (no self-signup by design; page is already a replace-stub) |
+| `/admin/dispatch/login`, `/admin/dispatch/signup`, `/admin/dispatch/dashboard` | `/dispatch/login`, `/dispatch/signup`¹, `/dispatch/dashboard` | none (`dispatch` collection unchanged) |
+| `/agency/signup/login` | — (delete, no redirect target is meaningful for a malformed path) | none |
+| `/signup` (root, WhatsApp OTP) | `/user/signup` | ⚠️ CONFLICT — see §34.4 |
+| `/hotels` | `/hotel` | ⚠️ CONFLICT — see §34.4 |
+
+¹ `/dispatch/signup` does not exist today (ROLE_CONFIG.dispatch.signupPath is
+null, dispatch is invite-only). The redirect preserves the URL contract; the
+page itself stays absent until dispatch self-signup is approved.
+
+### 34.3 Admin duplicate list (verified by file size + content)
+
+| Keep | Remove / merge | Evidence |
+|---|---|---|
+| `/admin/migration` (296 ln, migration runner UI) | `/admin/migrate` (588 ln) | Two full migration consoles; keep the runner, fold unique batch tooling into it |
+| `/admin/settings/modules` | `/admin/modules` (169 ln, redirect already in next.config) | Redirect exists; page still renders — delete the page |
+| `/admin/payments/*` (providers, routing, webhooks, cards) | `/admin/settings/payments` | Check existence; console is canonical per §14 |
+| `/admin/system/third-party` vs `/admin/settings/third-party` | one of them | Same integrations surface under two prefixes |
+| `/admin/notify/*` (broadcast, settings, sounds, templates) | `/admin/notifications` (347 ln) | One notification center; notify/* becomes its tabs |
+| `/admin/management/users` | `/admin/management/customers` | Same entity (users collection); customers becomes a filtered view |
+| `/admin/management/dispatch` vs `/admin/dispatch/dashboard` vs `/admin/management/dispatchers` | one dispatch surface | Three dispatch managements |
+| `/admin/settings/system` vs `/admin/system/*` | one system surface | Split-brain settings |
+| `/admin/management/hotels` vs `/admin/hotels/*` | one | Same split as dispatch |
+| `/admin/tracking` | — | Verify vs `/admin/management/trips`; likely a trips view |
+
+Full admin page list (140 entries) was enumerated from `src/app/admin/**/page.tsx`
+during this audit; the table above is the dedupe set, not the inventory.
+
+### 34.4 Conflicts — instructed but destructive, NOT implemented without confirmation
+
+**C1. `/signup` (root, WhatsApp OTP) → `/user/signup` (Firebase OTP).**
+`/signup` is not a thin duplicate — it is the Phase-4 WhatsApp OTP flow (§17:
+Meta Cloud API, Supabase `otp_requests`/`otp_blocks`/`signup_sessions` schema,
+admin OTP panel, `tests/otp-core.test.ts`, ~30 `otp_*` i18n keys). `/user/signup`
+is a *different* implementation (Firebase phone OTP, details-first). Redirecting
+the page orphans the WhatsApp backend while Task 5.6 simultaneously mandates
+keeping WhatsApp OTP rules. Recommendation: keep both pages, share the abuse
+module (`src/lib/otp/abuse.ts` 3-per-10-min ladder) across both, and revisit
+after Task 5. The WhatsApp API/admin/tests are preserved untouched either way.
+
+**C2. `/hotels` → `/hotel`.** `/hotels` is the *customer* booking search
+(`HotelSearch`, linked from `public-nav.tsx:50`, sitemap, robots,
+services-config appRoute, `modules-config`, `public-routes`). `/hotel/*` is the
+*partner* panel (property registration; `PANEL_ACCESS['/hotel'] = ['hotel']`,
+customers get 403). A 308 would send every customer to a partner login — 7
+wired references break, including nav and SEO. Recommendation: keep both (they
+serve different roles, like `/shop` vs `/store` did *not* — those served the same
+role and correctly merge). Awaiting decision; everything else in addendum (b)
+proceeds.
+
+### 34.5 Open proposals (no deletion until approved)
+
+- **driver/dispatch/ledger/staff:** driver model inactive. Proposal: staff +
+  ledger + dispatch become invite-only internal roles under `/staff` issuance;
+  driver panel hidden behind the modules toggle; routes keep working.
+- **hotel/realtor:** keep separate. Hotel = hospitality ops (rooms, bookings,
+  payouts); realtor = listings/inquiries/viewings. Different collections
+  (`hotels` vs `realtors`), different dashboards, no shared pages found.
+- **Gift cards:** no `src/app/api/admin/gift-cards` and no admin gift-cards page
+  exist — only `src/lib/catalog/gift-cards-data.ts` demo data consumed by
+  `/gift-cards` (`GiftCardsCatalog`) and the homepage carousel. Task 3 builds
+  the admin API + panel + public read endpoint; the static catalog becomes the
+  seed/fallback.

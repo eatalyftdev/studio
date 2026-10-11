@@ -26,6 +26,7 @@ const CANONICAL: Record<string, string> = {
   dispatcher: 'dispatch',
   vendor: 'vendor',
   shop: 'vendor',
+  store: 'vendor',
   driver: 'driver',
   agent: 'agent',
   delivery_agent: 'agent',
