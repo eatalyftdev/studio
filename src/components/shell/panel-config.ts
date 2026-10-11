@@ -1,7 +1,7 @@
 /**
  * PanelShell — ONE nav config per panel (Phase 2).
  *
- * Every ops panel (admin, agency, station, agent, driver, vendor, shop,
+ * Every ops panel (admin, agency, station, agent, driver, vendor,
  * dispatch, ledger, hotel, handyman, nanny, creator) is described here.
  * PanelShell renders sidebar + topbar + tabs from the config; each item
  * declares its required `permission` and is hidden when `can()` denies it
@@ -54,6 +54,7 @@ import {
   Package,
   Plane,
   Plug2,
+  Plus,
   Power,
   Quote,
   Radio,
@@ -386,25 +387,6 @@ export const vendorPanel: PanelConfig = {
   ],
 };
 
-export const shopPanel: PanelConfig = {
-  id: 'shop', title: 'Esse Shop', accent: 'Merchant', homeHref: '/shop/dashboard',
-  bottomTabs: ['/shop/dashboard', '/shop/dashboard/orders', '/shop/dashboard/wallet', '/shop/dashboard/profile'],
-  groups: [
-    { label: 'Overview', items: [{ href: '/shop/dashboard', label: 'Dashboard', icon: LayoutDashboard }]},
-    { label: 'Catalog', items: [
-      { href: '/shop/dashboard/orders', label: 'Orders', icon: ShoppingCart, countKey: 'openOrders' },
-      { href: '/shop/dashboard/products', label: 'Products', icon: ShoppingBag },
-      { href: '/shop/dashboard/categories', label: 'Categories', icon: LayoutGrid },
-      { href: '/shop/dashboard/upload', label: 'Upload Media', icon: Database },
-    ]},
-    { label: 'Money & Settings', items: [
-      { href: '/shop/dashboard/wallet', label: 'Wallet', icon: Wallet },
-      { href: '/shop/dashboard/profile', label: 'Profile', icon: Settings },
-      { href: '/shop/dashboard/support', label: 'Support', icon: LifeBuoy },
-    ]},
-  ],
-};
-
 export const dispatchPanel: PanelConfig = {
   id: 'dispatch', title: 'Dispatch', accent: 'Command', homeHref: '/dispatch/dashboard',
   bottomTabs: ['/dispatch/dashboard', '/dispatch/radar', '/dispatch/orders', '/dispatch/history'],
@@ -512,10 +494,24 @@ export const creatorPanel: PanelConfig = {
     ]},
     { label: 'Money & Settings', items: [
       { href: '/creator/earnings', label: 'Earnings', icon: Wallet },
-      { href: '/creator/rewards', label: 'Rewards', icon: Gift },
-      { href: '/creator/analytics', label: 'Analytics', icon: Activity },
-      { href: '/creator/profile', label: 'Profile', icon: Settings },
-    ]},
-  ],
-};
+        { href: '/creator/rewards', label: 'Rewards', icon: Gift },
+        { href: '/creator/analytics', label: 'Analytics', icon: Activity },
+        { href: '/creator/profile', label: 'Profile', icon: Settings },
+      ]},
+    ],
+  };
+
+  export const realtorPanel: PanelConfig = {
+    id: 'realtor', title: 'Realty Pro', accent: 'Property', homeHref: '/realtor/dashboard',
+    bottomTabs: ['/realtor/dashboard', '/realtor/listings', '/realtor/inquiries', '/realtor/profile'],
+    groups: [
+      { label: 'Overview', items: [{ href: '/realtor/dashboard', label: 'Overview', icon: LayoutDashboard }]},
+      { label: 'Portfolio', items: [
+        { href: '/realtor/listings', label: 'Listings', icon: Building2 },
+        { href: '/realtor/inquiries', label: 'Inbox', icon: Inbox },
+        { href: '/realtor/viewings', label: 'Viewings', icon: CalendarCheck },
+      ]},
+      { label: 'Settings', items: [{ href: '/realtor/profile', label: 'Profile', icon: Settings }]},
+    ],
+  };
 

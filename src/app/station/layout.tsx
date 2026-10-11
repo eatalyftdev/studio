@@ -26,7 +26,7 @@ export default function StationLayout({ children }: { children: ReactNode }) {
         if (isUserLoading) return;
 
         if (!user) {
-            router.replace('/signup/station/login');
+            router.replace('/station/login');
             setIsChecking(false);
             return;
         }
@@ -44,12 +44,12 @@ export default function StationLayout({ children }: { children: ReactNode }) {
                 if (role === 'agency_manager') {
                     router.replace('/agency/dashboard');
                 } else {
-                    router.replace('/signup/station/login');
+                    router.replace('/station/login');
                 }
                 setIsAuthorized(false);
             } catch {
                 setIsAuthorized(false);
-                router.replace('/signup/station/login');
+                router.replace('/station/login');
             } finally {
                 setIsChecking(false);
             }
@@ -63,7 +63,7 @@ export default function StationLayout({ children }: { children: ReactNode }) {
 
     const name = user?.displayName || user?.email || 'Station';
     const logout = () => {
-        if (auth) performLogout(auth, '/signup/station/login');
+        if (auth) performLogout(auth, '/station/login');
     };
 
     return (
