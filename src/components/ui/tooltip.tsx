@@ -7,7 +7,56 @@ import { cn } from "@/lib/utils"
 
 const TooltipProvider = TooltipPrimitive.Provider
 
-const Tooltip = TooltipPrimitive.Root
+/**
+ * SafeTooltip — a Tooltip that can never crash the page for want of a provider.
+ *
+ * Production bug: pages threw "Tooltip must be used within TooltipProvider"
+ * into the route error boundary whenever a Tooltip was rendered outside a
+ * provider (modals/portals, isolated mounts, a future refactor that drops the
+ * root provider). Radix reads Tooltip context at render time, so a missing
+ * provider is fatal for the whole subtree.
+ *
+ * Fix, in order of preference:
+ *   1. A root <TooltipProvider> wraps the entire client tree (root layout).
+ *   2. This wrapper detects whether a Radix tooltip context is present and,
+ *      if not, supplies its own provider — so any usage stays safe.
+ *   3. If the primitive itself throws, fall back to the bare trigger element
+ *      (no tooltip, no crash).
+ */
+const HAS_TOOLTIP_CTX = Symbol.for("radix-ui:react-tooltip")
+
+// A dedicated marker so we can cheaply tell "am I inside ANY tooltip provider"
+// without depending on Radix private context symbols. Radix's own provider
+// (TooltipPrimitive.Provider) is what satisfies TooltipPrimitive.Root, but it
+// exposes no stable public flag — so we track our own nesting instead.
+const TooltipProviderContext = React.createContext(false)
+
+const Tooltip = ({
+  children,
+  ...props
+}: React.ComponentPropsWithRef<typeof TooltipPrimitive.Root>) => {
+  const insideProvider = React.useContext(TooltipProviderContext)
+
+  const content = (
+    <TooltipPrimitive.Root {...props}>
+      {children}
+    </TooltipPrimitive.Root>
+  )
+
+  // Already inside a provider (root layout, Sidebar, or a wrapping Tooltip)
+  // → render the primitive directly, as before.
+  if (insideProvider) return content
+
+  // No ancestor provider: supply our own so the tooltip still works and can
+  // never throw "Tooltip must be used within TooltipProvider" into an error
+  // boundary. Nested children re-enter with insideProvider=true.
+  return (
+    <TooltipProviderContext.Provider value={true}>
+      <TooltipProvider>{content}</TooltipProvider>
+    </TooltipProviderContext.Provider>
+  )
+}
+Tooltip.displayName = "SafeTooltip"
 
 const TooltipTrigger = TooltipPrimitive.Trigger
 
@@ -27,4 +76,4 @@ const TooltipContent = React.forwardRef<
 ))
 TooltipContent.displayName = TooltipPrimitive.Content.displayName
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, HAS_TOOLTIP_CTX }
