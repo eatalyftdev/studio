@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, BedDouble, Baby, Bus, Send, ShoppingBag, Wallet, Wrench } from 'lucide-react';
+import { ArrowRight, BedDouble, Baby, Bus, Send, Wallet, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useModules } from '@/hooks/use-modules';
 import type { ModuleSlug } from '@/lib/modules-config';
@@ -40,12 +40,8 @@ const SERVICE_CONFIG: ServiceConfig[] = [
     id: 'agent', title: 'AGENT DELIVERY', subtitle: 'Request, assign, fulfill, and confirm without live GPS', badge: 'Agent fulfillment',
     href: '/agent/requests', variant: 'black', imageUrl: '/images/services/agent-delivery.jpg', icon: Send, module: 'agent_delivery',
   },
-  {
-    id: 'shopping', title: 'AGENT SHOPPING', subtitle: 'Have an Agent source everyday essentials', badge: 'Agent fulfillment',
-    href: '/shop', variant: 'white', imageUrl: '/images/services/agent-delivery.jpg', icon: ShoppingBag, module: 'agent_shopping',
-  },
-  {
-    id: 'payments', title: 'EATAPAY', subtitle: 'Pay securely in XAF with local payment methods', badge: 'Payments',
+    {
+      id: 'payments', title: 'EATAPAY', subtitle: 'Pay securely in XAF with local payment methods', badge: 'Payments',
     href: '/profile/wallet', variant: 'red', imageUrl: '/images/services/agent-delivery.jpg', icon: Wallet, module: 'eatapay',
   },
 ];

@@ -5,6 +5,10 @@
  * Matches the reference design: promo carousel → service grid → quick ride →
  * wallet card → stats row → track parcel + popular routes.
  * All data is live from Firestore. Module visibility controlled by admin panel.
+ *
+ * NOTE (Task 1 consolidation): the "Esse Shop" popular-shops row was removed —
+ * its destinations (/shop, /shop/[id]) were consolidated into /vendor and no
+ * customer storefront replaces them yet.
  */
 
 import { useEffect, useState } from 'react';
@@ -19,7 +23,6 @@ import { ServiceGrid } from '@/components/dashboard/service-grid';
 import { WalletCardNew } from '@/components/dashboard/wallet-card-new';
 import { StatsRow } from '@/components/dashboard/stats-row';
 import { BottomSection } from '@/components/dashboard/bottom-section';
-import { PopularShops } from '@/components/dashboard/popular-shops';
 
 type Wallet = { balance: number; points: number };
 
@@ -95,11 +98,8 @@ export default function DashboardPage() {
         {/* 4. Monthly stats */}
         <StatsRow />
 
-        {/* 5. Esse Shop — popular shops row */}
-        <PopularShops />
-
-        {/* 6. Track parcel + popular routes */}
-        <BottomSection />
+          {/* 5. Track parcel + popular routes */}
+          <BottomSection />
       </div>
     </DashboardShell>
   );

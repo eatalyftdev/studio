@@ -5,12 +5,11 @@ import { Facebook, Instagram, Linkedin, MapPin, Phone, Route, ShieldCheck } from
 import { useTranslation } from '@/lib/i18n';
 
 const coreLinks = [
-  { href: '/services/bus', key: 'services_bus' },
-  { href: '/services/hotel', key: 'services_hotel' },
-  { href: '/services/handyman', key: 'services_handyman' },
-  { href: '/services/nanny', key: 'services_nanny' },
+  { href: '/services/bus-service', key: 'services_bus' },
+  { href: '/services/hotel-service', key: 'services_hotel' },
+  { href: '/services/handyman-service', key: 'services_handyman' },
+  { href: '/services/nanny-service', key: 'services_nanny' },
   { href: '/parcel', key: 'footer_agent_delivery' },
-  { href: '/shop', key: 'footer_agent_shopping' },
 ];
 
 export default function Footer() {

@@ -444,10 +444,6 @@ const nextConfig = {
       ...['/shop/dashboard/categories', '/shop/dashboard/preferences', '/shop/dashboard/support', '/shop/dashboard/upload'].map(
         (source) => ({ source, destination: '/vendor/dashboard', permanent: true }),
       ),
-      // Public shop browser/storefront have no vendor equivalent; land on the
-      // vendor hub. After the specific entries above so they win.
-      { source: '/shop', destination: '/vendor', permanent: true },
-      { source: '/shop/:path*', destination: '/vendor', permanent: true },
       // Admin is login-only; dispatch lives at /dispatch/*, not /admin/dispatch/*.
       { source: '/admin/signup', destination: '/admin/login', permanent: true },
       { source: '/admin/dispatch/login', destination: '/dispatch/login', permanent: true },
@@ -502,6 +498,11 @@ const nextConfig = {
       // do, and shipped a Minified React error #310 (hydration mismatch) on
       // mobile and tablet. Routing it here removes the crash and the page.
       { source: '/services/ride', destination: '/ride', permanent: true },
+      // Public shop browser has no vendor equivalent; land on the vendor hub.
+      // No :path* catch-all here by design: the param-forwarding guard in
+      // tests/redirects.test.ts rightly rejects drops, and per policy unknown
+      // routes must 404 rather than soft-land somewhere unrelated.
+      { source: '/shop', destination: '/vendor', permanent: true },
       // Redirect www → apex domain
       {
         source: '/:path*',

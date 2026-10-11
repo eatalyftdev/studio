@@ -8,7 +8,7 @@
 
 import Link from 'next/link';
 import { useMemo } from 'react';
-import { Car, Utensils, Package, ShoppingBasket, Grid3X3, Wifi } from 'lucide-react';
+import { Car, Utensils, Package, Grid3X3, Wifi } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type WelcomeHeroProps = {
@@ -19,9 +19,8 @@ type WelcomeHeroProps = {
 const SERVICES = [
   { icon: Car,            label: 'Ride',   sub: 'LyftGo',       href: '/ride'   },
   { icon: Utensils,       label: 'Food',   sub: 'Eatz',         href: '/food'   },
-  { icon: Package,        label: 'Parcel', sub: 'Send anything', href: '/parcel' },
-  { icon: ShoppingBasket, label: 'Shop',   sub: 'Essentials',   href: '/shop'   },
-];
+    { icon: Package,        label: 'Parcel', sub: 'Send anything', href: '/parcel' },
+  ];
 
 export function WelcomeHero({ firstName, walletBalance }: WelcomeHeroProps) {
   const greeting = useMemo(() => {

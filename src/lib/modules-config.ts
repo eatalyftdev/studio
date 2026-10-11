@@ -142,7 +142,7 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     icon: ShoppingBag,
     color: 'text-emerald-500',
     bgColor: 'bg-emerald-500/10',
-    relatedPaths: ['/shop', '/agent/requests'],
+    relatedPaths: ['/agent/requests'],
     defaultActive: true,
   },
   {
