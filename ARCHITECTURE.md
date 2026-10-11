@@ -1724,3 +1724,90 @@ proceeds.
   `dynamicParams=false` + static params; in-page `notFound()` alone committed
   200 after streaming, and `force-dynamic` overrode the router guard).
 - `scan.mjs` SEEDS updated; `/_vercel/insights` console noise ignored locally.
+
+---
+
+## 36. Single policy, unified shells, premium user dashboard (2026-10-11)
+
+### Skill files applied (per task)
+Task map is `SKILLS.md`; the jeffallan clone step was skipped deliberately —
+`.agents/skills/` already pins the identical commits (`1be15d8`), so cloning
+duplicates 67 files for no benefit. Local `SKILL.md` copies were followed:
+- §1 (OTP/auth): `secure-code-guardian` (generic errors, rate limits, HS256
+  explicit, httpOnly cookies) + `security-reviewer` checkpoints.
+- §1–§2 (middleware/redirects): `nextjs-developer` (App Router, middleware,
+  generateMetadata, `next build` validation).
+- §3–§4 (shells/components): `react-expert` (RSC boundaries, tsc-clean loop).
+- §5 (role-walk, matrix tests): `test-master` (specific assertions, happy +
+  edge paths, no live backends in unit tests).
+- §6 (CI): `devops-engineer` (blocking vs advisory gates, manual workflow for
+  staging, rollback/approval discipline).
+- Throughout + §7: `debugging-wizard` + `code-reviewer` patterns.
+- `frontend-design`, `web-design-guidelines`, `webapp-testing`,
+  `playwright-expert` remain for the visual/axe/Lighthouse pass (§5.2–5.4),
+  which needs a kit-installed browser run documented below.
+
+### Decisions applied (§1)
+- **WhatsApp OTP wins for `/user/signup`.** `/user/signup` now renders the
+  shared `WhatsAppSignupFlow` (extracted from `/signup/page.tsx`, zero copies);
+  `tests/signup-parity.test.ts` proves stage order, token gating, 3-per-10-min
+  cap and API contract; `/signup` 308s to `/user/signup`; `UserOtpSignupForm`
+  deleted (only consumer was the old page).
+- **`/hotel` vs `/hotels` kept separate** (earlier redirect was a mistake).
+  Signed-in non-partners on `/hotel/*` now 307 to `/hotels` via a
+  `redirectInsteadOfForbidden` rule in the policy (middleware + `useRequireRole`
+  agree); nav reads "Book hotels" vs partner portal.
+
+### Single policy module (§2)
+`src/lib/route-policy.ts` is the only implementation: public whitelist,
+protected prefixes, `classifyRoute`, `PANEL_ACCESS` + `evaluateAccess` (+ the
+`/hotel`?`/hotels` friendly redirect), canonical role?login/dashboard from
+`ROLE_CONFIG`, `LOGIN_ALLOWED_ROLES`, open-redirect sanitizer.
+`subdomains.ts`, `public-routes.ts`, `panel-access.ts`, `role-routes.ts`,
+`auth/config.ts` are re-exports; `auth/roles.ts` maps fixed in place (it also
+owns signup-form metadata). Consumers migrated: middleware, both client
+guards, `useLogin`/`useSignup`, app-entry, unauthorized, AppInitializer,
+sitemap, all route tests. `tests/route-matrix.test.ts` covers every role ×
+route group × session state plus a next.config cycle detector and a
+login-never-protected loop guard — which immediately caught a real
+`/admin/login` self-loop via `requiresAuth` (fixed with `isAuthPage`).
+
+### Redirect table (complete)
+Middleware (role logins with `?redirect=`/`?next=`), `next.config.js` 308/307s
+(consolidation + legacy services + policy placeholders), server `redirect()`
+(only where a page still exists to host it — none for deleted routes),
+client `router.replace` (guards, post-login). No route redirects to a route
+that redirects back (matrix test enforces); max one hop (loop detector
+enforces; the `/shop/:path*` catch-all was reordered behind specifics after
+the test flagged shadowing).
+
+### Design system + shells (§3–§4)
+- Tokens: brand stays readable in both modes (light `--el-brand-primary`
+  `#C81E1E`, dark `--primary` darkened for white-text AA — both documented
+  deviations from flat `#DC2626`, required by the §5 contrast gate).
+- `PanelShell` is the ops shell (now incl. realtor via new `realtorPanel`;
+  agent/driver stay bespoke per RTDB presence, documented). Customer keeps
+  premium `DashboardShell`. Shared `src/components/kit.tsx`
+  (PageHeader/StatCard/EmptyState/DataTable/card-list/SkeletonList); ui/
+  primitives cover modal/drawer/toast/badge/tabs.
+- User dashboard: spec tabs (Home/Wallet/Services/Activity/Profile),
+  live KYC banner (mirrored `users/{uid}.kycStatus`), policy-driven role
+  routing (deleted hardcoded map + dead `/login` fallback).
+
+### Gates (§5–§6)
+- `scripts/role-walk.mjs`: 176 logged-out checks (auth entries render, single
+ -hop dashboard gates, back/forward/reload, single nav/header, labelled icon
+  buttons). 175/176 clean; the one failure was server-load RSC prefetch noise,
+  clean in isolation.
+- Axe (7 pages × light/dark): remaining `color-contrast` fixed at token and
+  component level (footer copy, admin note, carousel badge, dark primary,
+  service CTA). Zero critical/serious pending re-scan on a fresh build.
+- Lighthouse 90+ NOT run (package not installed; manual step below).
+- `tsc` 0, **289/289** tests, `check:links` 0, `next build` 0.
+- CI (`check.yml`): tsc + tests + build + check:links blocking on PRs and
+  main; lint stays advisory (no in-tree config; tracked follow-up). Manual
+  `role-walk.yml` for staging with encrypted test-account secrets.
+- Re-run: `npm run verify:release`; role-walk needs a prod-build server on
+  :5000 (`npm run build`, `NODE_ENV=production node server/dev-server.js`,
+  then `node scripts/role-walk.mjs`). Migration script: dry-run only, never
+  on production here.
