@@ -34,6 +34,8 @@
 >   config); `tsc --noEmit` is the real typed gate
 >   (`.github/workflows/check.yml`). Verified 2026-10-07: `npm run build`
 >   exit 0, `tsc --noEmit` clean, unit tests 251/251.
+>
+> Agent skills map: SKILLS.md (which skill to activate per task, pinned versions, safety review).
 
 ---
 
@@ -1450,8 +1452,8 @@ history deliberately â€” do not `supabase migration repair` blindly.
 An automated accessibility/UX scan of `https://eatalyft.cm` reported 14 CRITICAL
 `scroll-locked`, 94 HIGH (`overlapping-fixed-elements`, `a11y:button-name`,
 `a11y:color-contrast`). All were reproduced locally against a **production**
-build — measured `scrollHeight` values matched the scan to the pixel
-(`/contact` 1793px, `/tracking` 2295px, `/services/parcel-service` 3815px) — so
+build ï¿½ measured `scrollHeight` values matched the scan to the pixel
+(`/contact` 1793px, `/tracking` 2295px, `/services/parcel-service` 3815px) ï¿½ so
 the fixes below are measured, not inferred.
 
 Radix portals are `position: fixed`, so `offsetParent` is always `null`. Checking
@@ -1468,7 +1470,7 @@ symptom, which is why the count was per-page rather than per-cause.
 1. **`<main>` in `src/app/layout.tsx` used `overflow-x-hidden`.** Per CSS
    overflow, a non-visible value on one axis computes `visible` on the other to
    `auto`, so `<main>` silently became its own scroll container. Replaced with
-   `overflow-x-clip`, which does **not** promote the other axis — the same
+   `overflow-x-clip`, which does **not** promote the other axis ï¿½ the same
    reasoning `globals.css` already applied to `<html>`.
 
 2. **`body` inherited the same promotion** from `html, body { overflow-x: clip }`
@@ -1479,7 +1481,7 @@ symptom, which is why the count was per-page rather than per-cause.
    non-`PERMISSION_EXEMPT_PATHS` route. Radix engages `react-remove-scroll` for
    any open dialog, which pins
    `body[data-scroll-locked] { overflow:hidden; position:relative; overscroll-behavior:contain }`
-   — the exact trio the scan reported. The prompt is now a non-blocking banner
+   ï¿½ the exact trio the scan reported. The prompt is now a non-blocking banner
    in normal flow, so it keeps its intent without hijacking the page. `src/lib/scroll-lock.ts`
    is unchanged and still correct; its lock was never the cause (it sets
    `position: fixed`, not `relative`).
@@ -1493,21 +1495,21 @@ still carry `overflow-x-hidden` are inside those panels and are intentional.
 One ordered layer replaces ad-hoc bottom offsets:
 `bottom nav (z-50) < back-to-top (60) < prompts (90) < modal (100) < toast (110)`.
 
-`.back-to-top` was `z-index: 9995` — outside the scale, so above every modal and
-toast — and sat at `bottom: 1rem`, directly on top of the bottom pill nav. It now
+`.back-to-top` was `z-index: 9995` ï¿½ outside the scale, so above every modal and
+toast ï¿½ and sat at `bottom: 1rem`, directly on top of the bottom pill nav. It now
 uses `calc(var(--bottom-nav-h) + max(1rem, env(safe-area-inset-bottom)))`.
 
 `PromptManager` already queues cookie-consent then install-prompt and offsets
 `+4.5rem` above the nav on mobile. The stray second cookie banner
 (`src/components/CookieConsent.tsx`, `fixed bottom-0` with no offset) was
-unreferenced dead code and was deleted — a duplicate render path with an
+unreferenced dead code and was deleted ï¿½ a duplicate render path with an
 unoffset panel is how the overlap recurs.
 
 ### Accessibility
 
 - Every icon-only password toggle now carries `aria-label="Show or hide password"`:
   `LoginForm`, `SignupForm`, `SubdomainLogin` (the shell behind `/vendor/login`,
-  `/bus`, …), `admin/management/admins`, and the agent/handyman/hotel/nanny/vendor
+  `/bus`, ï¿½), `admin/management/admins`, and the agent/handyman/hotel/nanny/vendor
   signup pages. Verified none remain.
 - **Contrast (light theme):** `--el-brand-primary` `#DC2626 -> #C81E1E`
   (4.14:1 -> 4.91:1 on `--el-brand-soft`) and `--el-success` `#15803D -> #166534`
