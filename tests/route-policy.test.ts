@@ -33,7 +33,7 @@ test('tracking is the ONE public app route', () => {
 });
 
 test('app pages are protected, panel pages are too', () => {
-  for (const p of ['/bus', '/food', '/games', '/esim', '/gift-cards', '/wallet', '/profile', '/parcel']) {
+  for (const p of ['/bus', '/food', '/games', '/wallet', '/profile', '/parcel']) {
     assert.equal(isProtectedPath(p), true, `${p} must be protected`);
     assert.equal(isPublicMarketingPath(p), false, `${p} must not be public marketing`);
   }
@@ -42,15 +42,23 @@ test('app pages are protected, panel pages are too', () => {
   }
 });
 
+test('guest product pages are public (no session)', () => {
+  // /esim and /gift-cards are browsable without sign-in (Task 2 whitelist).
+  for (const p of ['/esim', '/gift-cards']) {
+    assert.equal(isProtectedPath(p), false, `${p} must not be protected`);
+    assert.equal(classifyRoute(p), 'public', `${p} must classify public`);
+  }
+});
+
 test('classification agrees with the auth policy', () => {
   // Anything the middleware protects must not classify as public chrome, and
   // anything public must not be protected. (A third state, `panel`, is always
   // protected too.)
-  for (const p of ['/bus', '/food', '/games', '/hotels', '/esim', '/gift-cards', '/wallet', '/profile']) {
+  for (const p of ['/bus', '/food', '/games', '/hotels', '/wallet', '/profile']) {
     assert.equal(isProtectedPath(p), true, p);
     assert.notEqual(classifyRoute(p), 'public', `${p} classified public but is protected`);
   }
-  for (const p of ['/services', '/services/bus', '/track', '/about', '/blog']) {
+  for (const p of ['/services', '/services/bus', '/track', '/about', '/blog', '/esim', '/gift-cards']) {
     assert.equal(isProtectedPath(p), false, p);
     assert.equal(classifyRoute(p), 'public', `${p} should classify public`);
   }
@@ -66,8 +74,8 @@ test('every active service app route is protected', () => {
 });
 
 test('customers can reach customer-facing service panels, wrong roles cannot', () => {
-  // The four panels that double as customer flows.
-  for (const p of ['/handyman/dashboard', '/nanny/dashboard', '/creator/dashboard', '/shop']) {
+  // Panels that double as customer flows (/shop removed in consolidation).
+  for (const p of ['/handyman/dashboard', '/nanny/dashboard', '/creator/dashboard']) {
     assert.equal(canAccessPanel('customer', p), true, `customer should reach ${p}`);
   }
   // A driver must not reach the admin panel or the customer wallet.

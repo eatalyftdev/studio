@@ -341,10 +341,11 @@ export const SERVICES: ServiceConfig[] = [
     category: 'tech',
     status: 'active',
     isActive: true,
-    marketingSlug: 'esim-service',
-    appRoute: '/esim',
-    features: ['Instant activation', 'Multiple countries', 'No physical SIM', 'Flexible plans'],
-    hasAppRoute: true,
+      marketingSlug: 'esim-service',
+      appRoute: '/esim',
+      features: ['Instant activation', 'Multiple countries', 'No physical SIM', 'Flexible plans'],
+      // Public guest page (no session) — not a protected app route.
+      hasAppRoute: false,
     hasTracking: false,
     seo: {
       title: 'eSIM Data Plans | EataLyft',
@@ -361,10 +362,11 @@ export const SERVICES: ServiceConfig[] = [
     category: 'lifestyle',
     status: 'active',
     isActive: true,
-    marketingSlug: 'gift-cards-service',
-    appRoute: '/gift-cards',
-    features: ['Instant delivery', 'Custom amounts', 'Personal messages', 'No expiry'],
-    hasAppRoute: true,
+      marketingSlug: 'gift-cards-service',
+      appRoute: '/gift-cards',
+      features: ['Instant delivery', 'Custom amounts', 'Personal messages', 'No expiry'],
+      // Public guest page (no session) — not a protected app route.
+      hasAppRoute: false,
     hasTracking: false,
     seo: {
       title: 'Gift Cards | EataLyft',

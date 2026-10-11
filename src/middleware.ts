@@ -100,6 +100,11 @@ const PASSTHROUGH_PREFIXES = [
   '/verify',
   // Public discovery pages (tracking only - booking requires auth)
   '/track',
+  // Public guest pages (product discovery, no session). Listed explicitly so
+  // the public status survives even if someone re-adds them to the protected
+  // prefixes above — passthrough runs before the protected check.
+  '/gift-cards',
+  '/esim',
 ];
 
 /** File extensions that never need auth. */

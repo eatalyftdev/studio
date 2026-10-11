@@ -140,7 +140,8 @@ export function useLogin(options: UseLoginOptions = {}) {
       await m.revokeWebpushSubscriptions();
     } catch {}
     await fetch('/api/auth/session', { method: 'DELETE' })
-    router.replace(currentRole ? getLoginForRole(currentRole) : '/login')
+    // /login does not exist (308 → /user/login); never send users there.
+    router.replace(currentRole ? getLoginForRole(currentRole) : '/user/login')
   }
 
   return { login, logout, loading, error, setError }

@@ -465,6 +465,8 @@ const nextConfig = {
       ),
       // "Help" is a self-service destination, so the FAQ is the better first hop.
       { source: '/help', destination: '/faq', permanent: false },
+      // /tracking never existed as a route; the page is /track.
+      { source: '/tracking', destination: '/track', permanent: true },
       {
         source: '/:path*',
         has: [{ type: 'header', key: 'x-forwarded-proto', value: 'http' }],

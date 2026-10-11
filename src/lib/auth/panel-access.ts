@@ -55,8 +55,8 @@ const PANEL_ACCESS: Record<string, string[]> = {
   '/games':     ['customer'],
   '/wallet':    ['customer'],
   '/hotels':    ['customer'],
-  '/gift-cards': ['customer'],
-  '/esim':      ['customer'],
+  // /gift-cards and /esim are PUBLIC guest pages, not protected panels —
+  // no entry here by design (see middleware passthrough + subdomains.ts).
 };
 
 /** Admin subtree is fully auth-protected (bare + every subpage), minus its public auth pages. */

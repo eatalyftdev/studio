@@ -40,7 +40,7 @@ export const ROLE_LOGIN: Record<string, string> = {
   vendor:         '/vendor/login',
   driver:         '/driver/login',
   agent:          '/agent/login',
-  influencer:     '/influencer/login',
+  influencer:     '/creator/login',
   creator:        '/creator/login',
   handyman:       '/handyman/login',
   nanny:          '/nanny/login',
@@ -50,7 +50,7 @@ export const ROLE_LOGIN: Record<string, string> = {
   agency_manager: '/agency/login',
   sub_agent:      '/station/login',
   ledger:         '/ledger/login',
-  customer:       '/login',
+  customer:       '/user/login',
   realtor:        '/realtor/login',
   owner:          '/realtor/login',
 }

@@ -20,7 +20,8 @@ export const PROTECTED_PREFIXES = [
   '/history',
   '/chat',
   '/settings',
-  // User app routes (require customer role)
+  // User app routes (require customer role). /gift-cards and /esim are
+  // PUBLIC guest pages (see middleware PASSTHROUGH_PREFIXES), not protected.
   '/bus',
   '/parcel',
   '/food',
@@ -30,8 +31,6 @@ export const PROTECTED_PREFIXES = [
   '/nanny',
   '/creator',
   '/shop',
-  '/gift-cards',
-  '/esim',
 ].filter((v, i, a) => a.indexOf(v) === i);
 
 /**

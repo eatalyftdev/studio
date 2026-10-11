@@ -34,6 +34,10 @@ const PUBLIC_PREFIXES = [
   '/travel',
   '/trips',
   '/realty',
+  // Public guest pages (no session): product discovery anyone can browse.
+  // Moved here from APP_PREFIXES — they render public chrome, never BottomNav.
+  '/esim',
+  '/gift-cards',
   // Public tracking: the ONE app route that stays open. IDs are
   // non-guessable, the response is minimal (status/timeline/ETA) and the
   // route is rate-limited — see src/lib/subdomains.ts PUBLIC_TRACKING_PREFIXES.
@@ -46,7 +50,6 @@ const PUBLIC_PREFIXES = [
   '/payment',
   '/payout',
   '/service-unavailable',
-  '/store',
   '/unauthorized',
 ];
 
@@ -60,13 +63,10 @@ const APP_PREFIXES = [
   '/food',
   '/games',
   '/hotels',
-  '/esim',
-  '/gift-cards',
   '/checkout',
   '/chat',
   '/cart',
   '/scan',
-  '/shop',
   '/notifications',
 ];
 
@@ -81,7 +81,6 @@ const PANEL_PREFIXES = [
   '/nanny',
   '/realtor',
   '/creator',
-  '/influencer',
   '/dispatch',
   '/ledger',
   '/station',
