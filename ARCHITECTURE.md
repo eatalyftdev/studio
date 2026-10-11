@@ -1442,3 +1442,94 @@ version `20260607`) because the directory mixes forward and reverse files with
 date-only version names. Apply via the SQL editor in version order, or repair
 history deliberately â€” do not `supabase migration repair` blindly.
 
+
+---
+
+## 33. Scroll ownership, floating-UI order and a11y (audited 2026-10-11)
+
+An automated accessibility/UX scan of `https://eatalyft.cm` reported 14 CRITICAL
+`scroll-locked`, 94 HIGH (`overlapping-fixed-elements`, `a11y:button-name`,
+`a11y:color-contrast`). All were reproduced locally against a **production**
+build — measured `scrollHeight` values matched the scan to the pixel
+(`/contact` 1793px, `/tracking` 2295px, `/services/parcel-service` 3815px) — so
+the fixes below are measured, not inferred.
+
+Radix portals are `position: fixed`, so `offsetParent` is always `null`. Checking
+`offsetParent === null` to decide whether a dialog is visible gives a false
+answer and sends you looking for the wrong root cause. That mistake cost real
+time here.
+
+### Scroll ownership: three independent defects, one symptom
+
+All three made the wheel land in a scroller that never grows, while
+`window.scrollTo` kept working. Any one of them alone produces the reported
+symptom, which is why the count was per-page rather than per-cause.
+
+1. **`<main>` in `src/app/layout.tsx` used `overflow-x-hidden`.** Per CSS
+   overflow, a non-visible value on one axis computes `visible` on the other to
+   `auto`, so `<main>` silently became its own scroll container. Replaced with
+   `overflow-x-clip`, which does **not** promote the other axis — the same
+   reasoning `globals.css` already applied to `<html>`.
+
+2. **`body` inherited the same promotion** from `html, body { overflow-x: clip }`
+   in the "Horizontal Scroll Prevention" guard. `clip` is now on `<html>` only,
+   and `overscroll-behavior` was moved off `<body>` for the same reason.
+
+3. **`PermissionGate` auto-opened an `AlertDialog`** on every first visit to a
+   non-`PERMISSION_EXEMPT_PATHS` route. Radix engages `react-remove-scroll` for
+   any open dialog, which pins
+   `body[data-scroll-locked] { overflow:hidden; position:relative; overscroll-behavior:contain }`
+   — the exact trio the scan reported. The prompt is now a non-blocking banner
+   in normal flow, so it keeps its intent without hijacking the page. `src/lib/scroll-lock.ts`
+   is unchanged and still correct; its lock was never the cause (it sets
+   `position: fixed`, not `relative`).
+
+Role panels keep their single inner scroller, declared only as
+`[data-scroll-owner="panel"]` in `PanelShell`. Page-level `<main>` elements that
+still carry `overflow-x-hidden` are inside those panels and are intentional.
+
+### Floating-UI ordering
+
+One ordered layer replaces ad-hoc bottom offsets:
+`bottom nav (z-50) < back-to-top (60) < prompts (90) < modal (100) < toast (110)`.
+
+`.back-to-top` was `z-index: 9995` — outside the scale, so above every modal and
+toast — and sat at `bottom: 1rem`, directly on top of the bottom pill nav. It now
+uses `calc(var(--bottom-nav-h) + max(1rem, env(safe-area-inset-bottom)))`.
+
+`PromptManager` already queues cookie-consent then install-prompt and offsets
+`+4.5rem` above the nav on mobile. The stray second cookie banner
+(`src/components/CookieConsent.tsx`, `fixed bottom-0` with no offset) was
+unreferenced dead code and was deleted — a duplicate render path with an
+unoffset panel is how the overlap recurs.
+
+### Accessibility
+
+- Every icon-only password toggle now carries `aria-label="Show or hide password"`:
+  `LoginForm`, `SignupForm`, `SubdomainLogin` (the shell behind `/vendor/login`,
+  `/bus`, …), `admin/management/admins`, and the agent/handyman/hotel/nanny/vendor
+  signup pages. Verified none remain.
+- **Contrast (light theme):** `--el-brand-primary` `#DC2626 -> #C81E1E`
+  (4.14:1 -> 4.91:1 on `--el-brand-soft`) and `--el-success` `#15803D -> #166534`
+  (4.38:1 -> 6.15:1 on `--el-success-soft`). `--muted-foreground` `45.1% -> 40%`.
+  Dark-mode values are unchanged; light-on-dark already cleared AA.
+- `text-primary/30` on the oversized service counters failed even the 3:1
+  large-text threshold; raised to `/60`.
+- ~180 `text-white/40` / `text-white/50` occurrences across the panels sit at
+  3.4-4.4:1 on `#111118`. Raised once in `globals.css` (`/40 -> /55`,
+  `/50 -> /70`) rather than at ~180 call sites, shifting the alphas so the
+  hierarchy survives.
+- The dark auth forms hardcoded `text-zinc-500` / `text-gray-500`
+  (~4.1:1 on `#111118`); moved to `-400`, ~7.4:1.
+
+### Verification
+
+`npm run build` exit 0, `tsc --noEmit` exit 0, **270/270** unit tests,
+`check:links` clean over 856 URLs. Wheel scrolling re-measured on `/`,
+`/services/parcel-service`, `/tracking`, `/listings`, `/payments`, `/contact`,
+`/privacy` at mobile (390x812) and desktop (1280x900): all 14 combinations now
+scroll, previously 0.
+
+`npm run verify:release` covers tsc + check:links + tests + the pre-launch TODO
+audit. Note CI (`.github/workflows/check.yml`) still runs only `tsc` and advisory
+lint, so these gates remain local until that workflow is updated.

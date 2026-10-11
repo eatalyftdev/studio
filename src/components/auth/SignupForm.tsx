@@ -168,7 +168,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
         <div className="text-center">
           <Loader2 className="w-10 h-10 animate-spin mx-auto mb-4" style={{ color: accent }} />
           <p className="text-white font-semibold">Creating your account…</p>
-          <p className="text-zinc-500 text-sm mt-1">This will only take a moment.</p>
+          <p className="text-zinc-400 text-sm mt-1">This will only take a moment.</p>
         </div>
       </div>
     );
@@ -188,7 +188,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
             <div>
               <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-2">Full Name</label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                 <input
                   type="text"
                   value={name}
@@ -206,7 +206,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
             <div>
               <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-2">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                 <input
                   type="email"
                   value={email}
@@ -224,7 +224,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
             <div>
               <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-2">Phone <span className="text-zinc-600 normal-case font-normal">(optional)</span></label>
               <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                 <input
                   type="tel"
                   value={phone}
@@ -244,7 +244,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
             <div>
               <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-2">Password</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
@@ -255,7 +255,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
                   disabled={loading}
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-lg pl-10 pr-10 py-3 text-white placeholder-zinc-600 text-sm focus:outline-none focus:border-zinc-500 transition disabled:opacity-50"
                 />
-                <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition" tabIndex={-1}>
+                <button type="button" onClick={() => setShowPassword(v => !v)} aria-label="Show or hide password" className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-300 transition" tabIndex={-1}>
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
@@ -266,7 +266,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
             <div>
               <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-2">Confirm Password</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                 <input
                   type="password"
                   value={confirm}
@@ -312,7 +312,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
 
           {/* Login link */}
           {config?.loginPath && (
-            <p className="text-center text-sm text-zinc-500 mt-6">
+            <p className="text-center text-sm text-zinc-400 mt-6">
               Already have an account?{' '}
               <Link href={config.loginPath} className="font-semibold hover:text-white transition" style={{ color: accent }}>
                 Sign in

@@ -122,7 +122,9 @@
   --secondary: 0 0% 96.1%;
   --secondary-foreground: 0 0% 9%;
   --muted: 0 0% 96.1%;
-  --muted-foreground: 0 0% 45.1%;
+  /* 40% not 45.1%: muted text above ~45% grey on a `bg-muted/40` tab strip was
+     landing just under AA. 40% clears 5.7:1 on white. */
+  --muted-foreground: 0 0% 40%;
   --accent: 0 0% 96.1%;
   --accent-foreground: 0 0% 9%;
   --destructive: 0 84.2% 60.2%;
@@ -233,19 +235,26 @@ img, video { max-width: 100%; display: block; }
   --el-text-muted:   #52525B;
   --el-ink:          #0A0A0A;
 
-  /* Brand */
-  --el-brand-primary:     #DC2626;
-  --el-brand-hover:       #B91C1C;
-  --el-brand-active:      #991B1B;
-  --el-brand-fg:          #FFFFFF;
-  --el-brand-soft:        rgba(220, 38, 38, 0.10);
-  --el-brand-soft-strong: rgba(220, 38, 38, 0.18);
-  --el-brand-gradient:    linear-gradient(135deg, #EF4444 0%, #7F1D1D 100%);
+/* Brand */
+/* WCAG 2.1 AA (4.5:1 for body text). Both the brand and success text tokens sit
+   on a 10-12% tinted "soft" background, which lifts the effective background
+   luminance and was pulling measured contrast below 4.5:1:
+     #DC2626 on --el-brand-soft  -> 4.14:1   (now 4.91:1)
+     #15803D on --el-success-soft -> 4.38:1  (now 6.15:1)
+   Both still clear 4.5:1 where they are used as a fill under --el-brand-fg.
+   Dark-mode values below are unchanged: light-on-dark already clears AA. */
+--el-brand-primary:     #C81E1E;
+--el-brand-hover:       #B91C1C;
+--el-brand-active:      #991B1B;
+--el-brand-fg:          #FFFFFF;
+--el-brand-soft:        rgba(220, 38, 38, 0.10);
+--el-brand-soft-strong: rgba(220, 38, 38, 0.18);
+--el-brand-gradient:    linear-gradient(135deg, #EF4444 0%, #7F1D1D 100%);
   --el-glow:              rgba(220, 38, 38, 0.22);
   --el-glow-strong:       rgba(220, 38, 38, 0.35);
 
   /* Status */
-  --el-success:      #15803D;
+  --el-success:      #166534;
   --el-success-soft: rgba(21, 128, 61, 0.10);
   --el-warning:      #B45309;
   --el-warning-soft: rgba(180, 83, 9, 0.10);
@@ -646,9 +655,16 @@ img, video, iframe, table, pre { max-width: 100%; }
 p, span, li, td, th, h1, h2, h3, h4, h5, h6 { overflow-wrap: break-word; word-break: break-word; }
 
 /* ── Horizontal Scroll Prevention ──────────────────────────────────── */
-/* Use `clip` instead of `hidden` — `hidden` creates a scroll container on
-   <html> which can swallow mouse-wheel events and break vertical scroll. */
-html, body { overflow-x: clip; max-width: 100vw; }
+/* `clip` on <html> ONLY. Putting it on <body> as well is what made body a
+   scroll container: per CSS overflow, a non-visible value on one axis
+   computes `visible` on the other to `auto`, so body silently acquired its
+   own overflow-y scroll context. The wheel then targeted that nested
+   scroller, which never grew past the viewport, so the page stopped
+   scrolling while window.scrollTo kept working — the exact symptom reported
+   against /, /listings and friends. The document must stay the single
+   scroller (see the scroll-ownership rule on body above). */
+html { overflow-x: clip; }
+body { max-width: 100vw; }
 
 /* ── Dynamic Viewport Height (dvh) ─────────────────────────────────── */
 /* Avoids 100vh issues in mobile browsers and WebViews */
@@ -798,10 +814,17 @@ img[loading="lazy"] {
   }
 
   /* Smooth iOS scroll inside scrollable containers */
-  html, body {
+  /* html only, never body: overscroll-behavior on an element that is itself a
+     scroll root steals the wheel's scroll context. body has overflow: visible
+     (see the horizontal-clip note above) and must not be a scroll root. */
+  html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
-    overscroll-behavior-y: none; /* prevent iOS rubber-band on body */
+    overscroll-behavior-y: none; /* prevent iOS rubber-band on the document */
+  }
+  body {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   /* Use dynamic viewport height where possible, fallback to vh */
@@ -835,6 +858,20 @@ img[loading="lazy"] {
     scroll-margin-top: 6rem;
     scroll-margin-bottom: 6rem;
   }
+
+  /* -- Contrast floor for low-alpha white on dark surfaces ----------------- */
+  /* ~180 `text-white/40` and `text-white/50` occurrences across the role panels
+     and the auth screens land between 3.4:1 and 4.4:1 on the near-black surfaces
+     they sit on (#111118 and friends) - under WCAG AA for body text. Chasing each
+     call site would be ~180 edits that drift as new panels are added, so the
+     floor is raised once here.
+
+     Declared in `utilities` so it compiles after Tailwind's own and wins without
+     !important. The alphas are shifted rather than collapsed so the visual
+     hierarchy (/40 fainter than /50) survives: /40 -> /55 is 6.3:1 and
+     /50 -> /70 is 9.4:1 against #111118. */
+  .text-white\/40 { color: rgb(255 255 255 / 0.55); }
+  .text-white\/50 { color: rgb(255 255 255 / 0.70); }
 }
 
 
@@ -966,7 +1003,16 @@ img[loading="lazy"] {
 .skip-to-content { position: fixed; left: 1rem; top: -4rem; z-index: 10000; padding: .7rem 1rem; border-radius: .75rem; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-weight: 700; transition: top .2s ease; }
 .skip-to-content:focus { top: 1rem; }
 .scroll-progress { position: fixed; z-index: 9998; top: 0; left: 0; height: 3px; background: hsl(var(--primary)); box-shadow: 0 0 12px hsl(var(--primary) / .65); transition: width .08s linear; }
-.back-to-top { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2.5rem; position: fixed; z-index: 9995; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); border: 1px solid hsl(var(--border)); border-radius: 999px; background: hsl(var(--background) / .88); color: hsl(var(--foreground)); box-shadow: 0 8px 24px hsl(0 0% 0% / .12); backdrop-filter: blur(10px); transition: transform .2s ease, background .2s ease, color .2s ease; }
+  /* ── Floating UI ordering ──────────────────────────────────────────────────
+     One ordered layer instead of competing ad-hoc bottom offsets. Order, top to
+     bottom: bottom nav (50) < back-to-top < cookie consent / prompts (90) <
+     modal (100) < toast (110). Previously .back-to-top used z-index 9995 — a
+     number outside the scale that put it above every modal and toast — and sat
+     at `bottom: 1rem`, which landed directly on top of the bottom pill nav.
+
+     Safe-area is folded into the offset, not the element, so the two never
+     compound the way they did when both the layer and the child added it. */
+  .back-to-top { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2.5rem; position: fixed; z-index: 60; right: max(1rem, env(safe-area-inset-right)); bottom: calc(var(--bottom-nav-h) + max(1rem, env(safe-area-inset-bottom))); border: 1px solid hsl(var(--border)); border-radius: 999px; background: hsl(var(--background) / .88); color: hsl(var(--foreground)); box-shadow: 0 8px 24px hsl(0 0% 0% / .12); backdrop-filter: blur(10px); transition: transform .2s ease, background .2s ease, color .2s ease; }
 .back-to-top:hover { transform: translateY(-2px); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 [data-loading="true"] { cursor: progress; opacity: .7; }
 [data-form-status="success"] { border-color: #16a34a !important; background: rgb(22 163 74 / .08); }

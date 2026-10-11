@@ -51,7 +51,7 @@ function AdminLoginForm() {
 
       const idToken = await getIdToken(credential.user, true);
 
-      const res = await fetch('/api/auth/session', {
+const res = await fetch('/api/auth/session', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ idToken, role: 'admin' }),
@@ -109,7 +109,7 @@ function AdminLoginForm() {
           <h1 className="text-2xl font-black tracking-tighter text-white uppercase">
             Admin Portal
           </h1>
-          <p className="text-xs text-gray-500 mt-1 font-medium uppercase tracking-widest">
+          <p className="text-xs text-gray-400 mt-1 font-medium uppercase tracking-widest">
             EataLyft Horizon — Restricted Access
           </p>
         </div>
@@ -121,7 +121,7 @@ function AdminLoginForm() {
                 Email Address
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
                 <input
                   type="email"
                   value={email}
@@ -139,7 +139,7 @@ function AdminLoginForm() {
                 Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
@@ -152,7 +152,8 @@ function AdminLoginForm() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(v => !v)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+                  aria-label="Show or hide password"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-300 transition-colors"
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>

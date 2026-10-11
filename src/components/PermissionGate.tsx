@@ -3,19 +3,9 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { MapPin, Bell, AlertTriangle, ExternalLink } from 'lucide-react';
+import { MapPin, Bell, AlertTriangle } from 'lucide-react';
 import { hasRequestedPermissions, setPermissionsRequested } from '@/lib/permissions-store';
 import { useFCM } from '@/hooks/use-fcm';
-import { Button } from '@/components/ui/button';
 
 const PERMISSION_EXEMPT_PATHS = [
   '/',
@@ -152,103 +142,97 @@ export default function PermissionGate({ children }: { children: React.ReactNode
 
   return (
     <>
-      {/* Initial permission request dialog */}
-      <AlertDialog open={showPermissionDialog} onOpenChange={setShowPermissionDialog}>
-        <AlertDialogContent className="bg-background-dark border-card-border max-w-[90vw] rounded-2xl">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-white text-2xl font-bold tracking-tight">
-              Unlock Full Experience
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-[#cb9090] font-medium">
-              Eatalyft works best when we can communicate with you and know your location.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="flex items-start gap-4 bg-surface-dark p-4 rounded-xl border border-white/5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <MapPin className="h-6 w-6" />
+      {/* Non-blocking permission prompt.
+          Deliberately NOT an AlertDialog: Radix engages react-remove-scroll
+          while any dialog is open, which pins `body[data-scroll-locked]`
+          (overflow:hidden; position:relative; overscroll-behavior:contain) and
+          makes the whole page unscrollable. Auto-opening such a dialog on every
+          first visit to a non-exempt path is what produced the 14 CRITICAL
+          scroll-locked findings — /tracking, /contact, /privacy, /payments and
+          every /services/* marketing page. The prompt now renders in normal
+          flow at the top, so it keeps its conversion intent, keeps scrolling,
+          and never competes with the fixed bottom-UI stack. */}
+      {showPermissionDialog && (
+        <div className="w-full border-b border-amber-500/25 bg-surface-dark px-4 py-4 sm:px-6">
+          <div className="mx-auto w-full max-w-3xl rounded-2xl border border-white/5 bg-background-dark p-5 shadow-xl">
+            <div className="flex items-start gap-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <MapPin className="h-5 w-5 text-primary" />
               </div>
-              <div className="flex-1">
-                <h4 className="font-bold text-white text-sm">Real-time Logistics</h4>
-                <p className="text-xs text-white/50 leading-relaxed">
-                  Enable location access to connect you with nearby services and ensure real-time tracking.
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-bold tracking-tight text-white sm:text-lg">
+                  Unlock Full Experience
+                </h2>
+                <p className="mt-1 text-sm font-medium leading-relaxed text-[#cb9090]">
+                  Eatalyft works best when we can communicate with you and know your location.
                 </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4 bg-surface-dark p-4 rounded-xl border border-white/5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Bell className="h-6 w-6" />
-              </div>
-              <div className="flex-1">
-                <h4 className="font-bold text-white text-sm">Instant Alerts</h4>
-                <p className="text-xs text-white/50 leading-relaxed">
-                  Turn on notifications to receive instant updates about your rides, messages, and activity.
-                </p>
-              </div>
-            </div>
-          </div>
-          <AlertDialogFooter className="flex-col gap-2">
-            <AlertDialogAction
-              onClick={requestAllPermissions}
-              className="w-full h-12 bg-primary hover:bg-red-600 font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20"
-            >
-              Enable Smart Services
-            </AlertDialogAction>
-            <Button
-              variant="ghost"
-              className="w-full h-10 text-white/40 text-xs hover:text-white/60"
-              onClick={() => { setShowPermissionDialog(false); setPermissionsRequested(); }}
-            >
-              Not now
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Denied permissions re-enable guide */}
-      <AlertDialog open={showDeniedGuide} onOpenChange={setShowDeniedGuide}>
-        <AlertDialogContent className="bg-background-dark border-card-border max-w-[90vw] rounded-2xl">
-          <AlertDialogHeader>
-            <div className="flex items-center gap-3 mb-1">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10">
-                <AlertTriangle className="h-5 w-5 text-amber-400" />
-              </div>
-              <AlertDialogTitle className="text-white text-xl font-bold tracking-tight">
-                Permissions Blocked
-              </AlertDialogTitle>
-            </div>
-            <AlertDialogDescription className="text-white/50 text-sm">
-              Some permissions were denied. You can re-enable them anytime in your browser settings.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <div className="space-y-3 py-3">
-            {deniedList.map((perm) => (
-              <div key={perm} className="flex items-start gap-3 bg-amber-500/5 border border-amber-500/15 p-3.5 rounded-xl">
-                <div className="mt-0.5">{permissionIcon[perm]}</div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold text-white text-sm">{permissionLabel[perm]} Denied</p>
-                  <p className="text-xs text-white/50 mt-0.5 leading-relaxed">{permissionDesc[perm]}</p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <button
+                    type="button"
+                    onClick={requestAllPermissions}
+                    className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-xs font-bold uppercase tracking-widest shadow-lg shadow-primary/20 transition-colors hover:bg-red-600 sm:w-auto"
+                  >
+                    Enable Smart Services
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPermissionDialog(false);
+                      setPermissionsRequested();
+                    }}
+                    className="inline-flex h-12 w-full items-center justify-center rounded-xl px-5 text-xs font-medium text-white/40 transition-colors hover:text-white/60 sm:w-auto"
+                  >
+                    Not now
+                  </button>
                 </div>
               </div>
-            ))}
-
-            <div className="bg-surface-dark border border-white/5 p-3.5 rounded-xl">
-              <p className="text-xs font-bold text-white/70 uppercase tracking-widest mb-2">How to re-enable</p>
-              <p className="text-xs text-white/50 leading-relaxed">{getBrowserSettingsGuide()}</p>
             </div>
           </div>
+        </div>
+      )}
 
-          <AlertDialogFooter>
-            <AlertDialogAction
-              className="w-full h-11 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 font-bold uppercase tracking-widest text-xs"
-              onClick={() => setShowDeniedGuide(false)}
-            >
-              Got it
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Denied-permissions re-enable guide. Same reasoning as above: a modal
+          here would re-lock the page the way the permission prompt did. */}
+      {showDeniedGuide && (
+        <div className="w-full border-b border-amber-500/25 bg-surface-dark px-4 py-4 sm:px-6">
+          <div className="mx-auto w-full max-w-3xl rounded-2xl border border-white/5 bg-background-dark p-5 shadow-xl">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/10">
+                <AlertTriangle className="h-5 w-5 text-amber-400" />
+              </div>
+              <h2 className="text-base font-bold tracking-tight text-white">Permissions Blocked</h2>
+            </div>
+            <p className="mt-2 text-sm text-white/50">
+              Some permissions were denied. You can re-enable them anytime in your browser settings.
+            </p>
+
+            <div className="mt-4 space-y-3">
+              {deniedList.map((perm) => (
+                <div key={perm} className="flex items-start gap-3 rounded-xl border border-amber-500/15 bg-amber-500/5 p-3.5">
+                  <div className="mt-0.5">{permissionIcon[perm]}</div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-white">{permissionLabel[perm]} Denied</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-white/50">{permissionDesc[perm]}</p>
+                  </div>
+                </div>
+              ))}
+
+              <div className="rounded-xl border border-white/5 bg-surface-dark p-3.5">
+                <p className="mb-2 text-xs font-bold uppercase tracking-widest text-white/70">How to re-enable</p>
+                <p className="text-xs leading-relaxed text-white/50">{getBrowserSettingsGuide()}</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowDeniedGuide(false)}
+                className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 px-5 text-xs font-bold uppercase tracking-widest text-amber-400 transition-colors hover:bg-amber-500/20 sm:w-auto"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {children}
     </>

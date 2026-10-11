@@ -143,7 +143,7 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
                 Email Address
               </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                 <input
                   type="email"
                   value={email}
@@ -165,13 +165,13 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-zinc-500 hover:text-zinc-300 transition"
+                  className="text-xs text-zinc-400 hover:text-zinc-300 transition"
                 >
                   Forgot password?
                 </Link>
               </div>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
@@ -185,7 +185,8 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
                 <button
                   type="button"
                   onClick={() => setShowPassword(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition"
+                  aria-label="Show or hide password"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-300 transition"
                   tabIndex={-1}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -217,7 +218,7 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
 
           {/* Signup link — only for roles that allow self-signup */}
           {signupPath && (
-            <p className="text-center text-sm text-zinc-500 mt-6">
+            <p className="text-center text-sm text-zinc-400 mt-6">
               Don't have an account?{' '}
               <Link href={signupPath} className="font-semibold hover:text-white transition" style={{ color: accent }}>
                 Create one

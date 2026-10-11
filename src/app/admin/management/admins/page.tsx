@@ -298,7 +298,7 @@ function CreateAdminDialog({
                   onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                   className="pr-10"
                 />
-                <button type="button" onClick={() => setShowPw(s => !s)}
+                <button type="button" onClick={() => setShowPw(s => !s)} aria-label="Show or hide password"
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                   {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>

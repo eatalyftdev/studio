@@ -119,7 +119,7 @@ export function RoleAuthShell({ role, type, children, title, subtitle }: RoleAut
         {/* Bottom link */}
         {(type === 'login' ? signupEnabled : true) && (
           <div className="relative z-10 p-8 xl:p-10 border-t border-white/5">
-            <p className="text-gray-500 text-sm">
+            <p className="text-gray-400 text-sm">
               {type === 'login' ? "Don't have an account? " : 'Already have an account? '}
               <Link
                 href={altPath}
@@ -168,7 +168,7 @@ export function RoleAuthShell({ role, type, children, title, subtitle }: RoleAut
             {/* Mobile alt link */}
             {(type === 'login' ? signupEnabled : true) && (
               <div className="lg:hidden mt-6 text-center">
-                <p className="text-gray-500 text-sm">
+                <p className="text-gray-400 text-sm">
                   {type === 'login' ? "Don't have an account? " : 'Already have an account? '}
                   <Link
                     href={altPath}
@@ -208,7 +208,7 @@ export function AuthInput({
     <div className="space-y-1.5">
       <div className="relative">
         {Icon && (
-          <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none" />
+          <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
         )}
         <input
           {...props}

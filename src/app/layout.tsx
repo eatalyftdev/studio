@@ -220,7 +220,15 @@ export default function RootLayout({
                   <CartProvider>
                     <SocketProvider>
                       <AppInitializer>
-                        <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col min-h-dvh w-full overflow-x-hidden">
+                        <main
+        id="main-content"
+        tabIndex={-1}
+        /* clip, not hidden: `overflow-x: hidden` computes `overflow-y: visible`
+           to `auto` (CSS overflow), which made <main> its own scroll container
+           and swallowed the wheel on every page. `clip` does not promote the
+           other axis, so the document stays the single scroller. */
+        className="flex-1 flex flex-col min-h-dvh w-full overflow-x-clip"
+      >
                           {children}
                         </main>
                         <PromptManager />
