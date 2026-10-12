@@ -47,6 +47,10 @@ export default {
           soft: 'var(--el-brand-soft)',
           'soft-strong': 'var(--el-brand-soft-strong)',
           glow: 'var(--el-glow)',
+          // Small red body text on soft/tinted backgrounds (§7 brand decision).
+          // --el-brand-primary (#DC2626) passes on fills but measures 4.14:1
+          // as small text on soft tints; use text-brand-red-text there instead.
+          'red-text': 'var(--el-brand-text)',
         },
         surface: {
           DEFAULT: 'var(--el-bg-surface)',

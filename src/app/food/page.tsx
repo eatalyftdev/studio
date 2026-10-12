@@ -499,7 +499,7 @@ export default function FoodPage() {
           <p className="mt-6 text-lg leading-relaxed text-white/60">The public Eatz and restaurant catalogue has been removed while EataLyft focuses on bus booking, hotel stays, handyman services, nanny and care, Agent fulfillment, and EataPay.</p>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
             <Link href="/services" className="rounded-full bg-[#c05a41] px-5 py-3 text-center text-sm font-medium text-white hover:bg-[#d06a4f]">Explore active services</Link>
-            <Link href="/parcel" className="rounded-full border border-white/10 px-5 py-3 text-center text-sm font-medium text-white hover:bg-white/5">Request Agent delivery</Link>
+            <Link href="/services/parcel-service" className="rounded-full border border-white/10 px-5 py-3 text-center text-sm font-medium text-white hover:bg-white/5">Request Agent delivery</Link>
           </div>
           <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">Legacy food records and code remain preserved; no restaurant ordering entry point is promoted in the frontend.</p>
         </div>

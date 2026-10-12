@@ -187,9 +187,9 @@ export default function BlogClientPage() {
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="text-lg font-black uppercase tracking-tighter text-primary">EataLyft</Link>
           <div className="hidden sm:flex items-center gap-6 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            <Link href="/ride" className="hover:text-foreground transition-colors">Rides</Link>
-            <Link href="/food" className="hover:text-foreground transition-colors">Food</Link>
-            <Link href="/parcel" className="hover:text-foreground transition-colors">Parcel</Link>
+            <Link href="/services/ride-service" className="hover:text-foreground transition-colors">Rides</Link>
+            <Link href="/services/food-service" className="hover:text-foreground transition-colors">Food</Link>
+            <Link href="/services/parcel-service" className="hover:text-foreground transition-colors">Parcel</Link>
           </div>
           <Button asChild size="sm" className="h-9 px-5 font-black uppercase tracking-widest text-[10px] rounded-xl">
             <Link href="/user/login">Get Started</Link>
@@ -278,10 +278,10 @@ export default function BlogClientPage() {
           <p className="text-foreground/60 font-medium max-w-md mx-auto">Book rides, order food, send parcels, and earn money — all in one app across Cameroon.</p>
           <div className="flex flex-wrap gap-3 justify-center pt-2">
             <Button asChild className="bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] h-14 px-10 rounded-xl shadow-xl shadow-primary/30">
-              <Link href="/ride">Book a Ride</Link>
+              <Link href="/services/ride-service">Book a Ride</Link>
             </Button>
             <Button asChild variant="outline" className="border-foreground/20 text-foreground/80 hover:bg-foreground/5 font-black uppercase tracking-widest text-[10px] h-14 px-10 rounded-xl">
-              <Link href="/food">Order Food</Link>
+              <Link href="/services/food-service">Order Food</Link>
             </Button>
           </div>
         </div>

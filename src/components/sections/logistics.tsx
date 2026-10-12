@@ -56,7 +56,7 @@ export default function LogisticsSection() {
               Leverage our robust network for fast, reliable, and efficient deliveries. We handle the complexities so you can focus on what matters most.
             </p>
             <Button size="lg" className="mt-8 group" asChild>
-                <Link href="/parcel">
+                <Link href="/services/parcel-service">
                     Send a Parcel <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
                 </Link>
             </Button>

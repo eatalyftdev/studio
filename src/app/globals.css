@@ -170,7 +170,33 @@ a {
   text-decoration: none;
   transition: color 0.2s ease;
 }
-a:hover { color: hsl(var(--primary)); text-decoration: underline; }
+a:hover { color: hsl(var(--primary)); }
+/* Underline lives ONLY on inline links inside prose paragraphs and form
+   helper text — never on cards, buttons, nav items or CTAs, and never on
+   their descendants. The old global `a:hover { text-decoration: underline }`
+   painted lines across every anchor-wrapped card on hover/tap, including
+   inherited underlines on children. */
+p > a:not([class*="no-underline"]),
+.form-helper a:not([class*="no-underline"]),
+li > a.inline-link {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  text-decoration-thickness: from-font;
+}
+p > a:not([class*="no-underline"]):hover,
+.form-helper a:not([class*="no-underline"]):hover,
+li > a.inline-link:hover {
+  text-decoration-thickness: 2px;
+}
+/* Keyboard users keep a designed indicator even where a component forgot its
+   own ring: brand ring, offset, never the browser default. Pointer/touch
+   interaction shows no outline (tap highlight is already transparent globally).
+   Components carrying their own focus-visible:ring-* keep exactly that. */
+:where(a, button, [role="button"], input, select, textarea):focus-visible:not([class*="focus-visible:ring"]) {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 
 img, video { max-width: 100%; display: block; }
 
@@ -239,14 +265,12 @@ img, video { max-width: 100%; display: block; }
   --el-ink:          #0A0A0A;
 
 /* Brand */
-/* WCAG 2.1 AA (4.5:1 for body text). Both the brand and success text tokens sit
-   on a 10-12% tinted "soft" background, which lifts the effective background
-   luminance and was pulling measured contrast below 4.5:1:
-     #DC2626 on --el-brand-soft  -> 4.14:1   (now 4.91:1)
-     #15803D on --el-success-soft -> 4.38:1  (now 6.15:1)
-   Both still clear 4.5:1 where they are used as a fill under --el-brand-fg.
-   Dark-mode values below are unchanged: light-on-dark already clears AA. */
---el-brand-primary:     #C81E1E;
+/* WCAG 2.1 AA split (see §7 brand decision): --el-brand-primary stays #DC2626
+   for fills, buttons with white text (4.83:1), icons and large text.
+   Small red body text on soft/tinted backgrounds uses --el-brand-text #C81E1E
+   instead (#DC2626 measured 4.14:1 there). Both documented in the tokens. */
+--el-brand-primary:     #DC2626;
+--el-brand-text:        #C81E1E;
 --el-brand-hover:       #B91C1C;
 --el-brand-active:      #991B1B;
 --el-brand-fg:          #FFFFFF;

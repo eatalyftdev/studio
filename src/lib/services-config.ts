@@ -166,6 +166,31 @@ export const SERVICES: ServiceConfig[] = [
 
   // Services
   {
+    slug: 'ride',
+    name: 'Ride Hailing',
+    nameFr: 'VTC et courses',
+    shortDescription: 'Book a ride across town in minutes.',
+    shortDescriptionFr: 'Réservez une course en ville en quelques minutes.',
+    longDescription: 'Book moto and car rides across town with upfront pricing, live driver tracking, and secure cashless payment.',
+    longDescriptionFr: 'Réservez motos et voitures en ville avec prix affichés, suivi chauffeur en direct et paiement sécurisé sans espèces.',
+    icon: 'Car',
+    category: 'transport',
+    status: 'active',
+    isActive: true,
+    marketingSlug: 'ride-service',
+    appRoute: '/ride',
+    requiredRole: 'customer',
+    features: ['Upfront pricing', 'Live driver tracking', 'Cashless payment', 'Trip history', 'Safety toolkit'],
+    pricing: { startingFrom: 300, currency: 'XAF', unit: '/trip' },
+    hasAppRoute: true,
+    hasTracking: false,
+    seo: {
+      title: 'Ride Hailing | EataLyft',
+      description: 'Book moto and car rides across town with upfront pricing.',
+      keywords: ['ride hailing', 'taxi', 'moto taxi', 'Cameroon'],
+    },
+  },
+  {
     slug: 'handyman',
     name: 'Handyman Services',
     nameFr: 'Handyman Services',

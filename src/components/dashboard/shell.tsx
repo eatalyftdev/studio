@@ -289,7 +289,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   className={cn(
                     'flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
                     collapsed && 'justify-center px-0',
-                    isActive(item.href) && 'bg-brand-soft font-semibold text-brand',
+                    isActive(item.href) && 'bg-brand-soft font-semibold text-brand-red-text',
                   )}
                 >
                   <item.icon className="size-4 shrink-0" aria-hidden="true" />
@@ -315,7 +315,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   className={cn(
                     'flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
                     collapsed && 'justify-center px-0',
-                    isActive(item.href) && 'bg-brand-soft font-semibold text-brand',
+                    isActive(item.href) && 'bg-brand-soft font-semibold text-brand-red-text',
                   )}
                 >
                   <item.icon className="size-4 shrink-0" aria-hidden="true" />

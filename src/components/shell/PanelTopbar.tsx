@@ -114,7 +114,7 @@ export function PanelTopbar({
       {wallet && (
         <Link
           href={wallet.href}
-          className="hidden h-11 items-center gap-2 rounded-full bg-brand-soft px-4 text-sm font-bold text-brand transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:flex"
+          className="hidden h-11 items-center gap-2 rounded-full bg-brand-soft px-4 text-sm font-bold text-brand-red-text transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:flex"
         >
           <Wallet className="size-4" aria-hidden="true" />
           {wallet.label}

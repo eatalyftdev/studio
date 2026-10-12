@@ -119,6 +119,29 @@ export const SERVICE_CONTENT: Record<string, ServiceContent> = {
     ],
     ...partner('Agent network', 'Join the Agent fulfillment network to help customers with delivery, shopping, and practical requests through a clear, accountable workflow.', '/agent/signup', 'Join as an Agent'),
   },
+  ride: {
+    eyebrow: 'Core mobility service',
+    title: 'Ride hailing',
+    accentTitle: 'made simple',
+    description:
+      'Book moto and car rides across town with upfront pricing, live driver tracking, and secure cashless payment.',
+    heroOverlayClass: OVERLAY,
+    primaryLabel: 'Book a ride',
+    secondaryLabel: 'Drive with us',
+    secondaryHref: '/driver/signup',
+    features: [
+      { title: 'Upfront pricing', description: 'See the exact fare before you confirm — no surprises, no haggling.', icon: CreditCard },
+      { title: 'Live tracking', description: 'Watch your driver arrive in real time with clear pickup details.', icon: Activity },
+      { title: 'Cashless payment', description: 'Pay securely through the app with EataPay or mobile money.', icon: Wallet },
+      { title: 'Safety toolkit', description: 'Share your trip, verify your driver, and reach support anytime.', icon: ShieldCheck },
+    ],
+    steps: [
+      { number: '01', title: 'Set your destination', description: 'Enter pickup and drop-off to see upfront pricing.' },
+      { number: '02', title: 'Meet your driver', description: 'Match with a nearby verified driver in minutes.' },
+      { number: '03', title: 'Ride and pay', description: 'Track the trip live and pay cashlessly on arrival.' },
+    ],
+    ...partner('Drivers', 'Earn on your schedule with transparent fares and instant payouts across Cameroon.', '/driver/signup', 'Drive with EataLyft'),
+  },
 
   handyman: {
     eyebrow: 'Core home service',

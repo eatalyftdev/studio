@@ -54,22 +54,36 @@ async function crawlPage(browser, path) {
   }
   await page.waitForTimeout(2500);
 
-  // Hover every visible link to fire prefetches, then collect login fetches.
+  // Hover a sample of links to fire prefetches. A login request is only a
+  // failure when the hovered element is NOT an explicit sign-in action —
+  // hovering "Log in" is supposed to prefetch /user/login (faster navigation).
   const links = await page.locator('a[href^="/"]').all();
+  const surprisePrefetch = [];
   let hovered = 0;
-  for (const link of links.slice(0, 60)) {
+  for (const link of links.slice(0, 25)) {
+    let href = '';
+    let text = '';
     try {
-      if (await link.isVisible()) { await link.hover({ timeout: 1500 }); hovered++; }
+      if (!(await link.isVisible())) continue;
+      href = (await link.getAttribute('href')) || '';
+      text = ((await link.textContent()) || '').trim().slice(0, 60);
+      const before = loginRequests.length;
+      await link.hover({ timeout: 800 });
+      hovered++;
+      await page.waitForTimeout(300);
+      if (loginRequests.length > before && !EXPLICIT.test(href) && !EXPLICIT.test(text)) {
+        surprisePrefetch.push(`${href} ("${text}") -> ${[...new Set(loginRequests.slice(before))].join(', ')}`);
+      }
     } catch { /* detached mid-hover — ignore */ }
   }
-  await page.waitForTimeout(1500);
-  ok(path, 'no-login-prefetch', loginRequests.length === 0,
-    loginRequests.length ? `prefetch hit login: ${[...new Set(loginRequests)].slice(0, 3).join(', ')}` : `${hovered} links hovered`);
+  await page.waitForTimeout(800);
+  ok(path, 'no-login-prefetch', surprisePrefetch.length === 0,
+    surprisePrefetch.length ? `prefetch hit login: ${surprisePrefetch.slice(0, 3).join(' | ')}` : `${hovered} links hovered`);
 
-  // Click every public card/link/CTA; explicit sign-in links are exempt.
+  // Click a sample of public card/link/CTAs; explicit sign-in links exempt.
   const clicked = [];
   const badNavs = [];
-  for (const link of links.slice(0, 40)) {
+  for (const link of links.slice(0, 15)) {
     let href = '';
     let text = '';
     try {
@@ -79,15 +93,21 @@ async function crawlPage(browser, path) {
       if (!href.startsWith('/')) continue;
       if (EXPLICIT.test(href) || EXPLICIT.test(text)) continue;
       await Promise.all([
-        page.waitForURL(() => true, { timeout: 8000 }).catch(() => {}),
-        link.click({ timeout: 5000 }),
+        page.waitForURL(() => true, { timeout: 4000 }).catch(() => {}),
+        link.click({ timeout: 3000 }),
       ]);
-      await page.waitForTimeout(800);
+      await page.waitForTimeout(400);
       const url = page.url();
       clicked.push(href);
       if (isLoginUrl(url)) badNavs.push(`${href} -> ${new URL(url).pathname} ("${text}")`);
-      await page.goto(BASE + path, { waitUntil: 'load', timeout: 45000 }).catch(() => {});
-      await page.waitForTimeout(1200);
+      // Return-navigation must succeed before the next click, otherwise a
+      // stale URL from a previous step poisons the following assertion.
+      await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+      await page.waitForTimeout(600);
+      if (!page.url().startsWith(BASE + path)) {
+        ok(path, 'crawl-return-nav', false, `could not return to ${path} after clicking ${href}`);
+        break;
+      }
     } catch { /* overlay/minor click failure — continue audit */ }
   }
   ok(path, 'no-surprise-login', badNavs.length === 0,

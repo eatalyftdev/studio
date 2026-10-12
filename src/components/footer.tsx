@@ -9,7 +9,7 @@ const coreLinks = [
   { href: '/services/hotel-service', key: 'services_hotel' },
   { href: '/services/handyman-service', key: 'services_handyman' },
   { href: '/services/nanny-service', key: 'services_nanny' },
-  { href: '/parcel', key: 'footer_agent_delivery' },
+  { href: '/services/parcel-service', key: 'footer_agent_delivery' },
 ];
 
 export default function Footer() {
@@ -49,7 +49,7 @@ export default function Footer() {
               <li><Link href="/#about" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_mission')}</Link></li>
               <li><Link prefetch={false} href="/payments#how-it-works" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_how_it_works')}</Link></li>
               <li><Link prefetch={false} href="/agency" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_partners')}</Link></li>
-              <li><Link prefetch={false} href="/games" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_games')}</Link></li>
+              <li><Link prefetch={false} href="/services/games-service" className="text-sm text-[#9d9da6] hover:text-[#f4f4f5]">{t('footer_games')}</Link></li>
             </ul>
           </div>
 

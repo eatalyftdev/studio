@@ -328,7 +328,7 @@ export function PanelSidebar({
           <div className={cn('flex items-center gap-3 rounded-xl bg-muted/40 p-2.5', collapsed && 'justify-center p-2')}>
             <Avatar className="size-9 shrink-0">
               <AvatarImage src={profile.avatarUrl ?? ''} alt={profile.name} />
-              <AvatarFallback className="bg-brand-soft text-sm font-bold text-brand">
+              <AvatarFallback className="bg-brand-soft text-sm font-bold text-brand-red-text">
                 {profile.name.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>

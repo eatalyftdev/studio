@@ -54,10 +54,10 @@ const linkColumns = [
       { href: '/gift-cards', label: 'mm_giftcards' },
       { href: '/esim', label: 'mm_esim' },
       { href: '/travel', label: 'mm_flights' },
-      { href: '/bus', label: 'mm_buses' },
+      { href: '/services/bus-service', label: 'mm_buses' },
       { href: '/realty', label: 'mm_homes' },
-      { href: '/games', label: 'mm_games' },
-      { href: '/parcel', label: 'mm_delivery' },
+      { href: '/services/games-service', label: 'mm_games' },
+      { href: '/services/parcel-service', label: 'mm_delivery' },
     ],
   },
   {

@@ -125,7 +125,7 @@ export default async function BlogPostPage({ params }: { params: PageParams }) {
             </Link>
             <Link href="/" className="text-lg font-black uppercase tracking-tighter text-primary">EataLyft</Link>
             <div className="flex items-center gap-2">
-              <Link href="/ride" className="hidden sm:block text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors">Book a Ride</Link>
+              <Link href="/services/ride-service" className="hidden sm:block text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors">Book a Ride</Link>
             </div>
           </div>
         </nav>
@@ -211,10 +211,10 @@ export default async function BlogPostPage({ params }: { params: PageParams }) {
             <p className="text-sm text-white/70 font-medium max-w-md mx-auto">EataLyft connects you to rides, food, parcels and more — all across Cameroon.</p>
             <div className="flex flex-wrap gap-3 justify-center pt-2">
               <Button asChild className="bg-white text-primary hover:bg-white/90 font-black uppercase tracking-widest text-[10px] h-12 px-8 rounded-xl shadow-xl">
-                <Link href="/ride">Book a Ride</Link>
+                <Link href="/services/ride-service">Book a Ride</Link>
               </Button>
               <Button asChild variant="outline" className="border-white/30 text-white hover:bg-white/10 font-black uppercase tracking-widest text-[10px] h-12 px-8 rounded-xl">
-                <Link href="/food">Order Food</Link>
+                <Link href="/services/food-service">Order Food</Link>
               </Button>
             </div>
           </div>

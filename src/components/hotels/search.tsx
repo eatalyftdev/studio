@@ -140,7 +140,7 @@ export function HotelSearch() {
               <div className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate font-bold">{h.name}</p>
-                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-brand">★ {Number(h.rating).toFixed(1)} ({h.review_count})</span>
+                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-brand-red-text">★ {Number(h.rating).toFixed(1)} ({h.review_count})</span>
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">{h.property_type} · {'★'.repeat(Math.min(h.stars, 5))} · {h.city_name}</p>
                 <p className="mt-2 text-lg font-black text-brand">{price(h)} <span className="text-xs font-semibold text-muted-foreground">/ stay</span></p>

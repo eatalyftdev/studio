@@ -64,7 +64,7 @@ export function StatCard({
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
           <p className="mt-1 truncate text-2xl font-black tracking-tight text-foreground">{value}</p>
         </div>
-        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-red-text">
           <Icon className="size-5" aria-hidden="true" />
         </span>
       </div>

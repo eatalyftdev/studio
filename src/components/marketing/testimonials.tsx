@@ -20,7 +20,7 @@ function TestimonialCard({ index }: { index: number }) {
         {t(`stories_q_${index}`)}
       </blockquote>
       <figcaption className="mt-auto flex items-center gap-3">
-        <span className="inline-flex size-10 items-center justify-center rounded-full bg-brand-soft text-sm font-extrabold text-brand">
+        <span className="inline-flex size-10 items-center justify-center rounded-full bg-brand-soft text-sm font-extrabold text-brand-red-text">
           {t(`stories_a_${index}`).charAt(0)}
         </span>
         <div className="leading-tight">
