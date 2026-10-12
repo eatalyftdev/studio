@@ -223,6 +223,22 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   /* 5. ONE guard decision — shared with every client guard (panel-access) */
   const decision = evaluateAccess({ pathname, session });
 
+  // Prefetch/RSC requests must never navigate the user. A logged-out prefetch
+  // of a protected route gets a bare 401 (no Location, no login HTML) so the
+  // router discards it instead of caching a login page under a protected URL
+  // or logging "Failed to fetch RSC payload". Real navigations fall through
+  // to the login redirect below, unchanged.
+  const isPrefetch =
+    request.headers.get('Next-Router-Prefetch') === '1' ||
+    request.headers.get('RSC') === '1';
+  if (isPrefetch && decision.type === 'login') {
+    devAuthLog('middleware.prefetch-denied', { path: pathname });
+    return new NextResponse(null, {
+      status: 401,
+      headers: { 'x-robots-tag': 'noindex', 'Cache-Control': 'no-store' },
+    });
+  }
+
   switch (decision.type) {
     case 'public':
       devAuthLog('middleware.decision', { path: pathname, decision: 'public' });
