@@ -357,7 +357,7 @@ export function ListingDetail({ id }: { id: string }) {
               .then(() => setNotice('Report submitted. Moderators will review.'))
               .catch((e: Error) => setNotice(e.message));
           }}
-          className="text-xs font-semibold text-muted-foreground underline hover:text-foreground"
+          className="text-xs font-semibold text-muted-foreground hover:text-foreground"
         >
           Report
         </button>

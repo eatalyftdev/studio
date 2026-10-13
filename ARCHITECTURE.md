@@ -32,8 +32,12 @@
 >   too. At Node's default (~2.1 GB) it dies with "JavaScript heap out of
 >   memory" during compile. `npm run lint` is not a real gate (no in-tree ESLint
 >   config); `tsc --noEmit` is the real typed gate
->   (`.github/workflows/check.yml`). Verified 2026-10-07: `npm run build`
->   exit 0, `tsc --noEmit` clean, unit tests 251/251.
+>   (`.github/workflows/check.yml`). Verified 2026-10-13: `tsc --noEmit`
+>   clean, unit tests 293/293 (`tests/redis-resilience.test.ts` covers
+>   ENOTFOUND/ETIMEDOUT degraded mode + IP-block enforcement without Redis),
+>   `npm run check:links` 829/829. `next build` needs the heap cap and was
+>   last verified 2026-10-07 (exit 0); `.next` cache cleared 2026-10-13
+>   after removing duplicated top-level service pages.
 >
 > Agent skills map: SKILLS.md (which skill to activate per task, pinned versions, safety review).
 
@@ -437,6 +441,15 @@ Supabase — one reconcilable key across web, PWA and the four Expo apps.
   (`initiate` / `deposit` / `check` / `verifyWebhook`).
 - `src/app/api/payments/initiate/route.ts` — dispatch node (manifest →
   reference → gateway routing → dispatch → `processing`). Never credits wallets.
+  404 ONLY for a genuinely missing `payment_requests` doc (`!pSnap.exists`);
+  a NOT_FOUND/5 reaching the catch is server-side (bad path, wrong
+  project/database, missing transaction doc) → 500 + support `referenceId`.
+  Firestore ALREADY_EXISTS/6 (trxID collision) → 409 DUPLICATE_PAYMENT.
+  Shared UI: `src/components/payments/PaymentSheet.tsx` (bottom sheet,
+  method → confirm → processing → success/failed, polls
+  `GET /api/transactions/:reference`, EN/FR `pay_sheet_*` keys) and
+  `src/components/wallet/` primitives (balance card, quick actions,
+  activity list, rail).
 - `src/app/api/webhook/notchpay/route.ts` — SINGLE source of truth for Notch
   outcomes. `src/app/api/webhook/mesomb/route.ts` handles fallback/drain.
 - `src/lib/payments/webhook.ts` — `verifyNotchWebhook` (+ drain MeSomb verifier).

@@ -439,6 +439,8 @@ const nextConfig = {
       { source: '/shop/login', destination: '/vendor/login', permanent: true },
       { source: '/shop/signup', destination: '/vendor/signup', permanent: true },
       { source: '/store/login', destination: '/vendor/login', permanent: true },
+      { source: '/store/signup', destination: '/vendor/signup', permanent: true },
+      { source: '/store/dashboard', destination: '/vendor/dashboard', permanent: true },
       // Shop dashboard surfaces → closest vendor equivalent.
       { source: '/shop/dashboard', destination: '/vendor/dashboard', permanent: true },
       { source: '/shop/dashboard/orders', destination: '/vendor/orders', permanent: true },

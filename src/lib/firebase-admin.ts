@@ -58,7 +58,9 @@ export function getAdminAuth(): Auth | null {
 
 /**
  * Firebase Admin Firestore instance.
- * Targets the named `eatalyft` database — never `(default)`.
+ * Targets the canonical database from src/lib/firebase/database-id.ts —
+ * `(default)` on this project, never the `eatalyft` instance from project
+ * `eatalyft237` (targeting that was the NOT_FOUND root cause).
  */
 export function getAdminFirestore(): Firestore | null {
   const app = getAdminApp();

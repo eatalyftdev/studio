@@ -61,7 +61,7 @@ export function DocumentUploader({ role, docType, expiresAt, className = '', com
         <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-muted">
           {doc.viewUrl.includes('.pdf') || doc.file_url.includes('.pdf') ? (
             <a href={doc.viewUrl} target="_blank" rel="noopener noreferrer"
-               className="flex items-center justify-center w-full h-full text-sm text-primary underline">
+               className="flex items-center justify-center w-full h-full text-sm text-primary hover:opacity-80">
               View PDF Document
             </a>
           ) : (

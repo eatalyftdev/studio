@@ -4,7 +4,9 @@ import { useEffect } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { onAuthStateChanged } from 'firebase/auth'
 import { firebaseAuth } from '@/lib/firebase/client'
-import { ALL_LOGIN_PAGES, getLoginForPath } from '@/lib/auth/roles'
+import { ALL_LOGIN_PAGES } from '@/lib/auth/roles'
+import { getLoginPathForRoute } from '@/lib/route-policy'
+import { isPublicPath as isPolicyPublicPath } from '@/lib/route-policy'
 import { devAuthLog } from '@/lib/auth/role-canonical'
 
 /** Paths that are publicly accessible without auth — no redirect on sign-out */
@@ -25,6 +27,10 @@ const PUBLIC_PATH_PREFIXES = [
 ]
 
 function isPublicPath(pathname: string): boolean {
+  // Single policy module is authoritative; the local prefix list below is a
+  // fast-path fallback so this listener never redirects off a public page
+  // the policy already opened.
+  if (isPolicyPublicPath(pathname)) return true
   if (ALL_LOGIN_PAGES.some(p => pathname === p || pathname.startsWith(p + '/'))) return true
   return PUBLIC_PATH_PREFIXES.some(p =>
     p === '/' ? pathname === '/' : pathname === p || pathname.startsWith(p + '/') || pathname.startsWith(p)
@@ -82,7 +88,7 @@ export function AuthListener() {
         // Server agrees there is no session: clear any stale cookie and leave.
         devAuthLog('authListener.noSession', { path: pathname, initial: wasInitialEmission })
         fetch('/api/auth/session', { method: 'DELETE' }).finally(() => {
-          router.replace(getLoginForPath(pathname))
+          router.replace(getLoginPathForRoute(pathname))
         })
       })()
     })

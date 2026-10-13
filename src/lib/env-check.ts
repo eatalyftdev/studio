@@ -39,7 +39,7 @@ const ENV_MANIFEST: EnvVar[] = [
   { name: 'RECAPTCHA_SECRET_KEY',         required: false, description: 'Google reCAPTCHA v3 secret' },
   { name: 'NEXT_PUBLIC_RECAPTCHA_SITE_KEY', required: false, description: 'Google reCAPTCHA v3 public site key' },
   { name: 'NEXT_PUBLIC_ADMIN_UID',        required: false, description: 'Super admin Firebase UID' },
-  { name: 'ADMIN_UID',                    required: false, description: 'Super admin Firebase UID (server-side)' },
+  { name: 'REDIS_URL',         required: false, description: 'Redis URL (redis://user:pass@host:port or rediss://...); omitted → degraded mode with warning' },
   { name: 'WEBSOCKET_SECRET',             required: true,  description: 'Shared secret for internal WebSocket engine auth' },
 
   /* WebSocket URLs */

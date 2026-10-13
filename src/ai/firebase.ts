@@ -61,7 +61,9 @@ function getAdminApp(): any {
 export function getDb(): FirebaseFirestore.Firestore {
     const app = getAdminApp();
     if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
-    // Named `eatalyft` database — `(default)` does not exist on this project.
+    // Canonical database from src/lib/firebase/database-id.ts — `(default)` on
+    // project studio-5970129460-290fb (the `eatalyft` instance lives in project
+    // `eatalyft237` and targeting it caused NOT_FOUND on every read/write).
     return getFirestore(app, firestoreDatabaseId());
 }
 

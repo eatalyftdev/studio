@@ -200,7 +200,7 @@ export default function ThirdPartyPage() {
           </div>
         }
       />
-      {error && <p className="rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm font-semibold text-error">{error} <button onClick={load} className="underline">Retry</button></p>}
+      {error && <p className="rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm font-semibold text-error">{error} <button onClick={load} className="font-bold hover:opacity-80">Retry</button></p>}
       {notice && <p className="rounded-xl border border-border bg-muted/40 px-4 py-2.5 text-sm">{notice}</p>}
       <p className="text-xs text-muted-foreground">
         Migrating from plaintext configs? Compare with the{' '}

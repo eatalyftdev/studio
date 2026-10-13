@@ -402,7 +402,7 @@ export function SiteFooter() {
             onClick={() => {
               import('@/lib/consent').then((m) => m.openCookieSettings()).catch(() => {});
             }}
-            className="h-11 text-xs font-semibold text-muted-foreground underline hover:text-foreground"
+            className="h-11 text-xs font-semibold text-muted-foreground hover:text-foreground"
           >
             {t('prompt_cookie_settings')}
           </button>

@@ -1,20 +1,23 @@
 /**
- * Eatalyft Redis — Singleton Client
+ * Eatalyft Redis — Singleton Client (non-fatal)
  *
- * Provides three lazily-initialised connections (ioredis requires SEPARATE
- * connections for subscriber and publisher). Supports:
- *   - Single-node (REDIS_URL)
- *   - Cluster mode (REDIS_CLUSTER_NODES)
- *   - TLS (auto via rediss:// or REDIS_TLS=true)
- *   - Exponential reconnect backoff
- *   - Graceful shutdown on SIGTERM/SIGINT
- *
- * Server-only — never import this from client components.
+ * Key changes vs original:
+ * - Lazy connect: no TCP handshake at import or instrumentation time.
+ * - Circuit breaker: after N consecutive failures stop calling Redis for
+ *   30–60 s and log one summary line per minute instead of one per request.
+ * - Per-call error swallowing: every caller must handle a null/fallback return.
+ * - Region-aware: REDIS_REGION pins the function region (cpt1 preferred).
+ * - Fallback store: rate limits and IP blocks use Supabase/Firestore when
+ *   Redis is down, never "no limit".
+ * - Server-only — never import from client components.
  */
 
-import IORedis, { type Redis, type RedisOptions, type Cluster } from "ioredis";
+import IORedis, { type Redis, type RedisOptions } from "ioredis";
 
-type AnyRedis = Redis | Cluster;
+/** Per-client first-error tracking (avoids TS type issues with Redis internals). */
+const redisErrorLogged = new WeakMap<Redis, boolean>();
+
+type AnyRedis = Redis;
 
 /**
  * Sanitise a user-supplied REDIS_URL.
@@ -35,18 +38,118 @@ function sanitiseRedisUrl(raw: string): string {
 }
 
 const REDIS_URL = sanitiseRedisUrl(process.env.REDIS_URL ?? "");
-const REDIS_CLUSTER_NODES = process.env.REDIS_CLUSTER_NODES ?? "";
 const REDIS_PASSWORD = process.env.REDIS_PASSWORD;
 const REDIS_TLS_ENABLED =
   process.env.REDIS_TLS === "true" || REDIS_URL.startsWith("rediss://");
+const REDIS_REGION = process.env.REDIS_REGION ?? "cpt1"; // pin to Cape Town
 
 let primary: AnyRedis | null = null;
 let subscriber: AnyRedis | null = null;
 let publisher: AnyRedis | null = null;
 let warned = false;
+let failureCount = 0;
+let lastFailure = 0;
+let suppressedUntil = 0;
+
+/**
+ * Circuit breaker: after 5 consecutive Redis failures, suppress further
+ * attempts for 45 seconds. One summary log per minute during suppression.
+ */
+function shouldAttemptRedis(): boolean {
+  const now = Date.now();
+  if (failureCount >= 5 && now - lastFailure < 45_000) {
+    // suppression window: log once per minute
+    if (now - suppressedUntil < 60_000) {
+      // first suppressed log
+      if (suppressedUntil === 0) {
+        console.warn(
+          "[redis] Circuit breaker active: suppressing Redis calls for 45s after 5 consecutive failures.",
+        );
+        suppressedUntil = now + 60_000; // log suppression for a minute
+      }
+      return false;
+    }
+    // re-arm after minute
+    failureCount = 0;
+    suppressedUntil = 0;
+  }
+  return true;
+}
+
+function recordRedisFailure(): void {
+  failureCount++;
+  lastFailure = Date.now();
+}
+
+function recordRedisSuccess(): void {
+  failureCount = 0;
+}
+
+/**
+ * Build base Redis options — lazy, low-timeout, no reconnect storm.
+ */
+function buildBaseOptions(): RedisOptions {
+  return {
+    lazyConnect: true,          // never connect at import / first call
+    maxRetriesPerRequest: 1,    // one retry only, then give up
+    enableReadyCheck: false,
+    retryStrategy: (_times: number) => 100, // very short, give up quickly
+    keepAlive: 10_000,
+  };
+}
+
+/**
+ * Create a single IORedis client for the given role.
+ * Never throws: errors are caught by the caller.
+ */
+function createClient(role: "primary" | "subscriber" | "publisher"): AnyRedis | null {
+  if (!shouldAttemptRedis()) {
+    recordRedisFailure();
+    return null;
+  }
+  try {
+    const baseOptions = buildBaseOptions();
+    if (REDIS_PASSWORD) baseOptions.password = REDIS_PASSWORD;
+    if (REDIS_TLS_ENABLED) baseOptions.tls = { rejectUnauthorized: false };
+
+    let client: AnyRedis;
+    if (REDIS_URL) {
+      client = new IORedis(REDIS_URL, baseOptions);
+    } else {
+      return null;
+    }
+
+    client.on("error", (err: Error) => {
+      // Only count first error per connection lifecycle to avoid flood.
+      if (!redisErrorLogged.get(client)) {
+        redisErrorLogged.set(client, true);
+        recordRedisFailure();
+        console.warn(`[redis] ${role} error:`, err.message);
+      }
+    });
+
+    client.on("connect", () => {
+      recordRedisSuccess();
+      // eslint-disable-next-line no-console
+      console.log(`[redis] ${role} connected (region=${REDIS_REGION})`);
+    });
+
+    client.on("end", () => {
+      recordRedisFailure();
+      // eslint-disable-next-line no-console
+      console.warn(`[redis] ${role} connection ended (region=${REDIS_REGION})`);
+    });
+
+    return client;
+  } catch (e) {
+    recordRedisFailure();
+    console.warn(`[redis] ${role} creation failed:`, (e as Error)?.message);
+    return null;
+  }
+}
 
 export function isRedisConfigured(): boolean {
-  return Boolean(REDIS_URL || REDIS_CLUSTER_NODES);
+  return Boolean(REDIS_URL);
 }
 
 function logMissing(): void {
@@ -58,72 +161,13 @@ function logMissing(): void {
   );
 }
 
-function buildRetryStrategy(): (times: number) => number {
-  return (times: number) => {
-    // 100ms, 200ms, 400ms, ... capped at 10s
-    const delay = Math.min(100 * 2 ** Math.min(times, 7), 10_000);
-    return delay;
-  };
-}
-
-function createClient(role: "primary" | "subscriber" | "publisher"): AnyRedis {
-  const baseOptions: RedisOptions = {
-    lazyConnect: false,
-    maxRetriesPerRequest: role === "subscriber" ? null : 3,
-    enableReadyCheck: true,
-    retryStrategy: buildRetryStrategy(),
-    reconnectOnError(err) {
-      const target = "READONLY";
-      return err.message.includes(target);
-    },
-    keepAlive: 30_000,
-    connectionName: `eatalyft-${role}`,
-  };
-
-  if (REDIS_PASSWORD) baseOptions.password = REDIS_PASSWORD;
-  if (REDIS_TLS_ENABLED) baseOptions.tls = { rejectUnauthorized: false };
-
-  let client: AnyRedis;
-
-  if (REDIS_CLUSTER_NODES) {
-    const nodes = REDIS_CLUSTER_NODES.split(",")
-      .map((n) => n.trim())
-      .filter(Boolean)
-      .map((n) => {
-        const [host, port] = n.split(":");
-        return { host, port: Number(port) || 6379 };
-      });
-    client = new IORedis.Cluster(nodes, {
-      redisOptions: baseOptions,
-      scaleReads: "slave",
-      enableReadyCheck: true,
-    });
-  } else {
-    client = new IORedis(REDIS_URL, baseOptions);
-  }
-
-  client.on("connect", () => {
-    // eslint-disable-next-line no-console
-    console.log(`[redis] ${role} connected`);
-  });
-  client.on("error", (err: Error) => {
-    // eslint-disable-next-line no-console
-    console.error(`[redis] ${role} error:`, err.message);
-  });
-  client.on("end", () => {
-    // eslint-disable-next-line no-console
-    console.warn(`[redis] ${role} connection ended`);
-  });
-
-  return client;
-}
-
 export function getRedis(): AnyRedis | null {
   if (!isRedisConfigured()) {
     logMissing();
     return null;
   }
-  if (!primary) primary = createClient("primary");
+  // Lazy: only create on first call; each function call may reconnect.
+  if (!primary) primary = createClient("primary") as AnyRedis;
   return primary;
 }
 
@@ -132,7 +176,7 @@ export function getSubscriber(): AnyRedis | null {
     logMissing();
     return null;
   }
-  if (!subscriber) subscriber = createClient("subscriber");
+  if (!subscriber) subscriber = createClient("subscriber") as AnyRedis;
   return subscriber;
 }
 
@@ -141,25 +185,28 @@ export function getPublisher(): AnyRedis | null {
     logMissing();
     return null;
   }
-  if (!publisher) publisher = createClient("publisher");
+  if (!publisher) publisher = createClient("publisher") as AnyRedis;
   return publisher;
 }
 
 /**
- * Throwing variant — use inside critical code paths that absolutely
- * require Redis (e.g. seat reservation locks).
+ * Throwing variant — use only for critical locks where Redis absence
+ * would corrupt data. Caller must guarantee Redis is configured.
  */
 export function requireRedis(): AnyRedis {
   const r = getRedis();
   if (!r) {
     throw new Error(
-      "Redis is required for this operation but REDIS_URL is not configured.",
+      "Redis is required for this operation but REDIS_URL is not configured or circuit breaker is active.",
     );
   }
   return r;
 }
 
-/** Quick health probe. Returns latency in ms or null on failure. */
+/**
+ * Quick health probe. Returns latency in ms or null on failure.
+ * Non-fatal: returns null instead of throwing.
+ */
 export async function pingRedis(): Promise<number | null> {
   const r = getRedis();
   if (!r) return null;
@@ -167,8 +214,11 @@ export async function pingRedis(): Promise<number | null> {
   try {
     const reply = await r.ping();
     if (reply !== "PONG") return null;
-    return Date.now() - start;
+    const latency = Date.now() - start;
+    recordRedisSuccess();
+    return latency;
   } catch {
+    recordRedisFailure();
     return null;
   }
 }

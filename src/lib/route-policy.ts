@@ -114,7 +114,9 @@ export const PROTECTED_PREFIXES: string[] = [
     // User app routes (require customer role)
     '/bus',
     '/parcel',
+    '/ride',
     '/food',
+    '/realty',
     '/games',
     '/hotels',
     '/handyman',

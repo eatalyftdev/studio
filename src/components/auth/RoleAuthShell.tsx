@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { SignupTrustNote } from '@/components/auth/SignupTrustNote';
 import { CheckCircle2, Zap } from 'lucide-react';
 import { PasswordRequirementsAlert } from '@/components/shadcn-space/alert/alert-01';
 import { useState } from 'react';
@@ -186,6 +187,9 @@ export function RoleAuthShell({ role, type, children, title, subtitle, heroImage
 
             {/* Form content */}
             {children}
+
+            {/* Trust note on signup only (login has no new consent to give) */}
+            {type === 'signup' && <SignupTrustNote />}
 
             {/* Mobile alt link */}
             {(type === 'login' ? signupEnabled : true) && (

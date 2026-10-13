@@ -583,7 +583,7 @@ function RidePageContent() {
             <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl px-3 py-2">
               <Info size={12} />
               <span className="text-[11px] font-bold">
-                Insufficient balance. <Link href="/profile/wallet?action=topup" className="underline font-black">Top up →</Link>
+                Insufficient balance. <Link href="/profile/wallet?action=topup" className="font-black hover:opacity-80">Top up →</Link>
               </span>
             </div>
           )}

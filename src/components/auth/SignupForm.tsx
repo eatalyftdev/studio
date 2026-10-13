@@ -290,7 +290,7 @@ export default function SignupForm({ role, title, accentColor, extraFields, extr
               <div className="bg-red-950/50 border border-red-800/50 rounded-lg px-4 py-3 text-sm text-red-400">
                 {error}
                 {error.includes('already exists') && config?.loginPath && (
-                  <> <Link href={config.loginPath} className="underline font-semibold">Sign in instead →</Link></>
+                  <> <Link href={config.loginPath} className="font-semibold hover:opacity-80">Sign in instead →</Link></>
                 )}
               </div>
             )}

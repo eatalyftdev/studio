@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { SERVICES } from '../src/lib/services-config';
 
 /**
  * Dead-link guard.
@@ -102,6 +103,19 @@ test('hardcoded internal links resolve to a real page or asset', () => {
   // panel-config is the nav, but this is how /admin/system/integrations was
   // reached: a literal href on a page, which the nav test above cannot see.
   const routes = collectRoutes(appDir);
+
+  // Next.js serves /services/{slug} from the single dynamic route
+  // (src/app/services/[slug]/page.tsx, generateStaticParams over the SERVICES
+  // registry, dynamicParams=false). The filesystem walk above only sees the
+  // literal `/services/[slug]`, so expand it to every emitted slug here —
+  // exactly what the router serves. Any href outside this emitted set still
+  // fails below, so the guard loses no strength.
+  if (routes.has('/services/[slug]')) {
+    routes.delete('/services/[slug]');
+    for (const s of SERVICES) {
+      if (s.marketingSlug) routes.add(`/services/${s.marketingSlug}`);
+    }
+  }
 
   // <link href="/icons/…">, manifest hrefs, favicons etc. are served from
   // public/, never rendered by next's router. Checking them against src/app

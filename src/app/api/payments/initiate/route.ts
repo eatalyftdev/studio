@@ -10,6 +10,20 @@ import { buildPaymentReference, serviceTypeCode } from '@/lib/payments/reference
 import { withAuth } from '@/lib/api-auth';
 import { syncPaymentPending } from '@/lib/payment-sync';
 import { KycGateError, gateResponse, requireKycTier } from '@/lib/kyc/gating';
+import { logServerError } from '@/lib/error-logger';
+
+/** Structured error logger — PII-free, adds operation + errorCode context. */
+function paymentError(operation: string, code: string, context: Record<string, unknown> = {}): never {
+  const enriched = {
+    operation,
+    errorCode: code,
+    timestamp: new Date().toISOString(),
+    ...context,
+  };
+  // eslint-disable-next-line no-console
+  console.error('[Payments] ' + operation + ' error:', enriched);
+  throw new Error(JSON.stringify({ operation, errorCode: code, ...context }));
+}
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -39,7 +53,7 @@ export const dynamic = 'force-dynamic';
  * ──────────────────────────────────────────────────────────────────────────────
  */
 
-export const POST = withAuth(async (request: NextRequest, decoded) => {
+export const POST = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
   const callerUid = decoded.uid;
 
   try {
@@ -109,7 +123,7 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       await requireKycTier({ uid: callerUid, service: 'topup', amountMinor: Math.round(totalToCharge), currency: 'XAF', direction: 'in' });
     } catch (err: unknown) {
       if (err instanceof KycGateError) return gateResponse(err);
-      throw err;
+      paymentError('kyc-gate', 'kyc_failed', { uid: callerUid, error: (err as Error).message });
     }
 
     // ── 3. Multi-service context + unified reference ─────────────────────────
@@ -156,13 +170,15 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
           email:     rd.email                       || undefined,
         };
       }
-    } catch {
+    } catch (err) {
       // non-fatal — customer info is optional in the contract
+      console.warn('[Payments] rider info fetch failed, continuing without profile:', (err as Error).message);
     }
 
     // ── 5. Persist transaction as PENDING before any external call ───────────
     //    Doc key = trxID (the prefixed reference). This lets the webhook
     //    handler look it up directly via `transactions.doc(reference)`.
+    //    Use a transaction to atomically create both docs and update the manifest.
     const transactionRef = db.collection('transactions').doc(trxID);
     const userTransactionRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(trxID);
 
@@ -193,67 +209,74 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
       methodLabel,
     };
 
-    await transactionRef.set({
-      id:               trxID,
-      paymentRequestId, // reverse-lookup key for payment_requests doc
-      userId:           paymentData.userId,
-      amount:           netAmount,
-      fee:              protocolFee,
-      totalAmount:      totalToCharge,
-      type:             paymentData.type === 'TOPUP' ? 'credit' : 'payment',
-      status:           'pending',
-      details:          paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
-      serviceType,
-      ...trackingFields,
-      method:           methodLabel,
-      phone:            rawPhone,
-      reference:        trxID,
-      transactionDate:  Timestamp.now(),
-      updatedAt:        Timestamp.now(),
-    }, { merge: true });
-    await userTransactionRef.set({
-      id: trxID,
-      paymentRequestId,
-      userId: paymentData.userId,
-      amount: netAmount,
-      fee: protocolFee,
-      totalAmount: totalToCharge,
-      type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
-      status: 'pending',
-      details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
-      serviceType,
-      ...trackingFields,
-      method: methodLabel,
-      reference: trxID,
-      transactionDate: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    }, { merge: true });
+    await db.runTransaction(async (t) => {
+      // Create the transaction document
+      const txDoc = db.collection('transactions').doc(trxID);
+      t.create(txDoc, {
+        id: trxID,
+        paymentRequestId, // reverse-lookup key for payment_requests doc
+        userId: paymentData.userId,
+        amount: netAmount,
+        fee: protocolFee,
+        totalAmount: totalToCharge,
+        type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+        status: 'pending',
+        details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
+        serviceType,
+        ...trackingFields,
+        method: methodLabel,
+        phone: rawPhone,
+        reference: trxID,
+        transactionDate: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
 
-    await paymentRef.update({
-      fee:          protocolFee,
-      totalToCharge,
-      trxID,
-      reference:    trxID,
-      status:       'PROCESSING',
-      ...trackingFields,
-      updatedAt:    Timestamp.now(),
+      const userTxDoc = db.collection('users').doc(paymentData.userId).collection('transactions').doc(trxID);
+      t.create(userTxDoc, {
+        id: trxID,
+        paymentRequestId,
+        userId: paymentData.userId,
+        amount: netAmount,
+        fee: protocolFee,
+        totalAmount: totalToCharge,
+        type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+        status: 'pending',
+        details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
+        serviceType,
+        ...trackingFields,
+        method: methodLabel,
+        reference: trxID,
+        transactionDate: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+
+      // Update the payment manifest to PROCESSING
+      t.update(paymentRef, {
+        fee: protocolFee,
+        totalToCharge,
+        trxID,
+        reference: trxID,
+        status: 'PROCESSING',
+        ...trackingFields,
+        updatedAt: Timestamp.now(),
+      });
     });
 
     // ── 5b. Mirror PENDING state to Supabase (fire-and-forget) ───────────────
     //    Deferred until after dispatch so the REAL gateway is mirrored (the
     //    router may fall back). See section 8b.
     const pendingMirror = {
-      firebaseRef:  trxID,
-      userId:       paymentData.userId,
+      firebaseRef: trxID,
+      userId: paymentData.userId,
       serviceType,
-      serviceId:    missionId ?? null,
-      amountXaf:    netAmount,
+      serviceId: missionId ?? null,
+      amountXaf: netAmount,
       serviceCode,
       agencyId,
       agencySlug,
       branchId,
       branchSlug,
-      initiatedAt:  new Date().toISOString(),
+      initiatedAt: new Date().toISOString(),
     };
 
     // ── 6. Dispatch through the fallback router (ONE trxID, no double charge)
@@ -291,23 +314,26 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
 
       const batch = db.batch();
       batch.update(paymentRef, {
-        status:      'FAILED',
+        status: 'FAILED',
         failureCode: errorCode,
         gateway,
-        gatewayRef:  null,
+        gatewayRef: null,
         fallbackFrom: routed.fallbackFrom,
         fallbackReason: routed.fallbackReason,
-        updatedAt:   Timestamp.now(),
+        updatedAt: Timestamp.now(),
       });
       batch.update(transactionRef, {
-        status:    'failed',
+        status: 'failed',
         errorCode,
         gateway,
         fallbackFrom: routed.fallbackFrom,
         fallbackReason: routed.fallbackReason,
         updatedAt: Timestamp.now(),
       });
-      batch.update(userTransactionRef, {
+      // Also update the user transaction doc
+      const userTxCol = db.collection('users').doc(paymentData.userId).collection('transactions');
+      const userTxDoc = userTxCol.doc(trxID);
+      batch.update(userTxDoc, {
         status: 'failed',
         errorCode,
         gateway,
@@ -335,69 +361,88 @@ export const POST = withAuth(async (request: NextRequest, decoded) => {
 
     const batch = db.batch();
     batch.update(transactionRef, {
-      status:     'processing',
-      gateway,
-      gatewayRef,
-      notchReference: dispatch.notchReference || null,
-      fallbackFrom: routed.fallbackFrom,
-      fallbackReason: routed.fallbackReason,
-      updatedAt:  Timestamp.now(),
-    });
-    batch.update(userTransactionRef, {
       status: 'processing',
       gateway,
       gatewayRef,
       notchReference: dispatch.notchReference || null,
       fallbackFrom: routed.fallbackFrom,
       fallbackReason: routed.fallbackReason,
-      updatedAt:  Timestamp.now(),
+      updatedAt: Timestamp.now(),
     });
     batch.update(paymentRef, {
-      status:     'PROCESSING',
+      status: 'PROCESSING',
       gateway,
       gatewayRef,
       notchReference: dispatch.notchReference || null,
       fallbackFrom: routed.fallbackFrom,
       fallbackReason: routed.fallbackReason,
-      updatedAt:  Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    });
+    // Also update the user transaction doc
+    const userTxCol = db.collection('users').doc(paymentData.userId).collection('transactions');
+    const userTxDoc = userTxCol.doc(trxID);
+    batch.update(userTxDoc, {
+      status: 'processing',
+      gateway,
+      gatewayRef,
+      notchReference: dispatch.notchReference || null,
+      fallbackFrom: routed.fallbackFrom,
+      fallbackReason: routed.fallbackReason,
+      updatedAt: Timestamp.now(),
     });
     await batch.commit();
 
     // ── 8b. Mirror PENDING state to Supabase with the REAL gateway ────────────
     syncPaymentPending({
       ...pendingMirror,
-      provider:     gateway,
-      providerRef:  gatewayRef,
+      provider: gateway,
+      providerRef: gatewayRef,
       gateway,
     });
 
     // ── 9. Return "dispatched/processing" + trxID to client ──────────────────
     // MTN/Orange: "check your phone". Card: open authorizationUrl in hosted page.
     return NextResponse.json({
-      success:     true,
-      status:      'processing',
+      success: true,
+      status: 'processing',
       trxID,
-      reference:   trxID,
+      reference: trxID,
       gateway,
       gatewayRef,
       notchReference: dispatch.notchReference || null,
       authorizationUrl: dispatch.authorizationUrl || null,
       // Fallback visibility for support/telemetry — MeSomb used when Notch is
       // unconfigured, unhealthy, or its circuit is open.
-      fallback:    fallback || false,
+      fallback: fallback || false,
       fallbackFrom: routed.fallbackFrom,
       fallbackReason: routed.fallbackReason,
       serviceCode,
       agencySlug,
       branchSlug,
-      message:     dispatch.authorizationUrl && isCard
+      message: dispatch.authorizationUrl && isCard
         ? 'Open the secure checkout to complete payment.'
         : 'Payment dispatched. Confirm the prompt on your handset.',
     });
 
   } catch (error) {
-    console.error('[Payments] Unexpected error in initiate:', error);
-    return NextResponse.json({ error: 'INTERNAL_ERROR', status: 'failed' }, { status: 500 });
+    const errMsg = (error as Error).message || String(error);
+    const errCode = (error as { code?: unknown }).code;
+    console.error('[Payments] Unexpected error in initiate:', { code: errCode, message: errMsg });
+    if (errMsg.includes('PERMISSION_DENIED') || errMsg.includes('permission denied') || errCode === 7) {
+      return NextResponse.json({ error: 'PERMISSION_DENIED', status: 'failed', detail: errMsg }, { status: 403 });
+    }
+    // Idempotency collision: the transaction doc (keyed by trxID) already
+    // exists — a concurrent double-submit. Never a 500; report duplicate.
+    if (errCode === 6 || /ALREADY_EXISTS|already exists/i.test(errMsg)) {
+      return NextResponse.json({ error: 'DUPLICATE_PAYMENT', status: 'failed', detail: 'A payment with this reference already exists.' }, { status: 409 });
+    }
+    // A genuine missing order already returned 404 above (pSnap.exists === false).
+    // A NOT_FOUND/5 error reaching this catch is server-side (missing transaction
+    // doc, bad collection path, wrong project/database), so it must not present
+    // as a missing order — return 500/503 with a support reference instead.
+    const referenceId = `PYT-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const transient = errCode === 14 || errCode === 4 || /UNAVAILABLE|DEADLINE|TIMEOUT|NETWORK/i.test(errMsg);
+    return NextResponse.json({ error: transient ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_ERROR', status: 'failed', referenceId, detail: 'An unexpected error occurred. Contact support with reference: ' + referenceId }, { status: transient ? 503 : 500 });
   }
 }, {
   rateLimitConfig: { max: 10, windowMs: 60_000 }

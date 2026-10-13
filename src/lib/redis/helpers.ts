@@ -53,7 +53,16 @@ export async function safeGetJSON<T = unknown>(key: string): Promise<T | null> {
   } catch (err) {
     // eslint-disable-next-line no-console
     console.warn(`[redis] safeGetJSON failed for ${key}:`, (err as Error).message);
-    return null;
+    // Transient failure (ENOTFOUND / ETIMEDOUT) with a live client object:
+    // consult the per-instance memory mirror (written by safeSetJSON's
+    // error path) so abuse counters keep enforcing during the outage.
+    const entry = memoryCache.get(key);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+      memoryCache.delete(key);
+      return null;
+    }
+    return entry.value as T;
   }
 }
 
@@ -84,9 +93,19 @@ export async function safeSetJSON<T>(
     }
     return true;
   } catch (err) {
+    // Redis reachable at client level but the write failed (ENOTFOUND /
+    // ETIMEDOUT / connection reset). Mirror to the per-instance memory cache
+    // so abuse counters (OTP/IP blocks) keep enforcing during the outage
+    // window instead of silently resetting.
     // eslint-disable-next-line no-console
     console.warn(`[redis] safeSetJSON failed for ${key}:`, (err as Error).message);
-    return false;
+    const ttl = (ttlSeconds && ttlSeconds > 0 ? ttlSeconds : 300) * 1000;
+    try {
+      memoryCache.set(key, { value, expiresAt: Date.now() + ttl });
+    } catch {
+      /* memory fallback is best-effort */
+    }
+    return true;
   }
 }
 

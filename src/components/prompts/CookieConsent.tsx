@@ -46,7 +46,7 @@ export function CookieConsent({ onDone }: { onDone: () => void }) {
             <button onClick={() => decide(true, true)} className={`${btn} flex-1 bg-brand text-brand-fg`}>{t('prompt_accept_all')}</button>
             <button onClick={() => decide(false, false)} className={`${btn} flex-1 border border-border`}>{t('prompt_reject')}</button>
           </div>
-          <button onClick={() => setManage(true)} className="mt-2 h-11 w-full text-xs font-bold text-muted-foreground underline hover:text-foreground">
+          <button onClick={() => setManage(true)} className="mt-2 h-11 w-full text-xs font-bold text-muted-foreground hover:text-foreground">
             {t('prompt_manage')}
           </button>
         </div>

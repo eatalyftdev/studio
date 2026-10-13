@@ -62,7 +62,7 @@ export default function ContactPage() {
                         <Mail className="text-primary h-6 w-6" />
                         <div>
                           <p className="text-sm font-bold">Support email</p>
-                          <a className="text-sm text-primary underline" href={emailLink}>{email}</a>
+                          <a className="text-sm text-primary hover:text-primary/80" href={emailLink}>{email}</a>
                         </div>
                       </div>
                       <div className="flex items-center gap-3 p-4 rounded-xl bg-secondary/50 border">

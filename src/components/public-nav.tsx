@@ -113,7 +113,7 @@ function NotificationMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="flex-col items-start p-3" asChild>
-          <Link href="/notifications" className="flex w-full flex-col items-start">
+          <Link href="/notifications" prefetch={false} className="flex w-full flex-col items-start">
             <span className="font-medium">Welcome to EataLyft</span>
             <span className="text-sm text-muted-foreground mt-1">
               Get started with our quick tour guide
@@ -122,7 +122,7 @@ function NotificationMenu() {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="justify-center text-center" asChild>
-          <Link href="/notifications">View all notifications</Link>
+          <Link href="/notifications" prefetch={false}>View all notifications</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -225,7 +225,11 @@ export function PublicNav() {
               <BrandMark />
               <nav aria-label="Primary" className="flex items-center gap-6">
                 {navigationLinks.map((link) => (
-                  <Link key={link.href} href={link.href} className={linkClass}>
+                  // prefetch={false}: some entries (/hotels) are protected app
+                  // routes. A logged-out hover must not fire an RSC prefetch that
+                  // the middleware answers with a bare 401 — see middleware's
+                  // prefetch guard and tests/prefetch-guards.test.ts.
+                  <Link key={link.href} href={link.href} prefetch={false} className={linkClass}>
                     {link.label}
                   </Link>
                 ))}
@@ -278,6 +282,7 @@ export function PublicNav() {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 onClick={() => setMenuOpen(false)}
                 aria-current={pathname === link.href ? 'page' : undefined}
                 className="flex min-h-[44px] items-center rounded-xl px-4 py-3 text-base font-semibold text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
