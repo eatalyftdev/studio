@@ -318,38 +318,8 @@ export default function AgencyTicketsPage() {
     if (isUserLoading || !isReady) return <LoadingSpinner />;
 
     return (
-        <div className="flex min-h-screen bg-background font-display text-foreground">
-            {/* Desktop sidebar */}
-            <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
-                <div className="flex items-center gap-3 mb-10">
-                    <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
-                        <span className="text-white font-black italic text-2xl">E</span>
-                    </div>
-                    <div>
-                        <span className="text-sm font-black tracking-tighter uppercase block">Agency Portal</span>
-                        <span className="text-[9px] font-bold text-primary uppercase tracking-widest">Ticket Registry</span>
-                    </div>
-                </div>
-                <nav className="flex-1 space-y-1">
-                    {[
-                        { icon: LayoutDashboard, label: 'Dashboard', href: '/agency/dashboard' },
-                        { icon: MapPin, label: 'Stations', href: '/agency/stations' },
-                        { icon: Ticket, label: 'Tickets', href: '/agency/tickets', active: true },
-                        { icon: Activity, label: 'Missions', href: '/agency/trips' },
-                        { icon: QrCode, label: 'Scanner', href: '/agency/scan' },
-                        { icon: Settings, label: 'Profile', href: '/agency/profile' },
-                    ].map(item => (
-                        <Link key={item.label} href={item.href} className={cn(
-                            "w-full flex items-center gap-4 px-4 h-11 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all",
-                            item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        )}>
-                            <item.icon size={16} /> {item.label}
-                        </Link>
-                    ))}
-                </nav>
-            </aside>
-
-            <main className="flex-1 flex flex-col pb-32 overflow-x-hidden">
+        <div className="min-h-screen bg-background font-display text-foreground">
+            <main className="flex flex-col pb-32 overflow-x-hidden">
                 {/* Header */}
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>

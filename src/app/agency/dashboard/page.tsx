@@ -16,7 +16,6 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { format } from 'date-fns';
@@ -57,7 +56,6 @@ export default function AgencyDashboard() {
     const auth = useAuth();
     const firestore = useFirestore();
     const { toast } = useToast();
-    const pathname = usePathname();
     const [isPinging, setIsPinging] = useState<string | null>(null);
     const [isStatusUpdating, setIsStatusUpdating] = useState<string | null>(null);
     const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
@@ -209,34 +207,8 @@ export default function AgencyDashboard() {
     }
 
     return (
-        <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
-            <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
-                <div className="flex items-center gap-3 mb-12">
-                    <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
-                        <span className="text-white font-black italic text-2xl">E</span>
-                    </div>
-                    <span className="text-xl font-black tracking-tighter uppercase">Agency Pro</span>
-                </div>
-                <nav className="flex-1 space-y-2">
-                    {[
-                        { icon: LayoutDashboard, label: 'Overview', active: pathname === '/agency/dashboard', href: '/agency/dashboard' },
-                        { icon: QrCode, label: 'Ticket Scanner', active: pathname === '/agency/scan', href: '/agency/scan' },
-                        { icon: Activity, label: 'Manage Missions', active: pathname === '/agency/trips', href: '/agency/trips' },
-                        { icon: Bus, label: 'Fleet Registry', active: pathname === '/agency/fleet', href: '/agency/fleet' },
-                        { icon: Wallet, label: 'Earnings Ledger', active: pathname === '/agency/wallet', href: '/agency/wallet' },
-                        { icon: Settings, label: 'Configurations', active: pathname === '/agency/profile', href: '/agency/profile' },
-                    ].map(item => (
-                        <Link key={item.label} href={item.href} className={cn(
-                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all",
-                            item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        )}>
-                            <item.icon size={16} /> {item.label}
-                        </Link>
-                    ))}
-                </nav>
-            </aside>
-
-            <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32">
+        <div className="min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
+            <main className="flex flex-col relative overflow-x-hidden pb-32">
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                     <div className="flex items-center gap-4">
                         <Link href="/agency/profile" className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 relative group active:scale-95 transition-transform">

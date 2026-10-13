@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
 import { useAuthV2 } from '@/hooks/use-auth-v2';
 import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
@@ -163,7 +163,6 @@ const JobCard = ({ job, isNext = false }: { job: Job, isNext?: boolean }) => {
 export default function HandymanDashboard() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
-  const pathname = usePathname();
   const { toast } = useToast();
   const authV2 = useAuthV2();
   const [isDark, setIsDark] = useState(false);
@@ -210,36 +209,8 @@ export default function HandymanDashboard() {
   const otherJobs = filteredJobs.slice(1);
 
   return (
-    <div className={cn("flex min-h-screen font-display text-foreground selection:bg-primary selection:text-white", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
-
-      <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
-        <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/handyman/dashboard')}>
-          <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
-            <span className="text-white font-black italic text-2xl">E</span>
-          </div>
-          <span className="text-xl font-black tracking-tighter uppercase cursor-pointer">FixHub Pro</span>
-        </div>
-
-        <nav className="flex-1 space-y-2">
-          {[
-            { icon: LayoutDashboard, label: 'Overview',  active: pathname === '/handyman/dashboard',  href: '/handyman/dashboard' },
-            { icon: Calendar,        label: 'Schedule',  active: pathname === '/handyman/schedule',   href: '/handyman/schedule' },
-            { icon: Wallet,          label: 'Earnings',  active: pathname === '/handyman/wallet',     href: '/handyman/wallet' },
-            { icon: MessageSquare,   label: 'Chats',     active: pathname === '/handyman/chats',      href: '/handyman/chats' },
-            { icon: Settings,        label: 'Identity',  active: pathname === '/handyman/profile',    href: '/handyman/profile' },
-          ].map(item => (
-            <Link key={item.label} href={item.href} className={cn(
-              "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-[0.2em] text-[10px] transition-all",
-              item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-            )}>
-              <item.icon size={16} />
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </aside>
-
-      <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32">
+    <div className={cn("min-h-screen font-display text-foreground selection:bg-primary selection:text-white", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
+      <main className="flex flex-col relative overflow-x-hidden pb-32">
         <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Link href="/handyman/profile" className="relative group active:scale-95 transition-transform">

@@ -246,39 +246,9 @@ export default function AgencyStationsPage() {
 
     if (isUserLoading || !resolvedAgencyId || isStationsLoading || isAgentsLoading || isInvitesLoading) return <LoadingSpinner />;
 
-    const navLinks = [
-        { icon: LayoutDashboard, label: 'Overview',        href: '/agency/dashboard' },
-        { icon: QrCode,          label: 'Ticket Scanner',  href: '/agency/scan' },
-        { icon: Activity,        label: 'Manage Missions', href: '/agency/trips' },
-        { icon: Bus,             label: 'Fleet Registry',  href: '/agency/fleet' },
-        { icon: MapPin,          label: 'Stations',        href: '/agency/stations', active: true },
-        { icon: Settings,        label: 'Configurations',  href: '/agency/profile' },
-    ];
-
     return (
-        <div className="flex min-h-screen bg-background font-display text-foreground">
-
-            {/* Desktop sidebar */}
-            <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
-                <div className="flex items-center gap-3 mb-12">
-                    <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
-                        <span className="text-white font-black italic text-2xl">E</span>
-                    </div>
-                    <span className="text-xl font-black tracking-tighter uppercase">Agency Pro</span>
-                </div>
-                <nav className="flex-1 space-y-2">
-                    {navLinks.map(item => (
-                        <Link key={item.label} href={item.href} className={cn(
-                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all",
-                            item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        )}>
-                            <item.icon size={16} /> {item.label}
-                        </Link>
-                    ))}
-                </nav>
-            </aside>
-
-            <main className="flex-1 flex flex-col pb-32 overflow-x-hidden">
+        <div className="min-h-screen bg-background font-display text-foreground">
+            <main className="flex flex-col pb-32 overflow-x-hidden">
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between gap-4 shadow-sm">
                     <div className="flex items-center gap-4">
                         <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>
