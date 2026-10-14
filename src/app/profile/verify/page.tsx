@@ -80,6 +80,30 @@ export default function KycVerifyPage() {
 
   const status = state?.status ?? 'NOT_STARTED';
 
+  const tiers = [
+    {
+      level: 1,
+      name: 'Basic',
+      detail: 'Phone OTP verified',
+      cap: '100,000 XAF daily cap',
+      state: 'active' as const,
+    },
+    {
+      level: 2,
+      name: 'Standard',
+      detail: 'National ID (CNI) & facial match',
+      cap: '1,000,000 XAF daily cap',
+      state: (status === 'VERIFIED' ? 'active' : status === 'PENDING' || status === 'IN_REVIEW' ? 'pending' : 'required') as 'active' | 'pending' | 'required',
+    },
+    {
+      level: 3,
+      name: 'Merchant',
+      detail: 'Utility bill (Eneo/CDE) + Tax ID (NIU)',
+      cap: 'Unlimited daily cap',
+      state: 'available' as const,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-border/30 bg-background/95 px-4 py-3 backdrop-blur">
@@ -90,6 +114,37 @@ export default function KycVerifyPage() {
       </header>
 
       <main className="mx-auto max-w-lg space-y-5 px-5 py-6">
+        <section aria-label="Verification tiers" className="grid grid-cols-3 gap-2">
+          {tiers.map((tier) => (
+            <div
+              key={tier.level}
+              className={cn(
+                'rounded-2xl border p-3 text-center transition-colors',
+                tier.state === 'active' && 'border-emerald-500/40 bg-emerald-500/5',
+                tier.state === 'pending' && 'border-blue-500/40 bg-blue-500/5',
+                tier.state === 'required' && 'border-border bg-card',
+                tier.state === 'available' && 'border-brand/40 bg-brand/5',
+              )}
+            >
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tier {tier.level}</p>
+              <p className="mt-1 truncate text-xs font-bold text-foreground">{tier.name}</p>
+              <p className="mt-0.5 line-clamp-2 min-h-7 text-[10px] leading-tight text-muted-foreground">{tier.detail}</p>
+              <p className="mt-1 text-[10px] font-bold tabular-nums text-muted-foreground">{tier.cap}</p>
+              <p
+                className={cn(
+                  'mt-2 inline-block rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-widest',
+                  tier.state === 'active' && 'bg-emerald-500/15 text-emerald-500',
+                  tier.state === 'pending' && 'bg-blue-500/15 text-blue-500',
+                  tier.state === 'required' && 'bg-secondary text-muted-foreground',
+                  tier.state === 'available' && 'bg-brand/15 text-brand',
+                )}
+              >
+                {tier.state === 'active' ? 'Active' : tier.state === 'pending' ? 'Pending' : tier.state === 'required' ? 'Required' : 'Available'}
+              </p>
+            </div>
+          ))}
+        </section>
+
         {status === 'VERIFIED' ? (
           <div className="rounded-3xl border border-emerald-500/20 bg-emerald-500/5 p-6 text-center">
             <BadgeCheck size={44} className="mx-auto text-emerald-500" aria-hidden="true" />
