@@ -248,6 +248,8 @@ export function PaymentSheet({
   // Open/close lifecycle: reset, quote, resume, broadcast, keyboard offset.
   useEffect(() => {
     setPaymentSheetOpen(open);
+    // Dock + floating prompts hide while a sheet is open (see useDockHidden).
+    document.body.toggleAttribute('data-sheet-open', open);
     if (!open) {
       stopPolling();
       document.documentElement.style.removeProperty('--paysheet-kb');
@@ -284,6 +286,7 @@ export function PaymentSheet({
       document.removeEventListener('focusin', onFocusIn);
       stopPolling();
       document.documentElement.style.removeProperty('--paysheet-kb');
+      document.body.removeAttribute('data-sheet-open');
       setPaymentSheetOpen(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

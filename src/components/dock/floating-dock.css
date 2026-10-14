@@ -1,0 +1,24 @@
+/* Floating dock styles (uses ../tokens/dashboard-tokens.css). Mobile only: render below 768px. */
+.ey-dock{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + var(--ey-dock-gap));transform:translateX(-50%);
+  width:min(calc(100vw - 24px),440px);z-index:var(--ey-z-dock);transition:transform var(--ey-dur-base) var(--ey-ease-out),opacity var(--ey-dur-base) linear;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.ey-dock[data-hidden]{transform:translate(-50%,140%);opacity:0;pointer-events:none}
+.ey-dock__inner{position:relative;width:100%}
+.ey-dock__bg{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.ey-dock__shape{fill:var(--ey-dock-bg);filter:drop-shadow(var(--ey-dock-shadow))}
+.ey-dock__bubble{position:absolute;left:0;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;
+  background:var(--ey-grad-bubble);box-shadow:0 8px 18px rgba(185,28,28,.35);pointer-events:none;will-change:transform}
+.ey-dock__bubble-icon{display:grid;place-items:center;width:24px;height:24px}
+.ey-dock__bubble-icon svg,.ey-dock__icon svg{width:24px;height:24px}
+.ey-dock__tabs{position:absolute;left:0;right:0;margin:0;list-style:none;display:flex;align-items:stretch}
+.ey-dock__tab{flex:1 1 0;min-width:0}
+.ey-dock__link{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%;
+  padding-bottom:12px;color:var(--ey-dock-icon);text-decoration:none!important;font:500 11px/1 var(--ey-font);outline:none;min-height:48px}
+.ey-dock__link:focus-visible{border-radius:16px;box-shadow:0 0 0 2px var(--ey-dock-bg),0 0 0 4px var(--ey-red-500)}
+.ey-dock__link:active .ey-dock__icon{transform:scale(.9)}
+.ey-dock__icon{display:grid;place-items:center;height:24px;margin-bottom:auto;margin-top:12px;transition:transform var(--ey-dur-fast) var(--ey-ease-out),opacity var(--ey-dur-fast) linear}
+.ey-dock__icon[data-hidden]{opacity:0;transform:scale(.6)}
+.ey-dock__link[aria-current=page]{color:var(--ey-ink);font-weight:700}
+.ey-dock__badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ey-red-500);color:#fff;font:700 10px/16px var(--ey-font);text-align:center}
+@media (prefers-reduced-motion:reduce){.ey-dock,.ey-dock__icon{transition:none}}
+@media (min-width:768px){.ey-dock{display:none}}

@@ -1055,6 +1055,59 @@ details.faq-item summary { cursor: pointer; font-weight: 800; list-style-positio
 [data-tooltip]::after { content: attr(data-tooltip); position: absolute; z-index: 60; left: 50%; bottom: calc(100% + .5rem); width: max-content; max-width: 15rem; transform: translate(-50%, .25rem); pointer-events: none; opacity: 0; padding: .45rem .6rem; border-radius: .5rem; background: hsl(var(--foreground)); color: hsl(var(--background)); font-size: .72rem; line-height: 1.2; text-align: center; transition: opacity .15s ease, transform .15s ease; }
 [data-tooltip]:hover::after, [data-tooltip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 
+/* ── Dashboard pack tokens (eatalyft-dashboard-assets/tokens). Light + dark. ──
+   Deliberate deviation: the pack's global `:focus-visible` rule is NOT merged —
+   the existing designed focus ring above (brand ring, offset) stays canonical;
+   the dock ships its own focus style in floating-dock.css. */
+:root{
+  --ey-font:'Poppins',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --ey-red-400:#EF4444; --ey-red-500:#DC2626; --ey-red-600:#B91C1C; --ey-red-800:#7F1D1D;
+  --ey-red-text:#C81E1E;
+  --ey-red-50:#FEF2F2; --ey-red-100:#FEE2E2; --ey-red-200:#FECACA;
+  --ey-ink:#0A0A0A; --ey-gray-600:#4B5563; --ey-gray-500:#6B7280; --ey-gray-300:#D1D5DB; --ey-gray-200:#E5E7EB; --ey-gray-100:#F3F4F6; --ey-gray-50:#F9FAFB;
+  --ey-bg:#F6F6F8; --ey-surface:#FFFFFF; --ey-surface-2:#FAFAFB; --ey-border:#ECECF0; --ey-text:#0A0A0A; --ey-text-muted:#4B5563;
+  --ey-grad-brand:linear-gradient(135deg,#EF4444 0%,#DC2626 55%,#8F1414 100%);
+  --ey-grad-bubble:linear-gradient(135deg,#F05252 0%,#B91C1C 100%);
+  --ey-r-card:24px; --ey-r-tile:16px; --ey-r-pill:999px;
+  --ey-shadow-card:0 1px 2px rgba(10,10,10,.04),0 8px 24px rgba(10,10,10,.06);
+  --ey-shadow-lift:0 2px 4px rgba(10,10,10,.05),0 14px 32px rgba(127,29,29,.14);
+  --ey-dock-h:72px; --ey-dock-overshoot:30px; --ey-dock-gap:12px;
+  --ey-dock-bg:#FFFFFF; --ey-dock-icon:#6B7280; --ey-dock-shadow:0 10px 22px rgba(127,29,29,.16);
+  --ey-dock-space:calc(var(--ey-dock-h) + var(--ey-dock-overshoot) + var(--ey-dock-gap) + env(safe-area-inset-bottom,0px) + 8px);
+  --ey-tile-green-bg:#DCFCE7; --ey-tile-green-fg:#15803D;
+  --ey-tile-blue-bg:#DBEAFE;  --ey-tile-blue-fg:#1D4ED8;
+  --ey-tile-orange-bg:#FFEDD5;--ey-tile-orange-fg:#C2410C;
+  --ey-tile-purple-bg:#EDE9FE;--ey-tile-purple-fg:#6D28D9;
+  --ey-tile-pink-bg:#FCE7F3;  --ey-tile-pink-fg:#BE185D;
+  --ey-dur-fast:140ms; --ey-dur-base:220ms; --ey-dur-slow:360ms;
+  --ey-ease-out:cubic-bezier(.22,1,.36,1); --ey-ease-inout:cubic-bezier(.65,0,.35,1);
+  --ey-z-content:1; --ey-z-sticky:20; --ey-z-dock:40; --ey-z-sheet:60; --ey-z-toast:80;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ey-bg:#0B0B0D; --ey-surface:#141416; --ey-surface-2:#1B1B1E; --ey-border:#26262A; --ey-text:#F5F5F6; --ey-text-muted:#A1A1AA;
+    --ey-dock-bg:#18181B; --ey-dock-icon:#A1A1AA; --ey-dock-shadow:0 10px 24px rgba(0,0,0,.55);
+    --ey-ink:#F5F5F6; --ey-red-text:#FCA5A5;
+    --ey-tile-green-bg:#052E16; --ey-tile-green-fg:#4ADE80; --ey-tile-blue-bg:#0B1B3F; --ey-tile-blue-fg:#93C5FD;
+    --ey-tile-orange-bg:#3A1A06; --ey-tile-orange-fg:#FDBA74; --ey-tile-purple-bg:#22124A; --ey-tile-purple-fg:#C4B5FD;
+    --ey-tile-pink-bg:#3B0A22; --ey-tile-pink-fg:#F9A8D4;
+  }
+}
+:root[data-theme="dark"]{
+  --ey-bg:#0B0B0D; --ey-surface:#141416; --ey-surface-2:#1B1B1E; --ey-border:#26262A; --ey-text:#F5F5F6; --ey-text-muted:#A1A1AA;
+  --ey-dock-bg:#18181B; --ey-dock-icon:#A1A1AA; --ey-dock-shadow:0 10px 24px rgba(0,0,0,.55);
+  --ey-ink:#F5F5F6; --ey-red-text:#FCA5A5;
+  --ey-tile-green-bg:#052E16; --ey-tile-green-fg:#4ADE80; --ey-tile-blue-bg:#0B1B3F; --ey-tile-blue-fg:#93C5FD;
+  --ey-tile-orange-bg:#3A1A06; --ey-tile-orange-fg:#FDBA74; --ey-tile-purple-bg:#22124A; --ey-tile-purple-fg:#C4B5FD;
+  --ey-tile-pink-bg:#3B0A22; --ey-tile-pink-fg:#F9A8D4;
+}
+.ey-card,.ey-card *,.ey-btn,.ey-btn *{text-decoration:none!important}
+.ey-card,.ey-btn,a.ey-card{-webkit-tap-highlight-color:transparent}
+.ey-card{transition:transform var(--ey-dur-base) var(--ey-ease-out),box-shadow var(--ey-dur-base) var(--ey-ease-out)}
+.ey-card:active{transform:scale(.98)}
+@media (hover:hover){.ey-card:hover{transform:translateY(-3px);box-shadow:var(--ey-shadow-lift)}}
+@media (prefers-reduced-motion:reduce){.ey-card{transition:none}.ey-card:hover,.ey-card:active{transform:none}}
+
 /* ── PaymentSheet motion (append-only; global reduced-motion rule still applies) ── */
 @keyframes paysheet-step-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .paysheet-step { animation: paysheet-step-in .22s ease-out; }
