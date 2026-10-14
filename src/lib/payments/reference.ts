@@ -128,6 +128,31 @@ export function buildPaymentReference(input: PaymentReferenceInput): string {
   return segments.join('-');
 }
 
+/**
+ * Derive the deterministic idempotency seed for ONE payment attempt.
+ *
+ * The key is client-supplied (`attemptKey`, composed by the client as
+ * user + order + attempt number) or derived server-side from the same
+ * three parts. The same attempt submitted twice yields the same seed —
+ * and therefore the same trxID — so a double tap returns the same
+ * transaction. A deliberate new attempt bumps the attempt number and
+ * yields a new trxID. Never a timestamp, never per session.
+ */
+export function deriveAttemptKey(input: {
+  uid: string;
+  paymentRequestId: string;
+  attemptNumber?: number | null;
+  attemptKey?: string | number | null;
+}): string {
+  if (input.attemptKey !== undefined && input.attemptKey !== null && String(input.attemptKey).trim()) {
+    return referenceUniqueId(input.attemptKey);
+  }
+  const n = Math.max(1, Math.floor(Number(input.attemptNumber) || 1));
+  const uid = String(input.uid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'anon';
+  const order = String(input.paymentRequestId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'order';
+  return referenceUniqueId(`${uid}-${order}-${n}`);
+}
+
 export interface ParsedPaymentReference {
   /** Full reference as stored. */
   reference: string;

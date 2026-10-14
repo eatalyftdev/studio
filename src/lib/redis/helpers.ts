@@ -227,10 +227,15 @@ export async function atomicIncrement(
   return next;
 }
 
-export async function atomicDecrement(key: string, by = 1): Promise<number> {
+export async function atomicDecrement(key: string, by = 1, ttlSeconds = 3600): Promise<number> {
   const r = getRedis();
   if (!r) return 0;
-  return by === 1 ? r.decr(key) : r.decrby(key, by);
+  const next = by === 1 ? await r.decr(key) : await r.decrby(key, by);
+  if (ttlSeconds > 0) {
+    // Every counter key carries an expiry — no immortal keys on the free plan.
+    await r.expire(key, ttlSeconds);
+  }
+  return next;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

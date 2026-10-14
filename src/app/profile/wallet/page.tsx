@@ -1,27 +1,25 @@
 'use client';
 
-import { apiClient } from '@/lib/api-client';
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import {
     doc, collection, query, orderBy, limit,
-    addDoc, serverTimestamp, onSnapshot
+    addDoc, serverTimestamp
 } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
     Bell, PlusCircle, Send, Download, Star,
-    CheckCircle2, Clock, ShieldCheck,
+    ShieldCheck,
     Loader2, Eye, EyeOff, ChevronRight, X,
-    CreditCard, ArrowUpRight, ArrowDownLeft,
+    ArrowUpRight, ArrowDownLeft,
     ReceiptText, Wallet, TrendingUp, Zap,
-    Sun, Moon, AlertTriangle, RefreshCw,
+    Sun, Moon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import Image from 'next/image';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
@@ -33,7 +31,7 @@ import {
     ResponsiveContainer, AreaChart, Area, Tooltip as ReTooltip, XAxis
 } from 'recharts';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { PAYMENT_ERROR_MESSAGES, type PaymentErrorReason } from '@/lib/payment';
+import { PaymentSheet } from '@/components/payments/PaymentSheet';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    TYPES & CONSTANTS
@@ -51,31 +49,10 @@ type Transaction = {
     method?: string;
 };
 
-type PaymentMethod = 'MTN' | 'ORANGE' | 'CARD';
-type ModalState = 'idle' | 'open' | 'processing' | 'success' | 'failed';
+type ModalState = 'idle' | 'open';
 type WalletTheme = 'dark' | 'light';
 
 const QUICK_AMOUNTS = [1000, 5000, 10000, 25000, 50000, 100000];
-
-/** Maps backend error codes to user-friendly messages — no raw strings shown */
-const ERROR_CODE_MAP: Record<string, PaymentErrorReason> = {
-    INVALID_PHONE:      'INVALID_PHONE',
-    INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
-    USER_CANCELLED:     'USER_CANCELLED',
-    TIMEOUT:            'TIMEOUT',
-    NETWORK_ERROR:      'NETWORK_ERROR',
-    GATEWAY_BLOCKED:    'MICROSERVICE_ERROR',
-    MICROSERVICE_ERROR: 'MICROSERVICE_ERROR',
-    DUPLICATE_PAYMENT:  'DUPLICATE_PAYMENT',
-    HTTP_502:           'MICROSERVICE_ERROR',
-    INTERNAL_ERROR:     'MICROSERVICE_ERROR',
-};
-
-function mapErrorCodeToMessage(code: string | undefined): string {
-    if (!code) return PAYMENT_ERROR_MESSAGES.UNKNOWN;
-    const key = ERROR_CODE_MAP[code] ?? 'UNKNOWN';
-    return PAYMENT_ERROR_MESSAGES[key];
-}
 
 /* ─────────────────────────────────────────────────────────────────────────────
    SPENDING CHART
@@ -194,16 +171,6 @@ const StatusDot = ({ status }: { status: string }) => (
 );
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   PAYMENT METHODS CONFIG
-───────────────────────────────────────────────────────────────────────────── */
-
-const METHODS: { id: PaymentMethod; label: string; sub: string; logo: string | null }[] = [
-    { id: 'MTN', label: 'MTN Mobile Money', sub: 'Fast and secure payment', logo: '/logos/mtn.svg' },
-    { id: 'ORANGE', label: 'Orange Money', sub: 'Fast and secure payment', logo: '/logos/orange.svg' },
-    { id: 'CARD', label: 'Card Payment', sub: 'Visa, Mastercard', logo: null },
-];
-
-/* ─────────────────────────────────────────────────────────────────────────────
    MAIN PAGE
 ───────────────────────────────────────────────────────────────────────────── */
 
@@ -217,43 +184,23 @@ export default function WalletPage() {
     const [balanceVisible, setBalanceVisible] = useState(true);
     const [walletTheme, setWalletTheme] = useState<WalletTheme>('dark');
 
-    // Modal / deposit state
+    // Top-up state: amount picker here, method/phone/processing in PaymentSheet
     const [modalState, setModalState] = useState<ModalState>('idle');
     const [depositAmount, setDepositAmount] = useState<number>(0);
-    const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('MTN');
-    const [phoneNumber, setPhoneNumber] = useState('');
-    const [isProcessing, setIsProcessing] = useState(false);
-    const [successAmount, setSuccessAmount] = useState<number>(0);
-    const [newBalance, setNewBalance] = useState<number>(0);
-    const [processingProgress, setProcessingProgress] = useState(0);
-    const [failureMessage, setFailureMessage] = useState('');
-    const [currentReference, setCurrentReference] = useState<string>('');
+    const [creating, setCreating] = useState(false);
+    const [sheetOpen, setSheetOpen] = useState(false);
+    const [sheetRequestId, setSheetRequestId] = useState<string | null>(null);
 
     // Stars / redeem state
     const [isRedeeming, setIsRedeeming] = useState(false);
     const [showRedeem, setShowRedeem] = useState(false);
     const [starsToRedeem, setStarsToRedeem] = useState<number>(500);
 
-    // Polling ref — cleared on unmount or when status resolves
-    const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
-    const snapshotUnsubRef = useRef<(() => void) | null>(null);
-    const pollingAttemptsRef = useRef(0);
-
     useEffect(() => {
         const stored = localStorage.getItem('user_last_read_notif') || '0';
         setLastReadTimestamp(parseInt(stored));
         const theme = (localStorage.getItem('wallet_theme') as WalletTheme) || 'dark';
         setWalletTheme(theme);
-    }, []);
-
-    useEffect(() => {
-        if (user?.phoneNumber) setPhoneNumber(user.phoneNumber);
-    }, [user]);
-
-    // Cleanup on unmount
-    useEffect(() => () => {
-        if (pollingRef.current) clearInterval(pollingRef.current);
-        if (snapshotUnsubRef.current) snapshotUnsubRef.current();
     }, []);
 
     const toggleTheme = useCallback(() => {
@@ -277,162 +224,35 @@ export default function WalletPage() {
 
     const balance = walletData?.balance ?? 0;
     const stars = walletData?.stars ?? walletData?.points ?? 0;
-    const protocolFee = Math.ceil(depositAmount * 0.02);
-    const totalCharged = depositAmount + protocolFee;
 
-    // Fake progress animation while processing
-    useEffect(() => {
-        if (modalState !== 'processing') { setProcessingProgress(0); return; }
-        let p = 10;
-        setProcessingProgress(p);
-        const iv = setInterval(() => {
-            // Slow crawl — webhook is the real trigger, progress just shows life
-            p += Math.random() * 8;
-            if (p >= 85) { setProcessingProgress(85); clearInterval(iv); }
-            else setProcessingProgress(Math.round(Math.min(p, 85)));
-        }, 1200);
-        return () => clearInterval(iv);
-    }, [modalState]);
-
-    const stopAllListeners = useCallback(() => {
-        if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
-        pollingAttemptsRef.current = 0;
-        if (snapshotUnsubRef.current) { snapshotUnsubRef.current(); snapshotUnsubRef.current = null; }
-    }, []);
-
-    /** Poll the transaction status endpoint as a fallback safety net */
-    const startPolling = useCallback((reference: string) => {
-        if (pollingRef.current) clearInterval(pollingRef.current);
-        pollingAttemptsRef.current = 0;
-        const MAX_ATTEMPTS = 45; // 3 minutes at a 4-second interval
-
-        pollingRef.current = setInterval(async () => {
-            pollingAttemptsRef.current += 1;
-            if (pollingAttemptsRef.current >= MAX_ATTEMPTS) {
-                stopAllListeners();
-                setFailureMessage(PAYMENT_ERROR_MESSAGES.TIMEOUT);
-                setModalState('failed');
-                setIsProcessing(false);
-                return;
-            }
-
-            try {
-                const res = await apiClient(`/api/transactions/${encodeURIComponent(reference)}`);
-                if (!res.ok) return;
-                const data = await res.json();
-                const s: string = String(data.status ?? '').toLowerCase();
-
-                if (s === 'success') {
-                    stopAllListeners();
-                    setProcessingProgress(100);
-                    setTimeout(() => {
-                        setSuccessAmount(depositAmount);
-                        setNewBalance((balance ?? 0) + depositAmount);
-                        setModalState('success');
-                        setIsProcessing(false);
-                    }, 500);
-                } else if (s === 'failed') {
-                    stopAllListeners();
-                    setFailureMessage(mapErrorCodeToMessage(data.failureCode) || PAYMENT_ERROR_MESSAGES.UNKNOWN);
-                    setModalState('failed');
-                    setIsProcessing(false);
-                }
-            } catch {
-                // Transient polling failures do not reset the bounded attempt budget.
-            }
-        }, 4000);
-    }, [depositAmount, balance, stopAllListeners]);
-
-    const handleDeposit = useCallback(async () => {
-        if (!user || !firestore || isProcessing || depositAmount < 100) return;
-        if (selectedMethod !== 'CARD' && phoneNumber.replace(/\D/g, '').length < 9) {
-            toast({ variant: 'destructive', title: 'Invalid phone number', description: PAYMENT_ERROR_MESSAGES.INVALID_PHONE });
-            return;
-        }
-
-        setIsProcessing(true);
-        setModalState('processing');
-        setFailureMessage('');
-
+    /**
+     * Top-up handoff: the amount picker collects the amount, then the shared
+     * PaymentSheet owns method → details → processing → result (server-quoted
+     * fee, polling, timeout-as-pending, resume). Money-moving logic unchanged:
+     * manifest first, then the initiate API inside the sheet.
+     */
+    const handleTopUpContinue = useCallback(async () => {
+        if (!user || !firestore || creating || depositAmount < 100) return;
+        setCreating(true);
         try {
-            // 1. Create payment_request in Firestore BEFORE calling the API
             const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
                 userId: user.uid,
-                amount: depositAmount,
+                amount: Math.floor(depositAmount),
                 type: 'TOPUP',
                 status: 'PENDING',
                 details: 'Wallet Top-Up',
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             });
-
-            setCurrentReference(requestRef.id);
-
-            // 2. Listen to payment_request in real-time (primary mechanism)
-            //    Webhook → updates payment_request → snapshot fires → UI updates
-            const unsub = onSnapshot(requestRef, snap => {
-                const d = snap.data();
-                const prStatus = (d?.status || '').toUpperCase();
-
-                if (prStatus === 'SUCCESS') {
-                    stopAllListeners();
-                    setProcessingProgress(100);
-                    setTimeout(() => {
-                        setSuccessAmount(depositAmount);
-                        setNewBalance((balance ?? 0) + depositAmount);
-                        setModalState('success');
-                        setIsProcessing(false);
-                    }, 500);
-                } else if (prStatus === 'FAILED') {
-                    stopAllListeners();
-                    setFailureMessage(mapErrorCodeToMessage(d?.failureCode));
-                    setModalState('failed');
-                    setIsProcessing(false);
-                }
-            });
-            snapshotUnsubRef.current = unsub;
-
-            // 3. Dispatch payment via initiate API
-            const response = await apiClient('/api/payments/initiate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    paymentRequestId: requestRef.id,
-                    phoneNumber: phoneNumber.replace(/\D/g, ''),
-                    service: selectedMethod === 'CARD' ? 'MTN' : selectedMethod,
-                }),
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                // Immediate failure from initiate (network error, Cloudflare block, etc.)
-                // Map error code to user-friendly message — never show raw strings
-                stopAllListeners();
-                const msg = mapErrorCodeToMessage(result?.error);
-                setFailureMessage(msg);
-                setModalState('failed');
-                setIsProcessing(false);
-                return;
-            }
-
-            // 4. Poll the authoritative transaction reference returned by the
-            //    initiate route. The request document remains the realtime UI
-            //    channel, while the transaction reference is the webhook key.
-            const transactionReference = result.reference || result.trxID || result.transactionId || requestRef.id;
-            setCurrentReference(transactionReference);
-            startPolling(transactionReference);
-
-            // 5. Status is now "processing" — UI already shows spinner
-            //    Webhook will update payment_request → snapshot or polling fires
-
-        } catch (err) {
-            stopAllListeners();
-            setFailureMessage(PAYMENT_ERROR_MESSAGES.UNKNOWN);
-            setModalState('failed');
-            setIsProcessing(false);
+            setSheetRequestId(requestRef.id);
+            setModalState('idle');
+            setSheetOpen(true);
+        } catch {
+            toast({ variant: 'destructive', title: 'Top-up failed to start', description: 'Please try again.' });
+        } finally {
+            setCreating(false);
         }
-    }, [user, firestore, isProcessing, depositAmount, selectedMethod, phoneNumber, balance, toast, startPolling, stopAllListeners]);
+    }, [user, firestore, creating, depositAmount, toast]);
 
     const handleRedeemStars = async () => {
         if (!user) return;
@@ -447,12 +267,9 @@ export default function WalletPage() {
         setShowRedeem(false);
     };
 
-    const openModal = () => { setModalState('open'); setDepositAmount(0); setFailureMessage(''); };
+    const openModal = () => { setModalState('open'); setDepositAmount(0); };
     const closeModal = () => {
-        if (modalState === 'processing') return; // block close during processing
-        stopAllListeners();
         setModalState('idle');
-        setIsProcessing(false);
     };
 
     if (isUserLoading || isWalletLoading) return <LoadingSpinner />;
@@ -699,65 +516,20 @@ export default function WalletPage() {
                                         </div>
                                     </div>
 
-                                    {/* Payment method */}
-                                    <div className="space-y-2">
-                                        <p className="text-[10px] font-black text-white/30 uppercase tracking-widest">Select Payment Method</p>
-                                        <div className="space-y-2">
-                                            {METHODS.map(m => (
-                                                <button key={m.id} onClick={() => setSelectedMethod(m.id)}
-                                                    className={cn('w-full flex items-center gap-3 p-4 rounded-2xl border transition-all touch-manipulation',
-                                                        selectedMethod === m.id ? 'border-red-500/40 bg-red-500/5' : 'border-white/8 bg-[#1c1c1c] hover:border-white/15'
-                                                    )}>
-                                                    <div className="size-9 rounded-xl bg-white/10 flex items-center justify-center overflow-hidden flex-shrink-0">
-                                                        {m.logo ? <Image src={m.logo} alt={m.label} width={24} height={24} className="object-contain" /> : <CreditCard size={16} className="text-white/60" />}
-                                                    </div>
-                                                    <div className="flex-1 text-left">
-                                                        <p className="text-sm font-black text-white">{m.label}</p>
-                                                        <p className="text-[10px] text-white/30 font-bold">{m.sub}</p>
-                                                    </div>
-                                                    <div className={cn('size-5 rounded-full border-2 flex items-center justify-center transition-all',
-                                                        selectedMethod === m.id ? 'border-red-500 bg-red-500' : 'border-white/20 bg-transparent')}>
-                                                        {selectedMethod === m.id && <CheckCircle2 size={12} className="text-white" />}
-                                                    </div>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    {/* Phone number */}
-                                    {selectedMethod !== 'CARD' && (
-                                        <div className="space-y-1.5">
-                                            <p className="text-[10px] font-black text-white/30 uppercase tracking-widest">Mobile Money Number</p>
-                                            <div className="flex items-center gap-3 bg-[#1c1c1c] rounded-2xl px-4 py-3.5 border border-white/10 focus-within:border-red-500/40 transition-colors">
-                                                <span className="text-sm font-black text-white/30">🇨🇲 +237</span>
-                                                <input type="tel" value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} placeholder="6XX XXX XXX"
-                                                    className="flex-1 bg-transparent text-base font-black text-white placeholder:text-white/20 outline-none" />
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Fee breakdown */}
-                                    {depositAmount > 0 && (
-                                        <div className="bg-[#1c1c1c] rounded-xl px-4 py-3 space-y-1.5 border border-white/5">
-                                            <div className="flex justify-between text-[10px] font-black text-white/30 uppercase tracking-widest">
-                                                <span>Amount</span><span>XAF {depositAmount.toLocaleString()}</span>
-                                            </div>
-                                            <div className="flex justify-between text-[10px] font-black text-red-400 uppercase tracking-widest">
-                                                <span>Service fee (2%)</span><span>XAF {protocolFee.toLocaleString()}</span>
-                                            </div>
-                                            <div className="flex justify-between text-sm font-black text-white pt-1 border-t border-white/5">
-                                                <span>Total charged</span><span>XAF {totalCharged.toLocaleString()}</span>
-                                            </div>
-                                        </div>
-                                    )}
+                                    {/* Method, phone, fee and processing now live in
+                                        the shared PaymentSheet (server-quoted fee,
+                                        polling, pending/resume). */}
+                                    <p className="rounded-2xl border border-white/5 bg-[#1c1c1c] px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white/40">
+                                        Wallet · MTN · Orange · Card — fee quoted on the next screen
+                                    </p>
 
                                     {/* CTA */}
                                     <SlideToConfirmButton
-                                        label={depositAmount >= 100 ? `Slide to deposit XAF ${totalCharged.toLocaleString()}` : 'Enter at least XAF 100'}
-                                        confirmedLabel="Deposit authorization sent"
-                                        onConfirm={handleDeposit}
+                                        label={depositAmount >= 100 ? `Slide to top up XAF ${Math.floor(depositAmount).toLocaleString()}` : 'Enter at least XAF 100'}
+                                        confirmedLabel="Opening secure payment…"
+                                        onConfirm={handleTopUpContinue}
                                         autoResetDelay={0}
-                                        disabled={depositAmount < 100}
+                                        disabled={depositAmount < 100 || creating}
                                         className="h-14 max-w-none border-white/10 bg-[#1c1c1c] text-white"
                                     />
 
@@ -768,145 +540,6 @@ export default function WalletPage() {
                             </motion.div>
                         )}
 
-                        {/* ── PROCESSING ── */}
-                        {modalState === 'processing' && (
-                            <motion.div key="processing"
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                className="relative bg-[#141414] border border-white/10 rounded-[2rem] overflow-hidden shadow-2xl"
-                            >
-                                <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-red-500/60 to-transparent" />
-                                <div className="p-8 flex flex-col items-center gap-6 text-center">
-                                    {/* Spinning ring */}
-                                    <div className="relative">
-                                        <svg className="size-28 -rotate-90" viewBox="0 0 100 100">
-                                            <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(239,68,68,0.1)" strokeWidth="6" />
-                                            <circle cx="50" cy="50" r="42" fill="none" stroke="url(#ringGrad)"
-                                                strokeWidth="6" strokeLinecap="round"
-                                                strokeDasharray={`${processingProgress * 2.64} 264`}
-                                                className="transition-all duration-700" />
-                                            <defs>
-                                                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                                    <stop offset="0%" stopColor="#ef4444" />
-                                                    <stop offset="100%" stopColor="#dc2626" stopOpacity={0.5} />
-                                                </linearGradient>
-                                            </defs>
-                                        </svg>
-                                        <div className="absolute inset-0 flex items-center justify-center">
-                                            <Clock size={28} className="text-red-400 animate-pulse" />
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <h2 className="text-xl font-black text-white">Processing</h2>
-                                        <p className="text-sm font-black text-white/40 mt-1">Waiting for confirmation on your phone</p>
-                                        <p className="text-xs text-white/20 mt-1">Authorize the USSD prompt — do not close this screen</p>
-                                    </div>
-
-                                    <div className="w-full space-y-1.5">
-                                        <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
-                                            <motion.div className="h-full bg-gradient-to-r from-red-600 to-red-400 rounded-full"
-                                                animate={{ width: `${processingProgress}%` }}
-                                                transition={{ duration: 0.5 }} />
-                                        </div>
-                                        <p className="text-[10px] font-black text-white/25 text-right">{Math.round(processingProgress)}%</p>
-                                    </div>
-
-                                    <p className="text-[9px] font-black text-white/15 uppercase tracking-widest">
-                                        XAF {depositAmount.toLocaleString()} · {selectedMethod}
-                                    </p>
-                                </div>
-                            </motion.div>
-                        )}
-
-                        {/* ── SUCCESS ── */}
-                        {modalState === 'success' && (
-                            <motion.div key="success"
-                                initial={{ opacity: 0, scale: 0.9 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0 }}
-                                transition={{ type: 'spring', duration: 0.5 }}
-                                className="relative bg-[#141414] border border-white/10 rounded-[2rem] overflow-hidden shadow-2xl"
-                            >
-                                <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-emerald-500/60 to-transparent" />
-                                <button onClick={closeModal} className="absolute top-4 right-4 size-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center touch-manipulation">
-                                    <X size={14} className="text-white/50" />
-                                </button>
-                                <div className="p-8 flex flex-col items-center gap-6 text-center">
-                                    {/* Pulsing green ring */}
-                                    <div className="relative">
-                                        <div className="size-28 rounded-full bg-emerald-500/10 border-2 border-emerald-500/30 flex items-center justify-center">
-                                            <div className="size-20 rounded-full bg-emerald-500/20 border-2 border-emerald-500/50 flex items-center justify-center">
-                                                <CheckCircle2 size={36} className="text-emerald-400" />
-                                            </div>
-                                        </div>
-                                        <div className="absolute inset-0 rounded-full bg-emerald-500/10 blur-xl animate-pulse" />
-                                    </div>
-                                    <div>
-                                        <h2 className="text-2xl font-black text-white">Success</h2>
-                                        <p className="text-sm font-black text-emerald-400 mt-1">Deposit Successful!</p>
-                                        <p className="text-xs text-white/30 mt-1">You have successfully added</p>
-                                        <p className="text-3xl font-black text-emerald-400 mt-2">XAF {successAmount.toLocaleString()}</p>
-                                    </div>
-                                    <div className="w-full bg-[#1c1c1c] rounded-2xl p-4 border border-white/5 space-y-1">
-                                        <p className="text-[10px] font-black text-white/30 uppercase tracking-widest">New Balance</p>
-                                        <p className="text-2xl font-black text-white">XAF {newBalance.toLocaleString()}</p>
-                                    </div>
-                                    <button onClick={closeModal}
-                                        className="w-full h-14 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-black text-sm uppercase tracking-widest transition-all active:scale-[0.98] touch-manipulation shadow-xl shadow-red-900/30">
-                                        Back to Wallet
-                                    </button>
-                                </div>
-                            </motion.div>
-                        )}
-
-                        {/* ── FAILED ── */}
-                        {modalState === 'failed' && (
-                            <motion.div key="failed"
-                                initial={{ opacity: 0, scale: 0.9 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0 }}
-                                transition={{ type: 'spring', duration: 0.5 }}
-                                className="relative bg-[#141414] border border-red-900/30 rounded-[2rem] overflow-hidden shadow-2xl"
-                            >
-                                <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-red-600/60 to-transparent" />
-                                <button onClick={closeModal} className="absolute top-4 right-4 size-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center touch-manipulation">
-                                    <X size={14} className="text-white/50" />
-                                </button>
-                                <div className="p-8 flex flex-col items-center gap-6 text-center">
-                                    {/* Red warning ring */}
-                                    <div className="relative">
-                                        <div className="size-28 rounded-full bg-red-500/10 border-2 border-red-500/30 flex items-center justify-center">
-                                            <div className="size-20 rounded-full bg-red-500/20 border-2 border-red-500/40 flex items-center justify-center">
-                                                <AlertTriangle size={36} className="text-red-400" />
-                                            </div>
-                                        </div>
-                                        <div className="absolute inset-0 rounded-full bg-red-500/5 blur-xl" />
-                                    </div>
-                                    <div>
-                                        <h2 className="text-2xl font-black text-white">Payment Failed</h2>
-                                        <p className="text-sm text-white/40 mt-2 leading-relaxed max-w-[260px]">
-                                            {failureMessage || PAYMENT_ERROR_MESSAGES.UNKNOWN}
-                                        </p>
-                                    </div>
-                                    <div className="w-full space-y-3">
-                                        {/* Retry — reopens the form */}
-                                        <button
-                                            onClick={() => { setFailureMessage(''); setModalState('open'); }}
-                                            className="w-full h-14 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-black text-sm uppercase tracking-widest transition-all active:scale-[0.98] touch-manipulation flex items-center justify-center gap-2 shadow-xl shadow-red-900/30">
-                                            <RefreshCw size={16} /> Try Again
-                                        </button>
-                                        <button onClick={closeModal} className="w-full h-12 rounded-2xl bg-white/5 hover:bg-white/10 text-white/50 font-black text-xs uppercase tracking-widest transition-all active:scale-[0.98] touch-manipulation">
-                                            Cancel
-                                        </button>
-                                    </div>
-                                    <p className="text-[9px] font-black text-white/15 uppercase tracking-widest">
-                                        Ref: {currentReference.slice(-8).toUpperCase()}
-                                    </p>
-                                </div>
-                            </motion.div>
-                        )}
 
                     </AnimatePresence>
                 </DialogContent>
@@ -972,6 +605,20 @@ export default function WalletPage() {
                     </motion.div>
                 </DialogContent>
             </Dialog>
+
+            {/* Top-ups run through the shared PaymentSheet (server-quoted
+                fee, polling, pending/resume). Balance refreshes live via
+                the Firestore wallet hook. */}
+            {sheetRequestId && (
+                <PaymentSheet
+                    open={sheetOpen}
+                    onOpenChange={setSheetOpen}
+                    amount={Math.floor(depositAmount)}
+                    paymentRequestId={sheetRequestId}
+                    walletBalance={Math.floor(balance)}
+                    onSuccess={() => toast({ title: 'Top-up successful', description: 'Your balance will update shortly.' })}
+                />
+            )}
         </div>
     );
 }

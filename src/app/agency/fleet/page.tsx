@@ -13,40 +13,26 @@ import { doc, collection, query, where, updateDoc, serverTimestamp, deleteDoc } 
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { 
-    Bus, 
-    Search, 
-    Bell, 
-    SlidersHorizontal, 
-    ArrowLeft, 
-    Plus, 
-    ChevronRight,
-    Car,
-    Truck,
-    Settings,
-    LayoutDashboard,
-    BarChart3,
-    Activity,
-    MoreHorizontal,
+import {
+    Bus,
+    Search,
+    Bell,
+    SlidersHorizontal,
+    ArrowLeft,
+    Plus,
     ShieldCheck,
-    QrCode,
     Edit,
     Trash2,
     Camera,
     Loader2,
-    CheckCircle2,
-    X,
-    Hash,
     Users,
     Sparkles,
     Calendar,
-    AlertCircle,
-    Clock
+    AlertCircle
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -249,74 +235,83 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         </div>
                     </section>
 
-                    <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+                    <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-1000">
                         {filteredAssets.length > 0 ? (
                             filteredAssets.map(asset => {
                                 const isPending = asset.status === 'pending_verification';
+                                const statusMeta =
+                                    asset.status === 'maintenance' ? { label: 'In Shop', dot: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400' } :
+                                    asset.status === 'occupied' ? { label: 'On Route', dot: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400' } :
+                                    isPending ? { label: 'Audit', dot: 'bg-orange-500', text: 'text-orange-600 dark:text-orange-400' } :
+                                    { label: 'Ready', dot: 'bg-green-500', text: 'text-green-600 dark:text-green-400' };
                                 return (
-                                    <div key={asset.id} className={cn(
-                                        "group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]",
-                                        isPending && "border-orange-500/30"
+                                    <article key={asset.id} className={cn(
+                                        "group relative flex flex-col overflow-hidden rounded-[2rem] bg-card border border-border/50 shadow-sm transition-all duration-300 hover:shadow-xl hover:border-primary/30 hover:-translate-y-0.5 active:scale-[0.99]",
+                                        isPending && "border-orange-500/40"
                                     )}>
-                                        <div className={cn(
-                                            "absolute top-0 left-0 w-full h-1 opacity-20",
-                                            isPending ? "bg-orange-500" : "bg-gradient-to-r from-transparent via-primary to-transparent"
-                                        )}></div>
-                                        
-                                        <div className="flex justify-between items-start relative z-10">
-                                            <div className="flex items-center gap-4">
-                                                <div className="size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/50 relative overflow-hidden">
-                                                    <Avatar className="size-full rounded-none">
-                                                        <AvatarImage src={asset.photoUrl} className="object-cover" />
-                                                        <AvatarFallback className="bg-transparent"><Bus size={32} /></AvatarFallback>
-                                                    </Avatar>
+                                        {/* Photo tile */}
+                                        <div className="relative h-44 shrink-0 overflow-hidden bg-secondary/40">
+                                            {asset.photoUrl ? (
+                                                <img src={asset.photoUrl} alt={`${asset.vehicleDetails.model} — ${asset.vehicleDetails.licensePlate}`} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+                                            ) : (
+                                                <div className="flex size-full items-center justify-center">
+                                                    <Bus className="size-16 text-muted-foreground/30" aria-hidden="true" />
                                                 </div>
-                                                <div>
-                                                    <div className="flex items-center gap-2 mb-1.5">
-                                                        <div className={cn("size-1.5 rounded-full", asset.isOnline ? "bg-green-500 animate-pulse" : "bg-slate-500")}></div>
-                                                        <span className={cn("text-[8px] font-black uppercase tracking-widest", asset.isOnline ? "text-green-500" : "text-muted-foreground opacity-40")}>{asset.isOnline ? 'Grid Active' : 'Offline'}</span>
-                                                    </div>
-                                                    <h3 className="text-foreground text-xl font-black uppercase tracking-tighter leading-tight group-hover:text-primary transition-colors truncate max-w-[150px]">{asset.vehicleDetails.model}</h3>
-                                                </div>
-                                            </div>
-                                            <div className="text-right">
-                                                {isPending ? (
-                                                    <Badge variant="outline" className="h-6 px-3 rounded-lg border-orange-500/20 text-orange-500 bg-orange-500/5 font-black uppercase text-[8px] tracking-widest">AWAITING AUDIT</Badge>
-                                                ) : (
-                                                    <Badge variant="outline" className="h-6 px-3 rounded-lg border-primary/20 text-primary bg-primary/5 font-black uppercase text-[9px] tracking-widest">{asset.vehicleDetails.seater} SEATS</Badge>
-                                                )}
-                                                <p className="text-[10px] font-mono font-black text-muted-foreground uppercase tracking-widest mt-2 opacity-40">{asset.vehicleDetails.licensePlate}</p>
+                                            )}
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" aria-hidden="true" />
+                                            <span className={cn(
+                                                "absolute left-4 top-4 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-widest backdrop-blur-md",
+                                                asset.isOnline ? "bg-green-500/90 text-white" : "bg-black/50 text-white/80"
+                                            )}>
+                                                <span className={cn("size-1.5 rounded-full", asset.isOnline ? "bg-white animate-pulse" : "bg-white/50")} />
+                                                {asset.isOnline ? 'Grid Active' : 'Offline'}
+                                            </span>
+                                            {isPending ? (
+                                                <Badge className="absolute right-4 top-4 h-6 px-3 rounded-full border-none bg-orange-500 text-white font-black uppercase text-[8px] tracking-widest">Awaiting audit</Badge>
+                                            ) : (
+                                                <Badge className="absolute right-4 top-4 h-6 px-3 rounded-full border-none bg-white/90 text-foreground font-black uppercase text-[9px] tracking-widest">{asset.vehicleDetails.seater} seats</Badge>
+                                            )}
+                                            <div className="absolute inset-x-4 bottom-3">
+                                                <h3 className="text-white text-xl font-black uppercase tracking-tighter leading-tight truncate drop-shadow-md">{asset.vehicleDetails.model}</h3>
+                                                <p className="text-white/75 font-mono text-[11px] font-bold uppercase tracking-[0.25em]">{asset.vehicleDetails.licensePlate}</p>
                                             </div>
                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-4 bg-secondary/30 p-4 rounded-2xl border border-border/50 relative z-10 shadow-inner">
-                                            <div className="flex items-center gap-2">
-                                                <Calendar className="size-3 text-primary opacity-40" />
-                                                <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Year: {asset.vehicleDetails.year || 'N/A'}</span>
+                                        {/* Spec strip */}
+                                        <dl className="grid grid-cols-3 divide-x divide-border/50 border-b border-border/50">
+                                            <div className="flex flex-col items-center gap-1 px-2 py-3">
+                                                <dt className="flex items-center gap-1 text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground"><Calendar className="size-3 text-primary/60" aria-hidden="true" /> Year</dt>
+                                                <dd className="text-sm font-black tabular-nums">{asset.vehicleDetails.year || 'N/A'}</dd>
                                             </div>
-                                            <div className="flex items-center gap-2">
-                                                <Users className="size-3 text-primary opacity-40" />
-                                                <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Class: {asset.vehicleDetails.seater} Pax</span>
+                                            <div className="flex flex-col items-center gap-1 px-2 py-3">
+                                                <dt className="flex items-center gap-1 text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground"><Users className="size-3 text-primary/60" aria-hidden="true" /> Class</dt>
+                                                <dd className="text-sm font-black tabular-nums">{asset.vehicleDetails.seater} pax</dd>
                                             </div>
-                                        </div>
+                                            <div className="flex flex-col items-center gap-1 px-2 py-3">
+                                                <dt className="text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground">Status</dt>
+                                                <dd className={cn("flex items-center gap-1.5 text-sm font-black uppercase tracking-wide", statusMeta.text)}>
+                                                    <span className={cn("size-1.5 rounded-full", statusMeta.dot)} />
+                                                    {statusMeta.label}
+                                                </dd>
+                                            </div>
+                                        </dl>
 
-                                        <div className="pt-6 border-t border-border/10 flex items-center justify-between relative z-10">
-                                            <div className="flex items-center gap-2 text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">
-                                                {isPending ? <AlertCircle size={12} className="text-orange-500" /> : <ShieldCheck size={12} className="text-primary" />} 
-                                                {isPending ? 'Registry Sync Pending' : 'Verified Node'}
-                                            </div>
-                                            <div className="flex gap-2">
-                                                <Button variant="ghost" size="icon" className="rounded-xl size-10 bg-secondary/50 hover:bg-primary hover:text-white transition-all" onClick={() => setEditingAsset(asset)}>
-                                                    <Edit size={18} />
+                                        {/* Footer */}
+                                        <div className="flex items-center justify-between gap-2 px-4 py-3">
+                                            <span className="flex min-w-0 items-center gap-1.5 text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                                {isPending ? <AlertCircle size={13} className="shrink-0 text-orange-500" aria-hidden="true" /> : <ShieldCheck size={13} className="shrink-0 text-primary" aria-hidden="true" />}
+                                                <span className="truncate">{isPending ? 'Registry sync pending' : 'Verified node'}</span>
+                                            </span>
+                                            <div className="flex shrink-0 gap-2">
+                                                <Button variant="ghost" size="icon" aria-label={`Edit ${asset.vehicleDetails.model}`} className="rounded-xl size-11 bg-secondary/50 hover:bg-primary hover:text-white transition-all" onClick={() => setEditingAsset(asset)}>
+                                                    <Edit size={18} aria-hidden="true" />
                                                 </Button>
-                                                <Button variant="ghost" size="icon" className="rounded-xl size-10 bg-secondary/50 text-destructive hover:bg-destructive hover:text-white transition-all" onClick={() => handleDelete(asset.id)}>
-                                                    <Trash2 size={18} />
+                                                <Button variant="ghost" size="icon" aria-label={`Delete ${asset.vehicleDetails.model}`} className="rounded-xl size-11 bg-secondary/50 text-destructive hover:bg-destructive hover:text-white transition-all" onClick={() => handleDelete(asset.id)}>
+                                                    <Trash2 size={18} aria-hidden="true" />
                                                 </Button>
                                             </div>
                                         </div>
-                                        
-                                        <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
-                                    </div>
+                                    </article>
                                 );
                             })
                         ) : (
@@ -351,10 +346,11 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                 </DialogContent>
             </Dialog>
 
-            <Link href="/agency/fleet/new" className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-[0.98] transition-all z-50 border border-white/10 group overflow-hidden">
-                <Plus className="group-hover:rotate-90 transition-transform duration-500" />
-                <span className="font-black text-[11px] uppercase tracking-[0.3em]">Deploy New Asset</span>
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+            <Link href="/agency/fleet/new" aria-label="Deploy new asset" className="fixed z-50 right-4 bottom-32 md:right-10 md:bottom-10 group flex h-14 max-w-[calc(100vw-2rem)] items-center gap-3 rounded-full bg-primary pl-2.5 pr-6 text-white shadow-2xl shadow-primary/40 transition-all duration-300 hover:bg-red-600 hover:shadow-primary/60 hover:-translate-y-0.5 active:scale-95">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 border border-white/20">
+                    <Plus className="size-5 transition-transform duration-300 group-hover:rotate-90" aria-hidden="true" />
+                </span>
+                <span className="truncate font-black text-[11px] uppercase tracking-[0.25em]">Deploy New Asset</span>
             </Link>
 
             <AgencyNav />

@@ -207,7 +207,7 @@ export default function RootLayout({
         <meta name="msapplication-square310x310logo" content="/icons/icon-384x384.png" />
         <StructuredData />
       </head>
-      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full overflow-x-hidden" suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground min-h-dvh w-full overflow-x-clip" suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

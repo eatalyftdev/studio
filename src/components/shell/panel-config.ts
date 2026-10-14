@@ -309,7 +309,7 @@ export const agencyPanel: PanelConfig = {
       { href: '/agency/hubs', label: 'Hub Network', icon: Building2 },
       { href: '/agency/stations', label: 'Stations', icon: MapPin },
       { href: '/agency/sub-agents', label: 'Sub-Agents', icon: Users },
-      { href: '/agency/tickets', label: 'Support Tickets', icon: LifeBuoy },
+      { href: '/agency/tickets', label: 'Bus Tickets', icon: Ticket },
     ]},
     { label: 'Money & Settings', items: [
       { href: '/agency/wallet', label: 'Agency Wallet', icon: Wallet },

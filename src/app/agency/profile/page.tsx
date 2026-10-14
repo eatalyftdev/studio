@@ -1,50 +1,38 @@
 'use client';
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth, useCollection } from '@/firebase';
+import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth } from '@/firebase';
 import { doc, serverTimestamp, collection, query, where, updateDoc, getDoc, setDoc, getDocs, orderBy, limit } from 'firebase/firestore';
 
 import { performLogout } from '@/lib/logout';
 import { format as dateFnsFormat } from 'date-fns';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { 
-    ArrowLeft, 
-    Settings, 
-    ShieldCheck, 
-    ChevronRight, 
-    Info, 
-    Bus, 
-    MapPin, 
-    Clock, 
-    BarChart3, 
-    Edit, 
+import {
+    ArrowLeft,
+    ChevronRight,
+    Bus,
+    MapPin,
+    BarChart3,
+    Edit,
     LogOut,
-    Activity,
-    TrendingUp,
     Wallet,
     FileText,
     Camera,
     Loader2,
     Globe,
-    Save,
-    Sun,
-    Moon,
     Mail,
     Phone,
     Truck,
     Ticket,
-    History,
     Building2,
-    Users,
     ChevronDown,
     ChevronUp
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -103,16 +91,15 @@ const editProfileSchema = z.object({
 type EditProfileValues = z.infer<typeof editProfileSchema>;
 
 const MenuNode = ({ icon: Icon, label, sub, href = "#" }: { icon: any, label: string, sub?: string, href?: string }) => (
-    <Link href={href} className="flex items-center gap-5 bg-card border border-border/50 p-5 rounded-[1.5rem] hover:border-primary/30 hover:bg-secondary/50 transition-all duration-500 group relative overflow-hidden">
-        <div className="text-primary flex items-center justify-center rounded-2xl bg-primary/10 shrink-0 size-12 shadow-sm transition-transform group-hover:scale-110">
-            <Icon size={22} />
-        </div>
-        <div className="flex-1 min-w-0">
-            <p className="text-foreground text-sm font-black uppercase tracking-tighter">{label}</p>
-            {sub && <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest opacity-60 mt-0.5">{sub}</p>}
-        </div>
-        <ChevronRight className="text-muted-foreground size-5 transition-transform group-hover:translate-x-1 group-hover:text-primary" />
-        <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+    <Link href={href} className="group relative flex items-center gap-4 overflow-hidden rounded-3xl border border-border/50 bg-card p-4 sm:p-5 transition-all duration-300 hover:border-primary/30 hover:shadow-md active:scale-[0.99]">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-transform duration-300 group-hover:scale-105">
+            <Icon size={22} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-black uppercase tracking-tighter text-foreground">{label}</span>
+            {sub && <span className="mt-0.5 block truncate text-[10px] font-bold uppercase tracking-widest text-muted-foreground opacity-70">{sub}</span>}
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-all group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
     </Link>
 );
 
@@ -293,69 +280,74 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
             <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12 pb-40">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                     
-                    <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
-                        <Card className="border-none shadow-2xl bg-card overflow-hidden rounded-[3rem] relative group">
-                            <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
-                            <CardContent className="p-10 flex flex-col items-center text-center">
-                                <div className="relative group/avatar cursor-pointer">
+                    <div className="lg:col-span-4 space-y-6 animate-in fade-in slide-in-from-left-4 duration-1000">
+                        <section className="overflow-hidden rounded-[2rem] border border-border/50 bg-card shadow-xl" aria-label="Agency identity">
+                            <div className="relative bg-gradient-to-br from-[#1a2333] via-[#241114] to-black px-6 pb-16 pt-8 text-center">
+                                <div className="absolute -right-12 -top-12 size-44 rounded-full bg-primary/20 blur-[60px]" aria-hidden="true" />
+                                <div className="relative">
                                     <input type="file" className="sr-only" id="logo-upload" onChange={handleLogoUpload} accept="image/*" disabled={isUploading} />
-                                    <Label htmlFor="logo-upload" className="cursor-pointer">
-                                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse opacity-40"></div>
-                                        <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
-                                            <AvatarImage src={agency.logoUrl} className="object-cover" />
-                                            <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{agency.name[0]}</AvatarFallback>
-                                        </Avatar>
-                                        {agency.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20 border-4 border-background size-10" />}
-                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-30 hover:scale-110 transition-transform">
-                                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
-                                        </div>
+                                    <Label htmlFor="logo-upload" className="inline-block cursor-pointer">
+                                        <span className="relative block">
+                                            <Avatar className="size-28 rounded-[2rem] border-4 border-white/15 shadow-2xl">
+                                                <AvatarImage src={agency.logoUrl} className="object-cover" />
+                                                <AvatarFallback className="bg-white/10 text-4xl font-black uppercase text-white">{agency.name[0]}</AvatarFallback>
+                                            </Avatar>
+                                            {agency.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20 size-8 border-4 border-[#1a2333]" />}
+                                            <span className="absolute bottom-1 right-1 z-30 flex size-9 items-center justify-center rounded-xl border-4 border-[#1a2333] bg-primary text-white shadow-xl transition-transform hover:scale-105">
+                                                {isUploading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
+                                            </span>
+                                        </span>
                                     </Label>
                                 </div>
-                                
-                                <div className="mt-8 space-y-3">
-                                    <h3 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">{agency.name}</h3>
-                                    <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-black uppercase tracking-widest px-3 py-1">Verified Fleet Partner</Badge>
+                                <h3 className="mt-5 truncate text-2xl font-black uppercase tracking-tighter text-white leading-tight">{agency.name}</h3>
+                                <div className="mt-3 flex justify-center">
+                                    <Badge className="border border-white/15 bg-white/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white">
+                                        {agency.isVerified ? 'Verified Fleet Partner' : 'Unverified Partner'}
+                                    </Badge>
                                 </div>
-                                <div className="w-full h-px bg-border/50 my-10"></div>
-                                <div className="w-full space-y-6">
-                                    <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-secondary/30 border border-border/50">
-                                        <Mail className="size-4 text-primary" />
-                                        <div className="flex flex-col items-start min-w-0">
-                                            <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Digital Terminal</span>
-                                            <span className="text-xs font-bold truncate max-w-[180px]">{agency.email}</span>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-secondary/30 border border-border/50">
-                                        <Phone className="size-4 text-primary" />
-                                        <div className="flex flex-col items-start min-w-0">
-                                            <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Direct Proxy</span>
-                                            <span className="text-xs font-bold">{agency.phoneNumber}</span>
-                                        </div>
+                            </div>
+                            <div className="space-y-3 p-5 sm:p-6">
+                                <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-secondary/30 px-4 py-3">
+                                    <Mail className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                                    <div className="min-w-0 text-left">
+                                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Digital Terminal</p>
+                                        <p className="truncate text-xs font-bold">{agency.email}</p>
                                     </div>
                                 </div>
-
+                                <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-secondary/30 px-4 py-3">
+                                    <Phone className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                                    <div className="min-w-0 text-left">
+                                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Direct Proxy</p>
+                                        <p className="truncate text-xs font-bold">{agency.phoneNumber}</p>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+                                    <Button variant="outline" className="h-13 flex-1 rounded-2xl border-primary/25 bg-primary/5 py-3.5 text-[10px] font-black uppercase tracking-widest text-primary transition-all hover:bg-primary hover:text-white active:scale-95" onClick={() => setIsEditDialogOpen(true)}>
+                                        <Edit size={16} className="mr-2" aria-hidden="true" /> Edit Profile
+                                    </Button>
+                                    <Button variant="outline" className="h-13 flex-1 rounded-2xl border-destructive/25 bg-destructive/5 py-3.5 text-[10px] font-black uppercase tracking-widest text-destructive transition-all hover:bg-destructive hover:text-white active:scale-95" onClick={handleLogout}>
+                                        <LogOut size={16} className="mr-2" aria-hidden="true" /> Sign Out
+                                    </Button>
+                                </div>
                                 {!isStandalone && isInstallable && (
                                     <Button
-                                        variant="outline"
+                                        variant="ghost"
                                         onClick={promptInstall}
-                                        className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white shadow-sm mt-4 transition-all active:scale-95"
+                                        className="h-12 w-full rounded-2xl text-[10px] font-black uppercase tracking-widest text-primary hover:bg-primary/10"
                                     >
                                         Install EataLyft
                                     </Button>
                                 )}
-                                <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white shadow-sm mt-4 transition-all active:scale-95" onClick={handleLogout}>
-                                    <LogOut size={18} className="mr-2" /> Terminate Session
-                                </Button>
-                            </CardContent>
-                        </Card>
-
-                        {/* Fleet Snapshot Node */}
-                        <section className="bg-card rounded-[2.5rem] border border-border/50 shadow-sm overflow-hidden">
-                            <div className="p-6 bg-secondary/30 border-b border-border/10 flex items-center justify-between">
-                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em]">Fleet Hub Summary</h3>
-                                <Truck size={16} className="text-primary" />
                             </div>
-                            <div className="p-6 space-y-4">
+                        </section>
+
+                        {/* Fleet snapshot */}
+                        <section className="overflow-hidden rounded-[2rem] border border-border/50 bg-card shadow-sm" aria-label="Fleet summary">
+                            <div className="flex items-center justify-between border-b border-border/50 bg-secondary/30 px-5 py-4">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.25em]">Fleet Hub Summary</h3>
+                                <Truck size={16} className="text-primary" aria-hidden="true" />
+                            </div>
+                            <dl className="divide-y divide-border/30">
                                 {[
                                     { label: '75-Seater', count: fleetHub?.bus75 || 0 },
                                     { label: '65-Seater', count: fleetHub?.bus65 || 0 },
@@ -363,20 +355,20 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                     { label: '30-Seater', count: fleetHub?.bus30 || 0 },
                                     { label: '18-Seater', count: fleetHub?.bus18 || 0 },
                                 ].map(item => (
-                                    <div key={item.label} className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                                        <span>{item.label}</span>
-                                        <span className="font-black text-foreground">{item.count} Nodes</span>
+                                    <div key={item.label} className="flex items-center justify-between px-5 py-3">
+                                        <dt className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{item.label}</dt>
+                                        <dd className="text-sm font-black tabular-nums">{item.count} <span className="text-[9px] font-bold uppercase text-muted-foreground">nodes</span></dd>
                                     </div>
                                 ))}
-                            </div>
+                            </dl>
                         </section>
-                    </aside>
+                    </div>
 
                     <div className="lg:col-span-8 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
                         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <MenuNode icon={FileText} label="Company Intelligence" sub="Audit legal and registration data" href="/agency/intelligence" />
                             <MenuNode icon={Bus} label="Fleet Inventory" sub={`${totalFleet} Total verified assets`} href="/agency/fleet" />
-                            <MenuNode icon={MapPin} label="Office Hubs" sub={`${agency.officeHubs?.length || 0} Operational cities`} href="/agency/hubs" />
+                            <MenuNode icon={MapPin} label="Office Hubs" sub={`${agency.operatingCities?.length || stations.length || 0} Operational cities`} href="/agency/hubs" />
                             <MenuNode icon={BarChart3} label="Audit Analytics" sub="Review growth and revenue streams" href="/agency/insights" />
                             <MenuNode icon={Wallet} label="Earnings Hub" sub="Manage wallet and request payouts" href="/agency/wallet" />
                             <MenuNode icon={Ticket} label="Ticket Registry" sub="View and manage all bookings" href="/agency/tickets" />

@@ -26,6 +26,14 @@ import { useUser, useFirestore } from '@/firebase';
 import { doc, collection, serverTimestamp, increment, writeBatch } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 
+const CAPACITY_OPTIONS = [
+    { value: '75', seats: '75', label: 'S-Class Coach' },
+    { value: '65', seats: '65', label: 'VIP Luxury' },
+    { value: '50', seats: '50', label: 'Business Liner' },
+    { value: '30', seats: '30', label: 'Urban Shuttle' },
+    { value: '18', seats: '18', label: 'Executive Van' },
+];
+
 export default function DeployAssetPage() {
     const router = useRouter();
     const { user } = useUser();
@@ -139,60 +147,66 @@ export default function DeployAssetPage() {
                         <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">
                             <ImageIcon size={14} /> Asset Visual Node
                         </h3>
-                        <div className="relative group border-2 border-dashed border-border/50 rounded-[2.5rem] p-12 bg-secondary/20 hover:bg-primary/5 hover:border-primary/30 transition-all duration-700 cursor-pointer text-center overflow-hidden">
+                        <div className="relative overflow-hidden rounded-[2rem] border-2 border-dashed border-border/50 bg-secondary/20 transition-colors focus-within:border-primary/50 hover:border-primary/30">
                             <input type="file" className="sr-only" id="asset-media" onChange={handleAssetMediaSync} accept="image/*" disabled={isUploading} />
-                            <Label htmlFor="asset-media" className="cursor-pointer absolute inset-0 z-20"></Label>
-                            
-                            <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            
                             {assetImageUrl ? (
-                                <div className="relative z-10 w-full h-full">
-                                    <div className="relative max-h-48 mx-auto w-fit">
-                                        <img src={assetImageUrl} alt="Asset Preview" className="max-h-48 rounded-2xl shadow-2xl object-cover" />
-                                        <div className="absolute -top-3 -right-3 size-8 rounded-full bg-primary text-white flex items-center justify-center border-4 border-background shadow-lg">
-                                            <CheckCircle2 size={16} strokeWidth={3} />
+                                <div className="relative">
+                                    <img src={assetImageUrl} alt="Asset preview" className="h-56 w-full object-cover sm:h-64" />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" aria-hidden="true" />
+                                    <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-between gap-3">
+                                        <span className="flex items-center gap-1.5 rounded-full bg-green-500/90 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-white backdrop-blur-md">
+                                            <CheckCircle2 size={13} strokeWidth={3} aria-hidden="true" /> Node Synchronized
+                                        </span>
+                                        <span className="flex gap-2">
+                                            <Label htmlFor="asset-media" className="flex h-11 cursor-pointer items-center rounded-xl bg-white/90 px-4 text-[10px] font-black uppercase tracking-widest text-foreground shadow-lg transition-transform active:scale-95">
+                                                Change
+                                            </Label>
+                                            <button type="button" onClick={() => setAssetImageUrl(null)} className="flex h-11 items-center rounded-xl bg-black/50 px-4 text-[10px] font-black uppercase tracking-widest text-white backdrop-blur-md transition-colors hover:bg-destructive">
+                                                Remove
+                                            </button>
+                                        </span>
+                                    </div>
+                                    {isUploading && (
+                                        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/40">
+                                            <Loader2 className="size-10 animate-spin text-white" aria-hidden="true" />
                                         </div>
-                                    </div>
-                                    <div className="mt-6 flex items-center justify-center gap-2 text-green-500">
-                                        <span className="text-[10px] font-black uppercase tracking-widest">Node Synchronized</span>
-                                    </div>
+                                    )}
                                 </div>
                             ) : (
-                                <div className="relative z-10 flex flex-col items-center">
-                                    <div className="size-20 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary mb-6 shadow-sm group-hover:scale-110 group-hover:rotate-3 transition-all duration-700">
-                                        {isUploading ? <Loader2 className="animate-spin size-10" /> : <UploadCloud size={40} strokeWidth={1.5} />}
-                                    </div>
-                                    <span className="font-black text-sm uppercase tracking-widest text-foreground">Sync Asset Media</span>
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tighter mt-3 opacity-60 leading-relaxed">
+                                <Label htmlFor="asset-media" className="group flex cursor-pointer flex-col items-center px-6 py-12 text-center sm:py-16">
+                                    <span className="mb-6 flex size-20 items-center justify-center rounded-[2rem] bg-primary/10 text-primary shadow-sm transition-all duration-300 group-hover:scale-105">
+                                        {isUploading ? <Loader2 className="size-10 animate-spin" aria-hidden="true" /> : <UploadCloud size={40} strokeWidth={1.5} aria-hidden="true" />}
+                                    </span>
+                                    <span className="font-black text-sm uppercase tracking-widest text-foreground">
+                                        {isUploading ? 'Syncing media…' : 'Sync Asset Media'}
+                                    </span>
+                                    <span className="mt-3 text-[10px] font-bold uppercase tracking-tighter text-muted-foreground opacity-60">
                                         Max 5MB • 16:9 Landscape Recommended
-                                    </p>
-                                </div>
+                                    </span>
+                                </Label>
                             )}
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div className="space-y-3">
-                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Classification</Label>
-                            <select 
-                                name="type" 
-                                required 
-                                className="w-full h-14 rounded-2xl bg-secondary/50 border-none font-black text-sm uppercase tracking-widest focus:ring-1 focus:ring-primary shadow-inner px-5 outline-none appearance-none"
-                            >
-                                <option value="75">75-Seater S-Class Coach</option>
-                                <option value="65">65-Seater VIP Luxury</option>
-                                <option value="50">50-Seater Business Liner</option>
-                                <option value="30">30-Seater Urban Shuttle</option>
-                                <option value="18">18-Seater Executive Van</option>
-                            </select>
+                    <div className="space-y-3">
+                        <span id="capacity-label" className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Classification</span>
+                        <div role="radiogroup" aria-labelledby="capacity-label" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            {CAPACITY_OPTIONS.map((opt, i) => (
+                                <label key={opt.value} className="relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-border/50 bg-secondary/40 px-3 py-4 text-center transition-all hover:border-primary/40 has-checked:border-primary has-checked:bg-primary/5 has-checked:shadow-lg active:scale-[0.98]">
+                                    <input type="radio" name="type" value={opt.value} defaultChecked={i === 0} required className="sr-only" />
+                                    <Bus className="size-6 text-primary" aria-hidden="true" />
+                                    <span className="text-lg font-black tabular-nums leading-none">{opt.seats}<span className="ml-1 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">seats</span></span>
+                                    <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{opt.label}</span>
+                                </label>
+                            ))}
                         </div>
+                    </div>
 
-                        <div className="space-y-3">
-                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Model</Label>
-                            <div className="relative group">
-                                <Bus className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                <Input name="model" required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-bold text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="e.g. Marcopolo Paradiso" />
-                            </div>
+                    <div className="space-y-3">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Model</Label>
+                        <div className="relative group">
+                            <Bus className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            <Input name="model" required autoComplete="off" className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-bold text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="e.g. Marcopolo Paradiso" />
                         </div>
                     </div>
 
@@ -209,7 +223,7 @@ export default function DeployAssetPage() {
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Manufacturing Vector</Label>
                             <div className="relative group">
                                 <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                <Input name="year" required type="number" min="2000" max="2025" className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="2024" />
+                                <Input name="year" required type="number" min="2000" max={new Date().getFullYear() + 1} className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="2024" />
                             </div>
                         </div>
                     </div>
@@ -228,7 +242,7 @@ export default function DeployAssetPage() {
                 </form>
             </main>
 
-            <footer className="fixed bottom-0 left-0 right-0 p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 z-50 shadow-2xl">
+            <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/50 bg-background/90 px-6 pt-5 shadow-2xl backdrop-blur-xl pb-[max(1.25rem,env(safe-area-inset-bottom))]">
                 <div className="max-w-2xl mx-auto w-full">
                     <Button 
                         form="fleet-deployment-form"

@@ -9,9 +9,13 @@
 import * as React from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { loadConsent, saveConsent } from '@/lib/consent';
+import { usePaymentSheetOpen } from '@/lib/payments/sheet-state';
 
 export function CookieConsent({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
+  // A payment sheet owns attention while open — hide the banner meanwhile.
+  const sheetOpen = usePaymentSheetOpen();
+  if (sheetOpen) return null;
   const [manage, setManage] = React.useState(false);
   const [analytics, setAnalytics] = React.useState(false);
   const [marketing, setMarketing] = React.useState(false);
