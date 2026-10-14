@@ -42,6 +42,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type TxStatus = 'pending' | 'completed' | 'success' | 'failed' | 'processing' | string;
 
@@ -128,6 +129,7 @@ export default function TransactionLedger({ uid, maxItems = 50, showSearch = tru
     const firestore = useFirestore();
     const [search, setSearch] = useState('');
     const [filterStatus, setFilterStatus] = useState<'all' | 'success' | 'pending' | 'failed'>('all');
+    const [receipt, setReceipt] = useState<UnifiedTx | null>(null);
 
     // 1. Top-level `transactions` where userId == uid
     const globalTxQ = useMemoFirebase(() => {
@@ -303,15 +305,32 @@ export default function TransactionLedger({ uid, maxItems = 50, showSearch = tru
                 </div>
             )}
 
+            <div className="grid grid-cols-2 gap-3">
+                {([
+                    { label: 'Shown inflow', value: filtered.filter(t => isCredit(t.type, t.source)).reduce((n, t) => n + t.amount, 0), credit: true },
+                    { label: 'Shown outflow', value: filtered.filter(t => !isCredit(t.type, t.source)).reduce((n, t) => n + t.amount, 0), credit: false },
+                ] as const).map(s => (
+                    <div key={s.label} className="rounded-2xl border border-border/50 bg-card p-4 shadow-sm">
+                        <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">{s.label}</p>
+                        <p className={cn('mt-1 text-xl font-black tracking-tighter tabular-nums', s.credit ? 'text-green-600' : 'text-foreground')}>
+                            {s.credit ? '+' : '-'}₣{Math.floor(s.value).toLocaleString()}
+                        </p>
+                    </div>
+                ))}
+            </div>
+
             <div className="bg-card rounded-[2.5rem] border border-border/50 shadow-sm overflow-hidden divide-y divide-border/50">
                 {filtered.length > 0 ? (
                     filtered.map(tx => {
                         const credit = isCredit(tx.type, tx.source);
                         const Icon = getTypeIcon(tx.serviceType, tx.type);
                         return (
-                            <div
+                            <button
                                 key={tx.id}
-                                className="flex items-center justify-between p-5 hover:bg-secondary/30 transition-all duration-300 group"
+                                type="button"
+                                onClick={() => setReceipt(tx)}
+                                aria-label={`View receipt for ${tx.details}`}
+                                className="flex w-full items-center justify-between p-5 text-left hover:bg-secondary/30 transition-all duration-300 group"
                             >
                                 <div className="flex items-center gap-4 min-w-0">
                                     <div className={cn(
@@ -360,7 +379,7 @@ export default function TransactionLedger({ uid, maxItems = 50, showSearch = tru
                                     )}
                                     <StatusBadge status={tx.status} />
                                 </div>
-                            </div>
+                            </button>
                         );
                     })
                 ) : (
@@ -373,6 +392,36 @@ export default function TransactionLedger({ uid, maxItems = 50, showSearch = tru
                     </div>
                 )}
             </div>
+
+            <Dialog open={!!receipt} onOpenChange={(open) => { if (!open) setReceipt(null); }}>
+                <DialogContent className="max-w-sm rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl bg-background max-h-[90dvh] overflow-y-auto overscroll-contain">
+                    <DialogHeader className="p-6 pb-4">
+                        <DialogTitle className="text-base font-black uppercase tracking-tighter">Fiscal Receipt</DialogTitle>
+                    </DialogHeader>
+                    {receipt && (
+                        <div className="px-6 pb-6 space-y-3 text-sm">
+                            <div className="rounded-2xl bg-secondary/40 p-4 space-y-2">
+                                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Reference</span><span className="font-mono font-bold text-right break-all">{receipt.id}</span></div>
+                                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Description</span><span className="font-bold text-right">{receipt.details}</span></div>
+                                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Date (WAT)</span><span className="font-bold text-right">{receipt.date ? receipt.date.toLocaleString('en-GB', { timeZone: 'Africa/Douala' }) : '—'}</span></div>
+                                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Channel</span><span className="font-bold text-right">{receipt.method || receipt.serviceType || receipt.type}</span></div>
+                                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Amount</span><span className="font-black tabular-nums">₣{Math.floor(receipt.amount).toLocaleString()}</span></div>
+                                {receipt.fee ? (
+                                    <div className="flex justify-between gap-3"><span className="text-muted-foreground">Fee</span><span className="font-bold tabular-nums">₣{Math.floor(receipt.fee).toLocaleString()}</span></div>
+                                ) : null}
+                                <div className="flex justify-between gap-3 border-t border-border/50 pt-2"><span className="text-muted-foreground">Status</span><StatusBadge status={receipt.status} /></div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => window.print()}
+                                className="h-12 w-full rounded-2xl bg-secondary font-black uppercase tracking-widest text-[10px] transition-transform active:scale-95"
+                            >
+                                Print / Share Receipt
+                            </button>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
 
             {filtered.length > 0 && (
                 <div className="flex items-center justify-between px-2">
