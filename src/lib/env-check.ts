@@ -35,6 +35,15 @@ const ENV_MANIFEST: EnvVar[] = [
   { name: 'MAILGUN_API_KEY',     required: false, description: 'Mailgun API key for email dispatch' },
   { name: 'MAILGUN_DOMAIN',      required: false, description: 'Mailgun sending domain' },
 
+  /* KYC / Didit (vault first, env fallback; missing → KYC_NOT_CONFIGURED 503) */
+  { name: 'KYC_MASTER_KEY',       required: false, description: 'AES-256-GCM vault master key for KYC credentials' },
+  { name: 'DIDIT_API_KEY',        required: false, description: 'Didit v3 API key (x-api-key)' },
+  { name: 'KYC_WORKFLOW_TIER1',   required: false, description: 'Didit tier-1 workflow UUID (alt: DIDIT_WORKFLOW_ID)' },
+  { name: 'KYC_WORKFLOW_TIER2',   required: false, description: 'Didit tier-2 workflow UUID' },
+  { name: 'DIDIT_WEBHOOK_SECRET', required: false, description: 'Didit webhook HMAC secret (X-Signature-V2)' },
+  { name: 'KYC_ENVIRONMENT',      required: false, description: 'sandbox | production for KYC provider' },
+  { name: 'KYC_RETURN_URL',       required: false, description: 'KYC hosted-flow return URL (default: /kyc/return)' },
+
   /* Security */
   { name: 'RECAPTCHA_SECRET_KEY',         required: false, description: 'Google reCAPTCHA v3 secret' },
   { name: 'NEXT_PUBLIC_RECAPTCHA_SITE_KEY', required: false, description: 'Google reCAPTCHA v3 public site key' },

@@ -300,10 +300,22 @@ service cloud.firestore {
     ===================================================== */
 
     // ── Customers ─────────────────────────────────────────────────────────────
+    // Role self-escalation lock (RUN C): nobody may grant themselves a role
+    // through their own users doc — role comes from role collections +
+    // server-set custom claims only. Clients legitimately write profile
+    // fields (photoURL); the `role` field is admin-only on write.
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin() || isDispatch() || isAccountant();
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isOwner(userId) || isAdmin();
+      allow create: if isSignedIn() && request.auth.uid == userId
+        && !request.resource.data.keys().hasAny(['role']);
+      // Owner photo/profile edits still pass (merged doc keeps an unchanged
+      // role); only adding or changing `role` is admin-only.
+      allow update: if isAdmin()
+        || (isOwner(userId) && (
+          !request.resource.data.keys().hasAny(['role'])
+          || (resource.data.keys().hasAny(['role'])
+            && request.resource.data.role == resource.data.role)
+        ));
       allow list: if isAdmin() || isAccountant() || isDispatch();
 
       match /transactions/{id} {

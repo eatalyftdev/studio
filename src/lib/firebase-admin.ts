@@ -8,12 +8,36 @@
  * Node.js runtime only. Do NOT import from edge middleware or edge handlers.
  */
 
-import { initializeApp, getApps, cert, type App } from 'firebase-admin/app';
+import { initializeApp, getApps, cert, SDK_VERSION, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { firestoreDatabaseId } from './firebase/database-id';
+import { FIRESTORE_DATABASE_ID, firestoreDatabaseId } from './firebase/database-id';
 
 let _app: App | null = null;
+let _coldStartLogged = false;
+
+/** Project id for diagnostics only (never a secret). */
+function describeProjectId(): string {
+  if (process.env.FIREBASE_PROJECT_ID) return process.env.FIREBASE_PROJECT_ID;
+  try {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.project_id) return String(parsed.project_id);
+    }
+  } catch { /* not parseable — fall through */ }
+  return 'adc-or-unconfigured';
+}
+
+/** Log once per instance: project, database, SDK. No secrets, no keys. */
+function logColdStartOnce(): void {
+  if (_coldStartLogged) return;
+  _coldStartLogged = true;
+  // eslint-disable-next-line no-console
+  console.log(
+    `[firestore] cold start project=${describeProjectId()} database=${firestoreDatabaseId()} admin-sdk=${SDK_VERSION}`
+  );
+}
 
 export function getAdminApp(): App | null {
   if (_app) return _app;
@@ -33,12 +57,14 @@ export function getAdminApp(): App | null {
         credential: cert({ projectId, clientEmail, privateKey }),
         databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
       });
+      logColdStartOnce();
       return _app;
     }
 
     const jsonKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     if (jsonKey) {
       _app = initializeApp({ credential: cert(JSON.parse(jsonKey)) });
+      logColdStartOnce();
       return _app;
     }
 
@@ -57,14 +83,26 @@ export function getAdminAuth(): Auth | null {
 }
 
 /**
- * Firebase Admin Firestore instance.
+ * Firebase Admin Firestore instance — the ONE server accessor.
  * Targets the canonical database from src/lib/firebase/database-id.ts —
  * `(default)` on this project, never the `eatalyft` instance from project
  * `eatalyft237` (targeting that was the NOT_FOUND root cause).
+ *
+ * In production a non-`(default)` resolution is a loud throw, never a
+ * silent wrong-database client: every Firestore read against a database
+ * that does not exist surfaces as code 5 NOT_FOUND.
  */
 export function getAdminFirestore(): Firestore | null {
   const app = getAdminApp();
-  return app ? getFirestore(app, firestoreDatabaseId()) : null;
+  if (!app) return null;
+  const dbId = firestoreDatabaseId();
+  if (process.env.NODE_ENV === 'production' && dbId !== FIRESTORE_DATABASE_ID) {
+    throw new Error(
+      `[firestore] FATAL: resolved database id "${dbId}" is not the expected "${FIRESTORE_DATABASE_ID}". ` +
+      `Refusing to serve reads against a database that does not exist (would surface as 5 NOT_FOUND).`
+    );
+  }
+  return getFirestore(app, dbId);
 }
 
 export function isAdminConfigured(): boolean {

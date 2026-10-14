@@ -30,6 +30,31 @@ export async function register() {
         }
       }
 
+      // Firestore database guard (D5) — is FIREBASE_DATABASE_ID unset or
+      // `(default)`? Anything else aims every server read at a database that
+      // does not exist (code 5 NOT_FOUND on all routes). Loud at boot AND
+      // fatal on first Firestore use (see getAdminFirestore); non-fatal here
+      // by the same rule as above so /api/health/database can still report it.
+      try {
+        const { firestoreDatabaseId, FIRESTORE_DATABASE_ID } = await import('./lib/firebase/database-id');
+        const dbId = firestoreDatabaseId();
+        if (dbId !== FIRESTORE_DATABASE_ID) {
+          const msg = `[firestore] DATABASE MISMATCH: FIREBASE_DATABASE_ID="${dbId}" — expected "${FIRESTORE_DATABASE_ID}". Server Firestore calls will fail with 5 NOT_FOUND.`;
+          console.error(msg);
+          try {
+            const Sentry = await import('@sentry/nextjs');
+            Sentry.captureMessage(`Firestore database misconfigured: ${dbId}`, {
+              level: 'error',
+              tags: { phase: 'firestore-database', code: 'DATABASE_MISMATCH' },
+            });
+          } catch {
+            /* reporting must never itself break boot */
+          }
+        }
+      } catch {
+        /* guard must never itself break boot */
+      }
+
       // Supabase target guard — is the configured host the same project the
       // anon key belongs to, and does it resolve?
       //

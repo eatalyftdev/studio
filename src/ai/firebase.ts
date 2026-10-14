@@ -7,8 +7,7 @@
 import * as admin from 'firebase-admin';
 import type { UpdateRequest } from 'firebase-admin/auth';
 import type { Message } from 'firebase-admin/messaging';
-import { getFirestore } from 'firebase-admin/firestore';
-import { firestoreDatabaseId } from '@/lib/firebase/database-id';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 /**
  * Lazily initializes the Firebase Admin app instance.
@@ -59,12 +58,11 @@ function getAdminApp(): any {
 
 // Singleton Instance Getters with internal safety catch
 export function getDb(): FirebaseFirestore.Firestore {
-    const app = getAdminApp();
-    if (!app) throw new Error("[Admin SDK] Firebase Admin app not initialized");
-    // Canonical database from src/lib/firebase/database-id.ts — `(default)` on
-    // project studio-5970129460-290fb (the `eatalyft` instance lives in project
-    // `eatalyft237` and targeting it caused NOT_FOUND on every read/write).
-    return getFirestore(app, firestoreDatabaseId());
+    // Single Firestore accessor: delegate to the canonical server accessor so
+    // database selection (and its production guard) lives in exactly one place.
+    const db = getAdminFirestore();
+    if (!db) throw new Error("[Admin SDK] Firebase Admin app not initialized");
+    return db;
 }
 
 export function getAuth() { 

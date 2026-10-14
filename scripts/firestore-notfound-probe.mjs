@@ -78,13 +78,24 @@ const db = getFirestore(app, dbId);
 
 console.log(`[probe] project=${resolvedProject} database=${dbId} (read-only)`);
 
-// Same collections the app touches on the notify + initiate paths.
+// Same collections the app touches on the notify, session/role, payment
+// and KYC paths. A get() on a missing doc reads clean (exists=false); a
+// throw with code 5 means the path/project/database itself is wrong.
+const PROBE_ID = 'probe-doc-that-cannot-exist-000';
 const PATHS = [
-  ['payment_requests', 'probe-doc-that-cannot-exist-000'],
-  ['transactions', 'probe-doc-that-cannot-exist-000'],
-  ['users', 'probe-doc-that-cannot-exist-000'],
-  ['wallets', 'probe-doc-that-cannot-exist-000'],
-  ['payments', 'probe-doc-that-cannot-exist-000'],
+  // notifications: GET /api/notifications reads notifications/{uid}/items
+  ['notifications/probe-uid/items', PROBE_ID],
+  // session role lookup: admins, role collections, users
+  ['admins', PROBE_ID],
+  ['riders', PROBE_ID],
+  ['drivers', PROBE_ID],
+  ['users', PROBE_ID],
+  // payments initiate + status poll
+  ['payment_requests', PROBE_ID],
+  ['transactions', PROBE_ID],
+  ['wallets', PROBE_ID],
+  ['payments', PROBE_ID],
+  // KYC reads its state from Supabase plus the users/{uid} mirror above.
 ];
 
 let notFound = 0;

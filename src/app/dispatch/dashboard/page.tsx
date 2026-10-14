@@ -544,7 +544,7 @@ export default function DispatchDashboard() {
 
             {/* Dispatch Assignment Dialog */}
             <Dialog open={!!dispatchingMission} onOpenChange={(o) => !o && setDispatchingMission(null)}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 border-none shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain">
                     <DialogHeader className="p-8 bg-secondary/30 border-b">
                         <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-3">
                             <Zap className="text-primary size-5" /> Dispatch Authority
