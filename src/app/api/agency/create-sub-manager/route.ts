@@ -46,6 +46,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Password policy (matches the Firebase Auth project policy): reject weak
+  // passwords HERE with a clean code instead of leaking the raw Firebase
+  // PASSWORD_DOES_NOT_MEET_REQUIREMENTS text to the client.
+  if (typeof password !== 'string' || password.length < 8) {
+    return NextResponse.json(
+      { success: false, error: 'WEAK_PASSWORD', message: 'Password must contain at least 8 characters.' },
+      { status: 400 }
+    );
+  }
+
   // Authorisation: use Firebase Auth custom claims (role) + check agencies collection
   try {
     const callerRecord = await auth.getUser(callerUid);
@@ -157,6 +167,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, uid, stationId });
   } catch (err: any) {
     logger.error('create-sub-manager: failed', { userId: callerUid, extra: { err: err.message } });
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    // Never leak raw provider text: map known Auth failures to stable codes.
+    const msg = String(err?.message ?? '');
+    if (/PASSWORD_DOES_NOT_MEET_REQUIREMENTS|password.*(8|requirement)/i.test(msg)) {
+      return NextResponse.json({ success: false, error: 'WEAK_PASSWORD', message: 'Password must contain at least 8 characters.' }, { status: 400 });
+    }
+    if (/email-already-exists|EMAIL_EXISTS|email.*already/i.test(msg)) {
+      return NextResponse.json({ success: false, error: 'EMAIL_IN_USE', message: 'This email is already registered.' }, { status: 409 });
+    }
+    if (/invalid-email|INVALID_EMAIL/i.test(msg)) {
+      return NextResponse.json({ success: false, error: 'INVALID_EMAIL', message: 'This email address is invalid.' }, { status: 400 });
+    }
+    return NextResponse.json({ success: false, error: 'CREATE_FAILED' }, { status: 500 });
   }
 }

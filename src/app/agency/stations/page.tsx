@@ -150,6 +150,12 @@ export default function AgencyStationsPage() {
             toast({ variant: 'destructive', title: 'Missing Fields', description: 'Station name is required.' });
             return;
         }
+        // Firebase Auth project policy: minimum 8 characters. Catch it here
+        // so the manager sees guidance instead of a server round-trip failure.
+        if (form.email && form.password && form.password.length < 8) {
+            toast({ variant: 'destructive', title: 'Weak Password', description: 'Manager password must contain at least 8 characters.' });
+            return;
+        }
         setIsSaving(true);
         try {
             const idToken = await auth.currentUser!.getIdToken();
@@ -182,7 +188,16 @@ export default function AgencyStationsPage() {
                     }),
                 });
                 const data2 = await res2.json();
-                if (!res2.ok || !data2.success) throw new Error(data2.error || 'Manager account creation failed');
+                if (!res2.ok || !data2.success) {
+                    const friendly = data2.error === 'WEAK_PASSWORD'
+                        ? 'Manager password must contain at least 8 characters.'
+                        : data2.error === 'EMAIL_IN_USE'
+                            ? 'This manager email is already registered.'
+                            : data2.error === 'INVALID_EMAIL'
+                                ? 'This manager email address is invalid.'
+                                : (data2.error || 'Manager account creation failed');
+                    throw new Error(friendly);
+                }
             }
 
             toast({ title: 'Station Added', description: `${form.name} is now in your network.` });
@@ -569,8 +584,15 @@ export default function AgencyStationsPage() {
                                         <div className="relative">
                                             <Icon size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
                                             <Input type={type} className="pl-10 h-12 rounded-2xl bg-secondary/30 border-border/50 font-bold text-sm" placeholder={placeholder}
-                                                value={(form as any)[field]} onChange={e => setForm(p => ({ ...p, [field]: e.target.value }))} />
+                                                value={(form as any)[field]} onChange={e => setForm(p => ({ ...p, [field]: e.target.value }))}
+                                                minLength={field === 'password' ? 8 : undefined}
+                                                aria-describedby={field === 'password' ? 'submgr-pw-hint' : undefined} />
                                         </div>
+                                        {field === 'password' && form.password.length > 0 && form.password.length < 8 && (
+                                            <p id="submgr-pw-hint" className="text-[9px] font-bold uppercase tracking-widest text-destructive">
+                                                {form.password.length}/8 characters minimum
+                                            </p>
+                                        )}
                                     </div>
                                 ))}
                             </>
