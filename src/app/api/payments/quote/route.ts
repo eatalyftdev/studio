@@ -43,4 +43,4 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     console.error('[Payments] quote failed:', (error as Error).message);
     return NextResponse.json({ error: 'QUOTE_FAILED' }, { status: 500 });
   }
-});
+}, { rateLimitConfig: { max: 30, windowMs: 60_000 } });

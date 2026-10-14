@@ -31,7 +31,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/lib/i18n';
 import { PAYMENT_ERROR_MESSAGES, type PaymentErrorReason } from '@/lib/payment';
-import { setPaymentSheetOpen } from '@/lib/payments/sheet-state';
+import { detectMomoOperator } from '@/lib/phone-operators';
+import { PENDING_PAYMENT_KEY, setPaymentSheetOpen } from '@/lib/payments/sheet-state';
 
 export type PaymentMethod = 'WALLET' | 'MTN' | 'ORANGE' | 'CARD';
 
@@ -65,7 +66,7 @@ interface StoredPending {
   ts: number;
 }
 
-const PENDING_KEY = 'eatalyft:pending-payment';
+const PENDING_KEY = PENDING_PAYMENT_KEY;
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 36; // ~90s → pending/timeout state, never "failed"
 const SWIPE_CLOSE_PX = 110;
@@ -107,9 +108,9 @@ function normalizeCmPhone(raw: string): string {
 }
 
 function detectOperator(digits: string): 'MTN' | 'ORANGE' | null {
-  if (/^6[78]/.test(digits)) return 'MTN';
-  if (/^(69|65)/.test(digits)) return 'ORANGE';
-  return null;
+  // Table-driven Cameroon ranges (src/lib/phone-operators.ts) — the
+  // provider response stays the final authority, never this hint.
+  return detectMomoOperator(digits);
 }
 
 function readStoredPending(): StoredPending | null {

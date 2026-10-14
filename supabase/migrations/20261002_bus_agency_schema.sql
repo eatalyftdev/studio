@@ -3,7 +3,7 @@
 -- File: supabase/migrations/20261002_bus_agency_schema.sql
 -- Reverse: 20261002_bus_agency_schema_reverse.sql
 --
--- Apply via the Supabase SQL editor (dashboard → vcamnltdaavrqslhcblt
+-- Apply via the Supabase SQL editor (dashboard → project
 -- → SQL Editor → New query), OR:
 --   psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261002_bus_agency_schema.sql
 --
@@ -26,12 +26,19 @@
 -- All statements are idempotent and additive: nothing is dropped and no
 -- existing table is retyped. Column additions use IF NOT EXISTS so this can
 -- be replayed safely against a database that already has the legacy shapes.
+--
+-- ORDER (single transaction): tenants → branches → operations → sales →
+-- indexes → comments → RLS → realtime → notify → commit. Nothing below
+-- the COMMIT line is executable (historical note: an earlier revision had
+-- the bus_bookings tail and bus_branches definition AFTER the commit plus
+-- a dangling index fragment — fixed by this rewrite; the file was never
+-- applied, so no database carries the broken order).
 -- ============================================================
 
 begin;
 
 -- ────────────────────────────────────────────────────────────────────────────
--- 1. Tenants: agencies + branches (stations)
+-- 1. Tenants: agencies
 -- ────────────────────────────────────────────────────────────────────────────
 
 create table if not exists public.agencies (
@@ -57,7 +64,33 @@ comment on column public.agencies.slug is 'URL + reference slug segment (EATALYF
 comment on column public.agencies.business_name is 'Firestore businessName || name.';
 
 -- ────────────────────────────────────────────────────────────────────────────
--- 2. Operations: trips
+-- 2. Tenants: branches (stations)
+-- ────────────────────────────────────────────────────────────────────────────
+-- Branches = stations. Mirrors agencies/{agencyId}/stations/{stationId}.
+
+create table if not exists public.bus_branches (
+  id             text primary key,
+  agency_id      text not null references public.agencies(id) on delete cascade,
+  name           text not null,
+  slug           text,
+  location       text,
+  phone_number   text,
+  manager_name   text,
+  manager_ids    text[] not null default '{}',
+  is_active      boolean not null default true,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+
+create index if not exists idx_bus_branches_agency on public.bus_branches(agency_id);
+create unique index if not exists idx_bus_branches_agency_slug
+  on public.bus_branches(agency_id, slug) where slug is not null;
+
+comment on table  public.bus_branches is 'Agency branches/stations (Firestore agencies/{id}/stations/{id}).';
+comment on column public.bus_branches.slug is 'Reference slug segment for EATALYFT-...-<BRANCH>-<ID>.';
+
+-- ────────────────────────────────────────────────────────────────────────────
+-- 3. Operations: trips
 -- ────────────────────────────────────────────────────────────────────────────
 -- NOTE: bus_trips already exists on legacy databases (scripts/full-schema-v2.sql)
 -- with agency_id NOT NULL REFERENCES agency_profiles(id). We therefore CREATE
@@ -119,9 +152,14 @@ create index if not exists idx_bus_trips_agency_status
 create index if not exists idx_bus_trips_departure
   on public.bus_trips(departure_at desc);
 create index if not exists idx_bus_trips_branch
+  on public.bus_trips(branch_id) where branch_id is not null;
+
+comment on table  public.bus_trips is 'Scheduled bus departures (Firestore trips/{id}).';
+comment on column public.bus_trips.status is
+  'scheduled | boarding | in_progress | departed | completed | delayed | cancelled';
 
 -- ────────────────────────────────────────────────────────────────────────────
--- 3. Sales: tickets (individual seats) + legacy bookings
+-- 4. Sales: tickets (individual seats) + legacy bookings
 -- ────────────────────────────────────────────────────────────────────────────
 -- bus_tickets mirrors the Firestore `bus` collection — one row per sold seat,
 -- which is what /api/bus/manifest reads (customerName, customerPhone,
@@ -181,50 +219,6 @@ create table if not exists public.bus_bookings (
   passenger_email  text,
   seat_numbers     text[] not null default '{}',
   number_of_seats  integer not null default 1,
-
--- ────────────────────────────────────────────────────────────────────────────
--- 4. RLS — service-role writes, owner/admin/finance reads
--- ────────────────────────────────────────────────────────────────────────────
--- Mirrors the Firestore posture in firestore.rules: the Admin SDK / CI writes,
--- clients read their own rows. Deny-all RLS plus explicit service-role policy;
--- a permissive authenticated policy is intentionally NOT added because the
--- web client never reads Supabase directly (see ARCHITECTURE.md §4).
-
-do $$
-declare t text;
-begin
-  foreach t in array array['agencies','bus_branches','bus_trips','bus_tickets','bus_bookings']
-  loop
-    execute format('alter table public.%I enable row level security', t);
-    execute format('drop policy if exists %I on public.%I', t || '_service_role_all', t);
-    execute format(
-      'create policy %I on public.%I for all to service_role using (true) with check (true)',
-      t || '_service_role_all', t
-    );
-  end loop;
-end $$;
-
--- ────────────────────────────────────────────────────────────────────────────
--- 5. Realtime + schema cache
--- ────────────────────────────────────────────────────────────────────────────
-do $$
-begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    begin
-      alter publication supabase_realtime add table public.bus_trips;
-      alter publication supabase_realtime add table public.bus_tickets;
-    exception when duplicate_object then null;
-             when undefined_object then null;
-    end;
-  end if;
-end $$;
-
-notify pgrst, 'reload schema';
-
-commit;
-
--- End of migration.
-
   fare_per_seat    numeric(12,2),
   total_fare       numeric(12,2) not null default 0,
   currency         text not null default 'XAF',
@@ -247,31 +241,45 @@ comment on table  public.bus_bookings is 'Seat-group bookings (Firestore busBook
 comment on column public.bus_bookings.booking_status is 'pending | confirmed | cancelled | refunded';
 comment on column public.bus_bookings.payment_status is 'pending | paid | failed | refunded';
 
-  on public.bus_trips(branch_id) where branch_id is not null;
+-- ────────────────────────────────────────────────────────────────────────────
+-- 5. RLS — service-role writes, owner/admin/finance reads
+-- ────────────────────────────────────────────────────────────────────────────
+-- Mirrors the Firestore posture in firestore.rules: the Admin SDK / CI writes,
+-- clients read their own rows. Deny-all RLS plus explicit service-role policy;
+-- a permissive authenticated policy is intentionally NOT added because the
+-- web client never reads Supabase directly (see ARCHITECTURE.md §4).
 
-comment on table  public.bus_trips is 'Scheduled bus departures (Firestore trips/{id}).';
-comment on column public.bus_trips.status is
-  'scheduled | boarding | in_progress | departed | completed | delayed | cancelled';
+do $$
+declare t text;
+begin
+  foreach t in array array['agencies','bus_branches','bus_trips','bus_tickets','bus_bookings']
+  loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_service_role_all', t);
+    execute format(
+      'create policy %I on public.%I for all to service_role using (true) with check (true)',
+      t || '_service_role_all', t
+    );
+  end loop;
+end $$;
 
+-- ────────────────────────────────────────────────────────────────────────────
+-- 6. Realtime + schema cache
+-- ────────────────────────────────────────────────────────────────────────────
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin
+      alter publication supabase_realtime add table public.bus_trips;
+      alter publication supabase_realtime add table public.bus_tickets;
+    exception when duplicate_object then null;
+             when undefined_object then null;
+    end;
+  end if;
+end $$;
 
--- Branches = stations. Mirrors agencies/{agencyId}/stations/{stationId}.
-create table if not exists public.bus_branches (
-  id             text primary key,
-  agency_id      text not null references public.agencies(id) on delete cascade,
-  name           text not null,
-  slug           text,
-  location       text,
-  phone_number   text,
-  manager_name   text,
-  manager_ids    text[] not null default '{}',
-  is_active      boolean not null default true,
-  created_at     timestamptz not null default now(),
-  updated_at     timestamptz not null default now()
-);
+notify pgrst, 'reload schema';
 
-create index if not exists idx_bus_branches_agency on public.bus_branches(agency_id);
-create unique index if not exists idx_bus_branches_agency_slug
-  on public.bus_branches(agency_id, slug) where slug is not null;
+commit;
 
-comment on table  public.bus_branches is 'Agency branches/stations (Firestore agencies/{id}/stations/{id}).';
-comment on column public.bus_branches.slug is 'Reference slug segment for EATALYFT-...-<BRANCH>-<ID>.';
+-- End of migration.

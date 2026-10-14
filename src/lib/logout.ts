@@ -18,6 +18,7 @@ import { signOut as firebaseSignOut } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { destroySocket } from '@/lib/socket';
 import { clearSessionCookie } from '@/lib/session-client';
+import { PENDING_PAYMENT_KEY } from '@/lib/payments/sheet-state';
 
 export const SESSION_CHANNEL = 'eatalyft-session';
 
@@ -27,6 +28,9 @@ const SESSION_KEYS = [
   'eatalyft_admin_role',
   'eatalyft_admin_role_id',
   'eatalyft_logged_in',
+  // Pending-payment resume token (ref + attempt key only, no PII) — a new
+  // user on this device must never resume someone else's payment.
+  PENDING_PAYMENT_KEY,
 ];
 
 export function clearClientSession(): void {

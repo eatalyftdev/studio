@@ -515,7 +515,7 @@ function DriverRideTerminalContent() {
 
             {/* Cash Collection Confirmation Dialog */}
             <Dialog open={showCashConfirm} onOpenChange={setShowCashConfirm}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 border-none shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain">
                     <DialogHeader className="p-8 bg-green-500/10 border-b border-green-500/20">
                         <div className="size-14 rounded-2xl bg-green-500/20 flex items-center justify-center text-green-600 mb-4">
                             <Banknote size={28} />
@@ -555,7 +555,7 @@ function DriverRideTerminalContent() {
 
             {/* Wallet Insufficient / Payment QR Dialog */}
             <Dialog open={showPaymentRequired} onOpenChange={setShowPaymentRequired}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 border-none shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain">
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
                         <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4">
                             <Wallet size={28} />
@@ -603,7 +603,7 @@ function DriverRideTerminalContent() {
 
             {/* Ride Cancelled Dialog */}
             <Dialog open={showCancelledDialog} onOpenChange={() => {}}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()}>
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 border-none shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain" onPointerDownOutside={(e) => e.preventDefault()}>
                     <DialogHeader className="p-8 bg-destructive/10 border-b border-destructive/10">
                         <div className="size-14 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive mb-4">
                             <AlertTriangle size={28} />

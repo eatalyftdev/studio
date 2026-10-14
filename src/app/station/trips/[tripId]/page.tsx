@@ -347,7 +347,7 @@ export default function StationTripDetailPage() {
 
             {/* ── BOOKING DIALOG ── */}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="rounded-[2.5rem] border-border/50 shadow-2xl max-w-md font-display p-0 overflow-hidden">
+                <DialogContent className="rounded-[2.5rem] border-border/50 shadow-2xl max-w-md font-display p-0 max-h-[90dvh] overflow-y-auto overscroll-contain">
                     {/* Dialog header band */}
                     <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-8 pt-8 pb-6 border-b border-border/30">
                         <DialogHeader>

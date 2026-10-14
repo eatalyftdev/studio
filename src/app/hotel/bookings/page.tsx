@@ -434,7 +434,7 @@ export default function HotelBookingsPage() {
 
             {/* Room Initialization Dialog */}
             <Dialog open={isRoomFormOpen} onOpenChange={setIsRoomFormOpen}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 border-none shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain bg-background">
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                             <Sparkles className="text-primary size-6 animate-pulse" /> Asset Intelligence

@@ -1979,3 +1979,44 @@ the test flagged shadowing).
     layout (documented deviation).
   - Retention default 12 months is a knob, NOT yet implemented — confirm
     before building purge.
+
+## 38. RUN C addendum (branch `run-c`, NOT pushed, staging only)
+
+- **Dialog scroll**: `DialogContent overflow-hidden` with no max-height trapped
+  tall forms (fleet edit + 6 more). All scroll now
+  (`max-h-[90dvh] overflow-y-auto`, sticky headers kept).
+- **D1 grants**: `getAdminClient()` reads `SUPABASE_URL` +
+  `SUPABASE_SERVICE_ROLE_KEY` (NOT the anon pair); a non-service key explains
+  table-wide `permission denied`. `scripts/supabase-whoami.mjs` confirms the
+  key role locally (never prints the key). `supabase/tests/grants_audit.sql`
+  lists per-table grants + default privileges + the historical symptom set.
+  Fix: `20261012_service_role_grants.sql` (+ reverse) — service_role only,
+  staging first, production on approval.
+- **D2**: `20261002` rewritten in dependency order (was scrambled, never
+  applied). `scripts/migration-order-check.mjs` proves order for 20261002 /
+  20261005 / 20261009 / 20261011 (+ reverses, + 20261012). Live throwaway-DB
+  proof still needs a Docker daemon (absent here) — run on staging tooling.
+  20261005/20261009 have no ordering defects.
+- **D3 operators** (`src/lib/phone-operators.ts`, table-driven, tested):
+  MTN 650–654/67x/680–683; Orange 64x/655–659/686–689/69x (ITU/ART PNN +
+  numlookupapi 2026-10 + Notch sandbox prefixes). 68x/66x/24/62/unknown →
+  null (override stays open, provider authoritative). PaymentSheet uses it.
+- **D4 Redis**: code connects with TLS when `REDIS_TLS=true` or `rediss://`
+  — dashboard Security section still needs a human check. Payloads by family
+  in the subagent audit; `safeSetJSON` now REJECTS TTL-less writes except
+  `:cod:*` + `:geo:index` (settled/TTL-covered by owner), tested
+  (`tests/redis-ttl.test.ts`). OTP/session/cart/geo stay in Redis pending
+  your TLS verdict — TTL-bounded, moving stores is a separate migration.
+- **D5**: `FIREBASE_DATABASE_ID` semantics — unset/blank → `(default)`;
+  anything else is used VERBATIM as the database id. Boot logs a loud
+  mismatch (stderr + Sentry, non-fatal by house rule); first server
+  Firestore call throws FATAL in production.
+- **D6**: `/api/payments/quote` authenticated + rate-limited (30/min);
+  initiate recomputes fee/total server-side (never body/quote values);
+  pending-resume localStorage holds `{ref, paymentRequestId, ts}` only and
+  is cleared on logout. Authenticated sandbox e2e needs seeded accounts —
+  not done here.
+- **D7 release discipline** (process, adopted): gates → preview → smoke
+  checklist (login, wallet, sheet-open-cancel, notifications, /api/health,
+  KYC status, bus page, service page, logout) → ask before any push; after
+  a push, report deployment id + first 15 min of error logs.

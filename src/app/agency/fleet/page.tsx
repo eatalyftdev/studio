@@ -331,8 +331,8 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
             </main>
 
             <Dialog open={!!editingAsset} onOpenChange={(open) => !open && setEditingAsset(null)}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
-                    <DialogHeader className="p-8 bg-secondary/30 border-b">
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 border-none shadow-2xl bg-background max-h-[90dvh] overflow-y-auto overscroll-contain">
+                    <DialogHeader className="sticky top-0 z-10 p-8 bg-secondary/30 border-b">
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                             <Sparkles className="text-primary size-6 animate-pulse" /> Asset Intelligence
                         </DialogTitle>

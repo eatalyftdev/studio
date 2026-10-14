@@ -10,6 +10,9 @@
  */
 import { useSyncExternalStore } from 'react';
 
+/** localStorage key for a pending payment (ref + attempt key only — never PII). Cleared on logout. */
+export const PENDING_PAYMENT_KEY = 'eatalyft:pending-payment';
+
 let open = false;
 const listeners = new Set<() => void>();
 

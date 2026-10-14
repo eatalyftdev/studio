@@ -66,11 +66,31 @@ export async function safeGetJSON<T = unknown>(key: string): Promise<T | null> {
   }
 }
 
+/**
+ * Keys allowed to persist without an EX (settled/deleted by their owner, or
+ * covered by a sibling TTL key). Everything else MUST carry a TTL — 30MB
+ * free plan: immortal keys eventually cause evictions or write failures.
+ */
+const PERSISTENT_KEY_ALLOWLIST: RegExp[] = [
+  /:cod:[^:]+$/, // courier COD float — deleted on settlement
+  /:geo:index$/, // geo index — per-provider presence keys carry the TTL
+];
+
+/** False only for explicitly persistent families. Testable in isolation. */
+export function requiresTtl(key: string): boolean {
+  return !PERSISTENT_KEY_ALLOWLIST.some((re) => re.test(key));
+}
+
 export async function safeSetJSON<T>(
   key: string,
   value: T,
   ttlSeconds?: number,
 ): Promise<boolean> {
+  if ((!ttlSeconds || ttlSeconds <= 0) && requiresTtl(key)) {
+    // eslint-disable-next-line no-console
+    console.warn(`[redis] rejected immortal write for ${key}: pass ttlSeconds or whitelist the family`);
+    return false;
+  }
   const r = getRedis();
   if (!r) {
     const ttl = (ttlSeconds && ttlSeconds > 0 ? ttlSeconds : 300) * 1000;
