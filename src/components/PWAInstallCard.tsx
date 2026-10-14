@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { usePaymentSheetOpen } from '@/lib/payments/sheet-state';
 import { usePWAInstall } from '@/hooks/use-pwa-install';
 import { trackPWAInstall } from '@/lib/analytics';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,8 @@ interface PWAInstallCardProps {
 
 export default function PWAInstallCard({ className }: PWAInstallCardProps) {
   const { isInstallable, isStandalone, promptInstall } = usePWAInstall();
+  // A payment sheet owns attention while open — hide the install card meanwhile.
+  const sheetOpen = usePaymentSheetOpen();
   const [isIOS, setIsIOS] = useState(false);
   const [isClient, setIsClient] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -65,6 +68,7 @@ export default function PWAInstallCard({ className }: PWAInstallCardProps) {
   if (!isClient) return null;
   if (isStandalone || installed) return null;
   if (!isInstallable && !isIOS) return null;
+  if (sheetOpen) return null;
 
   return (
     <>

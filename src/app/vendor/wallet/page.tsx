@@ -1,72 +1,62 @@
-
 'use client';
 
-import React, { useEffect } from 'react';
+/**
+ * Vendor wallet — shared wallet primitives + PaymentSheet top-ups.
+ * Single column on mobile, two columns (ledger + rail) on tablet/desktop.
+ * Money is whole XAF everywhere (display AND payloads); top-ups go through
+ * PaymentSheet with a server-quoted fee. No money-moving logic lives here.
+ */
+import React, { useState } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, addDoc, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { DollarSign, Banknote, Receipt, ArrowRight } from 'lucide-react';
-import { format } from 'date-fns';
-import TransactionLedger from '@/components/shared/transaction-ledger';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Plus } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { PaymentSheet } from '@/components/payments/PaymentSheet';
+import { WalletBalanceCard } from '@/components/wallet/WalletBalanceCard';
+import { WalletQuickActions } from '@/components/wallet/WalletQuickActions';
+import { WalletActivityList, type WalletActivity } from '@/components/wallet/WalletActivityList';
+import { WalletRail } from '@/components/wallet/WalletRail';
+import { formatXafWhole, toWholeXaf } from '@/lib/money';
 
 type VendorProfile = {
   walletBalance: number;
 };
 
 type Transaction = {
-    id: string;
-    amount: number;
-    type: 'payment' | 'credit' | 'debit' | 'payout';
-    status: 'pending' | 'completed' | 'failed';
-    transactionDate: { toDate: () => Date };
-    serviceType: string;
-    details?: string;
+  id: string;
+  amount: number;
+  type: 'payment' | 'credit' | 'debit' | 'payout';
+  status: 'pending' | 'processing' | 'success' | 'completed' | 'failed';
+  transactionDate: { toDate: () => Date };
+  serviceType: string;
+  details?: string;
 };
 
-const TransactionRow = ({ tx }: { tx: Transaction }) => {
-    const isCredit = tx.type === 'credit';
-    return (
-        <div className="flex items-center justify-between py-3 border-b last:border-b-0">
-            <div className="flex items-center gap-4">
-                <div className={`size-10 rounded-lg flex items-center justify-center ${isCredit ? 'bg-green-500/10 text-green-500' : 'bg-destructive/10 text-destructive'}`}>
-                    {tx.type === 'payout' ? <Banknote/> : <Receipt />}
-                </div>
-                <div>
-                    <h4 className="font-bold text-sm">{tx.details || `${tx.type} - ${tx.serviceType}`}</h4>
-                    <p className="text-muted-foreground text-xs mt-0.5">
-                        {tx.transactionDate ? format(tx.transactionDate.toDate(), 'PPP, p') : 'Just now'}
-                    </p>
-                </div>
-            </div>
-            <span className={`font-bold text-sm ${isCredit ? 'text-green-500' : ''}`}>
-                {isCredit ? '+' : '-'}₣{tx.amount.toFixed(2)}
-            </span>
-        </div>
-    )
-}
+const QUICK_AMOUNTS = [5000, 10000, 25000, 50000];
 
 export default function VendorWalletPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
+  const { toast } = useToast();
 
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/vendor/login');
-    }
-  }, [user, isUserLoading, router]);
+  const [amountOpen, setAmountOpen] = useState(false);
+  const [amount, setAmount] = useState(0);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const vendorRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, `vendors/${user.uid}`);
   }, [firestore, user]);
-  
+
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, `vendors/${user.uid}/transactions`), orderBy('transactionDate', 'desc'));
+    return query(collection(firestore, `vendors/${user.uid}/transactions`), orderBy('transactionDate', 'desc'), limit(20));
   }, [firestore, user]);
 
   const { data: vendorProfile, isLoading: isProfileLoading } = useDoc<VendorProfile>(vendorRef);
@@ -76,45 +66,126 @@ export default function VendorWalletPage() {
     return <LoadingSpinner />;
   }
 
-  const filteredTransactions = transactions?.filter(tx => tx.id !== '_init') || [];
+  const balance = toWholeXaf(vendorProfile?.walletBalance);
+  const items: WalletActivity[] = (transactions ?? [])
+    .filter((tx) => tx.id !== '_init')
+    .map((tx) => ({
+      id: tx.id,
+      title: tx.details || `${tx.type} — ${tx.serviceType}`,
+      subtitle: tx.transactionDate ? tx.transactionDate.toDate().toLocaleString() : undefined,
+      amountMinor: toWholeXaf(tx.amount),
+      credit: tx.type === 'credit',
+      status: tx.status,
+    }));
+
+  const startTopUp = async () => {
+    if (!firestore || !user || creating || amount < 100) return;
+    setCreating(true);
+    try {
+      const ref = await addDoc(collection(firestore, 'payment_requests'), {
+        userId: user.uid,
+        amount: Math.floor(amount),
+        type: 'TOPUP',
+        status: 'PENDING',
+        details: 'Vendor Wallet Top-Up',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setRequestId(ref.id);
+      setAmountOpen(false);
+      setSheetOpen(true);
+    } catch {
+      toast({ variant: 'destructive', title: 'Top-up failed to start', description: 'Please try again.' });
+    } finally {
+      setCreating(false);
+    }
+  };
 
   return (
-    <div className="flex-1 space-y-6 p-4 pt-6 md:p-8">
-      <h2 className="text-3xl font-bold tracking-tight">My Wallet</h2>
+    <div className="w-full space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">EataPay Vendor</p>
+          <h1 className="text-2xl font-black uppercase tracking-tighter sm:text-3xl">My Wallet</h1>
+        </div>
+        <Button
+          type="button"
+          onClick={() => { setAmount(0); setAmountOpen(true); }}
+          className="h-12 rounded-2xl px-5 text-[11px] font-black uppercase tracking-widest [-webkit-tap-highlight-color:transparent] no-underline"
+        >
+          <Plus size={16} className="mr-2" aria-hidden />
+          Top up
+        </Button>
+      </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Current Balance</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-            <div className="text-4xl font-bold">₣{vendorProfile?.walletBalance?.toFixed(2) ?? '0.00'}</div>
-            <p className="text-xs text-muted-foreground">This is your current account balance.</p>
-        </CardContent>
-      </Card>
+      <WalletBalanceCard balanceMinor={balance} />
 
-      <Card>
-        <CardHeader>
-            <CardTitle>Request Payout</CardTitle>
-            <CardDescription>Transfer funds from your wallet to your linked bank account.</CardDescription>
-        </CardHeader>
-         <CardContent>
-            <Button onClick={() => router.push('/vendor/payouts')}>
-                Go to Payouts <ArrowRight className="ml-2 h-4 w-4"/>
-            </Button>
-        </CardContent>
-      </Card>
+      <WalletQuickActions
+        onTopUp={() => { setAmount(0); setAmountOpen(true); }}
+        sendHref="/vendor/payouts"
+        onWithdraw={() => router.push('/vendor/payouts')}
+      />
 
-      <Card>
-        <CardHeader>
-            <CardTitle>Transaction History</CardTitle>
-            <CardDescription>A complete record of all movements in your wallet.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <TransactionLedger uid={user!.uid} />
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_300px]">
+        <WalletActivityList items={items} loading={areTransactionsLoading} />
+        <WalletRail kycStatus={null} payoutAccounts={0} />
+      </div>
 
+      {amountOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Top-up amount">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl bg-background p-6 shadow-2xl">
+            <p className="text-sm font-black uppercase tracking-widest">Top-up amount</p>
+            <div className="flex items-center gap-2 rounded-2xl border border-border bg-secondary/40 px-4 py-3">
+              <span className="text-sm font-black text-muted-foreground">XAF</span>
+              <input
+                type="number"
+                min={0}
+                value={amount || ''}
+                onChange={(e) => setAmount(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                placeholder="0"
+                inputMode="numeric"
+                autoComplete="off"
+                aria-label="Top-up amount in XAF"
+                className="w-full bg-transparent text-2xl font-black tabular-nums outline-none placeholder:text-muted-foreground/40"
+              />
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {QUICK_AMOUNTS.map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => setAmount(a)}
+                  className="rounded-xl border border-border py-2.5 text-xs font-black tabular-nums transition-all active:scale-95 [-webkit-tap-highlight-color:transparent] no-underline"
+                >
+                  {a.toLocaleString('en-US')}
+                </button>
+              ))}
+            </div>
+            {amount > 0 && (
+              <p className="text-xs tabular-nums text-muted-foreground">= {formatXafWhole(amount)} (fee quoted in next step)</p>
+            )}
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="h-12 flex-1" onClick={() => setAmountOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="button" className="h-12 flex-[2]" disabled={amount < 100 || creating} onClick={startTopUp}>
+                {creating ? 'Starting…' : 'Continue'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {requestId && (
+        <PaymentSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          amount={Math.floor(amount)}
+          paymentRequestId={requestId}
+          walletBalance={balance}
+          onSuccess={() => toast({ title: 'Top-up successful', description: 'Your vendor balance will update shortly.' })}
+        />
+      )}
     </div>
   );
 }

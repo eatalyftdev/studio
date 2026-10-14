@@ -1054,3 +1054,15 @@ details.faq-item summary { cursor: pointer; font-weight: 800; list-style-positio
 [data-tooltip] { position: relative; }
 [data-tooltip]::after { content: attr(data-tooltip); position: absolute; z-index: 60; left: 50%; bottom: calc(100% + .5rem); width: max-content; max-width: 15rem; transform: translate(-50%, .25rem); pointer-events: none; opacity: 0; padding: .45rem .6rem; border-radius: .5rem; background: hsl(var(--foreground)); color: hsl(var(--background)); font-size: .72rem; line-height: 1.2; text-align: center; transition: opacity .15s ease, transform .15s ease; }
 [data-tooltip]:hover::after, [data-tooltip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── PaymentSheet motion (append-only; global reduced-motion rule still applies) ── */
+@keyframes paysheet-step-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.paysheet-step { animation: paysheet-step-in .22s ease-out; }
+@keyframes paysheet-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.paysheet-shake { animation: paysheet-shake .4s ease; }
+.paysheet-check-circle { stroke-dasharray: 166; stroke-dashoffset: 166; animation: paysheet-draw .55s ease-out forwards; }
+.paysheet-check-mark { stroke-dasharray: 48; stroke-dashoffset: 48; animation: paysheet-draw .3s ease-out .45s forwards; }
+@keyframes paysheet-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .paysheet-step, .paysheet-shake, .paysheet-check-circle, .paysheet-check-mark { animation: none; }
+}

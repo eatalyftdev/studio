@@ -95,6 +95,10 @@ function buildBaseOptions(): RedisOptions {
     enableReadyCheck: false,
     retryStrategy: (_times: number) => 100, // very short, give up quickly
     keepAlive: 10_000,
+    connectTimeout: 5_000,      // free plan: fail fast, degrade via breaker
+    // NOTE: no commandTimeout here on purpose — BullMQ Queue/Worker instances
+    // share this client and clone it for blocking connections, which any
+    // command timeout would break. Per-command budgets live at call sites.
   };
 }
 
@@ -120,6 +124,17 @@ function createClient(role: "primary" | "subscriber" | "publisher"): AnyRedis | 
     }
 
     client.on("error", (err: Error) => {
+      // Redis Cloud free plan caps connections (30): a limit hit must open
+      // the breaker immediately instead of burning the remaining budget.
+      if (/max number of clients|ERR max|connection limit/i.test(err.message)) {
+        failureCount = 5;
+        lastFailure = Date.now();
+        if (!redisErrorLogged.get(client)) {
+          redisErrorLogged.set(client, true);
+          console.warn(`[redis] ${role} connection limit hit — circuit open, backing off`);
+        }
+        return;
+      }
       // Only count first error per connection lifecycle to avoid flood.
       if (!redisErrorLogged.get(client)) {
         redisErrorLogged.set(client, true);

@@ -82,15 +82,25 @@ export default function AgencyStationsPage() {
     useEffect(() => {
         if (!user || !firestore) return;
         const resolve = async () => {
+            // Owner path: agency_managers doc exists.
             const mgrSnap = await getDoc(doc(firestore, 'agency_managers', user.uid));
             if (mgrSnap.exists()) {
                 setResolvedAgencyId(user.uid);
                 const aSnap = await getDoc(doc(firestore, 'agencies', user.uid));
                 if (aSnap.exists()) setAgency({ ...(aSnap.data() as Omit<AgencyProfile, 'id'>), id: user.uid });
+                return;
             }
+            // Sub-agent path (or legacy owner without a managers doc): fall back
+            // to the managed agency id, then to the uid itself so the page can
+            // never stick on the splash screen.
+            const subSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
+            const aid = subSnap.exists() ? (subSnap.data().managedAgencyId || user.uid) : user.uid;
+            setResolvedAgencyId(aid);
+            const aSnap = await getDoc(doc(firestore, 'agencies', aid));
+            if (aSnap.exists()) setAgency({ ...(aSnap.data() as Omit<AgencyProfile, 'id'>), id: aid });
         };
         resolve();
-    }, [user, firestore, router]);
+    }, [user, firestore]);
 
     // ── Primary source: agencies/{agencyId}/stations subcollection ──────────
     const stationsQuery = useMemoFirebase(() => {

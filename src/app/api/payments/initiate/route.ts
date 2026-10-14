@@ -6,7 +6,8 @@ import {
   mesombSupportsMethod,
 } from '@/lib/payments/providers/registry';
 import { initiateWithFallback } from '@/lib/payments/router';
-import { buildPaymentReference, serviceTypeCode } from '@/lib/payments/reference';
+import { buildPaymentReference, deriveAttemptKey, serviceTypeCode } from '@/lib/payments/reference';
+import { protocolFeeFor, totalFor } from '@/lib/payments/fees';
 import { withAuth } from '@/lib/api-auth';
 import { syncPaymentPending } from '@/lib/payment-sync';
 import { KycGateError, gateResponse, requireKycTier } from '@/lib/kyc/gating';
@@ -55,6 +56,10 @@ export const dynamic = 'force-dynamic';
 
 export const POST = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
   const callerUid = decoded.uid;
+  // Hoisted so the catch block can replay the in-flight reference on a
+  // transaction-doc collision (block-scoped consts inside try are invisible
+  // to catch).
+  let replayRef: string | null = null;
 
   try {
     let body: any;
@@ -73,6 +78,8 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
       agencySlug: bodyAgencySlug,
       branchId: bodyBranchId,
       branchSlug: bodyBranchSlug,
+      attemptKey: bodyAttemptKey,
+      attemptNumber: bodyAttemptNumber,
     } = body;
     const rawService = String(service || method || 'MTN');
 
@@ -84,10 +91,22 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     }
 
     const isCard = rawService.toUpperCase() === 'CARD';
+    const isWallet = rawService.toUpperCase() === 'WALLET';
     const rawPhone = phoneNumber ? String(phoneNumber).replace(/\D/g, '') : '';
-    if (!isCard && rawPhone.length < 9) {
+    // CARD and WALLET settle through hosted checkout — no handset to prompt.
+    if (!isCard && !isWallet && rawPhone.length < 9) {
       return NextResponse.json({ error: 'INVALID_PHONE' }, { status: 400 });
     }
+
+    // Idempotency seed: client-supplied per-attempt key wins, otherwise
+    // derived deterministically from user + order + attempt number
+    // (never a timestamp, never per session).
+    const attemptKey = deriveAttemptKey({
+      uid: callerUid,
+      paymentRequestId: String(paymentRequestId),
+      attemptNumber: bodyAttemptNumber,
+      attemptKey: bodyAttemptKey,
+    });
 
     const db = getDb();
 
@@ -113,10 +132,10 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
       );
     }
 
-    // ── 2. Calculate amounts ─────────────────────────────────────────────────
-    const netAmount = Number(paymentData.amount || 0);
-    const protocolFee = Math.ceil(netAmount * 0.02);   // 2% protocol fee
-    const totalToCharge = netAmount + protocolFee;
+    // ── 2. Calculate amounts (single rule: src/lib/payments/fees.ts) ─────────
+    const netAmount = Math.max(0, Math.floor(Number(paymentData.amount || 0)));
+    const protocolFee = protocolFeeFor(netAmount);
+    const totalToCharge = totalFor(netAmount);
 
     // ── 2b. KYC gate (inbound top-up: tier + single-max; no spend burn) ──────
     try {
@@ -143,12 +162,16 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
       bodyBranchSlug ?? paymentData.branchSlug ?? paymentData.missionMetadata?.branchSlug ?? null;
 
     const serviceCode = serviceTypeCode(serviceType);
+    // The attempt discriminator is ALWAYS part of the unique id: the same
+    // attempt replays to the same trxID (double tap = same transaction),
+    // while a bumped attempt number mints a new one.
     const trxID = buildPaymentReference({
       serviceType,
       agencySlug,
       branchSlug,
-      uniqueId: missionId ?? `${paymentData.userId}-${Date.now()}`,
+      uniqueId: missionId ? `${missionId}-${attemptKey}` : attemptKey,
     });
+    replayRef = trxID;
 
     // ── 3b. Channel validation (routing itself happens at dispatch) ────────
     //    Unknown channels are rejected here; everything known goes through
@@ -407,6 +430,11 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
       status: 'processing',
       trxID,
       reference: trxID,
+      amount: netAmount,
+      fee: protocolFee,
+      total: totalToCharge,
+      currency: 'XAF',
+      attemptKey,
       gateway,
       gatewayRef,
       notchReference: dispatch.notchReference || null,
@@ -431,9 +459,42 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     if (errMsg.includes('PERMISSION_DENIED') || errMsg.includes('permission denied') || errCode === 7) {
       return NextResponse.json({ error: 'PERMISSION_DENIED', status: 'failed', detail: errMsg }, { status: 403 });
     }
-    // Idempotency collision: the transaction doc (keyed by trxID) already
-    // exists — a concurrent double-submit. Never a 500; report duplicate.
-    if (errCode === 6 || /ALREADY_EXISTS|already exists/i.test(errMsg)) {
+    // Idempotency replay: the transaction doc (keyed by trxID) already
+    // exists — a double tap / retry of the SAME attempt. Never a 500 and
+    // never a second charge: return the existing transaction and its live
+    // status so the client converges on the one true record.
+    if ((errCode === 6 || /ALREADY_EXISTS|already exists/i.test(errMsg)) && replayRef) {
+      try {
+        const db = getDb();
+        const existing = await db.collection('transactions').doc(replayRef).get();
+        const trxID = replayRef;
+        if (existing.exists) {
+          const d = existing.data()!;
+          if (d.userId !== callerUid) {
+            return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
+          }
+          const existingStatus = String(d.status || 'pending').toLowerCase();
+          if (existingStatus === 'success' || existingStatus === 'completed') {
+            return NextResponse.json({ error: 'DUPLICATE_PAYMENT', status: 'success', trxID, reference: trxID }, { status: 409 });
+          }
+          return NextResponse.json({
+            success: true,
+            status: existingStatus,
+            trxID,
+            reference: trxID,
+            amount: d.amount ?? 0,
+            fee: d.fee ?? 0,
+            total: d.totalAmount ?? d.amount ?? 0,
+            currency: 'XAF',
+            gateway: d.gateway ?? null,
+            gatewayRef: d.gatewayRef ?? null,
+            duplicate: true,
+            message: 'This attempt was already submitted — showing the existing transaction.',
+          });
+        }
+      } catch {
+        // Fall through to the generic duplicate below.
+      }
       return NextResponse.json({ error: 'DUPLICATE_PAYMENT', status: 'failed', detail: 'A payment with this reference already exists.' }, { status: 409 });
     }
     // A genuine missing order already returned 404 above (pSnap.exists === false).
