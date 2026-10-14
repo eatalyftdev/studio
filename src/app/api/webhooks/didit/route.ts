@@ -17,6 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { applyWebhookEvent } from '@/lib/kyc/service';
+import { kycLogError, kycLogWarn } from '@/lib/kyc/log';
 import '@/lib/kyc/notify'; // side effect: wires status-change pushes
 
 export const runtime = 'nodejs';
@@ -87,7 +88,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     'x-timestamp': request.headers.get('x-timestamp'),
   };
 
-  const outcome = await applyWebhookEvent(rawBody, headers);
+  let outcome;
+  try {
+    outcome = await applyWebhookEvent(rawBody, headers);
+  } catch (err) {
+    // Unexpected throw (unknown processing state): 500 so Didit retries.
+    // The idempotent event insert dedupes the redelivery safely.
+    const referenceId = kycLogError({ route: '/api/webhooks/didit', step: 'applyWebhookEvent', errorClass: (err as Error)?.constructor?.name ?? 'Error' });
+    return NextResponse.json({ ok: false, referenceId }, { status: 500 });
+  }
+  if (outcome.note && outcome.note !== 'IGNORED_TYPE') {
+    kycLogWarn('/api/webhooks/didit', 'applyWebhookEvent', { note: outcome.note, duplicate: outcome.duplicate ?? false });
+  }
   return NextResponse.json(
     { ok: outcome.http === 200, duplicate: outcome.duplicate ?? false, note: outcome.note ?? null },
     { status: outcome.http },

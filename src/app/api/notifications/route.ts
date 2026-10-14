@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { NOTIFY_COLLECTIONS } from '@/lib/notify/types';
+import { logThrottled } from '@/lib/notify/log-throttle';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, withAuth } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
@@ -15,6 +16,13 @@ const PatchSchema = z.object({
   ids: z.array(z.string().min(1).max(128)).max(100).optional(),
   all: z.boolean().optional(),
 });
+
+/** Warn at most once per minute per instance. */
+export function logNotifGetFailureThrottled(message: unknown): boolean {
+  return logThrottled('api/notifications GET', 60_000, () => {
+    console.warn('[api/notifications GET] query failed:', message);
+  });
+}
 
 export const GET = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
   const preflight = handleCors(request);
@@ -49,7 +57,9 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     });
   } catch (e) {
     // Structured server-side log only — never a stack trace to the client.
-    console.error('[api/notifications GET] query failed:', (e as Error)?.message);
+    // Throttled to one line per minute per instance: every open tab polls, so
+    // an outage would otherwise flood the logs thousands of times an hour.
+    logNotifGetFailureThrottled((e as Error)?.message);
     // Degrade to an empty, well-formed payload instead of 500: the bell must
     // never crash a page. The next poll/broadcast retries transparently.
     return NextResponse.json({ items: [], unread: 0, nextCursor: null, degraded: true });

@@ -310,6 +310,7 @@ export const agencyPanel: PanelConfig = {
       { href: '/agency/stations', label: 'Stations', icon: MapPin },
       { href: '/agency/sub-agents', label: 'Sub-Agents', icon: Users },
       { href: '/agency/tickets', label: 'Bus Tickets', icon: Ticket },
+      { href: '/agency/manifests', label: 'Trip Manifests', icon: FileText },
     ]},
     { label: 'Money & Settings', items: [
       { href: '/agency/wallet', label: 'Agency Wallet', icon: Wallet },
@@ -328,6 +329,7 @@ export const stationPanel: PanelConfig = {
     { label: 'Tickets & Bookings', items: [
       { href: '/station/trips', label: 'Trips', icon: Ticket },
       { href: '/station/bookings', label: 'Bookings', icon: BookOpen },
+      { href: '/station/manifests', label: 'Manifests', icon: FileText },
       { href: '/station/scan', label: 'Scan', icon: ScanLine },
     ]},
     { label: 'Passengers', items: [{ href: '/station/analytics', label: 'Stats', icon: BarChart3 }]},

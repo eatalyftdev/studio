@@ -397,10 +397,17 @@ test('no Firestore-initialising file mentions the eatalyft literal at all', () =
 
 test('server Firestore accessors both pass the database ID', () => {
   const admin = fs.readFileSync(path.join(ROOT, 'src/lib/firebase-admin.ts'), 'utf8');
-  assert.match(admin, /getFirestore\(app,\s*firestoreDatabaseId\(\)\)/);
+  assert.match(admin, /getFirestore\(app,\s*(firestoreDatabaseId\(\)|dbId)\)/);
+  // RUN C: production refuses to serve a non-(default) database id loudly
+  // instead of failing every read with 5 NOT_FOUND.
+  assert.ok(admin.includes('FATAL: resolved database id'), 'production guard must throw on a wrong database id');
 
+  // RUN C: src/ai/firebase.ts no longer initializes Firestore itself — its
+  // getDb() delegates to the single canonical accessor above, so database
+  // selection (and the production guard) lives in exactly one place.
   const ai = fs.readFileSync(path.join(ROOT, 'src/ai/firebase.ts'), 'utf8');
-  assert.match(ai, /getFirestore\(app,\s*firestoreDatabaseId\(\)\)/);
+  assert.ok(ai.includes('getAdminFirestore()'), 'ai/firebase getDb must delegate to getAdminFirestore');
+  assert.ok(!/getFirestore\(/.test(ai), 'ai/firebase must not call getFirestore directly anymore');
 });
 
 test('mobile and app packages pass the database ID', () => {

@@ -4,7 +4,8 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { getKycStatus } from '@/lib/kyc/service';
+import { KycError, getKycStatus } from '@/lib/kyc/service';
+import { kycLogError } from '@/lib/kyc/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const status = await getKycStatus(tokenResult.decoded.uid);
     return NextResponse.json(status);
-  } catch {
-    return NextResponse.json({ error: 'KYC_STATUS_FAILED' }, { status: 500 });
+  } catch (err) {
+    if (err instanceof KycError) {
+      const referenceId = kycLogError({ route: '/api/kyc/status', step: 'getKycStatus', errorClass: err.name, code: err.code });
+      return NextResponse.json({ error: err.code, referenceId }, { status: err.status });
+    }
+    const referenceId = kycLogError({ route: '/api/kyc/status', step: 'getKycStatus', errorClass: (err as Error)?.constructor?.name ?? 'Error' });
+    return NextResponse.json({ error: 'KYC_STATUS_FAILED', referenceId }, { status: 500 });
   }
 }

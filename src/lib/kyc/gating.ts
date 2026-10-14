@@ -34,7 +34,7 @@ const DEFAULT_MIN_TIER: Record<KycGateService, number> = {
 };
 
 export class KycGateError extends Error {
-  code: 'KYC_TIER_REQUIRED' | 'KYC_LIMIT_SINGLE' | 'KYC_LIMIT_DAILY' | 'KYC_LIMIT_MONTHLY';
+  code: 'KYC_TIER_REQUIRED' | 'KYC_LIMIT_SINGLE' | 'KYC_LIMIT_DAILY' | 'KYC_LIMIT_MONTHLY' | 'KYC_UNAVAILABLE';
   status: number;
   requiredTier?: number;
   currentTier?: number;
@@ -169,7 +169,14 @@ export async function requireKycTier(check: GateCheck): Promise<{ tier: number; 
   const amountMinor = Math.round(check.amountMinor);
   if (!Number.isFinite(amountMinor) || amountMinor <= 0) throw new KycGateError('KYC_LIMIT_SINGLE', 'Invalid amount.', 400);
 
-  const profile = await ensureProfile(check.uid);
+  let profile;
+  try {
+    profile = await ensureProfile(check.uid);
+  } catch {
+    // Store/provider outage is UNAVAILABLE (503, retryable) — never confused
+    // with "not verified", and never a silent lockout.
+    throw new KycGateError('KYC_UNAVAILABLE', 'Verification status is temporarily unavailable. Please try again.', 503);
+  }
   const minTier = check.minTierOverride ?? (await minTierFor(check.service));
   if (profile.tier < minTier) {
     throw new KycGateError(

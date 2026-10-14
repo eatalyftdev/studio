@@ -1909,3 +1909,73 @@ the test flagged shadowing).
 - Re-run the walk: `npm run build`, then
   `NODE_ENV=production node server/dev-server.js`, then
   `node scripts/role-walk.mjs` (add `--no-axe` to skip accessibility scans).
+
+## 37. Bus domain ER (verified-live vs file-only) + trip manifests
+
+> **Assumption (configurable, one place):** sub-agents see the full passenger
+> list for boarding but amounts/payment methods ONLY for tickets they sold —
+> enforced in `src/lib/manifests/policy.ts` (`SUBAGENT_SEES_OWN_AMOUNTS_ONLY = true`).
+> Flip it there if the business changes its mind.
+
+### Firestore (LIVE — system of record for bus ops)
+- `trips/{tripId}`: agencyId, origin, destination, departureAt, busNumber,
+  busClass, totalSeats, bookedSeats[], pendingSeats[], occupancy, price,
+  status (scheduled|boarding|in_progress|completed|cancelled). Read by
+  agency dashboard/fleet/trips/stations pages and `POST /api/bus/book-trip`.
+- `bus/{ticketId}`: tripId, agencyId, agencyName, userId, bookedBy,
+  bookedByRole, subAgentId|null, subAgentName|null, customerName,
+  customerPhone, from, to, seatNumber, price, basePrice, bookingFee/fee,
+  totalCharge, commission snapshots, departureDate/departureAt, busNumber,
+  busClass, stationId/stationName/stationLocation, status='booked',
+  paymentStatus (paid|pending; wallet bookings are paid at write),
+  paymentMethod, checkedIn, ticketCode, createdAt. Written by
+  `POST /api/bus/book-trip` inside a Firestore transaction.
+- `agencies/{agencyId}`: name/businessName, managerId, stations subcollection
+  `agencies/{agencyId}/stations/{stationId}` (name, location, phoneNumber).
+- `fleet/{agencyId}`: hub counters bus75/bus65/bus50/bus30/bus18;
+  `fleet/{agencyId}/assets/{assetId}` individual vehicles.
+- Membership/roles: `agency_managers/{uid}`, `sub_agents/{uid}`
+  (managedAgencyId, stationName), `users/{uid}` (role), `admins/{uid}`
+  (role, permissions). Firestore rules helpers: `isAgencyOwner`,
+  `isSubAgentOf`, `isAgencyStaff` (`firestore.rules`).
+- Legacy `busBookings` collection read by the notifications hook only.
+
+### Postgres (FILES ONLY — `20261002`/`20261005` never applied; production has
+### no `bus_trips` table. Staging/local only until approved.)
+- `agencies`, `bus_branches`, `bus_trips` (+branch columns), `bus_tickets`
+  (+sub_agent/verify columns), `bus_bookings`, `buses` (UNIQUE agency+plate),
+  `bus_routes` (UNIQUE agency+origin+destination), `activity_logs`
+  (append-only triggers), view `v_ticket_reconciliation`.
+- RLS: service_role-only on all five 20261002 tables; member-read SELECT for
+  authenticated on buses/routes/trips/tickets/activity + seller-read own
+  tickets (`20261005`). No anon/public policies anywhere.
+- NEW (RUN C, staging only): `bus_manifests`, `bus_manifest_items`,
+  `bus_manifest_downloads` (+ private `trip-manifests` storage bucket),
+  service-role writes only, SELECT via SECURITY DEFINER helpers —
+  see `supabase/migrations/202610XX_bus_manifests.sql`.
+- Feature flag `BUS_MANIFESTS_ENABLED` (env, default off; off in production
+  until approved) gates the manifest API + UI.
+- Delivered (RUN C, branch `run-c`, NOT pushed, staging only):
+  - Single server Firestore accessor (`getAdminFirestore`; `src/ai`
+    delegates), cold-start log (project + database + SDK, no secrets),
+    production throws loudly on a non-`(default)` database id;
+    `/api/health/database` pings Firestore (`ok`/`not_found`/`error` + db id).
+  - Notifications GET failure log throttled to 1/min/instance, still
+    200 + `degraded: true`.
+  - `users/{userId}` rules: non-admins can no longer add/change `role`
+    (owner photo edits unaffected).
+  - KYC: structured PII-free logs + reference ids on status/start/webhook;
+    store outage is 503 `KYC_STORE_UNAVAILABLE` / gate `KYC_UNAVAILABLE`
+    (never a silent lockout); Didit v3 confirmed against
+    docs.didit.me (recursive canonical JSON, 403 treated as unauthorized);
+    `publicStatus` added alongside internal `status` (verify page unchanged).
+  - Manifest API (`GET|POST /api/bus/trips/[tripId]/manifest`,
+    `GET /api/bus/manifests` list, `GET /api/bus/manifests/[id]/pdf`
+    120s signed URL + audit row), public `/verify/manifest/[id]`
+    (totals only), `/agency/manifests` + `/station/manifests` on the
+    shared kit, panel-config + prefix route-policy entries.
+  - PDF: pdf-lib + Helvetica(/Bold) — WinAnsi covers French accents;
+    Poppins has no embeddable TTF in-repo so brand travels via #DC2626 +
+    layout (documented deviation).
+  - Retention default 12 months is a knob, NOT yet implemented — confirm
+    before building purge.

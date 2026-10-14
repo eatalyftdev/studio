@@ -82,16 +82,71 @@ export interface KycProfile {
 }
 
 export async function ensureProfile(uid: string): Promise<KycProfile> {
-  const { data } = await supabaseAdmin.from('kyc_profiles').select('*').eq('user_id', uid).maybeSingle();
-  if (data) return data as KycProfile;
-  const { data: created, error } = await supabaseAdmin
-    .from('kyc_profiles')
-    .upsert({ user_id: uid }, { onConflict: 'user_id' })
-    .select('*')
-    .maybeSingle();
-  if (error || !created) throw new Error('KYC_PROFILE_FAILED');
-  return created as KycProfile;
+  try {
+    const { data } = await supabaseAdmin.from('kyc_profiles').select('*').eq('user_id', uid).maybeSingle();
+    if (data) return data as KycProfile;
+    const { data: created, error } = await supabaseAdmin
+      .from('kyc_profiles')
+      .upsert({ user_id: uid }, { onConflict: 'user_id' })
+      .select('*')
+      .maybeSingle();
+    if (error || !created) throw new Error(error?.message ?? 'KYC_PROFILE_FAILED');
+    return created as KycProfile;
+  } catch (err) {
+    // Store outage is UNAVAILABLE (503), never a bare 500: callers and gates
+    // must distinguish "not verified" from "status unknown".
+    if (err instanceof KycError) throw err;
+    throw new KycError('KYC_STORE_UNAVAILABLE', 'Verification status is temporarily unavailable.', 503);
+  }
 }
+
+/** Public status vocabulary for GET /api/kyc/status (additive — `status` keeps internal). */
+export type KycPublicStatus =
+  | 'not_started'
+  | 'in_progress'
+  | 'in_review'
+  | 'approved'
+  | 'declined'
+  | 'expired'
+  | 'unavailable';
+
+export function toPublicStatus(internal: KycInternalStatus | string): KycPublicStatus {
+  switch (internal) {
+    case 'NOT_STARTED': return 'not_started';
+    case 'PENDING': return 'in_progress';
+    case 'IN_REVIEW': return 'in_review';
+    case 'VERIFIED': return 'approved';
+    case 'REJECTED': return 'declined';
+    case 'EXPIRED': return 'expired';
+    default:
+      // Unknown provider/internal spelling → in_progress + logged by caller.
+      return 'in_progress';
+  }
+}
+
+/**
+ * Map a Didit/provider throw to a clean code — never raw upstream text.
+ * Pure (testable): 401/400 → config, 429 → rate-limited, abort/timeout → 504.
+ */
+export function mapDiditError(err: unknown): { code: string; status: number } {
+  const msg = (err as Error)?.message ?? String(err);
+  if (/DIDIT_UNAUTHORIZED/.test(msg)) return { code: 'KYC_PROVIDER_CONFIG', status: 503 };
+  const m = msg.match(/DIDIT_SESSION_FAILED:\s*(\d{3})/);
+  if (m) {
+    const upstream = Number(m[1]);
+    if (upstream === 429) return { code: 'KYC_RATE_LIMITED', status: 429 };
+    if (upstream === 400 || upstream === 401) return { code: 'KYC_PROVIDER_CONFIG', status: 503 };
+    return { code: 'KYC_PROVIDER_FAILED', status: 502 };
+  }
+  if (/DIDIT_DECISION_FAILED:\s*429/.test(msg)) return { code: 'KYC_RATE_LIMITED', status: 429 };
+  if (/abort|timeout|timed out|AbortError|ECONNRESET|ENOTFOUND/i.test(msg)) return { code: 'KYC_PROVIDER_TIMEOUT', status: 504 };
+  return { code: 'KYC_PROVIDER_FAILED', status: 502 };
+}
+
+// In-memory decision-refresh cache (per instance): status polling must not
+// hammer Didit. A session is re-fetched at most once per window.
+const DECISION_REFRESH_MS = 10 * 60_000;
+const decisionRefreshAt = new Map<string, number>();
 
 async function syncProfilesMirror(uid: string, status: KycInternalStatus, tier: number): Promise<void> {
   try {
@@ -177,7 +232,14 @@ export async function startVerification(
       ...(opts.sandboxScenario && env === 'sandbox' ? { sandboxScenario: opts.sandboxScenario } : {}),
     });
   } catch (err) {
-    throw new KycError('KYC_PROVIDER_FAILED', (err as Error)?.message ?? 'Provider unreachable.', 502);
+    const mapped = mapDiditError(err);
+    throw new KycError(mapped.code, mapped.code === 'KYC_RATE_LIMITED'
+      ? 'Too many verification requests. Please wait and retry.'
+      : mapped.code === 'KYC_PROVIDER_TIMEOUT'
+        ? 'The verification provider timed out. Please retry.'
+        : mapped.code === 'KYC_PROVIDER_CONFIG'
+          ? 'Verification is not configured correctly.'
+          : 'Verification provider unreachable. Please retry.', mapped.status);
   }
 
   // Insert; Didit may return the already-open session (unique conflict → reuse,
@@ -218,6 +280,8 @@ export async function startVerification(
 
 export interface KycStatusView {
   status: KycInternalStatus;
+  /** Public vocabulary (additive — `status` keeps the internal enum). */
+  publicStatus: KycPublicStatus;
   tier: number;
   attempts: number;
   verifiedAt: string | null;
@@ -237,11 +301,29 @@ export async function getKycStatus(uid: string): Promise<KycStatusView> {
       .maybeSingle();
     if (data) {
       const s = data as { provider_session_id: string; provider_status: string | null; tier_target: number };
-      currentSession = { providerSessionId: s.provider_session_id, providerStatus: s.provider_status, tierTarget: s.tier_target };
+      let providerStatus = s.provider_status;
+      // Stale-state refresh (display only — the webhook owns transitions):
+      // re-fetch the decision at most once per window while PENDING/IN_REVIEW.
+      if ((profile.status === 'PENDING' || profile.status === 'IN_REVIEW')
+        && Date.now() - (decisionRefreshAt.get(s.provider_session_id) ?? 0) > DECISION_REFRESH_MS) {
+        decisionRefreshAt.set(s.provider_session_id, Date.now());
+        try {
+          const apiKey = await getCredential('didit', kycEnv(), 'api_key');
+          if (apiKey) {
+            const decision = await defaultKycProvider().getDecision(apiKey, s.provider_session_id);
+            providerStatus = decision.providerStatus;
+            await supabaseAdmin.from('kyc_sessions').update({ provider_status: providerStatus }).eq('provider_session_id', s.provider_session_id);
+          }
+        } catch {
+          // Refresh is best-effort; stored state below is still served.
+        }
+      }
+      currentSession = { providerSessionId: s.provider_session_id, providerStatus, tierTarget: s.tier_target };
     }
   }
   return {
     status: profile.status,
+    publicStatus: toPublicStatus(profile.status),
     tier: profile.tier,
     attempts: profile.attempts,
     verifiedAt: profile.verified_at,

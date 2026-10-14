@@ -37,13 +37,25 @@ async function diditFetch(apiKey: string, path: string, init?: RequestInit): Pro
   }
 }
 
-/** Canonical JSON for V2: top-level keys sorted, Unicode preserved. */
-export function canonicalJson(value: Record<string, unknown>): string {
-  const sorted = Object.keys(value).sort().reduce<Record<string, unknown>>((acc, k) => {
-    acc[k] = value[k];
-    return acc;
-  }, {});
-  return JSON.stringify(sorted);
+/**
+ * Canonical JSON for V2, per https://docs.didit.me/integration/webhooks:
+ * keys sorted RECURSIVELY, compact separators, Unicode preserved
+ * (ensure_ascii=False). Whole-valued floats serialize short in JS
+ * (JSON.stringify(1.0) === "1"), matching the docs' shorten step.
+ */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(sortDeep(value));
+}
+
+function sortDeep(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortDeep);
+  if (value !== null && typeof value === 'object') {
+    return Object.keys(value as Record<string, unknown>).sort().reduce<Record<string, unknown>>((acc, k) => {
+      acc[k] = sortDeep((value as Record<string, unknown>)[k]);
+      return acc;
+    }, {});
+  }
+  return value;
 }
 
 function hmacHex(secret: string, data: string): string {
@@ -126,7 +138,8 @@ export const diditProvider: KycProvider = {
 
   async getDecision(apiKey: string, sessionId: string): Promise<KycDecision> {
     const res = await diditFetch(apiKey, `/v3/session/${encodeURIComponent(sessionId)}/decision/`, { cache: 'no-store' });
-    if (res.status === 401) throw new Error('DIDIT_UNAUTHORIZED');
+    // Decision endpoint surfaces auth failures as 403 (docs), not 401.
+    if (res.status === 401 || res.status === 403) throw new Error('DIDIT_UNAUTHORIZED');
     if (res.status === 404) throw new Error('DIDIT_SESSION_NOT_FOUND');
     if (!res.ok) throw new Error(`DIDIT_DECISION_FAILED: ${res.status}`);
     const j = (await res.json()) as Record<string, unknown>;

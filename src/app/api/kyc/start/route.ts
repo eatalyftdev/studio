@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { KycError, startVerification } from '@/lib/kyc/service';
+import { kycLogError } from '@/lib/kyc/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,8 +46,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ alreadyVerified: result.alreadyVerified, url: result.url || null });
   } catch (err) {
     if (err instanceof KycError) {
-      return NextResponse.json({ error: err.code, message: err.message }, { status: err.status });
+      const referenceId = kycLogError({ route: '/api/kyc/start', step: 'startVerification', errorClass: err.name, code: err.code });
+      return NextResponse.json({ error: err.code, message: err.message, referenceId }, { status: err.status });
     }
-    return NextResponse.json({ error: 'KYC_START_FAILED' }, { status: 500 });
+    const referenceId = kycLogError({ route: '/api/kyc/start', step: 'startVerification', errorClass: (err as Error)?.constructor?.name ?? 'Error' });
+    return NextResponse.json({ error: 'KYC_START_FAILED', referenceId }, { status: 500 });
   }
 }
