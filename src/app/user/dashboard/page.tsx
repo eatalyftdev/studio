@@ -21,6 +21,7 @@ import { useFCM } from '@/hooks/use-fcm';
 import LoadingSpinner from '@/components/loading-spinner';
 import { DashboardShell } from '@/components/dashboard/shell';
 import { PromoCarousel } from '@/components/dashboard/promo-carousel';
+import { PromoDealsCarousel } from '@/components/dashboard/promo-deals-carousel';
 import { ServiceGrid } from '@/components/dashboard/service-grid';
 import { WalletCardNew } from '@/components/dashboard/wallet-card-new';
 import { StatsRow } from '@/components/dashboard/stats-row';
@@ -90,6 +91,9 @@ export default function DashboardPage() {
 
           {/* 3. EataPay wallet card */}
           <WalletCardNew balance={balance} />
+
+          {/* 3b. Promo & deals strip */}
+          <PromoDealsCarousel />
 
           {/* 3b. KYC / verification status */}
           {kycDoc?.kycStatus && kycDoc.kycStatus !== 'approved' && (
