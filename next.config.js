@@ -70,7 +70,12 @@ const nextConfig = {
     '@firebase/firestore',
     'protobufjs',
     '@grpc/proto-loader',
-    '@grpc/grpc-js'
+    '@grpc/grpc-js',
+    // Vercel build OOM (fa63444d): pdf-lib + qrcode are large server-only
+    // deps (manifest PDF). Keep them out of the webpack worker bundle;
+    // Vercel resolves them from node_modules at runtime instead.
+    'pdf-lib',
+    'qrcode'
   ],
   transpilePackages: ['recharts'],
   async headers() {
