@@ -113,7 +113,7 @@ function NotificationMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="flex-col items-start p-3" asChild>
-          <Link href="/notifications" prefetch={false} className="flex w-full flex-col items-start">
+          <Link href="/user/notifications" prefetch={false} className="flex w-full flex-col items-start">
             <span className="font-medium">Welcome to EataLyft</span>
             <span className="text-sm text-muted-foreground mt-1">
               Get started with our quick tour guide
@@ -122,7 +122,7 @@ function NotificationMenu() {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="justify-center text-center" asChild>
-          <Link href="/notifications" prefetch={false}>View all notifications</Link>
+          <Link href="/user/notifications" prefetch={false}>View all notifications</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

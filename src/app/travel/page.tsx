@@ -548,7 +548,7 @@ function TravelPageContent() {
         </div>
         <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" className="size-12 rounded-2xl bg-secondary/50 border border-border/50 shadow-sm transition-all" asChild><Link href="/profile/history"><History size={22} /></Link></Button>
-            <Button variant="ghost" size="icon" className="relative size-12 rounded-2xl bg-secondary/50 border border-border/50 shadow-sm transition-all" asChild><Link href="/notifications"><Bell size={22} /><span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary animate-pulse shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span></Link></Button>
+            <Button variant="ghost" size="icon" className="relative size-12 rounded-2xl bg-secondary/50 border border-border/50 shadow-sm transition-all" asChild><Link href="/user/notifications"><Bell size={22} /><span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary animate-pulse shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span></Link></Button>
         </div>
       </header>
 

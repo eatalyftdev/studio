@@ -62,7 +62,7 @@ export function DesktopHeader({ walletBalance }: DesktopHeaderProps) {
           <WalletIcon className="size-4" aria-hidden="true" />
           <span className="text-xs font-black tracking-wide">XAF {formattedBalance}</span>
         </Link>
-        <Link href="/notifications" className="relative flex size-11 items-center justify-center rounded-full border border-border/60 bg-card hover:border-primary/40" aria-label="Notifications">
+        <Link href="/user/notifications" className="relative flex size-11 items-center justify-center rounded-full border border-border/60 bg-card hover:border-primary/40" aria-label="Notifications">
           <Bell className="size-4" aria-hidden="true" />
           {unreadCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-center text-[9px] font-black text-primary-foreground">{unreadCount > 9 ? '9+' : unreadCount}</span>}
         </Link>

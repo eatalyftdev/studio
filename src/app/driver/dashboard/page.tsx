@@ -263,7 +263,7 @@ export default function DriverDashboardPage() {
             <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />
           </div>
           <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary transition-all border border-border/50">
-            <Link href="/notifications">
+            <Link href="/user/notifications">
               <Bell size={20} />
               {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
             </Link>

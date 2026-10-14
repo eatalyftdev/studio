@@ -401,6 +401,29 @@ const nextConfig = {
         destination: '/admin/payments?tab=cards',
         permanent: true,
       },
+      // User route taxonomy: canonical customer surfaces live under /user/*.
+      // Legacy top-level URLs redirect permanently so bookmarks, deep links
+      // and already-sent push payloads keep working.
+      {
+        source: '/notifications',
+        destination: '/user/notifications',
+        permanent: true,
+      },
+      {
+        source: '/activity',
+        destination: '/user/activity',
+        permanent: true,
+      },
+      {
+        source: '/settings',
+        destination: '/user/settings',
+        permanent: true,
+      },
+      {
+        source: '/kyc',
+        destination: '/profile/verify',
+        permanent: true,
+      },
       /*
        * ── Pre-launch link debt ──────────────────────────────────────────────
        *

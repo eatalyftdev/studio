@@ -77,7 +77,7 @@ export function MobileHeader({ walletBalance }: MobileHeaderProps) {
           </Link>
           <div className="flex items-center gap-2">
             <Link
-              href="/notifications"
+              href="/user/notifications"
               className="relative size-10 rounded-full bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors"
             >
               <Bell size={18} />

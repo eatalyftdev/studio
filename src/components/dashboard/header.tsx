@@ -114,7 +114,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
                 ))}
             </div>
             <Button asChild variant="ghost" size="icon" className="relative size-11 md:size-12 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground transition-all border border-border/50">
-                <Link href="/notifications">
+                <Link href="/user/notifications">
                     <Bell className="size-5 md:size-6" />
                     {hasUnread && (
                         <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>

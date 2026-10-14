@@ -316,7 +316,7 @@ export default function WalletPage() {
                         {isDark ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-slate-500" />}
                     </button>
                     <Button asChild variant="ghost" size="icon" className={cn('relative size-10 rounded-2xl border', isDark ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-gray-100 border-gray-200 hover:bg-gray-200')}>
-                        <Link href="/notifications">
+                        <Link href="/user/notifications">
                             <Bell size={18} className={isDark ? 'text-white/70' : 'text-gray-600'} />
                             {hasUnread && <span className="absolute top-2 right-2 size-2 bg-red-500 rounded-full border-2 border-transparent animate-pulse" />}
                         </Link>

@@ -237,7 +237,7 @@ export default function AgentProfilePage() {
                         {isDark ? <Sun size={20} /> : <Moon size={20} />}
                     </Button>
                     <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50">
-                        <Link href="/notifications">
+                        <Link href="/user/notifications">
                             <Bell size={20} />
                             {hasUnread && (
                                 <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full border-2 border-background animate-pulse shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>

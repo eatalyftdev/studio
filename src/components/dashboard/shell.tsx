@@ -66,7 +66,7 @@ const MAIN_NAV: NavItem[] = [
 ];
 
 const ACCOUNT_NAV: NavItem[] = [
-  { label: 'shell_notifications', href: '/notifications', icon: Bell },
+  { label: 'shell_notifications', href: '/user/notifications', icon: Bell },
   { label: 'shell_settings', href: '/profile/settings', icon: Settings },
 ];
 
@@ -74,7 +74,7 @@ const MOBILE_TABS: NavItem[] = [
   { label: 'shell_tab_home', href: '/', icon: LayoutDashboard },
   { label: 'shell_tab_wallet', href: '/profile/wallet', icon: Send },
   { label: 'shell_tab_services', href: '/services', icon: LayoutGrid },
-  { label: 'shell_tab_activity', href: '/notifications', icon: Activity },
+  { label: 'shell_tab_activity', href: '/user/notifications', icon: Activity },
   { label: 'shell_tab_profile', href: '/profile/settings', icon: Settings },
 ];
 
@@ -405,7 +405,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </button>
 
               <Link
-                href="/notifications"
+                href="/user/notifications"
                 aria-label={t('shell_notifications')}
                 className="relative inline-flex size-10 items-center justify-center rounded-full border border-border/70 bg-background/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
