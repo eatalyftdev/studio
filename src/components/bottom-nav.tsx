@@ -1,19 +1,20 @@
 'use client';
 
-import { Home, Bus, Package, Wallet, User } from 'lucide-react';
+import { Package } from 'lucide-react';
 import { BottomPillNav, bottomPillMatch } from '@/components/nav';
+import { IconBusTicket, IconHome, IconProfile, IconWallet } from '@/components/icons/superapp-icons';
 
 const NAV_ITEMS = [
   {
     href: '/user/dashboard',
     label: 'Home',
-    Icon: Home,
+    Icon: IconHome,
     match: (p: string) => bottomPillMatch(p, '/user/dashboard'),
   },
   {
     href: '/bus',
     label: 'Travel',
-    Icon: Bus,
+    Icon: IconBusTicket,
     match: (p: string) =>
       bottomPillMatch(p, '/bus') || bottomPillMatch(p, '/travel'),
   },
@@ -26,14 +27,14 @@ const NAV_ITEMS = [
   {
     href: '/profile/wallet',
     label: 'Wallet',
-    Icon: Wallet,
+    Icon: IconWallet,
     match: (p: string) =>
       bottomPillMatch(p, '/profile/wallet') || bottomPillMatch(p, '/wallet'),
   },
   {
     href: '/profile',
     label: 'Profile',
-    Icon: User,
+    Icon: IconProfile,
     match: (p: string) =>
       (bottomPillMatch(p, '/profile') || p === '/profile') &&
       !bottomPillMatch(p, '/profile/wallet'),

@@ -4,14 +4,22 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useReducedMotion } from 'framer-motion';
-import type { LucideIcon } from 'lucide-react';
+import type { ComponentType } from 'react';
 import { cn } from '@/lib/utils';
 import { useBottomNavVisibility } from './hooks';
+
+/** Any stroke icon taking lucide-style size/strokeWidth/className (lucide + super-app kit). */
+export type NavIcon = ComponentType<{
+  size?: number | string;
+  strokeWidth?: number | string;
+  className?: string;
+  'aria-hidden'?: boolean | 'true' | 'false';
+}>;
 
 export interface BottomPillItem {
   href: string;
   label: string;
-  Icon: LucideIcon;
+  Icon: NavIcon;
   /** Optional count rendered as an absolute badge that never shifts layout. */
   badge?: number | string;
   /** Override the default active matching (exact + nested). */
@@ -25,7 +33,7 @@ export interface BottomPillNavProps {
   /** Optional raised center control (e.g. "Live" toggle). */
   centerAction?: {
     label: string;
-    Icon: LucideIcon;
+    Icon: NavIcon;
     active: boolean;
     onToggle: () => void;
     ariaLabel?: string;
