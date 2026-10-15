@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useUser } from '@/firebase';
 import { useTranslation } from '@/lib/i18n';
 import LoadingSpinner from '@/components/loading-spinner';
-import BottomNav from '@/components/bottom-nav';
+import { DashboardShell } from '@/components/dashboard/shell';
 import { SERVICES } from '@/lib/services-config';
 import { cn } from '@/lib/utils';
 
@@ -30,7 +30,7 @@ export default function UserServicesPage() {
   const soon = SERVICES.filter((s) => s.status === 'coming_soon');
 
   return (
-    <div className="min-h-screen bg-background pb-28 lg:pb-12">
+    <DashboardShell>
       <div className="mx-auto w-full max-w-4xl space-y-6 px-4 pt-4 sm:px-6">
         <div>
           <h1 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">{t('services_title')}</h1>
@@ -88,7 +88,6 @@ export default function UserServicesPage() {
           </div>
         )}
       </div>
-      <BottomNav />
-    </div>
+    </DashboardShell>
   );
 }

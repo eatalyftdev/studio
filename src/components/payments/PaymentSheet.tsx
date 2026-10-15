@@ -33,6 +33,7 @@ import { useTranslation } from '@/lib/i18n';
 import { PAYMENT_ERROR_MESSAGES, type PaymentErrorReason } from '@/lib/payment';
 import { detectMomoOperator } from '@/lib/phone-operators';
 import { PENDING_PAYMENT_KEY, setPaymentSheetOpen } from '@/lib/payments/sheet-state';
+import { useSheetLock } from '@/lib/sheet-lock';
 
 export type PaymentMethod = 'WALLET' | 'MTN' | 'ORANGE' | 'CARD';
 
@@ -246,10 +247,11 @@ export function PaymentSheet({
   }, [paymentRequestId, amount]);
 
   // Open/close lifecycle: reset, quote, resume, broadcast, keyboard offset.
+  // Shared overlay counter (nested-safe) drives body[data-sheet-open].
+  useSheetLock(open);
+
   useEffect(() => {
     setPaymentSheetOpen(open);
-    // Dock + floating prompts hide while a sheet is open (see useDockHidden).
-    document.body.toggleAttribute('data-sheet-open', open);
     if (!open) {
       stopPolling();
       document.documentElement.style.removeProperty('--paysheet-kb');
@@ -286,7 +288,6 @@ export function PaymentSheet({
       document.removeEventListener('focusin', onFocusIn);
       stopPolling();
       document.documentElement.style.removeProperty('--paysheet-kb');
-      document.body.removeAttribute('data-sheet-open');
       setPaymentSheetOpen(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

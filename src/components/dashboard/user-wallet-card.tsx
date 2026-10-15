@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Plus, Send } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
-import { formatXafWhole } from '@/lib/money';
+import { formatXafWhole, usdDisplay, type FxRateRow } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 export interface LastTx {
@@ -59,7 +59,7 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
   const { t } = useTranslation();
   const [hidden, setHidden] = useState(false);
   const [currency, setCurrency] = useState<'XAF' | 'USD'>('XAF');
-  const [usdPerXaf, setUsdPerXaf] = useState<number | null>(null);
+  const [rates, setRates] = useState<FxRateRow[] | null>(null);
   const [more, setMore] = useState(false);
   const shown = useCountUp(Math.floor(balanceMinor), !loading && !error);
 
@@ -75,14 +75,7 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
     fetch('/api/fx/rates', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (cancelled || !j?.rates) return;
-        const direct = j.rates.find((r: { base: string; quote: string }) => r.base === 'XAF' && r.quote === 'USD');
-        if (direct) {
-          setUsdPerXaf(Number(direct.rate));
-          return;
-        }
-        const inverse = j.rates.find((r: { base: string; quote: string }) => r.base === 'USD' && r.quote === 'XAF');
-        if (inverse && Number(inverse.rate) > 0) setUsdPerXaf(1 / Number(inverse.rate));
+        if (!cancelled && Array.isArray(j?.rates)) setRates(j.rates);
       })
       .catch(() => {});
     return () => {
@@ -109,8 +102,8 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
     });
   };
 
-  const display =
-    currency === 'USD' && usdPerXaf !== null ? `$${(shown * usdPerXaf).toFixed(2)}` : formatXafWhole(shown);
+  const usd = usdDisplay(shown, rates);
+  const display = currency === 'USD' && usd !== null ? usd.text : formatXafWhole(shown);
 
   if (loading) {
     return (
@@ -151,11 +144,12 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {usdPerXaf !== null && (
+            {usd !== null && (
               <button
                 type="button"
                 onClick={toggleCurrency}
                 aria-label="Switch currency"
+                title={usd.fetchedAt ? `Rate at ${new Date(usd.fetchedAt).toLocaleString()}` : undefined}
                 className="h-9 rounded-xl bg-white/15 px-3 text-[11px] font-black tracking-widest backdrop-blur-md transition-transform active:scale-95"
               >
                 {currency}
