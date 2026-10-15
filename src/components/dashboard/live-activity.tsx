@@ -44,7 +44,7 @@ export function LiveActivity({
           </span>
           {t('activity_title')}
         </h3>
-        <Link href="/activity" prefetch={false} className="text-xs font-bold text-brand no-underline">
+        <Link href="/user/activity" prefetch={false} className="text-xs font-bold text-brand no-underline">
           {t('activity_view_all')} →
         </Link>
       </div>

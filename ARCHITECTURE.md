@@ -1980,7 +1980,44 @@ the test flagged shadowing).
   - Retention default 12 months is a knob, NOT yet implemented — confirm
     before building purge.
 
-## 38. RUN C addendum (branch `run-c`, NOT pushed, staging only)
+## 38. Premium user dashboard (branch `feat/premium-dashboard`, NOT pushed)
+
+- **Assets** (`public/dashboard-assets/`, from `eatalyft-dashboard-assets.zip`
+  per `ASSETS.md`): illustrations/promo/wallet/header/empty-states used as
+  `<img>`/background (never inlined — shared gradient ids would collide);
+  icons inlined as components. Previews excluded from the repo.
+- **Dock** (`src/components/dock/`): pack `dock-path.ts` verbatim,
+  `FloatingDock.tsx` adapted (`next/link`, `router.push`, pathname active
+  key, pack outline/duotone icons, wallet inactive tint, RTL mirror);
+  `bottom-nav.tsx` renders it below 768px with the five IA destinations
+  (Home `/user/dashboard`, Services `/user/services`, Wallet
+  `/profile/wallet`, Activity `/activity`, Profile `/profile`). Tablet
+  768–1023 keeps the legacy pill (rail is a follow-up); desktop keeps
+  `DashboardShell` (no second shell). `PaymentSheet` sets
+  `body[data-sheet-open]` so the dock hides under sheets/keyboard.
+- **Tokens** merged into `globals.css` (`--ey-*`, light + dark). Deliberate
+  deviation: the pack's global `:focus-visible` rule was NOT merged — the
+  existing designed focus ring stays canonical.
+- **Dashboard** (`/user/dashboard` rebuilt): greeting on skyline art (real
+  first name + real KYC chip, never sample tiers), wallet art card (whole
+  XAF via `lib/money`, remembered eye + XAF/USD display chip fed by live
+  FX rates, first-load count-up, last-tx line, KYC hint, skeleton/error/
+  offline states — balances never cached), feed promos (`PromoFeedCarousel`
+  → `GET /api/promotions/feed`, hides when empty; beacons for
+  impressions/clicks, no PII), services from `SERVICES` with pack art,
+  `LiveActivity` from the shared mapper, `StatTiles` from loaded data only
+  (trend only with last-month data). New `/user/services` hub (active +
+  coming_soon). Shared `src/lib/activity.ts` (mapping, masking, relative
+  time) backs the dashboard and `/activity`.
+- **Feed API** (`/api/promotions/feed`, authed, private ~5min): active
+  non-expired non-exhausted `promo_codes` mapped to pack art + deep links;
+  `promo_ads` passthrough when the collection exists (no Ads admin UI yet —
+  follow-up). `POST /api/promotions/track`: counters only.
+- **Deviations logged**: pack `focus-visible` (above); dock spring values
+  kept from the reference (380/32/0.9); no Poppins embed needed (already
+  the app font).
+
+## 39. RUN C addendum (branch `run-c`, NOT pushed, staging only)
 
 - **Dialog scroll**: `DialogContent overflow-hidden` with no max-height trapped
   tall forms (fleet edit + 6 more). All scroll now

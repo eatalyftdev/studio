@@ -52,10 +52,10 @@ const DOCK_ITEMS = [
   {
     key: 'activity',
     label: 'Activity',
-    href: '/activity',
+    href: '/user/activity',
     icon: <DockActivity />,
     iconActive: <DockActivityActive />,
-    match: (p: string) => bottomPillMatch(p, '/activity'),
+    match: (p: string) => bottomPillMatch(p, '/user/activity') || bottomPillMatch(p, '/activity'),
   },
   {
     key: 'profile',
