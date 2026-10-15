@@ -32,6 +32,11 @@ async function settledOnAuthSurface(page, url: string): Promise<'dock' | 'login'
 for (const width of WIDTHS) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`dock matrix ${width}px ${scheme}`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text().slice(0, 200));
+      });
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 844 });
       const state = await settledOnAuthSurface(page, '/user/dashboard');
@@ -56,24 +61,51 @@ for (const width of WIDTHS) {
         }
         await page.screenshot({ path: path.join(REPORT, `dock-tabs-${width}-${scheme}.png`) });
       }
-      if (state === 'dock') {
-        // Axe runs only on the authenticated surface. The logged-out login
-        // form has pre-existing color-contrast findings (white on #ef4444 at
-        // 3.76, zinc-500 on near-black at 4.16) that belong to the auth
-        // screens, not to this task — tracked separately below.
-        const results = await new AxeBuilder({ page } as any).withTags(['wcag2a', 'wcag2aa']).analyze();
-        const bad = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
-        expect(bad, `axe clean (${bad.map((v) => v.id).join(',')})`).toEqual([]);
-      }
+      // Auth contrast was fixed at token level (Item 7): axe runs on every
+      // surface now, logged-out included.
+      const results = await new AxeBuilder({ page } as any).withTags(['wcag2a', 'wcag2aa']).analyze();
+      const bad = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+      expect(bad, `axe clean (${bad.map((v) => v.id).join(',')})`).toEqual([]);
+      expect(errors, 'no console/page errors').toEqual([]);
     });
   }
 }
 
-test('dashboard wide viewports 768/1024/1280', async ({ page }) => {
+test('dashboard back/forward across tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/user/dashboard', { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  await page.goBack().catch(() => {});
+  await page.waitForTimeout(1500);
+  await page.goForward().catch(() => {});
+  await page.waitForTimeout(1500);
+  const overflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    clientW: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scrollW, 'no horizontal overflow after traverse').toBeLessThanOrEqual(overflow.clientW + 1);
+});
+
+test('dashboard French locale renders', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('language', 'fr');
+    } catch { /* ignore */ }
+  });
+  await page.goto('/user/dashboard', { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: path.join(REPORT, 'dashboard-390-fr.png') });
+});
+
+test('dashboard wide viewports 768/1024/1280/1536', async ({ page }) => {
   for (const vp of [
     { w: 768, h: 1024 },
     { w: 1024, h: 800 },
     { w: 1280, h: 800 },
+    { w: 1536, h: 864 },
   ]) {
     await page.setViewportSize({ width: vp.w, height: vp.h });
     const state = await settledOnAuthSurface(page, '/user/dashboard');

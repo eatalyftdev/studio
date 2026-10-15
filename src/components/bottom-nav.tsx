@@ -23,7 +23,7 @@ import {
   DockWalletActive,
 } from '@/components/dock/dock-icons';
 
-const DOCK_ITEMS = [
+export const DOCK_ITEMS = [
   {
     key: 'home',
     label: 'Home',
@@ -83,9 +83,13 @@ const TABLET_ITEMS = [
   },
 ];
 
+export function dockActiveKey(pathname: string): string {
+  return DOCK_ITEMS.find((i) => i.match(pathname))?.key ?? 'home';
+}
+
 export default function BottomNav() {
   const pathname = usePathname();
-  const activeKey = DOCK_ITEMS.find((i) => i.match(pathname))?.key ?? 'home';
+  const activeKey = dockActiveKey(pathname);
   return (
     <>
       <div className="md:hidden">

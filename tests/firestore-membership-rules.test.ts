@@ -40,6 +40,22 @@ test('sub-agent reads are scoped (self, agency owner, admin)', () => {
   assert.ok(!/allow list: if true|allow list: if isSignedIn\(\)/.test(block), 'no open listing of sub-agents');
 });
 
+test('promo ads are admin-only (customers read via the feed API)', () => {
+  const src = rules();
+  const i = src.indexOf('match /promo_ads/{adId}');
+  assert.ok(i > -1, 'promo_ads rules present');
+  const block = src.slice(i, i + 500);
+  assert.ok(block.includes('isAdmin()'), 'promo_ads gated to admins');
+  assert.ok(!/allow read: if (true|isSignedIn)/.test(block), 'no customer read path');
+});
+
+test('promo track dedupes are server-only', () => {
+  const src = rules();
+  const i = src.indexOf('match /promo_track_dedupes/{markerId}');
+  assert.ok(i > -1, 'dedupe rules present');
+  assert.ok(src.slice(i, i + 300).includes('if false'), 'no client access');
+});
+
 test('admin docs are super-admin gated on write', () => {
   const src = rules();
   const i = src.indexOf('match /admins/{adminId}');

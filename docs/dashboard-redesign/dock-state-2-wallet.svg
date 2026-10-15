@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="102" viewBox="0 -30 336 102">
+    <rect x="0" y="-30" width="336" height="102" fill="#EDEDF2"/>
+    <path d="M22 0 H133.75 A10 10 0 0 1 143.01 6.22 A27 27 0 0 0 192.99 6.22 A10 10 0 0 1 202.25 0 H314 A22 22 0 0 1 336 22 V50 A22 22 0 0 1 314 72 H22 A22 22 0 0 1 0 50 V22 A22 22 0 0 1 22 0 Z" fill="#FFFFFF"/>
+    <circle cx="168" cy="-4" r="23" fill="#DC2626"/>
+    <g>
+      <circle cx="56" cy="60" r="11" fill="#9AA0AE"/>
+      <text x="56" y="86" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="400" fill="#6B7280">Home</text>
+    </g>
+<g>
+      <circle cx="112" cy="60" r="11" fill="#9AA0AE"/>
+      <text x="112" y="86" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="400" fill="#6B7280">Services</text>
+    </g>
+<g>
+      <circle cx="168" cy="60" r="11" fill="none"/>
+      <text x="168" y="86" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="800" fill="#0A0A0A">Wallet</text>
+    </g>
+<g>
+      <circle cx="224" cy="60" r="11" fill="#9AA0AE"/>
+      <text x="224" y="86" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="400" fill="#6B7280">Activity</text>
+    </g>
+<g>
+      <circle cx="280" cy="60" r="11" fill="#9AA0AE"/>
+      <text x="280" y="86" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="400" fill="#6B7280">Profile</text>
+    </g>
+  </svg>

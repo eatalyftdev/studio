@@ -26,8 +26,6 @@ test('ad destinations are restricted (internal or https allowlist)', () => {
   assert.ok(src.includes('https:'), 'https allowlist enforced');
 });
 
-test('tracking stores counts only (no personal data)', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/app/api/promotions/track/route.ts'), 'utf8');
-  assert.ok(!/userId|uid|email|phone/.test(src), 'no identity fields in tracking');
-  assert.ok(src.includes('FieldValue.increment'), 'counters only');
-});
+// Tracking assertions moved to promo-feed-safety.test.ts, which encodes the
+// hardened contract precisely (dedupe needs the uid in the marker id; no
+// identity FIELDS are ever written).

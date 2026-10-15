@@ -2016,6 +2016,17 @@ the test flagged shadowing).
 - **Deviations logged**: pack `focus-visible` (above); dock spring values
   kept from the reference (380/32/0.9); no Poppins embed needed (already
   the app font).
+- **Follow-up Part 1 (same branch, unpushed)**: tablet rail + dark desktop
+  sidebar as user-role variants inside `DashboardShell` (no second shell;
+  support card from `/api/app-config`, other roles untouched); `/activity`
+  rebuilt as Transactions|Bookings|Notifications tabs, `/profile/history`
+  is a single-hop redirect; feed is default-deny (`showInFeed`, audience,
+  referral exclusion, allowlisted fields) with hardened tracking (dedupe
+  per user/item/day, increments only); admin Ads tab + promo audience
+  controls; `body[data-sheet-open]` moved to a shared ref-counted lock in
+  dialog/sheet primitives + PaymentSheet; 10 dead dashboard widgets removed;
+  auth contrast fixed at token level (buttons #DC2626, muted zinc-400,
+  opacity-60 removed); review shots in `docs/dashboard-redesign/`.
 
 ## 39. RUN C addendum (branch `run-c`, NOT pushed, staging only)
 

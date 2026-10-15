@@ -8,9 +8,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * POST /api/promotions/track — impression/click counters for promos + ads.
- * sendBeacon-compatible (same-origin cookies carry auth, no custom headers
- * needed). Stores counts only — no personal data, no user ids.
+ * POST /api/promotions/track — impression/click counters (Item 3).
+ * Authenticated + rate limited (in-memory store: works with Redis down).
+ * - Unknown ids are ignored (no doc = no write).
+ * - Impressions dedupe per user × item × day (create-if-absent marker;
+ *   duplicate → no counter write).
+ * - Aggregate counters only (FieldValue.increment) — no personal data.
  */
 const BodySchema = z.object({
   id: z.string().min(1).max(128),
@@ -18,7 +21,11 @@ const BodySchema = z.object({
   event: z.enum(['impression', 'click']),
 });
 
-export const POST = withAuth(async (request: NextRequest) => {
+function dayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export const POST = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
   let raw: unknown;
   try {
     raw = await request.json();
@@ -31,11 +38,20 @@ export const POST = withAuth(async (request: NextRequest) => {
   if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
   try {
     const col = parsed.data.kind === 'promo' ? 'promo_codes' : 'promo_ads';
+    const ref = db.collection(col).doc(parsed.data.id);
+    const snap = await ref.get();
+    if (!snap.exists) return NextResponse.json({ ok: true, ignored: true });
+    if (parsed.data.event === 'impression') {
+      // Per-user/item/day dedupe: first create wins, duplicates skip the write.
+      const marker = db.collection('promo_track_dedupes').doc(`${decoded.uid}_${parsed.data.id}_${dayKey()}`);
+      try {
+        await marker.create({ at: FieldValue.serverTimestamp() });
+      } catch {
+        return NextResponse.json({ ok: true, duplicate: true });
+      }
+    }
     const field = parsed.data.event === 'impression' ? 'impressions' : 'clicks';
-    await db.collection(col).doc(parsed.data.id).set(
-      { [field]: FieldValue.increment(1) },
-      { merge: true },
-    );
+    await ref.set({ [field]: FieldValue.increment(1) }, { merge: true });
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: 'TRACK_FAILED' }, { status: 500 });

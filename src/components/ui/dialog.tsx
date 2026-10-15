@@ -6,6 +6,13 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useSheetLock } from "@/lib/sheet-lock"
+
+/** Holds body[data-sheet-open] while mounted (content mounts on open). */
+function SheetLock() {
+  useSheetLock(true);
+  return null;
+}
 
 const Dialog = DialogPrimitive.Root
 
@@ -36,6 +43,7 @@ const DialogContent = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
+    <SheetLock />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(

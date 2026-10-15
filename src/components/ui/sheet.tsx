@@ -7,6 +7,13 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useSheetLock } from "@/lib/sheet-lock"
+
+/** Holds body[data-sheet-open] while mounted (content mounts on open). */
+function SheetLock() {
+  useSheetLock(true);
+  return null;
+}
 
 const Sheet = SheetPrimitive.Root
 
@@ -60,6 +67,7 @@ const SheetContent = React.forwardRef<
 >(({ side = "right", className, children, ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay />
+    <SheetLock />
     <SheetPrimitive.Content
       ref={ref}
       className={cn(sheetVariants({ side }), className)}

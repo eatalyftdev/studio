@@ -38,6 +38,16 @@ function mapFirebaseError(code: string | undefined): string {
   return FIREBASE_ERROR_MAP[code ?? ''] ?? 'Login failed. Please try again.';
 }
 
+/**
+ * Solid-fill accent mapping: white text on a raw accent fails AA for
+ * #ef4444 (3.76) and #06b6d4 (2.42). Fills use these darkened stops instead
+ * (#DC2626 = 4.83, cyan-700 ~= 5.35); small text/icons keep the raw accent.
+ */
+const FILL_FIX: Record<string, string> = {
+  '#ef4444': '#DC2626',
+  '#06b6d4': '#0E7490',
+};
+
 export default function LoginForm({ role, title, accentColor }: LoginFormProps) {
   const router       = useRouter();
   const searchParams = useSearchParams();
@@ -206,7 +216,7 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
               type="submit"
               disabled={loading}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ background: loading ? '#555' : accent }}
+              style={{ background: loading ? '#555' : (FILL_FIX[accent.toLowerCase()] ?? accent) }}
             >
               {loading ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Signing in…</>
@@ -227,7 +237,7 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
           )}
         </div>
 
-        <p className="text-center text-xs text-zinc-500 mt-6 uppercase tracking-widest font-bold">
+        <p className="text-center text-xs text-zinc-400 mt-6 uppercase tracking-widest font-bold">
           © {new Date().getFullYear()} EataLyft Technologies
         </p>
       </div>
