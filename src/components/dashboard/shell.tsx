@@ -9,8 +9,6 @@ import {
   Bus,
   ChevronsLeft,
   ChevronsRight,
-  Eye,
-  EyeOff,
   Gamepad2,
   Gift,
   LayoutDashboard,
@@ -19,7 +17,6 @@ import {
   Moon,
   Package,
   Plane,
-  Search,
   Send,
   Settings,
   Sun,
@@ -27,12 +24,11 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
-import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { performLogout } from '@/lib/logout';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useTheme } from 'next-themes';
-import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -102,8 +98,6 @@ const ROLE_LABELS: Record<string, string> = {
   accountant: 'Ledger',
   dispatch: 'Dispatch',
 };
-
-const xaf = (n: number) => `${Math.round(n).toLocaleString('en-US')} XAF`;
 
 /* ── Premium user chrome (five IA destinations, pack icons) ────────────────
    Theme variant of THIS shell for the user role only — not a second shell.
@@ -277,15 +271,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   const [collapsed, setCollapsed] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
-  const [revealBalance, setRevealBalance] = React.useState(false);
   const [role, setRole] = React.useState<string | null>(null);
   const [dashboardUrl, setDashboardUrl] = React.useState('/user/dashboard');
-
-  const walletRef = useMemoFirebase(
-    () => (firestore && user ? doc(firestore, 'wallets', user.uid) : null),
-    [firestore, user],
-  );
-  const { data: wallet } = useDoc<{ balance: number }>(walletRef);
 
   React.useEffect(() => {
     try {
@@ -403,8 +390,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const handleLogout = () => {
     if (auth) performLogout(auth, '/');
   };
-
-  const balance = wallet?.balance ?? 0;
 
   // Premium user chrome (tablet rail + dark desktop sidebar) applies to the
   // user role only; every other role keeps the shell exactly as before.
@@ -535,56 +520,21 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl" style={{ paddingTop: 'var(--safe-top)', paddingLeft: 'var(--safe-left)', paddingRight: 'var(--safe-right)' }}>
           <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              <Link href="/" className="flex size-9 items-center justify-center rounded-xl bg-brand-gradient text-base font-extrabold text-white shadow-glow-brand lg:hidden">
+            <div className="flex min-w-0 items-center gap-3">
+              <Link href="/" className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-gradient text-base font-extrabold text-white shadow-glow-brand lg:hidden">
                 E
               </Link>
-              <button
-                type="button"
-                onClick={() => setMenuOpen(true)}
-                aria-label={t('shell_cmd_open')}
-                title={t('shell_cmd_open')}
-                className="inline-flex h-10 items-center gap-2 rounded-2xl border border-border/70 bg-background/60 px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                <Search className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{t('shell_search')}</span>
-                <kbd className="hidden rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
-                  ⌘K
-                </kbd>
-              </button>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setRevealBalance((v) => !v)}
-                aria-label={revealBalance ? t('shell_hide_balance') : t('shell_show_balance')}
-                title={revealBalance ? t('shell_hide_balance') : t('shell_show_balance')}
-                className="inline-flex h-10 items-center gap-2 rounded-2xl border border-border/70 bg-background/60 px-3.5 text-sm font-semibold text-foreground transition-colors hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                  {t('shell_balance')}
-                </span>
-                <span className="tabular-nums">
-                  {revealBalance ? xaf(balance) : '•••• XAF'}
-                </span>
-                {revealBalance ? (
-                  <EyeOff className="size-4 text-muted-foreground" aria-hidden="true" />
-                ) : (
-                  <Eye className="size-4 text-muted-foreground" aria-hidden="true" />
-                )}
-              </button>
-
+            <div className="flex min-w-0 items-center gap-2">
               <Link
                 href="/user/notifications"
                 aria-label={t('shell_notifications')}
-                className="relative inline-flex size-10 items-center justify-center rounded-full border border-border/70 bg-background/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <Bell className="size-4" aria-hidden="true" />
                 <span className="absolute right-2.5 top-2.5 size-1.5 rounded-full bg-brand" aria-hidden="true" />
               </Link>
-
-              <ThemeToggle size="sm" />
 
               {!isUserLoading && user && (
                 <DropdownMenu>
@@ -592,9 +542,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     <button
                       type="button"
                       aria-label={user.displayName || 'Account'}
-                      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                      className="flex min-w-0 items-center gap-2.5 rounded-full py-1 pl-1 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 focus-visible:ring-offset-background"
                     >
-                      <Avatar className="size-10 ring-2 ring-border">
+                      <span className="hidden max-w-32 truncate text-sm font-bold text-foreground min-[420px]:block">
+                        {(user.displayName || 'User').split(' ')[0]}
+                      </span>
+                      <Avatar className="size-10 shrink-0 ring-2 ring-border">
                         <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'} />
                         <AvatarFallback className="bg-brand-soft text-sm font-bold text-brand">
                           {getInitials(user.displayName)}

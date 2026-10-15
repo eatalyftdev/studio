@@ -126,7 +126,9 @@ export default function DashboardPage() {
     [activities],
   );
 
-  if (isUserLoading || walletLoading || checking) return <LoadingSpinner />;
+  // Auth gate only: data loads beneath the chrome with per-widget skeletons,
+  // so client-side navigation never flashes a full-screen splash.
+  if (isUserLoading || checking) return <LoadingSpinner />;
   if (!user) return null;
 
   const balance = wallet?.balance ?? 0;
@@ -141,6 +143,7 @@ export default function DashboardPage() {
 
         <UserWalletCard
           balanceMinor={balance}
+          loading={walletLoading}
           online={online}
           kycStatus={kycDoc?.kycStatus}
           lastTx={
