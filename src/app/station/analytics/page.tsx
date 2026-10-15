@@ -18,7 +18,7 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import StationNav from '@/components/station/station-nav';
+
 import { useToast } from '@/hooks/use-toast';
 import { performLogout } from '@/lib/logout';
 
@@ -631,7 +631,7 @@ export default function StationAnalyticsPage() {
                 </div>
             </main>
 
-            <StationNav />
+            
         </div>
     );
 }

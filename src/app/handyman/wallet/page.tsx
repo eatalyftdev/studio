@@ -50,7 +50,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { format, subDays, startOfDay, isSameDay } from 'date-fns';
 import TransactionLedger from '@/components/shared/transaction-ledger';
-import HandymanNav from '@/components/handyman/handyman-nav';
+
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
@@ -403,7 +403,7 @@ export default function HandymanWalletPage() {
                 </div>
             </main>
 
-            <HandymanNav />
+            
         </div>
     );
 }

@@ -295,7 +295,7 @@ export const adminPanel: PanelConfig = {
 
 export const agencyPanel: PanelConfig = {
   id: 'agency', title: 'Agency', accent: 'Manager', homeHref: '/agency/dashboard',
-  // Per-page AgencyNav is preserved → shell renders no tab bar.
+  // Shared RoleDock (agency tabs + Scan) renders from dockRole.
   bottomTabs: [],
   groups: [
     { label: 'Overview', items: [
@@ -307,7 +307,6 @@ export const agencyPanel: PanelConfig = {
       { href: '/agency/trips', label: 'Trip Manifests', icon: ClipboardList },
       { href: '/agency/fleet', label: 'Fleet Registry', icon: Bus },
       { href: '/agency/hubs', label: 'Hub Network', icon: Building2 },
-      { href: '/agency/stations', label: 'Stations', icon: MapPin },
       { href: '/agency/sub-agents', label: 'Sub-Agents', icon: Users },
       { href: '/agency/tickets', label: 'Bus Tickets', icon: Ticket },
       { href: '/agency/manifests', label: 'Trip Manifests', icon: FileText },
@@ -322,7 +321,7 @@ export const agencyPanel: PanelConfig = {
 
 export const stationPanel: PanelConfig = {
   id: 'station', title: 'Station', accent: 'Operator', homeHref: '/station/dashboard',
-  // Per-page StationNav pill is preserved → shell renders no tab bar.
+  // Shared RoleDock (station tabs + Scan) renders from dockRole.
   bottomTabs: [],
   groups: [
     { label: 'Overview', items: [{ href: '/station/dashboard', label: 'Hub', icon: Home }]},
@@ -423,7 +422,7 @@ export const ledgerPanel: PanelConfig = {
 
 export const hotelPanel: PanelConfig = {
   id: 'hotel', title: 'Hotel', accent: 'Stays', homeHref: '/hotel/dashboard',
-  // Per-page HotelNav (with Live toggle) is preserved → shell renders no tab bar.
+  // Shared RoleDock (hotel tabs + Live toggle) renders from dockRole.
   bottomTabs: [],
   groups: [
     { label: 'Overview', items: [{ href: '/hotel/dashboard', label: 'Dashboard Hub', icon: LayoutDashboard }]},
@@ -447,7 +446,7 @@ export const hotelPanel: PanelConfig = {
 
 export const handymanPanel: PanelConfig = {
   id: 'handyman', title: 'FixHub', accent: 'Pro', homeHref: '/handyman/dashboard',
-  // Per-page HandymanNav (with Mission toggle) is preserved → shell renders no tab bar.
+  // Shared RoleDock (handyman tabs + Mission toggle) renders from dockRole.
   bottomTabs: [],
   groups: [
     { label: 'Overview', items: [{ href: '/handyman/dashboard', label: 'Overview', icon: LayoutDashboard }]},
@@ -464,7 +463,7 @@ export const handymanPanel: PanelConfig = {
 
 export const nannyPanel: PanelConfig = {
   id: 'nanny', title: 'LyftCare', accent: 'Pro', homeHref: '/nanny/dashboard',
-  // Per-page NannyNav (with Live toggle) is preserved → shell renders no tab bar.
+  // Shared RoleDock (nanny tabs + Live toggle) renders from dockRole.
   bottomTabs: [],
   groups: [
     { label: 'Overview', items: [

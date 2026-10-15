@@ -20,7 +20,7 @@ import {
     MoreVertical, Globe, Navigation
 } from 'lucide-react';
 import Link from 'next/link';
-import AgencyNav from '@/components/agency/agency-nav';
+
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 // Station doc stored at agencies/{agencyId}/stations/{stationId}
@@ -82,22 +82,33 @@ export default function AgencyStationsPage() {
     useEffect(() => {
         if (!user || !firestore) return;
         const resolve = async () => {
-            // Owner path: agency_managers doc exists.
-            const mgrSnap = await getDoc(doc(firestore, 'agency_managers', user.uid));
-            if (mgrSnap.exists()) {
-                setResolvedAgencyId(user.uid);
-                const aSnap = await getDoc(doc(firestore, 'agencies', user.uid));
-                if (aSnap.exists()) setAgency({ ...(aSnap.data() as Omit<AgencyProfile, 'id'>), id: user.uid });
+            // Every read below can throw (denied/missing doc, offline). Each
+            // layer falls through to the next so the page can NEVER strand
+            // on the splash screen — the uid fallback always resolves.
+            try {
+                // Owner path: agency_managers doc exists.
+                const mgrSnap = await getDoc(doc(firestore, 'agency_managers', user.uid));
+                if (mgrSnap.exists()) {
+                    setResolvedAgencyId(user.uid);
+                    try {
+                        const aSnap = await getDoc(doc(firestore, 'agencies', user.uid));
+                        if (aSnap.exists()) setAgency({ ...(aSnap.data() as Omit<AgencyProfile, 'id'>), id: user.uid });
+                    } catch { /* profile is best-effort */ }
+                    return;
+                }
+            } catch { /* no read access — fall through */ }
+            try {
+                // Sub-agent path (or legacy owner without a managers doc).
+                const subSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
+                const aid = subSnap.exists() ? (subSnap.data().managedAgencyId || user.uid) : user.uid;
+                setResolvedAgencyId(aid);
+                try {
+                    const aSnap = await getDoc(doc(firestore, 'agencies', aid));
+                    if (aSnap.exists()) setAgency({ ...(aSnap.data() as Omit<AgencyProfile, 'id'>), id: aid });
+                } catch { /* profile is best-effort */ }
                 return;
-            }
-            // Sub-agent path (or legacy owner without a managers doc): fall back
-            // to the managed agency id, then to the uid itself so the page can
-            // never stick on the splash screen.
-            const subSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
-            const aid = subSnap.exists() ? (subSnap.data().managedAgencyId || user.uid) : user.uid;
-            setResolvedAgencyId(aid);
-            const aSnap = await getDoc(doc(firestore, 'agencies', aid));
-            if (aSnap.exists()) setAgency({ ...(aSnap.data() as Omit<AgencyProfile, 'id'>), id: aid });
+            } catch { /* fall through to the guarantee */ }
+            setResolvedAgencyId(user.uid);
         };
         resolve();
     }, [user, firestore]);
@@ -622,7 +633,7 @@ export default function AgencyStationsPage() {
                 </DialogContent>
             </Dialog>
 
-            <AgencyNav />
+            
         </div>
     );
 }

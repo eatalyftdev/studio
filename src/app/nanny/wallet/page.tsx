@@ -40,7 +40,7 @@ import {
 import { cn } from '@/lib/utils';
 import { format, startOfDay } from 'date-fns';
 import TransactionLedger from '@/components/shared/transaction-ledger';
-import NannyNav from '@/components/nanny/nanny-nav';
+
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 
@@ -263,7 +263,7 @@ export default function NannyWalletPage() {
                 </div>
             </div>
         </main>
-        <NannyNav />
+        
     </div>
   );
 }

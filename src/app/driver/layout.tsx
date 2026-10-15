@@ -27,6 +27,7 @@ import { performLogout } from '@/lib/logout';
 import { useAuth } from '@/firebase';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
+import { RoleDock } from '@/components/dock/role-dock';
 
 const navItems = [
   { href: '/driver/dashboard', label: 'Radar', icon: Activity },
@@ -208,36 +209,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
                 {children}
             </div>
 
-            {showNav && (
-                <nav className="md:hidden fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))] left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 max-w-lg mx-auto transition-all duration-700">
-                    {navItems.map((item) => {
-                        const isActive = pathname === item.href;
-                        return (
-                            <Link 
-                                key={item.label} 
-                                href={item.href} 
-                                className={cn(
-                                    "flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-500",
-                                    isActive ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100"
-                                )}
-                            >
-                                <div className={cn(
-                                    "p-2.5 rounded-2xl transition-all duration-500",
-                                    isActive ? "bg-primary/10 shadow-inner" : "bg-transparent"
-                                )}>
-                                    <item.icon size={20} className={cn("transition-transform duration-500", isActive && "stroke-[2.5px] scale-110")} />
-                                </div>
-                                <span className={cn(
-                                    "text-[8px] font-black uppercase tracking-[0.2em] transition-all duration-500",
-                                    isActive ? "text-primary opacity-100" : "text-muted-foreground"
-                                )}>
-                                    {item.label}
-                                </span>
-                            </Link>
-                        );
-                    })}
-                </nav>
-            )}
+            {showNav && <RoleDock role="driver" />}
         </main>
       </div>
     </>

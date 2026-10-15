@@ -41,7 +41,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import HandymanNav from '@/components/handyman/handyman-nav';
+
 
 type Job = {
     id: string;
@@ -285,7 +285,7 @@ export default function HandymanHistoryPage() {
                     </div>
                 </div>
             </main>
-            <HandymanNav />
+            
         </div>
     );
 }

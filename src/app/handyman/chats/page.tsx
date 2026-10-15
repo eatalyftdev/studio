@@ -38,7 +38,7 @@ import {
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
-import HandymanNav from '@/components/handyman/handyman-nav';
+
 import { Badge } from '@/components/ui/badge';
 
 type ChatParticipant = {
@@ -253,7 +253,7 @@ export default function HandymanInboxPage() {
                 </div>
             </main>
 
-            <HandymanNav />
+            
         </div>
     );
 }

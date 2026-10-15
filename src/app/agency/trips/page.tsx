@@ -40,7 +40,7 @@ import { format } from 'date-fns';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { sendBusTripNotification } from '@/ai/flows/bus-notification-flow';
-import AgencyNav from '@/components/agency/agency-nav';
+
 
 type BusTrip = {
     id: string;
@@ -338,7 +338,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                 </div>
             </main>
 
-            <AgencyNav />
+            
         </div>
     );
 }

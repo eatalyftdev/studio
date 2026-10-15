@@ -17,7 +17,7 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import StationNav from '@/components/station/station-nav';
+
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -525,7 +525,7 @@ export default function StationBookingsPage() {
                 </DialogContent>
             </Dialog>
 
-            <StationNav />
+            
         </div>
     );
 }

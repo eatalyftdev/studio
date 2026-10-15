@@ -2,7 +2,7 @@
 
 /**
  * Hotel layout — guard preserved verbatim, chrome unified on PanelShell.
- * Per-page HotelNav (with Live toggle) is preserved; shell renders no tab bar.
+ * Mobile nav is the shared RoleDock (with Live toggle) rendered by the shell.
  */
 import React, { ReactNode, useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -12,7 +12,6 @@ import { resolveUserRole } from '@/lib/resolve-user-role';
 import { performLogout } from '@/lib/logout';
 import { PanelShell } from '@/components/shell/PanelShell';
 import { hotelPanel } from '@/components/shell/panel-config';
-import HotelNav from '@/components/hotel/hotel-nav';
 
 /**
  * @fileOverview Universal Hospitality Authorization & Layout Core.
@@ -85,7 +84,6 @@ export default function HotelLayout({ children }: { children: ReactNode }) {
             showCurrency
         >
             {children}
-            <HotelNav />
         </PanelShell>
     );
 }

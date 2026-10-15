@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import LoadingSpinner from '@/components/loading-spinner';
-import AgencyNav from '@/components/agency/agency-nav';
+
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 type SellerRow = {
@@ -74,7 +74,7 @@ export default function AgencyReconciliationPage() {
 
   return (
     <div className="min-h-screen pb-28">
-      <AgencyNav />
+      
       <main className="mx-auto max-w-5xl px-4 pt-6">
         <h1 className="text-2xl font-bold">Daily reconciliation</h1>
         <p className="text-sm text-muted-foreground">Sales vs station boarding per sub-agent. Unboarded tickets need a follow-up before cash closes.</p>

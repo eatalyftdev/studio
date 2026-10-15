@@ -16,7 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { format, isAfter, isBefore, parseISO } from 'date-fns';
-import AgencyNav from '@/components/agency/agency-nav';
+
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -808,7 +808,7 @@ export default function AgencyTicketsPage() {
                 </DialogContent>
             </Dialog>
 
-            <AgencyNav />
+            
         </div>
     );
 }

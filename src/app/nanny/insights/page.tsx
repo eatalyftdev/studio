@@ -43,7 +43,7 @@ import { Badge } from '@/components/ui/badge';
 import { format, subDays, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import NannyNav from '@/components/nanny/nanny-nav';
+
 
 type NannyJob = {
     id: string;
@@ -262,7 +262,7 @@ export default function NannyInsightsPage() {
                 </section>
             </main>
 
-            <NannyNav />
+            
         </div>
     );
 }

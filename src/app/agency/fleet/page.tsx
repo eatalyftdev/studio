@@ -38,7 +38,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { useToast } from '@/hooks/use-toast';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
-import AgencyNav from '@/components/agency/agency-nav';
+
 
 type FleetAsset = {
     id: string;
@@ -353,7 +353,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                 <span className="truncate font-black text-[11px] uppercase tracking-[0.25em]">Deploy New Asset</span>
             </Link>
 
-            <AgencyNav />
+            
         </div>
     );
 }

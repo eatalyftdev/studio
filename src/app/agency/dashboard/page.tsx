@@ -22,7 +22,7 @@ import { format } from 'date-fns';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { sendBusTripNotification } from '@/ai/flows/bus-notification-flow';
-import AgencyNav from '@/components/agency/agency-nav';
+
 
 type AgencyProfile = { id: string; name: string; isVerified: boolean; logoUrl?: string };
 type FleetSummary = { bus75: number; bus65: number; bus50: number; bus30: number; bus18: number };
@@ -468,7 +468,7 @@ export default function AgencyDashboard() {
                     </div>
                 </div>
             </main>
-            <AgencyNav />
+            
         </div>
     );
 }

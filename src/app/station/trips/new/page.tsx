@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import SeatMap from '@/components/bus/seat-map';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import StationNav from '@/components/station/station-nav';
+
 
 const tripSchema = z.object({
     origin: z.string().min(1, 'Origin is required'),
@@ -469,7 +469,7 @@ export default function StationScheduleTripPage() {
                 </div>
             </main>
 
-            <StationNav />
+            
         </div>
     );
 }

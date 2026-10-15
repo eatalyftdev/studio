@@ -33,7 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import AgencyNav from '@/components/agency/agency-nav';
+
 
 type OfficeHub = {
     city: string;
@@ -247,7 +247,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                 </DialogContent>
             </Dialog>
 
-            <AgencyNav />
+            
         </div>
     );
 }

@@ -42,7 +42,7 @@ import {
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import Link from 'next/link';
-import HandymanNav from '@/components/handyman/handyman-nav';
+
 import { Card, CardContent } from '@/components/ui/card';
 
 const toDate = (v: any): Date => {
@@ -369,7 +369,7 @@ export default function HandymanDashboard() {
         </div>
       </main>
 
-      <HandymanNav />
+      
     </div>
   );
 }

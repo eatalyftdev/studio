@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import StationNav from '@/components/station/station-nav';
+
 
 type ScannedTicket = {
     id: string; customerName: string; from: string; to: string;
@@ -332,7 +332,7 @@ export default function StationScanPage() {
                     </div>
                 )}
             </div>
-            <StationNav />
+            
         </div>
     );
 }

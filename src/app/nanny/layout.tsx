@@ -2,7 +2,7 @@
 
 /**
  * Nanny layout — guard preserved verbatim, chrome unified on PanelShell.
- * Per-page NannyNav (with Live toggle) is preserved; shell renders no tab bar.
+ * Mobile nav is the shared RoleDock (with Live toggle) rendered by the shell.
  */
 import React, { ReactNode, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';

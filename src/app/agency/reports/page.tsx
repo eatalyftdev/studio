@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import LoadingSpinner from '@/components/loading-spinner';
-import AgencyNav from '@/components/agency/agency-nav';
+
 import { Download } from 'lucide-react';
 
 type ReportRow = {
@@ -97,7 +97,7 @@ export default function AgencyReportsPage() {
 
   return (
     <div className="min-h-screen pb-28">
-      <AgencyNav />
+      
       <main className="mx-auto max-w-5xl px-4 pt-6">
         <h1 className="text-2xl font-bold">Sales reports</h1>
         <p className="text-sm text-muted-foreground">Per-day, per-seller revenue. Export CSV for the accountant.</p>

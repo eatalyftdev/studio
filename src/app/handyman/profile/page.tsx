@@ -53,7 +53,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
-import HandymanNav from '@/components/handyman/handyman-nav';
+
 import Image from 'next/image';
 import { PWAInstallButton } from '@/components/pwa-install-button';
 import PWAInstallCard from '@/components/PWAInstallCard';
@@ -486,7 +486,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
               <PWAInstallCard />
             </div>
 
-            <HandymanNav />
+            
         </div>
     );
 }

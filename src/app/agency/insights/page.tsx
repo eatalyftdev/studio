@@ -34,7 +34,7 @@ import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import AgencyNav from '@/components/agency/agency-nav';
+
 
 type BusTrip = {
     id: string;
@@ -249,7 +249,7 @@ export default function AgencyInsightsPage() {
                 </section>
             </main>
 
-            <AgencyNav />
+            
         </div>
     );
 }

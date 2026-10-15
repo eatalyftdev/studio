@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import StationNav from '@/components/station/station-nav';
+
 
 type UserProfile = {
     name: string;
@@ -335,7 +335,7 @@ export default function StationDashboardPage() {
                 </div>
             </main>
 
-            <StationNav />
+            
         </div>
     );
 }

@@ -54,7 +54,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
-import NannyNav from '@/components/nanny/nanny-nav';
+
 import Image from 'next/image';
 import { PWAInstallButton } from '@/components/pwa-install-button';
 import PWAInstallCard from '@/components/PWAInstallCard';
@@ -498,7 +498,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
               <PWAInstallCard />
             </div>
 
-            <NannyNav />
+            
         </div>
     );
 }

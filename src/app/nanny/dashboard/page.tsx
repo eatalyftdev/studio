@@ -57,7 +57,7 @@ import {
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import Link from 'next/link';
-import NannyNav from '@/components/nanny/nanny-nav';
+
 
 type NannyProfile = {
     id: string;
@@ -409,7 +409,7 @@ export default function NannyDashboard() {
                 </div>
             </main>
 
-            <NannyNav />
+            
         </div>
     );
 }

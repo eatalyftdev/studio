@@ -30,7 +30,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
 import LoadingSpinner from '@/components/loading-spinner';
-import AgencyNav from '@/components/agency/agency-nav';
+
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import {
@@ -390,7 +390,7 @@ export default function AgencySubAgentsPage() {
         </DialogContent>
       </Dialog>
 
-      <AgencyNav />
+      
     </div>
   );
 }

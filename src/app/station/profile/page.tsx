@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { performLogout } from '@/lib/logout';
-import StationNav from '@/components/station/station-nav';
+
 
 type UserProfile = {
     name: string; email: string; phoneNumber?: string;
@@ -192,7 +192,7 @@ export default function StationProfilePage() {
                     </Button>
                 </div>
             </main>
-            <StationNav />
+            
         </div>
     );
 }

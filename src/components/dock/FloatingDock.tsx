@@ -25,10 +25,20 @@ export interface DockItem {
   inactiveClassName?: string;
 }
 
+/**
+ * Optional raised center action (scan shortcuts, kitchen/presence toggles).
+ * Mirrors the legacy per-role pills: overlaid above the bar, links flex
+ * full-width beneath. Toggle variant glows while active.
+ */
+export type DockCenterAction =
+  | { kind: 'link'; label: string; href: string; Icon: React.ComponentType<{ size?: number | string; className?: string }>; ariaLabel?: string }
+  | { kind: 'toggle'; label: string; activeLabel?: string; Icon: React.ComponentType<{ size?: number | string; className?: string }>; active: boolean; onToggle: () => void; ariaLabel?: string };
+
 interface Props {
-  items: DockItem[]; // exactly 5: Home, Services, Wallet, Activity, Profile
+  items: DockItem[]; // 3-5 role tabs
   activeKey: string;
   ariaLabel?: string;
+  centerAction?: DockCenterAction;
 }
 
 const BAR_H = 72;
@@ -57,7 +67,7 @@ function useDockHidden() {
   return hidden;
 }
 
-export function FloatingDock({ items, activeKey, ariaLabel = 'Primary' }: Props) {
+export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAction }: Props) {
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(358);
   const reduce = useReducedMotion();
@@ -148,7 +158,53 @@ export function FloatingDock({ items, activeKey, ariaLabel = 'Primary' }: Props)
             );
           })}
         </ul>
+
+        {centerAction ? <DockCenterActionButton action={centerAction} /> : null}
       </div>
     </nav>
+  );
+}
+
+function DockCenterActionButton({ action }: { action: DockCenterAction }) {
+  const toggled = action.kind === 'toggle' && action.active;
+  const on = toggled || action.kind === 'link';
+  const label = action.kind === 'toggle' ? (action.active ? (action.activeLabel ?? action.label) : action.label) : action.label;
+  const Icon = action.Icon;
+  const cls = 'ey-dock__center-btn' + (on ? ' ey-dock__center-btn--on' : '');
+  const inner = (
+    <>
+      <span className={'ey-dock__center-glow' + (on ? ' ey-dock__center-glow--on' : '')} aria-hidden="true" />
+      <span className="ey-dock__center-core" aria-hidden="true">
+        <Icon size={30} />
+      </span>
+      <span className={'ey-dock__center-label' + (on ? ' ey-dock__center-label--on' : '')}>{label}</span>
+    </>
+  );
+  if (action.kind === 'link') {
+    return (
+      <Link
+        href={action.href}
+        prefetch={false}
+        className={cls}
+        aria-label={action.ariaLabel ?? label}
+        onClick={() => navigator.vibrate?.(8)}
+      >
+        {inner}
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        navigator.vibrate?.(12);
+        action.onToggle();
+      }}
+      className={cls}
+      aria-label={action.ariaLabel ?? label}
+      aria-pressed={action.active}
+    >
+      {inner}
+    </button>
   );
 }

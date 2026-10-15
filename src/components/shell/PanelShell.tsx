@@ -18,9 +18,11 @@ import { cn } from '@/lib/utils';
 import { PanelSidebar, type SidebarProfile } from './PanelSidebar';
 import { PanelTopbar, type NotificationItem } from './PanelTopbar';
 import { CommandPalette, paletteItemsFromGroups, type PaletteItem } from './CommandPalette';
-import { AnimatedHamburger, BottomPillNav, MobileNavDrawer } from '@/components/nav';
+import { AnimatedHamburger, MobileNavDrawer } from '@/components/nav';
 import { useHardNavFallback } from './use-hard-nav-fallback';
 import type { BottomPillItem } from '@/components/nav';
+import { FloatingDock } from '@/components/dock/FloatingDock';
+import { RoleDock, dockActiveKey, type RoleDockProps } from '@/components/dock/role-dock';
 import type { CanAccess, PanelConfig } from './panel-config';
 import { allowAll } from './panel-config';
 import type { LucideIcon } from 'lucide-react';
@@ -141,6 +143,46 @@ export function PanelShell({
     Icon: tab.icon,
   }));
 
+  // Shared mobile dock: every panel renders the same RoleDock chrome.
+  // Panels with configured tabs keep their permission-filtered items;
+  // panels with empty bottomTabs (agency/station/hotel/handyman/nanny)
+  // fall back to the static per-role tabs. Admin has no role config and
+  // keeps its resolved items on the bare FloatingDock.
+  const dockRole: RoleDockProps['role'] | undefined = (
+    {
+      agency: 'agency',
+      station: 'station',
+      vendor: 'vendor',
+      dispatch: 'dispatch',
+      ledger: 'ledger',
+      hotel: 'hotel',
+      handyman: 'handyman',
+      nanny: 'nanny',
+      creator: 'creator',
+      realtor: 'realtor',
+    } as const
+  )[config.id as string] as RoleDockProps['role'] | undefined;
+
+  const dockItems = pillItems.map((tab, i) => ({
+    key: `${tab.href}-${i}`,
+    label: tab.label,
+    href: tab.href,
+    icon: <tab.Icon size={24} />,
+    iconActive: <tab.Icon size={24} />,
+  }));
+
+  const dockCenterAction = centerAction
+    ? {
+        kind: 'toggle' as const,
+        label: centerAction.label,
+        activeLabel: centerAction.activeLabel,
+        Icon: centerAction.icon,
+        active: centerAction.active,
+        onToggle: centerAction.onToggle,
+        ariaLabel: centerAction.active ? (centerAction.activeLabel ?? centerAction.label) : centerAction.label,
+      }
+    : undefined;
+
   return (
     <div className="flex min-h-dvh w-full bg-background" data-scroll-owner="document">
       <PanelSidebar
@@ -201,28 +243,25 @@ export function PanelShell({
           <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:p-8">{children}</div>
         </main>
 
-        {/* Mobile bottom pill nav (top actions + optional center toggle) */}
-        {(pillItems.length > 0 || centerAction) && (
-          <BottomPillNav
-            items={pillItems}
-            ariaLabel="Primary"
-            hideBreakpoint="md"
-            centerAction={
-              centerAction
-                ? {
-                    label: centerAction.active
-                      ? (centerAction.activeLabel ?? centerAction.label)
-                      : centerAction.label,
-                    Icon: centerAction.icon,
-                    active: centerAction.active,
-                    onToggle: centerAction.onToggle,
-                    ariaLabel: centerAction.active
-                      ? (centerAction.activeLabel ?? centerAction.label)
-                      : centerAction.label,
-                  }
-                : undefined
-            }
-          />
+        {/* Mobile dock — same shared RoleDock chrome on every panel */}
+        {(pillItems.length > 0 || centerAction || dockRole) && (
+          dockRole ? (
+            <RoleDock
+              role={dockRole}
+              items={pillItems.length > 0 ? dockItems : undefined}
+              centerAction={dockCenterAction}
+              ariaLabel="Primary"
+            />
+          ) : (
+            <div className="md:hidden">
+              <FloatingDock
+                items={dockItems}
+                activeKey={dockActiveKey(dockItems, pathname)}
+                ariaLabel="Primary"
+                centerAction={dockCenterAction}
+              />
+            </div>
+          )
         )}
       </div>
 

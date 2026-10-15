@@ -15,7 +15,7 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import StationNav from '@/components/station/station-nav';
+
 import { useToast } from '@/hooks/use-toast';
 
 type BusTrip = {
@@ -249,7 +249,7 @@ export default function StationTripsPage() {
                 </div>
             </main>
 
-            <StationNav />
+            
         </div>
     );
 }

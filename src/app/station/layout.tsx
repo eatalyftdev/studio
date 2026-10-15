@@ -2,7 +2,7 @@
 
 /**
  * Station layout — guard preserved verbatim, chrome unified on PanelShell.
- * Per-page StationNav pill is preserved, so the shell renders no tab bar.
+ * Mobile nav is the shared RoleDock rendered by the shell.
  */
 import React, { ReactNode, useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';

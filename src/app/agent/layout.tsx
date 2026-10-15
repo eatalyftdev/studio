@@ -12,6 +12,7 @@ import Head from 'next/head';
 import { useToast } from '@/hooks/use-toast';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
+import { RoleDock } from '@/components/dock/role-dock';
 
 const navItems = [
   { href: '/agent/dashboard', label: 'Radar', icon: Activity },
@@ -217,71 +218,8 @@ export default function AgentLayout({
             {children}
           </div>
 
-          {/* Mobile bottom pill nav — hidden on desktop */}
-          {showNav && (
-            <nav className="md:hidden fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))] left-0 right-0 z-50 px-6 flex justify-center pointer-events-none max-w-lg mx-auto">
-              <div className="bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 w-full pointer-events-auto transition-all duration-700 group/nav">
-
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-[1px] bg-gradient-to-r from-transparent via-primary to-transparent opacity-20 group-hover/nav:opacity-100 transition-opacity duration-700"></div>
-
-                {navItems.map((item) => {
-                  const isActive = !item.isCentral && pathname.startsWith(item.href || '');
-
-                  if (item.isCentral) {
-                    const isOnline = agent?.isOnline;
-                    return (
-                      <button
-                        key={item.label}
-                        onClick={handleToggleStatus}
-                        className="relative -top-10 group/btn transition-all active:scale-95"
-                      >
-                        <div className={cn(
-                          "absolute inset-0 rounded-full blur-2xl transition-all duration-500",
-                          isOnline ? "bg-primary/60 scale-125" : "bg-primary/20 scale-100"
-                        )}></div>
-                        <div className={cn(
-                          "relative rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl border-4 border-background transition-all duration-500",
-                          isOnline ? "bg-primary text-white scale-110 shadow-primary/50" : "bg-secondary text-muted-foreground"
-                        )}>
-                          <item.icon size={32} className={cn(isOnline && "animate-pulse")} />
-                        </div>
-                        <span className={cn(
-                          "absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-black uppercase tracking-[0.2em] whitespace-nowrap transition-colors",
-                          isOnline ? "text-primary" : "text-muted-foreground opacity-40"
-                        )}>
-                          {isOnline ? 'Broadcasting' : 'Passive'}
-                        </span>
-                      </button>
-                    );
-                  }
-
-                  return (
-                    <Link
-                      key={item.label}
-                      href={item.href || '#'}
-                      className={cn(
-                        "flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-500",
-                        isActive ? "text-primary scale-110" : "text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
-                      )}
-                    >
-                      <div className={cn(
-                        "p-2.5 rounded-2xl transition-all duration-500",
-                        isActive ? "bg-primary/10 shadow-inner" : "bg-transparent"
-                      )}>
-                        <item.icon size={20} className={cn("transition-transform duration-500", isActive && "stroke-[2.5px] scale-110")} />
-                      </div>
-                      <span className={cn(
-                        "text-[8px] font-black uppercase tracking-[0.2em] transition-all duration-500",
-                        isActive ? "text-primary opacity-100" : "text-muted-foreground"
-                      )}>
-                        {item.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </nav>
-          )}
+          {/* Shared mobile dock — hidden on desktop + mission pages */}
+          {showNav && <RoleDock role="agent" />}
         </main>
       </div>
     </>

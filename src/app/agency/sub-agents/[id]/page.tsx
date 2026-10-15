@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import LoadingSpinner from '@/components/loading-spinner';
-import AgencyNav from '@/components/agency/agency-nav';
+
 import { ArrowLeft } from 'lucide-react';
 
 type Detail = {
@@ -113,7 +113,7 @@ export default function SubAgentDetailPage() {
 
   return (
     <div className="min-h-screen pb-28">
-      <AgencyNav />
+      
       <main className="mx-auto max-w-5xl px-4 pt-6">
         <Link href="/agency/sub-agents" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft size={14} /> All sub-agents

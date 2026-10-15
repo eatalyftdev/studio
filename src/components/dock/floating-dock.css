@@ -22,3 +22,19 @@
 .ey-dock__badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ey-red-500);color:#fff;font:700 10px/16px var(--ey-font);text-align:center}
 @media (prefers-reduced-motion:reduce){.ey-dock,.ey-dock__icon{transition:none}}
 @media (min-width:768px){.ey-dock{display:none}}
+/* ── Raised center action (scan shortcuts, kitchen/presence toggles) ── */
+.ey-dock__center-btn{position:absolute;left:50%;bottom:calc(100% - 46px);transform:translateX(-50%);z-index:3;
+  display:flex;flex-direction:column;align-items:center;text-decoration:none!important;background:none;border:0;padding:0;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .2s ease}
+.ey-dock__center-btn:active{transform:translateX(-50%) scale(.94)}
+.ey-dock__center-btn:focus-visible{outline:none;filter:drop-shadow(0 0 0 var(--ey-red-500))}
+.ey-dock__center-glow{position:absolute;inset:4px;border-radius:22px;background:var(--ey-red-500);opacity:.18;filter:blur(18px);
+  transition:opacity .4s ease,transform .4s ease;pointer-events:none}
+.ey-dock__center-glow--on{opacity:.6;transform:scale(1.2)}
+.ey-dock__center-core{position:relative;width:58px;height:58px;border-radius:19px;display:grid;place-items:center;color:var(--ey-dock-icon);
+  background:var(--ey-dock-bg);border:3px solid var(--ey-dock-bg);box-shadow:0 12px 30px rgba(0,0,0,.5);transition:background .4s ease,color .4s ease}
+.ey-dock__center-btn--on .ey-dock__center-core{background:var(--ey-grad-bubble);color:#fff;border-color:var(--ey-dock-bg)}
+.ey-dock__center-core svg{width:30px;height:30px}
+.ey-dock__center-label{margin-top:22px;font:800 8px/1 var(--ey-font);letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;
+  color:var(--ey-dock-icon);opacity:.55;transition:color .3s ease,opacity .3s ease}
+.ey-dock__center-label--on{color:var(--ey-red-500);opacity:1}

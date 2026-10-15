@@ -23,7 +23,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import Link from 'next/link';
-import StationNav from '@/components/station/station-nav';
+
 
 type Trip = {
     id: string;
@@ -343,7 +343,7 @@ export default function StationTripDetailPage() {
                 </div>
             </main>
 
-            <StationNav />
+            
 
             {/* ── BOOKING DIALOG ── */}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

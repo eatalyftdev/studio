@@ -35,7 +35,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import NannyNav from '@/components/nanny/nanny-nav';
+
 
 type Job = {
     id: string;
@@ -265,7 +265,7 @@ export default function NannyHistoryPage() {
                     </div>
                 </div>
             </main>
-            <NannyNav />
+            
         </div>
     );
 }
