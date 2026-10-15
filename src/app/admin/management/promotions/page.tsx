@@ -18,6 +18,8 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AdsTab } from './ads-tab';
 
 type PromoCode = {
   id: string;
@@ -34,6 +36,8 @@ type PromoCode = {
   maximumDiscountAmount?: number;
   maxUsesPerUser?: number;
   minimumOrderAmount?: number;
+  showInFeed?: boolean;
+  audience?: { roles?: string[]; countries?: string[]; services?: string[]; newUsersOnly?: boolean; newUserDays?: number };
 };
 
 type Influencer = {
@@ -80,6 +84,14 @@ export default function AdminPromoManager() {
             maxUses: Number(formData.get('maxUses')) || null,
             maxUsesPerUser: Number(formData.get('maxUsesPerUser')) || 1,
             isActive: true,
+            showInFeed: formData.get('showInFeed') === 'on',
+            audience: {
+                roles: String(formData.get('audRoles') || '').split(',').map(s => s.trim()).filter(Boolean),
+                countries: String(formData.get('audCountries') || '').split(',').map(s => s.trim()).filter(Boolean),
+                services: selectedServices,
+                newUsersOnly: formData.get('audNewUsers') === 'on',
+                newUserDays: Number(formData.get('audNewUserDays')) || 30,
+            },
             applicableServices: selectedServices,
             creatorId: (creatorIdValue === 'none' || !creatorIdValue) ? null : creatorIdValue,
             minimumOrderAmount: Number(formData.get('minOrder')) || 0,
@@ -185,11 +197,22 @@ export default function AdminPromoManager() {
                 </Button>
             </div>
 
-            <Card className="border-none shadow-sm overflow-hidden bg-card">
-                <CardContent className="pt-6">
-                    <DataTable columns={columns} data={promos?.filter(p => p.id !== '_init') || []} filterColumn="code" />
-                </CardContent>
-            </Card>
+            <Tabs defaultValue="codes" className="space-y-4">
+                <TabsList className="grid w-full max-w-md grid-cols-2">
+                    <TabsTrigger value="codes">Promo codes</TabsTrigger>
+                    <TabsTrigger value="ads">Ads</TabsTrigger>
+                </TabsList>
+                <TabsContent value="codes">
+                    <Card className="border-none shadow-sm overflow-hidden bg-card">
+                        <CardContent className="pt-6">
+                            <DataTable columns={columns} data={promos?.filter(p => p.id !== '_init') || []} filterColumn="code" />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+                <TabsContent value="ads">
+                    <AdsTab />
+                </TabsContent>
+            </Tabs>
 
             <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) setEditingPromo(null); }}>
                 <DialogContent className="max-w-2xl rounded-2xl max-h-[90vh] overflow-y-auto">
@@ -264,6 +287,35 @@ export default function AdminPromoManager() {
                         <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Valid Until (Expiry)</Label>
                             <Input name="validUntil" type="datetime-local" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" />
+                        </div>
+
+                        <div className="space-y-3 rounded-2xl border border-border/60 bg-secondary/20 p-4">
+                            <label className="flex cursor-pointer items-center gap-3">
+                                <Checkbox name="showInFeed" defaultChecked={editingPromo?.showInFeed ?? false} />
+                                <span>
+                                    <span className="block text-xs font-black uppercase tracking-widest">Show in dashboard feed</span>
+                                    <span className="block text-[10px] font-medium normal-case tracking-normal text-muted-foreground">Off by default. Never enable for creator, influencer, staff or personal codes.</span>
+                                </span>
+                            </label>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Audience roles (comma)</Label>
+                                    <Input name="audRoles" defaultValue={editingPromo?.audience?.roles?.join(', ')} placeholder="customer, vendor" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Audience countries (comma)</Label>
+                                    <Input name="audCountries" defaultValue={editingPromo?.audience?.countries?.join(', ')} placeholder="CM" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" />
+                                </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-4">
+                                <label className="flex cursor-pointer items-center gap-2 text-xs font-bold">
+                                    <Checkbox name="audNewUsers" defaultChecked={editingPromo?.audience?.newUsersOnly ?? false} /> New users only
+                                </label>
+                                <div className="flex items-center gap-2">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Within days</Label>
+                                    <Input name="audNewUserDays" type="number" min={1} max={365} defaultValue={editingPromo?.audience?.newUserDays ?? 30} className="h-10 w-24 bg-secondary/50 border-none rounded-xl font-bold" />
+                                </div>
+                            </div>
                         </div>
 
                         <div className="space-y-3">

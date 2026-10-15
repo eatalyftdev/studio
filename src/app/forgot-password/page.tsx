@@ -122,7 +122,7 @@ export default function ForgotPasswordPage() {
           )}
 
           <div className="mt-12 text-center">
-            <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest opacity-60">
+            <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">
                 Protected by Eatalyft Security Core
             </p>
           </div>

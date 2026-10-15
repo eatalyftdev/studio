@@ -45,6 +45,15 @@ import {
 import { CommandMenu } from '@/components/dashboard/command-menu';
 import { BottomPillNav } from '@/components/nav';
 import type { BottomPillItem } from '@/components/nav';
+import { FloatingDock } from '@/components/dock/FloatingDock';
+import { DOCK_ITEMS, dockActiveKey } from '@/components/bottom-nav';
+import {
+  DockActivity,
+  DockHome,
+  DockProfile,
+  DockServices,
+  DockWallet,
+} from '@/components/dock/dock-icons';
 
 interface NavItem {
   label: string;
@@ -95,6 +104,158 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const xaf = (n: number) => `${Math.round(n).toLocaleString('en-US')} XAF`;
+
+/* ── Premium user chrome (five IA destinations, pack icons) ────────────────
+   Theme variant of THIS shell for the user role only — not a second shell.
+   Tablet rail (md–lg) + dark desktop sidebar (lg+). Other roles are untouched.
+   Support contact comes from site settings (/api/app-config), never mock data. */
+
+const USER_NAV = [
+  { key: 'home', label: 'Home', href: '/user/dashboard', Icon: DockHome },
+  { key: 'services', label: 'Services', href: '/user/services', Icon: DockServices },
+  { key: 'wallet', label: 'Wallet', href: '/profile/wallet', Icon: DockWallet },
+  { key: 'activity', label: 'Activity', href: '/user/activity', Icon: DockActivity },
+  { key: 'profile', label: 'Profile', href: '/profile', Icon: DockProfile },
+];
+
+function useSupportContact(): { phone?: string; whatsapp?: string } | null {
+  const [contact, setContact] = React.useState<{ phone?: string; whatsapp?: string } | null>(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch('/api/app-config', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!cancelled && j?.configs?.support_contact) setContact(j.configs.support_contact);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return contact;
+}
+
+/** Collapsed icon rail for tablets (768–1023px). Tooltips carry the labels. */
+function UserRail({ pathname }: { pathname: string }) {
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <nav
+      aria-label="Primary"
+      className="sticky top-0 hidden h-dvh w-[76px] shrink-0 flex-col items-center gap-1 border-r border-border/70 bg-surface py-4 md:flex lg:hidden"
+    >
+      <Link
+        href="/user/dashboard"
+        aria-label="Eatalyft home"
+        className="mb-3 flex size-10 items-center justify-center rounded-xl bg-brand-gradient text-base font-extrabold text-white shadow-glow-brand"
+      >
+        E
+      </Link>
+      {USER_NAV.map((item) => {
+        const active = isActive(item.href);
+        return (
+          <Link
+            key={item.key}
+            href={item.href}
+            title={item.label}
+            aria-label={item.label}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex size-12 items-center justify-center rounded-2xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+              active ? 'bg-brand text-white shadow-lg shadow-brand/25' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+            )}
+          >
+            <item.Icon size={22} aria-hidden="true" />
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Dark premium sidebar for desktop (1024px and up), user role only. */
+function UserSidebar({ pathname, collapsed, onToggleCollapse }: { pathname: string; collapsed: boolean; onToggleCollapse: () => void }) {
+  const { t } = useTranslation();
+  const contact = useSupportContact();
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <aside
+      aria-label={t('shell_nav')}
+      className={cn(
+        'sticky top-0 hidden h-dvh shrink-0 flex-col bg-[#111114] text-zinc-200 transition-[width] duration-200 lg:flex',
+        collapsed ? 'w-[76px]' : 'w-[264px]',
+      )}
+    >
+      <div className={cn('flex h-16 shrink-0 items-center gap-2.5 border-b border-white/10 px-4', collapsed && 'justify-center px-2')}>
+        <Link
+          href="/user/dashboard"
+          aria-label="Eatalyft home"
+          className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-gradient text-base font-extrabold text-white shadow-glow-brand"
+        >
+          E
+        </Link>
+        {!collapsed && (
+          <span className="truncate text-base font-bold tracking-tight text-white">
+            Eata<span className="text-brand">Lyft</span>
+          </span>
+        )}
+      </div>
+
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Primary">
+        {USER_NAV.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <Link
+              key={item.key}
+              href={item.href}
+              title={collapsed ? item.label : undefined}
+              aria-label={collapsed ? item.label : undefined}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                collapsed && 'justify-center px-0',
+                active ? 'bg-brand font-bold text-white shadow-lg shadow-brand/25' : 'text-zinc-400 hover:bg-white/5 hover:text-white',
+              )}
+            >
+              <item.Icon size={20} aria-hidden="true" className="shrink-0" />
+              {!collapsed && <span className="truncate">{item.label}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="shrink-0 space-y-2 border-t border-white/10 p-3">
+        {!collapsed && contact && (contact.phone || contact.whatsapp) && (
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">Support</p>
+            {contact.phone && (
+              <a href={`tel:${contact.phone.replace(/\s/g, '')}`} className="mt-1 block truncate text-sm font-bold text-white no-underline hover:text-brand">
+                {contact.phone}
+              </a>
+            )}
+            {contact.whatsapp && (
+              <a href={`https://wa.me/${contact.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener" className="mt-0.5 block truncate text-xs text-zinc-400 no-underline hover:text-white">
+                WhatsApp chat
+              </a>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? t('shell_expand') : t('shell_collapse')}
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm font-medium text-zinc-400 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          {collapsed ? <ChevronsRight className="size-4" aria-hidden="true" /> : (
+            <>
+              <ChevronsLeft className="size-4" aria-hidden="true" />
+              <span>{t('shell_collapse')}</span>
+            </>
+          )}
+        </button>
+      </div>
+    </aside>
+  );
+}
 
 function getInitials(name?: string | null) {
   return (name || 'U')
@@ -245,6 +406,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   const balance = wallet?.balance ?? 0;
 
+  // Premium user chrome (tablet rail + dark desktop sidebar) applies to the
+  // user role only; every other role keeps the shell exactly as before.
+  const isUserSurface = !role || role === 'user';
+
   return (
     <div className="flex min-h-dvh w-full bg-background">
       <CommandMenu
@@ -253,10 +418,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         groups={paletteGroups}
       />
 
-      {/* Sidebar — desktop */}
+      {isUserSurface && <UserRail pathname={pathname} />}
+      {isUserSurface && (
+        <UserSidebar pathname={pathname} collapsed={collapsed} onToggleCollapse={toggleSidebar} />
+      )}
+
+      {/* Sidebar — desktop (non-user roles; unchanged) */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border/70 bg-surface transition-[width] duration-200 lg:flex',
+          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border/70 bg-surface transition-[width] duration-200',
+          isUserSurface ? 'lg:hidden' : 'lg:flex',
           collapsed ? 'w-[76px]' : 'w-[256px]',
         )}
         aria-label={t('shell_nav')}
@@ -465,12 +636,25 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 pb-28 lg:pb-10">{children}</main>
 
-        {/* Bottom pill nav — < lg */}
-        <BottomPillNav
-          items={mobileTabs}
-          ariaLabel={t('shell_nav')}
-          hideBreakpoint="lg"
-        />
+        {/* User role: premium FloatingDock (< md), icon rail (md–lg). */}
+        {isUserSurface && (
+          <div className="md:hidden">
+            <FloatingDock
+              items={DOCK_ITEMS.map(({ match, ...rest }) => rest)}
+              activeKey={dockActiveKey(pathname)}
+              ariaLabel={t('shell_nav')}
+            />
+          </div>
+        )}
+        {/* Bottom pill nav — other roles only (< lg). User surfaces use the
+            FloatingDock (< md), the rail (md–lg) and the sidebar (lg+). */}
+        {!isUserSurface && (
+          <BottomPillNav
+            items={mobileTabs}
+            ariaLabel={t('shell_nav')}
+            hideBreakpoint="lg"
+          />
+        )}
       </div>
     </div>
   );

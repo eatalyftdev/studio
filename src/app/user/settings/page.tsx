@@ -12,12 +12,12 @@ import { useUser } from '@/firebase';
 import { useTranslation } from '@/lib/i18n';
 import { useTheme } from 'next-themes';
 import LoadingSpinner from '@/components/loading-spinner';
+import { DashboardShell } from '@/components/dashboard/shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import BottomNav from '@/components/bottom-nav';
 import { IconBell, IconLock, IconPin, IconSettings } from '@/components/icons/superapp-icons';
 
 interface DeviceSession {
@@ -181,7 +181,7 @@ export default function SettingsPage() {
   if (isUserLoading || !user) return <LoadingSpinner />;
 
   return (
-    <div className="min-h-screen bg-background pb-28 lg:pb-12">
+    <DashboardShell>
       <div className="mx-auto w-full max-w-2xl space-y-6 px-4 pt-4 sm:px-6">
         <div>
           <h1 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">{t('settings_title')}</h1>
@@ -305,7 +305,6 @@ export default function SettingsPage() {
         </DialogContent>
       </Dialog>
 
-      <BottomNav />
-    </div>
+    </DashboardShell>
   );
 }

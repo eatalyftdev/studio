@@ -33,6 +33,7 @@ import { useTranslation } from '@/lib/i18n';
 import { PAYMENT_ERROR_MESSAGES, type PaymentErrorReason } from '@/lib/payment';
 import { detectMomoOperator } from '@/lib/phone-operators';
 import { PENDING_PAYMENT_KEY, setPaymentSheetOpen } from '@/lib/payments/sheet-state';
+import { useSheetLock } from '@/lib/sheet-lock';
 
 export type PaymentMethod = 'WALLET' | 'MTN' | 'ORANGE' | 'CARD';
 
@@ -246,6 +247,9 @@ export function PaymentSheet({
   }, [paymentRequestId, amount]);
 
   // Open/close lifecycle: reset, quote, resume, broadcast, keyboard offset.
+  // Shared overlay counter (nested-safe) drives body[data-sheet-open].
+  useSheetLock(open);
+
   useEffect(() => {
     setPaymentSheetOpen(open);
     if (!open) {

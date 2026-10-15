@@ -274,6 +274,19 @@ service cloud.firestore {
       allow delete: if (isCreator() && resource.data.creatorId == uid()) || isAdmin();
     }
 
+    // Dashboard ads: admin-only reads AND writes. Customers see ads solely
+    // through GET /api/promotions/feed (service role); the client must never
+    // read or mutate this collection directly.
+    match /promo_ads/{adId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /promo_track_dedupes/{markerId} {
+      // Impression-dedupe markers: created server-side only (Admin SDK
+      // bypasses rules). No client access at all.
+      allow read, create, update, delete: if false;
+    }
+
     match /promo_usage/{usageId} {
       allow read: if isAdmin() || isAccountant() ||
                   (isCreator() && get(/databases/$(database)/documents/promo_codes/$(resource.data.promoId)).data.creatorId == uid()) ||
