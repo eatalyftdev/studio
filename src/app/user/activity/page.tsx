@@ -29,11 +29,12 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'notifications', label: 'Notifications' },
 ];
 
-const BOOKING_TYPES = new Set(['ride', 'parcel', 'food', 'bus', 'hotel']);
+const BOOKING_TYPES = new Set(['ride', 'parcel', 'food', 'bus', 'hotel', 'handyman', 'nanny', 'ticket']);
 const TXN_TYPES = new Set(['transaction', 'payment', 'credit', 'debit']);
 
 const GLYPH: Record<string, (p: { className?: string }) => React.ReactNode> = {
   bus: (p) => <IconBusTicket size={20} className={cn('text-brand', p.className)} />,
+  ticket: (p) => <IconBusTicket size={20} className={cn('text-brand', p.className)} />,
   hotel: (p) => <IconHotel size={20} className={cn('text-indigo-400', p.className)} />,
   handyman: (p) => <IconHandyman size={20} className={cn('text-emerald-400', p.className)} />,
   nanny: (p) => <IconNanny size={20} className={cn('text-pink-400', p.className)} />,

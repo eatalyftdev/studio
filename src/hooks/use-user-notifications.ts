@@ -6,7 +6,7 @@ import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 export type UserNotificationItem = {
     id: string;
-    type: 'ride' | 'parcel' | 'food' | 'transaction' | 'bus' | 'hotel';
+    type: 'ride' | 'parcel' | 'food' | 'transaction' | 'bus' | 'hotel' | 'handyman' | 'nanny' | 'ticket';
     title: string;
     subtitle: string;
     status: string;
@@ -38,8 +38,20 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
         (firestore && userId) ? query(collection(firestore, 'busBookings'), where('userId', '==', userId), orderBy('bookedAt', 'desc'), limit(limitCount)) : null, 
     [firestore, userId, limitCount]);
 
-    const hotelQuery = useMemoFirebase(() => 
-        (firestore && userId) ? query(collection(firestore, 'hotel_bookings'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null, 
+    const hotelQuery = useMemoFirebase(() =>
+        (firestore && userId) ? query(collection(firestore, 'hotel_bookings'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null,
+    [firestore, userId, limitCount]);
+
+    const handymanQuery = useMemoFirebase(() =>
+        (firestore && userId) ? query(collection(firestore, 'handyman_jobs'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null,
+    [firestore, userId, limitCount]);
+
+    const nannyQuery = useMemoFirebase(() =>
+        (firestore && userId) ? query(collection(firestore, 'nanny_jobs'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null,
+    [firestore, userId, limitCount]);
+
+    const ticketsQuery = useMemoFirebase(() =>
+        (firestore && userId) ? query(collection(firestore, 'bus'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null,
     [firestore, userId, limitCount]);
 
     const { data: rides, isLoading: ridesLoading } = useCollection(ridesQuery);
@@ -48,6 +60,9 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
     const { data: transactions, isLoading: transactionsLoading } = useCollection(transactionsQuery);
     const { data: busBookings, isLoading: busLoading } = useCollection(busQuery);
     const { data: hotelBookings, isLoading: hotelLoading } = useCollection(hotelQuery);
+    const { data: handymanJobs, isLoading: handymanLoading } = useCollection(handymanQuery);
+    const { data: nannyJobs, isLoading: nannyLoading } = useCollection(nannyQuery);
+    const { data: busTickets, isLoading: ticketsLoading } = useCollection(ticketsQuery);
 
     const activities = useMemo(() => {
         const merged: UserNotificationItem[] = [];
@@ -149,10 +164,52 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
             });
         });
 
-        return merged.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, limitCount);
-    }, [rides, parcels, orders, transactions, busBookings, hotelBookings, limitCount]);
+        handymanJobs?.filter(j => j.id !== '_init').forEach(j => {
+            const date = getSafeDate(j.scheduledAt) || getSafeDate(j.createdAt);
+            if (date) merged.push({
+                id: j.id,
+                type: 'handyman',
+                title: j.category || 'Handyman Service',
+                subtitle: `${j.description || 'Service request'} · ${j.address || ''}`.trim(),
+                status: j.status || 'requested',
+                timestamp: date,
+                amount: j.totalAmount ?? j.amount,
+                relatedId: j.id
+            });
+        });
 
-    const isLoading = ridesLoading || parcelsLoading || ordersLoading || transactionsLoading || busLoading || hotelLoading;
+        nannyJobs?.filter(j => j.id !== '_init').forEach(j => {
+            const date = getSafeDate(j.scheduledAt) || getSafeDate(j.createdAt);
+            if (date) merged.push({
+                id: j.id,
+                type: 'nanny',
+                title: 'Nanny Booking',
+                subtitle: `${j.status || 'requested'} · ${j.address || ''}`.trim(),
+                status: j.status || 'requested',
+                timestamp: date,
+                amount: j.totalAmount ?? j.amount,
+                relatedId: j.id
+            });
+        });
+
+        busTickets?.filter(t => t.id !== '_init').forEach(t => {
+            const date = getSafeDate(t.createdAt) || getSafeDate(t.departureAt);
+            if (date) merged.push({
+                id: t.id,
+                type: 'ticket',
+                title: `${t.from || t.origin || 'Departure'} → ${t.to || t.destination || 'Arrival'}`,
+                subtitle: `Seat ${t.seatNumber || '—'} · ${t.status || t.paymentStatus || ''}`.trim(),
+                status: t.status || t.paymentStatus || 'booked',
+                timestamp: date,
+                amount: t.totalCharge ?? t.price ?? t.amount,
+                relatedId: t.ticketCode || t.id
+            });
+        });
+
+        return merged.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, limitCount);
+    }, [rides, parcels, orders, transactions, busBookings, hotelBookings, handymanJobs, nannyJobs, busTickets, limitCount]);
+
+    const isLoading = ridesLoading || parcelsLoading || ordersLoading || transactionsLoading || busLoading || hotelLoading || handymanLoading || nannyLoading || ticketsLoading;
 
     return { activities, isLoading };
 }

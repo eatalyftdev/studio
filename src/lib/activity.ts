@@ -66,6 +66,7 @@ export interface RawActivity {
 
 const DOMAIN_OF: Record<string, ActivityViewItem['domain']> = {
   bus: 'bus',
+  ticket: 'bus',
   hotel: 'hotel',
   handyman: 'handyman',
   nanny: 'nanny',
