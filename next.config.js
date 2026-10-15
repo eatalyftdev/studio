@@ -6,14 +6,11 @@ const nextConfig = {
   // Vercel build (2 vCPU / 8 GB) OOMs in the post-compile bundling/type-check
   // phase. These flags reduce peak webpack memory (persistent-cache
   // serialization — the recurring "132kiB strings" warnings — plus worker
-  // parallelism and per-package barrel imports). Heap capped at 4096 MB in
-  // vercel.json (half the 8 GB container) to leave headroom for webpack's own
-  // worker threads, the Sentry plugin, and the sourcemap guard; 5120 (>60%)
-  // was SIGKILL-ing once type-check ran inside `next build` alongside them.
-  // The redundant type-check itself is gone from `next build` — tsc runs as a
-  // separate sequential step in build-with-timing.mjs, and GitHub Actions is the
-  // gate (see .github/workflows/check.yml). This keeps cpus: 1 + the worker
-  // below the container ceiling.
+  // parallelism and per-package barrel imports). Heap is 6144 MB in
+  // vercel.json/package.json: single-process compile (worker OFF) died with a
+  // V8 OOM at 4096, so the cap had to grow; tsc runs as a separate sequential
+  // step in build-with-timing.mjs so the heaps never overlap, and GitHub
+  // Actions is the gate (see .github/workflows/check.yml).
   experimental: {
     webpackMemoryOptimizations: true,
     // OFF (was true): the build worker duplicates peak memory (own 4GB heap

@@ -54,7 +54,7 @@ jobs:
       - name: next build
         run: npm run build
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=6144
       # Non-blocking for now: no eslint config exists in-tree yet, so this step
       # installs eslint-config-next as a CI-only dependency and tolerates
       # findings until the codebase is clean. Do NOT fail the gate on purpose:
