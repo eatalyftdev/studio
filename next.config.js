@@ -16,7 +16,11 @@ const nextConfig = {
   // below the container ceiling.
   experimental: {
     webpackMemoryOptimizations: true,
-    webpackBuildWorker: true,
+    // OFF (was true): the build worker duplicates peak memory (own 4GB heap
+    // + IPC serialization of ~400 pages) and the 8GB Vercel container
+    // SIGKILLs it (fa63444d, 743a7258). Single-process compile is slower
+    // but stays under the ceiling with the 4096MB heap cap.
+    webpackBuildWorker: false,
     cpus: 1,
     optimizePackageImports: ['framer-motion', 'recharts', 'date-fns', 'lucide-react'],
   },
