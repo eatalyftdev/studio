@@ -18,6 +18,20 @@ export interface RoleConfig {
   signupEnabled?: boolean;
 }
 
+/** Lighten a hex brand color toward white so small text on the dark auth
+    shell still clears WCAG AA (4.5:1). `amount` 0–1; 0.45 is tuned so even
+    deep indigo (#4f46e5) lands above the threshold on #030712. */
+export function contrastOnTheme(hex: string, amount = 0.45): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * amount);
+  const r = mix((n >> 16) & 255);
+  const g = mix((n >> 8) & 255);
+  const b = mix(n & 255);
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+}
+
 export const ROLE_AUTH_CONFIG: Record<string, RoleConfig> = {
   user:     { label: 'Customer',      emoji: '🛍️',  color: '#ef4444', tagline: 'Order food, rides, services & more.',       features: ['Food & Parcel Delivery', 'Ride Hailing', 'Hotel & Home Services'], loginPath: '/user/login',     signupPath: '/user/signup',     signupEnabled: true },
   driver:   { label: 'Driver',        emoji: '🚗',  color: '#3b82f6', tagline: 'Drive, earn, and grow your income.',         features: ['Flexible Earnings', 'Real-Time Navigation', 'Instant Payouts'],        loginPath: '/driver/login',   signupPath: '/driver/signup',   signupEnabled: true },
@@ -26,12 +40,12 @@ export const ROLE_AUTH_CONFIG: Record<string, RoleConfig> = {
   handyman: { label: 'Handyman',      emoji: '🔧',  color: '#eab308', tagline: 'Find jobs & manage your schedule.',          features: ['Local Job Matching', 'Instant Booking', 'Secure Payments'],             loginPath: '/handyman/login', signupPath: '/handyman/signup', signupEnabled: true },
   nanny:    { label: 'Caregiver',     emoji: '👶',  color: '#ec4899', tagline: 'Connect with families who need you.',        features: ['Safe Booking System', 'Profile Verification', 'Flexible Hours'],        loginPath: '/nanny/login',    signupPath: '/nanny/signup',    signupEnabled: true },
   hotel:    { label: 'Hotel',         emoji: '🏨',  color: '#a855f7', tagline: 'Manage rooms and grow your business.',       features: ['Booking Management', 'Revenue Dashboard', 'Guest Insights'],            loginPath: '/hotel/login',    signupPath: '/hotel/signup',    signupEnabled: true },
-  agency:   { label: 'Agency',        emoji: '🏢',  color: '#6366f1', tagline: 'Manage fleet operations, bookings, and agency commissions.',         features: ['Sub-Agent Management', 'Commission Tracking', 'Bus Ticketing'],          loginPath: '/agency/login',   signupPath: '/agency/signup',   signupEnabled: true },
+  agency:   { label: 'Agency',        emoji: '🏢',  color: '#4f46e5', tagline: 'Manage fleet operations, bookings, and agency commissions.',         features: ['Sub-Agent Management', 'Commission Tracking', 'Bus Ticketing'],          loginPath: '/agency/login',   signupPath: '/agency/signup',   signupEnabled: true },
   dispatch: { label: 'Dispatcher',    emoji: '📡',  color: '#06b6d4', tagline: 'Oversee logistics and fleet operations.',    features: ['Fleet Monitoring', 'Real-Time Dispatch', 'Incident Reporting'],          loginPath: '/dispatch/login', signupPath: '/dispatch/signup', signupEnabled: false },
   creator:  { label: 'Creator',       emoji: '✨',  color: '#8b5cf6', tagline: 'Create content and grow your audience.',     features: ['Referral Earnings', 'Analytics Dashboard', 'Promo Codes'],              loginPath: '/creator/login',  signupPath: '/creator/signup',  signupEnabled: true },
   admin:    { label: 'Administrator', emoji: '⚡',  color: '#dc2626', tagline: 'Full system control at your command.',       features: ['System Analytics', 'User Management', 'Revenue Control'],              loginPath: '/admin/login',    signupPath: '/admin/signup',    signupEnabled: false },
   ledger:   { label: 'Accountant',    emoji: '📊',  color: '#14b8a6', tagline: 'Full financial visibility and reporting.',   features: ['Tax Reporting', 'Payroll Processing', 'Audit Logs'],                    loginPath: '/ledger/login',   signupPath: '/ledger/signup',   signupEnabled: false },
-  station:  { label: 'Station Agent', emoji: '🚌',  color: '#6366f1', tagline: 'Manage bus station operations.',             features: ['Ticket Management', 'Route Control', 'Commission Tracking'],            loginPath: '/station/login',  signupPath: '/station/signup',  signupEnabled: false },
+  station:  { label: 'Station Agent', emoji: '🚌',  color: '#4f46e5', tagline: 'Manage bus station operations.',             features: ['Ticket Management', 'Route Control', 'Commission Tracking'],            loginPath: '/station/login',  signupPath: '/station/signup',  signupEnabled: false },
   shop:     { label: 'Shop Owner',    emoji: '🛍️',  color: '#E31E24', tagline: 'Launch your shop and reach thousands of customers.', features: ['Product Catalog', 'Order Management', 'EataPay Wallet'],           loginPath: '/shop/login',     signupPath: '/shop/signup',     signupEnabled: true  },
   realtor:  { label: 'Realtor',       emoji: '🏠',  color: '#10B981', tagline: 'Publish listings, host viewings, earn trust.',            features: ['Listing Manager', 'Inquiry Inbox', 'Verified Badge'],                loginPath: '/realtor/login',  signupPath: '/signup',        signupEnabled: false },
 };
@@ -115,7 +129,7 @@ export function RoleAuthShell({ role, type, children, title, subtitle, heroImage
 
           {/* Role title */}
           <div className="mb-2">
-            <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color }}>
+            <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: contrastOnTheme(color) }}>
               EataLyft
             </p>
             <h1 className="text-3xl xl:text-4xl font-black text-white leading-tight">
@@ -147,7 +161,7 @@ export function RoleAuthShell({ role, type, children, title, subtitle, heroImage
               <Link
                 href={altPath}
                 className="font-semibold transition-colors"
-                style={{ color }}
+                style={{ color: contrastOnTheme(color) }}
               >
                 {altLabel} →
               </Link>
@@ -199,7 +213,7 @@ export function RoleAuthShell({ role, type, children, title, subtitle, heroImage
                   <Link
                     href={altPath}
                     className="font-semibold transition-colors"
-                    style={{ color }}
+                    style={{ color: contrastOnTheme(color) }}
                   >
                     {altLabel} →
                   </Link>

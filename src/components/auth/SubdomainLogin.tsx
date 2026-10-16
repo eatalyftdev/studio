@@ -7,7 +7,7 @@ import { safeRedirectTarget } from '@/lib/auth/password';
 import { supabase } from '@/lib/supabase/client';
 import { sendPasswordReset } from '@/services/auth.service';
 import { useLogin } from '@/hooks/useLogin';
-import { RoleAuthShell, ROLE_AUTH_CONFIG, AuthInput, AuthButton } from './RoleAuthShell';
+import { RoleAuthShell, ROLE_AUTH_CONFIG, AuthInput, AuthButton, contrastOnTheme } from './RoleAuthShell';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, CheckCircle } from 'lucide-react';
 
 // Maps portal roleKey → which Firebase roles are allowed to sign in here
@@ -177,7 +177,7 @@ export function SubdomainLogin({ roleKey: roleKeyProp, title, subtitle, heroImag
           {config.signupEnabled && (
             <p className="text-center text-gray-400 text-sm pt-2">
               Don&apos;t have an account?{' '}
-              <a href={config.signupPath} className="font-semibold hover:underline transition-colors" style={{ color: config.color }}>
+              <a href={config.signupPath} className="font-semibold hover:underline transition-colors" style={{ color: contrastOnTheme(config.color) }}>
                 Create one →
               </a>
             </p>

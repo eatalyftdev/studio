@@ -515,6 +515,16 @@ service cloud.firestore {
       }
     }
 
+    // Agency managers (owners). Reads are owner/admin-only; the stations
+    // page resolves ownership through this doc — without a get rule every
+    // owner read throws PERMISSION_DENIED and the page strands on splash.
+    // Writes stay server-side (Admin SDK bypasses rules).
+    match /agency_managers/{managerId} {
+      allow get: if isSignedIn() && (uid() == managerId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
     // Sub-agents (station managers)
     match /sub_agents/{subAgentId} {
       allow get: if isSignedIn() && (
