@@ -93,6 +93,23 @@ const nextConfig = {
         ],
       },
       {
+        // PWA / brand icons. Filenames are NOT content-hashed, so `immutable`
+        // would pin stale branding for a year; 30 days + stale-while-revalidate
+        // gives repeat-visit speed while still allowing a refresh.
+        source: '/icons/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' },
+        ],
+      },
+      {
+        // Service/vertical illustrations (48px badges + hero art). Same
+        // fixed-name caveat as /icons, so the same refreshable policy applies.
+        source: '/illustrations/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' },
+        ],
+      },
+      {
         source: '/(.*)',
         headers: [
           { key: 'X-Content-Type-Options',  value: 'nosniff' },
