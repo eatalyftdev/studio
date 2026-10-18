@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import {
@@ -79,13 +80,14 @@ export async function POST(request: NextRequest) {
     });
 
     // Unified notify: customer + assigned partner. Fire-and-forget.
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({
+    runInBackground(async () => {
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({
         collection: collectionMap[type] as 'rides' | 'food_orders' | 'parcels',
         docId: serviceId,
         event: 'order.assigned',
-      }).catch(() => {}),
-    ).catch(() => {});
+      });
+    }, 'services/admin-assign:notify');
 
     return NextResponse.json({ success: true, message: "Administrative override successful." });
 

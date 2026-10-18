@@ -25,6 +25,7 @@
  */
 import { adminAuth } from '@/lib/firebase/admin'
 import { canonicalRole, isAdminRole, devAuthLog } from '@/lib/auth/role-canonical'
+import { runInBackground } from '@/lib/background'
 import {
   signSession,
   buildCookieAttributes,
@@ -291,7 +292,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Recorded AFTER the cookie is minted so a registry outage can never block
   // login. Adds a row only: it never revokes other devices' sessions, so
   // signing in here leaves existing devices signed in.
-  void (async () => {
+  runInBackground(async () => {
     try {
       const profileId = await resolveProfileId(uid)
       if (!profileId) return
@@ -309,7 +310,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     } catch {
       /* registry/notification failures must never fail login */
     }
-  })()
+  }, 'auth/session:device-registry')
 
   return response
 }

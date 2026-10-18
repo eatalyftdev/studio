@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { logger } from '@/lib/server-logger';
+import { runInBackground } from '@/lib/background';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { templates } from '@/lib/mail/templates';
 import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
@@ -44,53 +45,51 @@ export async function POST(req: NextRequest) {
             });
             completed++;
 
-            // Send emails to passengers
-            try {
+            // Emails + push to passengers — after the response.
+            runInBackground(async () => {
                 const bookingsSnap = await db.collection('bus')
                     .where('tripId', '==', tripDoc.id)
                     .where('status', '!=', 'cancelled')
                     .get();
 
-                if (!bookingsSnap.empty) {
-                    const userIds = [...new Set(bookingsSnap.docs.map(d => d.data().userId).filter(Boolean))];
-                    const allTokens: string[] = [];
+                if (bookingsSnap.empty) return;
+                const userIds = [...new Set(bookingsSnap.docs.map(d => d.data().userId).filter(Boolean))];
+                const allTokens: string[] = [];
 
-                    await Promise.all(userIds.map(async (uid: string) => {
-                        try {
-                            const uSnap = await db.collection('users').doc(uid).get();
-                            if (uSnap.exists) {
-                                const ud = uSnap.data()!;
-                                const tokens = extractTokens(ud);
-                                allTokens.push(...tokens);
-                                if (ud.email) {
-                                    sendEmail({
-                                        to: ud.email,
-                                        subject: `✅ Trip Completed — ${trip.origin || ''} → ${trip.destination || ''}`,
-                                        html: templates.tripCompleted({
-                                            name: ud.displayName || ud.name || 'Passenger',
-                                            origin: trip.origin || 'Origin',
-                                            destination: trip.destination || 'Destination',
-                                            tripId: tripDoc.id,
-                                            stationName: trip.stationName || '',
-                                        }),
-                                        templateName: 'trip_completed',
-                                        metadata: { tripId: tripDoc.id, type: 'auto_completion' },
-                                    }).catch((e: Error) => logger.warn('auto-complete: email failed', { extra: { err: e.message } }));
-                                }
+                await Promise.all(userIds.map(async (uid: string) => {
+                    try {
+                        const uSnap = await db.collection('users').doc(uid).get();
+                        if (uSnap.exists) {
+                            const ud = uSnap.data()!;
+                            allTokens.push(...extractTokens(ud));
+                            if (ud.email) {
+                                await sendEmail({
+                                    to: ud.email,
+                                    subject: `✅ Trip Completed — ${trip.origin || ''} → ${trip.destination || ''}`,
+                                    html: templates.tripCompleted({
+                                        name: ud.displayName || ud.name || 'Passenger',
+                                        origin: trip.origin || 'Origin',
+                                        destination: trip.destination || 'Destination',
+                                        tripId: tripDoc.id,
+                                        stationName: trip.stationName || '',
+                                    }),
+                                    templateName: 'trip_completed',
+                                    metadata: { tripId: tripDoc.id, type: 'auto_completion' },
+                                }).catch((e: Error) => logger.warn('auto-complete: email failed', { extra: { err: e.message } }));
                             }
-                        } catch { /* non-fatal */ }
-                    }));
+                        }
+                    } catch { /* non-fatal */ }
+                }));
 
-                    if (allTokens.length > 0) {
-                        sendToMultipleTokens({
-                            tokens: allTokens,
-                            title: 'Trip Completed',
-                            body: `Your trip ${trip.origin} → ${trip.destination} has arrived.`,
-                            data: { tripId: tripDoc.id, type: 'trip_completed' },
-                        }).catch((e: Error) => logger.warn('auto-complete: fcm failed', { extra: { err: e.message } }));
-                    }
+                if (allTokens.length > 0) {
+                    await sendToMultipleTokens({
+                        tokens: allTokens,
+                        title: 'Trip Completed',
+                        body: `Your trip ${trip.origin} → ${trip.destination} has arrived.`,
+                        data: { tripId: tripDoc.id, type: 'trip_completed' },
+                    }).catch((e: Error) => logger.warn('auto-complete: fcm failed', { extra: { err: e.message } }));
                 }
-            } catch { /* non-fatal */ }
+            }, 'trips/auto-complete:notify');
         }
 
         await batch.commit();

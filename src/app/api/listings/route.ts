@@ -6,6 +6,7 @@
  * Owner contact never included (masked until first inquiry).
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -178,9 +179,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (error || !data) throw new Error(error?.message ?? 'Insert failed');
     // Unified notify: moderators (matrix roles) + owner confirmation. Drafts stay silent.
     if (status === 'pending_review' || status === 'flagged') {
-      import('@/lib/notify/listing-workflow').then((m) =>
-        m.emitListingEvent({ listingId: (data as { id: string }).id, event: 'listing.submitted' }).catch(() => {}),
-      ).catch(() => {});
+      runInBackground(async () => {
+        const m = await import('@/lib/notify/listing-workflow');
+        await m.emitListingEvent({ listingId: (data as { id: string }).id, event: 'listing.submitted' });
+      }, 'listings/create:notify');
     }
     return NextResponse.json({ success: true, id: (data as { id: string }).id, status });
   } catch (err) {

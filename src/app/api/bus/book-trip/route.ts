@@ -6,6 +6,8 @@ import { calculateBusBreakdown, loadBusConfigAdmin } from '@/lib/bus/pricing';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 import { notifyBusBookingConfirmed } from '@/lib/whatsapp/triggers/bus';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { runInBackground } from '@/lib/background';
+import { maskEmail } from '@/lib/log-redact';
 
 // Named `eatalyft` database — shares the shared singleton so every writer
 // targets the same DB and there is only one app instance.
@@ -335,19 +337,24 @@ export async function POST(request: NextRequest) {
       };
     });
 
-    // Fire bus ticket confirmation email with embedded QR (non-blocking)
-    try {
+    // All post-response work (ticket email, WhatsApp, push) runs AFTER the
+    // response via the platform-scheduled `after()` hook — no detached
+    // promises that freeze mid-flight and resume on an unrelated request.
+    runInBackground(async () => {
       const userSnap = await db.collection('users').doc(bookingUserId).get();
       const u = userSnap.data() || {};
-      if (u.email) {
-        const tripSnap2 = await db.collection('trips').doc(tripId).get();
-        const trip = tripSnap2.data() || {};
-        const agencySnap = trip.agencyId ? await db.collection('agencies').doc(trip.agencyId).get() : null;
-        const agency = agencySnap?.data() || {};
-        const departureAt: any = trip.departureAt;
-        const depDate = departureAt?.toDate ? departureAt.toDate() : new Date();
+      const tripSnap2 = await db.collection('trips').doc(tripId).get();
+      const trip = tripSnap2.data() || {};
+      const agencySnap = trip.agencyId ? await db.collection('agencies').doc(trip.agencyId).get() : null;
+      const agency = agencySnap?.data() || {};
+      const departureAt: any = trip.departureAt;
+      const depDate = departureAt?.toDate ? departureAt.toDate() : new Date();
+      const locale: 'en' | 'fr' =
+        (u.language || u.locale || u.preferredLanguage) === 'fr' ? 'fr' : 'en';
 
-        triggerBusTicketBooked({
+      // ── ONE emailed confirmation per ticket (single sender, EN/FR, idempotent) ──
+      if (u.email) {
+        const emailResult = await triggerBusTicketBooked({
           recipientEmail: u.email,
           status: paymentMethod === 'wallet' ? 'paid' : 'confirmed',
           userName: passengerName,
@@ -356,42 +363,45 @@ export async function POST(request: NextRequest) {
           busCompany: agency.businessName || agency.name || trip.agencyName || 'Bus Operator',
           pickupLocation: `${trip.origin || ''} · ${result.stationName || ''}`.replace(/^ · | · $/g, '') || 'Origin',
           dropoffLocation: trip.destination || 'Destination',
-          departureDateTime: depDate.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+          departureDateTime: depDate.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }),
           seatNumber: seatNumbers,
           totalAmount: result.totalCharge,
           paymentMethod: paymentMethod === 'wallet' ? 'EataPay (Wallet)' : 'Mobile Money',
           downloadUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/profile/history?ticket=${result.bookingId}`,
-        }).catch(err => console.warn('[Bus/Book] Email trigger failed:', err.message));
-
-        // WhatsApp confirmation (fire-and-forget)
-        notifyBusBookingConfirmed({
-          id: result.ticketCodes?.[0] ?? result.bookingId,
-          passenger: { name: passengerName, phone: passengerPhone },
-          busRoute: `${trip.origin || ''} → ${trip.destination || ''}`,
-          departureTime: depDate.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
-          boardingPoint: `${trip.origin || ''} · ${result.stationName || ''}`.replace(/^ · | · $/g, '') || trip.origin || '',
-          dropoffPoint: trip.destination || '',
-          seatNumbers: seatNumbers.join(', '),
-          totalFare: `XAF ${result.totalCharge.toLocaleString()}`,
-          operatorName: agency.businessName || agency.name || trip.agencyName || 'Bus Operator',
-        }).catch(err => console.warn('[Bus/Book] WhatsApp trigger failed:', err.message));
+          locale,
+        });
+        if (!emailResult.success) {
+          console.warn(`[Bus/Book] Ticket email failed for ${maskEmail(u.email)}:`, emailResult.error);
+        }
+      } else {
+        console.warn('[Bus/Book] No email on file — ticket confirmation email skipped');
       }
-    } catch (mailErr) {
-      console.warn('[Bus/Book] Email lookup failed:', (mailErr as Error).message);
-    }
 
-    /* Notify passenger via WhatsApp + FCM (non-blocking) */
-    fetchUserForNotification(bookingUserId).then(async u => {
-      if (!u) return;
-      const tripSnap3 = await db.collection('trips').doc(tripId).get().catch(() => null);
-      const t3 = tripSnap3?.data() || {};
-      await notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.BUS_TICKET_BOOKED, {
-        route:     `${t3.origin || ''} → ${t3.destination || ''}`,
-        departure: t3.departureAt?.toDate?.()?.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) || '',
-        seat:      seatNumbers.join(', '),
-        ref:       result.ticketCodes?.[0] ?? result.bookingId,
+      // ── WhatsApp booking confirmation (Meta Cloud API template) ──
+      await notifyBusBookingConfirmed({
+        id: result.ticketCodes?.[0] ?? result.bookingId,
+        passenger: { name: passengerName, phone: passengerPhone },
+        busRoute: `${trip.origin || ''} → ${trip.destination || ''}`,
+        departureTime: depDate.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
+        boardingPoint: `${trip.origin || ''} · ${result.stationName || ''}`.replace(/^ · | · $/g, '') || trip.origin || '',
+        dropoffPoint: trip.destination || '',
+        seatNumbers: seatNumbers.join(', '),
+        totalFare: `XAF ${result.totalCharge.toLocaleString()}`,
+        operatorName: agency.businessName || agency.name || trip.agencyName || 'Bus Operator',
       });
-    }).catch(() => {});
+
+      // ── Push + WhatsApp to the passenger. NO email channel: the single
+      //    confirmation above is the only ticket email. ──
+      const notifyUserRecord = await fetchUserForNotification(bookingUserId);
+      if (notifyUserRecord) {
+        await notifyUser(notifyUserRecord, ['whatsapp', 'fcm'], NotificationEvent.BUS_TICKET_BOOKED, {
+          route:     `${trip.origin || ''} → ${trip.destination || ''}`,
+          departure: depDate.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US', { dateStyle: 'short', timeStyle: 'short' }),
+          seat:      seatNumbers.join(', '),
+          ref:       result.ticketCodes?.[0] ?? result.bookingId,
+        });
+      }
+    }, 'bus/book-trip:confirmations');
 
     return NextResponse.json({ success: true, ...result }, { status: 200, headers: cors });
 

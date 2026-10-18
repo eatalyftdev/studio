@@ -7,6 +7,7 @@
  * Realtor is notified best-effort via FCM hook shape (no-op without wiring).
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -93,8 +94,9 @@ const REVIEW = withAdminAuth(async (request: NextRequest, auth: AuthContext) => 
   await audit(auth.uid, `review:${decision}`, id, { reason: reason ?? null });
   // Unified notify (Phase 4): realtor gets approve/reject (+reason); a newly
   // live listing pings savers + matching saved searches. Fire-and-forget.
-  import('@/lib/notify/listing-workflow').then(async (m) => {
+  runInBackground(async () => {
     try {
+      const m = await import('@/lib/notify/listing-workflow');
       if (decision === 'approve') {
         await m.emitListingEvent({ listingId: id, event: 'listing.approved' });
         const l = await m.loadListing(id);
@@ -115,7 +117,7 @@ const REVIEW = withAdminAuth(async (request: NextRequest, auth: AuthContext) => 
         await m.emitListingEvent({ listingId: id, event: 'listing.rejected', params: { reason: reason?.trim() ?? '' } });
       }
     } catch { /* moderation must never break on notify */ }
-  }).catch(() => {});
+  }, 'admin/listings/queue:notify');
   return NextResponse.json({ success: true, status });
 }, 'content');
 

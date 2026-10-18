@@ -6,6 +6,7 @@
  *   (409). Starts `pending` (moderation); approval flips aggregates.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -121,8 +122,9 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   }
 
   // Notify the realtor (moderation pending — no public display yet).
-  import('@/lib/notify/listing-workflow').then((m) =>
-    m.emitListingEvent({ listingId: id, event: 'review.created', params: { stars: parsed.data.stars, preview: (parsed.data.comment ?? '').slice(0, 120) } }).catch(() => {}),
-  ).catch(() => {});
+  runInBackground(async () => {
+    const m = await import('@/lib/notify/listing-workflow');
+    await m.emitListingEvent({ listingId: id, event: 'review.created', params: { stars: parsed.data.stars, preview: (parsed.data.comment ?? '').slice(0, 120) } });
+  }, 'listings/reviews:notify');
   return NextResponse.json({ success: true, id: (data as { id: string }).id, status: 'pending' });
 }

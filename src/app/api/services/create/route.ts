@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
@@ -82,13 +83,14 @@ export async function POST(request: NextRequest) {
 
     // Unified notify: customer + dispatch roles (matrix). Fire-and-forget.
     if (type === 'ride' || type === 'food' || type === 'parcel') {
-      import('@/lib/notify/order-workflow').then((m) =>
-        m.emitOrderEvent({
+      runInBackground(async () => {
+        const m = await import('@/lib/notify/order-workflow');
+        await m.emitOrderEvent({
           collection: collectionName as 'rides' | 'food_orders' | 'parcels',
           docId: docRef.id,
           event: 'order.placed',
-        }).catch(() => {}),
-      ).catch(() => {});
+        });
+      }, 'services/create:notify');
     }
 
     return NextResponse.json({ success: true, id: docRef.id, trackingId: data.trackingId });

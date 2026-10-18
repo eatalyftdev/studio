@@ -7,6 +7,7 @@ import { verifyToken } from '@/lib/api-auth';
 import { loadCommissionRates } from '@/lib/commission-loader';
 import { calculateCommission } from '@/lib/commission-engine';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { runInBackground } from '@/lib/background';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -105,12 +106,13 @@ export async function POST(request: NextRequest) {
 
     const completedUserId = (result as { _userId?: string })._userId;
     if (completedUserId) {
-      fetchUserForNotification(completedUserId).then(u => {
-        if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.RIDE_COMPLETED, {
+      runInBackground(async () => {
+        const u = await fetchUserForNotification(completedUserId);
+        if (u) await notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.RIDE_COMPLETED, {
           tripId: body.rideId ?? '',
           amount: (result as { fare?: number }).fare ?? 0,
-        }).catch(() => {});
-      }).catch(() => {});
+        });
+      }, 'rides/complete:notify');
     }
 
     return NextResponse.json({ success: (result as any).success, fare: (result as any).fare });

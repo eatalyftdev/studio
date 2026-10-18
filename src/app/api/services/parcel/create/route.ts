@@ -4,6 +4,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
 import { haversineDistance } from '@/lib/utils';
 import { logger } from '@/lib/server-logger';
+import { runInBackground } from '@/lib/background';
 import { generatePublicId } from '@/lib/public-id';
 import { triggerParcelCreated } from '@/lib/mail/triggers';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
@@ -95,8 +96,8 @@ export async function POST(request: NextRequest) {
 
     await parcelRef.set(parcelData);
 
-    // WhatsApp pickup confirmation (fire-and-forget)
-    notifyParcelConfirmed({
+    // WhatsApp pickup confirmation — runs after the response.
+    runInBackground(() => notifyParcelConfirmed({
       id: parcelRef.id,
       trackingId,
       sender: { name: userName || 'Customer', phone: userData.phone || userData.phoneNumber || '' },
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest) {
       estimatedDelivery: '1–2 hours',
       deliveryFee: `XAF ${Number(price || 0).toLocaleString()}`,
       currency: 'XAF',
-    }).catch(err => logger.warn('[Parcel/Create] WhatsApp trigger failed', { extra: { error: err.message } }));
+    }), 'parcel/create:whatsapp');
 
     // Auto-assign nearest available agent
     try {
@@ -178,47 +179,51 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Fire parcel confirmation email (non-blocking)
-    if (userData.email) {
-      triggerParcelCreated({
-        recipientEmail: userData.email,
-        status: 'confirmed',
-        userName: userName || 'Customer',
-        bookingId: parcelRef.id,
-        referenceCode: trackingId,
-        senderName: payload.senderName || userName,
-        senderPhone: payload.senderPhone || userData.phone || 'N/A',
-        receiverName: payload.receiverName || 'Recipient',
-        receiverPhone: payload.receiverPhone || 'N/A',
-        pickupLocation,
-        dropoffLocation,
-        parcelDescription: `${itemName || 'Standard Package'} · ${packageWeight || 1} kg`,
-        totalAmount: Number(price || 0),
-        paymentMethod: payload.paymentMethod === 'wallet' ? 'EataPay (Wallet)' : (payload.paymentMethod || 'Mobile Money'),
-        trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/track/${trackingId}`,
-      }).catch(err => logger.warn('[Parcel/Create] Email trigger failed', { extra: { error: err.message } }));
-    }
+    // All post-response work (confirmation email, agent push, workflow notify).
+    runInBackground(async () => {
+      // Fire parcel confirmation email
+      if (userData.email) {
+        const emailResult = await triggerParcelCreated({
+          recipientEmail: userData.email,
+          status: 'confirmed',
+          userName: userName || 'Customer',
+          bookingId: parcelRef.id,
+          referenceCode: trackingId,
+          senderName: payload.senderName || userName,
+          senderPhone: payload.senderPhone || userData.phone || 'N/A',
+          receiverName: payload.receiverName || 'Recipient',
+          receiverPhone: payload.receiverPhone || 'N/A',
+          pickupLocation,
+          dropoffLocation,
+          parcelDescription: `${itemName || 'Standard Package'} · ${packageWeight || 1} kg`,
+          totalAmount: Number(price || 0),
+          paymentMethod: payload.paymentMethod === 'wallet' ? 'EataPay (Wallet)' : (payload.paymentMethod || 'Mobile Money'),
+          trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/track/${trackingId}`,
+        });
+        if (!emailResult.success) {
+          logger.warn('[Parcel/Create] Email trigger failed', { extra: { error: emailResult.error } });
+        }
+      }
 
-    /* Notify assigned agent via WhatsApp + FCM (non-blocking) */
-    try {
-      const updatedParcel = await db.collection('parcels').doc(parcelRef.id).get();
-      const agentId: string | undefined = updatedParcel.data()?.agentId;
-      if (agentId) {
-        const distKm = pickupCoords?.lat && pickupCoords?.lng ? 0 : 0;
-        fetchUserForNotification(agentId).then(u => {
-          if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.DRIVER_JOB_ALERT, {
+      /* Notify assigned agent via WhatsApp + FCM */
+      try {
+        const updatedParcel = await db.collection('parcels').doc(parcelRef.id).get();
+        const agentId: string | undefined = updatedParcel.data()?.agentId;
+        if (agentId) {
+          const distKm = pickupCoords?.lat && pickupCoords?.lng ? 0 : 0;
+          const u = await fetchUserForNotification(agentId);
+          if (u) await notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.DRIVER_JOB_ALERT, {
             pickupAddress: pickupLocation || '',
             distance: distKm,
             reward: Number(price || 0),
-          }).catch(() => {});
-        }).catch(() => {});
-      }
-    } catch { /* non-fatal */ }
+          });
+        }
+      } catch { /* non-fatal */ }
 
-    // Unified notify: customer + dispatch roles (matrix). Fire-and-forget.
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'parcels', docId: parcelRef.id, event: 'order.placed' }).catch(() => {}),
-    ).catch(() => {});
+      // Unified notify: customer + dispatch roles (matrix).
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'parcels', docId: parcelRef.id, event: 'order.placed' });
+    }, 'parcel/create:notify');
 
     return NextResponse.json({ success: true, id: parcelRef.id, trackingId, status: 'requested' });
 

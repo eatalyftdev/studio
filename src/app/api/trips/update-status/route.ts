@@ -8,6 +8,8 @@ import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { templates } from '@/lib/mail/templates';
 import { notifyUser, NotificationEvent } from '@/lib/notifications';
+import { runInBackground } from '@/lib/background';
+import { maskEmail } from '@/lib/log-redact';
 
 export const dynamic = 'force-dynamic';
 
@@ -140,63 +142,64 @@ export async function POST(request: NextRequest) {
                 } catch { /* non-fatal */ }
             }));
 
-            if (allTokens.length > 0) {
-                sendToMultipleTokens({
-                    tokens: allTokens,
-                    title:  wsLabel.title,
-                    body:   wsLabel.body(stationName),
-                    data: {
-                        tripId,
-                        stationId:   stationId || trip.stationId || '',
-                        stationName,
-                        type:        WS_EVENT_TYPES[tripStatus],
-                    },
-                }).catch((e: Error) => logger.warn('update-status: fcm push failed', { extra: { err: e.message } }));
-            }
+            /* All passenger notifications run after the response. */
+            runInBackground(async () => {
+              if (allTokens.length > 0) {
+                  await sendToMultipleTokens({
+                      tokens: allTokens,
+                      title:  wsLabel.title,
+                      body:   wsLabel.body(stationName),
+                      data: {
+                          tripId,
+                          stationId:   stationId || trip.stationId || '',
+                          stationName,
+                          type:        WS_EVENT_TYPES[tripStatus],
+                      },
+                  }).catch((e: Error) => logger.warn('update-status: fcm push failed', { extra: { err: e.message } }));
+              }
 
-            // Send completion email to all passengers
-            if (tripStatus === 'completed' && userEmails.length > 0) {
-                const emailSubject = `✅ Trip Completed — ${trip.origin || ''} → ${trip.destination || ''}`;
-                userEmails.forEach(({ email, name }) => {
-                    sendEmail({
-                        to: email,
-                        subject: emailSubject,
-                        html: templates.tripCompleted({
-                            name,
-                            origin: trip.origin || 'Origin',
-                            destination: trip.destination || 'Destination',
-                            tripId,
-                            stationName: stationName || trip.stationName || '',
-                        }),
-                        templateName: 'trip_completed',
-                        metadata: { tripId, type: 'trip_completion' },
-                    }).catch((e: Error) => logger.warn('update-status: completion email failed', { extra: { err: e.message, email } }));
-                });
-            }
+              // Send completion email to all passengers
+              if (tripStatus === 'completed' && userEmails.length > 0) {
+                  const emailSubject = `✅ Trip Completed — ${trip.origin || ''} → ${trip.destination || ''}`;
+                  await Promise.all(userEmails.map(({ email, name }) =>
+                      sendEmail({
+                          to: email,
+                          subject: emailSubject,
+                          html: templates.tripCompleted({
+                              name,
+                              origin: trip.origin || 'Origin',
+                              destination: trip.destination || 'Destination',
+                              tripId,
+                              stationName: stationName || trip.stationName || '',
+                          }),
+                          templateName: 'trip_completed',
+                          metadata: { tripId, type: 'trip_completion' },
+                      }).catch((e: Error) => logger.warn('update-status: completion email failed', { extra: { err: e.message, email: maskEmail(email) } })),
+                  ));
+              }
 
-            // Send cancellation email to all passengers
-            if (tripStatus === 'cancelled' && userEmails.length > 0) {
-                const emailSubject = `❌ Trip Cancelled — ${trip.origin || ''} → ${trip.destination || ''}`;
-                userEmails.forEach(({ email, name }) => {
-                    sendEmail({
-                        to: email,
-                        subject: emailSubject,
-                        html: templates.tripCancelled({
-                            name,
-                            origin: trip.origin || 'Origin',
-                            destination: trip.destination || 'Destination',
-                            tripId,
-                            stationName: stationName || trip.stationName || '',
-                        }),
-                        templateName: 'trip_cancelled',
-                        metadata: { tripId, type: 'trip_cancellation' },
-                    }).catch((e: Error) => logger.warn('update-status: cancellation email failed', { extra: { err: e.message, email } }));
-                });
-            }
+              // Send cancellation email to all passengers
+              if (tripStatus === 'cancelled' && userEmails.length > 0) {
+                  const emailSubject = `❌ Trip Cancelled — ${trip.origin || ''} → ${trip.destination || ''}`;
+                  await Promise.all(userEmails.map(({ email, name }) =>
+                      sendEmail({
+                          to: email,
+                          subject: emailSubject,
+                          html: templates.tripCancelled({
+                              name,
+                              origin: trip.origin || 'Origin',
+                              destination: trip.destination || 'Destination',
+                              tripId,
+                              stationName: stationName || trip.stationName || '',
+                          }),
+                          templateName: 'trip_cancelled',
+                          metadata: { tripId, type: 'trip_cancellation' },
+                      }).catch((e: Error) => logger.warn('update-status: cancellation email failed', { extra: { err: e.message, email: maskEmail(email) } })),
+                  ));
+              }
 
-            /* WhatsApp notifications to all passengers (non-blocking) */
-            userIds.forEach(uid => {
-              (async () => {
+              /* WhatsApp notifications to all passengers */
+              await Promise.all(userIds.map(async (uid) => {
                 try {
                   const { fetchUserForNotification } = await import('@/lib/notifications');
                   const u = await fetchUserForNotification(uid);
@@ -207,8 +210,8 @@ export async function POST(request: NextRequest) {
                     });
                   }
                 } catch { /* non-fatal */ }
-              })();
-            });
+              }));
+            }, 'trips/update-status:notify');
         }
 
         logger.info('update-status: success', { userId: callerUid, extra: { tripId, status: tripStatus } });

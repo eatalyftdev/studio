@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { getDb } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { requireAdmin } from '@/lib/api-auth';
@@ -57,9 +58,10 @@ export async function POST(request: NextRequest) {
     });
 
     // Unified notify: customer + assigned agent. Fire-and-forget.
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'parcels', docId: parcelId, event: 'order.assigned' }).catch(() => {}),
-    ).catch(() => {});
+    runInBackground(async () => {
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'parcels', docId: parcelId, event: 'order.assigned' });
+    }, 'services/parcel/admin-assign:notify');
 
     return NextResponse.json({ success: true, status: "admin_assigned" });
 

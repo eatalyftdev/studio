@@ -14,6 +14,7 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { FIRESTORE_DATABASE_ID, firestoreDatabaseId } from './firebase/database-id';
 
 let _app: App | null = null;
+let _db: Firestore | null = null;
 let _coldStartLogged = false;
 
 /** Project id for diagnostics only (never a secret). */
@@ -93,6 +94,7 @@ export function getAdminAuth(): Auth | null {
  * that does not exist surfaces as code 5 NOT_FOUND.
  */
 export function getAdminFirestore(): Firestore | null {
+  if (_db) return _db;
   const app = getAdminApp();
   if (!app) return null;
   const dbId = firestoreDatabaseId();
@@ -102,7 +104,18 @@ export function getAdminFirestore(): Firestore | null {
       `Refusing to serve reads against a database that does not exist (would surface as 5 NOT_FOUND).`
     );
   }
-  return getFirestore(app, dbId);
+  const db = getFirestore(app, dbId);
+  // Applied once, before first use (settings() throws after any operation).
+  // Audit/notification writes must never fail because an optional field such as
+  // `messageId` or `error` is `undefined` — Firestore drops those silently
+  // instead of raising "Cannot use 'undefined' as a Firestore value".
+  try {
+    db.settings({ ignoreUndefinedProperties: true });
+  } catch (e: any) {
+    console.warn('[firebase-admin] Firestore settings() skipped:', e?.message);
+  }
+  _db = db;
+  return _db;
 }
 
 export function isAdminConfigured(): boolean {

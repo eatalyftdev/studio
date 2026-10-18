@@ -6,6 +6,7 @@
  * manager payout cancelled when nothing is owed.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
@@ -60,8 +61,9 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   }
   await supabaseAdmin.from('hotel_bookings').update({ status: 'cancelled', cancel_reason: reason || `policy ${pct}%` }).eq('id', id);
   // Unified notify: manager + guest get booking.updated. Fire-and-forget.
-  import('@/lib/notify/service').then(async (m) => {
+  runInBackground(async () => {
     try {
+      const m = await import('@/lib/notify/service');
       const { data: prop } = await supabaseAdmin.from('hotel_properties').select('manager_uid').eq('id', b.property_id as string).maybeSingle();
       const managerUid = (prop as { manager_uid?: string } | null)?.manager_uid;
       await m.notifyEvent({
@@ -70,7 +72,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
         params: { hotel: String(b.code ?? id), status: 'cancelled' },
       });
     } catch { /* best-effort */ }
-  }).catch(() => {});
+  }, 'hotels/bookings/cancel:notify');
   await supabaseAdmin.from('booking_payments').insert({ booking_id: id, kind: 'refund', amount_minor: refund, currency: 'XAF', reference: String(b.code) });
   if (pct === 100) {
     await supabaseAdmin.from('manager_payouts').update({ status: 'cancelled' }).eq('booking_id', id);

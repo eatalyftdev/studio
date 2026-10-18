@@ -410,7 +410,7 @@ export const templates = {
     <a href="${safeHref(data.trackingUrl || `https://eatalyft.cm/track/${data.bookingId}`)}" class="btn">Track Parcel →</a>
   `, `Parcel shipment ${data.referenceCode} created`),
 
-  /** 🚌 Bus e-ticket with embedded QR code */
+  /** 🚌 Bus e-ticket with embedded QR code (localised EN/FR) */
   busTicketBooked: (data: {
     userName: string;
     bookingId: string;
@@ -424,36 +424,78 @@ export const templates = {
     paymentMethod: string;
     qrCodeDataUrl: string;
     downloadUrl?: string;
+    locale?: 'en' | 'fr';
   }) => {
     const seats = Array.isArray(data.seatNumber) ? data.seatNumber.join(', ') : data.seatNumber;
+    const fr = data.locale === 'fr';
+    const multi = Array.isArray(data.seatNumber) && data.seatNumber.length > 1;
+    const t = fr
+      ? {
+          badge: '🚌 EataLyft Bus · Billet Électronique',
+          heading: `Bon voyage, ${data.userName} ! 🎫`,
+          intro: "Votre billet est confirmé. Présentez le code QR ci-dessous à l'embarquement — il fonctionne hors ligne.",
+          scan: "Scannez à l'embarquement",
+          passenger: 'Passager',
+          busCompany: 'Compagnie',
+          from: 'Départ',
+          to: 'Arrivée',
+          departure: 'Départ',
+          seat: multi ? 'Sièges' : 'Siège',
+          bookingRef: 'Référence',
+          payment: 'Paiement',
+          total: 'TOTAL PAYÉ',
+          note: "⏰ Merci d'arriver à la gare <strong>30 minutes</strong> avant le départ, avec une pièce d'identité.",
+          download: 'Télécharger le billet →',
+          bookReturn: 'Réserver le retour',
+          preview: `Billet bus ${data.referenceCode} — ${data.pickupLocation} → ${data.dropoffLocation}`,
+        }
+      : {
+          badge: '🚌 EataLyft Bus · E-Ticket',
+          heading: `Bon Voyage, ${data.userName}! 🎫`,
+          intro: 'Your ticket is confirmed. Show the QR code below at boarding — it works offline.',
+          scan: 'Scan at boarding',
+          passenger: 'Passenger',
+          busCompany: 'Bus Company',
+          from: 'From',
+          to: 'To',
+          departure: 'Departure',
+          seat: multi ? 'Seats' : 'Seat',
+          bookingRef: 'Booking Ref',
+          payment: 'Payment',
+          total: 'TOTAL PAID',
+          note: '⏰ Please arrive at the station <strong>30 minutes</strong> before departure. Carry a valid ID.',
+          download: 'Download Ticket →',
+          bookReturn: 'Book Return Trip',
+          preview: `Bus ticket ${data.referenceCode} — ${data.pickupLocation} → ${data.dropoffLocation}`,
+        };
     return baseLayout(`
-      <div class="badge">🚌 EataLyft Bus · E-Ticket</div>
-      <h2>Bon Voyage, ${data.userName}! 🎫</h2>
-      <p>Your ticket is confirmed. Show the QR code below at boarding — it works offline.</p>
+      <div class="badge">${t.badge}</div>
+      <h2>${t.heading}</h2>
+      <p>${t.intro}</p>
 
       <div style="text-align:center; background:#fff; border:2px dashed ${ACCENT}; border-radius:20px; padding:24px; margin:24px 0;">
         <img src="${data.qrCodeDataUrl}" alt="Boarding QR Code" width="200" height="200" style="display:block; margin:0 auto; image-rendering:pixelated;"/>
         <p style="margin:14px 0 0; font-size:11px; color:${DARK}; font-weight:900; letter-spacing:0.2em; text-transform:uppercase;">${data.referenceCode}</p>
-        <p style="margin:4px 0 0; font-size:10px; color:#94a3b8;">Scan at boarding</p>
+        <p style="margin:4px 0 0; font-size:10px; color:#94a3b8;">${t.scan}</p>
       </div>
 
       <table class="ledger-table">
-        <tr class="ledger-row"><td class="label">Passenger</td><td class="value">${data.userName}</td></tr>
-        <tr class="ledger-row"><td class="label">Bus Company</td><td class="value">${data.busCompany}</td></tr>
-        <tr class="ledger-row"><td class="label">From</td><td class="value">${data.pickupLocation}</td></tr>
-        <tr class="ledger-row"><td class="label">To</td><td class="value">${data.dropoffLocation}</td></tr>
-        <tr class="ledger-row"><td class="label">Departure</td><td class="value" style="color:${ACCENT};">${data.departureDateTime}</td></tr>
-        <tr class="ledger-row"><td class="label">Seat${Array.isArray(data.seatNumber) && data.seatNumber.length > 1 ? 's' : ''}</td><td class="value" style="font-size:16px; color:${ACCENT};">${seats}</td></tr>
-        <tr class="ledger-row"><td class="label">Booking Ref</td><td class="value">${data.bookingId.substring(0,10).toUpperCase()}</td></tr>
-        <tr class="ledger-row"><td class="label">Payment</td><td class="value">${data.paymentMethod}</td></tr>
-        <tr style="background:#f8fafc;"><td style="padding:20px 24px; font-weight:900; color:${DARK};">TOTAL PAID</td><td style="padding:20px 24px; text-align:right; font-weight:900; color:${ACCENT}; font-size:20px;">₣${data.totalAmount.toLocaleString()}</td></tr>
+        <tr class="ledger-row"><td class="label">${t.passenger}</td><td class="value">${data.userName}</td></tr>
+        <tr class="ledger-row"><td class="label">${t.busCompany}</td><td class="value">${data.busCompany}</td></tr>
+        <tr class="ledger-row"><td class="label">${t.from}</td><td class="value">${data.pickupLocation}</td></tr>
+        <tr class="ledger-row"><td class="label">${t.to}</td><td class="value">${data.dropoffLocation}</td></tr>
+        <tr class="ledger-row"><td class="label">${t.departure}</td><td class="value" style="color:${ACCENT};">${data.departureDateTime}</td></tr>
+        <tr class="ledger-row"><td class="label">${t.seat}</td><td class="value" style="font-size:16px; color:${ACCENT};">${seats}</td></tr>
+        <tr class="ledger-row"><td class="label">${t.bookingRef}</td><td class="value">${data.bookingId.substring(0,10).toUpperCase()}</td></tr>
+        <tr class="ledger-row"><td class="label">${t.payment}</td><td class="value">${data.paymentMethod}</td></tr>
+        <tr style="background:#f8fafc;"><td style="padding:20px 24px; font-weight:900; color:${DARK};">${t.total}</td><td style="padding:20px 24px; text-align:right; font-weight:900; color:${ACCENT}; font-size:20px;">₣${data.totalAmount.toLocaleString()}</td></tr>
       </table>
 
-      <div class="highlight-box"><p>⏰ Please arrive at the station <strong>30 minutes</strong> before departure. Carry a valid ID.</p></div>
+      <div class="highlight-box"><p>${t.note}</p></div>
 
-      <a href="${safeHref(data.downloadUrl || `https://eatalyft.cm/history/bus/${data.bookingId}`)}" class="btn">Download Ticket →</a>
-      <a href="https://eatalyft.cm/travel" class="btn-outline">Book Return Trip</a>
-    `, `Bus ticket ${data.referenceCode} — ${data.pickupLocation} → ${data.dropoffLocation}`);
+      <a href="${safeHref(data.downloadUrl || `https://eatalyft.cm/history/bus/${data.bookingId}`)}" class="btn">${t.download}</a>
+      <a href="https://eatalyft.cm/travel" class="btn-outline">${t.bookReturn}</a>
+    `, t.preview);
   },
 
   /** 💰 EataPay wallet top-up confirmation */

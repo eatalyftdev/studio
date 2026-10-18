@@ -6,6 +6,7 @@
  * → hold consumed. All-or-nothing ordering with compensating release.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
@@ -154,8 +155,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Unified notify: manager gets booking.created instantly (+ guest inapp for multi-device sync).
     if (bookingId) {
       const bid = bookingId as string;
-      import('@/lib/notify/service').then(async (m) => {
+      runInBackground(async () => {
         try {
+          const m = await import('@/lib/notify/service');
           const { data: prop } = await supabaseAdmin.from('hotel_bookings').select('property_id').eq('id', bid).maybeSingle();
           const pid = String((prop as { property_id?: string } | null)?.property_id ?? '');
           const { data: prow } = pid
@@ -168,7 +170,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             params: { hotel: code, dates: `${h.check_in}→${h.check_out}`, guests: h.guests },
           });
         } catch { /* best-effort */ }
-      }).catch(() => {});
+      }, 'hotels/book:notify');
     }
 
     const { data: booking } = await supabaseAdmin.from('hotel_bookings').select('*').eq('id', bookingId).maybeSingle();

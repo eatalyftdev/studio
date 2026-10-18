@@ -27,7 +27,7 @@ export async function notifyFoodOrderConfirmed(order: FoodOrder): Promise<void> 
     relatedId: order.id,
   });
 
-  sendAdminAlert({
+  await sendAdminAlert({
     serviceType: 'Food Order',
     eventType: 'New Order Confirmed',
     referenceId: order.id,
@@ -58,7 +58,7 @@ export async function notifyFoodOrderDelivered(
     relatedId: order.id,
   });
 
-  sendAdminAlert({
+  await sendAdminAlert({
     serviceType: 'Food Order',
     eventType: 'Order Delivered',
     referenceId: order.id,

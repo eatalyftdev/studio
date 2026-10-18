@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { getDb } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
@@ -310,20 +311,22 @@ export async function POST(request: NextRequest) {
     // Unified notify (food/parcel): inapp record + fan-out. Channels forced to
     // inapp — legacy WhatsApp/FCM below already covers provider sends.
     if ((type === 'food' || type === 'parcel') && finalResult.success) {
-      import('@/lib/notify/order-workflow').then((m) =>
-        m.emitOrderEvent({
+      runInBackground(async () => {
+        const m = await import('@/lib/notify/order-workflow');
+        await m.emitOrderEvent({
           collection: type === 'food' ? 'food_orders' : 'parcels',
           docId: serviceId,
           event: 'order.delivered',
           channels: ['inapp'],
-        }).catch(() => {}),
-      ).catch(() => {});
+        });
+      }, 'services/complete:notify');
     }
 
     // WhatsApp delivery notifications — food and parcel only (fire-and-forget)
     const r = result as any;
     if (r._userId && (r._type === 'food' || r._type === 'parcel')) {
-      db.collection('users').doc(r._userId).get().then(async userSnap => {
+      runInBackground(async () => {
+        const userSnap = await db.collection('users').doc(r._userId).get();
         const u = userSnap.data() || {};
         const phone: string = u.phone || u.phoneNumber || '';
         if (!phone) return;
@@ -334,27 +337,27 @@ export async function POST(request: NextRequest) {
             ? await db.collection('vendors').doc(r._vendorId).get().catch(() => null)
             : null;
           const v = vendorSnap?.data() || {};
-          notifyFoodOrderDelivered({
+          await notifyFoodOrderDelivered({
             id: serviceId,
             customer: { name: customerName, phone },
             restaurant: { name: v.businessName || v.name || 'Restaurant' },
             deliveryAddress: r._deliveryAddress || '',
             currency: 'XAF',
             total: r.totalFare || 0,
-          }).catch(() => {});
+          });
         }
 
         if (r._type === 'parcel') {
-          notifyParcelDelivered({
+          await notifyParcelDelivered({
             id: serviceId,
             trackingId: r._trackingId || serviceId,
             sender: { name: customerName, phone },
             recipient: { name: r._recipientName || 'Recipient', phone: r._recipientPhone || '' },
             deliveryAddress: r._deliveryAddress || '',
             currency: 'XAF',
-          }).catch(() => {});
+          });
         }
-      }).catch(() => {});
+      }, 'services/complete:delivered-whatsapp');
     }
 
     return NextResponse.json(result);

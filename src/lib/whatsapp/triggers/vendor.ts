@@ -31,7 +31,7 @@ export async function notifyVendorNewOrder(order: VendorOrder): Promise<void> {
     relatedId: order.id,
   });
 
-  sendAdminAlert({
+  await sendAdminAlert({
     serviceType: 'Vendor',
     eventType: 'New Order',
     referenceId: order.id,

@@ -3,6 +3,7 @@ import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { runInBackground } from '@/lib/background';
 import { notifyParcelDelivered } from '@/lib/whatsapp/triggers/parcel';
 
 export const runtime = "nodejs";
@@ -53,42 +54,41 @@ export async function POST(request: NextRequest) {
       }
     });
 
-    // Unified notify: inapp record (provider sends above cover whatsapp/fcm).
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'parcels', docId: parcelId, event: 'order.delivered', channels: ['inapp'] }).catch(() => {}),
-    ).catch(() => {});
+    runInBackground(async () => {
+      // Unified notify: inapp record (provider sends below cover whatsapp/fcm).
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'parcels', docId: parcelId, event: 'order.delivered', channels: ['inapp'] });
 
-    /* Notify customer — parcel delivered (non-blocking) */
-    if (parcelUserId) {
+      /* Notify customer — parcel delivered */
+      if (!parcelUserId) return;
+
       // FCM + legacy notification
-      fetchUserForNotification(parcelUserId).then(u => {
-        if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.TRIP_STATUS_UPDATE, {
-          status: 'Livré',
-          detail: 'Votre colis a été livré avec succès.',
-        }).catch(() => {});
-      }).catch(() => {});
+      const u = await fetchUserForNotification(parcelUserId);
+      if (u) await notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.TRIP_STATUS_UPDATE, {
+        status: 'Livré',
+        detail: 'Votre colis a été livré avec succès.',
+      });
 
-      // WhatsApp delivered — sender + admin (fire-and-forget)
+      // WhatsApp delivered — sender + admin
       if (parcelSnapshot) {
         const snap = parcelSnapshot;
-        db.collection('users').doc(parcelUserId).get().then(userSnap => {
-          const u = userSnap.data() || {};
-          const phone: string = u.phone || u.phoneNumber || '';
-          if (!phone) return;
-          notifyParcelDelivered({
-            id: parcelId,
-            trackingId: snap.trackingId,
-            sender: {
-              name: `${u.firstName || 'Customer'} ${u.lastName || ''}`.trim(),
-              phone,
-            },
-            recipient: { name: snap.receiverName, phone: snap.receiverPhone },
-            deliveryAddress: snap.dropoffLocation,
-            currency: 'XAF',
-          }).catch(() => {});
-        }).catch(() => {});
+        const userSnap = await db.collection('users').doc(parcelUserId).get();
+        const profile = userSnap.data() || {};
+        const phone: string = profile.phone || profile.phoneNumber || '';
+        if (!phone) return;
+        await notifyParcelDelivered({
+          id: parcelId,
+          trackingId: snap.trackingId,
+          sender: {
+            name: `${profile.firstName || 'Customer'} ${profile.lastName || ''}`.trim(),
+            phone,
+          },
+          recipient: { name: snap.receiverName, phone: snap.receiverPhone },
+          deliveryAddress: snap.dropoffLocation,
+          currency: 'XAF',
+        });
       }
-    }
+    }, 'parcel/complete:notify');
 
     return NextResponse.json({ success: true, status: "completed" });
 

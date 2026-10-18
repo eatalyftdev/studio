@@ -4,6 +4,7 @@
  * the caller participates in (masked until first inquiry, per spec).
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -52,9 +53,10 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   await supabaseAdmin.from('listings').update({ inquiries: (l.inquiries ?? 0) + 1 }).eq('id', id);
 
   // Unified notify: realtor gets inquiry.created instantly. Fire-and-forget.
-  import('@/lib/notify/listing-workflow').then((m) =>
-    m.emitListingEvent({ listingId: id, event: 'inquiry.created', params: { name: 'A buyer' } }).catch(() => {}),
-  ).catch(() => {});
+  runInBackground(async () => {
+    const m = await import('@/lib/notify/listing-workflow');
+    await m.emitListingEvent({ listingId: id, event: 'inquiry.created', params: { name: 'A buyer' } });
+  }, 'listings/inquire:notify');
 
   // Contact reveal: participants only (this thread now qualifies the caller).
   let contact: { phone: string | null; agencyName: string | null } = { phone: null, agencyName: null };

@@ -5,6 +5,7 @@
  * cancel/reschedule. Both sides notified in realtime.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -86,14 +87,15 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
   if (action !== 'complete') {
     const otherSide = isOwner ? v.user_uid : owner;
     const slot = String(scheduled_at ?? v.scheduled_at);
-    import('@/lib/notify/listing-workflow').then((m) =>
-      m.emitListingEvent({
+    runInBackground(async () => {
+      const m = await import('@/lib/notify/listing-workflow');
+      await m.emitListingEvent({
         listingId: v.listing_id,
         event: TO_EVENT[action],
         extraTargets: [{ userId: otherSide }],
         params: { slot },
-      }).catch(() => {}),
-    ).catch(() => {});
+      });
+    }, 'listings/viewings/update:notify');
   }
   return NextResponse.json({ success: true, status: TO_STATUS[action] });
 }

@@ -17,6 +17,7 @@ import {
   type NotificationUser,
 } from '@/lib/meta-whatsapp';
 import { logger } from '@/lib/server-logger';
+import { redactPii } from '@/lib/log-redact';
 
 /* ── Event Enum ─────────────────────────────────────────────────────────────── */
 
@@ -138,6 +139,20 @@ interface LogEntry {
   createdAt: FirebaseFirestore.Timestamp;
 }
 
+/**
+ * Drop `undefined` fields before a Firestore write. The Admin SDK rejects
+ * `undefined` values ("Cannot use 'undefined' as a Firestore value") unless
+ * `ignoreUndefinedProperties` is set on the instance; we do both so an audit
+ * write never fails because an optional field (`messageId`, `error`) is absent.
+ */
+export function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) out[key] = value;
+  }
+  return out as Partial<T>;
+}
+
 async function writeLog(entry: LogEntry): Promise<string | null> {
   try {
     const { getDb } = await import('@/ai/firebase');
@@ -145,10 +160,13 @@ async function writeLog(entry: LogEntry): Promise<string | null> {
     const db = getDb();
     if (!db) return null;
     const ref = db.collection('notification_logs').doc();
-    await ref.set({ ...entry, createdAt: Timestamp.now() });
+    // A failed send always records a reason — never `error: undefined`.
+    const withReason: LogEntry =
+      entry.status === 'failed' ? { ...entry, error: entry.error ?? 'UNKNOWN' } : entry;
+    await ref.set({ ...stripUndefined(withReason as unknown as Record<string, unknown>), createdAt: Timestamp.now() });
     return ref.id;
   } catch (err) {
-    logger.warn('[Notifications] Failed to write log', { extra: { error: (err as Error).message } });
+    logger.warn('[Notifications] Failed to write log', { extra: { error: redactPii((err as Error).message) } });
     return null;
   }
 }
@@ -168,21 +186,23 @@ async function dispatchWhatsApp(
 
   const result = await sendLocalisedNotification(user, template, params);
 
-  /* Persist outgoing message to CRM so admins can see it (fire-and-forget) */
+  /* Persist outgoing message to CRM so admins can see it. Awaited so it runs
+     inside the request/background scope instead of being frozen detached. */
   if (user.phone) {
-    Promise.all([
-      import('@/lib/whatsapp-crm'),
-      import('@/lib/meta-whatsapp'),
-    ]).then(([crm, wa]) => {
+    try {
+      const [crm, wa] = await Promise.all([
+        import('@/lib/whatsapp-crm'),
+        import('@/lib/meta-whatsapp'),
+      ]);
       const text = wa.buildTemplateMessage(template, params);
-      crm.saveOutgoingMessage({
-        wa_id:   user.phone!,
+      await crm.saveOutgoingMessage({
+        wa_id:   user.phone,
         wam_id:  result.messageId ?? null,
         type:    'text',
         text,
         status:  result.success ? 'sent' : 'failed',
-      }).catch(() => {});
-    }).catch(() => {});
+      });
+    } catch { /* CRM mirror is best-effort */ }
   }
 
   await writeLog({

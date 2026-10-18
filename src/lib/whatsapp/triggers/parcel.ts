@@ -29,7 +29,7 @@ export async function notifyParcelConfirmed(parcel: Parcel): Promise<void> {
     relatedId: parcel.id,
   });
 
-  sendAdminAlert({
+  await sendAdminAlert({
     serviceType: 'Parcel',
     eventType: 'Pickup Confirmed',
     referenceId: parcel.trackingId,
@@ -59,7 +59,7 @@ export async function notifyParcelDelivered(
     relatedId: parcel.id,
   });
 
-  sendAdminAlert({
+  await sendAdminAlert({
     serviceType: 'Parcel',
     eventType: 'Parcel Delivered',
     referenceId: parcel.trackingId,

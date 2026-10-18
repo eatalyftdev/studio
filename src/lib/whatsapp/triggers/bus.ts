@@ -29,7 +29,9 @@ export async function notifyBusBookingConfirmed(booking: BusBooking): Promise<vo
     relatedId: booking.id,
   });
 
-  sendAdminAlert({
+  // Awaited (not detached) so it completes within the caller's background task
+  // instead of being frozen after the response.
+  await sendAdminAlert({
     serviceType: 'Bus',
     eventType: 'Booking Confirmed',
     referenceId: booking.id,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { logger } from '@/lib/server-logger';
+import { runInBackground } from '@/lib/background';
 import { verifyToken } from '@/lib/api-auth';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 import { notifyFoodOrderConfirmed } from '@/lib/whatsapp/triggers/foodOrder';
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
       // Email
       if (u.email) {
         const { triggerFoodOrdered } = await import('@/lib/mail/triggers');
-        triggerFoodOrdered({
+        await triggerFoodOrdered({
           recipientEmail: u.email,
           status: 'paid',
           userName,
@@ -59,12 +60,12 @@ export async function POST(request: NextRequest) {
           totalAmount: orderTotal,
           paymentMethod: body.paymentMethod === 'wallet' ? 'EataPay (Wallet)' : (body.paymentMethod || 'Mobile Money'),
           trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/orders/${orderId}`,
-        }).catch(() => {});
+        });
       }
 
       // WhatsApp — customer order confirmed
       if (u.phone || u.phoneNumber) {
-        notifyFoodOrderConfirmed({
+        await notifyFoodOrderConfirmed({
           id: orderId,
           customer: { name: userName, phone: u.phone || u.phoneNumber || '' },
           restaurant: { name: restaurantName },
@@ -75,12 +76,12 @@ export async function POST(request: NextRequest) {
           total: orderTotal,
           estimatedMinutes: 35,
           deliveryAddress: deliveryAddress || '',
-        }).catch(() => {});
+        });
       }
 
       // WhatsApp — vendor new order alert
       if (v.phone || v.phoneNumber) {
-        notifyVendorNewOrder({
+        await notifyVendorNewOrder({
           id: orderId,
           vendor: { name: restaurantName, phone: v.phone || v.phoneNumber || '' },
           customer: { name: userName },
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
           currency: 'XAF',
           deliveryType: deliveryAddress ? 'delivery' : 'pickup',
           scheduledTime: 'ASAP',
-        }).catch(() => {});
+        });
       }
     } catch (err) {
       logger.warn('[Food/Create] Notification trigger failed', { extra: { error: (err as Error).message } });
@@ -120,18 +121,18 @@ export async function POST(request: NextRequest) {
       updatedAt: FieldValue.serverTimestamp(),
     });
     logger.info('[Food/Create] Order created via Firebase fallback', { route: '/api/services/food/create', userId, extra: { orderId: orderRef.id } });
-    fireFoodEmail(orderRef.id);
-    fetchUserForNotification(userId).then(u => {
-      if (u) notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_CONFIRMED, {
+    runInBackground(() => fireFoodEmail(orderRef.id), 'food/create:notifications');
+    runInBackground(async () => {
+      const u = await fetchUserForNotification(userId);
+      if (u) await notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_CONFIRMED, {
         orderId: orderRef.id,
         total: Number(totalAmount || 0) + Number(deliveryFee || 0),
         eta: '30–45 min',
-      }).catch(() => {});
-    }).catch(() => {});
-    // Unified notify: customer + dispatch roles (matrix). Fire-and-forget.
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'food_orders', docId: orderRef.id, event: 'order.placed' }).catch(() => {}),
-    ).catch(() => {});
+      });
+      // Unified notify: customer + dispatch roles (matrix).
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'food_orders', docId: orderRef.id, event: 'order.placed' });
+    }, 'food/create:notify');
 
     return NextResponse.json({ success: true, orderId: orderRef.id });
   } catch (error) {

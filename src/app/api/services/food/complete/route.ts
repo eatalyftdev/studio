@@ -5,6 +5,7 @@ import { verifyToken } from '@/lib/api-auth';
 import { loadCommissionRates } from '@/lib/commission-loader';
 import { calculateCommission } from '@/lib/commission-engine';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { runInBackground } from '@/lib/background';
 import { notifyFoodOrderDelivered } from '@/lib/whatsapp/triggers/foodOrder';
 
 export const runtime = "nodejs";
@@ -92,39 +93,38 @@ export async function POST(request: NextRequest) {
     const r = result as any;
     const deliveredUserId: string | undefined = r._userId;
 
-    // Unified notify: inapp record (provider sends below cover whatsapp/fcm/email).
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.delivered', channels: ['inapp'] }).catch(() => {}),
-    ).catch(() => {});
+    runInBackground(async () => {
+      // Unified notify: inapp record (provider sends below cover whatsapp/fcm/email).
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.delivered', channels: ['inapp'] });
 
-    if (deliveredUserId) {
-      // FCM + legacy notification (non-blocking)
-      fetchUserForNotification(deliveredUserId).then(u => {
-        if (u) notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_DELIVERED, { orderId }).catch(() => {});
-      }).catch(() => {});
+      if (!deliveredUserId) return;
 
-      // WhatsApp delivered — customer + admin (fire-and-forget)
-      Promise.all([
+      // FCM + legacy notification
+      const u = await fetchUserForNotification(deliveredUserId);
+      if (u) await notifyUser(u, ['whatsapp', 'fcm', 'email'], NotificationEvent.ORDER_DELIVERED, { orderId });
+
+      // WhatsApp delivered — customer + admin
+      const [userSnap, vendorSnap] = await Promise.all([
         db.collection('users').doc(deliveredUserId).get(),
         r._vendorId ? db.collection('vendors').doc(r._vendorId).get() : Promise.resolve(null),
-      ]).then(([userSnap, vendorSnap]) => {
-        const u = userSnap.data() || {};
-        const v = vendorSnap?.data() || {};
-        const phone: string = u.phone || u.phoneNumber || '';
-        if (!phone) return;
-        notifyFoodOrderDelivered({
-          id: orderId,
-          customer: {
-            name: `${u.firstName || 'Customer'} ${u.lastName || ''}`.trim(),
-            phone,
-          },
-          restaurant: { name: v.businessName || v.name || 'Restaurant' },
-          deliveryAddress: r._deliveryAddress || '',
-          currency: 'XAF',
-          total: r._totalAmount || 0,
-        }).catch(() => {});
-      }).catch(() => {});
-    }
+      ]);
+      const profile = userSnap.data() || {};
+      const v = vendorSnap?.data() || {};
+      const phone: string = profile.phone || profile.phoneNumber || '';
+      if (!phone) return;
+      await notifyFoodOrderDelivered({
+        id: orderId,
+        customer: {
+          name: `${profile.firstName || 'Customer'} ${profile.lastName || ''}`.trim(),
+          phone,
+        },
+        restaurant: { name: v.businessName || v.name || 'Restaurant' },
+        deliveryAddress: r._deliveryAddress || '',
+        currency: 'XAF',
+        total: r._totalAmount || 0,
+      });
+    }, 'food/complete:notify');
 
     return NextResponse.json({ success: (result as any).success });
 

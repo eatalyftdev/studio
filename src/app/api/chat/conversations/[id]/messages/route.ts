@@ -1,5 +1,6 @@
 export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import {
   verifyToken,
   getClientIp,
@@ -118,15 +119,16 @@ export async function POST(request: NextRequest, ctx: Ctx) {
     .filter((v): v is string => !!v)
     .map((userId) => ({ userId }));
   if (targets.length > 0) {
-    import('@/lib/notify/service').then((m) =>
-      m.notifyEvent({
+    runInBackground(async () => {
+      const m = await import('@/lib/notify/service');
+      await m.notifyEvent({
         event: 'message.received',
         entityId: row.id,
         targets,
         params: { chatId: id, preview: parsed.data.body.slice(0, 120) },
         dedupeSalt: row.id,
-      }).catch(() => {})
-    ).catch(() => {});
+      });
+    }, 'chat/messages:notify');
   }
 
   logger.info('chat message sent', { userId: auth.decoded.uid, extra: { conversation: id, blocked: blockedBy.length } });

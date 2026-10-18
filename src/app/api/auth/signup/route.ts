@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { adminAuth } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -358,21 +359,19 @@ export async function POST(req: NextRequest) {
     }
 
     // 7. Send welcome email (fire-and-forget)
-    import('@/lib/mail/mailgun')
-      .then(({ sendEmail }) =>
-        import('@/lib/mail/templates').then(({ welcomeTemplate }) => {
-          const firstName = full_name.split(' ')[0] || full_name;
-          return sendEmail({
-            to:           email,
-            subject:      `Welcome to EataLyft, ${firstName}!`,
-            html:         welcomeTemplate({ name: firstName, role }),
-            templateName: 'welcome',
-            from:         'noreply',
-            variables:    { name: firstName, role },
-          });
-        }),
-      )
-      .catch(e => console.warn('[signup] welcome email failed (non-fatal):', e));
+    runInBackground(async () => {
+      const { sendEmail } = await import('@/lib/mail/mailgun');
+      const { welcomeTemplate } = await import('@/lib/mail/templates');
+      const firstName = full_name.split(' ')[0] || full_name;
+      await sendEmail({
+        to:           email,
+        subject:      `Welcome to EataLyft, ${firstName}!`,
+        html:         welcomeTemplate({ name: firstName, role }),
+        templateName: 'welcome',
+        from:         'noreply',
+        variables:    { name: firstName, role },
+      });
+    }, 'auth/signup:welcome-email');
 
     // 8. Determine redirect
     const redirectMap: Partial<Record<string, string>> = {

@@ -29,7 +29,7 @@ export async function notifyHandymanConfirmed(booking: HandymanBooking): Promise
     relatedId: booking.id,
   });
 
-  sendAdminAlert({
+  await sendAdminAlert({
     serviceType: 'Handyman',
     eventType: 'Booking Confirmed',
     referenceId: booking.id,

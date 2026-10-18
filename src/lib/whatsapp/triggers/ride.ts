@@ -30,7 +30,7 @@ export async function notifyRideConfirmed(ride: Ride): Promise<void> {
     relatedId: ride.bookingId,
   });
 
-  sendAdminAlert({
+  await sendAdminAlert({
     serviceType: 'Ride',
     eventType: 'Ride Confirmed',
     referenceId: ride.bookingId,

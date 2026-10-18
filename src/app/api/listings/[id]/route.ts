@@ -7,6 +7,7 @@
  *   POST   — { duplicate: true } → draft copy (photos/docs copied).
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -108,15 +109,16 @@ export async function PATCH(request: NextRequest, ctx: Ctx): Promise<NextRespons
   const oldPrice = Number(row.price_minor ?? 0);
   const newPrice = patch.priceMinor !== undefined ? Number(patch.priceMinor) : oldPrice;
   if (row.status === 'live' && newPrice < oldPrice) {
-    import('@/lib/notify/listing-workflow').then(async (m) => {
+    runInBackground(async () => {
       try {
+        const m = await import('@/lib/notify/listing-workflow');
         const savers = await m.listingSavers(id, String(row.owner_uid));
         if (savers.length > 0) {
           const { notifyEvent } = await import('@/lib/notify/service');
           await notifyEvent({ event: 'listing.price_drop', entityId: id, targets: savers, params: { title: String(row.title) } });
         }
       } catch { /* best-effort */ }
-    }).catch(() => {});
+    }, 'listings/update:notify');
   }
   return NextResponse.json({ success: true, status: update.status ?? row.status });
 }

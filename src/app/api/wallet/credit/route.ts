@@ -14,6 +14,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { verifyToken, getClientIp, serverRateLimit, rateLimitResponse } from '@/lib/api-auth';
 import { KycGateError, gateResponse, requireKycTier } from '@/lib/kyc/gating';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -81,14 +82,15 @@ export async function POST(request: NextRequest) {
       });
     });
 
-    /* Notify user (non-blocking) */
-    fetchUserForNotification(userId).then(u => {
-      if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.WALLET_CREDITED, {
+    /* Notify user after the response. */
+    runInBackground(async () => {
+      const u = await fetchUserForNotification(userId);
+      if (u) await notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.WALLET_CREDITED, {
         amount,
         newBalance,
         ref,
-      }).catch(() => {});
-    }).catch(() => {});
+      });
+    }, 'wallet/credit:notify');
 
     return NextResponse.json({ success: true, newBalance, ref });
   } catch {

@@ -91,6 +91,7 @@ export async function triggerRideBooked(p: RideBookedPayload): Promise<TriggerRe
     templateName: 'rideBooked',
     from: 'noreply',
     metadata: { event: 'rideBooked', bookingId: p.bookingId },
+    idempotencyKey: `rideBooked:${p.bookingId}`,
   });
   return result as TriggerResult;
 }
@@ -132,6 +133,7 @@ export async function triggerFoodOrdered(p: FoodOrderedPayload): Promise<Trigger
     templateName: 'foodOrdered',
     from: 'noreply',
     metadata: { event: 'foodOrdered', bookingId: p.bookingId },
+    idempotencyKey: `foodOrdered:${p.bookingId}`,
   });
   return result as TriggerResult;
 }
@@ -179,6 +181,7 @@ export async function triggerParcelCreated(p: ParcelCreatedPayload): Promise<Tri
     templateName: 'parcelCreated',
     from: 'noreply',
     metadata: { event: 'parcelCreated', bookingId: p.bookingId, referenceCode: p.referenceCode },
+    idempotencyKey: `parcelCreated:${p.bookingId}:${p.referenceCode}`,
   });
   return result as TriggerResult;
 }
@@ -197,6 +200,8 @@ export interface BusTicketBookedPayload extends BaseEmailContext {
   totalAmount: number;
   paymentMethod: string;
   downloadUrl?: string;
+  /** Recipient language. The single confirmation is sent in EN or FR. */
+  locale?: 'en' | 'fr';
 }
 
 export async function triggerBusTicketBooked(p: BusTicketBookedPayload): Promise<TriggerResult> {
@@ -236,13 +241,21 @@ export async function triggerBusTicketBooked(p: BusTicketBookedPayload): Promise
     return { success: false, error: `QR generation failed: ${e.message}` };
   }
 
+  const fr = p.locale === 'fr';
+  const subject = fr
+    ? `🎫 Votre Billet Bus — ${p.pickupLocation} → ${p.dropoffLocation}`
+    : `🎫 Your Bus Ticket — ${p.pickupLocation} → ${p.dropoffLocation}`;
+
+  // One confirmation per ticket: a single configured sender ('noreply') and a
+  // single idempotency key so a retry cannot send a second copy.
   const result = await sendEmail({
     to: p.recipientEmail,
-    subject: `🎫 Your Bus Ticket — ${p.pickupLocation} → ${p.dropoffLocation}`,
+    subject,
     html: templates.busTicketBooked({ ...p, qrCodeDataUrl }),
     templateName: 'busTicketBooked',
     from: 'noreply',
-    metadata: { event: 'busTicketBooked', bookingId: p.bookingId, referenceCode: p.referenceCode },
+    metadata: { event: 'busTicketBooked', bookingId: p.bookingId, referenceCode: p.referenceCode, locale: p.locale ?? 'en' },
+    idempotencyKey: `busTicketBooked:${p.bookingId}:${p.referenceCode}`,
   });
   return result as TriggerResult;
 }
@@ -282,6 +295,7 @@ export async function triggerWalletFunded(p: WalletFundedPayload): Promise<Trigg
     templateName: 'walletFunded',
     from: 'eatapay',
     metadata: { event: 'walletFunded', transactionId: p.transactionId },
+    idempotencyKey: `walletFunded:${p.transactionId}`,
   });
   return result as TriggerResult;
 }

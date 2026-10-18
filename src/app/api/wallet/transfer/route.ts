@@ -36,6 +36,7 @@ import { verifyPin } from '@/lib/wallet/pin';
 import { TRANSFER_DAILY_LIMIT_MINOR, TRANSFER_MAX_MINOR, transferFee } from '@/lib/wallet/fees';
 import { isBlocked, recordIpFailure, recordIpSuccess } from '@/lib/otp/abuse';
 import { logger } from '@/lib/server-logger';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -334,19 +335,18 @@ export async function POST(request: NextRequest) {
       }
     });
 
-    /* Notifications fire after the transaction commits — never blocking,
-       never able to roll back the ledger. */
-    fetchUserForNotification(senderUid).then(u => {
-      if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.WALLET_DEBITED, {
+    /* Notifications fire after the transaction commits — after the response,
+       never blocking, never able to roll back the ledger. */
+    runInBackground(async () => {
+      const sender = await fetchUserForNotification(senderUid);
+      if (sender) await notifyUser(sender, ['whatsapp', 'fcm'], NotificationEvent.WALLET_DEBITED, {
         amount: total, newBalance: senderBalance, ref,
-      }).catch(() => {});
-    }).catch(() => {});
-
-    fetchUserForNotification(recipientUid).then(u => {
-      if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.WALLET_CREDITED, {
+      });
+      const recipient = await fetchUserForNotification(recipientUid);
+      if (recipient) await notifyUser(recipient, ['whatsapp', 'fcm'], NotificationEvent.WALLET_CREDITED, {
         amount, newBalance: recipientBalance, ref,
-      }).catch(() => {});
-    }).catch(() => {});
+      });
+    }, 'wallet/transfer:notify');
 
     if (velocityFlagged) {
       logger.warn('transfer velocity flagged', { userId: senderUid, extra: { hourlyCount, ref } });

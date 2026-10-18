@@ -153,7 +153,7 @@ export async function offerParcel(input: OfferInput) {
   try {
     const { fetchUserForNotification, notifyUser, NotificationEvent } = await import('@/lib/notifications');
     const u = await fetchUserForNotification(agentUid).catch(() => null);
-    if (u) notifyUser(u, ['fcm', 'whatsapp'], NotificationEvent.DRIVER_JOB_ALERT, { parcelId: input.parcelId }).catch(() => {});
+    if (u) await notifyUser(u, ['fcm', 'whatsapp'], NotificationEvent.DRIVER_JOB_ALERT, { parcelId: input.parcelId }).catch(() => {});
   } catch { /* best-effort */ }
 
   return { success: true, parcelId: input.parcelId, agentUid, expiresAt: expiresAt.toISOString(), auto: !input.agentUid };

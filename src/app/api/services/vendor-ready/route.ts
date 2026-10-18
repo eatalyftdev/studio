@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
@@ -38,9 +39,10 @@ export async function POST(request: NextRequest) {
     });
 
     // 2. Unified notify: customer (order confirmed / being prepared).
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.confirmed' }).catch(() => {}),
-    ).catch(() => {});
+    runInBackground(async () => {
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.confirmed' });
+    }, 'services/vendor-ready:notify');
 
     // 3. Trigger Auto-Assignment Proxy
     // In a production environment, this would ideally be an internal service call

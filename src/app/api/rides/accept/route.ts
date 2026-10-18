@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { logger } from '@/lib/server-logger';
+import { runInBackground } from '@/lib/background';
 import { verifyToken } from '@/lib/api-auth';
 import { triggerRideBooked } from '@/lib/mail/triggers';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
@@ -97,63 +98,69 @@ export async function POST(request: NextRequest) {
       };
     });
 
-    // Fire ride confirmation email (non-blocking)
-    if (result._email?.to) {
-      triggerRideBooked({
-        recipientEmail: result._email.to,
-        status: 'confirmed',
-        userName: result._email.userName,
-        bookingId: rideId,
-        pickupLocation: result._email.pickupLocation,
-        dropoffLocation: result._email.dropoffLocation,
-        dateTime: result._email.dateTime,
-        driverName: result._email.driverName,
-        vehicleDetails: result._email.vehicleDetails,
-        eta: result._email.eta,
-        totalAmount: result._email.totalAmount,
-        paymentMethod: result._email.paymentMethod,
-        trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/ride/${rideId}`,
-      }).catch(err => logger.warn('[Rides/Accept] Email trigger failed', { extra: { error: err.message } }));
-    }
+    // All post-response work (email, WhatsApp, push) runs AFTER the response
+    // via the platform-scheduled `after()` hook.
+    runInBackground(async () => {
+      const email = result._email;
+      if (!email) return;
 
-    /* Notify passenger via WhatsApp + FCM (non-blocking) */
-    if (result._email) {
+      if (email.to) {
+        const emailResult = await triggerRideBooked({
+          recipientEmail: email.to,
+          status: 'confirmed',
+          userName: email.userName,
+          bookingId: rideId,
+          pickupLocation: email.pickupLocation,
+          dropoffLocation: email.dropoffLocation,
+          dateTime: email.dateTime,
+          driverName: email.driverName,
+          vehicleDetails: email.vehicleDetails,
+          eta: email.eta,
+          totalAmount: email.totalAmount,
+          paymentMethod: email.paymentMethod,
+          trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL || ''}/ride/${rideId}`,
+        });
+        if (!emailResult.success) {
+          logger.warn('[Rides/Accept] Email trigger failed', { extra: { error: emailResult.error } });
+        }
+      }
+
       const notifyUserId = (result as any)._userId;
       if (notifyUserId) {
-        fetchUserForNotification(notifyUserId).then(u => {
-          if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.RIDE_ACCEPTED, {
-            driverName: result._email!.driverName,
-            plate:      result._email!.vehicleDetails,
-            eta:        result._email!.eta ?? '10–15 min',
-          }).catch(() => {});
-        }).catch(() => {});
+        const u = await fetchUserForNotification(notifyUserId);
+        if (u) {
+          await notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.RIDE_ACCEPTED, {
+            driverName: email.driverName,
+            plate:      email.vehicleDetails,
+            eta:        email.eta ?? '10–15 min',
+          });
+        }
       }
 
-      // WhatsApp ride-confirmed + driver-details (fire-and-forget)
-      if (result._email.passengerPhone) {
+      // WhatsApp ride-confirmed + driver-details
+      if (email.passengerPhone) {
         const waRide = {
           bookingId: rideId,
-          passenger: { name: result._email.userName, phone: result._email.passengerPhone },
+          passenger: { name: email.userName, phone: email.passengerPhone },
           driver: {
-            name: result._email.driverName,
-            phone: result._email.driverPhone ?? '',
-            rating: result._email.driverRating ?? 5,
+            name: email.driverName,
+            phone: email.driverPhone ?? '',
+            rating: email.driverRating ?? 5,
             vehicle: {
-              make: result._email.vehicleMake ?? 'Vehicle',
-              color: result._email.vehicleColor ?? 'N/A',
-              plate: result._email.licensePlate ?? '',
+              make: email.vehicleMake ?? 'Vehicle',
+              color: email.vehicleColor ?? 'N/A',
+              plate: email.licensePlate ?? '',
             },
           },
-          pickup: result._email.pickupLocation,
-          destination: result._email.dropoffLocation,
+          pickup: email.pickupLocation,
+          destination: email.dropoffLocation,
           currency: 'XAF',
-          estimatedFare: result._email.totalAmount,
-          eta: typeof result._email.eta === 'number' ? result._email.eta : 12,
+          estimatedFare: email.totalAmount,
+          eta: typeof email.eta === 'number' ? email.eta : 12,
         };
-        notifyRideConfirmed(waRide).catch(() => {});
-        notifyDriverDetails(waRide).catch(() => {});
+        await Promise.allSettled([notifyRideConfirmed(waRide), notifyDriverDetails(waRide)]);
       }
-    }
+    }, 'rides/accept:confirmations');
 
     return NextResponse.json({ success: result.success, chatId: result.chatId });
 

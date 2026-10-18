@@ -8,6 +8,7 @@
  * Each transition fans out via the unified notify service.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '@/lib/firebase-admin';
@@ -63,7 +64,9 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
   }
 
   await ref.update({ status: to, updatedAt: FieldValue.serverTimestamp() });
-  emitOrderEvent({ collection: collection as OrderCollection, docId: id, event: TRANSITIONS[to] }).catch(() => {});
+  runInBackground(async () => {
+    await emitOrderEvent({ collection: collection as OrderCollection, docId: id, event: TRANSITIONS[to] });
+  }, 'orders/transition:notify');
   return NextResponse.json({ ok: true, status: to });
 });
 

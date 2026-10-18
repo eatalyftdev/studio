@@ -21,6 +21,8 @@ import {
   type CustomSenderEntry,
   DEFAULT_SENDERS,
 } from './types';
+import { claimEmailSend, markEmailSent, releaseEmailClaim } from './idempotency';
+import { maskEmail, redactPii } from '@/lib/log-redact';
 
 export type { EmailSender, SenderRecord, SendersMap, CustomSenderEntry };
 export { DEFAULT_SENDERS };
@@ -35,6 +37,8 @@ export type EmailPayload = {
   from?: string | EmailSender;
   variables?: Record<string, string>;
   metadata?: any;
+  /** Dedupe key: a retry with the same key is suppressed (see ./idempotency). */
+  idempotencyKey?: string;
 };
 
 type ResolvedConfig = {
@@ -199,16 +203,31 @@ export async function sendEmail({
   from,
   variables,
   metadata,
+  idempotencyKey,
 }: EmailPayload) {
+  const releaseClaim = () => (idempotencyKey ? releaseEmailClaim(idempotencyKey) : Promise.resolve());
+
+  // Idempotency guard: a retry with the same key (or a resumed background task
+  // racing the original) must not send twice.
+  if (idempotencyKey) {
+    const decision = await claimEmailSend(idempotencyKey);
+    if (decision !== 'fresh') {
+      console.log(`[Mailgun] Duplicate send suppressed (${decision}) key=${idempotencyKey} to ${maskEmail(to)}`);
+      return { success: true, deduped: true };
+    }
+  }
+
   try {
     const { apiKey, domain, url, defaultFrom, senders, customSenders } = await resolveConfig();
 
     if (!apiKey) {
       console.error('[Mailgun] MISSING API KEY — set MAILGUN_API_KEY or configure via Admin > Email Control');
+      await releaseClaim();
       return { success: false, error: 'MAILGUN_API_KEY_MISSING' };
     }
     if (!domain) {
       console.error('[Mailgun] MISSING DOMAIN — set MAILGUN_DOMAIN or configure via Admin > Email Control');
+      await releaseClaim();
       return { success: false, error: 'MAILGUN_DOMAIN_MISSING' };
     }
 
@@ -235,7 +254,7 @@ export async function sendEmail({
     const mailgun = new Mailgun(FormData);
     const mg      = mailgun.client({ username: 'api', key: apiKey, url });
 
-    console.log(`[Mailgun] Sending "${subject}" → ${to} from ${fromAddress}`);
+    console.log(`[Mailgun] Sending "${subject}" → ${maskEmail(to)} from ${fromAddress}`);
 
     const response = await mg.messages.create(domain, {
       from: fromAddress,
@@ -257,19 +276,21 @@ export async function sendEmail({
       metadata:   metadata  || {},
     });
 
+    if (idempotencyKey) await markEmailSent(idempotencyKey);
     return { success: true, id: response.id };
 
   } catch (error) {
     const err = error as Record<string, any>;
     const status: number | undefined = err?.status || err?.response?.status;
     const body = err?.details || err?.response?.data || err?.message || 'Unknown';
+    const safeBody = redactPii(typeof body === 'string' ? body : JSON.stringify(body));
 
     if (status === 401) {
-      console.error('[Mailgun] 401 UNAUTHORIZED — Check API key and region (EU vs US):', JSON.stringify(body));
+      console.error('[Mailgun] 401 UNAUTHORIZED — Check API key and region (EU vs US):', safeBody);
     } else if (status === 403) {
-      console.error(`[Mailgun] 403 FORBIDDEN — Domain not verified (check SPF/DKIM/MX):`, JSON.stringify(body));
+      console.error(`[Mailgun] 403 FORBIDDEN — Domain not verified (check SPF/DKIM/MX):`, safeBody);
     } else {
-      console.error(`[Mailgun] Send failed (HTTP ${status || 'N/A'}):`, body);
+      console.error(`[Mailgun] Send failed (HTTP ${status || 'N/A'}):`, safeBody);
     }
 
     await logEmail({
@@ -281,6 +302,8 @@ export async function sendEmail({
       http_status: status || null,
     });
 
+    // Send failed (not delivered): release the claim so a retry can proceed.
+    await releaseClaim();
     return { success: false, error: err.message ?? 'Unknown', status };
   }
 }

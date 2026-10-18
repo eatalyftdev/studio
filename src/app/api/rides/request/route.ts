@@ -6,6 +6,7 @@ import { sendToMultipleTokens, extractTokens } from '@/ai/notifications';
 import { withAuth } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
 import { generatePublicId } from '@/lib/public-id';
+import { runInBackground } from '@/lib/background';
 
 const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
 const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
@@ -132,12 +133,12 @@ export const POST = withAuth(async (request, decoded) => {
 
     const tokens = extractTokens(bestPilot.data);
     if (tokens.length > 0) {
-      sendToMultipleTokens({
+      runInBackground(() => sendToMultipleTokens({
         tokens,
         title: "New Mission Alert! 🚕",
         body: `Ride requested to ${dropoffAddress.split(',')[0]}.`,
         data: { type: 'new_ride_request', rideId: rideRef.id, requestId: requestRef.id },
-      }).catch(() => { /* FCM failure is non-critical */ });
+      }), 'rides/request:driver-fcm');
     }
 
     // Read proximity radius from settings (default 20km for drivers)

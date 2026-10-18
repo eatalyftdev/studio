@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { fetchDriverRequestsInTx, syncDriverRequestsWrite } from '@/lib/sync-driver-request';
 import { verifyToken } from '@/lib/api-auth';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
+import { runInBackground } from '@/lib/background';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -62,17 +63,17 @@ export async function POST(request: NextRequest) {
       syncDriverRequestsWrite(tx, driverRequestsSnap, 'cancelled', ride.driverId);
     });
 
-    /* Notify user that their ride was cancelled (non-blocking) */
-    fetchUserForNotification(callerId).then(u => {
-      if (u) notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.RIDE_CANCELLED, {
+    /* Notify user that their ride was cancelled — after the response. */
+    runInBackground(async () => {
+      const u = await fetchUserForNotification(callerId);
+      if (u) await notifyUser(u, ['whatsapp', 'fcm'], NotificationEvent.RIDE_CANCELLED, {
         tripId: rideId,
         reason: 'Annulation demandée',
-      }).catch(() => {});
-    }).catch(() => {});
-    // Unified notify: inapp record for customer + driver (provider sends above).
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'rides', docId: rideId, event: 'ride.cancelled', channels: ['inapp'] }).catch(() => {}),
-    ).catch(() => {});
+      });
+      // Unified notify: inapp record for customer + driver (provider sends above).
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'rides', docId: rideId, event: 'ride.cancelled', channels: ['inapp'] });
+    }, 'rides/cancel:notify');
 
     return NextResponse.json({ success: true });
   } catch {

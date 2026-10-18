@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { requireAdmin } from '@/lib/api-auth';
@@ -37,9 +38,10 @@ export async function POST(request: NextRequest) {
 
     // Unified notify: customer + assigned agent (Firebase fallback path only —
     // the upstream microservice owns notifications when it handles the call).
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.assigned' }).catch(() => {}),
-    ).catch(() => {});
+    runInBackground(async () => {
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.assigned' });
+    }, 'services/food/admin-assign:notify');
 
     return NextResponse.json({ success: true, message: "Administrative dispatch confirmed." });
 

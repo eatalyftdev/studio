@@ -4,6 +4,7 @@
  * picked up by the notification scheduler (reminder_sent flag).
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -48,8 +49,9 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   }).select('id').maybeSingle();
   if (error || !data) return NextResponse.json({ error: 'VIEWING_FAILED', message: error?.message }, { status: 500 });
   // Unified notify: realtor gets viewing.requested instantly. Fire-and-forget.
-  import('@/lib/notify/listing-workflow').then((m) =>
-    m.emitListingEvent({ listingId: id, event: 'viewing.requested', params: { slot: parsed.data.scheduled_at } }).catch(() => {}),
-  ).catch(() => {});
+  runInBackground(async () => {
+    const m = await import('@/lib/notify/listing-workflow');
+    await m.emitListingEvent({ listingId: id, event: 'viewing.requested', params: { slot: parsed.data.scheduled_at } });
+  }, 'listings/viewings:notify');
   return NextResponse.json({ success: true, id: (data as { id: string }).id });
 }

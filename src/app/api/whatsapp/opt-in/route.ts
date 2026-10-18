@@ -31,8 +31,8 @@ export async function POST(request: NextRequest) {
 
   await optIn(phone, body.name, authResult.decoded.uid);
 
-  // Send opt-in confirmation template (fire-and-forget)
-  sendTemplateMessage({
+  // Send opt-in confirmation template (awaited: no detached work after response)
+  await sendTemplateMessage({
     to: phone,
     templateName: 'eatalyft_optin_confirm',
     languageCode: 'en',

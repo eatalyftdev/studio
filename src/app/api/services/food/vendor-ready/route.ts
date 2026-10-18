@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
@@ -31,9 +32,10 @@ export async function POST(request: NextRequest) {
     });
 
     // Unified notify: customer (order confirmed / being prepared).
-    import('@/lib/notify/order-workflow').then((m) =>
-      m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.confirmed' }).catch(() => {}),
-    ).catch(() => {});
+    runInBackground(async () => {
+      const m = await import('@/lib/notify/order-workflow');
+      await m.emitOrderEvent({ collection: 'food_orders', docId: orderId, event: 'order.confirmed' });
+    }, 'services/food/vendor-ready:notify');
 
     // In a production microservice, this would trigger an async task to /services/assign
     // For this prototype, we return the instruction to the client.

@@ -5,13 +5,32 @@
  */
 
 const { createServer } = require('http');
-const { parse } = require('url');
 const next = require('next');
 const { startWebSocketServer } = require('./websocket');
 
 const port = parseInt(process.env.PORT || '5000', 10);
 const hostname = process.env.HOST || '0.0.0.0';
 const dev = process.env.NODE_ENV !== 'production';
+
+// Parse the request URL without the legacy `url.parse` (Node DEP0169).
+// Next.js consumes the object we hand it (`pathname` + `query`), so building
+// the legacy shape from WHATWG `URL` keeps behaviour identical, warning-free.
+function parseRequestUrl(rawUrl) {
+  const base = `http://${hostname === '0.0.0.0' ? 'localhost' : hostname}:${port}`;
+  const url = new URL(rawUrl || '/', base);
+  const query = Object.create(null);
+  for (const [key, value] of url.searchParams) {
+    if (key in query) query[key] = [].concat(query[key], value);
+    else query[key] = value;
+  }
+  return {
+    pathname: url.pathname,
+    search: url.search,
+    query,
+    path: `${url.pathname}${url.search}`,
+    href: `${url.pathname}${url.search}`,
+  };
+}
 
 console.log(`\n > EataLyft Horizon starting on http://${hostname}:${port} (dev=${dev})\n`);
 
@@ -28,7 +47,7 @@ const handle = app.getRequestHandler();
 app.prepare().then(() => {
   createServer(async (req, res) => {
     try {
-      const parsedUrl = parse(req.url, true);
+      const parsedUrl = parseRequestUrl(req.url);
       await handle(req, res, parsedUrl);
     } catch (err) {
       console.error('Request handler error:', req.url, err);

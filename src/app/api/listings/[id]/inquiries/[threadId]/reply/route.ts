@@ -4,6 +4,7 @@
  * answered and notifies the other side in realtime.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -56,13 +57,14 @@ export async function POST(
 
   // Notify the other side (inapp + push per matrix).
   const otherSide = uid === owner ? t.user_uid : owner;
-  import('@/lib/notify/listing-workflow').then((m) =>
-    m.emitListingEvent({
+  runInBackground(async () => {
+    const m = await import('@/lib/notify/listing-workflow');
+    await m.emitListingEvent({
       listingId: id,
       event: 'inquiry.replied',
       extraTargets: [{ userId: otherSide }],
       params: { preview: parsed.data.message.slice(0, 120) },
-    }).catch(() => {}),
-  ).catch(() => {});
+    });
+  }, 'listings/inquiries/reply:notify');
   return NextResponse.json({ success: true, id: (reply as { id: string }).id });
 }
