@@ -7,9 +7,11 @@ import { auditDownload, type ManifestRow } from '@/lib/manifests/supabase';
 import { getClientIp } from '@/lib/api-auth';
 import { createHash } from 'node:crypto';
 import { manifestRef } from '@/lib/manifests/server';
+import { isValidId } from '@/lib/manifests/validate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 const noStore = { 'Cache-Control': 'private, no-store' };
 
@@ -24,7 +26,7 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
   }
   const manifestId = request.nextUrl.pathname.split('/').at(-2) ?? '';
-  if (!manifestId) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
+  if (!isValidId(manifestId)) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
   try {
     const { data, error } = await supabaseAdmin
       .from('bus_manifests')

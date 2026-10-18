@@ -10,6 +10,8 @@ export interface TripContext {
   tripId: string;
   agencyId: string;
   agencyName: string;
+  /** Public URL of the agency logo (shown in the on-screen + PDF header). */
+  agencyLogoUrl: string | null;
   origin: string;
   destination: string;
   departureAtMs: number | null;
@@ -52,19 +54,26 @@ export async function loadTripContext(tripId: string): Promise<TripContext | nul
   const t = snap.data()!;
   const capacity = Number(t.totalSeats ?? 0);
   let agencyName = String(t.agencyName ?? 'Agency');
+  let agencyLogoUrl: string | null = null;
   try {
     if (t.agencyId) {
       const aSnap = await db.collection('agencies').doc(String(t.agencyId)).get();
       if (aSnap.exists) {
         const a = aSnap.data()!;
         agencyName = String(a.businessName ?? a.name ?? agencyName);
+        // The uploaded agency picture may live under any of these fields
+        // (profile editor writes `logoUrl`); use the first https one.
+        const url =
+          a.logoUrl ?? a.logo ?? a.avatarUrl ?? a.photoURL ?? a.profilePictureUrl ?? a.imageUrl;
+        if (typeof url === 'string' && /^https?:\/\//i.test(url)) agencyLogoUrl = url;
       }
     }
-  } catch { /* name fallback stands */ }
+  } catch { /* name/logo fallback stands */ }
   return {
     tripId,
     agencyId: String(t.agencyId ?? ''),
     agencyName,
+    agencyLogoUrl,
     origin: String(t.origin ?? 'Unknown'),
     destination: String(t.destination ?? 'Unknown'),
     departureAtMs: msOf(t.departureAt ?? t.departureDate),
@@ -99,6 +108,30 @@ export async function loadTripTickets(tripId: string): Promise<ManifestTicketInp
       agencyId: t.agencyId ? String(t.agencyId) : undefined,
     };
   });
+}
+
+/**
+ * Fetch logo bytes for the PDF header. Best-effort: any failure (timeout,
+ * non-image, >1 MB) returns null and the PDF falls back to an initials badge.
+ * Never trusted as an arbitrary URL fetch target beyond http(s) + size cap.
+ */
+export async function loadAgencyLogoBytes(url: string | null): Promise<Uint8Array | null> {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+    if (!res.ok) return null;
+    const len = Number(res.headers.get('content-length') ?? 0);
+    if (len > 1_048_576) return null;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.byteLength === 0 || buf.byteLength > 1_048_576) return null;
+    return buf;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Short opaque reference id for server errors (PII-free). */

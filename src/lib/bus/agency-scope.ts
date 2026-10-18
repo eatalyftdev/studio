@@ -77,3 +77,21 @@ export function canAccessAgency(scope: AgencyScope, agencyId: string): boolean {
   if (scope.agencyIds === 'all') return true;
   return scope.agencyIds.includes(agencyId);
 }
+
+/**
+ * True only for the agency's manager/owner (or a platform admin). Used for
+ * manager-only writes such as the agency logo; sub-agents are excluded.
+ */
+export async function isAgencyManager(uid: string, agencyId: string): Promise<boolean> {
+  const db = getDb();
+  if (!db || !uid || !agencyId) return false;
+  if (agencyId === uid) return true;
+  try {
+    const snap = await db.collection('agencies').doc(agencyId).get();
+    if (!snap.exists) return false;
+    const a = snap.data() as Record<string, unknown>;
+    return a.managerId === uid || a.ownerId === uid;
+  } catch {
+    return false;
+  }
+}

@@ -10,6 +10,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
 import type { ManifestBuild } from './grouping';
+import { initialsBadge, sniffImageType } from './logo';
 
 export const MANIFEST_RED = rgb(0.863, 0.149, 0.149); // #DC2626
 export const MANIFEST_INK = rgb(0.039, 0.039, 0.039); // #0A0A0A
@@ -24,6 +25,8 @@ const CONTENT_W = PAGE_W - MARGIN * 2;
 export interface ManifestPdfInput {
   build: ManifestBuild;
   agencyName: string;
+  /** PNG/JPEG logo bytes; when absent an initials badge is drawn instead. */
+  agencyLogo?: Uint8Array | null;
   agencySlug: string;
   tripRef: string;
   origin: string;
@@ -127,8 +130,31 @@ export async function buildManifestPdf(input: ManifestPdfInput): Promise<Uint8Ar
     y -= 6;
   }
 
-  // ── Page-1 header ──
-  text(input.agencyName.toUpperCase(), MARGIN, y, 13, helvBold);
+  // ── Page-1 header (agency logo left, Eatalyft mark right) ──
+  let nameX = MARGIN;
+  if (input.agencyLogo && input.agencyLogo.byteLength > 0) {
+    try {
+      const kind = sniffImageType(input.agencyLogo);
+      const img = kind === 'jpeg'
+        ? await doc.embedJpg(input.agencyLogo)
+        : await doc.embedPng(input.agencyLogo);
+      const scale = Math.min(40 / img.width, 24 / img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      page.drawImage(img, { x: MARGIN, y: y - 6 + (24 - h) / 2, width: w, height: h });
+      nameX = MARGIN + w + 10;
+    } catch { nameX = MARGIN; }
+  }
+  if (nameX === MARGIN) {
+    const ini = initialsBadge(input.agencyName);
+    page.drawRectangle({ x: MARGIN, y: y - 5, width: 26, height: 20, color: MANIFEST_RED });
+    page.drawText(ini, {
+      x: MARGIN + 13 - helvBold.widthOfTextAtSize(ini, 10) / 2,
+      y: y, size: 10, font: helvBold, color: rgb(1, 1, 1),
+    });
+    nameX = MARGIN + 34;
+  }
+  text(input.agencyName.toUpperCase(), nameX, y, 13, helvBold);
   const eata = 'Eatalyft Bus System';
   text(eata, PAGE_W - MARGIN - helvBold.widthOfTextAtSize(eata, 9), y, 9, helvBold, MANIFEST_RED);
   y -= 16;

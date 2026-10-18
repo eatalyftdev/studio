@@ -12,7 +12,26 @@ function rules(): string {
 
 test('no manifest data lives in Firestore (Supabase only by design)', () => {
   const src = rules();
-  assert.ok(!/bus_manifest|manifest_pdf|trip-manifests/.test(src), 'manifests must not appear in Firestore rules');
+  assert.ok(!/bus_manifest|manifest_pdf|trip-manifests|agency-logos/.test(src), 'manifests must not appear in Firestore rules');
+});
+
+test('bus tickets are never world-readable (PII); reads are agency-staff scoped', () => {
+  const src = rules();
+  const i = src.indexOf('match /bus/{bookingId}');
+  assert.ok(i > -1, 'bus rules present');
+  const block = src.slice(i, i + 1400);
+  assert.ok(!/^\s*allow (?:read|get|list): if true\b/m.test(block), 'no public read of ticket PII');
+  assert.ok(block.includes("isAgencyStaff(resource.data.get('agencyId', '__none__'))"), 'ticket reads pinned to agency staff');
+});
+
+test('trips browse publicly but seat/trip writes are agency-scoped', () => {
+  const src = rules();
+  const i = src.indexOf('match /trips/{tripId}');
+  assert.ok(i > -1, 'trips rules present');
+  const block = src.slice(i, i + 700);
+  assert.ok(block.includes('allow read: if true'), 'browse is public (no PII)');
+  assert.ok(block.includes('isAgencyStaff(request.resource.data.agencyId)'), 'only agency staff create trips');
+  assert.ok(block.includes('bookedSeats') && block.includes('pendingSeats'), 'seat inventory restricted to the occupancy diff');
 });
 
 test('users cannot grant themselves a role through their own doc', () => {

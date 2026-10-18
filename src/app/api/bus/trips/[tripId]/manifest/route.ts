@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { manifestsEnabled } from '@/lib/manifests/flag';
+import { manifestsEnabled, manifestsAllowedForAgency } from '@/lib/manifests/flag';
 import { buildManifest, occupancy } from '@/lib/manifests/grouping';
 import { authorizeManifestAccess, scopeManifestForRole } from '@/lib/manifests/policy';
 import { latestManifest, saveManifest, setManifestPdf, sha256Hex } from '@/lib/manifests/supabase';
 import { buildManifestPdf, manifestFilename } from '@/lib/manifests/pdf';
-import { dateISOof, formatDouala, loadTripContext, loadTripTickets, manifestRef } from '@/lib/manifests/server';
+import { dateISOof, formatDouala, loadAgencyLogoBytes, loadTripContext, loadTripTickets, manifestRef } from '@/lib/manifests/server';
+import { isValidId } from '@/lib/manifests/validate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// PDF generation (pdf-lib + QR) plus a logo fetch needs headroom on serverless.
+export const maxDuration = 60;
 
 const noStore = { 'Cache-Control': 'no-store' };
 
@@ -30,11 +33,14 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
   }
   const tripId = request.nextUrl.pathname.split('/').at(-2) ?? '';
-  if (!tripId) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
+  if (!isValidId(tripId)) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
   try {
     const trip = await loadTripContext(tripId);
     if (!trip || !trip.agencyId) {
       return NextResponse.json({ error: 'MANIFEST_TRIP_NOT_FOUND' }, { status: 404, headers: noStore });
+    }
+    if (!manifestsAllowedForAgency(trip.agencyId)) {
+      return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
     }
     const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId);
     if (auth.role === 'none') {
@@ -47,6 +53,7 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     return NextResponse.json({
       trip: {
         tripId, agencyId: trip.agencyId, agencyName: trip.agencyName,
+        agencyLogoUrl: trip.agencyLogoUrl,
         origin: trip.origin, destination: trip.destination,
         departure: formatDouala(trip.departureAtMs),
         busId: trip.busId, plate: trip.plate, capacity: trip.capacity,
@@ -79,11 +86,14 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
   }
   const tripId = request.nextUrl.pathname.split('/').at(-2) ?? '';
-  if (!tripId) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
+  if (!isValidId(tripId)) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
   try {
     const trip = await loadTripContext(tripId);
     if (!trip || !trip.agencyId) {
       return NextResponse.json({ error: 'MANIFEST_TRIP_NOT_FOUND' }, { status: 404, headers: noStore });
+    }
+    if (!manifestsAllowedForAgency(trip.agencyId)) {
+      return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
     }
     const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId);
     // Only managers and admins mint snapshots; sub-agents preview/download.
@@ -118,9 +128,11 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     // PDF (reused when this exact version already has one).
     let pdfPath = manifest.pdf_path as string | null;
     if (!pdfPath) {
+      const agencyLogo = await loadAgencyLogoBytes(trip.agencyLogoUrl);
       const bytes = await buildManifestPdf({
         build: built,
         agencyName: trip.agencyName,
+        agencyLogo,
         agencySlug: slug(trip.agencyName),
         tripRef: tripId.slice(0, 10).toUpperCase(),
         origin: trip.origin,

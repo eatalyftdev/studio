@@ -10,6 +10,7 @@ import {
 } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
 import { parseQrPayload, QrParseError } from '@/lib/bus/tickets';
+import { verifyTicketToken } from '@/lib/tickets/qr-token';
 import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
@@ -111,10 +112,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: msg }, { status: 400 });
   }
 
+  // Signed QR tokens (ITEM 11): `eyt1.<payload>.<sig>` carry only the
+  // bookingId (opaque, no PII). Verify, then treat as the ticket id.
+  let qrPayloadValue = body.qrPayload;
+  let ticketIdValue = body.ticketId;
+  if (qrPayloadValue && qrPayloadValue.startsWith('eyt1.')) {
+    const claimed = verifyTicketToken(qrPayloadValue);
+    if (!claimed) {
+      return NextResponse.json({ success: false, error: 'Unrecognised ticket code.' }, { status: 400 });
+    }
+    ticketIdValue = claimed.bookingId;
+    qrPayloadValue = undefined;
+  }
+
   // Parse QR payload (v2 structured) or fall back to raw ticketId (v1 legacy).
   let qr;
   try {
-    qr = parseQrPayload({ ticketId: body.ticketId, qrPayload: body.qrPayload });
+    qr = parseQrPayload({ ticketId: ticketIdValue, qrPayload: qrPayloadValue });
   } catch (err) {
     const msg = err instanceof QrParseError ? err.message : 'Unrecognised ticket code.';
     return NextResponse.json({ success: false, error: msg }, { status: 400 });

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/api-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { manifestsEnabled } from '@/lib/manifests/flag';
+import { manifestsEnabled, manifestsAllowedForAgency } from '@/lib/manifests/flag';
 import { authorizeManifestAccess } from '@/lib/manifests/policy';
 import { manifestRef } from '@/lib/manifests/server';
+import { isValidId } from '@/lib/manifests/validate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,13 +21,16 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
   }
   const tripId = request.nextUrl.searchParams.get('tripId') || '';
-  if (!tripId) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
+  if (!isValidId(tripId)) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
   try {
     // Agency comes from the trip (Firestore truth) so tampered ids fail closed.
     const { loadTripContext } = await import('@/lib/manifests/server');
     const trip = await loadTripContext(tripId);
     if (!trip || !trip.agencyId) {
       return NextResponse.json({ error: 'MANIFEST_TRIP_NOT_FOUND' }, { status: 404, headers: noStore });
+    }
+    if (!manifestsAllowedForAgency(trip.agencyId)) {
+      return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
     }
     const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId);
     if (auth.role === 'none') {

@@ -19,6 +19,32 @@
 import { sendEmail } from './mailgun';
 import { templates } from './templates';
 import { buildTicketPayload, generateQrDataUrl } from './qr';
+import { renderTicketEmail, type TicketEmailData } from './ticketEmail';
+import { signTicketToken } from '@/lib/tickets/qr-token';
+
+function appBase(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL ?? 'https://eatalyft.cm').replace(/\/$/, '');
+}
+
+/**
+ * Hosted https QR URL for the branded email. Gmail blocks data URIs, so the
+ * renderer needs a PNG URL: `p.qrUrl`, else a signed token served by
+ * `/api/tickets/[id]/qr.png` (needs `TICKET_QR_SECRET`), else
+ * `BUS_TICKET_QR_BASE/<ref>.png`. When none resolve, the caller keeps the
+ * legacy inline-QR template so nothing regresses.
+ */
+function resolveQrUrl(p: BusTicketBookedPayload): string | undefined {
+  if (p.qrUrl && /^https:\/\//i.test(p.qrUrl)) return p.qrUrl;
+  const token = signTicketToken(p.bookingId);
+  if (token) {
+    return `${appBase()}/api/tickets/${encodeURIComponent(p.bookingId)}/qr.png?t=${encodeURIComponent(token)}`;
+  }
+  const base = process.env.BUS_TICKET_QR_BASE;
+  if (base && /^https:\/\//i.test(base)) {
+    return `${base.replace(/\/$/, '')}/${encodeURIComponent(p.referenceCode)}.png`;
+  }
+  return undefined;
+}
 
 // ─── Shared types ────────────────────────────────────────────────────────────
 
@@ -202,6 +228,18 @@ export interface BusTicketBookedPayload extends BaseEmailContext {
   downloadUrl?: string;
   /** Recipient language. The single confirmation is sent in EN or FR. */
   locale?: 'en' | 'fr';
+  /** Branded-template extras (all optional; defaults keep legacy output). */
+  agencyLogoUrl?: string;
+  eatalyftLogoUrl?: string;
+  boardingPoint?: string;
+  busId?: string;
+  arrivalMinutes?: number;
+  ticketUrl?: string;
+  pdfUrl?: string;
+  supportEmail?: string;
+  supportPhone?: string;
+  /** https PNG QR URL; when set the branded renderer is used (no data URIs). */
+  qrUrl?: string;
 }
 
 export async function triggerBusTicketBooked(p: BusTicketBookedPayload): Promise<TriggerResult> {
@@ -222,6 +260,52 @@ export async function triggerBusTicketBooked(p: BusTicketBookedPayload): Promise
     return { success: false, error: err, skipped: true };
   }
 
+  const locale = p.locale ?? 'en';
+  const qrUrl = resolveQrUrl(p);
+
+  // Preferred path: the branded ticket-email template (html + text, tag,
+  // click-tracking off, Reply-To support) — needs an https QR PNG URL.
+  if (qrUrl) {
+    const data: TicketEmailData = {
+      passengerName: p.userName,
+      recipientEmail: p.recipientEmail,
+      ticketRef: p.referenceCode,
+      agencyName: p.busCompany,
+      agencyLogoUrl: p.agencyLogoUrl,
+      eatalyftLogoUrl: p.eatalyftLogoUrl ?? `${appBase()}/logo.png`,
+      origin: p.pickupLocation,
+      destination: p.dropoffLocation,
+      departureIso: p.departureDateTime,
+      boardingPoint: p.boardingPoint,
+      busId: p.busId,
+      seats: Array.isArray(p.seatNumber) ? p.seatNumber : [p.seatNumber],
+      amountXaf: p.totalAmount,
+      paymentMethod: p.paymentMethod,
+      qrUrl,
+      ticketUrl: p.ticketUrl ?? `${appBase()}/user/activity`,
+      pdfUrl: p.pdfUrl ?? p.downloadUrl,
+      supportEmail: p.supportEmail ?? 'support@eatalyft.cm',
+      supportPhone: p.supportPhone,
+      arrivalMinutes: p.arrivalMinutes,
+    };
+    const { subject, html, text } = renderTicketEmail({ kind: 'confirmation', locale, data });
+    const result = await sendEmail({
+      to: p.recipientEmail,
+      subject,
+      html,
+      text,
+      templateName: 'busTicketBooked',
+      from: 'noreply',
+      tags: ['busTicketBooked', 'confirmation', locale],
+      replyTo: data.supportEmail,
+      noClickTracking: true,
+      metadata: { event: 'busTicketBooked', bookingId: p.bookingId, referenceCode: p.referenceCode, locale },
+      idempotencyKey: `busTicketBooked:${p.bookingId}:${p.referenceCode}`,
+    });
+    return result as TriggerResult;
+  }
+
+  // Legacy fallback: no https QR host configured — keep the inline-QR template.
   // Build a structured QR payload that scanners can validate against the boarding API
   const qrPayload = buildTicketPayload({
     bookingId: p.bookingId,
@@ -241,7 +325,7 @@ export async function triggerBusTicketBooked(p: BusTicketBookedPayload): Promise
     return { success: false, error: `QR generation failed: ${e.message}` };
   }
 
-  const fr = p.locale === 'fr';
+  const fr = locale === 'fr';
   const subject = fr
     ? `🎫 Votre Billet Bus — ${p.pickupLocation} → ${p.dropoffLocation}`
     : `🎫 Your Bus Ticket — ${p.pickupLocation} → ${p.dropoffLocation}`;
@@ -254,7 +338,7 @@ export async function triggerBusTicketBooked(p: BusTicketBookedPayload): Promise
     html: templates.busTicketBooked({ ...p, qrCodeDataUrl }),
     templateName: 'busTicketBooked',
     from: 'noreply',
-    metadata: { event: 'busTicketBooked', bookingId: p.bookingId, referenceCode: p.referenceCode, locale: p.locale ?? 'en' },
+    metadata: { event: 'busTicketBooked', bookingId: p.bookingId, referenceCode: p.referenceCode, locale },
     idempotencyKey: `busTicketBooked:${p.bookingId}:${p.referenceCode}`,
   });
   return result as TriggerResult;

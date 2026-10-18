@@ -33,10 +33,18 @@ export type EmailPayload = {
   to: string;
   subject: string;
   html: string;
+  /** Plain-text alternative (better deliverability; always send with html). */
+  text?: string;
   templateName: string;
   from?: string | EmailSender;
   variables?: Record<string, string>;
   metadata?: any;
+  /** Mailgun tags (sent as repeated `o:tag`). */
+  tags?: string[];
+  /** Reply-To address (e.g. support@…). */
+  replyTo?: string;
+  /** Disable click tracking so ticket links are not rewritten. */
+  noClickTracking?: boolean;
   /** Dedupe key: a retry with the same key is suppressed (see ./idempotency). */
   idempotencyKey?: string;
 };
@@ -199,10 +207,14 @@ export async function sendEmail({
   to,
   subject,
   html,
+  text,
   templateName,
   from,
   variables,
   metadata,
+  tags,
+  replyTo,
+  noClickTracking,
   idempotencyKey,
 }: EmailPayload) {
   const releaseClaim = () => (idempotencyKey ? releaseEmailClaim(idempotencyKey) : Promise.resolve());
@@ -261,6 +273,10 @@ export async function sendEmail({
       to:   [to],
       subject,
       html: processedHtml,
+      ...(text ? { text } : {}),
+      ...(replyTo ? { 'h:Reply-To': replyTo } : {}),
+      ...(tags && tags.length ? { 'o:tag': tags } : {}),
+      ...(noClickTracking ? { 'o:tracking-clicks': 'no' } : {}),
     });
 
     console.log(`[Mailgun] OK — message ID: ${response.id}`);

@@ -2068,3 +2068,106 @@ the test flagged shadowing).
   checklist (login, wallet, sheet-open-cancel, notifications, /api/health,
   KYC status, bus page, service page, logout) → ask before any push; after
   a push, report deployment id + first 15 min of error logs.
+
+## 40. Bus trip manifest finish (branch `feat/bus-trip-manifests`, NOT pushed)
+
+Extends the RUN C manifest feature (§37) — no second copy; no payment,
+ticket-purchase or money code touched. No SQL applied anywhere.
+
+- **ITEM 0 — real schema + read-only check.** ER in §37 is confirmed against
+  `20261002_bus_agency_schema.sql` (single txn, `BEGIN` L38 → `COMMIT` L283),
+  `20261005_bus_operations.sql` (`BEGIN` L9 → `COMMIT` L228) and
+  `20261011_bus_manifests.sql` (no explicit txn). The COMMIT-before-DDL defect
+  that `20261002` once had was already fixed by the D2 rewrite (§39) — current
+  `20261002` has no stray COMMIT; `20261005` has no ordering defect.
+  `supabase/checks/20261018_bus_tables_readonly.sql` is a **read-only** script
+  (catalog SELECTs only) to confirm tables/columns/RLS/grants/service-role
+  before applying anything; run it in the Supabase SQL editor.
+- **ITEM 2 — agency logo.** `POST /api/agency/logo` (manager-only; admin
+  bypass): magic-byte validation (PNG/JPEG only, SVG rejected, ≤1 MB —
+  `src/lib/manifests/logo.ts`, unit-tested), re-encoded with `sharp` to a
+  bounded 512px PNG, stored in the public `agency-logos` bucket, and
+  Firestore `agencies/{id}.logoUrl` updated (single source of truth). PDF
+  header embeds the logo (`ManifestPdfInput.agencyLogo`) with an initials
+  badge fallback; print/on-screen header shows logo + agency name + Eatalyft.
+  Bucket SQL is `20261018_agency_logos.sql` (+ reverse) — staging only.
+  The profile editor's logo upload now prefers this route (legacy S3 remains a
+  fallback).
+- **ITEM 1/7 — print view.** `ManifestsPage` has a Print action
+  (`window.print()`); `print:` styles hide chrome and render a print-only
+  header (logo/badge + agency name left, Eatalyft right); A4-safe.
+- **ITEM 4 — RLS suite.** `supabase/tests/bus_manifests_rls.sql` rewritten to
+  the full actor matrix (anon / customer-no-membership / sub-agent A / manager
+  A / manager B / admin) + downloads server-only + authenticated-write denial.
+  (Fixed a pre-existing contradiction where the "customer" seed was also a
+  member of agency A.)
+- **ITEM 5 — Firestore rules.** No manifest data in Firestore (static test).
+  Added assertions that `bus` tickets are never world-readable (PII) and
+  that `trips` browse public while seat/trip writes are agency-staff scoped.
+- **ITEM 6 — API hardening.** Manifest routes: `maxDuration` (60s generate,
+  30s pdf/logo), path/query id validation (`src/lib/manifests/validate.ts`,
+  400 on malformed ids) — no `url.parse` anywhere.
+- **ITEM 9 — staged rollout.** `BUS_MANIFESTS_AGENCY_IDS` (env, comma-separated
+  agency ids; empty = off for everyone, `*` = all) gates manifests per agency
+  (`manifestsAllowedForAgency`, checked after the trip's agencyId is resolved).
+  `BUS_MANIFESTS_ENABLED=true` remains a master override (default OFF).
+  Changing either needs a redeploy; wiring into the admin modules toggle is an
+  accepted follow-up. **Rollout:** (1) back up; (2) run the read-only check
+  (`supabase/checks/20261018_bus_tables_readonly.sql`); (3) apply
+  `20261011_bus_manifests.sql` (+ `20261018_agency_logos.sql`) on a STAGING
+  Supabase project and run `supabase/tests/bus_manifests_rls.sql`; (4) after
+  approval, apply to production; (5) verify; (6) set
+  `BUS_MANIFESTS_AGENCY_IDS=<one agency>` and compare a generated manifest to
+  the real tickets; (7) add the rest / `*`. **Rollback:** reverse migrations
+  `20261018_agency_logos_reverse.sql` then `20261011_bus_manifests_reverse.sql`,
+  and unset `BUS_MANIFESTS_AGENCY_IDS`.
+- **ITEM 10 — tests.** `tests/manifests-logo.test.ts` (validation, initials,
+  allowlist, id validation) + extended rules test; PDF/grouping/API suites
+  unchanged and green.
+- **Not done / deviation:** Poppins still unavailable (PDF uses Helvetica —
+  unchanged deviation); the admin `bus_transit` module toggle is documented as
+  the platform switch but the per-agency gate is the env allowlist; live
+  Vercel preview + a real manager logo round-trip not run here.
+
+## 41. Branded bus-ticket emails (confirmation / reminder / cancellation)
+
+- `src/lib/mail/ticketEmail.ts` — vendored pure renderer
+  `renderTicketEmail({ kind, locale, data }) -> { subject, html, text }`
+  (EN/FR, 600px table layout, brand #DC2626, agency logo + Eatalyft lockup,
+  dark mode, plain-text part). Every field is escaped; only `https:` URLs are
+  kept (data URIs dropped — Gmail blocks them; host the QR as a PNG URL).
+  Unit-tested in `tests/ticket-email.test.ts` (escaping, URL filtering,
+  Douala time, XAF EN/FR, seats, missing-optional fields).
+- `sendEmail` (`src/lib/mail/mailgun.ts`) now forwards optional `text`,
+  `tags` (`o:tag`), `replyTo` (`h:Reply-To`) and `noClickTracking`
+  (`o:tracking-clicks: no`) — additive, existing callers unchanged.
+- `triggerBusTicketBooked` uses the branded renderer when an https QR PNG URL
+  is available (`p.qrUrl`, else `BUS_TICKET_QR_BASE/<ref>.png`), sending one
+  email with html+text, `busTicketBooked`/`confirmation`/locale tags,
+  click-tracking off and Reply-To support. Without a QR host it falls back to
+  the legacy inline-QR template so nothing regresses.
+- **QR (built):** `src/lib/tickets/qr-token.ts` — HMAC-SHA256 URL token
+  (`eyt1.<payload>.<sig>`, payload = `{b:bookingId,e:exp}`; secret
+  `TICKET_QR_SECRET`, 30-day default TTL) gates access to the PNG.
+  `GET /api/tickets/[ticketId]/qr.png?t=` verifies the token (token bookingId
+  must match the path), looks up the ticket, and renders a QR whose content is
+  the scanner's v2 JSON payload (`{ bookingId, agencyId, stationId, tripId,
+  seatNumber, ticketRef, passengerName, origin, destination }`) so a sub-agent
+  can scan and validate it via `POST /api/agency/validate-ticket`; served
+  `private, max-age=60`. **Deviation from the pack README:** at the user's
+  request the QR now carries ticket identity details (name/seat/ref) rather
+  than an opaque token, for boarding validation. When the secret is set the
+  branded email path becomes the default; `validate-ticket` still accepts
+  `eyt1.` tokens and older JSON/raw QR codes. Unit-tested in
+  `tests/tickets-qr-token.test.ts`.
+- **Agency logo source:** the manifest/print/PDF header reads the agency's
+  uploaded profile picture (`agencies/{id}.logoUrl`, with fallbacks
+  `logo`/`avatarUrl`/`photoURL`/`profilePictureUrl`/`imageUrl`); the profile
+  editor already writes `logoUrl`, so profile and manifest stay one source.
+  No separate per-bus brand field exists in Firestore (`trips`/`fleet`); noted
+  as a non-issue.
+- **Still follow-up (not built):** scheduled reminder (needs a scheduler;
+  24h-before) and cancellation-email senders — the renderer supports all three
+  kinds but only confirmation is wired. Real-inbox test sends (Gmail/Outlook/
+  Apple/phone) and SPF/DKIM/DMARC verification are done by hand, not here.
+  Set `TICKET_QR_SECRET` (Vercel) or QR falls back to the legacy inline image.

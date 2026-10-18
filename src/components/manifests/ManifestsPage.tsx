@@ -14,8 +14,9 @@ import { useTranslation } from '@/lib/i18n';
 import { PageHeader, DataTable, EmptyState, SkeletonList } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Download, Eye, FileText, RefreshCw } from 'lucide-react';
+import { Download, Eye, FileText, Printer, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { initialsBadge } from '@/lib/manifests/logo';
 
 interface TripRow {
   id: string;
@@ -37,7 +38,7 @@ interface PreviewGroup {
 }
 
 interface Preview {
-  trip: { tripId: string; origin: string; destination: string; departure: string; busId: string; plate: string; capacity: number };
+  trip: { tripId: string; origin: string; destination: string; departure: string; busId: string; plate: string; capacity: number; agencyName?: string; agencyLogoUrl?: string | null };
   groups: PreviewGroup[];
   totals: { perAgent: Array<{ name: string; total: number }>; perMethod: Array<{ method: string; total: number }>; grand: number };
   excludedCount: number;
@@ -164,17 +165,19 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
   if (isUserLoading) return <SkeletonList rows={4} />;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
-      <PageHeader
-        title={t('manifest_title')}
-        sub={t('manifest_sub')}
-      />
+    <div className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6 print:m-0 print:max-w-none print:p-0">
+      <div className="print:hidden">
+        <PageHeader
+          title={t('manifest_title')}
+          sub={t('manifest_sub')}
+        />
+      </div>
       {disabled && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm" role="status">
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm print:hidden" role="status">
           {t('manifest_disabled')}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:hidden">
         <Input value={filterText} onChange={(e) => setFilterText(e.target.value)} placeholder={t('manifest_filter_search')} aria-label={t('manifest_filter_search')} className="h-11 rounded-xl" />
         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} aria-label={t('manifest_filter_status')} className="h-11 rounded-xl border border-border bg-background px-3 text-sm">
           <option value="all">{t('manifest_all')}</option>
@@ -186,6 +189,7 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
         <Input type="date" value={filterTo} onChange={(e) => setFilterTo(e.target.value)} aria-label={t('manifest_to')} className="h-11 rounded-xl" />
       </div>
 
+      <div className="print:hidden">
       {isLoading || !agencyId ? (
         <SkeletonList rows={4} />
       ) : filtered.length === 0 ? (
@@ -223,6 +227,7 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
           ]}
         />
       )}
+      </div>
 
       {openTrip && (
         <section aria-label={t('manifest_preview')} className="space-y-4 rounded-[1.75rem] border border-border/70 bg-card p-4 sm:p-6">
@@ -230,6 +235,20 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
             <SkeletonList rows={3} />
           ) : (
             <>
+              <div className="mb-3 hidden items-center justify-between gap-3 border-b-2 border-primary pb-2 print:flex">
+                <span className="flex items-center gap-3">
+                  {preview.trip.agencyLogoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={preview.trip.agencyLogoUrl} alt="" className="h-10 w-10 rounded object-contain" />
+                  ) : (
+                    <span className="flex h-10 w-10 items-center justify-center rounded bg-primary text-sm font-black text-primary-foreground">
+                      {initialsBadge(preview.trip.agencyName ?? '')}
+                    </span>
+                  )}
+                  <span className="text-lg font-black uppercase">{preview.trip.agencyName ?? ''}</span>
+                </span>
+                <span className="text-sm font-black text-primary">Eatalyft Bus System</span>
+              </div>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-black tracking-tight">{preview.trip.origin} → {preview.trip.destination}</h2>
@@ -239,9 +258,14 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
                     <p className="text-xs text-muted-foreground">{t('manifest_excluded')}: {preview.excludedCount}</p>
                   )}
                 </div>
-                <Button type="button" size="sm" variant="outline" className="h-11 min-h-[44px] rounded-xl" onClick={() => { setOpenTrip(null); setPreview(null); }}>
-                  {t('manifest_close')}
-                </Button>
+                <span className="flex flex-wrap gap-2 print:hidden">
+                  <Button type="button" size="sm" variant="outline" className="h-11 min-h-[44px] rounded-xl" onClick={() => window.print()}>
+                    <Printer size={15} className="mr-1.5" aria-hidden /> {t('manifest_print')}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" className="h-11 min-h-[44px] rounded-xl" onClick={() => { setOpenTrip(null); setPreview(null); }}>
+                    {t('manifest_close')}
+                  </Button>
+                </span>
               </div>
               {preview.savedVersion !== null && preview.savedHash !== preview.hash && (
                 <p className="flex items-center gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-600 dark:text-amber-400" role="status">
@@ -268,7 +292,7 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
                   </ul>
                 </div>
               ))}
-              <div>
+              <div className="print:hidden">
                 <h3 className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">
                   <FileText size={13} aria-hidden /> {t('manifest_saved')}
                 </h3>

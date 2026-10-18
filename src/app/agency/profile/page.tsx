@@ -209,6 +209,26 @@ export default function AgencyProfilePage() {
     const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file || !agencyRef) return;
+        // Preferred path: validated + re-encoded server route (PNG/JPEG, <=1 MB).
+        try {
+            const token = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+            if (token && resolvedAgencyId) {
+                const fd = new FormData();
+                fd.append('agencyId', resolvedAgencyId);
+                fd.append('file', file);
+                const res = await fetch('/api/agency/logo', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` },
+                    body: fd,
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    await updateDoc(agencyRef, { logoUrl: data.url, updatedAt: serverTimestamp() });
+                    toast({ title: "Identity Synchronized", description: "Agency brand logo has been updated." });
+                    return;
+                }
+            }
+        } catch { /* fall through to legacy uploader */ }
         const result = await uploadFile(file, 'agencies', { docType: 'logo', role: 'agency' });
         if (result) {
             await updateDoc(agencyRef, { logoUrl: result.publicUrl, updatedAt: serverTimestamp() });
