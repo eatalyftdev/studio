@@ -3,6 +3,12 @@ const { withSentryConfig } = require('@sentry/nextjs');
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
+  // Poppins WOFF files are read from disk at runtime by the manifest PDF route
+  // (pdf-lib + @pdf-lib/fontkit). Next's static tracer cannot see them, so
+  // include them explicitly or the serverless function 500s in production.
+  outputFileTracingIncludes: {
+    '/api/bus/manifests/[manifestId]/pdf': ['./src/app/fonts/poppins/*.woff'],
+  },
   // Vercel build (2 vCPU / 8 GB) OOMs in the post-compile bundling/type-check
   // phase. These flags reduce peak webpack memory (persistent-cache
   // serialization — the recurring "132kiB strings" warnings — plus worker

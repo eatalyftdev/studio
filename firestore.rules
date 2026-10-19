@@ -534,7 +534,14 @@ service cloud.firestore {
       allow list: if isAdmin() || isAccountant() ||
                   (isSignedIn() && isAgencyManager());
       allow create: if isAdmin();
-      allow update: if isOwner(subAgentId) || isAdmin() ||
+      // A sub-agent may edit their own doc but MUST NOT move themselves to
+      // another agency (membership) or set role-like fields — that would be a
+      // privilege escalation. The agency owner's write is limited to
+      // status/updatedAt (suspend/reactivate).
+      allow update: if isAdmin() ||
+                    (isOwner(subAgentId) &&
+                     !request.resource.data.diff(resource.data).affectedKeys()
+                       .hasAny(['managedAgencyId', 'agencyId', 'role', 'uid'])) ||
                     (isAgencyOwner(resource.data.managedAgencyId) &&
                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
       allow delete: if isAdmin();

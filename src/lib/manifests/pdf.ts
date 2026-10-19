@@ -1,16 +1,38 @@
 /**
- * Trip manifest PDF (C6) — server-side, Vercel-serverless safe (pdf-lib,
- * no native deps; Helvetica/Helvetica-Bold standard fonts cover French
- * accents via WinAnsi — no Poppins TTF ships in-repo, so brand identity is
- * carried by color (#DC2626), ink (#0A0A0A) and layout).
+ * Trip manifest PDF (C6) — server-side, Vercel-serverless safe (pdf-lib +
+ * @pdf-lib/fontkit, no native deps). Poppins (WOFF, latin) is embedded so the
+ * brand typeface and French accents render; if the font files are missing the
+ * code falls back to Helvetica/Helvetica-Bold (WinAnsi) rather than failing.
  *
  * A4, bilingual EN/FR labels, one table per seller group, header repeated
  * per page, no row splits, footer on every page with verification QR.
  */
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import QRCode from 'qrcode';
 import type { ManifestBuild } from './grouping';
 import { initialsBadge, sniffImageType } from './logo';
+
+const FONT_DIR = path.join(process.cwd(), 'src', 'app', 'fonts', 'poppins');
+
+async function embedBrandFonts(doc: PDFDocument): Promise<{ regular: PDFFont; bold: PDFFont }> {
+  try {
+    doc.registerFontkit(fontkit);
+    const [r, b] = await Promise.all([
+      readFile(path.join(FONT_DIR, 'Poppins-400.woff')),
+      readFile(path.join(FONT_DIR, 'Poppins-700.woff')),
+    ]);
+    const regular = await doc.embedFont(r, { subset: true });
+    const bold = await doc.embedFont(b, { subset: true });
+    return { regular, bold };
+  } catch {
+    const regular = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    return { regular, bold };
+  }
+}
 
 export const MANIFEST_RED = rgb(0.863, 0.149, 0.149); // #DC2626
 export const MANIFEST_INK = rgb(0.039, 0.039, 0.039); // #0A0A0A
@@ -88,8 +110,7 @@ const COLS = [
 
 export async function buildManifestPdf(input: ManifestPdfInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const helv = await doc.embedFont(StandardFonts.Helvetica);
-  const helvBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const { regular: helv, bold: helvBold } = await embedBrandFonts(doc);
 
   const sold = input.build.sold;
   const free = Math.max(0, input.capacity - sold);

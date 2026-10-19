@@ -344,6 +344,116 @@ export async function triggerBusTicketBooked(p: BusTicketBookedPayload): Promise
   return result as TriggerResult;
 }
 
+// ─── 🚌 Bus Ticket — reminder & cancellation (same renderer as booking) ──────
+
+/** Payload for lifecycle emails; cancellation may carry refund details. */
+export interface BusTicketLifecyclePayload extends BusTicketBookedPayload {
+  refundAmountXaf?: number;
+  refundNote?: string;
+}
+
+const REMINDER_WINDOW_MS = 36 * 60 * 60 * 1000; // send within 36h of departure
+
+/**
+ * A reminder should only go out when departure is still ahead of us and inside
+ * the window — callers (a scheduler) gate on this so a late/missed run cannot
+ * email passengers about a trip that already left.
+ */
+export function reminderWindowOk(departureIso: string, now: Date = new Date()): boolean {
+  const t = Date.parse(departureIso);
+  if (!Number.isFinite(t)) return false;
+  const delta = t - now.getTime();
+  return delta > 0 && delta <= REMINDER_WINDOW_MS;
+}
+
+function busEmailData(p: BusTicketLifecyclePayload, qrUrl: string): TicketEmailData {
+  return {
+    passengerName: p.userName,
+    recipientEmail: p.recipientEmail,
+    ticketRef: p.referenceCode,
+    agencyName: p.busCompany,
+    agencyLogoUrl: p.agencyLogoUrl,
+    eatalyftLogoUrl: p.eatalyftLogoUrl ?? `${appBase()}/logo.png`,
+    origin: p.pickupLocation,
+    destination: p.dropoffLocation,
+    departureIso: p.departureDateTime,
+    boardingPoint: p.boardingPoint,
+    busId: p.busId,
+    seats: Array.isArray(p.seatNumber) ? p.seatNumber : [p.seatNumber],
+    amountXaf: p.totalAmount,
+    paymentMethod: p.paymentMethod,
+    qrUrl,
+    ticketUrl: p.ticketUrl ?? `${appBase()}/user/activity`,
+    pdfUrl: p.pdfUrl ?? p.downloadUrl,
+    supportEmail: p.supportEmail ?? 'support@eatalyft.cm',
+    supportPhone: p.supportPhone,
+    arrivalMinutes: p.arrivalMinutes,
+    refundAmountXaf: p.refundAmountXaf,
+    refundNote: p.refundNote,
+  };
+}
+
+async function sendBusTicketLifecycle(
+  p: BusTicketLifecyclePayload,
+  kind: 'reminder' | 'cancellation',
+): Promise<TriggerResult> {
+  const err = validateBase(p, {
+    userName: p.userName,
+    bookingId: p.bookingId,
+    referenceCode: p.referenceCode,
+    busCompany: p.busCompany,
+    pickupLocation: p.pickupLocation,
+    dropoffLocation: p.dropoffLocation,
+    departureDateTime: p.departureDateTime,
+    seatNumber: p.seatNumber,
+    totalAmount: p.totalAmount,
+    paymentMethod: p.paymentMethod,
+  });
+  if (err) {
+    console.warn(`[EmailTrigger:busTicket${kind}] ${err}`);
+    return { success: false, error: err, skipped: true };
+  }
+  const locale = p.locale ?? 'en';
+  const qrUrl = resolveQrUrl(p);
+  if (!qrUrl) {
+    console.warn(`[EmailTrigger:busTicket${kind}] no https QR host configured; skipped`);
+    return { success: false, error: 'QR host not configured', skipped: true };
+  }
+  try {
+    const { subject, html, text } = renderTicketEmail({ kind, locale, data: busEmailData(p, qrUrl) });
+    const result = await sendEmail({
+      to: p.recipientEmail,
+      subject,
+      html,
+      text,
+      templateName: `busTicket${kind}`,
+      from: 'noreply',
+      tags: [`busTicket${kind}`, kind, locale],
+      replyTo: p.supportEmail ?? 'support@eatalyft.cm',
+      noClickTracking: true,
+      metadata: { event: `busTicket${kind}`, bookingId: p.bookingId, referenceCode: p.referenceCode, locale },
+      idempotencyKey: `busTicket${kind}:${p.bookingId}:${p.referenceCode}`,
+    });
+    return result as TriggerResult;
+  } catch (e: any) {
+    console.error(`[EmailTrigger:busTicket${kind}] failed:`, e?.message);
+    return { success: false, error: e?.message || 'send failed' };
+  }
+}
+
+/** Departure reminder — no-op unless the trip is inside the window. */
+export function triggerBusTicketReminder(p: BusTicketLifecyclePayload): Promise<TriggerResult> {
+  if (!reminderWindowOk(p.departureDateTime)) {
+    return Promise.resolve({ success: false, error: 'Outside reminder window', skipped: true });
+  }
+  return sendBusTicketLifecycle(p, 'reminder');
+}
+
+/** Cancellation notice — always sent (the caller only calls it on a real cancel). */
+export function triggerBusTicketCancelled(p: BusTicketLifecyclePayload): Promise<TriggerResult> {
+  return sendBusTicketLifecycle(p, 'cancellation');
+}
+
 // ─── 💰 Wallet Funded (EataPay) ──────────────────────────────────────────────
 
 export interface WalletFundedPayload extends BaseEmailContext {

@@ -20,6 +20,10 @@ const KNOWN_EXTERNAL = new Set([
   'profiles', 'memberships', 'organizations', 'app_settings', 'kyc_tier_limits',
   'integration_credentials', 'agency_profiles',
   'ip_blocklist', 'audit_logs',
+  // Supabase-managed schemas referenced as schema.table (storage.objects,
+  // auth.users, …) — the checker strips `public.` only, so a bare schema name
+  // would otherwise read as a missing table.
+  'storage', 'auth',
   'agencies', 'bus_branches', 'bus_trips', 'bus_tickets', 'bus_bookings',
   'buses', 'bus_routes', 'activity_logs',
   'conversations', 'conversation_members', 'messages', 'message_receipts',

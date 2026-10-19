@@ -53,11 +53,18 @@ interface Preview {
 
 interface SavedVersion {
   id: string;
+  trip_id?: string;
   version: number;
   status: string;
   generated_by: string;
   generated_at: string;
   totals: { grand?: number; sold?: number } | null;
+}
+
+function dayISO(offset: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().slice(0, 10);
 }
 
 function fmtDate(v: unknown): string {
@@ -83,6 +90,9 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
   const [versions, setVersions] = React.useState<SavedVersion[]>([]);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [disabled, setDisabled] = React.useState(false);
+  const [tab, setTab] = React.useState<'trips' | 'saved'>('trips');
+  const [agencyVersions, setAgencyVersions] = React.useState<SavedVersion[]>([]);
+  const [agencyLoading, setAgencyLoading] = React.useState(false);
   void scope;
 
   React.useEffect(() => {
@@ -91,6 +101,18 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
       setAgencyId(snap.exists() ? (snap.data().managedAgencyId || user.uid) : user.uid);
     }).catch(() => setAgencyId(user.uid));
   }, [user, firestore]);
+
+  React.useEffect(() => {
+    if (tab !== 'saved' || !agencyId) return;
+    let cancelled = false;
+    setAgencyLoading(true);
+    fetch(`/api/bus/manifests?agency=1&agencyId=${encodeURIComponent(agencyId)}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => { if (!cancelled) setAgencyVersions(d?.versions ?? []); })
+      .catch(() => { /* surfaced by the empty state */ })
+      .finally(() => { if (!cancelled) setAgencyLoading(false); });
+    return () => { cancelled = true; };
+  }, [tab, agencyId]);
 
   const tripsQuery = useMemoFirebase(() => {
     if (!firestore || !agencyId) return null;
@@ -177,6 +199,17 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
           {t('manifest_disabled')}
         </div>
       )}
+      <div className="flex gap-2 print:hidden" role="tablist" aria-label={t('manifest_title')}>
+        <Button type="button" role="tab" aria-selected={tab === 'trips'} variant={tab === 'trips' ? 'default' : 'outline'} className="h-11 min-h-[44px] rounded-xl" onClick={() => setTab('trips')}>
+          {t('manifest_tab_trips')}
+        </Button>
+        <Button type="button" role="tab" aria-selected={tab === 'saved'} variant={tab === 'saved' ? 'default' : 'outline'} className="h-11 min-h-[44px] rounded-xl" onClick={() => setTab('saved')}>
+          {t('manifest_tab_saved')}
+        </Button>
+      </div>
+
+      {tab === 'trips' && (
+      <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:hidden">
         <Input value={filterText} onChange={(e) => setFilterText(e.target.value)} placeholder={t('manifest_filter_search')} aria-label={t('manifest_filter_search')} className="h-11 rounded-xl" />
         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} aria-label={t('manifest_filter_status')} className="h-11 rounded-xl border border-border bg-background px-3 text-sm">
@@ -187,6 +220,13 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
         </select>
         <Input type="date" value={filterFrom} onChange={(e) => setFilterFrom(e.target.value)} aria-label={t('manifest_from')} className="h-11 rounded-xl" />
         <Input type="date" value={filterTo} onChange={(e) => setFilterTo(e.target.value)} aria-label={t('manifest_to')} className="h-11 rounded-xl" />
+      </div>
+
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <Button type="button" size="sm" variant="outline" className="h-9 rounded-full" onClick={() => { setFilterFrom(dayISO(-1)); setFilterTo(dayISO(-1)); }}>{t('manifest_yesterday')}</Button>
+        <Button type="button" size="sm" variant="outline" className="h-9 rounded-full" onClick={() => { setFilterFrom(dayISO(0)); setFilterTo(dayISO(0)); }}>{t('manifest_today')}</Button>
+        <Button type="button" size="sm" variant="outline" className="h-9 rounded-full" onClick={() => { setFilterFrom(dayISO(1)); setFilterTo(dayISO(1)); }}>{t('manifest_tomorrow')}</Button>
+        <Button type="button" size="sm" variant="ghost" className="h-9 rounded-full" onClick={() => { setFilterFrom(''); setFilterTo(''); }}>{t('manifest_all')}</Button>
       </div>
 
       <div className="print:hidden">
@@ -228,6 +268,31 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
         />
       )}
       </div>
+      </>
+      )}
+
+      {tab === 'saved' && (
+        <div className="print:hidden">
+          {agencyLoading ? (
+            <SkeletonList rows={3} />
+          ) : agencyVersions.length === 0 ? (
+            <EmptyState title={t('manifest_no_versions')} body={t('manifest_empty_body')} />
+          ) : (
+            <ul className="space-y-2">
+              {agencyVersions.map((v) => (
+                <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 px-3 py-2 text-sm">
+                  <span className="min-w-0 truncate">
+                    v{v.version} · {v.status} · {(v.totals?.grand ?? 0).toLocaleString('en-US')} XAF · {v.generated_at ? new Date(v.generated_at).toLocaleString() : '—'}{v.generated_by ? ` · ${v.generated_by}` : ''}
+                  </span>
+                  <Button type="button" size="sm" variant="outline" className="h-10 min-h-[40px] rounded-xl" disabled={busy === v.id} onClick={() => redownload(v.id)}>
+                    <Download size={14} className="mr-1.5" aria-hidden /> {t('manifest_download')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {openTrip && (
         <section aria-label={t('manifest_preview')} className="space-y-4 rounded-[1.75rem] border border-border/70 bg-card p-4 sm:p-6">

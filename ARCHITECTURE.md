@@ -2101,9 +2101,22 @@ ticket-purchase or money code touched. No SQL applied anywhere.
   A / manager B / admin) + downloads server-only + authenticated-write denial.
   (Fixed a pre-existing contradiction where the "customer" seed was also a
   member of agency A.)
-- **ITEM 5 — Firestore rules.** No manifest data in Firestore (static test).
-  Added assertions that `bus` tickets are never world-readable (PII) and
-  that `trips` browse public while seat/trip writes are agency-staff scoped.
+- **ITEM 5 — Firestore rules.** No manifest data lives in Firestore — manifest
+  snapshots are Supabase-only, so any `bus_manifests`/`manifests` path is
+  default-denied. Membership collections: `agencies` (managerId) and
+  `sub_agents` (managedAgencyId); role comes from the token claim
+  `request.auth.token.role`. New **emulator-based** suite
+  `tests/rules/firestore.rules.test.ts` (via `@firebase/rules-unit-testing`,
+  `npm run test:rules`, firebase.json `emulators.firestore` :8080) proves
+  manifest paths are denied, `bus` tickets are never world-readable, a user
+  cannot grant themselves a `role`, agency A cannot read agency B's sub-agent
+  membership, and public `trips` browse still works. **Security fix:** the
+  `sub_agents` update rule allowed the owner to change `managedAgencyId`
+  (self-service agency switch = privilege escalation); it now forbids
+  `managedAgencyId`/`agencyId`/`role`/`uid` changes by the owner while leaving
+  benign edits intact. Static assertions in
+  `tests/firestore-membership-rules.test.ts` remain. (Emulator not runnable in
+  this sandbox — no Java; run in CI.)
 - **ITEM 6 — API hardening.** Manifest routes: `maxDuration` (60s generate,
   30s pdf/logo), path/query id validation (`src/lib/manifests/validate.ts`,
   400 on malformed ids) — no `url.parse` anywhere.
@@ -2121,13 +2134,36 @@ ticket-purchase or money code touched. No SQL applied anywhere.
   the real tickets; (7) add the rest / `*`. **Rollback:** reverse migrations
   `20261018_agency_logos_reverse.sql` then `20261011_bus_manifests_reverse.sql`,
   and unset `BUS_MANIFESTS_AGENCY_IDS`.
+- **ITEM 7/2 — Poppins embedded.** The PDF now embeds Poppins (`@pdf-lib/fontkit`
+  reading `src/app/fonts/poppins/Poppins-{400,700}.woff`), wrapping every
+  `drawText` in the brand font; it falls back to Helvetica/Helvetica-Bold only
+  if the font files are missing. `next.config.js`
+  `outputFileTracingIncludes['/api/bus/manifests/[manifestId]/pdf']` ships the
+  WOFFs to the serverless function. `tests/bus-manifest-pdf.test.ts` decodes
+  the subset fonts through their ToUnicode CMaps (per font family) and asserts
+  `/BaseFont /Poppins` is present, so the content assertions keep working.
+- **ITEM 8 — Saved tab + date chips.** `ManifestsPage` gained a
+  `Trips | Saved` tab bar; the Saved tab lists recent agency manifests via
+  `GET /api/bus/manifests?agency=1&agencyId=…` (the id is verified against live
+  membership server-side, never trusted). Quick **Yesterday / Today / Tomorrow
+  / All** date chips were added next to the existing search/status/date range.
 - **ITEM 10 — tests.** `tests/manifests-logo.test.ts` (validation, initials,
-  allowlist, id validation) + extended rules test; PDF/grouping/API suites
-  unchanged and green.
-- **Not done / deviation:** Poppins still unavailable (PDF uses Helvetica —
-  unchanged deviation); the admin `bus_transit` module toggle is documented as
-  the platform switch but the per-agency gate is the env allowlist; live
-  Vercel preview + a real manager logo round-trip not run here.
+  allowlist, id validation), `tests/bus-manifest-pdf.test.ts` (Poppins +
+  ToUnicode decode), `tests/ticket-email.test.ts` (renderer + the new reminder
+  window / lifecycle triggers), emulator rules suite, static rules test.
+- **ITEM 0.2 — clean-DB test.** `supabase/checks/clean_db_test.sh` boots a
+  throwaway `postgres:16`, bootstraps the Supabase primitives the bus
+  migrations reference (roles, `auth.uid()`, `storage.*`), then applies
+  `20261002 → 20261005 → 20261011 → 20261018` with `ON_ERROR_STOP=1`.
+  `scripts/migration-order-check.mjs` now treats `storage`/`auth` as installed
+  schemas (it previously mis-flagged `storage.objects`), and reports OK for all
+  four bus migrations. **Not run here** — the Docker daemon was unreachable in
+  this environment.
+- **Not done / deviation:** the admin `bus_transit` module toggle is documented
+  as the platform switch but the per-agency gate is the env allowlist; live
+  Vercel preview, a real manager logo round-trip, and the clean-DB/Playwright
+  runs not executed here (no reachable Docker daemon; dev-server cold compile
+  exceeds the Playwright 300s webServer budget).
 
 ## 41. Branded bus-ticket emails (confirmation / reminder / cancellation)
 
@@ -2166,8 +2202,15 @@ ticket-purchase or money code touched. No SQL applied anywhere.
   editor already writes `logoUrl`, so profile and manifest stay one source.
   No separate per-bus brand field exists in Firestore (`trips`/`fleet`); noted
   as a non-issue.
-- **Still follow-up (not built):** scheduled reminder (needs a scheduler;
-  24h-before) and cancellation-email senders — the renderer supports all three
-  kinds but only confirmation is wired. Real-inbox test sends (Gmail/Outlook/
-  Apple/phone) and SPF/DKIM/DMARC verification are done by hand, not here.
-  Set `TICKET_QR_SECRET` (Vercel) or QR falls back to the legacy inline image.
+- **Reminder + cancellation senders (built):**
+  `triggerBusTicketReminder` (no-ops unless `reminderWindowOk` — departure is
+  ahead and within 36h) and `triggerBusTicketCancelled` (carries optional
+  `refundAmountXaf`/`refundNote`), both on `sendBusTicketLifecycle` reusing the
+  same renderer, tags (`busTicket<kind>`), Reply-To, click-tracking off and a
+  per-kind idempotency key. The scheduler that calls the reminder is external
+  (documented, not built). Unit-tested in `tests/ticket-email.test.ts`.
+- **Still follow-up (not built):** the reminder **scheduler** itself; real-inbox
+  test sends (Gmail/Outlook/Apple/phone) and SPF/DKIM/DMARC verification are
+  done by hand, not here. Set `TICKET_QR_SECRET` (Vercel) or QR falls back to
+  the legacy inline image. `.env` additions: `TICKET_QR_SECRET`,
+  `BUS_TICKET_QR_BASE`, `BUS_MANIFESTS_AGENCY_IDS`.

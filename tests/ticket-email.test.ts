@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { renderTicketEmail, esc, formatWhen, type TicketEmailData } from '../src/lib/mail/ticketEmail';
+import {
+  reminderWindowOk,
+  triggerBusTicketReminder,
+  triggerBusTicketCancelled,
+  type BusTicketLifecyclePayload,
+} from '../src/lib/mail/triggers';
 
 const BASE: TicketEmailData = {
   passengerName: 'Wilton Ndanga',
@@ -98,6 +104,42 @@ test('all user data is escaped in the HTML', () => {
   assert.ok(!evil.html.includes('<script>alert'));
   assert.ok(!evil.html.includes('onerror=1>') || evil.html.includes('&quot;&gt;'));
   assert.ok(evil.html.includes('&lt;script&gt;'));
+});
+
+const LIFE: BusTicketLifecyclePayload = {
+  recipientEmail: 'passenger@example.com',
+  status: 'confirmed',
+  userName: 'Wilton Ndanga',
+  bookingId: 'bk-1',
+  referenceCode: 'EYB-1',
+  busCompany: 'Vatican Express',
+  pickupLocation: 'Bamenda',
+  dropoffLocation: 'Yaoundé',
+  departureDateTime: '2026-10-21T06:30:00Z',
+  seatNumber: '12A',
+  totalAmount: 5000,
+  paymentMethod: 'MTN MoMo',
+  locale: 'en',
+};
+
+test('reminderWindowOk: inside the window only', () => {
+  const now = new Date('2026-10-20T06:30:00Z');
+  assert.equal(reminderWindowOk('2026-10-21T06:30:00Z', now), true);   // +24h
+  assert.equal(reminderWindowOk('2026-10-20T05:30:00Z', now), false);  // already past
+  assert.equal(reminderWindowOk('2026-10-23T06:30:00Z', now), false);  // +72h, too early
+  assert.equal(reminderWindowOk('nonsense', now), false);
+});
+
+test('reminder outside the window is skipped without sending', async () => {
+  const r = await triggerBusTicketReminder({ ...LIFE, departureDateTime: '2020-01-01T00:00:00Z' });
+  assert.equal(r.success, false);
+  assert.equal((r as { skipped?: boolean }).skipped, true);
+});
+
+test('cancellation with no recipient is skipped before any network call', async () => {
+  const r = await triggerBusTicketCancelled({ ...LIFE, recipientEmail: '' });
+  assert.equal(r.success, false);
+  assert.equal((r as { skipped?: boolean }).skipped, true);
 });
 
 test('cancellation includes the refund row when provided', () => {
