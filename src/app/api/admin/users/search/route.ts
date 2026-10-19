@@ -5,11 +5,12 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { withAdminAuth } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+async function searchUsers(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const q     = (searchParams.get('q') || '').trim();
   const role  = searchParams.get('role') || '';
@@ -54,3 +55,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
+
+export const GET = withAdminAuth(searchUsers);

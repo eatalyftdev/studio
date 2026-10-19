@@ -23,7 +23,7 @@ import { Timestamp }                  from 'firebase-admin/firestore';
 import { getAdminFirestore }          from '@/lib/firebase-admin';
 import { sendText, buildTemplateMessage } from '@/lib/meta-whatsapp';
 import type { WaTemplate }            from '@/lib/meta-whatsapp';
-import { corsHeaders, handleCors }    from '@/lib/api-auth';
+import { corsHeaders, handleCors, withAdminAuth } from '@/lib/api-auth';
 
 export const runtime    = 'nodejs';
 export const dynamic    = 'force-dynamic';
@@ -104,15 +104,9 @@ async function dispatchBroadcast(
 
 /* ── Route handler ───────────────────────────────────────────────────────── */
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function broadcast(request: NextRequest): Promise<NextResponse> {
   const preflight = handleCors(request);
   if (preflight) return preflight;
-
-  const authHeader = request.headers.get('Authorization') ?? '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
-  if (!token) {
-    return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-  }
 
   let body: {
     audience:        string;
@@ -150,15 +144,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const firestore = getAdminFirestore();
   if (!firestore) {
     return NextResponse.json({ error: 'Firestore unavailable' }, { status: 503 });
-  }
-
-  try {
-    const { getAdminAuth } = await import('@/lib/firebase-admin');
-    const auth = getAdminAuth();
-    if (!auth) throw new Error('Auth not initialized');
-    await auth.verifyIdToken(token);
-  } catch {
-    return NextResponse.json({ error: 'UNAUTHORIZED — invalid Firebase token' }, { status: 401 });
   }
 
   const message = template
@@ -233,6 +218,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     { headers: corsHeaders(origin) },
   );
 }
+
+export const POST = withAdminAuth(broadcast);
 
 export function OPTIONS(request: NextRequest) {
   const origin = request.headers.get('origin');

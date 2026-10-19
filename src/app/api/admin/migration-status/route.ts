@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDbPool } from '@/lib/supabase-server';
+import { withAdminAuth } from '@/lib/api-auth';
 
 const TABLES = [
   { name: 'profiles',          label: 'User Profiles',      category: 'core',      firebaseCollection: 'users' },
@@ -17,7 +18,13 @@ const TABLES = [
   { name: 'audit_logs',        label: 'Audit Logs',         category: 'system',    firebaseCollection: 'audit_logs' },
 ];
 
-export async function GET() {
+async function getMigrationStatus() {
+  // Operational tool — never available in production (interim guard; see
+  // docs/SECURITY-ADMIN-SURFACES-DESIGN.md).
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  }
+
   const pool = getDbPool();
   if (!pool) {
     return NextResponse.json({ error: 'Database not configured' }, { status: 503 });
@@ -58,3 +65,5 @@ export async function GET() {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
+
+export const GET = withAdminAuth(getMigrationStatus);
