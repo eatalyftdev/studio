@@ -4,6 +4,7 @@
  * (service role). No payment logic here.
  */
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { sniffImageType } from './logo';
 import type { ManifestTicketInput } from './grouping';
 
 export interface TripContext {
@@ -126,6 +127,11 @@ export async function loadAgencyLogoBytes(url: string | null): Promise<Uint8Arra
     if (len > 1_048_576) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.byteLength === 0 || buf.byteLength > 1_048_576) return null;
+    // Defense-in-depth: the manifest header/PDF only ever renders a real
+    // PNG or JPEG. If the stored logoUrl points at an SVG (or anything else,
+    // e.g. via a legacy unvalidated upload), fall back to the initials badge.
+    const kind = sniffImageType(buf);
+    if (kind !== 'png' && kind !== 'jpeg') return null;
     return buf;
   } catch {
     return null;

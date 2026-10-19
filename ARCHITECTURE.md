@@ -2182,35 +2182,107 @@ ticket-purchase or money code touched. No SQL applied anywhere.
   email with html+text, `busTicketBooked`/`confirmation`/locale tags,
   click-tracking off and Reply-To support. Without a QR host it falls back to
   the legacy inline-QR template so nothing regresses.
-- **QR (built):** `src/lib/tickets/qr-token.ts` â€” HMAC-SHA256 URL token
+- **QR (built, opaque):** `src/lib/tickets/qr-token.ts` â€” HMAC-SHA256 URL token
   (`eyt1.<payload>.<sig>`, payload = `{b:bookingId,e:exp}`; secret
   `TICKET_QR_SECRET`, 30-day default TTL) gates access to the PNG.
   `GET /api/tickets/[ticketId]/qr.png?t=` verifies the token (token bookingId
-  must match the path), looks up the ticket, and renders a QR whose content is
-  the scanner's v2 JSON payload (`{ bookingId, agencyId, stationId, tripId,
-  seatNumber, ticketRef, passengerName, origin, destination }`) so a sub-agent
-  can scan and validate it via `POST /api/agency/validate-ticket`; served
-  `private, max-age=60`. **Deviation from the pack README:** at the user's
-  request the QR now carries ticket identity details (name/seat/ref) rather
-  than an opaque token, for boarding validation. When the secret is set the
-  branded email path becomes the default; `validate-ticket` still accepts
-  `eyt1.` tokens and older JSON/raw QR codes. Unit-tested in
-  `tests/tickets-qr-token.test.ts`.
+  must match the path) and renders **that token** as the QR content â€” no name,
+  phone, amount or route text. A QR in an email/PDF is trivially forwarded or
+  photographed, so it carries only a booking id, an expiry and an unforgeable
+  signature. `POST /api/agency/validate-ticket` accepts `eyt1.` tokens (and
+  legacy JSON/raw codes), verifies the signature, then applies the pure
+  `decideTicketValidation` (`src/lib/tickets/validate.ts`): agency scope
+  (admins exempt), station lock, trip match, duplicate boarding (409), payment
+  (paid/confirmed) and cancelled/refunded. **Passenger name/seat are returned
+  only on success**; every rejection omits the ticket object. Tested in
+  `tests/tickets-qr-token.test.ts` and `tests/tickets-validate.test.ts`
+  (forged/tampered/expired tokens, cancelled, wrong-agency, wrong-station,
+  wrong-trip, unpaid, duplicate boarding) plus a regression guard that the
+  QR route reads no PII fields.
+- **Offline validation (documented follow-up, NOT built):** a compact payload
+  signed with an asymmetric key (devices hold only the public key) could let
+  stations validate without connectivity; still no name/phone in the payload.
+  It is not implemented now.
+- **Manifest verification QR:** the PDF footer QR encodes the verify URL
+  (`/verify/manifest/<id>`); that page shows validity, counts and totals only
+  (no names/phones/sellers), is public per `route-policy` (`PUBLIC_EXACT`),
+  awaits Next 15 `params`, and is rate-limited per IP.
+  (`tests/verify-manifest-page.test.ts`).
 - **Agency logo source:** the manifest/print/PDF header reads the agency's
   uploaded profile picture (`agencies/{id}.logoUrl`, with fallbacks
   `logo`/`avatarUrl`/`photoURL`/`profilePictureUrl`/`imageUrl`); the profile
   editor already writes `logoUrl`, so profile and manifest stay one source.
-  No separate per-bus brand field exists in Firestore (`trips`/`fleet`); noted
-  as a non-issue.
+  The dedicated upload route (`POST /api/agency/logo`) is manager-only,
+  validates by **magic bytes** (PNG/JPEG only, SVG rejected, â‰¤1 MB), re-encodes
+  with `sharp` to a bounded 512px PNG, stores an https public URL and writes
+  `logoUrl`. As defense-in-depth the consumer (`loadAgencyLogoBytes`) also
+  sniffs downloaded bytes and returns null for anything but PNG/JPEG, so an
+  unvalidated legacy upload can never reach the manifest/PDF (initials badge
+  fallback instead). Tested in `tests/manifests-logo.test.ts` +
+  `tests/manifests-logo-upload.test.ts` (spoofed SVG, oversized, consumer
+  rejection, manager-only/re-encode source assertions). The profile editor's
+  legacy S3 uploader remains a fallback for environments without the bucket;
+  the consumer check above makes it safe for manifests (recommended follow-up:
+  retire that fallback).
 - **Reminder + cancellation senders (built):**
   `triggerBusTicketReminder` (no-ops unless `reminderWindowOk` â€” departure is
   ahead and within 36h) and `triggerBusTicketCancelled` (carries optional
   `refundAmountXaf`/`refundNote`), both on `sendBusTicketLifecycle` reusing the
   same renderer, tags (`busTicket<kind>`), Reply-To, click-tracking off and a
-  per-kind idempotency key. The scheduler that calls the reminder is external
-  (documented, not built). Unit-tested in `tests/ticket-email.test.ts`.
-- **Still follow-up (not built):** the reminder **scheduler** itself; real-inbox
-  test sends (Gmail/Outlook/Apple/phone) and SPF/DKIM/DMARC verification are
-  done by hand, not here. Set `TICKET_QR_SECRET` (Vercel) or QR falls back to
-  the legacy inline image. `.env` additions: `TICKET_QR_SECRET`,
-  `BUS_TICKET_QR_BASE`, `BUS_MANIFESTS_AGENCY_IDS`.
+  per-kind idempotency key. Unit-tested in `tests/ticket-email.test.ts`.
+- **Reminder scheduler (built):** `GET|POST /api/cron/bus-reminders`
+  (`vercel.json` daily `0 3 * * *`; Vercel Hobby = once/day) scans trips
+  departing in the next **24â€“36h** and sends each paid ticket's reminder once,
+  guarded by `reminderSentAt` on the ticket (failure leaves it unset so the next
+  run retries). Cancelled/refunded/unpaid/outside-window tickets are skipped.
+  Auth is `CRON_SECRET` (Bearer); if unset the route returns **503
+  `CRON_SECRET_NOT_CONFIGURED`** instead of silently never sending. Pure
+  decision logic in `src/lib/mail/reminder-schedule.ts`, tested in
+  `tests/reminder-schedule.test.ts`. A Supabase `pg_cron` job was not chosen
+  because the reminder path reuses the Node Mailgun sender/renderer; GitHub
+  Actions scheduling was not chosen because Vercel crons are already configured
+  for this project and need no extra secret plumbing.
+- **Still follow-up (not built):** the offline asymmetric QR; real-inbox test
+  sends (Gmail light/dark, Outlook, Apple Mail, phone) and SPF/DKIM/DMARC
+  verification are done by hand, not here. `.env` additions:
+  `TICKET_QR_SECRET`, `BUS_TICKET_QR_BASE`, `BUS_MANIFESTS_AGENCY_IDS`,
+  `BUS_MANIFESTS_ENABLED`, `CRON_SECRET`.
+
+## 42. Manifests follow-up: privacy, CI and build hygiene
+
+- **Privacy (ITEM 1):** the ticket QR is opaque again (see §41). No PII is
+  encoded; validation scope/status checks run server-side and PII is returned
+  only to the authorized scanner.
+- **Committed vs local (ITEM 2):** the `/verify/manifest/[id]` page (Next 15
+  async `params`, rate-limited, totals-only) is committed here. Unrelated local
+  edits — `api/notifications` (drops an `export`), `api/promotions/feed`
+  (extracts `audienceOk` to `src/lib/promos/audience.ts`), the matching
+  `tests/promo-feed-safety.test.ts` import, and the untracked
+  `src/lib/promos/` — are NOT part of this branch and are left uncommitted
+  (recommended branch: `refactor/promos-audience`). `vercel.json` is committed:
+  `main` had `--max-old-space-size=6144`, this branch uses **4096** (the
+  `tests/sourcemap-deletion-scope.test.ts` contract; Vercel OOM fix).
+- **Build memory (ITEM 3):** `pdf.ts` now lazy-imports `pdf-lib`,
+  `@pdf-lib/fontkit` and `qrcode` inside `buildManifestPdf`, and the QR route
+  lazy-imports `qrcode`; the PDF module is referenced only by server routes.
+  Vendored fonts are limited to the two used weights (400/700). The failing
+  test was the NEW emulator rules file tripping the repo-wide
+  `tests/firestore-database-id.test.ts` `.firestore()` guard (it is an emulator
+  test context, not a database selector); that guard now excludes `tests/rules`.
+- **CI (ITEM 5):** `.github/workflows/manifests-ci.yml` adds blocking `rules`
+  (Java + Firestore emulator) and `db` (`RUN_RLS=1` clean-DB + RLS matrix)
+  jobs, plus a preview `e2e` job (`deployment_status` / manual dispatch) with a
+  10-minute Playwright `webServer` timeout and optional seeded-account auth
+  (`E2E_AGENCY_EMAIL`/`E2E_AGENCY_PASSWORD` ? `tests/e2e/auth.setup.ts`).
+  Until it runs on GitHub, **rules, RLS and migration order remain
+  unverified** in this workspace.
+- **Firestore rules (ITEM 6):** `sub_agents` update now allows an agency owner
+  to reassign a sub-agent **between agencies they own** (and suspend/reactivate)
+  while still blocking self-moves and moves to an agency they do not own;
+  admins may reassign anywhere. Allowed paths are tested in
+  `tests/rules/firestore.rules.test.ts`. Vercel does NOT deploy Firestore
+  rules — run, in order: (1) `npm run test:rules` green, (2) deploy rules so
+  the UI's permitted writes match, (3) merge/enable:
+  `npx firebase deploy --only firestore:rules --project studio-5970129460-290fb`.
+- **Cron (ITEM 7):** `/api/cron/bus-reminders` + daily Vercel cron (see §41).
+  Set `CRON_SECRET` in Vercel (Production and Preview); unset ? 503.

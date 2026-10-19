@@ -10,11 +10,14 @@ import { defineConfig, devices } from '@playwright/test';
  * container rather than at any per-page handler.
  *
  * Set E2E_BASE_URL to test a deployed preview instead of booting the dev
- * server locally.
+ * server locally. When E2E_AGENCY_EMAIL/PASSWORD are set, an `authenticated`
+ * project runs the signed-in manifests smoke using the stored session.
  */
 const PORT = 5000;
 const BASE_URL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 const USE_REMOTE = Boolean(process.env.E2E_BASE_URL);
+const AUTH_STATE = 'test-results/.auth/agency.json';
+const AUTH = Boolean(process.env.E2E_AGENCY_EMAIL && process.env.E2E_AGENCY_PASSWORD);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -30,11 +33,28 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop-chrome', use: { ...devices['Desktop Chrome'] } },
+    ...(AUTH ? [{ name: 'setup', testMatch: /auth\.setup\.ts/ }] : []),
+    {
+      name: 'desktop-chrome',
+      testIgnore: /(auth\.setup|manifests-authed)\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
     // Pixel 5 gives `hasTouch: true`, which is what the touch-scroll assertions
     // require. Without it the wheel path is exercised twice and the finger
     // path is never tested at all.
-    { name: 'mobile-chrome', use: { ...devices['Pixel 5'] } },
+    {
+      name: 'mobile-chrome',
+      testIgnore: /(auth\.setup|manifests-authed)\.ts/,
+      use: { ...devices['Pixel 5'] },
+    },
+    ...(AUTH
+      ? [{
+          name: 'authenticated',
+          dependencies: ['setup'],
+          testMatch: /manifests-authed\.spec\.ts/,
+          use: { ...devices['Desktop Chrome'], storageState: AUTH_STATE },
+        }]
+      : []),
   ],
   webServer: USE_REMOTE
     ? undefined
@@ -48,7 +68,8 @@ export default defineConfig({
         command: 'npx next dev -p 5000',
         url: BASE_URL,
         reuseExistingServer: true,
-        // A cold homepage compile on this repo is slow.
-        timeout: 300_000,
+        // A cold homepage compile on this repo is slow (CI/preview can be
+        // slower still), so allow up to 10 minutes for the server to answer.
+        timeout: 600_000,
       },
 });

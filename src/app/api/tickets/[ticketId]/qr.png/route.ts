@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import QRCode from 'qrcode';
 import { verifyTicketToken } from '@/lib/tickets/qr-token';
-import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,10 +9,14 @@ export const maxDuration = 15;
  * GET /api/tickets/[ticketId]/qr.png?t=<signed token>
  *
  * Public (mail clients fetch it without auth) but token-gated: the token is
- * HMAC-signed and expires, and its bookingId must match the path. The QR
- * encodes the ticket's identity details as the scanner's v2 JSON payload
- * (`{ bookingId, agencyId, stationId, tripId, ... }`) so a sub-agent can scan
- * and validate it with `POST /api/agency/validate-ticket`. No phone or amount.
+ * HMAC-signed, expires, and its bookingId must match the path.
+ *
+ * The QR encodes THAT opaque token (`eyt1.…`) — nothing else. A QR in an email
+ * or a PDF is trivially forwarded, screenshotted or photographed, so it must
+ * carry no personal data: only a booking id, an expiry and an unforgeable
+ * signature. The scanning endpoint (`POST /api/agency/validate-ticket`) verifies
+ * the signature, resolves the ticket, enforces agency/station/trip scope and
+ * returns the passenger name and seat to the authorized scanner only.
  */
 export async function GET(request: NextRequest) {
   const ticketId = request.nextUrl.pathname.split('/').at(-2) ?? '';
@@ -24,30 +26,9 @@ export async function GET(request: NextRequest) {
     return new NextResponse('forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  const payload: Record<string, unknown> = { bookingId: ticketId };
   try {
-    const db = getAdminFirestore();
-    if (db) {
-      const snap = await db.collection('bus').doc(ticketId).get();
-      if (snap.exists) {
-        const t = snap.data() as Record<string, unknown>;
-        const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
-        Object.assign(payload, {
-          agencyId: str(t.agencyId),
-          stationId: str(t.stationId),
-          tripId: str(t.tripId),
-          seatNumber: str(t.seatNumber),
-          ticketRef: str(t.ticketCode),
-          passengerName: str(t.customerName),
-          origin: str(t.from),
-          destination: str(t.to),
-        });
-      }
-    }
-  } catch { /* details are best-effort; the bookingId alone still validates */ }
-
-  try {
-    const png = await QRCode.toBuffer(JSON.stringify(payload), {
+    const { default: QRCode } = await import('qrcode');
+    const png = await QRCode.toBuffer(token, {
       type: 'png',
       width: 360,
       margin: 1,

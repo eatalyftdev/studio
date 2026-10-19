@@ -85,4 +85,13 @@ for f in "${MIGRATIONS[@]}"; do
   docker exec -i "$NAME" psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$f"
 done
 
+# ITEM 5: the RLS actor-matrix suite runs on the freshly migrated database
+# (anon / customer / sub-agent A / manager A / manager B / admin). Any RAISE
+# EXCEPTION inside the suite aborts psql (ON_ERROR_STOP) and fails the job.
+if [[ "${RUN_RLS:-0}" == "1" ]]; then
+  echo "== running RLS suite (supabase/tests/bus_manifests_rls.sql)"
+  docker exec -i "$NAME" psql -v ON_ERROR_STOP=1 -U postgres -d postgres \
+    < supabase/tests/bus_manifests_rls.sql
+fi
+
 echo "PASS: bus migrations applied in order on a clean database"

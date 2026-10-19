@@ -90,6 +90,61 @@ test('a sub-agent cannot switch their own agency (no membership escalation)', as
   await assertSucceeds(updateDoc(doc(subX, 'sub_agents', 'subX'), { status: 'suspended' }));
 });
 
+// ── ITEM 6: legitimate paths still work ─────────────────────────────────────
+
+test('a sub-agent can edit their own profile but not role/membership/uid', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'sub_agents', 'subP'), {
+      managedAgencyId: 'agencyA', name: 'Old', phone: '000', status: 'active',
+    });
+  });
+  const subP = env.authenticatedContext('subP', { role: 'sub_agent' }).firestore();
+  await assertSucceeds(updateDoc(doc(subP, 'sub_agents', 'subP'), { name: 'New', phone: '111' }));
+  await assertFails(updateDoc(doc(subP, 'sub_agents', 'subP'), { role: 'admin' }));
+  await assertFails(updateDoc(doc(subP, 'sub_agents', 'subP'), { uid: 'someone-else' }));
+  await assertFails(updateDoc(doc(subP, 'sub_agents', 'subP'), { agencyId: 'agencyB' }));
+});
+
+test('a manager can suspend a sub-agent in their agency', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'sub_agents', 'subS'), {
+      managedAgencyId: 'agencyA', status: 'active',
+    });
+  });
+  const managerA = env.authenticatedContext('agencyA', { role: 'agency_manager' }).firestore();
+  await assertSucceeds(updateDoc(doc(managerA, 'sub_agents', 'subS'), { status: 'suspended' }));
+});
+
+test('a manager can reassign a sub-agent between agencies they own', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'sub_agents', 'subM'), { managedAgencyId: 'agencyA', status: 'active' });
+    await setDoc(doc(db, 'agencies', 'agencyA'), { managerId: 'agencyA' });
+    await setDoc(doc(db, 'agencies', 'agencyA2'), { managerId: 'agencyA' });
+  });
+  const managerA = env.authenticatedContext('agencyA', { role: 'agency_manager' }).firestore();
+  await assertSucceeds(updateDoc(doc(managerA, 'sub_agents', 'subM'), { managedAgencyId: 'agencyA2' }));
+});
+
+test('a manager cannot hand a sub-agent to an agency they do not own', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'sub_agents', 'subN'), { managedAgencyId: 'agencyA', status: 'active' });
+    await setDoc(doc(db, 'agencies', 'agencyA'), { managerId: 'agencyA' });
+    await setDoc(doc(db, 'agencies', 'agencyB'), { managerId: 'someone-else' });
+  });
+  const managerA = env.authenticatedContext('agencyA', { role: 'agency_manager' }).firestore();
+  await assertFails(updateDoc(doc(managerA, 'sub_agents', 'subN'), { managedAgencyId: 'agencyB' }));
+});
+
+test('an admin can reassign a sub-agent to any agency', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'sub_agents', 'subAdm'), { managedAgencyId: 'agencyA' });
+  });
+  const admin = env.authenticatedContext('admin1', { role: 'admin' }).firestore();
+  await assertSucceeds(updateDoc(doc(admin, 'sub_agents', 'subAdm'), { managedAgencyId: 'agencyZ' }));
+});
+
 test('public trip browse still works', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'trips', 't1'), { agencyId: 'agencyA', origin: 'Douala', destination: 'Yaounde' });

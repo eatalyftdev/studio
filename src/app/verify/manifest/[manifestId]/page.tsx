@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
+import { headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { manifestsEnabled } from '@/lib/manifests/flag';
+import { serverRateLimit } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -9,13 +11,18 @@ export const dynamic = 'force-dynamic';
  * Public manifest verification — validity, counts and totals ONLY.
  * No personal data (no names, phones, sellers). The id is an unguessable
  * UUID; the page reveals nothing beyond what the QR already encodes.
+ * Public but rate-limited per IP (in-memory, non-persistent).
  */
-export default async function VerifyManifestPage({ params }: { params: { manifestId: string } }) {
+export default async function VerifyManifestPage({ params }: { params: Promise<{ manifestId: string }> }) {
   if (!manifestsEnabled()) notFound();
+  const hdrs = await headers();
+  const ip = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || hdrs.get('x-real-ip') || '0.0.0.0';
+  if (!serverRateLimit(ip, 'verify/manifest', 60, 60_000).allowed) notFound();
+  const { manifestId } = await params;
   const { data } = await supabaseAdmin
     .from('bus_manifests')
     .select('id, agency_id, trip_id, version, status, generated_at, data_hash, totals, trip_snapshot')
-    .eq('id', params.manifestId)
+    .eq('id', manifestId)
     .maybeSingle();
   if (!data) notFound();
   const m = data as {

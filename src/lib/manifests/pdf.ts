@@ -1,25 +1,32 @@
 /**
- * Trip manifest PDF (C6) — server-side, Vercel-serverless safe (pdf-lib +
- * @pdf-lib/fontkit, no native deps). Poppins (WOFF, latin) is embedded so the
- * brand typeface and French accents render; if the font files are missing the
- * code falls back to Helvetica/Helvetica-Bold (WinAnsi) rather than failing.
+ * Trip manifest PDF (C6) — server-side, Vercel-serverless safe.
+ *
+ * `pdf-lib`, `@pdf-lib/fontkit` and `qrcode` are imported LAZILY inside
+ * `buildManifestPdf`, so this module adds nothing to the eagerly-evaluated
+ * server graph and stays out of unrelated routes. Poppins (WOFF, latin) is
+ * embedded so the brand typeface and French accents render; if the font files
+ * are missing the code falls back to Helvetica/Helvetica-Bold (WinAnsi) rather
+ * than failing.
  *
  * A4, bilingual EN/FR labels, one table per seller group, header repeated
  * per page, no row splits, footer on every page with verification QR.
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import fontkit from '@pdf-lib/fontkit';
-import QRCode from 'qrcode';
+import type { PDFDocument, PDFFont, PDFPage, RGB } from 'pdf-lib';
 import type { ManifestBuild } from './grouping';
 import { initialsBadge, sniffImageType } from './logo';
 
+type PdfLib = typeof import('pdf-lib');
+
 const FONT_DIR = path.join(process.cwd(), 'src', 'app', 'fonts', 'poppins');
 
-async function embedBrandFonts(doc: PDFDocument): Promise<{ regular: PDFFont; bold: PDFFont }> {
+async function embedBrandFonts(
+  doc: PDFDocument,
+  deps: { fontkit: unknown; StandardFonts: PdfLib['StandardFonts'] },
+): Promise<{ regular: PDFFont; bold: PDFFont }> {
   try {
-    doc.registerFontkit(fontkit);
+    doc.registerFontkit(deps.fontkit as never);
     const [r, b] = await Promise.all([
       readFile(path.join(FONT_DIR, 'Poppins-400.woff')),
       readFile(path.join(FONT_DIR, 'Poppins-700.woff')),
@@ -28,16 +35,11 @@ async function embedBrandFonts(doc: PDFDocument): Promise<{ regular: PDFFont; bo
     const bold = await doc.embedFont(b, { subset: true });
     return { regular, bold };
   } catch {
-    const regular = await doc.embedFont(StandardFonts.Helvetica);
-    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const regular = await doc.embedFont(deps.StandardFonts.Helvetica);
+    const bold = await doc.embedFont(deps.StandardFonts.HelveticaBold);
     return { regular, bold };
   }
 }
-
-export const MANIFEST_RED = rgb(0.863, 0.149, 0.149); // #DC2626
-export const MANIFEST_INK = rgb(0.039, 0.039, 0.039); // #0A0A0A
-const GREY = rgb(0.42, 0.45, 0.5);
-const LIGHT_LINE = rgb(0.89, 0.9, 0.92);
 
 const PAGE_W = 595.28;
 const PAGE_H = 841.89;
@@ -109,8 +111,17 @@ const COLS = [
 ] as const;
 
 export async function buildManifestPdf(input: ManifestPdfInput): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+  const fontkit = (await import('@pdf-lib/fontkit')).default;
+  const { default: QRCode } = await import('qrcode');
+
   const doc = await PDFDocument.create();
-  const { regular: helv, bold: helvBold } = await embedBrandFonts(doc);
+  const { regular: helv, bold: helvBold } = await embedBrandFonts(doc, { fontkit, StandardFonts });
+
+  const MANIFEST_RED: RGB = rgb(0.863, 0.149, 0.149); // #DC2626
+  const MANIFEST_INK: RGB = rgb(0.039, 0.039, 0.039); // #0A0A0A
+  const GREY: RGB = rgb(0.42, 0.45, 0.5);
+  const LIGHT_LINE: RGB = rgb(0.89, 0.9, 0.92);
 
   const sold = input.build.sold;
   const free = Math.max(0, input.capacity - sold);
@@ -130,11 +141,11 @@ export async function buildManifestPdf(input: ManifestPdfInput): Promise<Uint8Ar
     return false;
   };
 
-  function text(t: string, x: number, yy: number, size: number, font: PDFFont = helv, color = MANIFEST_INK) {
+  function text(t: string, x: number, yy: number, size: number, font: PDFFont = helv, color: RGB = MANIFEST_INK) {
     page.drawText(winAnsi(t), { x, y: yy, size, font, color });
   }
 
-  function rule(yy: number, color = MANIFEST_RED, thickness = 2) {
+  function rule(yy: number, color: RGB = MANIFEST_RED, thickness = 2) {
     page.drawLine({ start: { x: MARGIN, y: yy }, end: { x: PAGE_W - MARGIN, y: yy }, thickness, color });
   }
 

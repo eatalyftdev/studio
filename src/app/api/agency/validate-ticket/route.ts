@@ -11,6 +11,8 @@ import {
 import { logger } from '@/lib/server-logger';
 import { parseQrPayload, QrParseError } from '@/lib/bus/tickets';
 import { verifyTicketToken } from '@/lib/tickets/qr-token';
+import { decideTicketValidation, type TicketRecord } from '@/lib/tickets/validate';
+import { resolveAgencyScope } from '@/lib/bus/agency-scope';
 import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
@@ -22,25 +24,11 @@ const BodySchema = z.object({
   tripId: z.string().trim().max(128).optional(),
 }).refine((v) => v.ticketId || v.qrPayload, { message: 'ticketId or qrPayload is required' });
 
-type TicketData = {
-  id: string;
-  checkedIn?: boolean;
-  checkedInAt?: unknown;
-  paymentStatus?: string;
-  status?: string;
-  agencyId?: string;
-  stationId?: string;
-  tripId?: string;
-  customerName?: string;
-  seatNumber?: string;
-  from?: string;
-  to?: string;
-  [key: string]: unknown;
+type ScannerInfo = {
+  stationId: string | null;
+  role: string;
+  agencyIds: string[] | 'all';
 };
-
-type TxResult =
-  | { ok: false; status: number; error: string; ticket?: TicketData }
-  | { ok: true; ticket: TicketData };
 
 /** Fire-and-forget mirror into the immutable Supabase activity log. */
 function mirrorActivityLog(entry: {
@@ -135,124 +123,109 @@ export async function POST(request: NextRequest) {
   }
   const { ticketId } = qr;
 
-  // Load scanner's stationId + role from their user profile
-  let scannerStationId: string | null = null;
-  let scannerRole = 'station_staff';
+  // Load the scanner's station, role and agency scope from their profile.
+  const scanner: ScannerInfo = { stationId: null, role: 'station_staff', agencyIds: [] };
   try {
     const scannerSnap = await db.collection('users').doc(scannerUid).get();
     if (scannerSnap.exists) {
       const scannerData = scannerSnap.data();
-      scannerStationId = scannerData?.stationId || scannerData?.managedStationId || null;
-      scannerRole = scannerData?.role || 'station_staff';
+      scanner.stationId = scannerData?.stationId || scannerData?.managedStationId || null;
+      scanner.role = scannerData?.role || 'station_staff';
     }
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : 'Unknown error';
     logger.warn('validate-ticket: could not load scanner profile', { extra: { err: message } });
   }
+  try {
+    const scope = await resolveAgencyScope(scannerUid);
+    scanner.agencyIds = scope.agencyIds;
+    if (!scanner.role || scanner.role === 'station_staff') scanner.role = scope.role || scanner.role;
+  } catch { /* scope stays empty → agency-scoped tickets are rejected */ }
 
   const ticketRef = db.collection('bus').doc(ticketId);
 
   try {
-    const result: TxResult = await db.runTransaction(async (tx) => {
+    const result = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ticketRef);
+      if (!snap.exists) return { found: false as const };
 
-      if (!snap.exists) {
-        return { ok: false, status: 404, error: 'Ticket not found. This may be a counterfeit.' };
-      }
-
-      const data = snap.data() as Omit<TicketData, 'id'>;
-      const ticket: TicketData = { id: snap.id, ...data };
-
-      // Station-locked validation: prevent cross-station fraud
-      // Only enforce when both the ticket and scanner have a stationId set
-      const ticketStation = ticket.stationId || qr.stationId;
-      if (ticketStation && scannerStationId && ticketStation !== scannerStationId) {
-        return {
-          ok: false,
-          status: 403,
-          error: `Wrong station. This ticket is for station ${ticketStation}.`,
-          ticket,
-        };
-      }
-
-      // Departure match: the ticket must belong to the trip being boarded.
-      const expectedTrip = body.tripId || null;
-      const ticketTrip = ticket.tripId || qr.tripId;
-      if (expectedTrip && ticketTrip && expectedTrip !== ticketTrip) {
-        return {
-          ok: false,
-          status: 400,
-          error: `Wrong trip. This ticket is for trip ${ticketTrip}.`,
-          ticket,
-        };
-      }
-
-      // Anti-fraud: already checked in
-      if (ticket.checkedIn === true) {
-        return { ok: false, status: 400, error: 'Already used', ticket };
-      }
-
-      // Payment check
-      if (ticket.paymentStatus && ticket.paymentStatus !== 'paid' && ticket.paymentStatus !== 'confirmed') {
-        return {
-          ok: false,
-          status: 400,
-          error: `Payment not confirmed (status: ${ticket.paymentStatus})`,
-          ticket,
-        };
-      }
-
-      // Status check
-      if (ticket.status === 'cancelled' || ticket.status === 'refunded') {
-        return { ok: false, status: 400, error: `Ticket is ${ticket.status}. Entry denied.`, ticket };
-      }
-
-      // Mark as checked in inside the transaction
-      tx.update(ticketRef, {
-        checkedIn: true,
-        checkedInAt: FieldValue.serverTimestamp(),
-        checkedInBy: scannerUid,
+      const data = snap.data() as Omit<TicketRecord, 'id'>;
+      const ticket: TicketRecord = { id: snap.id, ...data };
+      const decision = decideTicketValidation(ticket, {
+        agencyIds: scanner.agencyIds,
+        stationId: scanner.stationId,
+        role: scanner.role,
+        expectedTripId: body.tripId || qr.tripId || null,
       });
 
-      return { ok: true, ticket };
+      if (decision.ok) {
+        // Mark as boarded inside the transaction (atomic duplicate-boarding guard).
+        tx.update(ticketRef, {
+          checkedIn: true,
+          checkedInAt: FieldValue.serverTimestamp(),
+          checkedInBy: scannerUid,
+        });
+      }
+      return { found: true as const, decision, ticket };
     });
 
-    if (!result.ok) {
+    if (!result.found) {
       mirrorActivityLog({
         actorId: scannerUid,
-        actorRole: scannerRole,
+        actorRole: scanner.role,
         action: 'ticket_verify_rejected',
         entityId: ticketId,
-        agencyId: (result.ticket?.agencyId as string) || null,
+        agencyId: null,
         before: null,
-        after: { error: result.error, stationId: scannerStationId },
+        after: { code: 'NOT_FOUND', stationId: scanner.stationId },
         ip,
       });
       return NextResponse.json(
-        { success: false, error: result.error, ticket: result.ticket ?? null },
-        { status: result.status }
+        { success: false, code: 'NOT_FOUND', error: 'Ticket not found. This may be a counterfeit.' },
+        { status: 404 },
       );
     }
 
-    const { ticket } = result;
-    const agencyId  = ticket.agencyId || '';
-    const stationId = ticket.stationId || qr.stationId || '';
+    const { decision, ticket } = result;
+    const agencyId = (ticket.agencyId as string) || '';
+    const stationId = (ticket.stationId as string) || qr.stationId || '';
 
-    // Write audit log outside the transaction (non-blocking)
+    if (!decision.ok) {
+      // PII (name/seat) is NEVER returned on a rejection.
+      mirrorActivityLog({
+        actorId: scannerUid,
+        actorRole: scanner.role,
+        action: 'ticket_verify_rejected',
+        entityId: ticketId,
+        agencyId: agencyId || null,
+        before: null,
+        after: { code: decision.code, stationId: scanner.stationId, tripId: ticket.tripId || null },
+        ip,
+      });
+      return NextResponse.json(
+        { success: false, code: decision.code, error: decision.message },
+        { status: decision.status },
+      );
+    }
+
+    // Authorized scanner only: the passenger view travels back here.
+    const { passenger } = decision;
+
+    // Write audit log outside the transaction (non-blocking; server-side trail).
     db.collection('audits').add({
       action: 'ticket_validated',
       ticketId,
       agencyId,
       stationId,
-      tripId:       ticket.tripId || '',
-      userId:       scannerUid,
-      customerName: ticket.customerName || '',
-      timestamp:    FieldValue.serverTimestamp(),
+      tripId: ticket.tripId || '',
+      userId: scannerUid,
+      customerName: passenger.name || '',
+      timestamp: FieldValue.serverTimestamp(),
     }).catch((e: Error) => logger.warn('validate-ticket: audit write failed', { extra: { err: e.message } }));
 
     mirrorActivityLog({
       actorId: scannerUid,
-      actorRole: scannerRole,
+      actorRole: scanner.role,
       action: 'ticket_verified',
       entityId: ticketId,
       agencyId: agencyId || null,
@@ -263,7 +236,20 @@ export async function POST(request: NextRequest) {
 
     logger.info('validate-ticket: success', { userId: scannerUid, extra: { ticketId, agencyId, stationId } });
 
-    return NextResponse.json({ success: true, message: 'Valid — checked in', ticket });
+    return NextResponse.json({
+      success: true,
+      message: 'Valid — checked in',
+      ticket: {
+        id: ticket.id,
+        agencyId,
+        stationId,
+        tripId: ticket.tripId || null,
+        seatNumber: passenger.seat,
+        customerName: passenger.name,
+        from: passenger.origin,
+        to: passenger.destination,
+      },
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     logger.error('validate-ticket: error', { userId: scannerUid, extra: { err: message, ticketId } });

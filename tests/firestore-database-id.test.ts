@@ -50,8 +50,19 @@ const SCAN_DIRS = ['src', 'mobile', 'apps', 'scripts', 'tests'].filter((d) =>
  *  it would report its own template literals as offenders. */
 const SELF = path.join('tests', 'firestore-database-id.test.ts');
 
+/**
+ * The Firestore emulator rules suite talks to a LOCAL emulator through
+ * `@firebase/rules-unit-testing`, whose `.firestore()` is a test context (it
+ * takes no database id and never reaches the live project), so it is out of
+ * scope for this guard.
+ */
+const RULES_DIR = path.join('tests', 'rules') + path.sep;
+
 const FILES = SCAN_DIRS.flatMap((d) =>
-  walk(path.join(ROOT, d)).filter((f) => path.relative(ROOT, f) !== SELF),
+  walk(path.join(ROOT, d)).filter((f) => {
+    const rel = path.relative(ROOT, f);
+    return rel !== SELF && !rel.startsWith(RULES_DIR);
+  }),
 );
 
 /**
