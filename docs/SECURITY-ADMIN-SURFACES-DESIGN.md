@@ -201,6 +201,12 @@ for non-admin source IPs before/after the deploy date.
 
 ## 7. Pre-merge verification (required before merging this branch)
 
+> **Temporary build allowance — remove before merge.** `vercel.json` is strict JSON
+> (comments are not supported), so the preview allowlist lives in `ignoreCommand`:
+> `security/interim-admin-guards` was added to the existing `main` /
+> `feat/bus-trip-manifests` exclusions. Delete that clause in the merge commit so
+> only `main` deploys afterwards.
+
 Deploy the branch to a **preview** (no push/merge yet) and verify with real admin
 accounts:
 
