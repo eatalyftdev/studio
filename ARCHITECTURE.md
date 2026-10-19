@@ -2250,15 +2250,15 @@ ticket-purchase or money code touched. No SQL applied anywhere.
 
 ## 42. Manifests follow-up: privacy, CI and build hygiene
 
-- **Privacy (ITEM 1):** the ticket QR is opaque again (see §41). No PII is
+- **Privacy (ITEM 1):** the ticket QR is opaque again (see ï¿½41). No PII is
   encoded; validation scope/status checks run server-side and PII is returned
   only to the authorized scanner.
 - **Committed vs local (ITEM 2):** the `/verify/manifest/[id]` page (Next 15
   async `params`, rate-limited, totals-only) is committed here. Unrelated local
-  edits — `api/notifications` (drops an `export`), `api/promotions/feed`
+  edits ï¿½ `api/notifications` (drops an `export`), `api/promotions/feed`
   (extracts `audienceOk` to `src/lib/promos/audience.ts`), the matching
   `tests/promo-feed-safety.test.ts` import, and the untracked
-  `src/lib/promos/` — are NOT part of this branch and are left uncommitted
+  `src/lib/promos/` ï¿½ are NOT part of this branch and are left uncommitted
   (recommended branch: `refactor/promos-audience`). `vercel.json` is committed:
   `main` had `--max-old-space-size=6144`, this branch uses **4096** (the
   `tests/sourcemap-deletion-scope.test.ts` contract; Vercel OOM fix).
@@ -2275,14 +2275,16 @@ ticket-purchase or money code touched. No SQL applied anywhere.
   10-minute Playwright `webServer` timeout and optional seeded-account auth
   (`E2E_AGENCY_EMAIL`/`E2E_AGENCY_PASSWORD` ? `tests/e2e/auth.setup.ts`).
   Until it runs on GitHub, **rules, RLS and migration order remain
-  unverified** in this workspace.
+  unverified** in this workspace. `vercel.json` `ignoreCommand` previously
+  skipped every non-`main` ref (so no preview existed for the e2e job); it now
+  also builds `feat/bus-trip-manifests` â€” remove that allowance before merging.
 - **Firestore rules (ITEM 6):** `sub_agents` update now allows an agency owner
   to reassign a sub-agent **between agencies they own** (and suspend/reactivate)
   while still blocking self-moves and moves to an agency they do not own;
   admins may reassign anywhere. Allowed paths are tested in
   `tests/rules/firestore.rules.test.ts`. Vercel does NOT deploy Firestore
-  rules — run, in order: (1) `npm run test:rules` green, (2) deploy rules so
+  rules ï¿½ run, in order: (1) `npm run test:rules` green, (2) deploy rules so
   the UI's permitted writes match, (3) merge/enable:
   `npx firebase deploy --only firestore:rules --project studio-5970129460-290fb`.
-- **Cron (ITEM 7):** `/api/cron/bus-reminders` + daily Vercel cron (see §41).
+- **Cron (ITEM 7):** `/api/cron/bus-reminders` + daily Vercel cron (see ï¿½41).
   Set `CRON_SECRET` in Vercel (Production and Preview); unset ? 503.
