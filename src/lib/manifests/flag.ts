@@ -1,14 +1,13 @@
 /**
  * Bus manifests feature flag (RUN C / finish).
  *
- * Gate: `BUS_MANIFESTS_AGENCY_IDS`, an environment allowlist of agency ids
- * (ITEM 9). Empty = off for everyone; a comma-separated list enables those
- * agencies; `*` enables all. Changing it needs a redeploy; wiring it into the
- * admin modules toggle is a documented follow-up.
+ * Gate: `BUS_MANIFESTS_AGENCY_IDS`, an environment allowlist of agency ids.
+ * Empty = off for everyone; a comma-separated list enables those agencies;
+ * `*` enables every agency. Production uses `*`; a list is only for a
+ * deliberate, temporary single-agency test. Changing it needs a redeploy.
  *
- * `BUS_MANIFESTS_ENABLED=true` remains a master override (default OFF). Both
- * are read server-side on every manifest route; the UI degrades to a
- * "coming soon" notice when disabled.
+ * `BUS_MANIFESTS_ENABLED=true` remains a master override (default OFF) and
+ * bypasses the allowlist entirely.
  */
 export function manifestsEnabled(): boolean {
   return process.env.BUS_MANIFESTS_ENABLED === 'true';

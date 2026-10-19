@@ -2124,16 +2124,14 @@ ticket-purchase or money code touched. No SQL applied anywhere.
   agency ids; empty = off for everyone, `*` = all) gates manifests per agency
   (`manifestsAllowedForAgency`, checked after the trip's agencyId is resolved).
   `BUS_MANIFESTS_ENABLED=true` remains a master override (default OFF).
-  Changing either needs a redeploy; wiring into the admin modules toggle is an
-  accepted follow-up. **Rollout:** (1) back up; (2) run the read-only check
-  (`supabase/checks/20261018_bus_tables_readonly.sql`); (3) apply
-  `20261011_bus_manifests.sql` (+ `20261018_agency_logos.sql`) on a STAGING
-  Supabase project and run `supabase/tests/bus_manifests_rls.sql`; (4) after
-  approval, apply to production; (5) verify; (6) set
-  `BUS_MANIFESTS_AGENCY_IDS=<one agency>` and compare a generated manifest to
-  the real tickets; (7) add the rest / `*`. **Rollback:** reverse migrations
-  `20261018_agency_logos_reverse.sql` then `20261011_bus_manifests_reverse.sql`,
-  and unset `BUS_MANIFESTS_AGENCY_IDS`.
+  **Production runs with `BUS_MANIFESTS_AGENCY_IDS=*`** â€” every agency, no
+  per-agency staging. Set it in both the Production and Preview scopes and
+  redeploy (the value is read per request, but a change needs a new deploy).
+  Narrow it to a list only for a deliberate, temporary single-agency test.
+  Persistence is Firestore (see Â§43), so there is no SQL/RLS rollout; the
+  Supabase manifest migrations and RLS tests are retained but no longer required
+  for generation. **Rollback:** set `BUS_MANIFESTS_ENABLED=false` or narrow the
+  allowlist and redeploy; data already written stays in Firestore.
 - **ITEM 7/2 â€” Poppins embedded.** The PDF now embeds Poppins (`@pdf-lib/fontkit`
   reading `src/app/fonts/poppins/Poppins-{400,700}.woff`), wrapping every
   `drawText` in the brand font; it falls back to Helvetica/Helvetica-Bold only
@@ -2292,25 +2290,25 @@ ticket-purchase or money code touched. No SQL applied anywhere.
 ## 43. Manifest store moved to Firestore (no Postgres)
 
 Generation failed live with `MANIFEST_STORE_FAILED: Could not find the table
-'public.bus_manifests' in the schema cache` — the ITEM 9 migrations were never
+'public.bus_manifests' in the schema cache` ï¿½ the ITEM 9 migrations were never
 applied. Rather than provision SQL, manifestation persistence now uses the same
 Firebase project as the rest of the app:
 
-- `bus_manifests/{id}` — metadata (snake_case shape preserved).
-- `bus_manifests/{id}/bus_manifest_items/{sha}` — one row per ticket.
-- `bus_manifests/{id}/pdf_chunks/{idx}` — the PDF split into <1 MiB docs
+- `bus_manifests/{id}` ï¿½ metadata (snake_case shape preserved).
+- `bus_manifests/{id}/bus_manifest_items/{sha}` ï¿½ one row per ticket.
+- `bus_manifests/{id}/pdf_chunks/{idx}` ï¿½ the PDF split into <1 MiB docs
   (Firestore caps a document at 1 MiB); the live probe stored a 900 KB PDF as
   two chunks and reassembled it byte-identical.
-- `bus_manifest_hashes/{sha(trip+hash)}` — idempotency lock; a re-generate with
+- `bus_manifest_hashes/{sha(trip+hash)}` ï¿½ idempotency lock; a re-generate with
   the same data hash returns the existing version.
-- `bus_manifest_counters/{tripId}` — monotonic version counter (transactional).
-- `bus_manifest_downloads/{auto}` — audit trail.
+- `bus_manifest_counters/{tripId}` ï¿½ monotonic version counter (transactional).
+- `bus_manifest_downloads/{auto}` ï¿½ audit trail.
 
 `src/lib/manifests/supabase.ts` is deleted; `src/lib/manifests/store.ts` is the
 only store. Queries avoid composite indexes (single equality filter, sorted
 client-side). PDFs are no longer served from Supabase Storage (the
 `trip-manifests` bucket never existed): `/pdf` mints a 120s HMAC capability
 token (`MANIFEST_PDF_SECRET` || `TICKET_QR_SECRET` || `CRON_SECRET`) and
-`/api/bus/manifests/[id]/file?t=…` streams the bytes. The Supabase migrations,
+`/api/bus/manifests/[id]/file?t=ï¿½` streams the bytes. The Supabase migrations,
 RLS tests and the CI `db` job remain for the tables they cover, but manifests no
 longer depend on them.
