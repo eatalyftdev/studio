@@ -9,14 +9,13 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/api/bus/manifests/[manifestId]/pdf': ['./src/app/fonts/poppins/*.woff'],
   },
-  // Vercel build (2 vCPU / 8 GB) OOMs in the post-compile bundling/type-check
-  // phase. These flags reduce peak webpack memory (persistent-cache
-  // serialization — the recurring "132kiB strings" warnings — plus worker
-  // parallelism and per-package barrel imports). Heap is 6144 MB in
-  // vercel.json/package.json: single-process compile (worker OFF) died with a
-  // V8 OOM at 4096, so the cap had to grow; tsc runs as a separate sequential
-  // step in build-with-timing.mjs so the heaps never overlap, and GitHub
-  // Actions is the gate (see .github/workflows/check.yml).
+  // Vercel build (2 vCPU / 8 GB) OOMs/SIGKILLs in the post-compile bundling
+  // phase when webpack's heap overlaps tsc's. These flags reduce peak webpack
+  // memory (persistent-cache serialization, worker parallelism, per-package
+  // barrel imports), and `build-with-timing.mjs` runs tsc as a SEPARATE
+  // sequential process (in-band type-check is disabled below) so the two 4 GB
+  // heaps never coexist. Heap cap is 4096 MB (vercel.json) — never raise it to
+  // 6144 on Vercel; `tests/sourcemap-deletion-scope.test.ts` pins this.
   experimental: {
     webpackMemoryOptimizations: true,
     // OFF (was true): the build worker duplicates peak memory (own 4GB heap
