@@ -16,13 +16,13 @@ test('the manifest verification route is public', () => {
 });
 
 test('the verification page reveals validity, counts and totals only', () => {
-  const select = src.match(/\.select\(([\s\S]*?)\)/)?.[1] ?? '';
-  assert.ok(select.length > 0, 'page must select an explicit column list');
-  for (const pii of ['customerName', 'passengerName', 'phone', 'seatNumber', 'sellerName']) {
-    assert.ok(!select.includes(pii), `verification page must not select ${pii}`);
+  for (const pii of ['customerName', 'passengerName', 'seatNumber', 'sellerName', 'traveller_name', 'manifestItems']) {
+    assert.ok(!src.includes(pii), `verification page must not touch ${pii}`);
   }
-  assert.match(select, /data_hash/);
-  assert.match(select, /totals/);
+  assert.ok(src.includes('getManifestById'), 'page reads through the Firestore store');
+  assert.ok(src.includes('totals'));
+  assert.ok(src.includes('trip_snapshot'));
+  assert.ok(!src.includes('supabase'), 'page must not depend on Supabase');
 });
 
 test('the verification page is rate limited per IP', () => {

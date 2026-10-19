@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { manifestsEnabled, manifestsAllowedForAgency } from '@/lib/manifests/flag';
 import { buildManifest, occupancy } from '@/lib/manifests/grouping';
 import { authorizeManifestAccess, scopeManifestForRole } from '@/lib/manifests/policy';
-import { latestManifest, saveManifest, setManifestPdf, sha256Hex } from '@/lib/manifests/supabase';
+import { latestManifest, saveManifest, setManifestPdf, sha256Hex } from '@/lib/manifests/store';
 import { buildManifestPdf, manifestFilename } from '@/lib/manifests/pdf';
 import { dateISOof, formatDouala, loadAgencyLogoBytes, loadTripContext, loadTripTickets, manifestRef } from '@/lib/manifests/server';
 import { isValidId } from '@/lib/manifests/validate';
@@ -126,8 +125,7 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     });
 
     // PDF (reused when this exact version already has one).
-    let pdfPath = manifest.pdf_path as string | null;
-    if (!pdfPath) {
+    if (!manifest.pdf_path) {
       const agencyLogo = await loadAgencyLogoBytes(trip.agencyLogoUrl);
       const bytes = await buildManifestPdf({
         build: built,
@@ -149,12 +147,7 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
         verifyUrl: `${appUrl()}/verify/manifest/${manifest.id}`,
         excludedCount: built.excludedCount,
       });
-      pdfPath = `${trip.agencyId}/${tripId}/${manifest.id}.pdf`;
-      const { error: upErr } = await supabaseAdmin.storage
-        .from('trip-manifests')
-        .upload(pdfPath, bytes, { contentType: 'application/pdf', upsert: true });
-      if (upErr) throw new Error(`MANIFEST_PDF_UPLOAD: ${upErr.message}`);
-      await setManifestPdf(manifest.id, pdfPath, sha256Hex(bytes));
+      await setManifestPdf(manifest.id, bytes, sha256Hex(bytes));
     }
 
     const filename = manifestFilename({

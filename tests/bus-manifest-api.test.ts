@@ -46,11 +46,15 @@ test('generate is manager/admin only; sub-agents preview and download', () => {
   assert.ok(src.includes("auth.role !== 'manager' && auth.role !== 'admin'"), 'snapshot minting restricted');
 });
 
-test('signed URLs are short-lived with private no-store', () => {
+test('download URLs are short-lived capability tokens with private no-store', () => {
   const src = fs.readFileSync(PDF, 'utf8');
-  assert.ok(/createSignedUrl\([^,]+,\s*120\)/.test(src), 'signed URL TTL must be 120s (within 60–300)');
+  assert.ok(src.includes('signManifestPdfToken'), 'download URL must be token-signed');
+  assert.ok(src.includes('expiresIn: 120'), 'download URL TTL must be 120s (within 60–300)');
   assert.ok(src.includes('private, no-store'), 'response must be private no-store');
   assert.ok(src.includes('auditDownload'), 'every download writes an audit row');
+  const store = fs.readFileSync(path.join(ROOT, 'src/lib/manifests/store.ts'), 'utf8');
+  assert.match(store, /PDF_URL_TTL_SECONDS\s*=\s*120/);
+  assert.ok(!src.includes('createSignedUrl'), 'downloads must not depend on Supabase Storage');
 });
 
 test('verify page exposes counts/totals only (no personal data)', () => {

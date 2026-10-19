@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { manifestsEnabled } from '@/lib/manifests/flag';
 import { authorizeManifestAccess } from '@/lib/manifests/policy';
-import { auditDownload, type ManifestRow } from '@/lib/manifests/supabase';
+import { auditDownload, getManifestById, manifestPdfUrl, signManifestPdfToken } from '@/lib/manifests/store';
 import { getClientIp } from '@/lib/api-auth';
 import { createHash } from 'node:crypto';
 import { manifestRef } from '@/lib/manifests/server';
@@ -28,13 +27,7 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
   const manifestId = request.nextUrl.pathname.split('/').at(-2) ?? '';
   if (!isValidId(manifestId)) return NextResponse.json({ error: 'MANIFEST_BAD_REQUEST' }, { status: 400, headers: noStore });
   try {
-    const { data, error } = await supabaseAdmin
-      .from('bus_manifests')
-      .select('*')
-      .eq('id', manifestId)
-      .maybeSingle();
-    if (error) throw new Error(`MANIFEST_STORE_FAILED: ${error.message}`);
-    const manifest = data as ManifestRow | null;
+    const manifest = await getManifestById(manifestId);
     if (!manifest) {
       return NextResponse.json({ error: 'MANIFEST_NOT_FOUND' }, { status: 404, headers: noStore });
     }
@@ -51,14 +44,10 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
       decoded.uid,
       createHash('sha256').update(ip || 'unknown', 'utf8').digest('hex'),
     );
-    const { data: signed, error: signError } = await supabaseAdmin.storage
-      .from('trip-manifests')
-      .createSignedUrl(manifest.pdf_path, 120);
-    if (signError || !signed?.signedUrl) {
-      throw new Error(`MANIFEST_SIGN_FAILED: ${signError?.message ?? 'no url'}`);
-    }
+    const token = signManifestPdfToken(manifest.id);
+    if (!token) throw new Error('MANIFEST_PDF_UNSIGNED: no signing secret configured');
     return NextResponse.json(
-      { url: signed.signedUrl, expiresIn: 120, version: manifest.version },
+      { url: manifestPdfUrl(manifest.id, token), expiresIn: 120, version: manifest.version },
       { headers: noStore },
     );
   } catch (err) {

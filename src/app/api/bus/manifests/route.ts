@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { manifestsEnabled, manifestsAllowedForAgency } from '@/lib/manifests/flag';
 import { authorizeManifestAccess } from '@/lib/manifests/policy';
+import { listAgencyManifests, listTripManifests } from '@/lib/manifests/store';
 import { manifestRef } from '@/lib/manifests/server';
 import { isValidId } from '@/lib/manifests/validate';
 
@@ -34,14 +34,8 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
       if (auth.role === 'none') {
         return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
       }
-      const { data, error } = await supabaseAdmin
-        .from('bus_manifests')
-        .select('id, trip_id, version, status, generated_by, generated_at, totals')
-        .eq('agency_id', agencyId)
-        .order('generated_at', { ascending: false })
-        .limit(50);
-      if (error) throw new Error(`MANIFEST_STORE_FAILED: ${error.message}`);
-      return NextResponse.json({ versions: data ?? [], role: auth.role }, { headers: noStore });
+      const versions = await listAgencyManifests(agencyId);
+      return NextResponse.json({ versions, role: auth.role }, { headers: noStore });
     } catch (err) {
       const referenceId = manifestRef();
       console.error('[manifest] agency versions failed:', { referenceId, message: (err as Error)?.message });
@@ -64,13 +58,8 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     if (auth.role === 'none') {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
     }
-    const { data, error } = await supabaseAdmin
-      .from('bus_manifests')
-      .select('id, version, status, generated_by, generated_at, totals')
-      .eq('trip_id', tripId)
-      .order('version', { ascending: false });
-    if (error) throw new Error(`MANIFEST_STORE_FAILED: ${error.message}`);
-    return NextResponse.json({ versions: data ?? [], role: auth.role }, { headers: noStore });
+    const versions = await listTripManifests(tripId);
+    return NextResponse.json({ versions, role: auth.role }, { headers: noStore });
   } catch (err) {
     const referenceId = manifestRef();
     console.error('[manifest] versions failed:', { referenceId, message: (err as Error)?.message });

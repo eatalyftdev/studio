@@ -2288,3 +2288,29 @@ ticket-purchase or money code touched. No SQL applied anywhere.
   `npx firebase deploy --only firestore:rules --project studio-5970129460-290fb`.
 - **Cron (ITEM 7):** `/api/cron/bus-reminders` + daily Vercel cron (see ï¿½41).
   Set `CRON_SECRET` in Vercel (Production and Preview); unset ? 503.
+
+## 43. Manifest store moved to Firestore (no Postgres)
+
+Generation failed live with `MANIFEST_STORE_FAILED: Could not find the table
+'public.bus_manifests' in the schema cache` — the ITEM 9 migrations were never
+applied. Rather than provision SQL, manifestation persistence now uses the same
+Firebase project as the rest of the app:
+
+- `bus_manifests/{id}` — metadata (snake_case shape preserved).
+- `bus_manifests/{id}/bus_manifest_items/{sha}` — one row per ticket.
+- `bus_manifests/{id}/pdf_chunks/{idx}` — the PDF split into <1 MiB docs
+  (Firestore caps a document at 1 MiB); the live probe stored a 900 KB PDF as
+  two chunks and reassembled it byte-identical.
+- `bus_manifest_hashes/{sha(trip+hash)}` — idempotency lock; a re-generate with
+  the same data hash returns the existing version.
+- `bus_manifest_counters/{tripId}` — monotonic version counter (transactional).
+- `bus_manifest_downloads/{auto}` — audit trail.
+
+`src/lib/manifests/supabase.ts` is deleted; `src/lib/manifests/store.ts` is the
+only store. Queries avoid composite indexes (single equality filter, sorted
+client-side). PDFs are no longer served from Supabase Storage (the
+`trip-manifests` bucket never existed): `/pdf` mints a 120s HMAC capability
+token (`MANIFEST_PDF_SECRET` || `TICKET_QR_SECRET` || `CRON_SECRET`) and
+`/api/bus/manifests/[id]/file?t=…` streams the bytes. The Supabase migrations,
+RLS tests and the CI `db` job remain for the tables they cover, but manifests no
+longer depend on them.
