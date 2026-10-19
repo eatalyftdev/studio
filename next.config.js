@@ -26,6 +26,15 @@ const nextConfig = {
     cpus: 1,
     optimizePackageImports: ['framer-motion', 'recharts', 'date-fns', 'lucide-react'],
   },
+  // Vercel OOM (2d0d4773): webpack 5's FILESYSTEM cache packs the module graph
+  // mid-compile (`PackFileCacheStrategy` / "Serializing big strings"), which
+  // pushed the 4096 MB heap past its limit at ~611 s. Production builds are
+  // one-shot (the Vercel cache only ever restores the previous deployment's
+  // cache, which is exactly the packing spike), so keep the cache in memory.
+  webpack: (config, { dev }) => {
+    if (!dev) config.cache = false;
+    return config;
+  },
   // MUST be true, but the maps are NOT meant to be served.
   //
   // Why true: with it off, Sentry receives minified frames as
