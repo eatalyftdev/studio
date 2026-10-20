@@ -354,13 +354,17 @@ export function evaluateAccess(input: AccessInput): AccessDecision {
 }
 
 // ── Role → login / dashboard (canonical, no hardcoded parallel maps) ─────────
+const CANONICAL_ROLE_KEYS: Record<string, EatalyftRole> = {
+  sub_agent: 'station',
+  accountant: 'ledger',
+  support: 'admin',
+};
+
 function roleEntry(role: string) {
-  // Canonical first (influencer→creator, shop/store→vendor), then the raw key:
-  // some canonical values (e.g. sub_agent) are concepts, not ROLE_CONFIG keys
-  // (which uses `station`). Either order resolves; unknown roles get null.
   const c = canonicalRole(role);
   return (
     ROLE_CONFIG[c as EatalyftRole] ??
+    ROLE_CONFIG[CANONICAL_ROLE_KEYS[c]] ??
     ROLE_CONFIG[role as EatalyftRole] ??
     null
   );
@@ -374,6 +378,39 @@ export function getLoginForRole(role: string | null | undefined): string {
 export function getDashboardForRole(role: string | null | undefined): string {
   if (!role) return '/user/dashboard';
   return roleEntry(role)?.dashboardPath ?? '/user/dashboard';
+}
+
+export type SignupStatus = 'active' | 'pending' | 'kyc';
+
+/** Collapse the many stored status strings into the three post-signup states. */
+export function normalizeSignupStatus(status: string | null | undefined): SignupStatus {
+  const value = String(status ?? '').trim().toLowerCase();
+  if (['kyc', 'kyc_required', 'kyc_pending', 'pending_kyc', 'verification_required'].includes(value)) {
+    return 'kyc';
+  }
+  if (
+    ['pending', 'pending_approval', 'pending_review', 'in_review', 'under_review', 'awaiting_review', 'inactive'].includes(value)
+  ) {
+    return 'pending';
+  }
+  return 'active';
+}
+
+/**
+ * The ONE post-signup destination. Pending applications never land on a
+ * dashboard they cannot use, and an approved account never loops back to login.
+ */
+export function getPostSignupDestination(
+  role: string | null | undefined,
+  status: string | null | undefined = 'active',
+): string {
+  const dashboard = getDashboardForRole(role);
+  const base = dashboard.replace(/\/dashboard$/, '');
+  const state = normalizeSignupStatus(status);
+
+  if (state === 'kyc') return `${base}/kyc`;
+  if (state === 'pending') return `${base}/pending`;
+  return dashboard;
 }
 
 export function getCollectionForRole(role: string): string {

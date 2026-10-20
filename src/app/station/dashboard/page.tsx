@@ -63,10 +63,11 @@ export default function StationDashboardPage() {
     useEffect(() => {
         if (!user || !firestore) return;
         (async () => {
-            const snap = await getDoc(doc(firestore, 'users', user.uid));
+            const subAgentSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
+            const snap = subAgentSnap.exists() ? subAgentSnap : await getDoc(doc(firestore, 'users', user.uid));
             if (snap.exists()) {
                 const d = snap.data() as UserProfile;
-                setProfile(d);
+                setProfile({ ...d, name: d.name ?? user.displayName ?? 'Station Agent' });
                 setAgencyId(d.managedAgencyId);
                 const agSnap = await getDoc(doc(firestore, 'agencies', d.managedAgencyId));
                 if (agSnap.exists()) setAgency(agSnap.data() as AgencyProfile);

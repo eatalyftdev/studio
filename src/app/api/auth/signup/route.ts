@@ -5,6 +5,7 @@ import { adminAuth } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { VALID_ROLES, generateReferralCode } from '@/lib/auth/roles';
 import type { Role } from '@/lib/auth/roles';
+import { getPostSignupDestination } from '@/lib/route-policy';
 
 // Role → Firestore collection mapping
 const ROLE_COLLECTION_MAP: Record<string, string> = {
@@ -373,28 +374,11 @@ export async function POST(req: NextRequest) {
       });
     }, 'auth/signup:welcome-email');
 
-    // 8. Determine redirect
-    const redirectMap: Partial<Record<string, string>> = {
-      user:         '/user/dashboard',
-      customer:     '/user/dashboard',
-      vendor:       '/vendor/onboarding',
-      driver:       '/driver/onboarding',
-      agent:        '/agent/onboarding',
-      creator:      '/creator/dashboard',
-      handyman:     '/handyman/onboarding',
-      nanny:        '/nanny/dashboard',
-      hotel:        '/hotel/dashboard',
-      dispatch:     '/dispatch/dashboard',
-      ledger:       '/ledger/dashboard',
-      bus_operator: '/agency/dashboard',
-      admin:        '/admin/dashboard',
-      superadmin:   '/admin/dashboard',
-    };
-
     return NextResponse.json({
       success:    true,
       role,
-      redirectTo: redirectMap[role] ?? `/${role}/dashboard`,
+      status,
+      redirectTo: getPostSignupDestination(role, status),
     });
 
   } catch (err) {

@@ -46,6 +46,9 @@ test('every page classifies as public, app, or panel (never unknown)', () => {
   assert.ok(routes.size > 50, 'no routes discovered - test would pass vacuously');
 
   const unknown = [...routes].filter((r) => {
+    // A dynamic first segment has no static prefix to classify; concrete
+    // requests such as /agency/pending are covered by the panel tests.
+    if (r.startsWith('/[')) return false;
     // Dynamic segments classify by their static prefix ([id] etc. stripped).
     const staticPart = `/${r.split('/').filter((s) => s && !s.startsWith('[') && !s.startsWith('(')).join('/')}`;
     return classifyRoute(staticPart === '/' ? '/' : staticPart.replace(/\/$/, '') || '/') === 'unknown';
