@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { signInWithEmailAndPassword, getIdToken } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { completeSignup } from '@/lib/session-client';
+import { useTranslation } from '@/lib/i18n';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/auth/RoleAuthShell';
@@ -31,6 +33,27 @@ export default function HotelSignupPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPw,  setShowPw]  = useState(false);
+  const { language } = useTranslation();
+  const fr = language === 'fr';
+  const copy = fr
+    ? {
+        managerName: 'Nom du responsable', managerPlaceholder: 'Votre nom complet',
+        hotelName: 'Nom de l’hôtel / établissement', hotelPlaceholder: 'Grand Hôtel Douala',
+        email: 'E-mail', phone: 'Téléphone', category: 'Catégorie', totalRooms: 'Nombre de chambres',
+        city: 'Ville', address: 'Adresse', addressPlaceholder: 'Rue, quartier',
+        password: 'Mot de passe', passwordPlaceholder: '8 caractères minimum',
+        submit: 'Enregistrer mon établissement', show: 'Afficher ou masquer le mot de passe',
+        categories: ['Budget (1★)', 'Économique (2★)', 'Standard (3★)', 'Supérieur (4★)', 'Luxe (5★)', 'Maison d’hôtes', 'Appartement meublé'],
+      }
+    : {
+        managerName: 'Manager Name', managerPlaceholder: 'Your full name',
+        hotelName: 'Hotel / Property Name', hotelPlaceholder: 'Grand Hotel Douala',
+        email: 'Email', phone: 'Phone', category: 'Category', totalRooms: 'Total Rooms',
+        city: 'City', address: 'Address', addressPlaceholder: 'Street, Neighborhood',
+        password: 'Password', passwordPlaceholder: 'Min 8 characters',
+        submit: 'Register My Property', show: 'Show or hide password',
+        categories: ['Budget (1★)', 'Economy (2★)', 'Standard (3★)', 'Superior (4★)', 'Luxury (5★)', 'Guesthouse', 'Serviced Apartment'],
+      };
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -61,14 +84,10 @@ export default function HotelSignupPage() {
 
       try {
       const fbCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
-      const idToken = await getIdToken(fbCred.user, true);
-      const sessionRes = await fetch('/api/auth/session', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      });
-      if (sessionRes.ok) {
+      const completion = await completeSignup(fbCred.user, result.role ?? 'hotel', result.status);
+      if (completion.ok) {
         toast({ title: 'Hotel Registered!', description: 'Welcome to EataLyft Hospitality.' });
-        window.location.href = '/hotel/dashboard';
+        window.location.href = completion.destination;
         return;
       }
     } catch {}
@@ -84,74 +103,65 @@ export default function HotelSignupPage() {
   return (
     <RoleAuthShell role="hotel" type="signup">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Manager Name</label>
-            <AuthInput icon={User} placeholder="Your full name" error={errors.managerName?.message} {...register('managerName')} />
+            <label className="text-sm font-medium text-foreground">{copy.managerName}</label>
+            <AuthInput icon={User} placeholder={copy.managerPlaceholder} error={errors.managerName?.message} {...register('managerName')} />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Hotel / Property Name</label>
-            <AuthInput icon={Building} placeholder="Grand Hotel Douala" error={errors.hotelName?.message} {...register('hotelName')} />
+            <label className="text-sm font-medium text-foreground">{copy.hotelName}</label>
+            <AuthInput icon={Building} placeholder={copy.hotelPlaceholder} error={errors.hotelName?.message} {...register('hotelName')} />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email</label>
+            <label className="text-sm font-medium text-foreground">{copy.email}</label>
             <AuthInput icon={Mail} type="email" placeholder="hotel@email.com" error={errors.email?.message} {...register('email')} />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Phone</label>
+            <label className="text-sm font-medium text-foreground">{copy.phone}</label>
             <AuthInput icon={Phone} type="tel" placeholder="+237 6XX XXX XXX" error={errors.phoneNumber?.message} {...register('phoneNumber')} />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Category</label>
+            <label className="text-sm font-medium text-foreground">{copy.category}</label>
             <AuthSelect error={errors.hotelCategory?.message} {...register('hotelCategory')}>
-              <option value="budget">Budget (1★)</option>
-              <option value="2_star">Economy (2★)</option>
-              <option value="3_star">Standard (3★)</option>
-              <option value="4_star">Superior (4★)</option>
-              <option value="5_star">Luxury (5★)</option>
-              <option value="guesthouse">Guesthouse</option>
-              <option value="apartment">Serviced Apartment</option>
+              {copy.categories.map((label, index) => (
+                <option key={label} value={['budget', '2_star', '3_star', '4_star', '5_star', 'guesthouse', 'apartment'][index]}>{label}</option>
+              ))}
             </AuthSelect>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Rooms</label>
+            <label className="text-sm font-medium text-foreground">{copy.totalRooms}</label>
             <AuthInput icon={BedDouble} type="number" placeholder="10" error={errors.totalRooms?.message} {...register('totalRooms')} />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">City</label>
+            <label className="text-sm font-medium text-foreground">{copy.city}</label>
             <AuthInput icon={MapPin} placeholder="Douala" error={errors.city?.message} {...register('city')} />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Address</label>
-            <AuthInput placeholder="Street, Neighborhood" error={errors.address?.message} {...register('address')} />
+            <label className="text-sm font-medium text-foreground">{copy.address}</label>
+            <AuthInput placeholder={copy.addressPlaceholder} error={errors.address?.message} {...register('address')} />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password</label>
+          <label className="text-sm font-medium text-foreground">{copy.password}</label>
           <div className="relative">
-            <AuthInput showPasswordRequirements icon={Lock} type={showPw ? 'text' : 'password'} placeholder="Min 8 characters" error={errors.password?.message} {...register('password')} />
-            <button type="button" onClick={() => setShowPw(v => !v)} aria-label="Show or hide password" className="absolute right-3.5 top-3 text-gray-500">
+            <AuthInput showPasswordRequirements icon={Lock} type={showPw ? 'text' : 'password'} placeholder={copy.passwordPlaceholder} error={errors.password?.message} {...register('password')} />
+            <button type="button" onClick={() => setShowPw(v => !v)} aria-label={copy.show} className="absolute right-3.5 top-3 text-muted-foreground">
               {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        <AuthButton loading={loading} color="#a855f7" type="submit">Register My Property</AuthButton>
-
-        <p className="text-center text-gray-500 text-xs">
-          Already registered?{' '}
-          <Link href="/hotel/login" className="text-purple-400 underline">Sign in →</Link>
-        </p>
+        <AuthButton loading={loading} color="#a855f7" type="submit">{copy.submit}</AuthButton>
       </form>
     </RoleAuthShell>
   );

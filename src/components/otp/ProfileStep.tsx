@@ -20,7 +20,7 @@ export interface ProfilePayload {
 }
 
 const inputCls =
-  'h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
+  'h-12 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
 
 export function ProfileStep({ country, onDone }: { country: string; onDone: (payload: ProfilePayload) => void }) {
   const { t } = useTranslation();
@@ -58,36 +58,36 @@ export function ProfileStep({ country, onDone }: { country: string; onDone: (pay
         ))}
       </div>
       <label className="grid gap-1 text-sm">
-        <span className="text-xs font-bold uppercase text-muted-foreground">{t('otp_fullname')}</span>
+        <span className="text-sm font-medium text-foreground">{t('otp_fullname')}</span>
         <input value={form.fullName} onChange={(e) => set('fullName', e.target.value)} autoComplete="name" className={inputCls} />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="grid gap-1 text-sm">
-          <span className="text-xs font-bold uppercase text-muted-foreground">{t('otp_email_opt')}</span>
+          <span className="text-sm font-medium text-foreground">{t('otp_email_opt')}</span>
           <input value={form.email} onChange={(e) => set('email', e.target.value)} inputMode="email" autoComplete="email" className={inputCls} />
         </label>
         <label className="grid gap-1 text-sm">
-          <span className="text-xs font-bold uppercase text-muted-foreground">{t('otp_dob_opt')}</span>
+          <span className="text-sm font-medium text-foreground">{t('otp_dob_opt')}</span>
           <input type="date" value={form.dob} onChange={(e) => set('dob', e.target.value)} className={inputCls} />
         </label>
       </div>
       <label className="grid gap-1 text-sm">
-        <span className="text-xs font-bold uppercase text-muted-foreground">{t('otp_city')}</span>
+        <span className="text-sm font-medium text-foreground">{t('otp_city')}</span>
         <input value={form.city} onChange={(e) => set('city', e.target.value)} autoComplete="address-level2" className={inputCls} />
       </label>
       <label className="grid gap-1 text-sm">
-        <span className="text-xs font-bold uppercase text-muted-foreground">{t('otp_secret_opt')}</span>
+        <span className="text-sm font-medium text-foreground">{t('otp_secret_opt')}</span>
         <input type="password" value={form.secret} onChange={(e) => set('secret', e.target.value)} autoComplete="new-password" placeholder="••••••" className={inputCls} />
       </label>
       <label className="grid gap-1 text-sm">
-        <span className="text-xs font-bold uppercase text-muted-foreground">{t('otp_referral_opt')}</span>
+        <span className="text-sm font-medium text-foreground">{t('otp_referral_opt')}</span>
         <input value={form.referralCode} onChange={(e) => set('referralCode', e.target.value)} className={inputCls} />
       </label>
       <label className="flex min-h-[44px] cursor-pointer items-start gap-2 text-sm">
         <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-1 size-4" />
         <span>{t('otp_terms')}</span>
       </label>
-      {error && <p role="alert" className="text-sm font-semibold text-error">{error}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
       <MotionButton variant="primary" arrow onClick={submit} className="h-12 w-full text-base">
         {t('otp_create_account')}
       </MotionButton>

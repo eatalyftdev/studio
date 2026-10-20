@@ -78,10 +78,7 @@ export default function WhatsAppSignupFlow() {
 
   return (
     <>
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">{t('otp_signup_eyebrow')}</p>
-      <h1 className="mt-1 text-2xl font-black tracking-tight">{t('otp_signup_h')}</h1>
-
-      <div className="mt-3 flex items-center gap-1.5" aria-hidden="true">
+      <div className="flex items-center gap-1.5" aria-hidden="true">
         {['phone', 'otp', 'profile'].map((s, i) => {
           const order = ['phone', 'otp', 'profile'];
           const cur = stage.name === 'done' ? 3 : stage.name === 'blocked' ? 1 : order.indexOf(stage.name);
@@ -132,16 +129,16 @@ export default function WhatsAppSignupFlow() {
               />
             )}
             {stage.name === 'blocked' && (
-              <div className="rounded-3xl border border-error/30 bg-error-soft/40 p-6 text-center">
-                <p className="font-black">{t('otp_blocked')}</p>
-                <p className="mt-2 text-3xl font-black tabular-nums">{fmtCountdown(blockedLeft)}</p>
+              <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-center">
+                <p className="font-semibold">{t('otp_blocked')}</p>
+                <p className="mt-2 text-3xl font-semibold tabular-nums">{fmtCountdown(blockedLeft)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{t('otp_blocked_sub')}</p>
               </div>
             )}
             {stage.name === 'done' && (
-              <div className="rounded-3xl border border-success/30 bg-success-soft/40 p-8 text-center">
+              <div className="rounded-3xl border border-success/30 bg-success/10 p-8 text-center">
                 <CheckCircle2 size={48} className="mx-auto text-success" aria-hidden="true" />
-                <p className="mt-3 text-xl font-black">{t('otp_welcome')}</p>
+                <p className="mt-3 text-xl font-semibold">{t('otp_welcome')}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{t('otp_redirecting')}</p>
               </div>
             )}
@@ -149,7 +146,7 @@ export default function WhatsAppSignupFlow() {
         </AnimatePresence>
       </div>
 
-      {error && <p role="alert" className="mt-3 text-sm font-semibold text-error">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{error}</p>}
       {working && stage.name === 'profile' && (
         <div className="mt-3 flex justify-center">
           <MotionButton variant="ghost" loading>

@@ -5,281 +5,295 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
+import { completeSignup } from '@/lib/session-client';
+import { useTranslation } from '@/lib/i18n';
 import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Badge } from '@/components/ui/badge';
-import {
-    Building2, MapPin, Lock, ArrowRight, ShieldCheck, CheckCircle2,
-    Eye, EyeOff, User, Activity, Bus, AlertTriangle
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import LoadingSpinner from '@/components/loading-spinner';
+import { RoleAuthShell, AuthInput, AuthButton } from '@/components/auth/RoleAuthShell';
 import { PasswordRequirementsAlert } from '@/components/shadcn-space/alert/alert-01';
+import { Building2, MapPin, Lock, Eye, EyeOff, User, CheckCircle2, AlertTriangle } from 'lucide-react';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
-    name: z.string().min(3, 'Full name is required'),
-    password: z.string()
-        .min(8, 'Password must be at least 8 characters.')
-        .regex(/[a-z]/, 'Include a lowercase letter.')
-        .regex(/[A-Z]/, 'Include an uppercase letter.')
-        .regex(/[0-9]/, 'Include a number.'),
-    confirmPassword: z.string(),
-}).refine(d => d.password === d.confirmPassword, {
-    message: "Passwords do not match",
-    path: ['confirmPassword'],
+  name: z.string().min(3, 'Full name is required'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[a-z]/, 'Include a lowercase letter.')
+    .regex(/[A-Z]/, 'Include an uppercase letter.')
+    .regex(/[0-9]/, 'Include a number.'),
+  confirmPassword: z.string(),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: 'Passwords do not match',
+  path: ['confirmPassword'],
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
 type InviteData = {
-    id: string;
-    agencyId: string;
-    agencyName: string;
-    managerName: string;
-    email: string;
-    phoneNumber?: string;
-    stationName: string;
-    status: 'pending' | 'accepted';
+  id: string;
+  agencyId: string;
+  agencyName: string;
+  managerName: string;
+  email: string;
+  phoneNumber?: string;
+  stationName: string;
+  status: 'pending' | 'accepted';
 };
 
 function JoinFlow() {
-    const router = useRouter();
-    const searchParams = useSearchParams();
-    const firestore = useFirestore();
-    const { toast } = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const firestore = useFirestore();
+  const { toast } = useToast();
 
-    const inviteId = searchParams.get('invite');
-    const [invite, setInvite] = useState<InviteData | null>(null);
-    const [isLoadingInvite, setIsLoadingInvite] = useState(true);
-    const [inviteError, setInviteError] = useState<string | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
-    const [showPassword, setShowPassword] = useState(false);
-    const [isDone, setIsDone] = useState(false);
+  const inviteId = searchParams.get('invite');
+  const [invite, setInvite] = useState<InviteData | null>(null);
+  const [isLoadingInvite, setIsLoadingInvite] = useState(true);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [isDone, setIsDone] = useState(false);
+  const { language } = useTranslation();
+  const fr = language === 'fr';
+  const copy = fr
+    ? {
+        doneTitle: 'Tout est prêt', doneSubtitle: 'Votre compte de gare est actif.',
+        activated: 'Compte activé', redirecting: 'Redirection vers votre tableau de bord…',
+        errorTitle: 'Invitation indisponible', errorSubtitle: 'Nous n’avons pas pu ouvrir cette invitation de gare.',
+        newInvite: 'Demandez un nouveau lien d’invitation à votre responsable d’agence.',
+        title: 'Configurer votre compte de gare',
+        subtitle: 'Vous êtes invité à gérer {station}.',
+        aStation: 'une gare',
+        assignment: 'Votre affectation', agency: 'Agence', station: 'Gare', loginEmail: 'E-mail de connexion',
+        fullName: 'Votre nom complet', fullNamePlaceholder: 'Votre nom légal',
+        password: 'Créer un mot de passe', passwordPlaceholder: 'Créez un mot de passe fort',
+        confirm: 'Confirmer le mot de passe', confirmPlaceholder: 'Répétez votre mot de passe',
+        show: 'Afficher le mot de passe', hide: 'Masquer le mot de passe',
+        submit: 'Activer le compte de gare',
+      }
+    : {
+        doneTitle: 'You are all set', doneSubtitle: 'Your station account is active.',
+        activated: 'Account activated', redirecting: 'Taking you to your station dashboard…',
+        errorTitle: 'Invite unavailable', errorSubtitle: 'We could not open this station invitation.',
+        newInvite: 'Ask your agency manager for a new invite link.',
+        title: 'Set up your station account',
+        subtitle: 'You have been invited to manage {station}.',
+        aStation: 'a station',
+        assignment: 'Your assignment', agency: 'Agency', station: 'Station', loginEmail: 'Login email',
+        fullName: 'Your full name', fullNamePlaceholder: 'Your legal name',
+        password: 'Create a password', passwordPlaceholder: 'Create a strong password',
+        confirm: 'Confirm password', confirmPlaceholder: 'Repeat your password',
+        show: 'Show password', hide: 'Hide password',
+        submit: 'Activate station account',
+      };
 
-    const form = useForm<FormValues>({
-        resolver: zodResolver(formSchema),
-        defaultValues: { name: '', password: '', confirmPassword: '' },
-    });
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: { name: '', password: '', confirmPassword: '' },
+  });
+  const errors = form.formState.errors;
+  const password = form.watch('password');
+  const confirmPassword = form.watch('confirmPassword');
 
-    useEffect(() => {
-        if (!inviteId || !firestore) return;
-        const fetchInvite = async () => {
-            try {
-                const snap = await getDoc(doc(firestore, 'agencyInvites', inviteId));
-                if (!snap.exists()) {
-                    setInviteError('This invite link is invalid or has expired.');
-                } else {
-                    const data = { ...(snap.data() as Omit<InviteData, 'id'>), id: snap.id };
-                    if (data.status === 'accepted') {
-                        setInviteError('This invite has already been used.');
-                    } else {
-                        setInvite(data);
-                    }
-                }
-            } catch {
-                setInviteError('Unable to verify invite. Please try again.');
-            } finally {
-                setIsLoadingInvite(false);
-            }
-        };
-        fetchInvite();
-    }, [inviteId, firestore]);
-
-    const onSubmit = async (values: FormValues) => {
-        if (!invite || !firestore) return;
-        setIsLoading(true);
-        try {
-            const cred = await createUserWithEmailAndPassword(firebaseAuth, invite.email, values.password);
-            await updateProfile(cred.user, { displayName: values.name });
-            const userId = cred.user.uid;
-
-            const batch = writeBatch(firestore);
-
-            batch.set(doc(firestore, 'sub_agents', userId), {
-                uid: userId,
-                name: values.name,
-                email: invite.email,
-                phoneNumber: invite.phoneNumber || '',
-                role: 'sub_agent',
-                managedAgencyId: invite.agencyId,
-                stationName: invite.stationName,
-                createdAt: serverTimestamp(),
-                isActive: true,
-            });
-
-            batch.set(doc(firestore, 'wallets', userId), {
-                balance: 0,
-                points: 0,
-                currency: 'XAF',
-                createdAt: serverTimestamp(),
-            });
-
-            batch.update(doc(firestore, 'agencyInvites', invite.id), {
-                status: 'accepted',
-                acceptedAt: serverTimestamp(),
-                acceptedByUid: userId,
-            });
-
-            await batch.commit();
-            setIsDone(true);
-            setTimeout(() => router.push('/agency/dashboard'), 2500);
-        } catch (err: any) {
-            const msg = err.code === 'auth/email-already-in-use'
-                ? 'This email is already registered. Try logging in.'
-                : err.message;
-            toast({ variant: 'destructive', title: 'Registration Failed', description: msg });
-        } finally {
-            setIsLoading(false);
+  useEffect(() => {
+    if (!inviteId || !firestore) return;
+    const fetchInvite = async () => {
+      try {
+        const snap = await getDoc(doc(firestore, 'agencyInvites', inviteId));
+        if (!snap.exists()) {
+          setInviteError('This invite link is invalid or has expired.');
+        } else {
+          const data = { ...(snap.data() as Omit<InviteData, 'id'>), id: snap.id };
+          if (data.status === 'accepted') {
+            setInviteError('This invite has already been used.');
+          } else {
+            setInvite(data);
+          }
         }
+      } catch {
+        setInviteError('Unable to verify this invite. Please try again.');
+      } finally {
+        setIsLoadingInvite(false);
+      }
     };
+    fetchInvite();
+  }, [inviteId, firestore]);
 
-    if (isLoadingInvite) return <LoadingSpinner />;
+  const onSubmit = async (values: FormValues) => {
+    if (!invite || !firestore) return;
+    setIsLoading(true);
+    try {
+      const cred = await createUserWithEmailAndPassword(firebaseAuth, invite.email, values.password);
+      await updateProfile(cred.user, { displayName: values.name });
+      const userId = cred.user.uid;
 
-    if (isDone) {
-        return (
-            <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center p-6">
-                <div className="text-center space-y-6">
-                    <div className="size-24 rounded-full bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center mx-auto">
-                        <CheckCircle2 size={48} className="text-emerald-500" />
-                    </div>
-                    <h2 className="text-3xl font-black text-white uppercase tracking-tighter">Account Active</h2>
-                    <p className="text-sm text-white/60 font-bold uppercase tracking-widest">Redirecting to your dashboard…</p>
-                </div>
-            </div>
-        );
+      const batch = writeBatch(firestore);
+
+      batch.set(doc(firestore, 'sub_agents', userId), {
+        uid: userId,
+        name: values.name,
+        email: invite.email,
+        phoneNumber: invite.phoneNumber || '',
+        role: 'sub_agent',
+        managedAgencyId: invite.agencyId,
+        stationName: invite.stationName,
+        createdAt: serverTimestamp(),
+        isActive: true,
+      });
+
+      batch.set(doc(firestore, 'wallets', userId), {
+        balance: 0,
+        points: 0,
+        currency: 'XAF',
+        createdAt: serverTimestamp(),
+      });
+
+      batch.update(doc(firestore, 'agencyInvites', invite.id), {
+        status: 'accepted',
+        acceptedAt: serverTimestamp(),
+        acceptedByUid: userId,
+      });
+
+      await batch.commit();
+
+      const completion = await completeSignup(cred.user, 'sub_agent', 'active');
+      if (!completion.ok) {
+        throw new Error('Your account was created, but we could not start your session. Please sign in.');
+      }
+
+      setIsDone(true);
+      setTimeout(() => router.replace(completion.destination), 2000);
+    } catch (err: any) {
+      const message =
+        err.code === 'auth/email-already-in-use'
+          ? 'This email is already registered. Try signing in.'
+          : err.message;
+      toast({ variant: 'destructive', title: 'Registration failed', description: message });
+    } finally {
+      setIsLoading(false);
     }
+  };
 
+  if (isLoadingInvite) return <LoadingSpinner />;
+
+  if (isDone) {
     return (
-        <div className="min-h-screen bg-[#0a0a0a] text-white font-display flex flex-col items-center justify-center p-6">
-            <div className="w-full max-w-md space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <div className="text-center space-y-3">
-                    <div className="size-16 bg-primary rounded-2xl flex items-center justify-center shadow-2xl shadow-primary/40 mx-auto">
-                        <span className="text-white font-black italic text-3xl">E</span>
-                    </div>
-                    <h1 className="text-3xl font-black uppercase tracking-tighter">Station Manager Setup</h1>
-                    <p className="text-white/50 text-xs font-bold uppercase tracking-widest">Complete your account to get started</p>
-                </div>
-
-                {inviteError ? (
-                    <div className="p-6 rounded-[2rem] bg-destructive/10 border border-destructive/20 text-center space-y-3">
-                        <AlertTriangle size={32} className="text-destructive mx-auto" />
-                        <p className="font-black text-sm uppercase tracking-tighter text-destructive">{inviteError}</p>
-                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Contact your agency manager for a new invite link.</p>
-                    </div>
-                ) : invite ? (
-                    <>
-                        <div className="p-6 rounded-[2.5rem] bg-white/5 border border-white/10 space-y-4">
-                            <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/40">Your Assignment</p>
-                            <div className="space-y-3">
-                                <div className="flex items-center gap-3">
-                                    <Building2 size={16} className="text-primary" />
-                                    <div>
-                                        <p className="text-[9px] font-bold uppercase tracking-widest text-white/40">Agency</p>
-                                        <p className="font-black text-sm">{invite.agencyName}</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <MapPin size={16} className="text-primary" />
-                                    <div>
-                                        <p className="text-[9px] font-bold uppercase tracking-widest text-white/40">Your Station</p>
-                                        <p className="font-black text-sm">{invite.stationName}</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <ShieldCheck size={16} className="text-emerald-500" />
-                                    <div>
-                                        <p className="text-[9px] font-bold uppercase tracking-widest text-white/40">Role</p>
-                                        <p className="font-black text-sm">Station Sub-Manager</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="pt-3 border-t border-white/10 flex items-center gap-2">
-                                <p className="text-[9px] font-bold uppercase tracking-widest text-white/40">Login Email:</p>
-                                <Badge variant="secondary" className="font-bold text-[10px] bg-white/10 text-white border-none">{invite.email}</Badge>
-                            </div>
-                        </div>
-
-                        <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                                <FormField control={form.control} name="name" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel className="text-[9px] font-black uppercase tracking-widest text-white/60">Your Full Name</FormLabel>
-                                        <FormControl>
-                                            <div className="relative">
-                                                <User size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40" />
-                                                <Input {...field} placeholder="Jean Dupont" className="pl-10 h-14 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 font-bold" />
-                                            </div>
-                                        </FormControl>
-                                        <FormMessage className="text-[10px] font-bold" />
-                                    </FormItem>
-                                )} />
-
-                                <FormField control={form.control} name="password" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel className="text-[9px] font-black uppercase tracking-widest text-white/60">Create Password</FormLabel>
-                                        <FormControl>
-                                            <div className="relative">
-                                                <Lock size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40" />
-                                                <Input {...field} type={showPassword ? 'text' : 'password'} placeholder="Min 8 characters" className="pl-10 pr-12 h-14 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 font-bold" />
-                                                <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40">
-                                                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                                                </button>
-                                            </div>
-                                        </FormControl>
-                                        <FormMessage className="text-[10px] font-bold" />
-                                    </FormItem>
-                                )} />
-
-                                <FormField control={form.control} name="confirmPassword" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel className="text-[9px] font-black uppercase tracking-widest text-white/60">Confirm Password</FormLabel>
-                                        <FormControl>
-                                            <div className="relative">
-                                                <Lock size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40" />
-                                                <Input {...field} type="password" placeholder="Repeat password" className="pl-10 h-14 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 font-bold" />
-                                            </div>
-                                        </FormControl>
-                                        <FormMessage className="text-[10px] font-bold" />
-                                    </FormItem>
-                                )} />
-
-                                {form.watch('password') && (
-                                    <PasswordRequirementsAlert
-                                        password={form.watch('password')}
-                                        confirmPassword={form.watch('confirmPassword')}
-                                        showConfirmMatch
-                                        className="border-white/10 bg-white/5 text-white"
-                                    />
-                                )}
-
-                                <Button
-                                    type="submit"
-                                    disabled={isLoading}
-                                    className="w-full h-16 rounded-[1.5rem] bg-primary text-white font-black uppercase tracking-widest text-sm shadow-2xl shadow-primary/40 gap-3 mt-2"
-                                >
-                                    {isLoading ? 'Setting up account…' : (
-                                        <><span>Activate Account</span><ArrowRight size={20} /></>
-                                    )}
-                                </Button>
-                            </form>
-                        </Form>
-                    </>
-                ) : null}
-            </div>
+      <RoleAuthShell role="station" type="signup" title={copy.doneTitle} subtitle={copy.doneSubtitle}>
+        <div className="rounded-2xl border border-success/30 bg-success/10 p-6 text-center">
+          <CheckCircle2 className="mx-auto size-10 text-success" aria-hidden="true" />
+          <p className="mt-4 text-sm font-semibold text-foreground">{copy.activated}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{copy.redirecting}</p>
         </div>
+      </RoleAuthShell>
     );
+  }
+
+  if (inviteError) {
+    return (
+      <RoleAuthShell role="station" type="signup" title={copy.errorTitle} subtitle={copy.errorSubtitle}>
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-center">
+          <AlertTriangle className="mx-auto size-8 text-destructive" aria-hidden="true" />
+          <p className="mt-3 text-sm font-medium text-foreground">{inviteError}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{copy.newInvite}</p>
+        </div>
+      </RoleAuthShell>
+    );
+  }
+
+  return (
+    <RoleAuthShell
+      role="station"
+      type="signup"
+      title={copy.title}
+      subtitle={copy.subtitle.replace('{station}', invite?.stationName ?? copy.aStation)}
+    >
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
+        <div className="rounded-2xl border border-border bg-background/80 p-4">
+          <p className="text-xs font-medium text-muted-foreground">{copy.assignment}</p>
+          <div className="mt-3 space-y-3">
+            <div className="flex items-center gap-3">
+              <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground">{copy.agency}</p>
+                <p className="truncate text-sm font-medium text-foreground">{invite?.agencyName}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <MapPin className="size-4 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground">{copy.station}</p>
+                <p className="truncate text-sm font-medium text-foreground">{invite?.stationName}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <User className="size-4 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground">{copy.loginEmail}</p>
+                <p className="truncate text-sm font-medium text-foreground">{invite?.email}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="station-name" className="text-sm font-medium text-foreground">{copy.fullName}</label>
+          <AuthInput id="station-name" icon={User} autoComplete="name" placeholder={copy.fullNamePlaceholder} error={errors.name?.message} {...form.register('name')} />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="station-password" className="text-sm font-medium text-foreground">{copy.password}</label>
+          <div className="relative">
+            <AuthInput
+              id="station-password"
+              icon={Lock}
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder={copy.passwordPlaceholder}
+              error={errors.password?.message}
+              className="pe-11"
+              {...form.register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? copy.hide : copy.show}
+              aria-pressed={showPassword}
+              className="absolute end-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+            </button>
+          </div>
+          <PasswordRequirementsAlert password={password} confirmPassword={confirmPassword} showConfirmMatch />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="station-confirm" className="text-sm font-medium text-foreground">{copy.confirm}</label>
+          <AuthInput
+            id="station-confirm"
+            icon={Lock}
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            placeholder={copy.confirmPlaceholder}
+            error={errors.confirmPassword?.message}
+            {...form.register('confirmPassword')}
+          />
+        </div>
+
+        <AuthButton type="submit" loading={isLoading}>
+          {copy.submit}
+        </AuthButton>
+      </form>
+    </RoleAuthShell>
+  );
 }
 
-export default function JoinPage() {
-    return (
-        <Suspense fallback={<LoadingSpinner />}>
-            <JoinFlow />
-        </Suspense>
-    );
+export default function AgencyJoinPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <JoinFlow />
+    </Suspense>
+  );
 }

@@ -159,14 +159,14 @@ export function OtpStep({
             autoComplete={i === 0 ? 'one-time-code' : 'off'}
             maxLength={i === 0 ? LEN : 1}
             aria-label={`${t('otp_code')} ${i + 1}/6`}
-            className="h-14 w-full min-w-0 rounded-2xl border border-border bg-background text-center text-xl font-black tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="h-14 w-full min-w-0 rounded-xl border border-border bg-background text-center text-xl font-semibold tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           />
         ))}
       </div>
       {attemptsLeft !== null && (
         <p className="text-xs font-semibold text-warning">{t('otp_attempts_left', { count: attemptsLeft })}</p>
       )}
-      {error && <p role="alert" className="text-sm font-semibold text-error">{error}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
       <MotionButton variant="primary" loading={working} onClick={() => submit()} className="h-12 w-full text-base">
         {t('otp_verify')}
       </MotionButton>

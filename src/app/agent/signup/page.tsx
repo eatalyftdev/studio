@@ -1,42 +1,66 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { signInWithEmailAndPassword, getIdToken } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { completeSignup } from '@/lib/session-client';
+import { useTranslation } from '@/lib/i18n';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
-import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/auth/RoleAuthShell';
+import { RoleAuthShell, AuthInput, AuthButton } from '@/components/auth/RoleAuthShell';
 import { User, Mail, Phone, Lock, MapPin, Truck, Eye, EyeOff, ChevronRight, ChevronLeft } from 'lucide-react';
-import Link from 'next/link';
 
 const schema = z.object({
-  fullName:    z.string().min(3, 'Full name required'),
-  email:       z.string().email('Valid email required'),
+  fullName: z.string().min(3, 'Full name required'),
+  email: z.string().email('Valid email required'),
   phoneNumber: z.string().min(9, 'Valid phone required'),
-  password:    z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include uppercase').regex(/[0-9]/, 'Include a number'),
+  password: z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include uppercase').regex(/[0-9]/, 'Include a number'),
   vehicleType: z.string().min(1, 'Select transport type'),
-  zone:        z.string().min(2, 'Enter your operating zone'),
-  city:        z.string().min(2, 'City required'),
+  zone: z.string().min(2, 'Enter your operating zone'),
+  city: z.string().min(2, 'City required'),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 const VEHICLE_TYPES = [
-  { value: 'motorcycle', label: '🏍️ Motorcycle' },
-  { value: 'bicycle',    label: '🚲 Bicycle' },
-  { value: 'car',        label: '🚗 Car' },
-  { value: 'on_foot',    label: '🚶 On Foot' },
+  { value: 'motorcycle', label: 'Motorcycle' },
+  { value: 'bicycle', label: 'Bicycle' },
+  { value: 'car', label: 'Car' },
+  { value: 'on_foot', label: 'On foot' },
 ];
 
 export default function AgentSignupPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [showPw,  setShowPw]  = useState(false);
-  const [step,    setStep]    = useState(1);
+  const [showPw, setShowPw] = useState(false);
+  const [step, setStep] = useState(1);
+  const { language } = useTranslation();
+  const fr = language === 'fr';
+  const copy = fr
+    ? {
+        step: 'Étape', of: 'sur', fullName: 'Nom complet', fullNamePlaceholder: 'Votre nom légal',
+        email: 'E-mail', phone: 'Téléphone', password: 'Mot de passe',
+        passwordPlaceholder: 'Créez un mot de passe fort', show: 'Afficher le mot de passe', hide: 'Masquer le mot de passe',
+        continue: 'Continuer', transport: 'Type de transport', city: 'Ville', zone: 'Zone / quartier',
+        zonePlaceholder: 'ex. Bonamoussadi', nextTitle: 'Prochaines étapes',
+        nextBody: 'Notre équipe examine votre candidature sous 24 à 48 heures. Vous recevrez un e-mail dès son approbation, puis vous pourrez vous connecter et commencer à accepter des livraisons.',
+        back: 'Retour', submit: 'Envoyer ma candidature',
+        vehicles: [['motorcycle', 'Moto'], ['bicycle', 'Vélo'], ['car', 'Voiture'], ['on_foot', 'À pied']],
+      }
+    : {
+        step: 'Step', of: 'of', fullName: 'Full name', fullNamePlaceholder: 'Your legal name',
+        email: 'Email', phone: 'Phone', password: 'Password',
+        passwordPlaceholder: 'Create a strong password', show: 'Show password', hide: 'Hide password',
+        continue: 'Continue', transport: 'Transport type', city: 'City', zone: 'Zone / neighbourhood',
+        zonePlaceholder: 'e.g. Bonamoussadi', nextTitle: 'What happens next',
+        nextBody: 'Our team reviews your application within 24–48 hours. You will receive an email once approved, then you can sign in and start accepting deliveries.',
+        back: 'Back', submit: 'Submit application',
+        vehicles: [['motorcycle', 'Motorcycle'], ['bicycle', 'Bicycle'], ['car', 'Car'], ['on_foot', 'On foot']],
+      };
 
   const { register, handleSubmit, trigger, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -52,18 +76,18 @@ export default function AgentSignupPage() {
     setLoading(true);
     try {
       const res = await fetch('/api/auth/signup', {
-        method:  'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          role:         'agent',
-          full_name:    data.fullName,
-          email:        data.email,
-          phone:        data.phoneNumber,
-          password:     data.password,
+          role: 'agent',
+          full_name: data.fullName,
+          email: data.email,
+          phone: data.phoneNumber,
+          password: data.password,
           vehicle_type: data.vehicleType,
-          zone:         data.zone,
-          city:         data.city,
-          station:      data.city,
+          zone: data.zone,
+          city: data.city,
+          station: data.city,
         }),
       });
       const result = await res.json();
@@ -71,22 +95,18 @@ export default function AgentSignupPage() {
 
       try {
         const fbCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
-        const idToken = await getIdToken(fbCred.user, true);
-        const sessionRes = await fetch('/api/auth/session', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken }),
-        });
-        if (sessionRes.ok) {
-          toast({ title: 'Application Submitted!', description: 'Your courier profile is under review. You will be notified within 24–48h.' });
-          window.location.href = '/agent/pending';
+        const completion = await completeSignup(fbCred.user, result.role ?? 'agent', result.status);
+        if (completion.ok) {
+          toast({ title: 'Application submitted', description: 'Your courier profile is under review. We will notify you within 24–48 hours.' });
+          window.location.href = completion.destination;
           return;
         }
       } catch {}
 
-      toast({ title: 'Account Created!', description: 'Please sign in once your application is approved.' });
+      toast({ title: 'Account created', description: 'Please sign in once your application is approved.' });
       router.push('/agent/login');
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
+      toast({ variant: 'destructive', title: 'Signup failed', description: err.message });
     } finally {
       setLoading(false);
     }
@@ -94,115 +114,123 @@ export default function AgentSignupPage() {
 
   return (
     <RoleAuthShell role="agent" type="signup">
-      {/* Step indicator */}
-      <div className="flex items-center gap-2 mb-6">
-        {[1, 2].map((s) => (
-          <div key={s} className="flex items-center gap-2">
-            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border transition-colors ${
-              step >= s ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-600 text-gray-500'
-            }`}>{s}</div>
-            {s < 2 && <div className={`flex-1 h-px w-8 transition-colors ${step > s ? 'bg-orange-500' : 'bg-gray-700'}`} />}
-          </div>
+      <div className="mb-6 flex items-center gap-2" aria-label={`${copy.step} ${step} ${copy.of} 2`}>
+        {[1, 2].map((value) => (
+          <React.Fragment key={value}>
+            <span
+              className={`grid size-7 place-items-center rounded-full border text-xs font-semibold ${
+                step >= value
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border text-muted-foreground'
+              }`}
+            >
+              {value}
+            </span>
+            {value < 2 && <span className={`h-px flex-1 ${step > value ? 'bg-primary' : 'bg-border'}`} />}
+          </React.Fragment>
         ))}
-        <span className="ml-2 text-xs text-gray-500">Step {step} of 2</span>
+        <span className="ms-2 text-xs text-muted-foreground">{copy.step} {step} {copy.of} 2</span>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
         {step === 1 ? (
           <>
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Full Name</label>
-              <AuthInput icon={User} placeholder="Your legal name" error={errors.fullName?.message} {...register('fullName')} />
+              <label htmlFor="agent-name" className="text-sm font-medium text-foreground">{copy.fullName}</label>
+              <AuthInput id="agent-name" icon={User} autoComplete="name" placeholder={copy.fullNamePlaceholder} error={errors.fullName?.message} {...register('fullName')} />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email</label>
-                <AuthInput icon={Mail} type="email" placeholder="name@email.com" error={errors.email?.message} {...register('email')} />
+                <label htmlFor="agent-email" className="text-sm font-medium text-foreground">{copy.email}</label>
+                <AuthInput id="agent-email" icon={Mail} type="email" inputMode="email" autoComplete="email" placeholder="name@email.com" error={errors.email?.message} {...register('email')} />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Phone</label>
-                <AuthInput icon={Phone} type="tel" placeholder="+237 6XX XXX XXX" error={errors.phoneNumber?.message} {...register('phoneNumber')} />
+                <label htmlFor="agent-phone" className="text-sm font-medium text-foreground">{copy.phone}</label>
+                <AuthInput id="agent-phone" icon={Phone} type="tel" inputMode="tel" autoComplete="tel" placeholder="+237 6XX XXX XXX" error={errors.phoneNumber?.message} {...register('phoneNumber')} />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password</label>
+              <label htmlFor="agent-password" className="text-sm font-medium text-foreground">{copy.password}</label>
               <div className="relative">
-                <AuthInput showPasswordRequirements icon={Lock} type={showPw ? 'text' : 'password'} placeholder="Min 8 characters, include uppercase + number" error={errors.password?.message} {...register('password')} />
-                <button type="button" onClick={() => setShowPw(v => !v)} aria-label="Show or hide password" className="absolute right-3.5 top-3 text-gray-500">
-                  {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                <AuthInput
+                  id="agent-password"
+                  icon={Lock}
+                  showPasswordRequirements
+                  type={showPw ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder={copy.passwordPlaceholder}
+                  error={errors.password?.message}
+                  className="pe-11"
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((value) => !value)}
+                  aria-label={showPw ? copy.hide : copy.show}
+                  aria-pressed={showPw}
+                  className="absolute end-3.5 top-3 text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {showPw ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
                 </button>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={nextStep}
-              className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-white transition-all"
-              style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)' }}
-            >
-              Continue <ChevronRight className="w-4 h-4" />
-            </button>
+            <AuthButton type="button" onClick={nextStep}>
+              {copy.continue}
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </AuthButton>
           </>
         ) : (
           <>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Transport Type</label>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-foreground">{copy.transport}</legend>
               <div className="grid grid-cols-2 gap-2">
-                {VEHICLE_TYPES.map(({ value, label }) => {
-                  const inputProps = register('vehicleType');
-                  return (
-                    <label
-                      key={value}
-                      className="flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition-colors has-[:checked]:border-orange-500 has-[:checked]:bg-orange-500/10 border-gray-700 bg-gray-800/50 hover:border-gray-500"
-                    >
-                      <input type="radio" value={value} {...inputProps} className="sr-only" />
-                      <span className="text-sm font-medium text-gray-200">{label}</span>
-                    </label>
-                  );
-                })}
+                {VEHICLE_TYPES.map(({ value }, index) => (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background/80 p-3 text-sm text-foreground transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                  >
+                    <input type="radio" value={value} {...register('vehicleType')} className="sr-only" />
+                    {copy.vehicles[index][1]}
+                  </label>
+                ))}
               </div>
-              {errors.vehicleType && <p className="text-red-400 text-xs">{errors.vehicleType.message}</p>}
-            </div>
+              {errors.vehicleType && <p className="text-xs text-destructive">{errors.vehicleType.message}</p>}
+            </fieldset>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">City</label>
-                <AuthInput icon={MapPin} placeholder="Douala" error={errors.city?.message} {...register('city')} />
+                <label htmlFor="agent-city" className="text-sm font-medium text-foreground">{copy.city}</label>
+                <AuthInput id="agent-city" icon={MapPin} placeholder="Douala" error={errors.city?.message} {...register('city')} />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Zone / Neighbourhood</label>
-                <AuthInput icon={Truck} placeholder="e.g. Bonamoussadi" error={errors.zone?.message} {...register('zone')} />
+                <label htmlFor="agent-zone" className="text-sm font-medium text-foreground">{copy.zone}</label>
+                <AuthInput id="agent-zone" icon={Truck} placeholder={copy.zonePlaceholder} error={errors.zone?.message} {...register('zone')} />
               </div>
             </div>
 
-            <div className="rounded-xl bg-orange-500/10 border border-orange-500/20 px-4 py-3 space-y-1.5">
-              <p className="text-orange-400 text-xs font-semibold">📋 What happens next</p>
-              <p className="text-gray-400 text-xs">• Our team reviews your application within 24–48 hours</p>
-              <p className="text-gray-400 text-xs">• You will receive an email once approved</p>
-              <p className="text-gray-400 text-xs">• After approval, sign in and start accepting deliveries</p>
+            <div className="rounded-2xl border border-border bg-background/80 p-4">
+              <p className="text-xs font-medium text-foreground">{copy.nextTitle}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{copy.nextBody}</p>
             </div>
 
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="flex items-center gap-1.5 px-4 py-3.5 rounded-xl border border-gray-700 text-gray-400 text-sm font-medium hover:border-gray-500 transition-colors"
+                className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                <ChevronLeft className="w-4 h-4" /> Back
+                <ChevronLeft className="size-4" aria-hidden="true" />
+                {copy.back}
               </button>
-              <AuthButton loading={loading} color="#f97316" type="submit" className="flex-1">
-                Submit Application
+              <AuthButton type="submit" loading={loading} className="flex-1">
+                {copy.submit}
               </AuthButton>
             </div>
           </>
         )}
-
-        <p className="text-center text-gray-500 text-xs pt-1">
-          Already registered?{' '}
-          <Link href="/agent/login" className="text-orange-400 underline">Sign in →</Link>
-        </p>
       </form>
     </RoleAuthShell>
   );

@@ -5,19 +5,17 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+
 import { generatePublicIdClient } from '@/lib/public-id-client';
 import { useFirestore } from '@/firebase';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
+import { completeSignup } from '@/lib/session-client';
+import { useTranslation } from '@/lib/i18n';
 import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { AuthForm } from '@/components/auth-form';
-import { User, Mail, Lock, ArrowRight, Sparkles, Loader2, Instagram, Youtube, Twitter } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { RoleAuthShell, AuthInput, AuthSelect, AuthButton } from '@/components/auth/RoleAuthShell';
+import { User, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 
 const formSchema = z.object({
   fullName: z.string().min(3, 'Full name is required'),
@@ -31,10 +29,25 @@ type CreatorFormValue = z.infer<typeof formSchema>;
 
 export default function CreatorSignupPage() {
   const router = useRouter();
-  
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const { language } = useTranslation();
+  const fr = language === 'fr';
+  const copy = fr
+    ? {
+        fullName: 'Nom complet', fullNamePlaceholder: 'Votre nom légal', handle: 'Identifiant social',
+        platform: 'Plateforme principale', email: 'Adresse e-mail', password: 'Mot de passe',
+        passwordPlaceholder: 'Créez un mot de passe fort', submit: 'Postuler comme créateur',
+        show: 'Afficher le mot de passe', hide: 'Masquer le mot de passe',
+      }
+    : {
+        fullName: 'Full name', fullNamePlaceholder: 'Your legal name', handle: 'Social handle',
+        platform: 'Primary platform', email: 'Email address', password: 'Password',
+        passwordPlaceholder: 'Create a strong password', submit: 'Apply as creator',
+        show: 'Show password', hide: 'Hide password',
+      };
 
   const form = useForm<CreatorFormValue>({
     resolver: zodResolver(formSchema),
@@ -47,10 +60,12 @@ export default function CreatorSignupPage() {
     },
   });
 
+  const errors = form.formState.errors;
+
   const onSubmit = async (data: CreatorFormValue) => {
     setLoading(true);
     if (!firestore) {
-      toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
+      toast({ variant: 'destructive', title: 'Service unavailable', description: 'Firebase is not initialized.' });
       setLoading(false);
       return;
     }
@@ -61,37 +76,34 @@ export default function CreatorSignupPage() {
       const userId = cred.user.uid;
 
       const [userPub, walletPub, creatorPub] = await Promise.all([
-          generatePublicIdClient(firestore, 'user'),
-          generatePublicIdClient(firestore, 'wallet'),
-          generatePublicIdClient(firestore, 'creator'),
+        generatePublicIdClient(firestore, 'user'),
+        generatePublicIdClient(firestore, 'wallet'),
+        generatePublicIdClient(firestore, 'creator'),
       ]);
 
       const batch = writeBatch(firestore);
-      
-      const userRef = doc(firestore, 'users', userId);
-      batch.set(userRef, {
-          uid: userId,
-          publicId: userPub,
-          role: "creator",
-          active: true,
-          fullName: data.fullName,
-          email: data.email,
-          createdAt: serverTimestamp(),
-      });
-      
-      const walletRef = doc(firestore, 'wallets', userId);
-      batch.set(walletRef, {
-          uid: userId,
-          publicId: walletPub,
-          role: "creator",
-          balance: 0,
-          currency: "₣",
-          status: "active",
-          createdAt: serverTimestamp(),
+
+      batch.set(doc(firestore, 'users', userId), {
+        uid: userId,
+        publicId: userPub,
+        role: 'creator',
+        active: true,
+        fullName: data.fullName,
+        email: data.email,
+        createdAt: serverTimestamp(),
       });
 
-      const creatorRef = doc(firestore, 'creators', userId);
-      batch.set(creatorRef, {
+      batch.set(doc(firestore, 'wallets', userId), {
+        uid: userId,
+        publicId: walletPub,
+        role: 'creator',
+        balance: 0,
+        currency: 'XAF',
+        status: 'active',
+        createdAt: serverTimestamp(),
+      });
+
+      batch.set(doc(firestore, 'creators', userId), {
         id: userId,
         publicId: creatorPub,
         fullName: data.fullName,
@@ -103,10 +115,20 @@ export default function CreatorSignupPage() {
       });
 
       await batch.commit();
-      
-      toast({ title: 'Application Sent', description: "Your creator application is under review." });
-      router.push('/creator/dashboard');
 
+      const completion = await completeSignup(cred.user, 'creator', 'pending_approval');
+      if (!completion.ok) {
+        toast({
+          variant: 'destructive',
+          title: 'Account created',
+          description: 'Your creator profile was created, but we could not start your session. Please sign in.',
+        });
+        router.replace('/creator/login');
+        return;
+      }
+
+      toast({ title: 'Application sent', description: 'Your creator application is under review.' });
+      router.replace(completion.destination);
     } catch (error) {
       toast({ variant: 'destructive', title: 'Error', description: (error as Error).message });
     } finally {
@@ -114,112 +136,64 @@ export default function CreatorSignupPage() {
     }
   };
 
-  const signupFormFields = (
-    <div className="space-y-6">
-        <FormField
-            control={form.control}
-            name="fullName"
-            render={({ field }) => (
-                <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Full Name</FormLabel>
-                    <FormControl>
-                        <div className="relative group">
-                            <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="John Doe" {...field} />
-                            <User className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        </div>
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormField
-                control={form.control}
-                name="handle"
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Social Handle</FormLabel>
-                        <FormControl>
-                            <Input className="h-14 lg:h-16 px-6 rounded-2xl border-border bg-card font-bold shadow-inner" placeholder="@username" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="platform"
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Primary Platform</FormLabel>
-                        <FormControl>
-                            <select className="w-full h-14 lg:h-16 px-6 rounded-2xl border-border bg-card font-bold shadow-inner appearance-none" {...field}>
-                                <option value="instagram">Instagram</option>
-                                <option value="youtube">YouTube</option>
-                                <option value="twitter">X (Twitter)</option>
-                                <option value="tiktok">TikTok</option>
-                            </select>
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
+  return (
+    <RoleAuthShell role="creator" type="signup">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
+        <div className="space-y-1.5">
+          <label htmlFor="creator-name" className="text-sm font-medium text-foreground">{copy.fullName}</label>
+          <AuthInput id="creator-name" icon={User} autoComplete="name" placeholder={copy.fullNamePlaceholder} error={errors.fullName?.message} {...form.register('fullName')} />
         </div>
 
-        <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-                <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Email Address</FormLabel>
-                    <FormControl>
-                        <div className="relative group">
-                            <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="creator@eatalyft.cm" type="email" {...field} />
-                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        </div>
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label htmlFor="creator-handle" className="text-sm font-medium text-foreground">{copy.handle}</label>
+            <AuthInput id="creator-handle" placeholder="@username" error={errors.handle?.message} {...form.register('handle')} />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="creator-platform" className="text-sm font-medium text-foreground">{copy.platform}</label>
+            <AuthSelect id="creator-platform" error={errors.platform?.message} {...form.register('platform')}>
+              <option value="instagram">Instagram</option>
+              <option value="youtube">YouTube</option>
+              <option value="twitter">X (Twitter)</option>
+              <option value="tiktok">TikTok</option>
+            </AuthSelect>
+          </div>
+        </div>
 
-        <FormField
-            control={form.control}
-            name="password"
-            render={({ field }) => (
-                <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Create Password</FormLabel>
-                    <FormControl>
-                        <div className="relative group">
-                            <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="••••••••" type="password" {...field} />
-                            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        </div>
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
+        <div className="space-y-1.5">
+          <label htmlFor="creator-email" className="text-sm font-medium text-foreground">{copy.email}</label>
+          <AuthInput id="creator-email" icon={Mail} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" error={errors.email?.message} {...form.register('email')} />
+        </div>
 
-        <Button type="submit" disabled={loading} className="w-full bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:opacity-90 text-white font-black text-lg h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-3 mt-4 group">
-             <span>{loading ? 'PROCESSING...' : 'APPLY AS CREATOR'}</span>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
-        </Button>
-    </div>
-  );
+        <div className="space-y-1.5">
+          <label htmlFor="creator-password" className="text-sm font-medium text-foreground">{copy.password}</label>
+          <div className="relative">
+            <AuthInput
+              id="creator-password"
+              icon={Lock}
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder={copy.passwordPlaceholder}
+              error={errors.password?.message}
+              className="pe-11"
+              {...form.register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? copy.hide : copy.show}
+              aria-pressed={showPassword}
+              className="absolute end-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
 
-  return (
-    <AuthForm
-      form={form}
-      activeTab="signup"
-      formFields={signupFormFields}
-      loading={loading}
-      title="Creator Entry"
-      subtitle="Join the EataLyft creator network and monetize your reach."
-      heroTitle="CREATOR STUDIO"
-      heroSubtitle="Content Monetization Hub"
-      loginUrl="/creator/login"
-      signupUrl="/creator/signup"
-    />
+        <AuthButton type="submit" loading={loading}>
+          {copy.submit}
+        </AuthButton>
+      </form>
+    </RoleAuthShell>
   );
 }

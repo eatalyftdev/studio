@@ -83,16 +83,16 @@ export function PhoneStep({ onSent }: { onSent: (args: { phone: string; country:
     <div className="space-y-4">
       <div className="grid grid-cols-[110px_1fr] gap-2">
         <label className="grid gap-1 text-sm">
-          <span className="text-xs font-bold uppercase text-muted-foreground">{t('otp_country')}</span>
+          <span className="text-sm font-medium text-foreground">{t('otp_country')}</span>
           <select value={cc} onChange={(e) => setCc(e.target.value)} aria-label={t('otp_country')}
-            className="h-12 rounded-2xl border border-border bg-background px-2 text-sm">
+            className="h-12 rounded-xl border border-border bg-background px-2 text-sm">
             {DIAL_CODES.map((d) => (
               <option key={`${d.cc}-${d.dial}`} value={d.cc}>{d.cc} +{d.dial}</option>
             ))}
           </select>
         </label>
         <label className="grid gap-1 text-sm">
-          <span className="text-xs font-bold uppercase text-muted-foreground">{t('otp_phone')}</span>
+          <span className="text-sm font-medium text-foreground">{t('otp_phone')}</span>
           <input
             value={national}
             onChange={(e) => setNational(e.target.value.replace(/[^\d\s]/g, ''))}
@@ -100,13 +100,13 @@ export function PhoneStep({ onSent }: { onSent: (args: { phone: string; country:
             autoComplete="tel-national"
             placeholder="6XX XX XX XX"
             aria-label={t('otp_phone')}
-            className="h-12 rounded-2xl border border-border bg-background px-4 text-base tracking-wider"
+            className="h-12 rounded-xl border border-border bg-background px-4 text-base tracking-wider"
           />
         </label>
       </div>
       <p className="text-xs text-muted-foreground">+{dial} {national || '•••'}</p>
       {TURNSTILE_SITE_KEY && <TurnstileWidget siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstile} />}
-      {error && <p role="alert" className="text-sm font-semibold text-error">{error}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
       <MotionButton variant="primary" arrow loading={working} onClick={submit} className="h-12 w-full text-base">
         {t('otp_send_code')}
       </MotionButton>

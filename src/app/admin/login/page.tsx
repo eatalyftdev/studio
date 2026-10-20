@@ -1,66 +1,100 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  signInWithEmailAndPassword,
-  signOut as firebaseSignOut,
-  getIdToken,
-} from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut as firebaseSignOut, getIdToken } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
-import { Mail, Lock, Eye, EyeOff, Shield, Loader2 } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import LoadingSpinner from '@/components/loading-spinner';
+import { RoleAuthShell, AuthInput, AuthButton } from '@/components/auth/RoleAuthShell';
+import { useTranslation } from '@/lib/i18n';
 
-const ADMIN_ROLES = new Set([
-  'admin', 'superadmin', 'super_admin', 'superAdmin', 'accountant', 'support',
-]);
-
+const ADMIN_ROLES = new Set(['admin', 'superadmin', 'super_admin', 'superAdmin', 'accountant', 'support']);
 const ADMIN_DASHBOARD = '/admin/dashboard';
 
 function AdminLoginForm() {
-  const router       = useRouter();
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo   = searchParams.get('redirect') ?? ADMIN_DASHBOARD;
+  const redirectTo = searchParams.get('redirect') ?? ADMIN_DASHBOARD;
+  const { language } = useTranslation();
+  const isFr = language === 'fr';
+  const copy = isFr
+    ? {
+        title: 'Console administrateur',
+        subtitle: 'Accès réservé aux administrateurs EataLyft autorisés.',
+        email: 'Adresse e-mail',
+        password: 'Mot de passe',
+        passwordPlaceholder: 'Saisissez votre mot de passe',
+        submit: 'Se connecter à la console',
+        note: 'Personnel autorisé uniquement',
+        show: 'Afficher le mot de passe',
+        hide: 'Masquer le mot de passe',
+        fill: 'Veuillez remplir tous les champs.',
+        session: 'La session n’a pas pu être créée. Réessayez.',
+        denied: 'Accès refusé. Ce portail est réservé aux administrateurs.',
+        invalid: 'E-mail ou mot de passe incorrect.',
+        tooMany: 'Trop de tentatives. Réessayez plus tard.',
+        disabled: 'Compte suspendu. Contactez le support.',
+        network: 'Erreur réseau. Vérifiez votre connexion.',
+        failed: 'Connexion impossible. Réessayez.',
+      }
+    : {
+        title: 'Admin console',
+        subtitle: 'Restricted access for authorised EataLyft administrators.',
+        email: 'Email address',
+        password: 'Password',
+        passwordPlaceholder: 'Enter your password',
+        submit: 'Sign in to admin console',
+        note: 'Authorised personnel only',
+        show: 'Show password',
+        hide: 'Hide password',
+        fill: 'Please fill in all fields.',
+        session: 'Session creation failed. Please try again.',
+        denied: 'Access denied. This portal is for administrators only.',
+        invalid: 'Incorrect email or password.',
+        tooMany: 'Too many attempts. Please try again later.',
+        disabled: 'Account suspended. Contact support.',
+        network: 'Network error. Check your connection.',
+        failed: 'Login failed. Please try again.',
+      };
 
-  const [email,        setEmail]        = useState('');
-  const [password,     setPassword]     = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading,      setLoading]      = useState(false);
-  const [error,        setError]        = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const keys = ['supabase.auth.token', 'sb-access-token', 'sb-refresh-token'];
-    keys.forEach(k => {
-      try { localStorage.removeItem(k); } catch {}
-      try { sessionStorage.removeItem(k); } catch {}
+    keys.forEach((key) => {
+      try { localStorage.removeItem(key); } catch {}
+      try { sessionStorage.removeItem(key); } catch {}
     });
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) { setError('Please fill in all fields.'); return; }
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!email || !password) {
+      setError(copy.fill);
+      return;
+    }
     setError('');
     setLoading(true);
 
     try {
-      const credential = await signInWithEmailAndPassword(
-        firebaseAuth,
-        email.trim().toLowerCase(),
-        password,
-      );
-
+      const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim().toLowerCase(), password);
       const idToken = await getIdToken(credential.user, true);
 
-const res = await fetch('/api/auth/session', {
-        method:  'POST',
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ idToken, role: 'admin' }),
+        body: JSON.stringify({ idToken, role: 'admin' }),
       });
 
       if (!res.ok) {
         await firebaseSignOut(firebaseAuth);
         const body = await res.json().catch(() => ({}));
-        setError(body.detail || 'Session creation failed — please try again.');
+        setError(body.detail || copy.session);
         return;
       }
 
@@ -69,7 +103,7 @@ const res = await fetch('/api/auth/session', {
       if (!ADMIN_ROLES.has(role)) {
         await firebaseSignOut(firebaseAuth);
         await fetch('/api/auth/session', { method: 'DELETE' });
-        setError('Access denied — this portal is for administrators only.');
+        setError(copy.denied);
         return;
       }
 
@@ -78,21 +112,20 @@ const res = await fetch('/api/auth/session', {
         return;
       }
 
-      // Honour the ?redirect= param but never redirect outside the admin panel
-      const destination = redirectTo.startsWith('/admin') ? redirectTo : ADMIN_DASHBOARD;
+      const destination = redirectTo.startsWith('/admin') && !redirectTo.startsWith('//') ? redirectTo : ADMIN_DASHBOARD;
       router.replace(destination);
     } catch (err: any) {
       const code = err?.code as string | undefined;
       setError(
         code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found'
-          ? 'Incorrect email or password.'
+          ? copy.invalid
           : code === 'auth/too-many-requests'
-          ? 'Too many attempts — please try again later.'
+          ? copy.tooMany
           : code === 'auth/user-disabled'
-          ? 'Account suspended — contact support.'
+          ? copy.disabled
           : code === 'auth/network-request-failed'
-          ? 'Network error — check your connection.'
-          : 'Login failed — please try again.',
+          ? copy.network
+          : copy.failed,
       );
     } finally {
       setLoading(false);
@@ -100,94 +133,69 @@ const res = await fetch('/api/auth/session', {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0E1A] flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="flex flex-col items-center mb-8">
-          <div className="size-16 bg-[#00D4FF]/10 border border-[#00D4FF]/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-[#00D4FF]/10">
-            <Shield className="size-8 text-[#00D4FF]" />
-          </div>
-          <h1 className="text-2xl font-black tracking-tighter text-white uppercase">
-            Admin Portal
-          </h1>
-          <p className="text-xs text-gray-400 mt-1 font-medium uppercase tracking-widest">
-            EataLyft Horizon — Restricted Access
-          </p>
+    <RoleAuthShell
+      role="admin"
+      type="login"
+      title={copy.title}
+      subtitle={copy.subtitle}
+    >
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <div className="space-y-1.5">
+          <label htmlFor="admin-email" className="text-sm font-medium text-foreground">{copy.email}</label>
+          <AuthInput
+            id="admin-email"
+            type="email"
+            icon={Mail}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="admin@eatalyft.cm"
+            autoComplete="email"
+            inputMode="email"
+            required
+            disabled={loading}
+          />
         </div>
 
-        <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-8 shadow-2xl backdrop-blur-sm">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="admin@eatalyft.cm"
-                  required
-                  autoComplete="email"
-                  className="w-full bg-white/5 border border-white/10 text-white placeholder-gray-600 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#00D4FF]/40 focus:border-[#00D4FF]/40 transition-all"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  autoComplete="current-password"
-                  className="w-full bg-white/5 border border-white/10 text-white placeholder-gray-600 rounded-xl pl-10 pr-11 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#00D4FF]/40 focus:border-[#00D4FF]/40 transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(v => !v)}
-                  aria-label="Show or hide password"
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-300 transition-colors"
-                >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <div className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3">
-                <p className="text-red-400 text-sm">{error}</p>
-              </div>
-            )}
-
-            <button
-              type="submit"
+        <div className="space-y-1.5">
+          <label htmlFor="admin-password" className="text-sm font-medium text-foreground">{copy.password}</label>
+          <div className="relative">
+            <AuthInput
+              id="admin-password"
+              type={showPassword ? 'text' : 'password'}
+              icon={Lock}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder={copy.passwordPlaceholder}
+              autoComplete="current-password"
+              required
               disabled={loading}
-              className="w-full bg-[#00D4FF] hover:bg-[#00D4FF]/90 disabled:opacity-50 disabled:cursor-not-allowed text-black font-bold rounded-xl py-3.5 text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#00D4FF]/20 mt-2"
+              className="pe-11"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? copy.hide : copy.show}
+              aria-pressed={showPassword}
+              className="absolute end-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
             >
-              {loading ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Authenticating…
-                </>
-              ) : (
-                'Sign in to Admin Console'
-              )}
+              {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
             </button>
-          </form>
+          </div>
         </div>
 
-        <p className="text-center text-[11px] text-gray-400 mt-6 uppercase tracking-widest">
-          Authorised personnel only
-        </p>
-      </div>
-    </div>
+        {error && (
+          <div role="alert" aria-live="polite" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3">
+            <p className="text-sm text-destructive">{error}</p>
+          </div>
+        )}
+
+        <AuthButton type="submit" loading={loading}>
+          {copy.submit}
+        </AuthButton>
+
+        <p className="text-center text-xs text-muted-foreground">{copy.note}</p>
+      </form>
+    </RoleAuthShell>
   );
 }
 

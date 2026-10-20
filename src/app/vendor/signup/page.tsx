@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { signInWithEmailAndPassword, getIdToken } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { completeSignup } from '@/lib/session-client';
+import { useTranslation } from '@/lib/i18n';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/auth/RoleAuthShell';
@@ -31,6 +33,25 @@ export default function VendorSignupPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPw,  setShowPw]  = useState(false);
+  const { language } = useTranslation();
+  const fr = language === 'fr';
+  const copy = fr
+    ? {
+        ownerName: 'Nom du propriétaire', ownerPlaceholder: 'Votre nom complet',
+        businessName: 'Nom de l’établissement', businessPlaceholder: 'Restaurant / Boutique',
+        email: 'E-mail', phone: 'Téléphone', businessType: 'Type d’activité', city: 'Ville',
+        address: 'Adresse', addressPlaceholder: 'Rue, quartier', password: 'Mot de passe',
+        passwordPlaceholder: '8 caractères minimum', submit: 'Enregistrer mon établissement',
+        show: 'Afficher ou masquer le mot de passe',
+      }
+    : {
+        ownerName: 'Owner Name', ownerPlaceholder: 'Your full name',
+        businessName: 'Business Name', businessPlaceholder: 'Restaurant / Shop name',
+        email: 'Email', phone: 'Phone', businessType: 'Business Type', city: 'City',
+        address: 'Business Address', addressPlaceholder: 'Street, Neighborhood', password: 'Password',
+        passwordPlaceholder: 'Min 8 characters', submit: 'Register My Business',
+        show: 'Show or hide password',
+      };
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -60,14 +81,10 @@ export default function VendorSignupPage() {
 
       try {
       const fbCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
-      const idToken = await getIdToken(fbCred.user, true);
-      const sessionRes = await fetch('/api/auth/session', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      });
-      if (sessionRes.ok) {
+      const completion = await completeSignup(fbCred.user, result.role ?? 'vendor', result.status);
+      if (completion.ok) {
         toast({ title: 'Business Registered!', description: 'Set up your menu to start receiving orders.' });
-        window.location.href = '/vendor/dashboard';
+        window.location.href = completion.destination;
         return;
       }
     } catch {}
@@ -83,31 +100,31 @@ export default function VendorSignupPage() {
   return (
     <RoleAuthShell role="vendor" type="signup">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Owner Name</label>
-            <AuthInput icon={User} placeholder="Your full name" error={errors.ownerName?.message} {...register('ownerName')} />
+            <label className="text-sm font-medium text-foreground">{copy.ownerName}</label>
+            <AuthInput icon={User} placeholder={copy.ownerPlaceholder} error={errors.ownerName?.message} {...register('ownerName')} />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Business Name</label>
-            <AuthInput icon={Building} placeholder="Restaurant / Shop name" error={errors.businessName?.message} {...register('businessName')} />
+            <label className="text-sm font-medium text-foreground">{copy.businessName}</label>
+            <AuthInput icon={Building} placeholder={copy.businessPlaceholder} error={errors.businessName?.message} {...register('businessName')} />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email</label>
+            <label className="text-sm font-medium text-foreground">{copy.email}</label>
             <AuthInput icon={Mail} type="email" placeholder="name@email.com" error={errors.email?.message} {...register('email')} />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Phone</label>
+            <label className="text-sm font-medium text-foreground">{copy.phone}</label>
             <AuthInput icon={Phone} type="tel" placeholder="+237 6XX XXX XXX" error={errors.phoneNumber?.message} {...register('phoneNumber')} />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Business Type</label>
+            <label className="text-sm font-medium text-foreground">{copy.businessType}</label>
             <AuthSelect error={errors.businessType?.message} {...register('businessType')}>
               {VENDOR_BUSINESS_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>{t.label}</option>
@@ -115,32 +132,27 @@ export default function VendorSignupPage() {
             </AuthSelect>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">City</label>
+            <label className="text-sm font-medium text-foreground">{copy.city}</label>
             <AuthInput icon={MapPin} placeholder="Douala" error={errors.city?.message} {...register('city')} />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Business Address</label>
-          <AuthInput icon={MapPin} placeholder="Street, Neighborhood" error={errors.address?.message} {...register('address')} />
+          <label className="text-sm font-medium text-foreground">{copy.address}</label>
+          <AuthInput icon={MapPin} placeholder={copy.addressPlaceholder} error={errors.address?.message} {...register('address')} />
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password</label>
+          <label className="text-sm font-medium text-foreground">{copy.password}</label>
           <div className="relative">
-            <AuthInput showPasswordRequirements icon={Lock} type={showPw ? 'text' : 'password'} placeholder="Min 8 characters" error={errors.password?.message} {...register('password')} />
-            <button type="button" onClick={() => setShowPw(v => !v)} aria-label="Show or hide password" className="absolute right-3.5 top-3 text-gray-500">
+            <AuthInput showPasswordRequirements icon={Lock} type={showPw ? 'text' : 'password'} placeholder={copy.passwordPlaceholder} error={errors.password?.message} {...register('password')} />
+            <button type="button" onClick={() => setShowPw(v => !v)} aria-label={copy.show} className="absolute right-3.5 top-3 text-muted-foreground">
               {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        <AuthButton loading={loading} color="#22c55e" type="submit">Register My Business</AuthButton>
-
-        <p className="text-center text-gray-500 text-xs">
-          Already registered?{' '}
-          <Link href="/vendor/login" className="text-green-400 underline">Sign in →</Link>
-        </p>
+        <AuthButton loading={loading} color="#22c55e" type="submit">{copy.submit}</AuthButton>
       </form>
     </RoleAuthShell>
   );
