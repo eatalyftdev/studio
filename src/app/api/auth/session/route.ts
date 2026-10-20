@@ -25,6 +25,7 @@
  */
 import { adminAuth } from '@/lib/firebase/admin'
 import { canonicalRole, isAdminRole, devAuthLog } from '@/lib/auth/role-canonical'
+import { SESSION_ROLE_COLLECTIONS } from '@/lib/auth/session-role-fallback'
 import { runInBackground } from '@/lib/background'
 import {
   signSession,
@@ -55,22 +56,7 @@ function misconfigured(detail: string, code: string): NextResponse {
  *  Checked in order — most-specific first. `users` is NOT in this list;
  *  customers remain in `users` and are handled by the fallback below.
  */
-const COLLECTION_ROLES: Array<{ collection: string; role: string }> = [
-  { collection: 'admins',           role: 'admin'          },
-  { collection: 'drivers',          role: 'driver'         },
-  { collection: 'vendors',          role: 'vendor'         },
-  { collection: 'delivery_agents',  role: 'agent'          },
-  { collection: 'agents',           role: 'agent'          },
-  { collection: 'handymen',         role: 'handyman'       },
-  { collection: 'nannies',          role: 'nanny'          },
-  { collection: 'hotel_managers',   role: 'hotel_manager'  },
-  { collection: 'agency_managers',  role: 'agency_manager' },
-  { collection: 'agencies',         role: 'agency_manager' },
-  { collection: 'sub_agents',       role: 'sub_agent'      },
-  { collection: 'creators',         role: 'creator'        },
-  { collection: 'dispatch',         role: 'dispatch'       },
-  { collection: 'realtors',         role: 'realtor'        },
-]
+const COLLECTION_ROLES = SESSION_ROLE_COLLECTIONS
 
 /**
  * When the Firebase token has no role claim (or defaults to 'customer'),

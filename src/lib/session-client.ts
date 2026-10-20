@@ -56,8 +56,8 @@ export async function mintSession(idToken: string, role?: string): Promise<Sessi
 
 /** POST the ID token to mint a session cookie. Silent on failure (best-effort).
  *  Always uses a 30-day persistent session so users stay logged in. */
-export async function setSessionFromIdToken(idToken: string): Promise<boolean> {
-  return (await mintSession(idToken)).ok;
+export async function setSessionFromIdToken(idToken: string, role?: string): Promise<boolean> {
+  return (await mintSession(idToken, role)).ok;
 }
 
 export type SignupCompletion =

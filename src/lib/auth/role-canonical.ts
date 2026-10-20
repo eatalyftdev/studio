@@ -41,6 +41,7 @@ const CANONICAL: Record<string, string> = {
   agency: 'agency',
   agency_manager: 'agency',
   agency_owner: 'agency',
+  bus_operator: 'agency',
   sub_agent: 'sub_agent',
   station: 'sub_agent',
   realtor: 'realtor',

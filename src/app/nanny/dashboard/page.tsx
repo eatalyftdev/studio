@@ -262,14 +262,14 @@ export default function NannyDashboard() {
                             <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden shadow-xl">
                                 <Avatar className="size-full rounded-xl">
                                     <AvatarImage src={pro.profileImageUrl || ''} className="object-cover" />
-                                    <AvatarFallback className="font-black bg-secondary text-primary">{pro.firstName[0]}</AvatarFallback>
+                                    <AvatarFallback className="font-black bg-secondary text-primary">{pro.firstName?.[0] ?? '?'}</AvatarFallback>
                                 </Avatar>
                             </div>
                             <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background", pro.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
                         </Link>
                         <div className="flex flex-col">
                             <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Verified {pro.serviceType || 'Care'} Partner</span>
-                            <h1 className="text-lg font-black uppercase tracking-tighter leading-none">Hello, {pro.firstName}</h1>
+                            <h1 className="text-lg font-black uppercase tracking-tighter leading-none">Hello, {pro.firstName || 'there'}</h1>
                         </div>
                     </div>
 

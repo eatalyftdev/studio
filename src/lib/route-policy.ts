@@ -396,9 +396,12 @@ export function normalizeSignupStatus(status: string | null | undefined): Signup
   return 'active';
 }
 
+const PENDING_GATE_ROLES = new Set(['agent']);
+
 /**
- * The ONE post-signup destination. Pending applications never land on a
- * dashboard they cannot use, and an approved account never loops back to login.
+ * The ONE post-signup destination. Pending applications only land on a pending
+ * page where the portal already enforces account status; otherwise they keep
+ * the previous dashboard destination until those gates are approved.
  */
 export function getPostSignupDestination(
   role: string | null | undefined,
@@ -409,7 +412,7 @@ export function getPostSignupDestination(
   const state = normalizeSignupStatus(status);
 
   if (state === 'kyc') return `${base}/kyc`;
-  if (state === 'pending') return `${base}/pending`;
+  if (state === 'pending' && PENDING_GATE_ROLES.has(canonicalRole(role ?? ''))) return `${base}/pending`;
   return dashboard;
 }
 

@@ -84,16 +84,22 @@ export default function HandymanSignupPage() {
       if (!res.ok) throw new Error(result.error || 'Signup failed');
 
       try {
-      const fbCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
-      const completion = await completeSignup(fbCred.user, result.role ?? 'handyman', result.status);
-      if (completion.ok) {
-        toast({ title: 'Welcome!', description: 'Your handyman profile is ready.' });
-        window.location.href = completion.destination;
-        return;
-      }
-    } catch {}
-    toast({ title: 'Account Created!', description: 'Please confirm your email then sign in.' });
-    router.push('/handyman/login');
+        const fbCred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
+        const completion = await completeSignup(fbCred.user, result.role ?? 'handyman', result.status);
+        if (completion.ok) {
+          toast({ title: 'Welcome!', description: 'Your handyman profile is ready.' });
+          router.push(completion.destination);
+          return;
+        }
+      } catch {}
+
+      toast({
+        variant: 'destructive',
+        title: fr ? 'Compte créé' : 'Account created',
+        description: fr
+          ? 'Votre compte existe, mais la session n’a pas pu démarrer. Réessayez dans un instant.'
+          : 'Your account was created, but we could not start your session. Try again in a moment.',
+      });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
     } finally {

@@ -14,13 +14,14 @@ test('active signup lands on the canonical role dashboard', () => {
   }
 });
 
-test('pending signup never lands on a dashboard', () => {
-  assert.equal(getPostSignupDestination('agency', 'pending'), '/agency/pending');
-  assert.equal(getPostSignupDestination('creator', 'pending_approval'), '/creator/pending');
-  assert.equal(getPostSignupDestination('hotel', 'pending_review'), '/hotel/pending');
-  assert.equal(getPostSignupDestination('handyman', 'in_review'), '/handyman/pending');
-  assert.equal(getPostSignupDestination('nanny', 'under_review'), '/nanny/pending');
+test('pending signup uses a pending page only where the portal gates status', () => {
   assert.equal(getPostSignupDestination('agent', 'pending'), '/agent/pending');
+  assert.equal(getPostSignupDestination('agency', 'pending'), '/agency/dashboard');
+  assert.equal(getPostSignupDestination('creator', 'pending_approval'), '/creator/dashboard');
+  assert.equal(getPostSignupDestination('vendor', 'pending'), '/vendor/dashboard');
+  assert.equal(getPostSignupDestination('hotel', 'pending_review'), '/hotel/dashboard');
+  assert.equal(getPostSignupDestination('handyman', 'in_review'), '/handyman/dashboard');
+  assert.equal(getPostSignupDestination('nanny', 'under_review'), '/nanny/dashboard');
 });
 
 test('KYC signup routes to the role KYC surface', () => {

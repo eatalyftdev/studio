@@ -187,68 +187,62 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
 
     setLoading(true);
 
-    // Track whether this is the very first onAuthStateChanged emission.
-    // Firebase Auth restores state from IndexedDB asynchronously; the first
-    // emission can be null even when the user is genuinely logged in. We give
-    // it a brief grace period before treating null as "genuinely signed out".
-    let initialLoad = true;
     // Track whether we've already minted a session cookie for this session
     // to avoid re-minting on token refresh (which triggers onAuthStateChanged).
     let hasMintedCookie = false;
+    let cancelled = false;
+    let unsubscribe = () => {};
 
-    const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
+    const handleUser = async (fbUser: FirebaseUser | null) => {
       try {
         if (fbUser) {
-          initialLoad = false;
           const compat = await buildCompatUser(fbUser);
+          if (cancelled) return;
           setUser(compat);
           setError(null);
 
-          // Sync session cookie with Firebase ID token — ONLY on first login,
-          // not on token refresh (which also triggers onAuthStateChanged).
-          // The login page already minted the cookie with the correct portal role.
-          // Check if session cookie already exists to avoid re-minting on page reload/token refresh.
+          // The session cookie is HttpOnly, so document.cookie can never see
+          // it. Mint once per page load and carry the resolved role so a
+          // claim-less token cannot replace a portal session with `customer`.
           if (!hasMintedCookie) {
-            const hasSessionCookie = document.cookie.split('; ').some(row => row.startsWith('__eatalyft_session='));
-            if (!hasSessionCookie) {
-              hasMintedCookie = true;
-              try {
-                const idToken = await fbUser.getIdToken();
-                await setSessionFromIdToken(idToken);
-              } catch {}
-            } else {
-              hasMintedCookie = true;
-            }
+            hasMintedCookie = true;
+            try {
+              const idToken = await fbUser.getIdToken();
+              await setSessionFromIdToken(idToken, compat.role);
+            } catch {}
           }
         } else {
-          // On initial load: Firebase may emit null before restoring auth from
-          // IndexedDB. Check whether there is still a valid server session
-          // before clearing the cookie, so we do not log the user out on a
-          // cold page load just because Firebase hasn't hydrated yet.
-          if (initialLoad) {
-            initialLoad = false;
-            // Give Firebase's IndexedDB restore a tick to complete; if it
-            // succeeds the listener fires again with the user, so we do nothing
-            // special here — just mark loading done and wait for the next event.
-            setUser(null);
-            // Do NOT clear the session cookie on first-load null — the cookie
-            // is verified by the middleware server-side on every request.
-          } else {
-            // This is a genuine sign-out (user clicked logout or token revoked)
-            setUser(null);
-            hasMintedCookie = false;
-            try { await clearSessionCookie(); } catch {}
-          }
+          setUser(null);
+          hasMintedCookie = false;
+          try { await clearSessionCookie(); } catch {}
         }
       } catch (e: any) {
-        setError(e);
-        setUser(null);
+        if (!cancelled) {
+          setError(e);
+          setUser(null);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    });
+    };
 
-    return () => unsubscribe();
+    firebaseAuth.authStateReady()
+      .then(() => {
+        if (cancelled) return;
+        unsubscribe = onAuthStateChanged(firebaseAuth, (fbUser) => {
+          void handleUser(fbUser);
+        });
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setError(e instanceof Error ? e : new Error(String(e)));
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   const compatAuth = useMemo<CompatAuth>(() => ({

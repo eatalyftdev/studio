@@ -33,14 +33,18 @@ const ROLE_COLLECTIONS: Array<{ col: string; role: string }> = [
   { col: 'drivers',          role: 'driver'         },
   { col: 'vendors',          role: 'vendor'         },
   { col: 'delivery_agents',  role: 'agent'          },
+  { col: 'agents',           role: 'agent'          },
   { col: 'handymen',         role: 'handyman'       },
   { col: 'nannies',          role: 'nanny'          },
+  { col: 'hotels',           role: 'hotel'          },
   { col: 'hotel_managers',   role: 'hotel_manager'  },
   { col: 'agency_managers',  role: 'agency_manager' },
   { col: 'agencies',         role: 'agency_manager' },
   { col: 'sub_agents',       role: 'sub_agent'      },
   { col: 'creators',         role: 'creator'        },
+  { col: 'bus_operators',    role: 'agency'         },
   { col: 'dispatch',         role: 'dispatch'       },
+  { col: 'realtors',         role: 'realtor'        },
 ];
 
 /**

@@ -98,13 +98,18 @@ export default function AgentSignupPage() {
         const completion = await completeSignup(fbCred.user, result.role ?? 'agent', result.status);
         if (completion.ok) {
           toast({ title: 'Application submitted', description: 'Your courier profile is under review. We will notify you within 24–48 hours.' });
-          window.location.href = completion.destination;
+          router.push(completion.destination);
           return;
         }
       } catch {}
 
-      toast({ title: 'Account created', description: 'Please sign in once your application is approved.' });
-      router.push('/agent/login');
+      toast({
+        variant: 'destructive',
+        title: fr ? 'Compte créé' : 'Account created',
+        description: fr
+          ? 'Votre compte existe, mais la session n’a pas pu démarrer. Réessayez dans un instant.'
+          : 'Your account was created, but we could not start your session. Try again in a moment.',
+      });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Signup failed', description: err.message });
     } finally {
