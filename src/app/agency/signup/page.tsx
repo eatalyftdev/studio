@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 
+import { authApiError } from '@/lib/auth/auth-errors';
+import { agencySignupSchema, type AgencySignupValues } from '@/lib/auth/signup-schemas';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { completeSignup } from '@/lib/session-client';
 import { useTranslation } from '@/lib/i18n';
@@ -22,29 +23,7 @@ const CITIES = [
   'Dschang', 'Foumban', 'Kousseri', 'Edéa', 'Kumbo', 'Nkongsamba', 'Tiko', 'Mbalmayo',
 ];
 
-const formSchema = z.object({
-  agencyName: z.string().min(2, 'Agency name is required'),
-  managerName: z.string().min(3, 'Manager name is required'),
-  email: z.string().email('Please enter a valid email.'),
-  phoneNumber: z.string().min(9, 'Valid phone number is required'),
-  headOffice: z.string().min(5, 'Head office location is required'),
-  country: z.string().min(1, 'Country is required'),
-  cities: z.array(z.string()).min(1, 'Select at least one operating city'),
-  fleet: z.object({
-    bus75: z.coerce.number().min(0).default(0),
-    bus65: z.coerce.number().min(0).default(0),
-    bus50: z.coerce.number().min(0).default(0),
-    bus30: z.coerce.number().min(0).default(0),
-    bus18: z.coerce.number().min(0).default(0),
-  }),
-  password: z.string()
-    .min(8, 'Password must be at least 8 characters.')
-    .regex(/[a-z]/, 'Include a lowercase letter.')
-    .regex(/[A-Z]/, 'Include an uppercase letter.')
-    .regex(/[0-9]/, 'Include a number.'),
-});
-
-type AgencyFormValue = z.infer<typeof formSchema>;
+type AgencyFormValue = AgencySignupValues;
 
 const FLEET_TYPES = ['bus75', 'bus65', 'bus50', 'bus30', 'bus18'] as const;
 const FLEET_LABELS: Record<(typeof FLEET_TYPES)[number], string> = {
@@ -86,6 +65,7 @@ export default function AgencySignupPage() {
         submit: 'Create agency account', seats: 'seats',
       };
 
+  const formSchema = useMemo(() => agencySignupSchema(fr), [fr]);
   const form = useForm<AgencyFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -100,6 +80,8 @@ export default function AgencySignupPage() {
       password: '',
     },
   });
+
+  useEffect(() => { form.clearErrors(); }, [fr, form]);
 
   const selectedCities = form.watch('cities');
   const errors = form.formState.errors;
@@ -141,12 +123,12 @@ export default function AgencySignupPage() {
       }
 
       toast({
-        title: 'Agency application received',
-        description: 'Your transport account is now under review.',
+        title: fr ? 'Demande d’agence reçue' : 'Agency application received',
+        description: fr ? 'Votre compte transport est en cours de vérification.' : 'Your transport account is now under review.',
       });
       router.replace(completion.destination);
     } catch (error) {
-      toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
+      toast({ variant: 'destructive', title: fr ? 'Inscription échouée' : 'Signup failed', description: authApiError((error as Error).message, fr) });
     } finally {
       setLoading(false);
     }

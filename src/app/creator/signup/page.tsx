@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 
+import { authApiError } from '@/lib/auth/auth-errors';
+import { creatorSignupSchema, type CreatorSignupValues } from '@/lib/auth/signup-schemas';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { completeSignup } from '@/lib/session-client';
 import { useTranslation } from '@/lib/i18n';
@@ -14,15 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { RoleAuthShell, AuthInput, AuthSelect, AuthButton } from '@/components/auth/RoleAuthShell';
 import { User, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 
-const formSchema = z.object({
-  fullName: z.string().min(3, 'Full name is required'),
-  email: z.string().email('Please enter a valid email.'),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
-  handle: z.string().min(2, 'Social handle is required'),
-  platform: z.string().min(1, 'Primary platform is required'),
-});
-
-type CreatorFormValue = z.infer<typeof formSchema>;
+type CreatorFormValue = CreatorSignupValues;
 
 export default function CreatorSignupPage() {
   const router = useRouter();
@@ -45,6 +38,7 @@ export default function CreatorSignupPage() {
         show: 'Show password', hide: 'Hide password',
       };
 
+  const formSchema = useMemo(() => creatorSignupSchema(fr), [fr]);
   const form = useForm<CreatorFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -55,6 +49,8 @@ export default function CreatorSignupPage() {
       platform: 'instagram',
     },
   });
+
+  useEffect(() => { form.clearErrors(); }, [fr, form]);
 
   const errors = form.formState.errors;
 
@@ -94,7 +90,7 @@ export default function CreatorSignupPage() {
       toast({ title: 'Creator account ready', description: 'Your creator dashboard is ready.' });
       router.replace(completion.destination);
     } catch (error) {
-      toast({ variant: 'destructive', title: 'Error', description: (error as Error).message });
+      toast({ variant: 'destructive', title: fr ? 'Inscription échouée' : 'Signup failed', description: authApiError((error as Error).message, fr) });
     } finally {
       setLoading(false);
     }

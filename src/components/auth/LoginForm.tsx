@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { signInWithEmailAndPassword, signOut as firebaseSignOut, getIdToken } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { getDashboardForRole, type EatalyftRole } from '@/lib/auth/role-config';
+import { authApiError, firebaseAuthError } from '@/lib/auth/auth-errors';
 import { useTranslation } from '@/lib/i18n';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { RoleAuthShell, AuthInput, AuthButton } from './RoleAuthShell';
@@ -14,20 +15,6 @@ export interface LoginFormProps {
   title?: string;
   logoSrc?: string;
   accentColor?: string;
-}
-
-const FIREBASE_ERROR_MAP: Record<string, string> = {
-  'auth/user-not-found': 'No account found with this email.',
-  'auth/wrong-password': 'Incorrect password.',
-  'auth/invalid-credential': 'Invalid email or password.',
-  'auth/too-many-requests': 'Too many attempts. Please try again later.',
-  'auth/user-disabled': 'This account has been suspended. Contact support.',
-  'auth/network-request-failed': 'Network error — check your connection.',
-  'auth/invalid-email': 'Please enter a valid email address.',
-};
-
-function mapFirebaseError(code: string | undefined): string {
-  return FIREBASE_ERROR_MAP[code ?? ''] ?? 'Login failed. Please try again.';
 }
 
 export default function LoginForm({ role, title }: LoginFormProps) {
@@ -89,7 +76,7 @@ export default function LoginForm({ role, title }: LoginFormProps) {
       if (!sessionRes.ok) {
         await firebaseSignOut(firebaseAuth);
         const body = await sessionRes.json().catch(() => ({}));
-        setError(body.detail ?? 'Session creation failed. Please try again.');
+        setError(authApiError(body.detail ?? body.error, isFr, sessionRes.status));
         return;
       }
 
@@ -110,7 +97,7 @@ export default function LoginForm({ role, title }: LoginFormProps) {
         redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : dashboard;
       router.replace(destination);
     } catch (err: any) {
-      setError(mapFirebaseError(err?.code));
+      setError(firebaseAuthError(err?.code, isFr));
     } finally {
       setLoading(false);
     }
@@ -143,7 +130,7 @@ export default function LoginForm({ role, title }: LoginFormProps) {
               {copy.password}
             </label>
             <a
-              href="/forgot-password"
+              href={`/forgot-password?role=${encodeURIComponent(role)}`}
               className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
             >
               {copy.forgot}

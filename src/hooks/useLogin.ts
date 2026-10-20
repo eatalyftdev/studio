@@ -10,6 +10,8 @@ import {
 import { firebaseAuth, getFirebaseMessaging }   from '@/lib/firebase/client'
 import { getDashboardForRole, getLoginForRole } from '@/lib/route-policy'
 import { safeRedirectTarget } from '@/lib/auth/password'
+import { authApiError, firebaseAuthError } from '@/lib/auth/auth-errors'
+import { useTranslation } from '@/lib/i18n'
 
 interface UseLoginOptions {
   /** Roles permitted on this portal. Empty = any role allowed. */
@@ -24,6 +26,8 @@ interface UseLoginOptions {
 
 export function useLogin(options: UseLoginOptions = {}) {
   const router = useRouter()
+  const { language } = useTranslation()
+  const fr = language === 'fr'
   const [loading, setLoading] = useState(false)
   const [error,   setError]   = useState<string | null>(null)
 
@@ -70,7 +74,7 @@ export function useLogin(options: UseLoginOptions = {}) {
       if (!res.ok) {
         await firebaseSignOut(firebaseAuth)
         const body = await res.json().catch(() => ({}))
-        setError(body.detail || 'Session creation failed — please try again.')
+        setError(authApiError(body.detail || body.error, fr, res.status))
         return
       }
 
@@ -80,7 +84,7 @@ export function useLogin(options: UseLoginOptions = {}) {
       if (options.allowedRoles?.length && !options.allowedRoles.includes(role)) {
         await firebaseSignOut(firebaseAuth)
         await fetch('/api/auth/session', { method: 'DELETE' })
-        setError('You do not have access to this portal.')
+        setError(fr ? 'Vous n’avez pas accès à ce portail.' : 'You do not have access to this portal.')
         return
       }
 
@@ -111,20 +115,7 @@ export function useLogin(options: UseLoginOptions = {}) {
       router.replace(safeRedirectTarget(options.redirectTo) ?? getDashboardForRole(role))
 
     } catch (err: any) {
-      const code = err?.code as string | undefined
-      setError(
-        code === 'auth/invalid-credential' ||
-        code === 'auth/wrong-password'     ||
-        code === 'auth/user-not-found'
-          ? 'Incorrect email or password.'
-          : code === 'auth/too-many-requests'
-          ? 'Too many attempts — please try again later.'
-          : code === 'auth/user-disabled'
-          ? 'Account suspended — please contact support.'
-          : code === 'auth/network-request-failed'
-          ? 'Network error — check your connection and try again.'
-          : 'Login failed — please try again.'
-      )
+      setError(firebaseAuthError(err?.code as string | undefined, fr))
     } finally {
       setLoading(false)
     }

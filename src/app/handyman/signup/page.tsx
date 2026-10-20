@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { completeSignup } from '@/lib/session-client';
+import { authApiError } from '@/lib/auth/auth-errors';
+import { handymanSignupSchema, type HandymanSignupValues } from '@/lib/auth/signup-schemas';
 import { useTranslation } from '@/lib/i18n';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -14,18 +15,7 @@ import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/a
 import { User, Mail, Phone, Lock, MapPin, Eye, EyeOff, Wrench } from 'lucide-react';
 import Link from 'next/link';
 
-const schema = z.object({
-  firstName:    z.string().min(1, 'First name required'),
-  lastName:     z.string().min(1, 'Last name required'),
-  email:        z.string().email('Valid email required'),
-  phoneNumber:  z.string().min(9, 'Valid phone required'),
-  city:         z.string().min(2, 'City required'),
-  specialty:    z.string().min(1, 'Select a specialty'),
-  ratePerHour:  z.coerce.number().min(500, 'Min ₣500/hr'),
-  password:     z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include uppercase').regex(/[0-9]/, 'Include a number'),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = HandymanSignupValues;
 
 const SPECIALTIES = [
   'Plumbing', 'Electrical Work', 'Painting', 'Carpentry', 'Tiling',
@@ -57,10 +47,13 @@ export default function HandymanSignupPage() {
         specialties: SPECIALTIES,
       };
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const schema = useMemo(() => handymanSignupSchema(fr), [fr]);
+  const { register, handleSubmit, clearErrors, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { city: 'Douala', ratePerHour: 2000 },
   });
+
+  useEffect(() => { clearErrors(); }, [fr, clearErrors]);
 
   const onSubmit = async (data: FormValues) => {
     setLoading(true);
@@ -101,7 +94,7 @@ export default function HandymanSignupPage() {
           : 'Your account was created, but we could not start your session. Try again in a moment.',
       });
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
+      toast({ variant: 'destructive', title: fr ? 'Inscription échouée' : 'Signup failed', description: authApiError(err?.message, fr) });
     } finally {
       setLoading(false);
     }

@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { completeSignup } from '@/lib/session-client';
+import { authApiError } from '@/lib/auth/auth-errors';
+import { vendorSignupSchema, type VendorSignupValues } from '@/lib/auth/signup-schemas';
 import { useTranslation } from '@/lib/i18n';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -15,18 +16,7 @@ import { VENDOR_BUSINESS_TYPES } from '@/lib/auth/role-config';
 import { User, Building, Mail, Phone, Lock, MapPin, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 
-const schema = z.object({
-  ownerName:    z.string().min(3, 'Owner name required'),
-  businessName: z.string().min(2, 'Business name required'),
-  email:        z.string().email('Valid email required'),
-  phoneNumber:  z.string().min(9, 'Valid phone required'),
-  city:         z.string().min(2, 'City required'),
-  address:      z.string().min(5, 'Address required'),
-  businessType: z.string().min(1, 'Select business type'),
-  password:     z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include uppercase').regex(/[0-9]/, 'Include a number'),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = VendorSignupValues;
 
 export default function VendorSignupPage() {
   const router = useRouter();
@@ -53,10 +43,13 @@ export default function VendorSignupPage() {
         show: 'Show or hide password',
       };
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const schema = useMemo(() => vendorSignupSchema(fr), [fr]);
+  const { register, handleSubmit, clearErrors, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { businessType: 'restaurant', city: 'Douala' },
   });
+
+  useEffect(() => { clearErrors(); }, [fr, clearErrors]);
 
   const onSubmit = async (data: FormValues) => {
     setLoading(true);
@@ -97,7 +90,7 @@ export default function VendorSignupPage() {
           : 'Your account was created, but we could not start your session. Try again in a moment.',
       });
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
+      toast({ variant: 'destructive', title: fr ? 'Inscription échouée' : 'Signup failed', description: authApiError(err?.message, fr) });
     } finally {
       setLoading(false);
     }

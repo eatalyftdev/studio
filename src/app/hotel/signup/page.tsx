@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { completeSignup } from '@/lib/session-client';
+import { authApiError } from '@/lib/auth/auth-errors';
+import { hotelSignupSchema, type HotelSignupValues } from '@/lib/auth/signup-schemas';
 import { useTranslation } from '@/lib/i18n';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -14,19 +15,7 @@ import { RoleAuthShell, AuthInput, AuthButton, AuthSelect } from '@/components/a
 import { User, Building, Mail, Phone, Lock, MapPin, Eye, EyeOff, BedDouble } from 'lucide-react';
 import Link from 'next/link';
 
-const schema = z.object({
-  managerName:   z.string().min(3, 'Manager name required'),
-  hotelName:     z.string().min(2, 'Hotel name required'),
-  email:         z.string().email('Valid email required'),
-  phoneNumber:   z.string().min(9, 'Valid phone required'),
-  city:          z.string().min(2, 'City required'),
-  address:       z.string().min(5, 'Address required'),
-  hotelCategory: z.string().min(1, 'Select hotel category'),
-  totalRooms:    z.coerce.number().min(1, 'Enter total rooms'),
-  password:      z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include uppercase').regex(/[0-9]/, 'Include a number'),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = HotelSignupValues;
 
 export default function HotelSignupPage() {
   const router = useRouter();
@@ -55,10 +44,13 @@ export default function HotelSignupPage() {
         categories: ['Budget (1★)', 'Economy (2★)', 'Standard (3★)', 'Superior (4★)', 'Luxury (5★)', 'Guesthouse', 'Serviced Apartment'],
       };
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const schema = useMemo(() => hotelSignupSchema(fr), [fr]);
+  const { register, handleSubmit, clearErrors, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { city: 'Douala', hotelCategory: '3_star', totalRooms: 10 },
+    defaultValues: { hotelCategory: '3-star', city: 'Douala', totalRooms: 10 },
   });
+
+  useEffect(() => { clearErrors(); }, [fr, clearErrors]);
 
   const onSubmit = async (data: FormValues) => {
     setLoading(true);
@@ -100,7 +92,7 @@ export default function HotelSignupPage() {
           : 'Your account was created, but we could not start your session. Try again in a moment.',
       });
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Signup Failed', description: err.message });
+      toast({ variant: 'destructive', title: fr ? 'Inscription échouée' : 'Signup failed', description: authApiError(err?.message, fr) });
     } finally {
       setLoading(false);
     }

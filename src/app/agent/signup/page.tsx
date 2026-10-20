@@ -1,29 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { completeSignup } from '@/lib/session-client';
+import { authApiError } from '@/lib/auth/auth-errors';
+import { agentSignupSchema, type AgentSignupValues } from '@/lib/auth/signup-schemas';
 import { useTranslation } from '@/lib/i18n';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { RoleAuthShell, AuthInput, AuthButton } from '@/components/auth/RoleAuthShell';
 import { User, Mail, Phone, Lock, MapPin, Truck, Eye, EyeOff, ChevronRight, ChevronLeft } from 'lucide-react';
 
-const schema = z.object({
-  fullName: z.string().min(3, 'Full name required'),
-  email: z.string().email('Valid email required'),
-  phoneNumber: z.string().min(9, 'Valid phone required'),
-  password: z.string().min(8, 'Min 8 characters').regex(/[A-Z]/, 'Include uppercase').regex(/[0-9]/, 'Include a number'),
-  vehicleType: z.string().min(1, 'Select transport type'),
-  zone: z.string().min(2, 'Enter your operating zone'),
-  city: z.string().min(2, 'City required'),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = AgentSignupValues;
 
 const VEHICLE_TYPES = [
   { value: 'motorcycle', label: 'Motorcycle' },
@@ -62,10 +53,13 @@ export default function AgentSignupPage() {
         vehicles: [['motorcycle', 'Motorcycle'], ['bicycle', 'Bicycle'], ['car', 'Car'], ['on_foot', 'On foot']],
       };
 
-  const { register, handleSubmit, trigger, formState: { errors } } = useForm<FormValues>({
+  const schema = useMemo(() => agentSignupSchema(fr), [fr]);
+  const { register, handleSubmit, trigger, clearErrors, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { vehicleType: 'motorcycle', city: 'Douala', zone: '' },
   });
+
+  useEffect(() => { clearErrors(); }, [fr, clearErrors]);
 
   const nextStep = async () => {
     const valid = await trigger(['fullName', 'email', 'phoneNumber', 'password']);
@@ -111,7 +105,7 @@ export default function AgentSignupPage() {
           : 'Your account was created, but we could not start your session. Try again in a moment.',
       });
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Signup failed', description: err.message });
+      toast({ variant: 'destructive', title: fr ? 'Inscription échouée' : 'Signup failed', description: authApiError(err?.message, fr) });
     } finally {
       setLoading(false);
     }

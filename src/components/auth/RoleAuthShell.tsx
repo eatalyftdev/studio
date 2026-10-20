@@ -260,7 +260,7 @@ function ShellControls() {
 
 interface RoleAuthShellProps {
   role: string;
-  type: 'login' | 'signup';
+  type: 'login' | 'signup' | 'forgot';
   children: React.ReactNode;
   title?: string;
   subtitle?: string;
@@ -284,32 +284,39 @@ export function RoleAuthShell({
   const copy = copyFor(role)[isFr ? 'fr' : 'en'];
   const text = isFr
     ? {
-        kicker: type === 'login' ? 'Bon retour' : 'Créez votre compte',
-        title: type === 'login'
-          ? (canonical === 'customer' ? 'Connexion à votre compte' : `Connexion ${copy.label}`)
-          : `Créer un compte ${copy.label}`,
-        subtitle: type === 'login'
-          ? 'Utilisez l’e-mail et le mot de passe associés à votre compte.'
-          : 'Dites-nous qui vous êtes. Cela prend environ une minute.',
+        kicker: type === 'forgot' ? 'Récupération' : type === 'login' ? 'Bon retour' : 'Créez votre compte',
+        title: type === 'forgot'
+          ? 'Mot de passe oublié'
+          : type === 'login'
+            ? (canonical === 'customer' ? 'Connexion à votre compte' : `Connexion ${copy.label}`)
+            : `Créer un compte ${copy.label}`,
+        subtitle: type === 'forgot'
+          ? 'Indiquez l’adresse e-mail de votre compte et nous vous enverrons un lien sécurisé.'
+          : type === 'login'
+            ? 'Utilisez l’e-mail et le mot de passe associés à votre compte.'
+            : 'Dites-nous qui vous êtes. Cela prend environ une minute.',
         altPrefix: type === 'login' ? 'Nouveau sur EataLyft ?' : 'Vous avez déjà un compte ?',
         altCta: type === 'login' ? 'Créer un compte' : 'Se connecter',
         back: 'Retour à EataLyft',
       }
     : {
-        kicker: type === 'login' ? 'Welcome back' : 'Create your account',
-        title: type === 'login'
-          ? (canonical === 'customer' ? 'Sign in to your account' : `Sign in to ${copy.label}`)
-          : (canonical === 'customer' ? `Create your ${copy.label} account` : `Join as ${copy.label}`),
-        subtitle: type === 'login'
-          ? 'Use the email and password linked to your account.'
-          : 'Tell us who you are. It takes about a minute.',
+        kicker: type === 'forgot' ? 'Account recovery' : type === 'login' ? 'Welcome back' : 'Create your account',
+        title: type === 'forgot'
+          ? 'Forgot your password?'
+          : type === 'login'
+            ? (canonical === 'customer' ? 'Sign in to your account' : `Sign in to ${copy.label}`)
+            : (canonical === 'customer' ? `Create your ${copy.label} account` : `Join as ${copy.label}`),
+        subtitle: type === 'forgot'
+          ? 'Enter the email linked to your account and we will send a secure reset link.'
+          : type === 'login'
+            ? 'Use the email and password linked to your account.'
+            : 'Tell us who you are. It takes about a minute.',
         altPrefix: type === 'login' ? 'New to EataLyft?' : 'Already have an account?',
         altCta: type === 'login' ? 'Create an account' : 'Sign in',
         back: 'Back to EataLyft',
       };
-  const altType = type === 'login' ? 'signup' : 'login';
   const altPath = type === 'login' ? config.signupPath : config.loginPath;
-  const showAlt = Boolean(altPath) && (type === 'login' ? config.signupEnabled : true);
+  const showAlt = type !== 'forgot' && Boolean(altPath) && (type === 'login' ? config.signupEnabled : true);
   const image = heroImage ?? heroFor(role);
   const imageAlt = heroImage ? (heroImageAlt ?? '') : '';
 
