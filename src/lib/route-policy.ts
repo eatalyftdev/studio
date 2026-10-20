@@ -396,7 +396,7 @@ export function normalizeSignupStatus(status: string | null | undefined): Signup
   return 'active';
 }
 
-const PENDING_GATE_ROLES = new Set(['agent']);
+const PENDING_GATE_ROLES = new Set(['agent', 'driver']);
 
 /**
  * The ONE post-signup destination. Pending applications only land on a pending

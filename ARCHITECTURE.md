@@ -2312,3 +2312,79 @@ token (`MANIFEST_PDF_SECRET` || `TICKET_QR_SECRET` || `CRON_SECRET`) and
 `/api/bus/manifests/[id]/file?t=�` streams the bytes. The Supabase migrations,
 RLS tests and the CI `db` job remain for the tables they cover, but manifests no
 longer depend on them.
+
+## 44. Role auth redesign and the signup-to-login fix (branch `auth/role-auth-redesign`)
+
+### Shared auth surface (ITEM 1)
+
+Every redesigned login and signup renders `RoleAuthShell`; role copy, hero,
+paths and dashboard targets come from `ROLE_CONFIG` plus the shell copy map.
+There are no per-role copies of the form shell.
+
+| Role | Login | Signup | Signup access | Post-signup |
+|---|---|---|---|---|
+| customer | `/user/login` | `/user/signup` | self-signup (WhatsApp OTP) | `/user/dashboard` |
+| vendor (shop/store alias) | `/vendor/login` | `/vendor/signup` | self-signup | `/vendor/dashboard` |
+| hotel | `/hotel/login` | `/hotel/signup` | self-signup | `/hotel/dashboard` |
+| handyman | `/handyman/login` | `/handyman/signup` | self-signup | `/handyman/dashboard` |
+| nanny | `/nanny/login` | `/nanny/signup` | self-signup | `/nanny/dashboard` |
+| agent | `/agent/login` | `/agent/signup` | self-signup | `/agent/pending` while status gates |
+| driver | `/driver/login` | `/driver/signup` | self-signup (documents) | `/driver/pending` while status gates |
+| creator (influencer alias) | `/creator/login` | `/creator/signup` | self-signup | `/creator/dashboard` |
+| agency / bus operator | `/agency/login` | `/agency/signup` | self-signup | `/agency/dashboard` |
+| admin / superadmin | `/admin/login` | none | invite-only | `/admin/dashboard` |
+| dispatch | `/dispatch/login` | none | invite-only | `/dispatch/dashboard` |
+| station | `/station/login` | none | invite-only (agency creates) | `/station/dashboard` |
+| ledger | `/ledger/login` | none | invite-only | `/ledger/dashboard` |
+| staff | `/staff/login` | none | invite-only | `/staff/dashboard` |
+| realtor / owner | `/realtor/login` | none | invite-only | `/realtor/dashboard` |
+
+`/forgot-password?role=<role>` now uses the same shell (`type="forgot"`) and
+returns to that role's login. `/user/signup` keeps the shared WhatsApp OTP flow
+inside the shell.
+
+### Root cause and fix (ITEM 2)
+
+The redirect loop had several independent causes, all fixed in shared code:
+
+1. Signup success handlers hard-coded `/{role}/login` after a failed completion.
+   They now stay on the signup screen with a localised retry message.
+2. `POST /api/auth/session` inferred claim-less roles from a collection list
+   that omitted `hotels`, `bus_operators`, `agents` and `realtors`. The list now
+   lives once in `src/lib/auth/session-role-fallback.ts`; the client resolver
+   reads the same set.
+3. `src/firebase/provider.tsx` checked the HttpOnly session cookie with
+   `document.cookie` (always false) and re-minted a role-less token. It now
+   mints once per load and carries the resolved role.
+4. Firebase's first `onAuthStateChanged(null)` emission cleared a valid session
+   during IndexedDB restore. The provider waits for `authStateReady()` first.
+5. A just-created pending account was sent to a dashboard its portal did not
+   gate. `getPostSignupDestination` is the only destination function; pending
+   pages are used only for portals that actually enforce status (agent, driver).
+   Vendor/hotel/handyman/nanny/creator/agency keep their previous dashboard
+   until their status gates are approved.
+6. Creator and agency signup wrote directly from the browser and were denied by
+   Firestore rules. Both now call `/api/auth/signup`; the server writes the
+   profile plus the `users` mirror (creator) and `agency_managers` + `fleet`
+   (agency).
+
+Runtime evidence (Firebase emulator, `demo-eatalyft`): vendor, hotel, handyman,
+nanny, agent, creator and agency each land on the destination above, keep the
+HttpOnly `__eatalyft_session` cookie and keep the destination after reload.
+Agent and driver land on their pending page. The flow scripts are in the
+temporary QA workspace (`auth-*-flow.js`) and are not committed.
+
+### Validation and errors (ITEM 4)
+
+`src/lib/auth/signup-schemas.ts` owns every signup schema and returns EN or FR
+messages from one dictionary. `src/lib/auth/auth-errors.ts` maps Firebase codes
+and API errors to fixed localised copy; raw backend text is never shown.
+`tests/auth-validation.test.ts` asserts both languages for every form and that
+unknown errors do not echo server text. Changing language clears stale field
+errors.
+
+### Emulator support
+
+`firebase.json` declares the Auth emulator; `src/lib/firebase/client.ts` and
+`src/lib/firebase-admin.ts` connect when the emulator env vars are present.
+`.env.local` stays uncommitted.

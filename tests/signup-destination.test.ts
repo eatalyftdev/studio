@@ -16,6 +16,7 @@ test('active signup lands on the canonical role dashboard', () => {
 
 test('pending signup uses a pending page only where the portal gates status', () => {
   assert.equal(getPostSignupDestination('agent', 'pending'), '/agent/pending');
+  assert.equal(getPostSignupDestination('driver', 'pending'), '/driver/pending');
   assert.equal(getPostSignupDestination('agency', 'pending'), '/agency/dashboard');
   assert.equal(getPostSignupDestination('creator', 'pending_approval'), '/creator/dashboard');
   assert.equal(getPostSignupDestination('vendor', 'pending'), '/vendor/dashboard');

@@ -21,6 +21,8 @@ import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { useFirestore } from '@/firebase';
+import { setSessionFromIdToken } from '@/lib/session-client';
+import { getPostSignupDestination } from '@/lib/route-policy';
 import { uploadFile } from '@/lib/supabase/storage';
 import { cn } from '@/lib/utils';
 
@@ -186,15 +188,17 @@ export default function DriverSignupPage() {
 
       }
 
-      // 4. Mint session cookie (30-day persistent)
-      const idToken = await cred.user.getIdToken();
-      await fetch('/api/auth/session', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ idToken, rememberMe: true }),
-      });
+      // 4. Mint the session with the role resolved server-side, then use the
+      // central destination. A driver never leaves signup on a login page.
+      const idToken = await cred.user.getIdToken(true);
+      const sessionOk = await setSessionFromIdToken(idToken, 'driver');
+      if (!sessionOk) {
+        setError('Your application was saved, but we could not start your session. Please sign in.');
+        setSubmitting(false);
+        return;
+      }
 
-      router.replace('/driver/pending');
+      router.replace(getPostSignupDestination('driver', 'pending'));
     } catch (e: any) {
       setError(e.message || 'Sign-up failed. Please try again.');
       setSubmitting(false);
