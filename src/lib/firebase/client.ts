@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { getAuth, connectAuthEmulator } from 'firebase/auth'
+import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore'
 import { getStorage } from 'firebase/storage'
 import { getMessaging, isSupported } from 'firebase/messaging'
 import { FIRESTORE_DATABASE_ID } from './database-id'
@@ -25,6 +25,21 @@ export const firebaseAuth: ReturnType<typeof getAuth> = (() => {
 export const firestore: ReturnType<typeof getFirestore> = (() => {
   try { return getFirestore(app, FIRESTORE_DATABASE_ID) } catch { return null as any }
 })()
+
+if (
+  typeof window !== 'undefined' &&
+  process.env.NEXT_PUBLIC_FIREBASE_USE_EMULATOR === 'true'
+) {
+  const authHost = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099'
+  const firestoreHost = process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080'
+  try {
+    connectAuthEmulator(firebaseAuth, `http://${authHost}`, { disableWarnings: true })
+    const [host, port] = firestoreHost.split(':')
+    connectFirestoreEmulator(firestore, host, Number(port))
+  } catch {
+    /* already connected during Fast Refresh */
+  }
+}
 
 let _storage: ReturnType<typeof getStorage> | null = null
 export function getFirebaseStorage() {
