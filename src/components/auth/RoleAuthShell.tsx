@@ -1,54 +1,262 @@
 'use client';
 
-import Link from 'next/link';
 import Image from 'next/image';
+import Link from 'next/link';
+import React, { useEffect, useId, useState } from 'react';
+import { useTheme } from 'next-themes';
+import { Check, Languages, Moon, Sun } from 'lucide-react';
 import { SignupTrustNote } from '@/components/auth/SignupTrustNote';
-import { CheckCircle2, Zap } from 'lucide-react';
 import { PasswordRequirementsAlert } from '@/components/shadcn-space/alert/alert-01';
-import { useState } from 'react';
+import { useTranslation } from '@/lib/i18n';
+import { ROLE_CONFIG, type EatalyftRole } from '@/lib/auth/role-config';
+import { canonicalRole } from '@/lib/auth/role-canonical';
+
+const PORTAL_KEY: Record<string, string> = {
+  customer: 'customer',
+  sub_agent: 'station',
+  accountant: 'ledger',
+  support: 'admin',
+  shop: 'vendor',
+  store: 'vendor',
+  influencer: 'creator',
+  hotel_manager: 'hotel',
+  agency_manager: 'agency',
+  agency_owner: 'agency',
+  owner: 'realtor',
+};
+
+function portalKey(role: string): string {
+  const canonical = canonicalRole(role);
+  return PORTAL_KEY[canonical] ?? canonical;
+}
 
 export interface RoleConfig {
   label: string;
-  emoji: string;
   color: string;
   tagline: string;
   features: string[];
   loginPath: string;
-  signupPath: string;
-  signupEnabled?: boolean;
+  signupPath: string | null;
+  signupEnabled: boolean;
 }
 
-/** Lighten a hex brand color toward white so small text on the dark auth
-    shell still clears WCAG AA (4.5:1). `amount` 0–1; 0.45 is tuned so even
-    deep indigo (#4f46e5) lands above the threshold on #030712. */
-export function contrastOnTheme(hex: string, amount = 0.45): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  const mix = (c: number) => Math.round(c + (255 - c) * amount);
-  const r = mix((n >> 16) & 255);
-  const g = mix((n >> 8) & 255);
-  const b = mix(n & 255);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
-}
-
-export const ROLE_AUTH_CONFIG: Record<string, RoleConfig> = {
-  user:     { label: 'Customer',      emoji: '🛍️',  color: '#ef4444', tagline: 'Order food, rides, services & more.',       features: ['Food & Parcel Delivery', 'Ride Hailing', 'Hotel & Home Services'], loginPath: '/user/login',     signupPath: '/user/signup',     signupEnabled: true },
-  driver:   { label: 'Driver',        emoji: '🚗',  color: '#3b82f6', tagline: 'Drive, earn, and grow your income.',         features: ['Flexible Earnings', 'Real-Time Navigation', 'Instant Payouts'],        loginPath: '/driver/login',   signupPath: '/driver/signup',   signupEnabled: true },
-  agent:    { label: 'Delivery Agent',emoji: '📦',  color: '#f97316', tagline: 'Deliver parcels & food across the city.',    features: ['Route Optimization', 'Earnings Tracker', 'Priority Jobs'],             loginPath: '/agent/login',    signupPath: '/agent/signup',    signupEnabled: true },
-  vendor:   { label: 'Vendor',        emoji: '🍽️',  color: '#22c55e', tagline: 'Grow your restaurant or shop.',              features: ['Menu Management', 'Order Notifications', 'Revenue Analytics'],          loginPath: '/vendor/login',   signupPath: '/vendor/signup',   signupEnabled: true },
-  handyman: { label: 'Handyman',      emoji: '🔧',  color: '#eab308', tagline: 'Find jobs & manage your schedule.',          features: ['Local Job Matching', 'Instant Booking', 'Secure Payments'],             loginPath: '/handyman/login', signupPath: '/handyman/signup', signupEnabled: true },
-  nanny:    { label: 'Caregiver',     emoji: '👶',  color: '#ec4899', tagline: 'Connect with families who need you.',        features: ['Safe Booking System', 'Profile Verification', 'Flexible Hours'],        loginPath: '/nanny/login',    signupPath: '/nanny/signup',    signupEnabled: true },
-  hotel:    { label: 'Hotel',         emoji: '🏨',  color: '#a855f7', tagline: 'Manage rooms and grow your business.',       features: ['Booking Management', 'Revenue Dashboard', 'Guest Insights'],            loginPath: '/hotel/login',    signupPath: '/hotel/signup',    signupEnabled: true },
-  agency:   { label: 'Agency',        emoji: '🏢',  color: '#4f46e5', tagline: 'Manage fleet operations, bookings, and agency commissions.',         features: ['Sub-Agent Management', 'Commission Tracking', 'Bus Ticketing'],          loginPath: '/agency/login',   signupPath: '/agency/signup',   signupEnabled: true },
-  dispatch: { label: 'Dispatcher',    emoji: '📡',  color: '#06b6d4', tagline: 'Oversee logistics and fleet operations.',    features: ['Fleet Monitoring', 'Real-Time Dispatch', 'Incident Reporting'],          loginPath: '/dispatch/login', signupPath: '/dispatch/signup', signupEnabled: false },
-  creator:  { label: 'Creator',       emoji: '✨',  color: '#8b5cf6', tagline: 'Create content and grow your audience.',     features: ['Referral Earnings', 'Analytics Dashboard', 'Promo Codes'],              loginPath: '/creator/login',  signupPath: '/creator/signup',  signupEnabled: true },
-  admin:    { label: 'Administrator', emoji: '⚡',  color: '#dc2626', tagline: 'Full system control at your command.',       features: ['System Analytics', 'User Management', 'Revenue Control'],              loginPath: '/admin/login',    signupPath: '/admin/signup',    signupEnabled: false },
-  ledger:   { label: 'Accountant',    emoji: '📊',  color: '#14b8a6', tagline: 'Full financial visibility and reporting.',   features: ['Tax Reporting', 'Payroll Processing', 'Audit Logs'],                    loginPath: '/ledger/login',   signupPath: '/ledger/signup',   signupEnabled: false },
-  station:  { label: 'Station Agent', emoji: '🚌',  color: '#4f46e5', tagline: 'Manage bus station operations.',             features: ['Ticket Management', 'Route Control', 'Commission Tracking'],            loginPath: '/station/login',  signupPath: '/station/signup',  signupEnabled: false },
-  shop:     { label: 'Shop Owner',    emoji: '🛍️',  color: '#E31E24', tagline: 'Launch your shop and reach thousands of customers.', features: ['Product Catalog', 'Order Management', 'EataPay Wallet'],           loginPath: '/shop/login',     signupPath: '/shop/signup',     signupEnabled: true  },
-  realtor:  { label: 'Realtor',       emoji: '🏠',  color: '#10B981', tagline: 'Publish listings, host viewings, earn trust.',            features: ['Listing Manager', 'Inquiry Inbox', 'Verified Badge'],                loginPath: '/realtor/login',  signupPath: '/signup',        signupEnabled: false },
+type LocalizedCopy = {
+  label: string;
+  tagline: string;
+  features: [string, string, string];
 };
+
+const ROLE_COPY: Record<string, { en: LocalizedCopy; fr: LocalizedCopy }> = {
+  customer: {
+    en: { label: 'Customer', tagline: 'Rides, food, parcels and home services in one place.', features: ['Book a ride in seconds', 'Track every delivery', 'Pay with EataPay'] },
+    fr: { label: 'Client', tagline: 'Trajets, repas, colis et services à domicile au même endroit.', features: ['Réservez un trajet en quelques secondes', 'Suivez chaque livraison', 'Payez avec EataPay'] },
+  },
+  admin: {
+    en: { label: 'Administrator', tagline: 'Operate the platform with a clear, audited view.', features: ['Role-based access', 'Audit-ready actions', 'Live system health'] },
+    fr: { label: 'Administrateur', tagline: 'Pilotez la plateforme avec une vue claire et auditable.', features: ['Accès par rôle', 'Actions auditables', 'État du système en direct'] },
+  },
+  superadmin: {
+    en: { label: 'Super Admin', tagline: 'Full control, with every action on the record.', features: ['Organisation-wide access', 'Security controls', 'Complete audit trail'] },
+    fr: { label: 'Super administrateur', tagline: 'Contrôle total, chaque action enregistrée.', features: ['Accès à toute l’organisation', 'Contrôles de sécurité', 'Piste d’audit complète'] },
+  },
+  vendor: {
+    en: { label: 'Vendor', tagline: 'Run your shop, menu and orders from one dashboard.', features: ['Menu and stock controls', 'Order notifications', 'Daily revenue'] },
+    fr: { label: 'Vendeur', tagline: 'Gérez votre boutique, votre menu et vos commandes au même endroit.', features: ['Gestion du menu et du stock', 'Notifications de commande', 'Revenus quotidiens'] },
+  },
+  driver: {
+    en: { label: 'Driver', tagline: 'Accept trips, manage your vehicle and track earnings.', features: ['Trip requests nearby', 'Navigation built in', 'Weekly earnings'] },
+    fr: { label: 'Chauffeur', tagline: 'Acceptez des trajets, gérez votre véhicule et suivez vos gains.', features: ['Demandes de trajet à proximité', 'Navigation intégrée', 'Gains hebdomadaires'] },
+  },
+  agent: {
+    en: { label: 'Delivery Agent', tagline: 'Deliver parcels and food across your zone.', features: ['Route-based jobs', 'Live delivery status', 'Earnings per trip'] },
+    fr: { label: 'Agent de livraison', tagline: 'Livrez colis et repas dans votre zone.', features: ['Missions par itinéraire', 'Statut de livraison en direct', 'Gains par trajet'] },
+  },
+  staff: {
+    en: { label: 'Staff', tagline: 'Support customers and keep daily operations moving.', features: ['Shared inbox', 'Order lookup', 'Escalation tools'] },
+    fr: { label: 'Équipe', tagline: 'Accompagnez les clients et fluidifiez les opérations quotidiennes.', features: ['Boîte de réception partagée', 'Recherche de commande', 'Outils d’escalade'] },
+  },
+  hotel: {
+    en: { label: 'Hotel', tagline: 'Manage rooms, rates and guest bookings.', features: ['Room inventory', 'Booking calendar', 'Guest messages'] },
+    fr: { label: 'Hôtel', tagline: 'Gérez chambres, tarifs et réservations.', features: ['Inventaire des chambres', 'Calendrier des réservations', 'Messages des clients'] },
+  },
+  handyman: {
+    en: { label: 'Handyman', tagline: 'Win local jobs and manage your schedule.', features: ['Verified profile', 'Job requests', 'Secure payouts'] },
+    fr: { label: 'Artisan', tagline: 'Obtenez des missions locales et gérez votre planning.', features: ['Profil vérifié', 'Demandes de mission', 'Paiements sécurisés'] },
+  },
+  bus_operator: {
+    en: { label: 'Bus Operator', tagline: 'Run routes, stations and fleet operations.', features: ['Fleet overview', 'Station controls', 'Ticket revenue'] },
+    fr: { label: 'Transporteur', tagline: 'Gérez lignes, gares et opérations de flotte.', features: ['Vue de la flotte', 'Contrôles des gares', 'Revenus des billets'] },
+  },
+  store: {
+    en: { label: 'Store', tagline: 'Run your shop, menu and orders from one dashboard.', features: ['Menu and stock controls', 'Order notifications', 'Daily revenue'] },
+    fr: { label: 'Boutique', tagline: 'Gérez votre boutique, votre menu et vos commandes au même endroit.', features: ['Gestion du menu et du stock', 'Notifications de commande', 'Revenus quotidiens'] },
+  },
+  creator: {
+    en: { label: 'Creator', tagline: 'Grow referrals and track creator earnings.', features: ['Referral links', 'Campaign analytics', 'Payout history'] },
+    fr: { label: 'Créateur', tagline: 'Développez vos parrainages et suivez vos gains.', features: ['Liens de parrainage', 'Analyses de campagne', 'Historique des paiements'] },
+  },
+  nanny: {
+    en: { label: 'Caregiver', tagline: 'Connect with families and manage care bookings.', features: ['Verified profile', 'Family requests', 'Flexible hours'] },
+    fr: { label: 'Nounou', tagline: 'Connectez-vous aux familles et gérez vos réservations.', features: ['Profil vérifié', 'Demandes des familles', 'Horaires flexibles'] },
+  },
+  dispatch: {
+    en: { label: 'Dispatcher', tagline: 'Coordinate drivers, agents and live incidents.', features: ['Live fleet map', 'Incident queue', 'Shift handover'] },
+    fr: { label: 'Répartiteur', tagline: 'Coordonnez chauffeurs, agents et incidents en direct.', features: ['Carte de flotte en direct', 'File des incidents', 'Passation de service'] },
+  },
+  agency: {
+    en: { label: 'Agency', tagline: 'Manage fleet operations, stations and commissions.', features: ['Station network', 'Commission tracking', 'Trip oversight'] },
+    fr: { label: 'Agence', tagline: 'Gérez les opérations de flotte, les gares et les commissions.', features: ['Réseau de gares', 'Suivi des commissions', 'Supervision des trajets'] },
+  },
+  station: {
+    en: { label: 'Station Agent', tagline: 'Run station boarding, tickets and departures.', features: ['Scan tickets', 'Manage departures', 'Station reports'] },
+    fr: { label: 'Agent de gare', tagline: 'Gérez l’embarquement, les billets et les départs.', features: ['Scanner les billets', 'Gérer les départs', 'Rapports de gare'] },
+  },
+  ledger: {
+    en: { label: 'Accountant', tagline: 'Review payments, payouts and reconciliations.', features: ['Ledger views', 'Payout controls', 'Audit trail'] },
+    fr: { label: 'Comptable', tagline: 'Contrôlez paiements, versements et rapprochements.', features: ['Vues du grand livre', 'Contrôles des paiements', 'Piste d’audit'] },
+  },
+  realtor: {
+    en: { label: 'Realtor', tagline: 'Publish listings and manage buyer enquiries.', features: ['Listing manager', 'Viewing requests', 'Verified profile'] },
+    fr: { label: 'Agent immobilier', tagline: 'Publiez des annonces et gérez les demandes des acheteurs.', features: ['Gestion des annonces', 'Demandes de visite', 'Profil vérifié'] },
+  },
+  owner: {
+    en: { label: 'Property Owner', tagline: 'Publish listings and manage buyer enquiries.', features: ['Listing manager', 'Viewing requests', 'Verified profile'] },
+    fr: { label: 'Propriétaire', tagline: 'Publiez des annonces et gérez les demandes des acheteurs.', features: ['Gestion des annonces', 'Demandes de visite', 'Profil vérifié'] },
+  },
+};
+
+const ROLE_COLORS: Record<string, string> = {
+  customer: '#DC2626',
+  admin: '#DC2626',
+  superadmin: '#DC2626',
+  vendor: '#15803D',
+  driver: '#1D4ED8',
+  agent: '#C2410C',
+  staff: '#0F766E',
+  hotel: '#7E22CE',
+  handyman: '#B45309',
+  bus_operator: '#4338CA',
+  store: '#15803D',
+  creator: '#6D28D9',
+  nanny: '#BE185D',
+  dispatch: '#0E7490',
+  agency: '#4338CA',
+  station: '#4338CA',
+  ledger: '#0F766E',
+  realtor: '#047857',
+  owner: '#047857',
+};
+
+const HERO_BY_ROLE: Record<string, string> = {
+  customer: 'user',
+  admin: 'admin',
+  superadmin: 'admin',
+  vendor: 'vendor',
+  store: 'vendor',
+  driver: 'agent',
+  agent: 'agent',
+  staff: 'ops',
+  hotel: 'hotel',
+  handyman: 'handyman',
+  bus_operator: 'agency',
+  agency: 'agency',
+  station: 'station',
+  creator: 'creator',
+  nanny: 'nanny',
+  dispatch: 'ops',
+  ledger: 'ops',
+  realtor: 'realtor',
+  owner: 'realtor',
+};
+
+const SIGNUP_DISABLED = new Set([
+  'admin',
+  'superadmin',
+  'staff',
+  'driver',
+  'dispatch',
+  'ledger',
+  'station',
+  'realtor',
+  'owner',
+]);
+
+function copyFor(role: string) {
+  const canonical = portalKey(role);
+  return ROLE_COPY[canonical] ?? ROLE_COPY.customer;
+}
+
+export function getRoleAuthConfig(role: string): RoleConfig {
+  const canonical = portalKey(role) || 'customer';
+  const entry = ROLE_CONFIG[canonical as EatalyftRole] ?? ROLE_CONFIG.customer;
+  const copy = copyFor(canonical).en;
+  return {
+    label: copy.label,
+    color: ROLE_COLORS[canonical] ?? ROLE_COLORS.customer,
+    tagline: copy.tagline,
+    features: [...copy.features],
+    loginPath: entry.loginPath,
+    signupPath: entry.signupPath,
+    signupEnabled: Boolean(entry.signupPath) && !SIGNUP_DISABLED.has(canonical),
+  };
+}
+
+export const ROLE_AUTH_CONFIG: Record<string, RoleConfig> = Object.fromEntries(
+  Object.keys(ROLE_CONFIG)
+    .concat(['user', 'shop', 'influencer'])
+    .map((role) => [role, getRoleAuthConfig(role)]),
+);
+
+function heroFor(role: string): string {
+  const canonical = portalKey(role) || 'customer';
+  return `/auth-assets/heroes/hero-${HERO_BY_ROLE[canonical] ?? 'user'}.svg`;
+}
+
+function ShellControls() {
+  const { setTheme } = useTheme();
+  const { language, setLanguage } = useTranslation();
+  const [mounted, setMounted] = useState(false);
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setDark(document.documentElement.classList.contains('dark'));
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  const nextLanguage = language === 'fr' ? 'en' : 'fr';
+  const toggleTheme = () => {
+    const next = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', next);
+    localStorage.setItem('theme', next ? 'dark' : 'light');
+    setTheme(next ? 'dark' : 'light');
+    setDark(next);
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+        className="inline-flex size-10 items-center justify-center rounded-full border border-border bg-background/80 text-muted-foreground backdrop-blur transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {mounted && dark ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
+      </button>
+      <button
+        type="button"
+        onClick={() => setLanguage(nextLanguage)}
+        aria-label={language === 'fr' ? 'Passer en anglais' : 'Switch to French'}
+        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-background/80 px-3 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Languages className="size-4" aria-hidden="true" />
+        {language === 'fr' ? 'FR' : 'EN'}
+      </button>
+    </div>
+  );
+}
 
 interface RoleAuthShellProps {
   role: string;
@@ -56,228 +264,242 @@ interface RoleAuthShellProps {
   children: React.ReactNode;
   title?: string;
   subtitle?: string;
-  /** Optional local hero photo behind the branding panel (next/image, with
-      alt). When absent the panel keeps its role-color gradient treatment. */
   heroImage?: string;
   heroImageAlt?: string;
 }
 
-export function RoleAuthShell({ role, type, children, title, subtitle, heroImage, heroImageAlt }: RoleAuthShellProps) {
-  const config = ROLE_AUTH_CONFIG[role] ?? ROLE_AUTH_CONFIG['user'];
-  const { label, emoji, color, tagline, features, loginPath, signupPath, signupEnabled } = config;
-
+export function RoleAuthShell({
+  role,
+  type,
+  children,
+  title,
+  subtitle,
+  heroImage,
+  heroImageAlt,
+}: RoleAuthShellProps) {
+  const { language } = useTranslation();
+  const isFr = language === 'fr';
+  const canonical = portalKey(role) || 'customer';
+  const config = getRoleAuthConfig(role);
+  const copy = copyFor(role)[isFr ? 'fr' : 'en'];
+  const text = isFr
+    ? {
+        kicker: type === 'login' ? 'Bon retour' : 'Créez votre compte',
+        title: type === 'login'
+          ? (canonical === 'customer' ? 'Connexion à votre compte' : `Connexion ${copy.label}`)
+          : `Créer un compte ${copy.label}`,
+        subtitle: type === 'login'
+          ? 'Utilisez l’e-mail et le mot de passe associés à votre compte.'
+          : 'Dites-nous qui vous êtes. Cela prend environ une minute.',
+        altPrefix: type === 'login' ? 'Nouveau sur EataLyft ?' : 'Vous avez déjà un compte ?',
+        altCta: type === 'login' ? 'Créer un compte' : 'Se connecter',
+        back: 'Retour à EataLyft',
+      }
+    : {
+        kicker: type === 'login' ? 'Welcome back' : 'Create your account',
+        title: type === 'login'
+          ? (canonical === 'customer' ? 'Sign in to your account' : `Sign in to ${copy.label}`)
+          : (canonical === 'customer' ? `Create your ${copy.label} account` : `Join as ${copy.label}`),
+        subtitle: type === 'login'
+          ? 'Use the email and password linked to your account.'
+          : 'Tell us who you are. It takes about a minute.',
+        altPrefix: type === 'login' ? 'New to EataLyft?' : 'Already have an account?',
+        altCta: type === 'login' ? 'Create an account' : 'Sign in',
+        back: 'Back to EataLyft',
+      };
   const altType = type === 'login' ? 'signup' : 'login';
-  const altPath = type === 'login' ? signupPath : loginPath;
-  const altLabel = type === 'login' ? 'Create account' : 'Sign in instead';
+  const altPath = type === 'login' ? config.signupPath : config.loginPath;
+  const showAlt = Boolean(altPath) && (type === 'login' ? config.signupEnabled : true);
+  const image = heroImage ?? heroFor(role);
+  const imageAlt = heroImage ? (heroImageAlt ?? '') : '';
 
   return (
-    <div className="min-h-screen flex bg-gray-950 font-sans">
-      {/* ── Left branding panel ── */}
-      <div
-        className="hidden lg:flex lg:w-[42%] xl:w-[38%] flex-col relative overflow-hidden"
-        style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${color} 18%, #030712) 0%, #030712 60%)` }}
-      >
-        {heroImage && (
-          <>
-            <Image
-              src={heroImage}
-              alt={heroImageAlt ?? `${label} portal`}
-              fill
-              priority={false}
-              sizes="(min-width: 1024px) 40vw, 0px"
-              className="absolute inset-0 h-full w-full object-cover opacity-40"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0"
-              style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${color} 8%, transparent) 0%, rgba(3,7,18,0.88) 70%)` }}
-            />
-          </>
-        )}
-        {/* Decorative blob */}
-        <div
-          className="absolute -top-32 -left-32 w-96 h-96 rounded-full opacity-20 blur-3xl pointer-events-none"
-          style={{ background: color }}
-        />
-        <div
-          className="absolute bottom-0 right-0 w-64 h-64 rounded-full opacity-10 blur-3xl pointer-events-none"
-          style={{ background: color }}
-        />
-
-        {/* Logo */}
-        <div className="relative z-10 p-8 xl:p-10">
-          <Link href="/" className="flex items-center gap-2 group">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shadow-lg"
-              style={{ background: color }}
-            >
-              <Zap className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-white font-black text-lg tracking-tight">EataLyft</span>
-          </Link>
-        </div>
-
-        {/* Center content */}
-        <div className="relative z-10 flex-1 flex flex-col justify-center px-8 xl:px-12 pb-12">
-          {/* Role icon */}
-          <div
-            className="w-20 h-20 xl:w-24 xl:h-24 rounded-3xl flex items-center justify-center mb-6 shadow-2xl"
-            style={{ background: `color-mix(in srgb, ${color} 25%, #111827)`, border: `1px solid color-mix(in srgb, ${color} 40%, transparent)` }}
-          >
-            <span className="text-4xl xl:text-5xl">{emoji}</span>
-          </div>
-
-          {/* Role title */}
-          <div className="mb-2">
-            <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: contrastOnTheme(color) }}>
-              EataLyft
-            </p>
-            <h1 className="text-3xl xl:text-4xl font-black text-white leading-tight">
-              {label}
-            </h1>
-          </div>
-
-          {/* Tagline */}
-          <p className="text-gray-400 text-sm xl:text-base leading-relaxed mb-8 max-w-xs">
-            {tagline}
-          </p>
-
-          {/* Features */}
-          <ul className="space-y-3">
-            {features.map((f) => (
-              <li key={f} className="flex items-center gap-3">
-                <CheckCircle2 className="w-4 h-4 flex-shrink-0" style={{ color }} />
-                <span className="text-gray-300 text-sm font-medium">{f}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* Bottom link */}
-        {(type === 'login' ? signupEnabled : true) && (
-          <div className="relative z-10 p-8 xl:p-10 border-t border-white/5">
-            <p className="text-gray-400 text-sm">
-              {type === 'login' ? "Don't have an account? " : 'Already have an account? '}
-              <Link
-                href={altPath}
-                className="font-semibold transition-colors"
-                style={{ color: contrastOnTheme(color) }}
-              >
-                {altLabel} →
-              </Link>
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* ── Right form panel ── */}
-      <div className="flex-1 flex flex-col min-h-screen">
-        {/* Mobile header */}
-        <div className="lg:hidden flex items-center justify-between px-6 py-4 border-b border-gray-800/60">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: color }}>
-              <Zap className="w-3.5 h-3.5 text-white" />
-            </div>
-            <span className="text-white font-black text-base tracking-tight">EataLyft</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <span className="text-xl">{emoji}</span>
-            <span className="text-gray-300 text-sm font-semibold">{label}</span>
+    <div
+      className="min-h-dvh bg-background text-foreground"
+      style={{ '--auth-accent': config.color } as React.CSSProperties}
+    >
+      <div className="lg:grid lg:min-h-dvh lg:grid-cols-[55%_45%]">
+        <div className="relative h-[148px] overflow-hidden bg-[#0A0A0A] md:h-[180px] lg:hidden">
+          <Image
+            src={image}
+            alt={imageAlt}
+            fill
+            priority
+            unoptimized
+            sizes="100vw"
+            className="object-cover object-top"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080809] via-[#080809]/20 to-transparent" aria-hidden="true" />
+          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-5">
+            <Link href="/" className="flex items-center gap-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+              <span className="grid size-8 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">E</span>
+              <span className="text-lg font-semibold tracking-tight">EataLyft</span>
+            </Link>
+            <span className="rounded-full border border-white/15 bg-black/30 px-3 py-1 text-xs font-medium text-white/80 backdrop-blur">
+              {copy.label}
+            </span>
           </div>
         </div>
 
-        {/* Form area */}
-        <div className="flex-1 flex items-start lg:items-center justify-center px-6 py-8 lg:py-12 overflow-y-auto">
-          <div className="w-full max-w-md">
-            {/* Heading */}
-            <div className="mb-8">
-              <h2 className="text-2xl xl:text-3xl font-black text-white mb-2">
-                {title ?? (type === 'login' ? `Sign in to ${label}` : `Create ${label} Account`)}
-              </h2>
-              <p className="text-gray-400 text-sm">
-                {subtitle ?? (type === 'login' ? 'Enter your credentials to continue.' : 'Fill in your details to get started.')}
-              </p>
+        <div className="hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:self-start">
+        <aside className="relative h-full overflow-hidden bg-[#080809]">
+          <Image
+            src={image}
+            alt={imageAlt}
+            fill
+            priority
+            unoptimized
+            sizes="55vw"
+            className="object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#070708] via-[#070708]/35 to-transparent" aria-hidden="true" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#070708]/35 via-transparent to-transparent" aria-hidden="true" />
+
+          <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
+            <Link href="/" className="flex w-fit items-center gap-2.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+              <span className="grid size-9 place-items-center rounded-xl bg-primary text-base font-bold text-primary-foreground">E</span>
+              <span className="text-xl font-semibold tracking-tight">EataLyft</span>
+            </Link>
+
+            <div className="max-w-[470px] pb-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/85 backdrop-blur">
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: config.color }} aria-hidden="true" />
+                {copy.label}
+              </span>
+              <h1 className="mt-6 text-[clamp(2.4rem,3.5vw,4rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-white">
+                {copy.tagline}
+              </h1>
+              <ul className="mt-8 space-y-3">
+                {copy.features.map((feature) => (
+                  <li key={feature} className="flex items-center gap-3 text-sm text-white/75">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10">
+                      <Check className="size-3 text-white" aria-hidden="true" />
+                    </span>
+                    {feature}
+                  </li>
+                ))}
+              </ul>
             </div>
 
-            {/* Form content */}
-            {children}
+            <p className="text-xs text-white/45">© {new Date().getFullYear()} EataLyft Technologies</p>
+          </div>
+        </aside>
+        </div>
 
-            {/* Trust note on signup only (login has no new consent to give) */}
-            {type === 'signup' && <SignupTrustNote />}
+        <section className="relative flex min-h-dvh flex-col bg-background bg-[url('/auth-assets/bg-form-light.svg')] bg-cover bg-center dark:bg-[url('/auth-assets/bg-form-dark.svg')]">
+          <header className="flex items-center justify-between gap-4 px-5 pb-2 pt-5 sm:px-8 lg:px-10 lg:pt-8">
+            <Link href="/" className="hidden items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground lg:flex">
+              {text.back}
+            </Link>
+            <div className="ms-auto">
+              <ShellControls />
+            </div>
+          </header>
 
-            {/* Mobile alt link */}
-            {(type === 'login' ? signupEnabled : true) && (
-              <div className="lg:hidden mt-6 text-center">
-                <p className="text-gray-400 text-sm">
-                  {type === 'login' ? "Don't have an account? " : 'Already have an account? '}
-                  <Link
-                    href={altPath}
-                    className="font-semibold transition-colors"
-                    style={{ color: contrastOnTheme(color) }}
-                  >
-                    {altLabel} →
-                  </Link>
+          <main className="auth-form-main flex flex-1 items-start justify-center px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6 sm:px-8 md:items-center lg:px-10 lg:py-10">
+            <div className="w-full max-w-[440px] animate-in fade-in slide-in-from-bottom-2 duration-500 motion-reduce:animate-none">
+              <div className="mb-7">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {text.kicker}
+                </p>
+                <h2 className="mt-2 text-[clamp(1.75rem,2.4vw,2.35rem)] font-semibold leading-tight tracking-[-0.03em] text-foreground">
+                  {title ?? text.title}
+                </h2>
+                <p className="mt-2 max-w-[38ch] text-sm leading-6 text-muted-foreground">
+                  {subtitle ?? text.subtitle}
                 </p>
               </div>
-            )}
-          </div>
-        </div>
+
+              {children}
+
+              {type === 'signup' && <SignupTrustNote />}
+
+              {showAlt && (
+                <p className="mt-7 text-sm text-muted-foreground">
+                  {text.altPrefix}{' '}
+                  <Link href={altPath!} className="font-semibold text-brand-red-text underline-offset-4 hover:underline">
+                    {text.altCta}
+                  </Link>
+                </p>
+              )}
+            </div>
+          </main>
+        </section>
       </div>
     </div>
   );
 }
 
-export function AuthInput({
-  icon: Icon,
-  error,
-  showPasswordRequirements = false,
-  onChange,
-  value,
-  defaultValue,
-  type,
-  ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & {
+type AuthInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
   icon?: React.ComponentType<{ className?: string }>;
   error?: string;
   showPasswordRequirements?: boolean;
-}) {
+};
+
+export const AuthInput = React.forwardRef<HTMLInputElement, AuthInputProps>(function AuthInput(
+  {
+    icon: Icon,
+    error,
+    showPasswordRequirements = false,
+    onChange,
+    value,
+    defaultValue,
+    type,
+    id,
+    ...props
+  },
+  ref,
+) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  const errorId = error ? `${inputId}-error` : undefined;
   const [passwordValue, setPasswordValue] = useState(String(value ?? defaultValue ?? ''));
   const isPasswordField = showPasswordRequirements && (type === 'password' || type === 'text');
+  const controlled = value !== undefined;
 
   return (
     <div className="space-y-1.5">
       <div className="relative">
         {Icon && (
-          <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <Icon className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         )}
         <input
           {...props}
+          ref={ref}
+          id={inputId}
           type={type}
-          value={value}
-          defaultValue={defaultValue}
+          value={controlled ? value : undefined}
+          defaultValue={controlled ? undefined : defaultValue}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={[props['aria-describedby'], errorId].filter(Boolean).join(' ') || undefined}
           onChange={(event) => {
             if (isPasswordField) setPasswordValue(event.target.value);
             onChange?.(event);
           }}
           className={[
-            'w-full h-12 rounded-xl border bg-gray-900/60 text-white placeholder-gray-500 text-sm transition-all outline-none',
-            'focus:border-gray-500 focus:ring-2 focus:ring-white/10',
-            Icon ? 'pl-10 pr-4' : 'px-4',
-            error ? 'border-red-500' : 'border-gray-700/60',
+            'h-12 w-full rounded-xl border bg-background/85 text-sm text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground/70',
+            'focus:border-ring focus:ring-2 focus:ring-ring/25',
+            Icon ? 'ps-10 pe-4' : 'px-4',
+            error ? 'border-destructive' : 'border-border',
             props.className ?? '',
           ].join(' ')}
         />
       </div>
-      {error && <p className="text-red-400 text-xs ml-1">{error}</p>}
-      {isPasswordField && <PasswordRequirementsAlert password={passwordValue} className="border-gray-700/60 bg-gray-900/60 text-white" />}
+      {error && (
+        <p id={errorId} className="ms-1 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      {isPasswordField && (
+        <PasswordRequirementsAlert password={passwordValue} />
+      )}
     </div>
   );
-}
+});
 
 export function AuthButton({
   loading,
   children,
-  color,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
@@ -288,43 +510,55 @@ export function AuthButton({
       {...props}
       disabled={loading || props.disabled}
       className={[
-        'w-full h-12 rounded-xl font-bold text-white text-sm transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2',
+        'flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60',
         props.className ?? '',
       ].join(' ')}
-      style={{ background: color ?? '#ef4444', ...props.style }}
     >
       {loading ? (
         <>
-          <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+          <svg className="size-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          Processing...
+          Working…
         </>
       ) : children}
     </button>
   );
 }
 
-export function AuthSelect({
-  error,
-  children,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement> & { error?: string }) {
+type AuthSelectProps = React.SelectHTMLAttributes<HTMLSelectElement> & { error?: string };
+
+export const AuthSelect = React.forwardRef<HTMLSelectElement, AuthSelectProps>(function AuthSelect(
+  { error, children, id, ...props },
+  ref,
+) {
+  const generatedId = useId();
+  const selectId = id ?? generatedId;
+  const errorId = error ? `${selectId}-error` : undefined;
+
   return (
     <div className="space-y-1.5">
       <select
         {...props}
+        ref={ref}
+        id={selectId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={[props['aria-describedby'], errorId].filter(Boolean).join(' ') || undefined}
         className={[
-          'w-full h-12 rounded-xl border bg-gray-900/60 text-white placeholder-gray-500 text-sm px-4 transition-all outline-none appearance-none',
-          'focus:border-gray-500 focus:ring-2 focus:ring-white/10',
-          error ? 'border-red-500' : 'border-gray-700/60',
+          'h-12 w-full appearance-none rounded-xl border border-border bg-background/85 px-4 text-sm text-foreground shadow-sm outline-none transition-colors',
+          'focus:border-ring focus:ring-2 focus:ring-ring/25',
+          error ? 'border-destructive' : '',
           props.className ?? '',
         ].join(' ')}
       >
         {children}
       </select>
-      {error && <p className="text-red-400 text-xs ml-1">{error}</p>}
+      {error && (
+        <p id={errorId} className="ms-1 text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
-}
+});

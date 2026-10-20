@@ -1,21 +1,13 @@
 'use client';
 
-/**
- * Generic role-aware login form.
- * Handles Firebase sign-in, session cookie creation, and role mismatch detection.
- */
-
 import React, { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import {
-  signInWithEmailAndPassword,
-  signOut as firebaseSignOut,
-  getIdToken,
-} from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut as firebaseSignOut, getIdToken } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
-import { ROLE_CONFIG, getDashboardForRole, type EatalyftRole } from '@/lib/auth/role-config';
-import { Eye, EyeOff, Mail, Lock, Loader2, ShieldCheck, ArrowRight } from 'lucide-react';
+import { getDashboardForRole, type EatalyftRole } from '@/lib/auth/role-config';
+import { useTranslation } from '@/lib/i18n';
+import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
+import { RoleAuthShell, AuthInput, AuthButton } from './RoleAuthShell';
 
 export interface LoginFormProps {
   role: EatalyftRole;
@@ -25,66 +17,73 @@ export interface LoginFormProps {
 }
 
 const FIREBASE_ERROR_MAP: Record<string, string> = {
-  'auth/user-not-found':       'No account found with this email.',
-  'auth/wrong-password':       'Incorrect password.',
-  'auth/invalid-credential':   'Invalid email or password.',
-  'auth/too-many-requests':    'Too many attempts. Please try again later.',
-  'auth/user-disabled':        'This account has been suspended. Contact support.',
+  'auth/user-not-found': 'No account found with this email.',
+  'auth/wrong-password': 'Incorrect password.',
+  'auth/invalid-credential': 'Invalid email or password.',
+  'auth/too-many-requests': 'Too many attempts. Please try again later.',
+  'auth/user-disabled': 'This account has been suspended. Contact support.',
   'auth/network-request-failed': 'Network error — check your connection.',
-  'auth/invalid-email':        'Please enter a valid email address.',
+  'auth/invalid-email': 'Please enter a valid email address.',
 };
 
 function mapFirebaseError(code: string | undefined): string {
   return FIREBASE_ERROR_MAP[code ?? ''] ?? 'Login failed. Please try again.';
 }
 
-/**
- * Solid-fill accent mapping: white text on a raw accent fails AA for
- * #ef4444 (3.76) and #06b6d4 (2.42). Fills use these darkened stops instead
- * (#DC2626 = 4.83, cyan-700 ~= 5.35); small text/icons keep the raw accent.
- */
-const FILL_FIX: Record<string, string> = {
-  '#ef4444': '#DC2626',
-  '#06b6d4': '#0E7490',
-};
-
-export default function LoginForm({ role, title, accentColor }: LoginFormProps) {
-  const router       = useRouter();
+export default function LoginForm({ role, title }: LoginFormProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo   = searchParams?.get('redirect') ?? null;
+  const { language } = useTranslation();
+  const isFr = language === 'fr';
+  const redirectTo = searchParams?.get('redirect') ?? null;
 
-  const config = ROLE_CONFIG[role];
-  const label  = config?.label ?? role;
-  const accent = accentColor ?? '#ef4444';
-
-  const [email,        setEmail]        = useState('');
-  const [password,     setPassword]     = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading,      setLoading]      = useState(false);
-  const [error,        setError]        = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const copy = isFr
+    ? {
+        email: 'Adresse e-mail',
+        emailPlaceholder: 'nom@exemple.com',
+        password: 'Mot de passe',
+        passwordPlaceholder: 'Votre mot de passe',
+        forgot: 'Mot de passe oublié ?',
+        signIn: 'Se connecter',
+        fillAll: 'Veuillez remplir tous les champs.',
+        showPassword: 'Afficher ou masquer le mot de passe',
+        mismatch: 'Ce compte est enregistré avec un autre rôle. Utilisez le portail correspondant.',
+      }
+    : {
+        email: 'Email address',
+        emailPlaceholder: 'name@example.com',
+        password: 'Password',
+        passwordPlaceholder: 'Your password',
+        forgot: 'Forgot password?',
+        signIn: 'Sign in',
+        fillAll: 'Please fill in all fields.',
+        showPassword: 'Show or hide password',
+        mismatch: 'This account belongs to a different portal. Use the correct login page.',
+      };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!email.trim() || !password) {
-      setError('Please fill in all fields.');
+      setError(copy.fillAll);
       return;
     }
     setError('');
     setLoading(true);
 
     try {
-      const credential = await signInWithEmailAndPassword(
-        firebaseAuth,
-        email.trim().toLowerCase(),
-        password,
-      );
-
+      const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim().toLowerCase(), password);
       const idToken = await getIdToken(credential.user, true);
 
       const sessionRes = await fetch('/api/auth/session', {
-        method:  'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ idToken }),
+        body: JSON.stringify({ idToken }),
       });
 
       if (!sessionRes.ok) {
@@ -95,8 +94,6 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
       }
 
       const { role: sessionRole } = await sessionRes.json();
-
-      // Role mismatch: the account exists but belongs to a different portal
       const adminRoles = ['admin', 'superadmin', 'super_admin', 'accountant', 'support'];
       const sessionIsAdmin = adminRoles.includes(sessionRole ?? '');
       const expectedIsAdmin = adminRoles.includes(role);
@@ -104,20 +101,13 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
       if (sessionRole !== role && !(sessionIsAdmin && expectedIsAdmin)) {
         await firebaseSignOut(firebaseAuth);
         await fetch('/api/auth/session', { method: 'DELETE' });
-        const correctConfig = ROLE_CONFIG[sessionRole as EatalyftRole];
-        const correctPortal = correctConfig?.label ?? sessionRole;
-        setError(
-          `This account is registered as a "${correctPortal}". Please use the correct login page.`
-        );
+        setError(copy.mismatch);
         return;
       }
 
       const dashboard = getDashboardForRole(sessionRole ?? role);
       const destination =
-        redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')
-          ? redirectTo
-          : dashboard;
-
+        redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : dashboard;
       router.replace(destination);
     } catch (err: any) {
       setError(mapFirebaseError(err?.code));
@@ -126,121 +116,74 @@ export default function LoginForm({ role, title, accentColor }: LoginFormProps) 
     }
   };
 
-  const pageTitle   = title ?? `${label} Login`;
-  const signupPath  = config?.signupPath ?? null;
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950 px-4 py-12">
-      <div className="w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div
-            className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 shadow-xl"
-            style={{ background: `color-mix(in srgb, ${accent} 20%, #1a1a2e)`, border: `1.5px solid color-mix(in srgb, ${accent} 40%, transparent)` }}
-          >
-            <ShieldCheck className="w-8 h-8" style={{ color: accent }} />
-          </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">{pageTitle}</h1>
-          <p className="text-sm text-zinc-400 mt-1">Sign in to access your portal</p>
+    <RoleAuthShell role={role} type="login" title={title}>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="space-y-1.5">
+          <label htmlFor="login-email" className="text-sm font-medium text-foreground">
+            {copy.email}
+          </label>
+          <AuthInput
+            id="login-email"
+            type="email"
+            icon={Mail}
+            placeholder={copy.emailPlaceholder}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            inputMode="email"
+            required
+            disabled={loading}
+          />
         </div>
 
-        {/* Card */}
-        <div className="bg-[#111118] border border-white/8 rounded-2xl p-8 shadow-2xl">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email */}
-            <div>
-              <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-2">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  required
-                  disabled={loading}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded-lg pl-10 pr-4 py-3 text-white placeholder-zinc-600 text-sm focus:outline-none focus:border-zinc-500 transition disabled:opacity-50"
-                />
-              </div>
-            </div>
-
-            {/* Password */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-widest">
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-zinc-400 hover:text-zinc-300 transition"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  required
-                  disabled={loading}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded-lg pl-10 pr-10 py-3 text-white placeholder-zinc-600 text-sm focus:outline-none focus:border-zinc-500 transition disabled:opacity-50"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(v => !v)}
-                  aria-label="Show or hide password"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-300 transition"
-                  tabIndex={-1}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {/* Error */}
-            {error && (
-              <div className="bg-red-950/50 border border-red-800/50 rounded-lg px-4 py-3 text-sm text-red-400">
-                {error}
-              </div>
-            )}
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ background: loading ? '#555' : (FILL_FIX[accent.toLowerCase()] ?? accent) }}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="login-password" className="text-sm font-medium text-foreground">
+              {copy.password}
+            </label>
+            <a
+              href="/forgot-password"
+              className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
             >
-              {loading ? (
-                <><Loader2 className="w-4 h-4 animate-spin" /> Signing in…</>
-              ) : (
-                <><span>Sign In</span><ArrowRight className="w-4 h-4" /></>
-              )}
+              {copy.forgot}
+            </a>
+          </div>
+          <div className="relative">
+            <AuthInput
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              icon={Lock}
+              placeholder={copy.passwordPlaceholder}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              required
+              disabled={loading}
+              className="pe-11"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={copy.showPassword}
+              aria-pressed={showPassword}
+              className="absolute end-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
             </button>
-          </form>
-
-          {/* Signup link — only for roles that allow self-signup */}
-          {signupPath && (
-            <p className="text-center text-sm text-zinc-400 mt-6">
-              Don't have an account?{' '}
-              <Link href={signupPath} className="font-semibold hover:text-white transition" style={{ color: accent }}>
-                Create one
-              </Link>
-            </p>
-          )}
+          </div>
         </div>
 
-        <p className="text-center text-xs text-zinc-400 mt-6 uppercase tracking-widest font-bold">
-          © {new Date().getFullYear()} EataLyft Technologies
-        </p>
-      </div>
-    </div>
+        {error && (
+          <div role="alert" aria-live="polite" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3">
+            <p className="text-sm text-destructive">{error}</p>
+          </div>
+        )}
+
+        <AuthButton type="submit" loading={loading}>
+          {copy.signIn}
+        </AuthButton>
+      </form>
+    </RoleAuthShell>
   );
 }

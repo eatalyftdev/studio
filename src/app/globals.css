@@ -1119,3 +1119,13 @@ details.faq-item summary { cursor: pointer; font-weight: 800; list-style-positio
 @media (prefers-reduced-motion: reduce) {
   .paysheet-step, .paysheet-shake, .paysheet-check-circle, .paysheet-check-mark { animation: none; }
 }
+
+/* ── Auth surfaces: keep the consent card clear of long signup forms ── */
+body:has([data-cookie-prompt]) .auth-form-main {
+  padding-bottom: calc(20rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  body:has([data-cookie-prompt]) .auth-form-main {
+    padding-bottom: 18rem;
+  }
+}

@@ -2,6 +2,7 @@ const { withSentryConfig } = require('@sentry/nextjs');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  outputFileTracingRoot: __dirname,
   reactStrictMode: false,
   // Poppins WOFF files are read from disk at runtime by the manifest PDF route
   // (pdf-lib + @pdf-lib/fontkit). Next's static tracer cannot see them, so

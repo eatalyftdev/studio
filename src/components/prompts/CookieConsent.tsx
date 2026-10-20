@@ -40,7 +40,7 @@ export function CookieConsent({ onDone }: { onDone: () => void }) {
   const btn = 'inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-bold transition-transform active:scale-95 motion-reduce:transform-none';
 
   return (
-    <>
+    <div data-cookie-prompt className="contents">
       {!manage && (
         <div role="region" aria-label={t('prompt_cookie_title')}
           className="pointer-events-auto w-full max-w-md rounded-3xl border border-border bg-background/95 p-4 shadow-2xl backdrop-blur-md motion-reduce:animate-none sm:mr-6">
@@ -85,7 +85,7 @@ export function CookieConsent({ onDone }: { onDone: () => void }) {
           <button onClick={() => decide(analytics, marketing)} className={`${btn} mt-4 w-full bg-brand text-brand-fg`}>{t('prompt_save')}</button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
