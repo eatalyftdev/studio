@@ -806,6 +806,7 @@
   "otp_sent_to": "Code sent via WhatsApp to",
   "otp_code": "Verification code",
   "otp_verify": "Verify",
+  "auth_working": "Working…",
   "otp_wrong": "Wrong code. Try again.",
   "otp_attempts_left": "{{count}} attempts left",
   "otp_resend": "Resend code",
