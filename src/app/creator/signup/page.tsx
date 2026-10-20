@@ -5,11 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 
-import { generatePublicIdClient } from '@/lib/public-id-client';
-import { useFirestore } from '@/firebase';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { completeSignup } from '@/lib/session-client';
 import { useTranslation } from '@/lib/i18n';
@@ -29,7 +26,6 @@ type CreatorFormValue = z.infer<typeof formSchema>;
 
 export default function CreatorSignupPage() {
   const router = useRouter();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -64,70 +60,38 @@ export default function CreatorSignupPage() {
 
   const onSubmit = async (data: CreatorFormValue) => {
     setLoading(true);
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'Service unavailable', description: 'Firebase is not initialized.' });
-      setLoading(false);
-      return;
-    }
 
     try {
-      const cred = await createUserWithEmailAndPassword(firebaseAuth, data.email, data.password);
-      await updateProfile(cred.user, { displayName: data.fullName });
-      const userId = cred.user.uid;
-
-      const [userPub, walletPub, creatorPub] = await Promise.all([
-        generatePublicIdClient(firestore, 'user'),
-        generatePublicIdClient(firestore, 'wallet'),
-        generatePublicIdClient(firestore, 'creator'),
-      ]);
-
-      const batch = writeBatch(firestore);
-
-      batch.set(doc(firestore, 'users', userId), {
-        uid: userId,
-        publicId: userPub,
-        role: 'creator',
-        active: true,
-        fullName: data.fullName,
-        email: data.email,
-        createdAt: serverTimestamp(),
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'creator',
+          full_name: data.fullName,
+          email: data.email,
+          phone: '',
+          password: data.password,
+          handle: data.handle,
+          platform: data.platform,
+        }),
       });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Signup failed');
 
-      batch.set(doc(firestore, 'wallets', userId), {
-        uid: userId,
-        publicId: walletPub,
-        role: 'creator',
-        balance: 0,
-        currency: 'XAF',
-        status: 'active',
-        createdAt: serverTimestamp(),
-      });
-
-      batch.set(doc(firestore, 'creators', userId), {
-        id: userId,
-        publicId: creatorPub,
-        fullName: data.fullName,
-        email: data.email,
-        handle: data.handle,
-        platform: data.platform,
-        status: 'pending_approval',
-        createdAt: serverTimestamp(),
-      });
-
-      await batch.commit();
-
-      const completion = await completeSignup(cred.user, 'creator', 'pending_approval');
+      const cred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
+      const completion = await completeSignup(cred.user, result.role ?? 'creator', result.status);
       if (!completion.ok) {
         toast({
           variant: 'destructive',
-          title: 'Account created',
-          description: 'Your creator profile was created, but we could not start your session. Please sign in.',
+          title: fr ? 'Compte créé' : 'Account created',
+          description: fr
+            ? 'Votre profil créateur existe, mais la session n’a pas pu démarrer. Réessayez dans un instant.'
+            : 'Your creator profile was created, but we could not start your session. Try again in a moment.',
         });
-        router.replace('/creator/login');
         return;
       }
 
-      toast({ title: 'Application sent', description: 'Your creator application is under review.' });
+      toast({ title: 'Creator account ready', description: 'Your creator dashboard is ready.' });
       router.replace(completion.destination);
     } catch (error) {
       toast({ variant: 'destructive', title: 'Error', description: (error as Error).message });

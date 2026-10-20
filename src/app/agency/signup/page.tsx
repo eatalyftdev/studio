@@ -5,11 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 
-import { generatePublicIdClient } from '@/lib/public-id-client';
-import { useFirestore } from '@/firebase';
 import { firebaseAuth } from '@/lib/firebase/client';
 import { completeSignup } from '@/lib/session-client';
 import { useTranslation } from '@/lib/i18n';
@@ -60,7 +57,6 @@ const FLEET_LABELS: Record<(typeof FLEET_TYPES)[number], string> = {
 
 export default function AgencySignupPage() {
   const router = useRouter();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -110,88 +106,37 @@ export default function AgencySignupPage() {
 
   const onSubmit = async (data: AgencyFormValue) => {
     setLoading(true);
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'Service unavailable', description: 'Firebase is not initialized.' });
-      setLoading(false);
-      return;
-    }
 
     try {
-      const cred = await createUserWithEmailAndPassword(firebaseAuth, data.email, data.password);
-      await updateProfile(cred.user, { displayName: data.managerName });
-      const userId = cred.user.uid;
-
-      const [firstName = 'Agency', ...lastNameParts] = data.managerName.split(' ');
-      const lastName = lastNameParts.join(' ') || 'Manager';
-
-      const [userPub, walletPub, agencyPub] = await Promise.all([
-        generatePublicIdClient(firestore, 'user'),
-        generatePublicIdClient(firestore, 'wallet'),
-        generatePublicIdClient(firestore, 'agency'),
-      ]);
-
-      const batch = writeBatch(firestore);
-
-      batch.set(doc(firestore, 'agency_managers', userId), {
-        uid: userId,
-        id: userId,
-        publicId: userPub,
-        role: 'agency_manager',
-        active: true,
-        firstName,
-        lastName,
-        email: data.email,
-        phoneNumber: data.phoneNumber,
-        managedAgencyId: userId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'agency',
+          full_name: data.managerName,
+          email: data.email,
+          phone: data.phoneNumber,
+          password: data.password,
+          agency_name: data.agencyName,
+          head_office: data.headOffice,
+          country: data.country,
+          operating_cities: data.cities,
+          fleet: data.fleet,
+        }),
       });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Signup failed');
 
-      batch.set(doc(firestore, 'wallets', userId), {
-        uid: userId,
-        id: userId,
-        publicId: walletPub,
-        role: 'agency',
-        balance: 0,
-        points: 0,
-        currency: 'XAF',
-        status: 'active',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      batch.set(doc(firestore, 'agencies', userId), {
-        id: userId,
-        publicId: agencyPub,
-        name: data.agencyName,
-        managerId: userId,
-        email: data.email,
-        phoneNumber: data.phoneNumber,
-        headOffice: data.headOffice,
-        country: data.country,
-        operatingCities: data.cities,
-        status: 'pending',
-        isVerified: false,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      batch.set(doc(firestore, 'fleet', userId), {
-        id: userId,
-        ...data.fleet,
-        updatedAt: serverTimestamp(),
-      });
-
-      await batch.commit();
-
-      const completion = await completeSignup(cred.user, 'agency', 'pending');
+      const cred = await signInWithEmailAndPassword(firebaseAuth, data.email, data.password);
+      const completion = await completeSignup(cred.user, result.role ?? 'agency', result.status);
       if (!completion.ok) {
         toast({
           variant: 'destructive',
-          title: 'Account created',
-          description: 'Your agency was created, but we could not start your session. Please sign in.',
+          title: fr ? 'Compte créé' : 'Account created',
+          description: fr
+            ? 'Votre agence existe, mais la session n’a pas pu démarrer. Réessayez dans un instant.'
+            : 'Your agency was created, but we could not start your session. Try again in a moment.',
         });
-        router.replace('/agency/login');
         return;
       }
 

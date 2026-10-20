@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
       firebase_id_token,
       ...roleFields
     } = body as {
-      role: Role;
+      role: string;
       full_name: string;
       email: string;
       phone: string;
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
     };
 
     // 1. Validate role
-    if (!VALID_ROLES.includes(role)) {
+    if (!VALID_ROLES.includes(role as Role) && !['agency', 'bus_operator'].includes(role)) {
       return NextResponse.json({ error: 'Invalid role.' }, { status: 400 });
     }
 
@@ -249,6 +249,7 @@ export async function POST(req: NextRequest) {
           (roleFields.referral_code as string)?.trim() || generateReferralCode(full_name);
         Object.assign(profileDoc, {
           referralCode:   refCode,
+          handle:         roleFields.handle ?? '',
           platform:       roleFields.platform,
           audienceSize:   roleFields.audience_size ?? '',
           tier:           'bronze',
@@ -256,6 +257,17 @@ export async function POST(req: NextRequest) {
         });
         break;
       }
+
+      case 'agency':
+        Object.assign(profileDoc, {
+          name:            roleFields.agency_name ?? full_name,
+          managerId:       userId,
+          headOffice:      roleFields.head_office ?? '',
+          country:         roleFields.country ?? 'Cameroon',
+          operatingCities: roleFields.operating_cities ?? [],
+          isVerified:      false,
+        });
+        break;
 
       case 'handyman':
         Object.assign(profileDoc, {
@@ -327,6 +339,66 @@ export async function POST(req: NextRequest) {
         { error: 'Profile setup failed. Please try again.' },
         { status: 500 },
       );
+    }
+
+    // The creator panel guard reads the shared users document for its role.
+    if (role === 'creator') {
+      try {
+        await db.collection('users').doc(userId).set({
+          uid: userId,
+          email,
+          name: full_name,
+          role: 'creator',
+          active: true,
+          status,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      } catch (creatorErr) {
+        console.error('[signup] creator users mirror failed:', creatorErr);
+        return NextResponse.json(
+          { error: 'Profile setup failed. Please try again.' },
+          { status: 500 },
+        );
+      }
+    }
+
+    // Agency owner + fleet live in separate collections read by the panel guard.
+    if (role === 'agency') {
+      const [firstName = 'Agency', ...lastNameParts] = full_name.trim().split(/\s+/);
+      const fleetInput = (roleFields.fleet ?? {}) as Record<string, unknown>;
+      const fleet = Object.fromEntries(
+        ['bus75', 'bus65', 'bus50', 'bus30', 'bus18'].map((key) => [
+          key,
+          Math.max(0, Number(fleetInput[key]) || 0),
+        ]),
+      );
+      try {
+        await db.collection('agency_managers').doc(userId).set({
+          uid: userId,
+          id: userId,
+          role: 'agency_manager',
+          active: true,
+          firstName,
+          lastName: lastNameParts.join(' ') || 'Manager',
+          email,
+          phoneNumber: normPhone,
+          managedAgencyId: userId,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+        await db.collection('fleet').doc(userId).set({
+          id: userId,
+          ...fleet,
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      } catch (agencyErr) {
+        console.error('[signup] agency profile write failed:', agencyErr);
+        return NextResponse.json(
+          { error: 'Agency setup failed. Please try again.' },
+          { status: 500 },
+        );
+      }
     }
 
     // 5. Create wallet in Firestore
