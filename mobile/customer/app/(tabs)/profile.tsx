@@ -5,6 +5,7 @@ import { auth } from '../../../shared/firebase';
 import { useAuthStore, useNotificationStore } from '../../../shared/store';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { getInitials } from '../../../shared/utils';
+import { logoutBoxo } from '../../lib/boxo';
 import { useState } from 'react';
 
 const MENU_ITEMS = [
@@ -35,6 +36,7 @@ export default function ProfileScreen() {
       {
         text: 'Sign Out', style: 'destructive',
         onPress: async () => {
+          await logoutBoxo();
           await signOut(auth);
           router.replace('/(auth)');
         },

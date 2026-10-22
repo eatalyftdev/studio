@@ -3,10 +3,15 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Linking } from 'r
 import { Stack, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { openBoxoServices } from '../../lib/boxo';
+import { useAuthStore } from '../../../shared/store';
+import { useLocaleStore } from '../../../shared/locale';
 
 const WEB_URL = `${process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm'}/services`;
+const MINIAPP_URL = 'https://eatalyft.cm/services/app';
 
 const SERVICES = [
+  { id: 'boxo', title: 'More services', label: 'EataLyft mini apps', description: 'eSIM, hotel stays, gift cards and more in one place.', image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80', route: 'boxo' },
   { id: 'bus', title: 'Bus booking', label: 'Travel', description: 'Book inter-city tickets with trusted agencies.', image: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=900&q=80', route: '/bus/' },
   { id: 'hotel', title: 'Hotel stays', label: 'Travel', description: 'Find comfortable stays and pay securely in XAF.', image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80', route: '/hotel/' },
   { id: 'handyman', title: 'Handyman', label: 'Home services', description: 'Request trusted help for repairs and maintenance.', image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=900&q=80', route: null },
@@ -17,11 +22,21 @@ const SERVICES = [
 
 export default function ServicesScreen() {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const locale = useLocaleStore((s) => s.locale);
   const [activeFilter, setActiveFilter] = useState('All');
-  const filters = ['All', 'Travel', 'Home services', 'Agent network', 'Payments'];
+  const filters = ['All', 'EataLyft mini apps', 'Travel', 'Home services', 'Agent network', 'Payments'];
   const visible = activeFilter === 'All' ? SERVICES : SERVICES.filter(service => service.label === activeFilter);
 
-  const openService = (route: string | null) => {
+  const openService = async (route: string | null) => {
+    if (route === 'boxo') {
+      try {
+        await openBoxoServices(user?.uid, locale);
+      } catch {
+        await Linking.openURL(MINIAPP_URL);
+      }
+      return;
+    }
     if (route) router.push(route as any);
     else Linking.openURL(WEB_URL);
   };
@@ -33,7 +48,7 @@ export default function ServicesScreen() {
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>EATALYFT CORE</Text>
           <Text style={styles.title}>One network.{"\n"}Services that fit real life.</Text>
-          <Text style={styles.desc}>Travel, home support, Agent fulfillment, and secure XAF payments in one focused experience.</Text>
+          <Text style={styles.desc}>Travel, mini apps, home support, Agent fulfillment, and secure XAF payments in one focused experience.</Text>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
@@ -53,7 +68,7 @@ export default function ServicesScreen() {
                 <Text style={styles.cardLabel}>{service.label}</Text>
                 <Text style={styles.cardTitle}>{service.title}</Text>
                 <Text style={styles.cardDescription}>{service.description}</Text>
-                <Text style={styles.cardAction}>{service.route ? 'Open service  ›' : 'Continue on web  ›'}</Text>
+                <Text style={styles.cardAction}>{service.route === 'boxo' ? 'Open mini apps  ›' : service.route ? 'Open service  ›' : 'Continue on web  ›'}</Text>
               </View>
             </TouchableOpacity>
           ))}
