@@ -15,6 +15,8 @@ import { getDb } from '@/ai/firebase';
 import { logger } from '@/lib/server-logger';
 import type {
   ServiceOrder,
+import { transitionOrder, isTerminal, isPayable, ServiceOrderError } from './service-order';
+import { MemoryServiceOrderStore } from './service-order.store';
   ServiceOrderStatus,
   ServiceOrderInput,
 } from './service-order';
