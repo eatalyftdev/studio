@@ -12,6 +12,7 @@ import { auth } from '../../../shared/firebase';
 import { api } from '../../../shared/api';
 import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
 import { useLocaleStore } from '../../../shared/locale';
+import { logoutBoxo } from '../../lib/boxo';
 
 export default function DeleteAccountScreen() {
   const router = useRouter();
@@ -29,6 +30,7 @@ export default function DeleteAccountScreen() {
     setWorking(true);
     try {
       await api.post('/api/user/request-deletion', { confirm: true, reason: reason.trim() || undefined });
+      await logoutBoxo();
       await signOut(auth).catch(() => {});
       setDone(true);
     } catch (e) {

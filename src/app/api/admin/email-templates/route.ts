@@ -7,11 +7,12 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { withAdminAuth } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(_req: NextRequest) {
+async function listTemplates(_req: NextRequest) {
   const admin = getAdminClient();
   if (!admin) return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
 
@@ -37,7 +38,7 @@ export async function GET(_req: NextRequest) {
   return NextResponse.json({ templates });
 }
 
-export async function POST(req: NextRequest) {
+async function createTemplate(req: NextRequest) {
   const admin = getAdminClient();
   if (!admin) return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
 
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ template: data }, { status: 201 });
 }
 
-export async function PUT(req: NextRequest) {
+async function updateTemplate(req: NextRequest) {
   const admin = getAdminClient();
   if (!admin) return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
 
@@ -95,7 +96,7 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ template: data });
 }
 
-export async function DELETE(req: NextRequest) {
+async function deleteTemplate(req: NextRequest) {
   const admin = getAdminClient();
   if (!admin) return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
 
@@ -107,3 +108,8 @@ export async function DELETE(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withAdminAuth(listTemplates);
+export const POST = withAdminAuth(createTemplate);
+export const PUT = withAdminAuth(updateTemplate);
+export const DELETE = withAdminAuth(deleteTemplate);

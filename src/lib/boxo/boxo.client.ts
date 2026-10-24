@@ -1,0 +1,111 @@
+/**
+ * @fileOverview Boxo adapter — host-app → Boxo platform HTTP client.
+ *
+ * Server-only. Only contains calls EataLyft's host-app backend makes TO the
+ * Boxo platform:
+ *   • `POST /api/v1/orders/complete-order/` — settlement callback after the
+ *     host processes the user's payment (BoxoPayments step 3).
+ *   • `POST /api/v1/connect/` — identity handoff for Boxo Connect.
+ *
+ * The `create-order-payment` / `get-payment-status` routes are the OPPOSITE
+ * direction: Boxo calls EataLyft. Those live in
+ * `src/app/api/integrations/boxo/order-payments/`, not in this client.
+ *
+ * Authentication is HTTP Basic `base64(client_id:secret_key)` as documented at
+ * https://boxo.mintlify.app/host-apps/BoxoPayments. Never log secrets.
+ */
+import { BOXO_NOT_CONFIGURED, BoxoError } from './boxo.errors';
+import type {
+  BoxoCompleteOrderRequest,
+  BoxoCompleteOrderResponse,
+  BoxoConnectRequest,
+  BoxoConnectResponse,
+} from './boxo.types';
+import { loadBoxoConfig } from './boxo.config';
+
+// ── Constants ──
+const PLATFORM_PATH = '/api/v1';
+const USER_AGENT = 'eatalyft-hostapp/1.0';
+
+/** Basic-auth header value `base64(client_id:secret_key)`. */
+function basicAuth(clientId: string, clientSecret: string): string {
+  return `Basic ${Buffer.from(`${clientId}:${clientSecret}`, 'utf8').toString('base64')}`;
+}
+
+export interface BoxoRequestOptions {
+  method?: 'GET' | 'POST' | 'PUT';
+  body?: unknown;
+  query?: Record<string, string>;
+  /** Correlation id forwarded to Boxo for traceability. */
+  correlationId?: string;
+}
+
+export class BoxoPlatformClient {
+  private readonly base: string;
+  private readonly clientId: string;
+  private readonly clientSecret: string;
+
+  constructor(cfg = loadBoxoConfig()) {
+    if (!cfg) throw BOXO_NOT_CONFIGURED;
+    this.base = cfg.platformUrl + PLATFORM_PATH;
+    this.clientId = cfg.clientId;
+    this.clientSecret = cfg.clientSecret;
+  }
+
+  async request<T>(path: string, opts: BoxoRequestOptions = {}): Promise<T> {
+    const url = new URL(this.base + path);
+    if (opts.query) {
+      for (const [k, v] of Object.entries(opts.query)) url.searchParams.set(k, v);
+    }
+    const res = await fetch(url.toString(), {
+      method: opts.method ?? 'POST',
+      headers: {
+        'User-Agent': USER_AGENT,
+        Authorization: basicAuth(this.clientId, this.clientSecret),
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(opts.correlationId ? { 'x-correlation-id': opts.correlationId } : {}),
+      },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      // Platform calls can be slow; bound + idempotent so we never hang a checkout.
+      next: { revalidate: 0 },
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    const text = await res.text();
+    let parsed: unknown;
+    try {
+      parsed = text ? JSON.parse(text) : null;
+    } catch {
+      parsed = { raw: text };
+    }
+
+    if (!res.ok) {
+      throw new BoxoError(
+        `Boxo platform ${res.status} on ${opts.method ?? 'POST'} ${path}`,
+        (parsed as { error_code?: string })?.error_code ?? 'BOXO_API_ERROR',
+        res.status,
+        parsed,
+      );
+    }
+    return parsed as T;
+  }
+
+  /**
+   * `POST /api/v1/orders/complete-order/` — host→platform.
+   * Tells Boxo the final status so it can relay it to the miniapp backend.
+   */
+  async completeOrder(body: BoxoCompleteOrderRequest): Promise<BoxoCompleteOrderResponse> {
+    return this.request('/orders/complete-order/', { body });
+  }
+
+  /** `POST /api/v1/connect/` — identity handoff (host already knows user). */
+  async connect(body: BoxoConnectRequest): Promise<BoxoConnectResponse> {
+    return this.request('/connect/', { method: 'POST', body });
+  }
+}
+
+/** Convenience that fails fast with the canonical 503 when unconfigured. */
+export function boxoClient(): BoxoPlatformClient {
+  return new BoxoPlatformClient();
+}

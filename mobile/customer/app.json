@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "newArchEnabled": false,
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -44,6 +45,7 @@
     },
     "plugins": [
       "expo-router",
+      "@appboxo/expo-boxo-sdk",
       [
         "expo-notifications",
         {
@@ -61,6 +63,8 @@
         "expo-build-properties",
         {
           "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
             "kotlinVersion": "2.0.21"
           }
         }

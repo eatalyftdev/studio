@@ -107,6 +107,12 @@ const MIGRATIONS: { name: string; sql: string }[] = [
 ];
 
 export async function POST(req: NextRequest) {
+  // Operational tool — never available in production (interim guard; see
+  // docs/SECURITY-ADMIN-SURFACES-DESIGN.md).
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  }
+
   // Internal-only — require service key header
   const authHeader = req.headers.get('x-admin-key') ?? '';
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
