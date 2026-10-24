@@ -8,10 +8,13 @@
  * The service is free of Next.js/Firestore imports so it is unit-testable with
  * injected `BoxoOrderStore`, `BoxoSettlement`, and `BoxoCompleter`.
  *
- * MONEY RULE: the amount and currency in a Boxo request are NEVER trusted. They
- * are re-derived from the EataLyft order intent created by the miniapp before
- * checkout. A missing/mismatched intent is rejected, so a compromised platform
- * cannot make the host debit an arbitrary amount.
+ * MONEY RULE: when a trusted EataLyft order intent exists, the amount and
+ * currency in a Boxo request are NEVER trusted — they are re-derived from the
+ * intent. When no intent exists (Boxo calls Create Order Payment directly after
+ * the user taps pay inside the miniapp), Boxo's amount/currency are validated
+ * against a server-side allowlist (currency, integer XAF, bounds) instead of
+ * being trusted blindly. The `hostapp_user_id` must resolve to a real
+ * EataLyft user (injected `verifyUserId`).
  */
 import { createHash } from 'node:crypto';
 import { logger } from '@/lib/server-logger';
@@ -46,10 +49,56 @@ export interface BoxoCompleter {
   completeOrder(body: BoxoCompleteOrderRequest): Promise<BoxoCompleteOrderResponse>;
 }
 
+/** Currency allowlist for Boxo-originated amounts (no intent to re-derive from). */
+export const BOXO_ALLOWED_CURRENCIES = new Set(['XAF']);
+
+/** Minimum/maximum amount (minor units) for Boxo-originated orders. */
+export const BOXO_MIN_AMOUNT_MINOR = 0;
+export const BOXO_MAX_AMOUNT_MINOR = 10_000_000; // 100,000 XAF
+
 export interface BoxoOrderServiceDeps {
   store: BoxoOrderStore;
   settlement: BoxoSettlement;
   boxo: BoxoCompleter;
+  /**
+   * Optional: verify that a `hostapp_user_id` is a real EataLyft user.
+   * Provided by the route handler (Firestore-backed). When absent, user
+   * existence is not checked.
+   */
+  verifyUserId?: (uid: string) => Promise<boolean>;
+}
+
+/** Validate a Boxo-supplied amount/currency when no trusted intent exists. */
+export interface BoxoAmountValidation {
+  ok: boolean;
+  amount?: number;
+  currency?: string;
+  error_code?: string;
+}
+
+/**
+ * Validate a Boxo-supplied decimal amount and currency when no trusted intent
+ * exists to re-derive from. Returns the normalized amount/currency on success.
+ */
+export function validateBoxoAmount(
+  amount: string | number | undefined,
+  currency: string | undefined,
+): BoxoAmountValidation {
+  if (amount === undefined || amount === null || amount === '') {
+    return { ok: false, error_code: 'INVALID_ORDER_DATA' };
+  }
+  const n = typeof amount === 'number' ? amount : Number(amount);
+  if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
+    return { ok: false, error_code: 'INVALID_ORDER_DATA' };
+  }
+  if (n < BOXO_MIN_AMOUNT_MINOR || n > BOXO_MAX_AMOUNT_MINOR) {
+    return { ok: false, error_code: 'AMOUNT_OUT_OF_RANGE' };
+  }
+  const c = currency?.toUpperCase();
+  if (!c || !BOXO_ALLOWED_CURRENCIES.has(c)) {
+    return { ok: false, error_code: 'CURRENCY_UNSUPPORTED' };
+  }
+  return { ok: true, amount: n, currency: c };
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -130,59 +179,80 @@ export interface CreateOrderPaymentResult {
 }
 
 export async function createOrderPayment(
-  deps: Pick<BoxoOrderServiceDeps, 'store'>,
+  deps: Pick<BoxoOrderServiceDeps, 'store' | 'verifyUserId'>,
   input: BoxoHostCreateOrderPaymentInput,
   caller: BoxoCallerIdentity,
 ): Promise<CreateOrderPaymentResult> {
   assertConfiguredApp(input.app_id);
 
   const miniappOrderId = input.order.miniapp_order_id;
-  if (!miniappOrderId) {
+  const requestedUserId = input.order.hostapp_user_id;
+  const userId = requestedUserId || caller.userId;
+
+  // Validate hostapp_user_id is present and is a real EataLyft user.
+  if (!userId) {
     return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
   }
-
-  const intent = await deps.store.getIntent(intentDocId(miniappOrderId));
-  if (!intent || intent.status !== 'pending') {
-    return { httpStatus: 200, body: { error_code: 'ORDER_NOT_FOUND' } };
+  if (deps.verifyUserId) {
+    const userOk = await deps.verifyUserId(userId);
+    if (!userOk) {
+      return { httpStatus: 200, body: { error_code: 'USER_NOT_FOUND' } };
+    }
   }
 
-  const requestedUserId = input.order.hostapp_user_id;
-  if (caller.userId && requestedUserId && caller.userId !== requestedUserId) {
-    return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
-  }
-  const userId = requestedUserId || caller.userId;
-  if (!userId || userId !== intent.uid) {
-    return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
+  // Look up a trusted intent, if one exists for this miniapp order.
+  let intent: BoxoOrderIntentRecord | null = null;
+  if (miniappOrderId) {
+    intent = await deps.store.getIntent(intentDocId(miniappOrderId));
   }
 
   let amount: number;
-  try {
-    amount = normalizeAmount(input.order.amount);
-  } catch {
-    return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
-  }
-  const currency = input.order.currency.toUpperCase();
-  if (amount !== intent.amount || currency !== intent.currency) {
-    // The platform is not allowed to change the price the miniapp committed to.
-    logger.warn('[boxo] order payment amount mismatch', {
-      extra: { miniappOrderId, requestedAmount: amount, intentAmount: intent.amount },
-    });
-    return { httpStatus: 200, body: { error_code: 'AMOUNT_MISMATCH' } };
+  let currency: string;
+
+  if (intent) {
+    // Re-derive amount/currency from the trusted intent — Boxo cannot change them.
+    if (intent.status !== 'pending') {
+      return { httpStatus: 200, body: { error_code: 'ORDER_NOT_FOUND' } };
+    }
+    try {
+      amount = normalizeAmount(input.order.amount);
+    } catch {
+      return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
+    }
+    currency = input.order.currency.toUpperCase();
+    if (amount !== intent.amount || currency !== intent.currency) {
+      logger.warn('[boxo] order payment amount mismatch', {
+        extra: { miniappOrderId, requestedAmount: amount, intentAmount: intent.amount },
+      });
+      return { httpStatus: 200, body: { error_code: 'AMOUNT_MISMATCH' } };
+    }
+    if (userId && userId !== intent.uid) {
+      return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
+    }
+  } else {
+    // No trusted intent — Boxo calls Create Order Payment directly after the
+    // user taps pay inside the miniapp. Validate Boxo's amount server-side.
+    const validation = validateBoxoAmount(input.order.amount, input.order.currency);
+    if (!validation.ok) {
+      return { httpStatus: 200, body: { error_code: validation.error_code } };
+    }
+    amount = validation.amount!;
+    currency = validation.currency!;
   }
 
   const now = new Date().toISOString();
   const record: BoxoOrderPaymentRecord = {
-    id: paymentDocId(caller.clientId, input.app_id, miniappOrderId),
-    intentId: intent.id,
+    id: paymentDocId(caller.clientId, input.app_id, miniappOrderId ?? ''),
+    intentId: intent?.id ?? '',
     appId: input.app_id,
     clientId: caller.clientId,
-    hostappUserId: intent.uid,
-    miniappOrderId,
-    amount: intent.amount,
-    currency: intent.currency,
+    hostappUserId: userId,
+    miniappOrderId: miniappOrderId ?? null,
+    amount,
+    currency,
     status: 'in_process',
     failReason: null,
-    customAttributes: { ...intent.metadata, ...(input.order.custom_attributes ?? {}) },
+    customAttributes: { ...(intent?.metadata ?? {}), ...(input.order.custom_attributes ?? {}) },
     createdAt: now,
     updatedAt: now,
   };
@@ -269,3 +339,31 @@ export async function confirmOrderPayment(
 
   return { status: result.status, failReason: result.failReason ?? null };
 }
+// ── Order payment state transitions (called from webhook) ─────────────────────
+
+/** Mark an order payment as paid. */
+export async function markPaid(store: BoxoOrderStore, orderPaymentId: string): Promise<void> {
+  const payment = await store.getOrderPayment(orderPaymentId);
+  if (!payment) throw new BoxoError('Order payment not found.', 'ORDER_NOT_FOUND', 404);
+  await store.updateOrderPayment(orderPaymentId, { status: 'paid', failReason: null });
+}
+
+/** Mark an order payment as failed. */
+export async function markFailed(
+  store: BoxoOrderStore,
+  orderPaymentId: string,
+  failReason: string,
+): Promise<void> {
+  const payment = await store.getOrderPayment(orderPaymentId);
+  if (!payment) throw new BoxoError('Order payment not found.', 'ORDER_NOT_FOUND', 404);
+  await store.updateOrderPayment(orderPaymentId, { status: 'failed', failReason });
+}
+
+/** Mark an order payment as expired. */
+export async function markExpired(store: BoxoOrderStore, orderPaymentId: string): Promise<void> {
+  const payment = await store.getOrderPayment(orderPaymentId);
+  if (!payment) throw new BoxoError('Order payment not found.', 'ORDER_NOT_FOUND', 404);
+  await store.updateOrderPayment(orderPaymentId, { status: 'expired', failReason: null });
+}
+
+// ── Host user → host: confirm/settle ───────────────────────────────────────
