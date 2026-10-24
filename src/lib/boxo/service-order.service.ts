@@ -15,8 +15,7 @@ import { getDb } from '@/ai/firebase';
 import { logger } from '@/lib/server-logger';
 import type {
   ServiceOrder,
-import { transitionOrder, isTerminal, isPayable, ServiceOrderError } from './service-order';
-import { MemoryServiceOrderStore } from './service-order.store';
+  ServiceOrderEvent,
   ServiceOrderStatus,
   ServiceOrderInput,
 } from './service-order';
@@ -33,6 +32,8 @@ export interface ServiceOrderDeps {
       expectedVersion: number,
     ): Promise<ServiceOrder>;
     linkPaymentOrder(orderId: string, paymentOrderId: string): Promise<void>;
+    appendEvent(event: ServiceOrderEvent): Promise<void>;
+    getEvents(orderId: string): Promise<ServiceOrderEvent[]>;
   };
 }
 
@@ -230,7 +231,7 @@ export async function refundServiceOrder(
 
 /** Mark a service order SIM as activated. */
 export async function markSimActivated(
-  deps: BoxoOrderServiceDeps,
+  deps: ServiceOrderDeps,
   simId: string,
 ): Promise<void> {
   const order = await deps.store.getOrder(simId);
@@ -249,7 +250,7 @@ export async function markSimActivated(
 
 /** Mark a service order SIM as expired. */
 export async function markSimExpired(
-  deps: BoxoOrderServiceDeps,
+  deps: ServiceOrderDeps,
   simId: string,
 ): Promise<void> {
   const order = await deps.store.getOrder(simId);
@@ -268,7 +269,7 @@ export async function markSimExpired(
 
 /** Notify data-zero event for a SIM order. */
 export async function notifyDataZero(
-  deps: BoxoOrderServiceDeps,
+  deps: ServiceOrderDeps,
   simId: string,
 ): Promise<void> {
   const order = await deps.store.getOrder(simId);
@@ -293,7 +294,7 @@ export async function notifyDataZero(
 
 /** Notify data-low event for a SIM order. */
 export async function notifyDataLow(
-  deps: BoxoOrderServiceDeps,
+  deps: ServiceOrderDeps,
   simId: string,
 ): Promise<void> {
   const order = await deps.store.getOrder(simId);
