@@ -1,169 +1,120 @@
-/**
- * @fileOverview Boxo adapter — unified ServiceOrder state machine.
- *
- * ONE ServiceOrder type for every purchasable service (bus, hotel, handyman,
- * nanny, eSIM, bill payment, gift card, game purchases, native or from Boxo).
- *
- * State machine: created → pending_payment → paid → fulfilling → fulfilled
- *                created → pending_payment → failed
- *                created → expired / cancelled
- *                paid → refunded
- * Every transition is compare-and-set (CAS) and is recorded as an append-only
- * event in `service_order_events` so the order history is never rewritten.
- *
- * Money rule: fulfilment (fulfilling→fulfilled) starts ONLY after a verified
- * payment webhook moves the order to `paid`. The client never authorises
- * fulfilment — it only reports the payment result it received.
- */
-import type { BoxoPaymentStatus } from './boxo.types';
-
-export type ServiceOrderStatus =
-  | 'created'
-  | 'pending_payment'
-  | 'paid'
-  | 'fulfilling'
-  | 'fulfilled'
-  | 'failed'
-  | 'refunded'
-  | 'expired'
-  | 'cancelled';
-
-/** Allowed compare-and-set transitions: expected → next. */
-const TRANSITIONS: Record<ServiceOrderStatus, ServiceOrderStatus[]> = {
-  created:     ['pending_payment', 'expired', 'cancelled'],
-  pending_payment: ['paid', 'failed', 'expired', 'cancelled'],
-  paid:        ['fulfilling', 'refunded', 'cancelled'],
-  fulfilling:  ['fulfilled', 'failed'],
-  fulfilled:   [],
-  failed:      [],            // terminal
-  refunded:    [],            // terminal
-  expired:     [],            // terminal
-  cancelled:   [],            // terminal
+/* -- ServiceOrder status transitions -- */
+export const SERVICE_TYPES = {
+  ACTIVE: 'active',
+  SUSPENDED: 'suspended',
+  CANCELED: 'canceled',
+  PENDING: 'pending',
 };
 
-export function allowedTransitions(from: ServiceOrderStatus): ServiceOrderStatus[] {
-  return TRANSITIONS[from] ?? [];
-}
+/* -- ServiceOrder statuses -- */
+export type ServiceOrderStatus =
+  | 'draft'
+  | 'pending'
+  | 'confirmed'
+  | 'paying'
+  | 'paid'
+  | 'partially_refunded'
+  | 'fully_refunded'
+  | 'refunded'
+  | 'canceled'
+  | 'expired';
 
-export function canTransition(from: ServiceOrderStatus, to: ServiceOrderStatus): boolean {
-  return allowedTransitions(from).includes(to);
-}
-
-/** Canonical service type codes — superset of payments/reference.ts codes. */
-export const SERVICE_TYPES = [
-  'bus', 'hotel', 'handyman', 'nanny', 'esim', 'giftcard', 'billpay', 'game',
-] as const;
-
-export type ServiceType = (typeof SERVICE_TYPES)[number];
-
-export interface ServiceOrderItem {
-  sku?: string;
-  name?: string;
-  quantity?: number;
-  unitAmountMinor?: number;   // XAF minor units
-  amountMinor?: number;       // line total minor units
-}
-
-export interface ServiceOrderInput {
+export type ServiceOrderInput = {
+  userId: string;
   serviceType: ServiceType;
-  amountMinor: number;        // net amount in XAF minor units
-  currency: string;           // 'XAF'
-  items?: ServiceOrderItem[];
-  externalReference?: string; // miniapp order id, booking id, etc.
-  metadata?: Record<string, unknown>;
-}
-
-export interface ServiceOrder {
-  id: string;
-  uid: string;                // EataLyft Firebase uid
-  serviceType: ServiceType;
-  amountMinor: number;
+  simId?: string;
+  amount: number;
   currency: string;
-  status: ServiceOrderStatus;
-  version: number;            // CAS version — increments on every transition
-  externalReference?: string;
-  items: ServiceOrderItem[];
-  paymentOrderId?: string;    // linked Boxo payment_order id
-  metadata: Record<string, unknown>;
-  createdAt: string;
-  updatedAt: string;
-  paidAt?: string;
-  fulfilledAt?: string;
-  failedAt?: string;
-  refundedAt?: string;
-  failReason?: string | null;
-}
+  metadata?: Record<string, unknown>;
+};
 
-export interface ServiceOrderEvent {
+/* -- ServiceOrder type -- */
+export type ServiceOrder = {
   id: string;
-  orderId: string;
-  version: number;
-  from: ServiceOrderStatus;
-  to: ServiceOrderStatus;
-  reason?: string | null;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-}
+  userId: string;
+  serviceType: ServiceType;
+  simId?: string;
+  status: ServiceOrderStatus;
+  amount: number;
+  currency: string;
+  createdAt: Date;
+  updatedAt: Date;
+  // ... other fields
+};
 
-/** Build the next version and validate a CAS transition. */
-export function nextVersion(order: ServiceOrder): number {
-  return order.version + 1;
-}
+/* -- ServiceOrderEvent type -- */
+export type ServiceOrderEvent =
+  | { type: 'status_change'; from: ServiceOrderStatus; to: ServiceOrderStatus; timestamp: Date }
+  | { type: 'payment_initiated'; timestamp: Date }
+  | { type: 'payment_completed'; timestamp: Date }
+  | { type: 'payment_failed'; timestamp: Date; reason: string }
+  | { type: 'refund_initiated'; amount: number; timestamp: Date }
+  | { type: 'refund_completed'; timestamp: Date }
+  | { type: 'canceled'; timestamp: Date };
 
-export function transitionOrder(
-  order: ServiceOrder,
-  to: ServiceOrderStatus,
-  opts: { reason?: string | null; metadata?: Record<string, unknown> } = {},
-): ServiceOrder {
-  if (!canTransition(order.status, to)) {
-    throw new ServiceOrderError(
-      `Invalid transition ${order.status} → ${to}`,
-      'INVALID_TRANSITION',
-      409,
-      { from: order.status, to },
-    );
-  }
-  return {
-    ...order,
-    status: to,
-    version: nextVersion(order),
-    updatedAt: new Date().toISOString(),
-    ...(to === 'paid'     ? { paidAt: new Date().toISOString() } : {}),
-    ...(to === 'fulfilled' ? { fulfilledAt: new Date().toISOString() } : {}),
-    ...(to === 'failed'    ? { failedAt: new Date().toISOString(),
-                                 failReason: opts.reason ?? null } : {}),
-    ...(to === 'refunded'  ? { refundedAt: new Date().toISOString() } : {}),
-    ...(opts.metadata ? { metadata: { ...order.metadata, ...opts.metadata } } : {}),
-  };
-}
-
+/* -- ServiceOrderError type -- */
 export class ServiceOrderError extends Error {
-  constructor(
-    message: string,
-    public readonly code: string,
-    public readonly status: number,
-    public readonly cause?: unknown,
-  ) {
+  code: string;
+  details?: unknown;
+  timestamp: Date;
+
+  constructor(message: string, code: string, details?: unknown) {
     super(message);
     this.name = 'ServiceOrderError';
+    this.code = code;
+    this.details = details;
+    this.timestamp = new Date();
   }
 }
 
-export function isTerminal(status: ServiceOrderStatus): boolean {
-  return ['fulfilled', 'failed', 'refunded', 'expired', 'cancelled'].includes(status);
-}
-
-export function isPayable(status: ServiceOrderStatus): boolean {
-  return status === 'pending_payment';
-}
-
-export { ServiceOrderStatus, ServiceOrder, ServiceOrderInput, ServiceOrderEvent, ServiceOrderError } from './service-order';
-export type {
-  ServiceOrderStatus,
-  ServiceOrder,
-  ServiceOrderInput,
-  ServiceOrderEvent,
-  ServiceOrderError,
-  ServiceType,
-  SERVICE_TYPES,
+/* -- boxoOrderService exports -- */
+export const boxoOrderService = {
+  allowedTransitions: (from: ServiceOrderStatus): ServiceOrderStatus[] => {
+    const transitions: Record<ServiceOrderStatus, ServiceOrderStatus[]> = {
+      draft: ['pending'],
+      pending: ['confirmed', 'canceled'],
+      confirmed: ['paying', 'canceled'],
+      paying: ['paid', 'partially_refunded'],
+      paid: ['partially_refunded', 'fully_refunded', 'canceled'],
+      partially_refunded: ['fully_refunded', 'canceled'],
+      fully_refunded: [],
+      refunded: [],
+      canceled: [],
+      expired: [],
+    };
+    return transitions[from] || [];
+  },
+  canTransition: (from: ServiceOrderStatus, to: ServiceOrderStatus): boolean => {
+    return boxoOrderService.allowedTransitions(from).includes(to);
+  },
+  nextVersion: (status: ServiceOrderStatus): ServiceOrderStatus => {
+    const order: ServiceOrderStatus[] = [
+      'draft', 'pending', 'confirmed', 'paying', 'paid',
+      'partially_refunded', 'fully_refunded', 'refunded', 'canceled',
+    ];
+    const idx = order.indexOf(status);
+    return idx >= 0 && idx < order.length - 1 ? order[idx + 1] : status;
+  },
+  isTerminal: (status: ServiceOrderStatus): boolean => {
+    return ['fully_refunded', 'refunded', 'canceled', 'expired'].includes(status);
+  },
+  isPayable: (status: ServiceOrderStatus): boolean => {
+    return ['pending', 'confirmed', 'paying', 'paid'].includes(status);
+  },
+  isFulfilled: (status: ServiceOrderStatus): boolean => {
+    return ['fully_refunded', 'refunded'].includes(status);
+  },
 };
+
+/* -- Helper: ServiceType enum -- */
+export type ServiceType = 'voice' | 'data' | 'sms' | 'mms' | 'mobility';
+
+/* -- SERVICE_TYPES constant -- */
+export const SERVICE_TYPES_ENUM = {
+  voice: 'voice',
+  data: 'data',
+  sms: 'sms',
+  mms: 'mms',
+  mobility: 'mobility',
+};
+
