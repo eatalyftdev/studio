@@ -43,6 +43,7 @@ export const ROLE_COLLECTION: Record<UserRole, string> = {
   delivery_agent: COLLECTIONS.DELIVERY_AGENTS,
   handyman:       COLLECTIONS.HANDYMEN,
   admin:          COLLECTIONS.ADMINS,
+  creator:        COLLECTIONS.CREATORS,
 };
 
 /** Return the Firestore collection name for a given role. */

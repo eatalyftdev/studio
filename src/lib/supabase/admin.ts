@@ -33,10 +33,10 @@ export function getAdminClient(): SupabaseClient | null {
 function noopQuery(): any {
   const q: any = {
     select:      () => q,
-    insert:      () => Promise.resolve({ data: null, error: null }),
-    update:      () => Promise.resolve({ error: null }),
-    upsert:      () => Promise.resolve({ error: null }),
-    delete:      () => Promise.resolve({ error: null }),
+    insert:      () => q,
+    update:      () => q,
+    upsert:      () => q,
+    delete:      () => q,
     eq:          () => q,
     neq:         () => q,
     in:          () => q,

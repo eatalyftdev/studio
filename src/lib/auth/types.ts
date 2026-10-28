@@ -12,7 +12,8 @@ export type UserRole =
   | 'driver'
   | 'delivery_agent'
   | 'handyman'
-  | 'admin';
+  | 'admin'
+  | 'creator';
 
 // ─── Token Expiry (seconds) ───────────────────────────────────────────────────
 
@@ -22,6 +23,7 @@ export const ACCESS_TTL: Record<UserRole, number> = {
   driver:         60 * 60 * 24 * 5,  // 5 days
   delivery_agent: 60 * 60 * 24 * 5,  // 5 days
   handyman:       60 * 60 * 24 * 5,  // 5 days
+  creator:        60 * 60 * 24 * 7,  // 7 days — same as rider/admin
 };
 
 export const REFRESH_TTL = 60 * 60 * 24 * 30; // 30 days — all roles

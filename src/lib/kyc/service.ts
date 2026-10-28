@@ -30,6 +30,37 @@ async function notify(uid: string, from: KycInternalStatus, to: KycInternalStatu
   try {
     if (notifier) await notifier(uid, from, to);
     else logger.info('[kyc] status transition', { route: '/api/kyc', userId: uid, extra: { from, to } });
+
+    // Transactional email dispatch (Downstream side-effect, failure is non-fatal)
+    try {
+      const { resolveTrustedUserProfile } = await import('@/lib/email/user-resolver');
+      const { emailService } = await import('@/lib/email/service');
+      const user = await resolveTrustedUserProfile(uid);
+      if (user.email) {
+        let template: 'KYC_STARTED' | 'KYC_IN_REVIEW' | 'KYC_VERIFIED' | 'KYC_REJECTED' | 'KYC_EXPIRED' | null = null;
+        if (to === 'VERIFIED') template = 'KYC_VERIFIED';
+        else if (to === 'REJECTED') template = 'KYC_REJECTED';
+        else if (to === 'IN_REVIEW') template = 'KYC_IN_REVIEW';
+        else if (to === 'EXPIRED') template = 'KYC_EXPIRED';
+        else if (to === 'PENDING' && from === 'NOT_STARTED') template = 'KYC_STARTED';
+
+        if (template) {
+          await emailService.send({
+            template,
+            to: user.email,
+            variables: {
+              recipientName: user.displayName || undefined,
+            },
+            idempotencyKey: `kyc-${template.toLowerCase()}:${uid}`,
+          });
+        }
+      }
+    } catch (emailErr) {
+      logger.warn('[kyc] transactional email dispatch failed (non-fatal)', {
+        userId: uid,
+        extra: { error: (emailErr as Error).message },
+      });
+    }
   } catch (err) {
     logger.warn('[kyc] notifier failed (non-fatal)', { route: '/api/kyc', userId: uid, extra: { err: (err as Error)?.message } });
   }

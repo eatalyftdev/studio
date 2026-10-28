@@ -57,11 +57,32 @@ export {
 } from './boxo.order.service';
 export type { BoxoOrderServiceDeps, BoxoCompleter, BoxoCallerIdentity } from './boxo.order.service';
 
+// ── Service-order public surface (used by /api/boxo/service-orders/* routes) ──
+export {
+  createServiceOrder,
+  getServiceOrder,
+  initiateServiceOrderPayment,
+  refundServiceOrder,
+  confirmServiceOrderPayment,
+  markSimActivated,
+  markSimExpired,
+  notifyDataZero,
+  notifyDataLow,
+  serviceOrderDocId,
+} from './service-order.service';
+export type { ServiceOrderDeps, CreateServiceOrderResult } from './service-order.service';
+export type { ServiceOrder, ServiceOrderStatus, ServiceOrderEvent } from './service-order';
+export type { ServiceOrderInput } from './service-order.service';
+export type { ServiceOrderStore as IServiceOrderStore } from './service-order.store';
+export { FirestoreServiceOrderStore, MemoryServiceOrderStore } from './service-order.store';
+
 import { boxoClient } from './boxo.client';
 import { FirestoreBoxoOrderStore } from './boxo.order.store';
+import { FirestoreServiceOrderStore } from './service-order.store';
 import { WalletSettlement } from './boxo.settlement';
 import type { BoxoCompleteOrderRequest, BoxoCompleteOrderResponse } from './boxo.types';
 import type { BoxoOrderServiceDeps } from './boxo.order.service';
+import type { ServiceOrderDeps } from './service-order.service';
 
 /** Production wiring for the order service (Firestore store + wallet settlement). */
 export function boxoOrderDeps(): BoxoOrderServiceDeps {
@@ -74,5 +95,12 @@ export function boxoOrderDeps(): BoxoOrderServiceDeps {
       completeOrder: (body: BoxoCompleteOrderRequest): Promise<BoxoCompleteOrderResponse> =>
         boxoClient().completeOrder(body),
     },
+  };
+}
+
+/** Production wiring for the service-order service (Firestore store). */
+export function serviceOrderDeps(): ServiceOrderDeps {
+  return {
+    store: new FirestoreServiceOrderStore(),
   };
 }

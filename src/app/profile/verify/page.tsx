@@ -6,7 +6,7 @@
  * hosted check (POST /api/kyc/start|retry → redirect). No camera or document
  * capture lives here — the provider hosts it all.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useUser } from '@/firebase';
 import { useTranslation } from '@/lib/i18n';
@@ -51,6 +51,10 @@ export default function KycVerifyPage() {
     if (!isUserLoading && !user) router.replace('/login');
   }, [isUserLoading, user, load, router]);
 
+  // Keep a ref so DiditSdk callbacks can reach current state without stale closures.
+  const loadRef = useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+
   const launch = async (retry: boolean) => {
     if (!auth.currentUser) return;
     setWorking(true);
@@ -68,7 +72,9 @@ export default function KycVerifyPage() {
         return;
       }
       if (!j.url) throw new Error('No verification URL returned');
-      window.location.href = j.url as string;
+      // Open Didit hosted check via SDK (browser-only — dynamic import avoids SSR issues).
+      const { DiditSdk } = await import('@didit-protocol/sdk-web');
+      DiditSdk.shared.startVerification({ url: j.url as string });
     } catch (e) {
       toast({ title: 'Error', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
     } finally {

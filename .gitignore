@@ -128,3 +128,32 @@ firebase-debug.log
 ui-debug.log
 firestore-debug.log
 *.pidb
+
+# ── local tool / agent state (do not commit) ──────────────────────────
+# Claude Code local agent configuration + skill cache
+/.claude/
+/agent/
+# Hallmark design-system pre-flight cache
+/.hallmark/
+
+# ── load-test / probe artifacts ──────────────────────────────────────
+/load/
+/load/**
+
+# ── build / test output snapshots ────────────────────────────────────
+build-output.txt
+build_output.txt
+test-output.txt
+env_check.txt
+
+# ── ad-hoc probe / verification scripts ─────────────────────────────
+tmp-laun.mjs
+tmp-probe.py
+tmp-start2.err
+verify-nav.cjs
+verify-nav2.cjs
+verify-nav3.cjs
+
+# ── nested node_modules (root-level already covered above) ──────────
+mobile/customer/node_modules/
+tests/rules/node_modules/

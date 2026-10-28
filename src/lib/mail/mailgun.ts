@@ -230,6 +230,45 @@ export async function sendEmail({
   }
 
   try {
+    const activeProvider = (process.env.EMAIL_PROVIDER || 'resend').trim().toLowerCase();
+    if (activeProvider === 'resend') {
+      const { emailService } = await import('@/lib/email/service');
+      const processedHtml = applyVariables(html, variables);
+      const tagRecord: Record<string, string> = {};
+      if (tags) {
+        tags.forEach((t, i) => { tagRecord[`tag_${i}`] = t; });
+      }
+      const res = await emailService.sendRaw({
+        to,
+        subject,
+        html: processedHtml,
+        text,
+        replyTo,
+        tags: tagRecord,
+        metadata: { ...metadata, templateName },
+        idempotencyKey,
+      });
+
+      if (!res.success) {
+        await releaseClaim();
+        return { success: false, error: res.error || 'RESEND_SEND_FAILED' };
+      }
+
+      await logEmail({
+        recipient: to,
+        subject,
+        template: templateName,
+        from: from ? String(from) : undefined,
+        status: 'SENT',
+        message_id: res.messageId,
+        variables: variables || {},
+        metadata: metadata || {},
+      });
+
+      if (idempotencyKey) await markEmailSent(idempotencyKey);
+      return { success: true, id: res.messageId };
+    }
+
     const { apiKey, domain, url, defaultFrom, senders, customSenders } = await resolveConfig();
 
     if (!apiKey) {

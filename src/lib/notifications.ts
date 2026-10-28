@@ -265,13 +265,13 @@ async function dispatchEmail(
   const { title, body } = buildFcmContent(event, params);
 
   if (!user.email) {
-    await writeLog({ userId: user.id, event, channel: 'email', status: 'failed', provider: 'mailgun', error: 'NO_EMAIL', params, createdAt: null as any });
+    await writeLog({ userId: user.id, event, channel: 'email', status: 'failed', provider: 'email-service', error: 'NO_EMAIL', params, createdAt: null as any });
     return;
   }
 
   try {
-    const { sendEmail } = await import('@/lib/mail/mailgun');
-    await sendEmail({
+    const { emailService } = await import('@/lib/email/service');
+    const result = await emailService.sendRaw({
       to:      user.email,
       subject: title,
       html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
@@ -280,13 +280,18 @@ async function dispatchEmail(
         <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0"/>
         <p style="color:#9ca3af;font-size:12px">EataLyft Technologies Ltd · Cameroun</p>
       </div>`,
-      templateName: event.toLowerCase(),
-      metadata:     { userId: user.id, event },
+      text: `${title}\n\n${body}\n\nEataLyft Technologies Ltd · Cameroun`,
+      metadata: { userId: user.id, event },
     });
-    await writeLog({ userId: user.id, event, channel: 'email', status: 'sent', provider: 'mailgun', params, createdAt: null as any });
+    const providerName = result.provider || 'email-service';
+    if (result.success) {
+      await writeLog({ userId: user.id, event, channel: 'email', status: 'sent', provider: providerName, messageId: result.messageId, params, createdAt: null as any });
+    } else {
+      await writeLog({ userId: user.id, event, channel: 'email', status: 'failed', provider: providerName, error: result.error || 'SEND_FAILED', params, createdAt: null as any });
+    }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    await writeLog({ userId: user.id, event, channel: 'email', status: 'failed', provider: 'mailgun', error: msg, params, createdAt: null as any });
+    await writeLog({ userId: user.id, event, channel: 'email', status: 'failed', provider: 'email-service', error: msg, params, createdAt: null as any });
   }
 }
 

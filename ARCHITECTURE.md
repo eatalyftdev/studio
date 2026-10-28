@@ -2388,3 +2388,74 @@ errors.
 `firebase.json` declares the Auth emulator; `src/lib/firebase/client.ts` and
 `src/lib/firebase-admin.ts` connect when the emulator env vars are present.
 `.env.local` stays uncommitted.
+
+---
+
+## Transactional Email Infrastructure (Resend + Mailgun)
+
+### 1. Architecture Flow
+
+```text
+EataLyft Business Logic (PayCore / KYC / Boxo / Wallet / Payouts)
+        ↓
+Notification Service (src/lib/payments/notifications.ts, src/lib/notifications.ts)
+        ↓
+Email Service (src/lib/email/service.ts)
+        ↓
+Email Provider Abstraction (src/lib/email/provider.ts)
+ ┌───────────────┐
+ │               │
+Resend         Mailgun
+ │               │
+ └───────┬───────┘
+         ↓
+   Email Delivery (Supabase email_deliveries audit + retries)
+```
+
+Business logic NEVER instantiates `new Resend(...)` or `mailgun.messages.create(...)` directly.
+All application logic dispatches via `emailService.send(...)` with typed event variables.
+
+### 2. Provider Selection & Environment Variables
+
+Controlled via `EMAIL_PROVIDER`:
+- `EMAIL_PROVIDER=resend`: Requires `RESEND_API_KEY`. Does NOT require Mailgun credentials.
+- `EMAIL_PROVIDER=mailgun`: Requires `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, and optionally `MAILGUN_BASE_URL` (`https://api.mailgun.net` or `https://api.eu.mailgun.net`). Does NOT require Resend credentials.
+- Common variables: `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_MAX_RETRIES`.
+
+Provider switching occurs strictly via environment configuration with zero business logic changes.
+
+### 3. Email Event Catalog
+
+- **PayCore Payments**: `PAYMENT_CREATED`, `PAYMENT_PENDING`, `PAYMENT_SUCCESSFUL`, `PAYMENT_FAILED`
+- **Deposits**: `DEPOSIT_SUCCESSFUL`, `DEPOSIT_FAILED`
+- **Withdrawals / Payouts**: `PAYOUT_CREATED`, `PAYOUT_PENDING`, `PAYOUT_SUCCESSFUL`, `PAYOUT_FAILED`
+- **Refunds**: `REFUND_CREATED`, `REFUND_SUCCESSFUL`, `REFUND_FAILED`
+- **KYC**: `KYC_STARTED`, `KYC_IN_REVIEW`, `KYC_VERIFIED`, `KYC_REJECTED`, `KYC_FAILED`, `KYC_EXPIRED`
+- **Boxo Super-App**: `BOXO_ORDER_CREATED`, `BOXO_PAYMENT_SUCCESSFUL`, `BOXO_PAYMENT_FAILED`, `BOXO_FULFILLMENT_SUCCESSFUL`, `BOXO_FULFILLMENT_FAILED`
+
+### 4. Idempotency & Concurrency Guard
+
+Every transactional send carries a stable logical `idempotencyKey`:
+- Format: `deposit-success:<ref>`, `payout-success:<ref>`, `kyc-verified:<uid>`, `boxo-payment-success:<order_id>`.
+- Prior to send, `email_deliveries` is checked for an existing record.
+- If already `SENT`, the duplicate send is suppressed and `{ deduped: true }` is returned.
+- If currently `PENDING` within lock TTL (2 minutes), duplicate parallel execution is skipped.
+
+### 5. Failure Isolation & Downstream Safety
+
+- **Authoritative Financial State**: Database commits, ledger entries, and wallet balance updates are committed before email dispatch.
+- **Non-Fatal Downstream**: Email provider failure NEVER throws an unhandled exception or causes rollback of financial transactions.
+- **Delivery Record**: Every delivery attempt is tracked in `email_deliveries` (`PENDING`, `SENT`, `FAILED`, `DEAD_LETTER`).
+
+### 6. Retry Behavior
+
+- Failed sends retry up to `EMAIL_MAX_RETRIES` (default: 3) using exponential backoff (500ms, 1000ms, 2000ms).
+- When retries are exhausted, the record transitions to `DEAD_LETTER` with the sanitized error message recorded in `last_error`.
+
+### 7. Security & Privacy
+
+- `RESEND_API_KEY` and `MAILGUN_API_KEY` are server-side only and never exposed in client bundles or API error payloads.
+- Sensitive financial data (e.g. withdrawal accounts, phone numbers) are masked (e.g. `****1234`).
+- Recipient email addresses are resolved strictly from server-side trusted user profiles (`resolveTrustedUserProfile`) to prevent client-side address spoofing.
+- Internal database IDs, ledger transaction IDs, and webhook secrets are never exposed in email bodies.
+
