@@ -157,23 +157,13 @@ export function isPayable(status: ServiceOrderStatus): boolean {
   return status === 'pending_payment';
 }
 
-export function isFulfilled(status: ServiceOrderStatus): boolean {
-  return status === 'fulfilled';
-}
-
-/* -- Re-exported namespace for webhook route imports -- */
-export const boxoOrderService = {
-  allowedTransitions,
-  canTransition,
-  nextVersion,
-  transitionOrder,
-  isTerminal,
-  isPayable,
-  isFulfilled,
-  SERVICE_TYPES,
+export { ServiceOrderStatus, ServiceOrder, ServiceOrderInput, ServiceOrderEvent, ServiceOrderError } from './service-order';
+export type {
   ServiceOrderStatus,
   ServiceOrder,
   ServiceOrderInput,
   ServiceOrderEvent,
   ServiceOrderError,
+  ServiceType,
+  SERVICE_TYPES,
 };
