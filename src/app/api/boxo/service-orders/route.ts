@@ -13,7 +13,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAuth } from '@/lib/api-auth';
 import { createServiceOrder, serviceOrderDeps } from '@/lib/boxo';
-import type { ServiceOrderInput } from '@/lib/boxo';
+import type { ServiceOrderInput } from '@/lib/boxo/service-order';
+import type { ServiceType } from '@/lib/boxo/service-order';
 
 const BodySchema = z.object({
   serviceType: z.enum(['bus', 'hotel', 'handyman', 'nanny', 'esim', 'giftcard', 'billpay', 'game']),
@@ -45,8 +46,10 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
   const input: ServiceOrderInput = {
-    serviceType: parsed.data.serviceType,
+    userId: uid,
+    serviceType: parsed.data.serviceType as ServiceType,
     amountMinor: parsed.data.amountMinor,
+    amount: parsed.data.amountMinor,
     currency: parsed.data.currency,
     externalReference: parsed.data.externalReference ?? undefined,
     items: parsed.data.items,

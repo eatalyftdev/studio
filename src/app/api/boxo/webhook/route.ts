@@ -11,8 +11,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { loadBoxoConfig } from '@/lib/boxo/config';
 import { boxoWebhookEvents } from '@/lib/boxo/db';
-import { boxoOrderService } from '@/lib/boxo/service-order';
 import { boxoOrderPaymentService } from '@/lib/boxo/order-payments';
+import { markSimActivated, markSimExpired, notifyDataZero, notifyDataLow } from '@/lib/boxo/service-order';
+import { serviceOrderDeps } from '@/lib/boxo';
 import { logger } from '@/lib/server-logger';
 
 export default async function handler(request: NextRequest) {
@@ -32,7 +33,7 @@ export default async function handler(request: NextRequest) {
     Buffer.from(expectedSecret, 'utf8'),
   );
   if (!idMatch || !secretMatch) {
-    logger.warn('[boxo/webhook] invalid basic auth', { header: authHeader.substring(0, 20) });
+    logger.warn('[boxo/webhook] invalid basic auth', { extra: { header: authHeader.substring(0, 20) } });
     return new Response('Unauthorized', { status: 401 });
   }
 
@@ -67,7 +68,7 @@ export default async function handler(request: NextRequest) {
     return new Response('Bad Request', { status: 400 });
   }
 
-  const { event_id, event_type, external_source_payment_id } = payload;
+  const { event_id, event_type, external_source_payment_id } = payload!;
   if (!event_id || !event_type) {
     logger.warn('[boxo/webhook] missing event_id or event_type');
     return new Response('Bad Request', { status: 400 });
@@ -77,7 +78,7 @@ export default async function handler(request: NextRequest) {
   const existing = await boxoWebhookEvents.getByEventId(event_id);
   if (existing) {
     // Already processed - return success idempotently
-    logger.info('[boxo/webhook] duplicate event ignored', { event_id });
+    logger.info('[boxo/webhook] duplicate event ignored', { extra: { event_id } });
     return new Response(JSON.stringify({ code: 'SUCCESS' }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
@@ -88,7 +89,7 @@ export default async function handler(request: NextRequest) {
   await boxoWebhookEvents.create({
     event_id,
     event_type,
-    payload,
+    payload: payload as Record<string, unknown>,
     received_at: new Date(),
   });
 
@@ -100,15 +101,15 @@ export default async function handler(request: NextRequest) {
         if (paymentId) {
           await boxoOrderPaymentService.markPaid(paymentId);
         }
-        logger.info('[boxo/webhook] order.completed', { event_id, paymentId });
+        logger.info('[boxo/webhook] order.completed', { extra: { event_id, paymentId } });
         break;
       }
       case 'order.failed': {
         const paymentId = external_source_payment_id;
         if (paymentId) {
-          await boxoOrderPaymentService.markFailed(paymentId);
+          await boxoOrderPaymentService.markFailed(paymentId, 'Order failed');
         }
-        logger.info('[boxo/webhook] order.failed', { event_id, paymentId });
+        logger.info('[boxo/webhook] order.failed', { extra: { event_id, paymentId } });
         break;
       }
       case 'order.expired': {
@@ -116,50 +117,48 @@ export default async function handler(request: NextRequest) {
         if (paymentId) {
           await boxoOrderPaymentService.markExpired(paymentId);
         }
-        logger.info('[boxo/webhook] order.expired', { event_id, paymentId });
+        logger.info('[boxo/webhook] order.expired', { extra: { event_id, paymentId } });
         break;
       }
       case 'sim.activated': {
         const simId = external_source_payment_id;
         if (simId) {
-          await boxoOrderService.markSimActivated(simId);
+          await markSimActivated(serviceOrderDeps(), simId);
         }
-        logger.info('[boxo/webhook] sim.activated', { event_id, simId });
+        logger.info('[boxo/webhook] sim.activated', { extra: { event_id, simId } });
         break;
       }
       case 'sim.expired': {
         const simId = external_source_payment_id;
         if (simId) {
-          await boxoOrderService.markSimExpired(simId);
+          await markSimExpired(serviceOrderDeps(), simId);
         }
-        logger.info('[boxo/webhook] sim.expired', { event_id, simId });
+        logger.info('[boxo/webhook] sim.expired', { extra: { event_id, simId } });
         break;
       }
       case 'sim.data_zero': {
         const simId = external_source_payment_id;
         if (simId) {
-          await boxoOrderService.notifyDataZero(simId);
+          await notifyDataZero(serviceOrderDeps(), simId);
         }
-        logger.info('[boxo/webhook] sim.data_zero', { event_id, simId });
+        logger.info('[boxo/webhook] sim.data_zero', { extra: { event_id, simId } });
         break;
       }
       case 'sim.data_low': {
         const simId = external_source_payment_id;
         if (simId) {
-          await boxoOrderService.notifyDataLow(simId);
+          await notifyDataLow(serviceOrderDeps(), simId);
         }
-        logger.info('[boxo/webhook] sim.data_low', { event_id, simId });
+        logger.info('[boxo/webhook] sim.data_low', { extra: { event_id, simId } });
         break;
       }
       default:
-        logger.warn('[boxo/webhook] unknown event type', { event_type });
+        logger.warn('[boxo/webhook] unknown event type', { extra: { event_type } });
         // Still return success to avoid Boxo retry storms
     }
   } catch (err) {
     logger.error('[boxo/webhook] processing error', {
-      event_id,
-      event_type,
-      error: err instanceof Error ? err.message : String(err),
+      extra: { event_id, event_type, error: err instanceof Error ? err.message : String(err) },
     });
     // Don't return error - we've already recorded the event for idempotency
     // Boxo will retry, but we'll ignore duplicates

@@ -2,7 +2,6 @@ import { FapshiCollectionsClient } from './fapshi-collections';
 import { FapshiDisbursementsClient } from './fapshi-disbursements';
 import { FapshiProvider, PaymentProviderConfig, PaymentEnvironment } from './fapshi-provider';
 import { buildPaymentReference } from '../reference';
-import { env } from '@/lib/env';
 
 class FapshiProviderImpl implements FapshiProvider {
   private collections: FapshiCollectionsClient;
@@ -10,8 +9,8 @@ class FapshiProviderImpl implements FapshiProvider {
   private config: PaymentProviderConfig;
 
   constructor() {
-    this.collections = new (await import('./fapshi-collections')).fapshiCollectionsClient;
-    this.disbursements = new (await import('./fapshi-disbursements')).fapshiDisbursementsClient;
+    this.collections = {} as FapshiCollectionsClient;
+    this.disbursements = {} as FapshiDisbursementsClient;
 
     this.config = {
       name: 'fapshi',
@@ -73,7 +72,7 @@ class FapshiProviderImpl implements FapshiProvider {
   }
 
   async create_payout(input: any): Promise<any> {
-    const { userId, service, amount } = input;
+    const { userId, service, amount, currency } = input;
     const reference = buildPaymentReference({ serviceType: service, uniqueId: `${userId}-${Date.now()}` });
     const providerFeeRate = this.config.fees.providerDisbursementFeeRate;
     const providerFee = Math.round(amount * providerFeeRate);

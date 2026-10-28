@@ -7,8 +7,10 @@
  * Status: OPEN, INVESTIGATING, RESOLVED, IGNORED with audit history.
  */
 
+import { NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { logServerError } from '@/lib/error-logger';
+import { Query, DocumentData } from 'firebase-admin/firestore';
 
 export async function handler(request: Request) {
   try {
@@ -22,16 +24,16 @@ export async function handler(request: Request) {
         const status = searchParams.get('status');
         const category = searchParams.get('category');
 
-        let query = db.collection('reconciliation_exceptions');
+        let query: Query<DocumentData, DocumentData> = db.collection('reconciliation_exceptions');
 
         if (status) {
-          query = query.where('status', '===', status);
+          query = query.where('status', '==', status);
         }
         if (category) {
-          query = query.where('category', '===', category);
+          query = query.where('category', '==', category);
         }
 
-        query = query.order('created_at', 'desc');
+        query = query.orderBy('created_at', 'desc');
 
         const snap = await query.limit(50).get();
         const exceptions = snap.docs.map(doc => ({
@@ -110,7 +112,7 @@ export async function handler(request: Request) {
       }
     }
   } catch (error) {
-    logServerError('admin_payment_exceptions', (error as Error).message);
+    logServerError({ title: 'admin_payment_exceptions', userMessage: (error as Error).message, rawError: (error as Error).message });
     return NextResponse.json(
       { error: 'Internal admin error', status: 'failed' },
       { status: 500 }

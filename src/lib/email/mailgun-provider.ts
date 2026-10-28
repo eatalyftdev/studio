@@ -61,7 +61,7 @@ export class MailgunEmailProvider implements EmailProvider {
     }
 
     try {
-      const response = await this.client.messages.create(this.domain, data);
+      const response = await this.client.messages.create(this.domain, data as any);
       return {
         provider: this.name,
         messageId: response.id,

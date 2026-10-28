@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { logServerError } from '@/lib/error-logger';
+import { WITHDRAWAL_FEE_ENABLED, WITHDRAWAL_FEE_RATE } from '@/lib/wallet/fees';
+import { getWalletBalanceFromLedger } from '@/lib/payments/ledger';
+import { fapshiProvider } from '@/lib/payments/providers/fapshi-provider.impl';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -46,7 +49,7 @@ export async function POST(request: NextRequest) {
     }
 
     // STEP 5: Calculate fee
-    const withdrawalFeeEnabled = WITHDRAWAL_FEE_ENABLED === 'true';
+    const withdrawalFeeEnabled = WITHDRAWAL_FEE_ENABLED;
     const withdrawalFeeRate = Number(WITHDRAWAL_FEE_RATE || '0');
     let withdrawalFee = 0;
     if (withdrawalFeeEnabled) {
@@ -64,7 +67,7 @@ export async function POST(request: NextRequest) {
     const eatalyftReference = `EL-WDR-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.random().toString(36).substring(2,6).toUpperCase()}`;
 
     // STEP 8: Create payout record
-    await db.collection('payouts').add({
+    const payoutRef = await db.collection('payouts').add({
       public_id: crypto.randomUUID(),
       user_id: userId,
       wallet_id: userId,
@@ -83,6 +86,8 @@ export async function POST(request: NextRequest) {
       created_at: new Date(),
       updated_at: new Date(),
     });
+
+    const payout = payoutRef;
 
     // STEP 9: Reserve funds in ledger
     await db.collection('wallet_ledger').add({
@@ -111,6 +116,8 @@ export async function POST(request: NextRequest) {
     const payoutResult = await fapshiProvider.create_payout({
       userId,
       service: role,
+      vendorId: userId,
+      vendorName: wallet.role || 'customer',
       amount: requestedAmount,
       currency: wallet.currency || 'XAF',
       phone: destinationPhone,

@@ -40,7 +40,7 @@ export async function GET(request: Request) {
     // 2. Derive balances from ledger (SPEC #8: ledger-first approach)
     const ledgerSnap = await db.collection('wallet_ledger')
       .where('wallet_id', '==', userId)
-      .order('created_at', 'asc')
+      .orderBy('created_at', 'asc')
       .get();
 
     let totalCredits = 0;
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(walletBalance, { status: 200 });
   } catch (error) {
-    logServerError('get_wallet', (error as Error).message);
+    logServerError({ title: 'get_wallet', userMessage: (error as Error).message, rawError: (error as Error).message });
     return NextResponse.json(
       { error: 'Internal wallet error', status: 'failed' },
       { status: 500 }
@@ -106,7 +106,7 @@ export async function GET_transactions(request: Request) {
     // 2. Query ledger transactions for this user
     const ledgerQuery = db.collection('wallet_ledger')
       .where('wallet_id', '==', userId)
-      .order('created_at', 'desc')
+      .orderBy('created_at', 'desc')
       .limit(limit);
 
     const ledgerSnap = await ledgerQuery.get();
@@ -130,7 +130,7 @@ export async function GET_transactions(request: Request) {
 
     return NextResponse.json(transactions, { status: 200 });
   } catch (error) {
-    logServerError('get_wallet_transactions', (error as Error).message);
+    logServerError({ title: 'get_wallet_transactions', userMessage: (error as Error).message, rawError: (error as Error).message });
     return NextResponse.json(
       { error: 'Internal wallet transactions error', status: 'failed' },
       { status: 500 }
@@ -148,9 +148,3 @@ async function getUserFromContext(): Promise<{ uid: string; id: string } | null>
   // In production, verify the JWT/Session and return user info
   return null;
 }
-
-// Export all methods as a handler object for Next.js route grouping
-export {
-  GET,
-  GET_transactions as GET,
-};

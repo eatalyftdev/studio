@@ -26,7 +26,7 @@ import { logServerError } from '@/lib/error-logger';
 export async function getPayoutStatus(providerTransactionId: string) {
   try {
     // Use the Fapshi disbursements client to check status
-    const result = await fapshiProvider.checkStatus(providerTransactionId);
+    const result = await fapshiProvider.get_payment_status(providerTransactionId);
 
     return {
       reference: result.reference,
@@ -35,9 +35,7 @@ export async function getPayoutStatus(providerTransactionId: string) {
       raw: result.raw,
     };
   } catch (error) {
-    logServerError('get_payout_status', (error as Error).message, {
-      providerTransactionId,
-    });
+    logServerError({ title: 'get_payout_status', userMessage: (error as Error).message, rawError: (error as Error).message, extra: { providerTransactionId } });
     return {
       reference: providerTransactionId,
       status: 'ERROR',
@@ -60,7 +58,7 @@ export async function getPayoutStatus(providerTransactionId: string) {
 export async function getPaymentStatus(providerTransactionId: string) {
   try {
     // Use the Fapshi collections client to check status
-    const result = await fapshiProvider.checkStatus(providerTransactionId);
+    const result = await fapshiProvider.get_payment_status(providerTransactionId);
 
     return {
       reference: result.reference,
@@ -69,9 +67,7 @@ export async function getPaymentStatus(providerTransactionId: string) {
       raw: result.raw,
     };
   } catch (error) {
-    logServerError('get_payment_status', (error as Error).message, {
-      providerTransactionId,
-    });
+    logServerError({ title: 'get_payment_status', userMessage: (error as Error).message, rawError: (error as Error).message, extra: { providerTransactionId } });
     return {
       reference: providerTransactionId,
       status: 'ERROR',
@@ -102,11 +98,11 @@ export async function getMultiplePayoutStatuses(providerTransactionIds: string[]
         reference: providerTransactionIds[index],
         status: 'ERROR',
         providerTransactionId: providerTransactionIds[index],
-        raw: { error: (result as Reason).error.message },
+        raw: { error: (result as { error?: { message?: string } }).error?.message },
       };
     });
   } catch (error) {
-    logServerError('get_multiple_payout_statuses', (error as Error).message);
+    logServerError({ title: 'get_multiple_payout_statuses', userMessage: (error as Error).message, rawError: (error as Error).message });
     return providerTransactionIds.map(id => ({
       reference: id,
       status: 'ERROR',

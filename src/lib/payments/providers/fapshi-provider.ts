@@ -24,7 +24,6 @@
  */
 import { FapshiCollectionsClient } from './fapshi-collections';
 import { FapshiDisbursementsClient } from './fapshi-disbursements';
-import { env } from '@/lib/env';
 
 export type PaymentEnvironment = 'development' | 'staging' | 'production' | 'test';
 

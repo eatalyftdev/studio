@@ -21,7 +21,6 @@
 import type { PaymentProviderInitInput } from '@/lib/payments/types';
 import { buildPaymentReference } from '../reference';
 import { verifyWebhookSignature } from '@/lib/security';
-import { env } from '@/lib/env';
 
 const COLLECTION_API_BASE = process.env.FAPSHI_COLLECTION_API_BASE || 'https://api.fapshi.co/collections';
 

@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: true, payout }, { status: 200 });
     } else {
       // List all payouts for user
-      const payoutsRef = db.collection('payouts').where('user_id', '==', userId).order('created_at', 'desc');
+      const payoutsRef = db.collection('payouts').where('user_id', '==', userId).orderBy('created_at', 'desc');
       const snapshot = await payoutsRef.get();
       const payouts = snapshot.docs.map(doc => ({
         id: doc.id,

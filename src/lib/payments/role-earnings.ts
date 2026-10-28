@@ -8,6 +8,8 @@
 
 import { getDb } from '@/ai/firebase';
 import { logServerError } from '@/lib/error-logger';
+import { recordLedgerTransaction } from '@/lib/payments/ledger';
+import { FieldValue } from 'firebase-admin/firestore';
 
 /**
  * Record earnings from a completed booking/service into the user's PayCore wallet.
@@ -55,8 +57,8 @@ export async function recordRoleEarnings(
   // We derive balances from ledger, but we also update the cached fields
   const walletRef = db.collection('wallets').doc(userId);
   await db.collection('wallets').doc(userId).update({
-    availableBalance: firebase.firestore.FieldValue.increment(amount / 100), // increment by amount in major units
-    totalEarned: firebase.firestore.FieldValue.increment(amount / 100),
+    availableBalance: FieldValue.increment(amount / 100),
+    totalEarned: FieldValue.increment(amount / 100),
     updatedAt: new Date(),
   });
 
@@ -108,7 +110,7 @@ export async function getRoleEarningsTotal(
     earningsQuery = earningsQuery.where('metadata.role', '==', role);
   }
 
-  earningsQuery = earningsQuery.order('created_at', 'asc');
+  earningsQuery = earningsQuery.orderBy('created_at', 'asc');
 
   const snap = await earningsQuery.get();
 

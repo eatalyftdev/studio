@@ -255,12 +255,7 @@ export async function sendNotification(params: SendNotificationParams): Promise<
         break;
     }
   } catch (error) {
-    logServerError('send_notification', 'NOTIFICATION_ERROR', {
-      error: (error as Error).message,
-      userId,
-      eventType,
-      reference,
-    });
+    logServerError({ title: 'send_notification', userMessage: 'NOTIFICATION_ERROR', rawError: (error as Error).message, extra: { userId, eventType, reference } });
   }
 }
 

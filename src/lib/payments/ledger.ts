@@ -52,7 +52,6 @@ export async function createPaymentIntent(input: {
   await ref.set(paymentIntent);
 
   return {
-    id: paymentIntentId,
     ref,
     ...paymentIntent,
   };
@@ -108,7 +107,6 @@ export async function recordLedgerTransaction(input: {
   await ref.set(ledgerEntry);
 
   return {
-    id: ledgerId,
     ref,
     ...ledgerEntry,
   };
@@ -120,30 +118,21 @@ const supabase = createClient<Database>(
   process.env.SUPABASE_URL || '',
   process.env.SUPABASE_SERVICE_ROLE_KEY || ''
 );
-/**
- * EataLyft PayCore — Wallet Ledger
- * Per SPEC #8: immutable ledger entries; no direct UPDATE wallet SET balance = ...
- */
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/types/database.types';
 
-const supabase = createClient<Database>(
-  process.env.SUPABASE_URL || '',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-);
-/**
- * EataLyft PayCore — Wallet Ledger
- * Per SPEC #8: immutable ledger entries; no direct UPDATE wallet SET balance = ...
- */
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/types/database.types';
-
-const supabase = createClient<Database>(
-  process.env.SUPABASE_URL || '',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-);
-/**
- * EataLyft PayCore — Wallet Ledger
- * Per SPEC #8: immutable ledger entries; no direct UPDATE wallet SET balance = ...
- */
-export {};
+export async function getWalletBalanceFromLedger(walletId: string): Promise<number> {
+  const db = getDb();
+  const snap = await db.collection('wallet_ledger')
+    .where('wallet_id', '==', walletId)
+    .get();
+  let totalCredits = 0;
+  let totalDebits = 0;
+  snap.forEach(doc => {
+    const data = doc.data();
+    if (data.transaction_type === 'credit') {
+      totalCredits += data.amount_minor || 0;
+    } else if (data.transaction_type === 'debit') {
+      totalDebits += data.amount_minor || 0;
+    }
+  });
+  return (totalCredits - totalDebits) / 100;
+}

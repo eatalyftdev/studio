@@ -61,13 +61,15 @@ export function nowISO(): string {
 export function emptyOrder(
   uid: string,
   input: ServiceOrderInput,
-  now: string,
 ): ServiceOrder {
   const id = serviceOrderDocId(uid, input.externalReference ?? '');
+  const now = new Date();
   return {
     id,
     uid,
+    userId: uid,
     serviceType: input.serviceType,
+    amount: input.amountMinor,
     amountMinor: Math.max(0, Math.floor(Number(input.amountMinor || 0))),
     currency: input.currency.toUpperCase(),
     status: 'created',
@@ -89,7 +91,7 @@ export async function createServiceOrder(
   uid: string,
 ): Promise<ServiceOrder> {
   const now = nowISO();
-  const order = emptyOrder(uid, input, now);
+  const order = emptyOrder(uid, input);
   const existing = await deps.store.getOrder(order.id);
   if (existing) return existing;
   await deps.store.createOrder(order);
@@ -160,8 +162,7 @@ export async function initiateServiceOrderPayment(
     throw new ServiceOrderError(
       json.error ?? 'Payment initiation failed.',
       'PAYMENT_INITIATE_FAILED',
-      res.status,
-      json,
+      { status: res.status, body: json },
     );
   }
 
@@ -236,16 +237,16 @@ export async function markSimActivated(
 ): Promise<void> {
   const order = await deps.store.getOrder(simId);
   if (!order) {
-    logger.warn('[service-order] SIM order not found for activation', { simId });
+    logger.warn('[service-order] SIM order not found for activation', { extra: { simId } });
     return;
   }
   if (isTerminal(order.status)) {
-    logger.warn('[service-order] SIM order already terminal', { simId, status: order.status });
+    logger.warn('[service-order] SIM order already terminal', { extra: { simId, status: order.status } });
     return;
   }
   const activated = transitionOrder(order, 'paid');
   await deps.store.updateOrderCAS(simId, activated, order.version);
-  logger.info('[service-order] SIM activated', { simId, orderId: activated.id });
+  logger.info('[service-order] SIM activated', { extra: { simId, orderId: activated.id } });
 }
 
 /** Mark a service order SIM as expired. */
@@ -255,16 +256,16 @@ export async function markSimExpired(
 ): Promise<void> {
   const order = await deps.store.getOrder(simId);
   if (!order) {
-    logger.warn('[service-order] SIM order not found for expiration', { simId });
+    logger.warn('[service-order] SIM order not found for expiration', { extra: { simId } });
     return;
   }
   if (isTerminal(order.status)) {
-    logger.warn('[service-order] SIM order already terminal', { simId, status: order.status });
+    logger.warn('[service-order] SIM order already terminal', { extra: { simId, status: order.status } });
     return;
   }
   const expired = transitionOrder(order, 'expired');
   await deps.store.updateOrderCAS(simId, expired, order.version);
-  logger.info('[service-order] SIM expired', { simId, orderId: expired.id });
+  logger.info('[service-order] SIM expired', { extra: { simId, orderId: expired.id } });
 }
 
 /** Notify data-zero event for a SIM order. */
@@ -274,22 +275,19 @@ export async function notifyDataZero(
 ): Promise<void> {
   const order = await deps.store.getOrder(simId);
   if (!order) {
-    logger.warn('[service-order] SIM order not found for data-zero', { simId });
+    logger.warn('[service-order] SIM order not found for data-zero', { extra: { simId } });
     return;
   }
   // Append a data-zero event metadata
-  const now = new Date().toISOString();
+  const now = new Date();
   await deps.store.appendEvent({
     id: `data_zero_${simId}_${Date.now()}`,
-    orderId: simId,
-    version: order.version,
+    type: 'status_change',
     from: order.status,
-    to: order.status, // status unchanged
-    reason: 'data_zero',
-    metadata: { event: 'sim_data_zero', timestamp: now },
-    createdAt: now,
+    to: order.status,
+    timestamp: now,
   });
-  logger.info('[service-order] data-zero notified', { simId, orderId: order.id });
+  logger.info('[service-order] data-zero notified', { extra: { simId, orderId: order.id } });
 }
 
 /** Notify data-low event for a SIM order. */
@@ -299,22 +297,19 @@ export async function notifyDataLow(
 ): Promise<void> {
   const order = await deps.store.getOrder(simId);
   if (!order) {
-    logger.warn('[service-order] SIM order not found for data-low', { simId });
+    logger.warn('[service-order] SIM order not found for data-low', { extra: { simId } });
     return;
   }
   // Append a data-low event metadata
-  const now = new Date().toISOString();
+  const now = new Date();
   await deps.store.appendEvent({
     id: `data_low_${simId}_${Date.now()}`,
-    orderId: simId,
-    version: order.version,
+    type: 'status_change',
     from: order.status,
-    to: order.status, // status unchanged
-    reason: 'data_low',
-    metadata: { event: 'sim_data_low', timestamp: now },
-    createdAt: now,
+    to: order.status,
+    timestamp: now,
   });
-  logger.info('[service-order] data-low notified', { simId, orderId: order.id });
+  logger.info('[service-order] data-low notified', { extra: { simId, orderId: order.id } });
 }
 
 export type { ServiceOrder, ServiceOrderStatus, ServiceOrderInput };

@@ -22,7 +22,6 @@
 import type { PaymentProviderInitInput } from '@/lib/payments/types';
 import { buildPaymentReference } from '../reference';
 import { verifyWebhookSignature } from '@/lib/security';
-import { env } from '@/lib/env';
 
 const DISBURSEMENT_API_BASE = process.env.FAPSHI_DISBURSEMENT_API_BASE || 'https://api.fapshi.co/disbursements';
 

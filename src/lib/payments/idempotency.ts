@@ -23,7 +23,7 @@ export async function checkIdempotencyKey(idempotencyKey: string) {
     const db = getDb();
 
     // Check across different tables that might use idempotency keys
-    const checks = [];
+    const checks: Promise<FirebaseFirestore.QuerySnapshot<FirebaseFirestore.DocumentData, FirebaseFirestore.DocumentData>>[] = [];
 
     // 1. Check payment_intents
     checks.push(
@@ -57,7 +57,7 @@ export async function checkIdempotencyKey(idempotencyKey: string) {
         const data = doc.data();
         return {
           exists: true,
-          collection: snap.id,
+          collection: doc.ref.id,
           documentId: doc.id,
           data,
         };
@@ -66,9 +66,7 @@ export async function checkIdempotencyKey(idempotencyKey: string) {
 
     return { exists: false };
   } catch (error) {
-    logServerError('check_idempotency_key', (error as Error).message, {
-      idempotencyKey,
-    });
+    logServerError({ title: 'check_idempotency_key', userMessage: (error as Error).message, rawError: (error as Error).message, extra: { idempotencyKey } });
     return { exists: false, error: (error as Error).message };
   }
 }
@@ -100,11 +98,7 @@ export async function recordIdempotencyKey(
 
     return { success: true };
   } catch (error) {
-    logServerError('record_idempotency_key', (error as Error).message, {
-      idempotencyKey,
-      transactionType,
-      documentId,
-    });
+    logServerError({ title: 'record_idempotency_key', userMessage: (error as Error).message, rawError: (error as Error).message, extra: { idempotencyKey, transactionType, documentId } });
     return { success: false, error: (error as Error).message };
   }
 }
@@ -174,9 +168,7 @@ export async function checkWebhookIdempotency(providerEventId: string) {
 
     return { alreadyProcessed: false };
   } catch (error) {
-    logServerError('check_webhook_idempotency', (error as Error).message, {
-      providerEventId,
-    });
+    logServerError({ title: 'check_webhook_idempotency', userMessage: (error as Error).message, rawError: (error as Error).message, extra: { providerEventId } });
     return { alreadyProcessed: false, error: (error as Error).message };
   }
 }

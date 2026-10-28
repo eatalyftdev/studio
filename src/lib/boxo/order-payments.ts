@@ -20,16 +20,16 @@ export function setOrderPaymentStore(store: BoxoOrderStore): void {
 /** Mark an order payment as paid. */
 export async function markPaid(orderPaymentId: string): Promise<void> {
   if (!storedStore) {
-    logger.warn('[boxo] order-payment store not set, skipping markPaid', { orderPaymentId });
+    logger.warn('[boxo] order-payment store not set, skipping markPaid', { extra: { orderPaymentId } });
     return;
   }
   const payment = await storedStore.getOrderPayment(orderPaymentId);
   if (!payment) {
-    logger.warn('[boxo] order payment not found for markPaid', { orderPaymentId });
+    logger.warn('[boxo] order payment not found for markPaid', { extra: { orderPaymentId } });
     return;
   }
   await storedStore.updateOrderPayment(orderPaymentId, { status: 'paid', failReason: null });
-  logger.info('[boxo] order payment marked as paid', { orderPaymentId });
+  logger.info('[boxo] order payment marked as paid', { extra: { orderPaymentId } });
 
   // Safe email notification downstream (non-blocking)
   try {
@@ -43,7 +43,7 @@ export async function markPaid(orderPaymentId: string): Promise<void> {
           to: user.email,
           variables: {
             recipientName: user.displayName || undefined,
-            orderId: payment.orderId || orderPaymentId,
+            orderId: payment.intentId || orderPaymentId,
             reference: orderPaymentId,
             amount: payment.amount,
             currency: payment.currency || 'XAF',
@@ -54,23 +54,23 @@ export async function markPaid(orderPaymentId: string): Promise<void> {
       }
     }
   } catch (err) {
-    logger.warn('[boxo] payment success email failed (non-fatal)', { orderPaymentId, error: (err as Error).message });
+    logger.warn('[boxo] payment success email failed (non-fatal)', { extra: { orderPaymentId, error: (err as Error).message } });
   }
 }
 
 /** Mark an order payment as failed. */
 export async function markFailed(orderPaymentId: string, failReason: string): Promise<void> {
   if (!storedStore) {
-    logger.warn('[boxo] order-payment store not set, skipping markFailed', { orderPaymentId });
+    logger.warn('[boxo] order-payment store not set, skipping markFailed', { extra: { orderPaymentId } });
     return;
   }
   const payment = await storedStore.getOrderPayment(orderPaymentId);
   if (!payment) {
-    logger.warn('[boxo] order payment not found for markFailed', { orderPaymentId });
+    logger.warn('[boxo] order payment not found for markFailed', { extra: { orderPaymentId } });
     return;
   }
   await storedStore.updateOrderPayment(orderPaymentId, { status: 'failed', failReason });
-  logger.info('[boxo] order payment marked as failed', { orderPaymentId, failReason });
+  logger.info('[boxo] order payment marked as failed', { extra: { orderPaymentId, failReason } });
 
   // Safe email notification downstream (non-blocking)
   try {
@@ -84,7 +84,7 @@ export async function markFailed(orderPaymentId: string, failReason: string): Pr
           to: user.email,
           variables: {
             recipientName: user.displayName || undefined,
-            orderId: payment.orderId || orderPaymentId,
+            orderId: payment.intentId || orderPaymentId,
             reference: orderPaymentId,
             amount: payment.amount,
             currency: payment.currency || 'XAF',
@@ -96,23 +96,23 @@ export async function markFailed(orderPaymentId: string, failReason: string): Pr
       }
     }
   } catch (err) {
-    logger.warn('[boxo] payment failed email failed (non-fatal)', { orderPaymentId, error: (err as Error).message });
+    logger.warn('[boxo] payment failed email failed (non-fatal)', { extra: { orderPaymentId, error: (err as Error).message } });
   }
 }
 
 /** Mark an order payment as expired. */
 export async function markExpired(orderPaymentId: string): Promise<void> {
   if (!storedStore) {
-    logger.warn('[boxo] order-payment store not set, skipping markExpired', { orderPaymentId });
+    logger.warn('[boxo] order-payment store not set, skipping markExpired', { extra: { orderPaymentId } });
     return;
   }
   const payment = await storedStore.getOrderPayment(orderPaymentId);
   if (!payment) {
-    logger.warn('[boxo] order payment not found for markExpired', { orderPaymentId });
+    logger.warn('[boxo] order payment not found for markExpired', { extra: { orderPaymentId } });
     return;
   }
   await storedStore.updateOrderPayment(orderPaymentId, { status: 'expired', failReason: null });
-  logger.info('[boxo] order payment marked as expired', { orderPaymentId });
+  logger.info('[boxo] order payment marked as expired', { extra: { orderPaymentId } });
 }
 
 /** Notify customer on Boxo order creation */
@@ -144,7 +144,7 @@ export async function notifyBoxoOrderCreated(params: {
       });
     }
   } catch (err) {
-    logger.warn('[boxo] order created email failed (non-fatal)', { error: (err as Error).message });
+    logger.warn('[boxo] order created email failed (non-fatal)', { extra: { error: (err as Error).message } });
   }
 }
 
@@ -178,7 +178,7 @@ export async function notifyBoxoFulfillment(params: {
       });
     }
   } catch (err) {
-    logger.warn('[boxo] fulfillment email failed (non-fatal)', { error: (err as Error).message });
+    logger.warn('[boxo] fulfillment email failed (non-fatal)', { extra: { error: (err as Error).message } });
   }
 }
 

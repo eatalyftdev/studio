@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
  * The signature is expected to be a hex-encoded HMAC-SHA256 of the raw body
  * using the webhook secret as the key.
  */
-export function verifyWebhookSignature(
+function verifyWebhookSignature(
   rawBody: string,
   signatureHeader: string | null | undefined,
   webhookSecret: string
@@ -42,7 +42,7 @@ export function verifyWebhookSignature(
  * Extract the webhook secret based on the service type.
  * Per SPEC §5: Different secrets for collections and disbursements.
  */
-export function getWebhookSecret(service: 'collections' | 'disbursements'): string {
+function getWebhookSecret(service: 'collections' | 'disbursements'): string {
   switch (service) {
     case 'collections':
       return process.env.FAPSHI_COLLECTION_WEBHOOK_SECRET || '';
@@ -70,7 +70,7 @@ export interface ParsedFapshiWebhook {
 /**
  * Parse a Fapshi webhook payload from raw body.
  */
-export function parseFapshiWebhook(rawBody: string): ParsedFapshiWebhook {
+function parseFapshiWebhook(rawBody: string): ParsedFapshiWebhook {
   let payload: any;
   try {
     payload = JSON.parse(rawBody);
@@ -107,7 +107,7 @@ export function parseFapshiWebhook(rawBody: string): ParsedFapshiWebhook {
  * Webhook body reader for Next.js API routes.
  * Ensures we get the raw body for signature verification.
  */
-export async function readWebhookBody(request: Request): Promise<string> {
+async function readWebhookBody(request: Request): Promise<string> {
   // Read the raw body as text for signature verification
   const contentType = request.headers.get('content-type') || '';
 

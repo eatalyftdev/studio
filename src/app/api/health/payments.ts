@@ -4,6 +4,7 @@
  * Per SPEC #24: Health endpoints for monitoring and diagnostics.
  */
 
+import { NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { logServerError } from '@/lib/error-logger';
 
@@ -27,7 +28,22 @@ export async function handler() {
     // Check environment
     const environment = process.env.FAPSHI_ENVIRONMENT || 'production';
 
-    const health = {
+    const health: {
+      status: string;
+      database: {
+        status: string;
+        paymentIntents: unknown;
+        payouts: unknown;
+        walletLedger: unknown;
+      };
+      fapshi: {
+        collections: { apiUser: string; webhookSecret: string };
+        disbursements: { apiUser: string; webhookSecret: string };
+      };
+      environment: string;
+      timestamp: string;
+      issues?: string[];
+    } = {
       status: 'healthy',
       database: {
         status: 'healthy',
@@ -68,7 +84,7 @@ export async function handler() {
 
     return NextResponse.json(health, { status: 200 });
   } catch (error) {
-    logServerError('health_check', (error as Error).message);
+    logServerError({ title: 'health_check', userMessage: (error as Error).message, rawError: (error as Error).message });
     return NextResponse.json(
       { status: 'unhealthy', error: 'Health check failed' },
       { status: 500 }

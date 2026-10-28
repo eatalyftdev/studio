@@ -42,6 +42,13 @@ export async function POST(request: Request) {
 
     const { eventType, providerTransactionId, externalReference, amount, currency, status } = parsed;
 
+    if (!externalReference) {
+      return NextResponse.json(
+        { error: 'Missing external reference', status: 'validation_error' },
+        { status: 400 }
+      );
+    }
+
     // 3. Locate payment intent
     const db = getDb();
     const prRef = db.collection('payment_intents').doc(externalReference);

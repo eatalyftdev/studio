@@ -112,7 +112,7 @@ export async function POST(request: Request) {
       {
         status: 'pending',
         reference,
-        providerTransactionId: paymentIntent.provider_transaction_id,
+        providerTransactionId: paymentIntent.providerTransactionId,
         grossAmount: grossAmount / 100,
         eataLyftFee: Math.round(eataLyftFee / 100),
         totalToPay,
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
-    logServerError('deposit handling', (error as Error).message);
+    logServerError({ title: 'deposit handling', userMessage: (error as Error).message, rawError: (error as Error).message });
     return NextResponse.json(
       { error: 'Internal deposit error', status: 'failed' },
       { status: 500 }
@@ -136,9 +136,9 @@ async function getUserFromContext(): Promise<{ uid: string; id: string } | null>
   // Use the server-side authentication context from Firebase
   // This retrieves the authenticated user from the Firebase session
   try {
-    const auth = await import('firebase/auth');
-    const firebaseAuth = await import('@/lib/firebase/client');
-    const user = await firebaseAuth.getAuth().getCurrentUser();
+    const { getAuth } = await import('firebase/auth');
+    const auth = getAuth();
+    const user = auth.currentUser;
     if (user) {
       return { uid: user.uid, id: user.uid };
     }

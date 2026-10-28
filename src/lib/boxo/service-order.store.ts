@@ -123,7 +123,7 @@ export class MemoryServiceOrderStore implements ServiceOrderStore {
   async linkPaymentOrder(orderId, paymentOrderId) {
     const current = this.orders.get(orderId);
     if (current) {
-      this.orders.set(orderId, { ...current, paymentOrderId, updatedAt: new Date().toISOString() });
+      this.orders.set(orderId, { ...current, paymentOrderId, updatedAt: new Date() });
     }
   }
 }

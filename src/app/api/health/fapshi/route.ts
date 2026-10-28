@@ -5,6 +5,7 @@
  * Never exposes API keys or secrets.
  */
 
+import { NextResponse } from 'next/server';
 import { logServerError } from '@/lib/error-logger';
 
 export async function GET(request: Request) {
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ fapshi, status }, { status: 200 });
   } catch (error) {
-    logServerError('fapshi_health_check', (error as Error).message);
+    logServerError({ title: 'fapshi_health_check', userMessage: (error as Error).message, rawError: (error as Error).message });
     return NextResponse.json(
       { status: 'unhealthy', error: 'Fapshi health check failed' },
       { status: 500 }

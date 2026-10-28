@@ -3,8 +3,10 @@
  * Admin endpoint to check reconciliation status.
  */
 
+import { NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { logServerError } from '@/lib/error-logger';
+import { Query, DocumentData } from 'firebase-admin/firestore';
 
 export async function GET(request: Request) {
   try {
@@ -15,7 +17,7 @@ export async function GET(request: Request) {
 
     const db = getDb();
 
-    let exceptionQuery = db.collection('reconciliation_exceptions');
+    let exceptionQuery: Query<DocumentData, DocumentData> = db.collection('reconciliation_exceptions');
 
     if (category) {
       exceptionQuery = exceptionQuery.where('category', '==', category);
@@ -27,7 +29,7 @@ export async function GET(request: Request) {
       exceptionQuery = exceptionQuery.where('runId', '==', runId);
     }
 
-    const snap = await exceptionQuery.order('created_at', 'desc').limit(50).get();
+    const snap = await exceptionQuery.orderBy('created_at', 'desc').limit(50).get();
 
     const exceptions = snap.docs.map(doc => ({
       id: doc.id,
@@ -41,7 +43,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(exceptions, { status: 200 });
   } catch (error) {
-    logServerError('get_reconciliation_exceptions', (error as Error).message);
+    logServerError({ title: 'get_reconciliation_exceptions', userMessage: (error as Error).message, rawError: (error as Error).message });
     return NextResponse.json(
       { error: 'Internal reconciliation error', status: 'failed' },
       { status: 500 }
