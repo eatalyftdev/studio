@@ -47,3 +47,9 @@ export async function create(event: {
   }
   return data;
 }
+
+/* ── Re-exported namespace for webhook route imports ───────────────────── */
+export const boxoWebhookEvents = {
+  getByEventId,
+  create,
+};
