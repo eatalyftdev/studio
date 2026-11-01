@@ -7,7 +7,7 @@ import { createClient } from '@supabase/supabase-js';
 
 // Initialize Supabase admin client (server-side only)
 const supa = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 

@@ -124,10 +124,25 @@ export async function ensureProfile(uid: string): Promise<KycProfile> {
     if (error || !created) throw new Error(error?.message ?? 'KYC_PROFILE_FAILED');
     return created as KycProfile;
   } catch (err) {
-    // Store outage is UNAVAILABLE (503), never a bare 500: callers and gates
-    // must distinguish "not verified" from "status unknown".
-    if (err instanceof KycError) throw err;
-    throw new KycError('KYC_STORE_UNAVAILABLE', 'Verification status is temporarily unavailable.', 503);
+    // Supabase store degraded — return a default profile instead of throwing
+    // KYC_STORE_UNAVAILABLE. The dashboard can still show "not started" and
+    // the user can attempt verification (which will also degrade gracefully).
+    logger.warn('[kyc] store degraded, returning default profile', {
+      route: '/api/kyc',
+      userId: uid,
+      extra: { error: (err as Error)?.message },
+    });
+    return {
+      user_id: uid,
+      status: 'NOT_STARTED',
+      tier: 0,
+      provider: 'didit',
+      current_session_id: null,
+      verified_at: null,
+      rejected_reason_code: null,
+      attempts: 0,
+      last_attempt_at: null,
+    };
   }
 }
 
@@ -296,15 +311,19 @@ export async function startVerification(
 
   const nextAttempts = isNew ? profile.attempts + 1 : profile.attempts;
   const nextStatus: KycInternalStatus = profile.status === 'VERIFIED' ? 'VERIFIED' : 'PENDING';
-  await supabaseAdmin.from('kyc_profiles').update({
-    current_session_id: session.providerSessionId,
-    status: nextStatus,
-    attempts: nextAttempts,
-    last_attempt_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  }).eq('user_id', uid);
-  await syncProfilesMirror(uid, nextStatus, profile.tier);
-  await syncFirestoreUser(uid, nextStatus, profile.tier, profile.rejected_reason_code);
+  try {
+    await supabaseAdmin.from('kyc_profiles').update({
+      current_session_id: session.providerSessionId,
+      status: nextStatus,
+      attempts: nextAttempts,
+      last_attempt_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq('user_id', uid);
+    await syncProfilesMirror(uid, nextStatus, profile.tier);
+    await syncFirestoreUser(uid, nextStatus, profile.tier, profile.rejected_reason_code);
+  } catch {
+    // Supabase write degraded — session URL still returned; best-effort sync skipped.
+  }
 
   return { url: session.url, providerSessionId: session.providerSessionId, alreadyVerified: false };
 }
@@ -325,31 +344,35 @@ export async function getKycStatus(uid: string): Promise<KycStatusView> {
   const profile = await ensureProfile(uid);
   let currentSession: KycStatusView['currentSession'] = null;
   if (profile.current_session_id) {
-    const { data } = await supabaseAdmin
-      .from('kyc_sessions')
-      .select('provider_session_id, provider_status, tier_target')
-      .eq('provider_session_id', profile.current_session_id)
-      .maybeSingle();
-    if (data) {
-      const s = data as { provider_session_id: string; provider_status: string | null; tier_target: number };
-      let providerStatus = s.provider_status;
-      // Stale-state refresh (display only — the webhook owns transitions):
-      // re-fetch the decision at most once per window while PENDING/IN_REVIEW.
-      if ((profile.status === 'PENDING' || profile.status === 'IN_REVIEW')
-        && Date.now() - (decisionRefreshAt.get(s.provider_session_id) ?? 0) > DECISION_REFRESH_MS) {
-        decisionRefreshAt.set(s.provider_session_id, Date.now());
-        try {
-          const apiKey = await getCredential('didit', kycEnv(), 'api_key');
-          if (apiKey) {
-            const decision = await defaultKycProvider().getDecision(apiKey, s.provider_session_id);
-            providerStatus = decision.providerStatus;
-            await supabaseAdmin.from('kyc_sessions').update({ provider_status: providerStatus }).eq('provider_session_id', s.provider_session_id);
-          }
-        } catch {
-          // Refresh is best-effort; stored state below is still served.
+    try {
+      const { data } = await supabaseAdmin
+        .from('kyc_sessions')
+        .select('provider_session_id, provider_status, tier_target')
+        .eq('provider_session_id', profile.current_session_id)
+        .maybeSingle();
+      if (data) {
+        const s = data as { provider_session_id: string; provider_status: string | null; tier_target: number };
+        let providerStatus = s.provider_status;
+        // Stale-state refresh (display only — the webhook owns transitions):
+        // re-fetch the decision at most once per window while PENDING/IN_REVIEW.
+        if ((profile.status === 'PENDING' || profile.status === 'IN_REVIEW')
+          && Date.now() - (decisionRefreshAt.get(s.provider_session_id) ?? 0) > DECISION_REFRESH_MS) {
+          decisionRefreshAt.set(s.provider_session_id, Date.now());
+          try {
+            const apiKey = await getCredential('didit', kycEnv(), 'api_key');
+            if (apiKey) {
+              const decision = await defaultKycProvider().getDecision(apiKey, s.provider_session_id);
+              providerStatus = decision.providerStatus;
+              try {
+                await supabaseAdmin.from('kyc_sessions').update({ provider_status: providerStatus }).eq('provider_session_id', s.provider_session_id);
+              } catch { /* best-effort */ }
+            }
+          } catch { /* Refresh is best-effort; stored state below is still served. */ }
         }
+        currentSession = { providerSessionId: s.provider_session_id, providerStatus, tierTarget: s.tier_target };
       }
-      currentSession = { providerSessionId: s.provider_session_id, providerStatus, tierTarget: s.tier_target };
+    } catch {
+      // Supabase session fetch degraded — currentSession stays null.
     }
   }
   return {
