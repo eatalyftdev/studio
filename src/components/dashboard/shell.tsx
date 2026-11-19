@@ -9,7 +9,7 @@ import {
   Bus,
   ChevronsLeft,
   ChevronsRight,
-  Gamepad2 as DockBoxo,
+  Gamepad as DockBoxo,
   Gift,
   LayoutDashboard,
   LayoutGrid,
@@ -66,7 +66,7 @@ const MAIN_NAV: NavItem[] = [
   { label: 'shell_flights', href: '/travel', icon: Plane },
   { label: 'shell_giftcards', href: '/gift-cards', icon: Gift },
   { label: 'shell_esim', href: '/esim', icon: Wifi },
-  { label: 'shell_games', href: '/games', icon: Gamepad2 },
+  { label: 'shell_games', href: '/games', icon: Gamepad },
   { label: 'shell_track', href: '/track', icon: Package },
 ];
 
