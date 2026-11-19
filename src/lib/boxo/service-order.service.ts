@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { buildPaymentReference, serviceTypeCode } from '@/lib/payments/reference';
+import { PaymentPlaceholder } from '@/lib/payments/placeholder';
 import { protocolFeeFor, totalFor } from '@/lib/payments/fees';
 import { withAuth } from '@/lib/api-auth';
 import { getDb } from '@/ai/firebase';
