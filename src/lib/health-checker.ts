@@ -454,3 +454,4 @@ export async function checkWallet(): Promise<ServiceResult> {
 export async function checkBus(): Promise<ServiceResult> {
   return checkSupabaseTable('bus_trips', 'bus');
 }
+
