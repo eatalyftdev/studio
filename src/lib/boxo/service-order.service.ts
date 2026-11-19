@@ -133,10 +133,6 @@ export async function initiateServiceOrderPayment(
 
   const fee = protocolFeeFor(order.amountMinor);
   const total = totalFor(order.amountMinor);
-  const reference = buildPaymentReference({
-    serviceType: order.serviceType,
-    uniqueId: order.id,
-  });
 
   // Forward to the canonical initiation node with the session cookie so its
   // own `withAuth` gate and rate limit apply.
