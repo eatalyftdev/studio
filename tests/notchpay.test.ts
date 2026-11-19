@@ -4,7 +4,6 @@ import crypto from "node:crypto";
 import { verifyNotchSignature, parseNotchEvent, mapNotchStatus, resolveTrxID, isNotchConfigured } from "../src/lib/notchpay-service";
 import { notchpayProvider } from "../src/lib/payments/providers/notchpay";
 import {
-  resolveProviderForService,
   resolveGatewayForMethod,
   hasActiveGateway,
   NoActiveGatewayError,
@@ -51,10 +50,16 @@ test("parseNotchEvent: accepts `event` key, rejects garbage", () => {
   assert.equal(parseNotchEvent("{}"), null);
 });
 /**
- * ── Gateway routing: Notch Pay primary → MeSomb fallback → INIT_FAILED ─────
- * Env is read at call time, so each case mutates env inside try/finally.
+ * ── Gateway routing: Fapshi primary → Notch Pay drain → MeSomb fallback →
+ * INIT_FAILED. Env is read at call time, so each case mutates env inside
+ * try/finally.
  */
 type EnvKey =
+  | 'FAPSHI_COLLECT_API_USER'
+  | 'FAPSHI_COLLECT_API_KEY'
+  | 'FAPSHI_PAYOUT_API_USER'
+  | 'FAPSHI_PAYOUT_API_KEY'
+  | 'FAPSHI_WEBHOOK_SECRET'
   | 'NOTCHPAY_PUBLIC_KEY'
   | 'NOTCHPAY_WEBHOOK_HASH'
   | 'MESOMB_APPLICATION_KEY'
@@ -64,6 +69,9 @@ type EnvKey =
 function clearEnv(): Record<string, string | undefined> {
   const saved: Record<string, string | undefined> = {};
   for (const k of [
+    'FAPSHI_COLLECT_API_USER', 'FAPSHI_COLLECT_API_KEY',
+    'FAPSHI_PAYOUT_API_USER', 'FAPSHI_PAYOUT_API_KEY',
+    'FAPSHI_WEBHOOK_SECRET',
     'NOTCHPAY_PUBLIC_KEY', 'NOTCHPAY_WEBHOOK_HASH',
     'MESOMB_APPLICATION_KEY', 'MESOMB_ACCESS_KEY', 'MESOMB_SECRET_KEY',
   ] as EnvKey[]) {
@@ -80,6 +88,14 @@ function restoreEnv(saved: Record<string, string | undefined>): void {
   }
 }
 
+function enableFapshi(): void {
+  process.env.FAPSHI_COLLECT_API_USER = 'fapshi_collect_user';
+  process.env.FAPSHI_COLLECT_API_KEY = 'fapshi_collect_key';
+  process.env.FAPSHI_PAYOUT_API_USER = 'fapshi_payout_user';
+  process.env.FAPSHI_PAYOUT_API_KEY = 'fapshi_payout_key';
+  process.env.FAPSHI_WEBHOOK_SECRET = 'fapshi_wh_secret';
+}
+
 function enableNotch(): void {
   process.env.NOTCHPAY_PUBLIC_KEY = 'pk_live_eatahyft_test';
   process.env.NOTCHPAY_WEBHOOK_HASH = 'hash_live_eatahyft_test';
@@ -91,7 +107,37 @@ function enableMeSomb(): void {
   process.env.MESOMB_SECRET_KEY = 'mesomb-secret-live';
 }
 
-test("routing: Notch configured → MTN/ORANGE/CARD/WALLET all route to notchpay", () => {
+test("routing: Fapshi configured → MTN/ORANGE route to fapshi (CARD/WALLET → INIT_FAILED)", () => {
+  const saved = clearEnv();
+  try {
+    enableFapshi();
+    for (const s of ["MTN", "ORANGE", "MOBILE", "mtn", "orange"]) {
+      const r = resolveGatewayForMethod(s);
+      assert.ok(r, s);
+      assert.equal(r.gateway, "fapshi", s);
+      assert.equal(r.fapshiActive, true, s);
+      assert.equal(r.drain, false, s);
+      assert.equal(r.fallback, false, s);
+      assert.equal(r.provider.id, "fapshi", s);
+    }
+    // Fapshi has no card payments — CARD/WALLET are known channels (Notch drain
+    // supports them) but with only Fapshi configured they cannot be serviced.
+    for (const s of ["CARD", "WALLET"]) {
+      assert.throws(
+        () => resolveGatewayForMethod(s),
+        (err: any) => err instanceof NoActiveGatewayError
+          && err.code === 'INIT_FAILED'
+          && err.status === 503,
+        s
+      );
+    }
+    assert.equal(hasActiveGateway(), true);
+  } finally {
+    restoreEnv(saved);
+  }
+});
+
+test("routing: Fapshi unconfigured + Notch configured → drain (MTN/ORANGE/CARD/WALLET)", () => {
   const saved = clearEnv();
   try {
     enableNotch();
@@ -99,19 +145,31 @@ test("routing: Notch configured → MTN/ORANGE/CARD/WALLET all route to notchpay
       const r = resolveGatewayForMethod(s);
       assert.ok(r, s);
       assert.equal(r.gateway, "notchpay", s);
-      assert.equal(r.notchActive, true, s);
-      assert.equal(r.fallback, false, s);
+      assert.equal(r.fapshiActive, false, s);
+      assert.equal(r.drain, true, s);
       assert.equal(r.provider.id, "notchpay", s);
     }
-    // Legacy helper agrees.
-    assert.equal(resolveProviderForService("MTN")?.id, "notchpay");
     assert.equal(hasActiveGateway(), true);
   } finally {
     restoreEnv(saved);
   }
 });
 
-test("routing: Notch unconfigured + MeSomb configured → graceful fallback (MTN/ORANGE)", () => {
+test("routing: Fapshi + Notch both configured → Fapshi wins (Notch is read-only drain)", () => {
+  const saved = clearEnv();
+  try {
+    enableFapshi();
+    enableNotch();
+    const r = resolveGatewayForMethod("MTN");
+    assert.equal(r?.gateway, "fapshi");
+    assert.equal(r?.fapshiActive, true);
+    assert.equal(r?.drain, false);
+  } finally {
+    restoreEnv(saved);
+  }
+});
+
+test("routing: Fapshi + Notch unconfigured + MeSomb configured → graceful fallback (MTN/ORANGE)", () => {
   const saved = clearEnv();
   try {
     enableMeSomb();
@@ -120,7 +178,7 @@ test("routing: Notch unconfigured + MeSomb configured → graceful fallback (MTN
       assert.ok(r, s);
       assert.equal(r.gateway, "mesomb", s);
       assert.equal(r.fallback, true, s);
-      assert.equal(r.notchActive, false, s);
+      assert.equal(r.fapshiActive, false, s);
       assert.equal(r.provider.id, "mesomb", s);
     }
     assert.equal(hasActiveGateway(), true);
@@ -133,6 +191,8 @@ test("routing: MeSomb fallback cannot service CARD/WALLET → structured INIT_FA
   const saved = clearEnv();
   try {
     enableMeSomb();
+    // CARD/WALLET are known channels (Notch drain supports them) but with only
+    // MeSomb configured they cannot be serviced → structured INIT_FAILED.
     for (const s of ["CARD", "WALLET"]) {
       assert.throws(
         () => resolveGatewayForMethod(s),
@@ -142,9 +202,8 @@ test("routing: MeSomb fallback cannot service CARD/WALLET → structured INIT_FA
         s
       );
     }
-    // Unknown channel is rejected as unsupported (null), not as a gateway error.
+    // STARLINK is not a known channel → null, not a gateway error.
     assert.equal(resolveGatewayForMethod("STARLINK"), null);
-    assert.equal(resolveProviderForService("STARLINK"), undefined);
   } finally {
     restoreEnv(saved);
   }
@@ -154,7 +213,9 @@ test("routing: neither gateway configured → structured INIT_FAILED (HTTP 503)"
   const saved = clearEnv();
   try {
     assert.equal(hasActiveGateway(), false);
-    for (const s of ["MTN", "ORANGE", "CARD", "WALLET"]) {
+    // MTN/ORANGE are known channels (Fapshi/Notch/MeSomb all support them) but
+    // no gateway is configured → structured INIT_FAILED.
+    for (const s of ["MTN", "ORANGE"]) {
       assert.throws(
         () => resolveGatewayForMethod(s),
         (err: any) => err instanceof NoActiveGatewayError
@@ -164,20 +225,19 @@ test("routing: neither gateway configured → structured INIT_FAILED (HTTP 503)"
         s
       );
     }
-    assert.equal(resolveProviderForService("MTN"), undefined);
-  } finally {
-    restoreEnv(saved);
-  }
-});
-
-test("Notch Pay wins when BOTH gateways are configured (MeSomb stays as fallback)", () => {
-  const saved = clearEnv();
-  try {
-    enableNotch();
-    enableMeSomb();
-    const r = resolveGatewayForMethod("MTN");
-    assert.equal(r?.gateway, "notchpay");
-    assert.equal(r?.fallback, false);
+    // CARD/WALLET are known channels (Notch drain supports them) but no gateway
+    // is configured → also structured INIT_FAILED.
+    for (const s of ["CARD", "WALLET"]) {
+      assert.throws(
+        () => resolveGatewayForMethod(s),
+        (err: any) => err instanceof NoActiveGatewayError
+          && err.code === 'INIT_FAILED'
+          && err.status === 503,
+        s
+      );
+    }
+    // STARLINK is not a known channel → null, not a gateway error.
+    assert.equal(resolveGatewayForMethod("STARLINK"), null);
   } finally {
     restoreEnv(saved);
   }

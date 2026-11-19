@@ -213,4 +213,5 @@ const styles = StyleSheet.create({
   sold: { fontSize: 12, color: Colors.error, fontWeight: '700' },
   close: { alignItems: 'center', minHeight: 48, justifyContent: 'center', marginBottom: 40 },
   closeText: { ...Fonts.bold, color: Colors.muted },
+  modal: { flex: 1, backgroundColor: Colors.background, padding: Spacing.lg },
 });

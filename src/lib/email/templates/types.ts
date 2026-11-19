@@ -28,7 +28,17 @@ export type EmailEvent =
   | 'BOXO_PAYMENT_SUCCESSFUL'
   | 'BOXO_PAYMENT_FAILED'
   | 'BOXO_FULFILLMENT_SUCCESSFUL'
-  | 'BOXO_FULFILLMENT_FAILED';
+  | 'BOXO_FULFILLMENT_FAILED'
+  // Boxo admin alerts (dead-letter / refund failures)
+  | 'BOXO_ADMIN_ALERT';
+
+  export interface BoxoAdminEmailVariables extends BaseTemplateVariables {
+  code: string;
+  orderPaymentId?: string;
+  paymentStatus?: string;
+  message: string;
+  details?: string;
+}
 
 export interface BaseTemplateVariables {
   recipientName?: string;
@@ -126,6 +136,7 @@ export type EventVariablesMap = {
   BOXO_PAYMENT_FAILED: BoxoEmailVariables;
   BOXO_FULFILLMENT_SUCCESSFUL: BoxoEmailVariables;
   BOXO_FULFILLMENT_FAILED: BoxoEmailVariables;
+  BOXO_ADMIN_ALERT: BoxoAdminEmailVariables;
 };
 
 export interface RenderedEmail {

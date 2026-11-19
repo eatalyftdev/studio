@@ -1,0 +1,13 @@
+40   // ─── 2. HMAC signature verification ───
+41   const rawBody = await request.text();
+42   const signature = request.headers.get('x-boxo-signature') || '';
+43   const webhookSecret = process.env.BOXO_WEBHOOK_SECRET ?? '';
+44 
+45   if (!webhookSecret || !signature) {
+46     logger.warn('[boxo/webhook] missing webhook secret or signature');
+47     return new Response('Forbidden', { status: 403 });
+48   }
+49 
+50   const expectedSig = createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+51   if (!timingSafeEqual(Buffer.from(expectedSig, 'utf8'), Buffer.from(signature, 'utf8'))) {
+52     logger.warn('[boxo/webhook] invalid signature');

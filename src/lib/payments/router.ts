@@ -1,5 +1,5 @@
 /**
- * EataLyft Payments — Fallback router (Notch Pay primary → MeSomb fallback).
+ * EataLyft Payments — Fallback router (Fapshi primary → Notch Pay drain).
  *
  * Contract (no double charge):
  *  1. The caller creates ONE internal payment record with a unique internal
@@ -15,6 +15,12 @@
  *     falls back to a noop when unconfigured) with the fallback reason.
  *  5. A per-provider circuit breaker (circuit-breaker.ts) skips providers
  *     that are down: 3 failures in 2 min → open 5 min → half-open probe.
+ *
+ * Routing policy (production):
+ *   1. Fapshi is the PRIMARY gateway (MTN / Orange Mobile Money only).
+ *   2. Notch Pay is kept READ-ONLY for in-flight pre-cutover transactions
+ *      (30-day drain period). No new charges route to Notch Pay.
+ *   3. MeSomb stays registered for DRAIN reconciliation only.
  *
  * Provider order comes from the DB (`payment_providers`: enabled + priority)
  * with an env-key fallback when the DB is unreachable. Adapters are injected
@@ -129,8 +135,8 @@ export function breakerSnapshot(): Record<
 
 function envFallbackOrder(): ProviderOrderEntry[] {
   return [
-    { name: 'notchpay', enabled: true, priority: 1 },
-    { name: 'mesomb', enabled: true, priority: 2 },
+    { name: 'fapshi', enabled: true, priority: 1 },
+    { name: 'notchpay', enabled: true, priority: 2 },
   ];
 }
 
@@ -242,11 +248,11 @@ export function createMemoryRouterStore(
 // ── Live adapters (dynamic import: no top-level SDK side effects) ────────────
 
 export async function liveAdapters(): Promise<Record<string, PaymentProvider>> {
-  const [{ notchpayProvider }, { mesombProvider }] = await Promise.all([
+  const [{ fapshiProvider }, { notchpayProvider }] = await Promise.all([
+    import('./providers/fapshi-provider'),
     import('./providers/notchpay'),
-    import('./providers/mesomb'),
   ]);
-  return { notchpay: notchpayProvider, mesomb: mesombProvider };
+  return { fapshi: fapshiProvider, notchpay: notchpayProvider };
 }
 
 // ── Timeout wrapper ──────────────────────────────────────────────────────────

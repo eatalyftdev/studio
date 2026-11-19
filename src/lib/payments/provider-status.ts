@@ -10,7 +10,7 @@
  */
 
 import { getDb } from '@/ai/firebase';
-import { fapshiProvider } from '@/lib/payments/providers/fapshi-provider.impl';
+import { fapshiProvider } from '@/lib/payments/providers/fapshi-provider';
 import { logServerError } from '@/lib/error-logger';
 
 /**
@@ -25,8 +25,8 @@ import { logServerError } from '@/lib/error-logger';
  */
 export async function getPayoutStatus(providerTransactionId: string) {
   try {
-    // Use the Fapshi disbursements client to check status
-    const result = await fapshiProvider.get_payment_status(providerTransactionId);
+    // Use the Fapshi collections client to check status
+    const result = await fapshiProvider.check(providerTransactionId);
 
     return {
       reference: result.reference,
@@ -58,7 +58,7 @@ export async function getPayoutStatus(providerTransactionId: string) {
 export async function getPaymentStatus(providerTransactionId: string) {
   try {
     // Use the Fapshi collections client to check status
-    const result = await fapshiProvider.get_payment_status(providerTransactionId);
+    const result = await fapshiProvider.check(providerTransactionId);
 
     return {
       reference: result.reference,

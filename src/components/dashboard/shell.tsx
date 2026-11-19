@@ -9,7 +9,7 @@ import {
   Bus,
   ChevronsLeft,
   ChevronsRight,
-  Gamepad2,
+  Gamepad2 as DockBoxo,
   Gift,
   LayoutDashboard,
   LayoutGrid,

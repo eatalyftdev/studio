@@ -54,6 +54,9 @@ export function configureForegroundHandler(): void {
       shouldShowList: true,
       shouldPlaySound: true,
       shouldSetBadge: true,
+      // expo-notifications 0.29 still requires shouldShowAlert on the
+      // NotificationBehavior contract; keep it in sync with shouldShowBanner.
+      shouldShowAlert: true,
     }),
   });
 }

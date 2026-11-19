@@ -3,7 +3,7 @@ import { getDb } from '@/ai/firebase';
 import { logServerError } from '@/lib/error-logger';
 import { WITHDRAWAL_FEE_ENABLED, WITHDRAWAL_FEE_RATE } from '@/lib/wallet/fees';
 import { getWalletBalanceFromLedger } from '@/lib/payments/ledger';
-import { fapshiProvider } from '@/lib/payments/providers/fapshi-provider.impl';
+import { fapshiProvider } from '@/lib/payments/providers/fapshi-provider';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -113,16 +113,14 @@ export async function POST(request: NextRequest) {
     });
 
     // Call Fapshi Disbursement API
-    const payoutResult = await fapshiProvider.create_payout({
+    const payoutResult = await fapshiProvider.deposit({
       userId,
       service: role,
-      vendorId: userId,
-      vendorName: wallet.role || 'customer',
+      type: 'withdrawal',
       amount: requestedAmount,
       currency: wallet.currency || 'XAF',
       phone: destinationPhone,
       reference: eatalyftReference,
-      metadata: { userId, service: role, payoutId: payout.id, withdrawalReference: eatalyftReference, destination: destinationPhone },
     });
 
     if (!payoutResult.success) {

@@ -7,7 +7,7 @@
 
 import { NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
-import { fapshiProvider } from '@/lib/payments/providers/fapshi-provider.impl';
+import { fapshiProvider } from '@/lib/payments/providers/fapshi-provider';
 import { logServerError } from '@/lib/error-logger';
 import { createPaymentIntent } from '@/lib/payments/ledger';
 import { buildPaymentReference } from '@/lib/payments/reference';
@@ -88,16 +88,21 @@ export async function POST(request: Request) {
       },
     });
 
-    // 7. Call Fapshi Collections
-    const fapshiInput = {
+    // 7. Call Fapshi Collections (Direct Pay primary, Initiate Pay fallback)
+    const fapshiResult = await fapshiProvider.initiate({
       userId,
       service: 'deposit',
+      type: 'deposit',
       amount: requestedAmount / 100,
       currency,
-      idempotencyKey: idempotencyKey || `EL-IDEMP-${userId}-deposit-${Date.now()}`,
-    };
-
-    const fapshiResult = await fapshiProvider.create_collection(fapshiInput as any);
+      phone: wallet.phone_number,
+      customer: {
+        firstName: wallet.firstName,
+        lastName: wallet.lastName,
+        email: wallet.email,
+      },
+      reference,
+    });
 
     // 8. Save provider transaction ID
     await paymentIntent.ref.update({

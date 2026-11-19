@@ -1,14 +1,17 @@
 /**
  * EataLyft PayCore — Fapshi Disbursements Webhook Handler
- * Per SPEC §21: authenticate, parse, locate, verify, ledger, update, notify
+ * Per Fapshi docs: authenticate via x-wh-secret (constant-time), confirm
+ * status via GET /payment-status/{transId} before acting, idempotent on
+ * transId + final status.
  * Two distinct endpoints: collections (inbound) and disbursements (outbound).
  * Different webhook secrets: FAPSHI_COLLECTION_WEBHOOK_SECRET vs FAPSHI_DISBURSEMENT_WEBHOOK_SECRET.
  */
 import { NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
-import { verifyWebhookSignature, parseFapshiWebhook } from '@/lib/security';
+import { verifyFapshiWebhookSecret } from '@/lib/payments/providers/fapshi-provider';
 import { logServerError } from '@/lib/error-logger';
 import { processPaymentNotifications } from '@/lib/payments/notifications';
+import { fapshiBaseUrl } from '@/lib/payments/providers/fapshi-provider';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,30 +22,54 @@ function webhookError(operation: string, code: string, context: Record<string, u
   throw new Error(JSON.stringify({ operation, errorCode: code, ...context }));
 }
 
+/** Confirm payout status via Fapshi API (rate-limited: 6 req/min per transId). */
+async function confirmPayoutStatus(providerTransactionId: string, env: 'sandbox' | 'live'): Promise<{ status: string; raw: any } | null> {
+  try {
+    const base = fapshiBaseUrl(env);
+    const headers: Record<string, string> = {
+      apiuser: process.env.FAPSHI_PAYOUT_API_USER || '',
+      apikey: process.env.FAPSHI_PAYOUT_API_KEY || '',
+    };
+    const res = await fetch(`${base}/disbursements/payment-status/${encodeURIComponent(providerTransactionId)}`, { headers });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => ({}));
+    return { status: data.status || 'UNKNOWN', raw: data };
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
-    const signature = request.headers.get('x-fapshi-signature');
+    const secretHeader = request.headers.get('x-wh-secret');
 
-    // 1. Authenticate webhook signature
-    const secret = process.env.FAPSHI_DISBURSEMENT_WEBHOOK_SECRET || '';
-    if (!verifyWebhookSignature(rawBody, signature, secret)) {
+    // 1. Authenticate webhook via x-wh-secret (constant-time comparison)
+    const configuredSecret = process.env.FAPSHI_WEBHOOK_SECRET || process.env.FAPSHI_DISBURSEMENT_WEBHOOK_SECRET || '';
+    if (!verifyFapshiWebhookSecret(secretHeader, configuredSecret)) {
       return NextResponse.json(
-        { error: 'Invalid webhook signature', status: 'authentication_error' },
+        { error: 'Invalid webhook secret', status: 'authentication_error' },
         { status: 401 }
       );
     }
 
     // 2. Parse payload
-    const parsed = parseFapshiWebhook(rawBody);
-    if (!parsed.eventType) {
+    let payload: any;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
       return NextResponse.json(
-        { error: 'Invalid webhook payload: missing eventType', status: 'parse_error' },
+        { error: 'Invalid webhook payload: not JSON', status: 'parse_error' },
         { status: 400 }
       );
     }
 
-    const { eventType, providerTransactionId, externalReference, amount, currency, status } = parsed;
+    const eventType = payload?.eventType || payload?.type || '';
+    const providerTransactionId = payload?.providerTransactionId || payload?.id || payload?.transId;
+    const externalReference = payload?.externalReference ?? payload?.externalId ?? payload?.reference;
+    const amount = payload?.amount;
+    const currency = payload?.currency;
+    const webhookStatus = payload?.status || payload?.provider_status || '';
 
     if (!externalReference) {
       return NextResponse.json(
@@ -51,13 +78,18 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Locate payment intent
+    // 3. Confirm status via Fapshi API before acting (per Fapshi docs)
+    const env = (process.env.FAPSHI_ENV || process.env.FAPSHI_ENVIRONMENT || 'sandbox') as 'sandbox' | 'live';
+    const confirmed = await confirmPayoutStatus(providerTransactionId || externalReference, env);
+    const finalStatus = confirmed ? mapFapshiWebhookStatus(confirmed.status) : mapFapshiWebhookStatus(webhookStatus);
+
+    // 4. Locate payment intent (payout record)
     const db = getDb();
     const prRef = db.collection('payment_intents').doc(externalReference);
     const prSnap = await prRef.get();
 
     if (!prSnap.exists) {
-      console.warn('[Payments Webhook] Received webhook for unknown payment intent:', externalReference);
+      console.warn('[Disbursements Webhook] Received webhook for unknown payment intent:', externalReference);
       return NextResponse.json(
         { status: 'unknown_intent', message: 'Payment intent not found, but webhook was authenticated' },
         { status: 200 }
@@ -66,16 +98,16 @@ export async function POST(request: Request) {
 
     const pi = prSnap.data()!;
 
-    // Idempotency check
+    // Idempotency check — no double processing
     if (pi.status === 'succeeded' || pi.status === 'failed') {
-      console.log('[Payments Webhook] Idempotent replay — payment already', pi.status);
+      console.log('[Disbursements Webhook] Idempotent replay — payout already', pi.status);
       return NextResponse.json(
         { status: pi.status, reference: externalReference, message: 'Already processed' },
         { status: 200 }
       );
     }
 
-    // 4. Verify amounts/references
+    // 5. Verify amounts/references
     const webhookAmount = amount ? Math.round(amount) : 0;
     const expectedGrossAmount = pi.gross_amount_minor || 0;
     const amountTolerance = 1;
@@ -86,15 +118,15 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Update payment intent state
-    const newStatus = status === 'succeeded' || !status ? 'succeeded' : status;
+    // 6. Update payment intent state
+    const newStatus = finalStatus === 'SUCCESS' ? 'succeeded' : finalStatus === 'FAILED' ? 'failed' : 'processing';
     await prRef.update({
       status: newStatus as any,
       providerTransactionId: providerTransactionId || pi.provider_transaction_id,
       updatedAt: new Date(),
     });
 
-    // 6. Non-blocking financial payout notification (Email failure must NEVER rollback payout)
+    // 7. Non-blocking financial payout notification
     try {
       await processPaymentNotifications(
         undefined,
@@ -123,4 +155,11 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+function mapFapshiWebhookStatus(status: string): 'SUCCESS' | 'FAILED' | 'PENDING' {
+  const v = (status || '').toUpperCase().trim();
+  if (v === 'SUCCESSFUL' || v === 'SUCCESS' || v === 'COMPLETED' || v === 'PAID') return 'SUCCESS';
+  if (v === 'FAILED' || v === 'FAIL' || v === 'ERROR' || v === 'CANCELLED' || v === 'EXPIRED' || v === 'REJECTED') return 'FAILED';
+  return 'PENDING';
 }

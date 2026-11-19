@@ -9,6 +9,14 @@
         "firebase-tools@14.15.2",
         "experimental:mcp"
       ]
+    },
+    "playwright": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@playwright/mcp@0.0.38"
+      ]
     }
   }
 }

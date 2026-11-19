@@ -1,9 +1,80 @@
 import { format, formatDistanceToNow, isToday, isYesterday } from 'date-fns';
 
-export function formatCurrency(amount: number, currency = 'XAF'): string {
-  if (currency === 'XAF') return `${amount.toLocaleString()} FCFA`;
-  return new Intl.NumberFormat('fr-CM', { style: 'currency', currency }).format(amount);
+// ── Currency catalog ────────────────────────────────────────────────────────
+// Central registry of supported currencies. decimalPlaces drives both the
+// display formatter and the minor-unit ↔ major-unit conversion.
+export const CURRENCY_CATALOG: Record<string, { code: string; symbol: string; decimalPlaces: number; name: string }> = {
+  XAF: { code: 'XAF', symbol: 'FCFA', decimalPlaces: 0, name: 'Central African CFA Franc' },
+  USD: { code: 'USD', symbol: '$', decimalPlaces: 2, name: 'US Dollar' },
+  XOF: { code: 'XOF', symbol: 'CFA', decimalPlaces: 0, name: 'West African CFA Franc' },
+  EUR: { code: 'EUR', symbol: '€', decimalPlaces: 2, name: 'Euro' },
+  NGN: { code: 'NGN', symbol: '₦', decimalPlaces: 2, name: 'Nigerian Naira' },
+  GBP: { code: 'GBP', symbol: '£', decimalPlaces: 2, name: 'British Pound' },
+};
+
+export function decimalsFor(code: string): number {
+  return CURRENCY_CATALOG[code.toUpperCase()]?.decimalPlaces ?? 2;
 }
+
+export function symbolFor(code: string): string {
+  return CURRENCY_CATALOG[code.toUpperCase()]?.symbol ?? code.toUpperCase();
+}
+
+// ── Formatting ──────────────────────────────────────────────────────────────
+// Strict decimal rule: XAF/XOF = 0 dp, everything else = 2 dp.
+export function formatCurrency(amount: number, currency = 'XAF'): string {
+  const code = currency.toUpperCase();
+  const dp = decimalsFor(code);
+  const sym = symbolFor(code);
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? '-' : '';
+  const formatted = abs.toLocaleString('en-US', {
+    minimumFractionDigits: dp,
+    maximumFractionDigits: dp,
+  });
+  return `${sign}${sym} ${formatted}`;
+}
+
+// Format a minor-unit amount (integer cents/francs) directly.
+export function formatMinor(minor: number, currency = 'XAF'): string {
+  const dp = decimalsFor(currency);
+  const major = minor / 10 ** dp;
+  return formatCurrency(major, currency);
+}
+
+// ── Markup pricing engine ───────────────────────────────────────────────────
+// Display Price = (Provider Cost × (1 + Margin %)) + Fixed Fee
+// All inputs and outputs are in minor units (integers) so there is no float
+// drift. Margin is a fraction (e.g. 0.10 = 10%).
+export interface MarkupInput {
+  providerCostMinor: number;   // what the third-party provider charges us
+  marginPct: number;           // fraction, e.g. 0.10
+  fixedFeeMinor: number;       // flat convenience fee on top
+}
+
+export interface MarkupResult {
+  displayPriceMinor: number;   // what the user pays
+  providerCostMinor: number;
+  marginMinor: number;         // (providerCost × marginPct), rounded
+  fixedFeeMinor: number;
+  grossProfitMinor: number;    // margin + fixed fee
+}
+
+export function computeMarkup(input: MarkupInput): MarkupResult {
+  const { providerCostMinor, marginPct, fixedFeeMinor } = input;
+  // Round at every step to keep minor-unit integers.
+  const marginMinor = Math.max(0, Math.round(providerCostMinor * marginPct));
+  const displayPriceMinor = Math.max(0, providerCostMinor + marginMinor + fixedFeeMinor);
+  return {
+    displayPriceMinor,
+    providerCostMinor,
+    marginMinor,
+    fixedFeeMinor,
+    grossProfitMinor: marginMinor + fixedFeeMinor,
+  };
+}
+
+// ── Date / helpers (unchanged) ──────────────────────────────────────────────
 
 export function formatDate(date: any): string {
   if (!date) return '';

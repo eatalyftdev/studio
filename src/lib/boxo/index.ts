@@ -47,6 +47,22 @@ export type {
 } from './boxo.order.store';
 export { WalletSettlement, SettlementError } from './boxo.settlement';
 export type { BoxoSettlement, BoxoSettlementResult } from './boxo.settlement';
+
+// ── Miniapp adapters (per-category) ─────────────────────────────────────────
+// Importing this barrel registers every built-in adapter (esim, hotels,
+// billpay, games). The webhook route uses the registry to dispatch provider
+// events to the right category handler.
+export {
+  registerAdapter,
+  getAdapter,
+  listAdapters,
+  resolveCategoryIntent,
+} from './adapters';
+export type {
+  MiniappAdapter,
+  MiniappServiceState,
+  MiniappIntentResolution,
+} from './adapters';
 export {
   createOrderIntent,
   createOrderPayment,

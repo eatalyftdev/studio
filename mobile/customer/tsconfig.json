@@ -3,6 +3,12 @@
   "compilerOptions": {
     "strict": true,
     "baseUrl": ".",
+    "moduleResolution": "node",
+    // shared/ lives outside customer/ (sibling under mobile/) so tsc cannot
+    // walk up past mobile/ to find customer/node_modules. rootDirs merges
+    // customer/ and mobile/ into one virtual root whose node_modules is
+    // customer/node_modules — the same resolution Metro uses at runtime.
+    "rootDirs": [".", ".."],
     "paths": {
       "@shared/*": ["../shared/*"]
     }

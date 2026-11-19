@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import {
-  notchSupportsMethod,
+  fapshiSupportsMethod,
   mesombSupportsMethod,
 } from '@/lib/payments/providers/registry';
 import { initiateWithFallback } from '@/lib/payments/router';
@@ -30,14 +30,14 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 /**
- * @fileOverview Payment Initiation Node — Notch Pay (primary) / MeSomb (fallback).
+ * @fileOverview Payment Initiation Node — Fapshi (primary) / Notch Pay (drain).
  *
  * ARCHITECTURE CONTRACT (do not break):
  * ──────────────────────────────────────────────────────────────────────────────
  * 1. This route creates a `transactions` record as "pending" BEFORE dispatch.
  * 2. Gateway routing (see payments/router.ts → initiateWithFallback):
  *      • Order comes from the DB `payment_providers` table (priority 1 =
- *        Notch Pay primary, 2 = MeSomb fallback), env-key fallback when the
+ *        Fapshi primary, 2 = Notch Pay drain), env-key fallback when the
  *        DB is unreachable. Unknown channels → 400 UNSUPPORTED_METHOD.
  *      • Runtime fallback on disabled/missing-keys/health/circuit-open/
  *        timeout/5xx/network error — all under the SAME trxID (no double
@@ -45,8 +45,11 @@ export const dynamic = 'force-dynamic';
  *        before falling back. Every try is logged to `payment_attempts`.
  * 3. Dispatch failure → mark "failed", return 502/503. Dispatch accept →
  *    mark "processing", return { status: "processing" }. Never credit here.
- * 4. The provider WEBHOOK (/api/webhook/notchpay · /api/webhook/mesomb) is the
- *    ONLY place that marks success/failed, credits wallets, activates missions.
+ * 4. The provider WEBHOOK (/api/payments/webhooks/fapshi/collections,
+ *    /api/payments/webhooks/fapshi/disbursements) is the ONLY place that
+ *    marks success/failed, credits wallets, activates missions.
+ *
+ * Fapshi supports MTN / Orange Mobile Money only. No card payments.
  *
  * Reference contract (payments/reference.ts):
  *    EATALYFT-<SERVICE_TYPE>[-<AGENCY_SLUG>][-<BRANCH_SLUG>]-<UNIQUE_ID>
@@ -90,11 +93,15 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
       );
     }
 
-    const isCard = rawService.toUpperCase() === 'CARD';
-    const isWallet = rawService.toUpperCase() === 'WALLET';
+    // Faphi supports MTN / Orange Mobile Money only. No cards, no wallet-hosted checkout.
+    const s = rawService.toUpperCase().trim();
+    if (s !== 'MTN' && s !== 'ORANGE' && s !== 'CM.MTN' && s !== 'CM.ORANGE' && s !== 'MOBILE' && s !== 'MOMO') {
+      return NextResponse.json({ error: 'UNSUPPORTED_METHOD' }, { status: 400 });
+    }
+
     const rawPhone = phoneNumber ? String(phoneNumber).replace(/\D/g, '') : '';
-    // CARD and WALLET settle through hosted checkout — no handset to prompt.
-    if (!isCard && !isWallet && rawPhone.length < 9) {
+    // All Faphi payments go through Direct Pay (phone prompt) — handset required.
+    if (rawPhone.length < 9) {
       return NextResponse.json({ error: 'INVALID_PHONE' }, { status: 400 });
     }
 
@@ -175,8 +182,8 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
 
     // ── 3b. Channel validation (routing itself happens at dispatch) ────────
     //    Unknown channels are rejected here; everything known goes through
-    //    the DB-driven fallback router (Notch Pay → MeSomb).
-    if (!notchSupportsMethod(rawService) && !mesombSupportsMethod(rawService)) {
+    //    the DB-driven fallback router (Fapshi → Notch Pay drain).
+    if (!fapshiSupportsMethod(rawService) && !mesombSupportsMethod(rawService)) {
       return NextResponse.json({ error: 'UNSUPPORTED_METHOD' }, { status: 400 });
     }
     const methodUpper = rawService.toUpperCase();
@@ -205,13 +212,9 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     const transactionRef = db.collection('transactions').doc(trxID);
     const userTransactionRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(trxID);
 
-    const methodLabel = isCard
-      ? 'Card'
-      : rawService.toUpperCase() === 'ORANGE'
-        ? 'Orange Money'
-        : rawService.toUpperCase() === 'WALLET'
-          ? 'Wallet'
-          : 'MTN Mobile Money';
+    const methodLabel = rawService.toUpperCase() === 'ORANGE'
+      ? 'Orange Money'
+      : 'MTN Mobile Money';
 
     // Shared multi-service tracking fields (mirrored on both docs + Supabase).
     // `service` + `uid` back the composite indexes in firestore.indexes.json
@@ -424,7 +427,9 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     });
 
     // ── 9. Return "dispatched/processing" + trxID to client ──────────────────
-    // MTN/Orange: "check your phone". Card: open authorizationUrl in hosted page.
+    // MTN/Orange: "check your phone". Fapshi has no card payments, so there is
+    // no hosted-checkout URL to open (authorizationUrl is null for Direct Pay).
+    const isCard = false;
     return NextResponse.json({
       success: true,
       status: 'processing',

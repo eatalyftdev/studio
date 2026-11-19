@@ -38,7 +38,7 @@ export interface BoxoConnectResponse {
 // https://boxo.mintlify.app/host-apps/BoxoPayments. The platform POSTs the
 // host "Create order payment URL" and "Get order payment status URL".
 
-export type BoxoPaymentStatus = 'in_process' | 'paid' | 'cancelled' | 'failed' | 'expired';
+export type BoxoPaymentStatus = 'in_process' | 'paid' | 'cancelled' | 'failed' | 'expired' | 'fulfilled' | 'refunded';
 
 export interface BoxoOrderItem {
   product_name?: string;

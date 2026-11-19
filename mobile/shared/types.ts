@@ -19,6 +19,10 @@ export interface Ride {
   id: string;
   userId: string;
   driverId?: string;
+  driverName?: string;
+  driverRating?: number;
+  driverPhone?: string;
+  vehiclePlate?: string;
   status:
     | 'pending'
     | 'searching'
@@ -100,12 +104,18 @@ export interface Restaurant {
   id: string;
   name: string;
   photoUrl?: string;
+  logo?: string;
   cuisine?: string;
+  category?: string;
   rating?: number;
+  totalReviews?: number;
   deliveryFee: number;
+  minOrder?: number;
   estimatedTime?: string;
   isOpen: boolean;
   address?: string;
+  coords?: { lat: number; lng: number };
+  description?: string;
 }
 
 export interface MenuItem {
