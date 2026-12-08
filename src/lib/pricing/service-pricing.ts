@@ -50,6 +50,37 @@ export const DEFAULT_SERVICE_PRICING_POLICY: ServicePricingPolicy = {
   boxoCombinedFeeMaxPercent: 5,
 };
 
+export function mergeServicePricingPolicy(
+  partial?: Partial<ServicePricingPolicy> | null,
+): ServicePricingPolicy {
+  const p = partial ?? {};
+  return {
+    ...DEFAULT_SERVICE_PRICING_POLICY,
+    ...p,
+    version: Math.max(1, Math.floor(Number(p.version ?? DEFAULT_SERVICE_PRICING_POLICY.version))),
+    boxoMarkupPercent: {
+      ...DEFAULT_SERVICE_PRICING_POLICY.boxoMarkupPercent,
+      ...(p.boxoMarkupPercent ?? {}),
+    },
+    // The 3–5% Boxo combined-fee guardrail is a platform policy, not an admin
+    // control. Admins can adjust the components but cannot disable the guard.
+    boxoCombinedFeeMinPercent: 3,
+    boxoCombinedFeeMaxPercent: 5,
+  };
+}
+
+export function validateServicePricingPolicy(policy: ServicePricingPolicy): void {
+  assertPercent(policy.platformFeePercent, 'platformFeePercent');
+  for (const category of Object.keys(DEFAULT_SERVICE_PRICING_POLICY.boxoMarkupPercent) as BoxoServiceCategory[]) {
+    const markup = policy.boxoMarkupPercent[category];
+    assertPercent(markup, `boxoMarkupPercent.${category}`);
+    const combined = markup + policy.platformFeePercent;
+    if (combined < 3 || combined > 5) {
+      throw new Error(`BOXO_COMBINED_FEE_OUT_OF_RANGE:${category}`);
+    }
+  }
+}
+
 function assertPercent(value: number, field: string): void {
   if (!Number.isFinite(value) || value < 0 || value > 100) {
     throw new Error(`INVALID_PRICING_POLICY:${field}`);
