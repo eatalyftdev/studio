@@ -2,8 +2,14 @@ import type { ConfigOptions } from '@appboxo/expo-boxo-sdk';
 
 type BoxoModule = typeof import('@appboxo/expo-boxo-sdk');
 
-const CLIENT_ID = process.env.EXPO_PUBLIC_BOXO_CLIENT_ID ?? 'host_ncwRqnsen7lh';
-const MINIAPP_ID = process.env.EXPO_PUBLIC_BOXO_MINIAPP_ID ?? 'app_iUygGr';
+const CLIENT_ID = process.env.EXPO_PUBLIC_BOXO_CLIENT_ID?.trim();
+const MINIAPP_ID = process.env.EXPO_PUBLIC_BOXO_MINIAPP_ID?.trim();
+
+function assertBoxoConfiguration(): asserts CLIENT_ID is string {
+  if (!CLIENT_ID || !MINIAPP_ID) {
+    throw new Error('BOXO_NOT_CONFIGURED: set the public host client ID and approved miniapp ID for this build.');
+  }
+}
 
 let cachedModule: BoxoModule | null = null;
 
@@ -38,6 +44,7 @@ function configFor(userId?: string, language?: string): ConfigOptions {
 }
 
 export async function openBoxoServices(userId?: string, language?: string): Promise<void> {
+  assertBoxoConfiguration();
   const Boxo = loadBoxo();
   Boxo.setConfig(configFor(userId, language));
   Boxo.openMiniapp({
