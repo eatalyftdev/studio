@@ -1,0 +1,130 @@
+# Bus Ticket Settlement, Commission and Delivery Requirements
+
+**Status:** Owner requirements captured; implementation pending source-code and ledger audit  
+**Scope:** Bus tickets, agencies, passenger bookings, wallet/provider payments, admin settlement, SMS and WhatsApp delivery
+
+## 1. Parties and booking model
+
+The booking/payment model must distinguish:
+- **Payer / purchaser:** the authenticated user who funds the booking.
+- **Passenger / beneficiary:** the person whose name and travel details appear on the ticket.
+- **Agency:** the transport operator entitled to the ticket fare, subject to any approved commission.
+- **EataLyft platform/admin:** recipient of the separately configured ticket/service fee and any separately approved commission allocation.
+- **Other service beneficiaries:** handymen, nannies and other marketplace providers must use the same central ledger/payment infrastructure but their own service-specific settlement policies.
+
+A user must be able to book:
+1. A ticket for themselves; or
+2. A ticket for another passenger.
+
+Purchaser identity and passenger identity/contact details must be stored separately. The booking flow must clearly capture the passenger's name and required travel details, plus the number/email/WhatsApp destination used for ticket delivery. Do not assume the purchaser is the passenger.
+
+## 2. Bus ticket money flow — required audit
+
+The owner describes the intended ticket payment as having distinct monetary components:
+
+1. **Agency ticket fare:** the fare amount owed to the transport agency.
+2. **Ticket/service fee:** an additional fee shown at checkout and credited to the EataLyft admin/platform wallet.
+3. **Commission:** an additional commission allocation that must be identified and verified separately. Its calculation basis, payer, recipient and relationship to the ticket fee are not yet confirmed.
+
+The current implementation must be audited to establish whether these components already exist, whether the admin wallet exists, and whether the amounts are posted correctly. Do not infer implementation from UI labels or a pricing constant.
+
+### Required invariants
+
+- The agency fare must be credited to the correct agency's ledger account/wallet, not silently mixed with EataLyft revenue.
+- The ticket/service fee must be credited to a distinct EataLyft admin/platform ledger account.
+- Any commission must be represented as a separate, traceable allocation with an explicit policy and beneficiary.
+- A single successful payment must create one balanced, idempotent set of ledger postings.
+- Wallet-funded bookings must debit/reserve the purchaser's wallet and allocate the agency/platform amounts atomically.
+- External-provider-funded bookings must not credit agency/admin wallets until the payment is authoritatively confirmed.
+- Failed, pending, expired, reversed and refunded payments must not leave spendable agency/admin balances.
+- Duplicate callbacks, retries or concurrent booking requests must not create duplicate tickets, fees, commissions or wallet credits.
+- Wallet balances are derived from the authoritative ledger; a cached balance is not a second source of truth.
+- Record gross paid, agency fare, ticket fee, commission, provider fee, refunds/reversals and net settlement separately. Snapshot the applied fee/commission policy on each transaction so later admin changes do not rewrite history.
+
+### Commission questions that must be resolved before coding
+
+The owner has confirmed that commission also exists, but the following are not yet established:
+- Is commission deducted from the agency fare, added on top of the checkout total, or calculated from the ticket fee?
+- Who pays it: passenger, agency or EataLyft?
+- Who receives it: EataLyft, an agency/referral party or another beneficiary?
+- Is the commission fixed per ticket, percentage-based, agency-configurable or admin-configurable?
+- Is the commission distinct from the ticket/service fee, or is one a component of the other?
+
+Do not double-charge the passenger or double-credit EataLyft by treating the ticket fee and commission as the same revenue without an explicit policy.
+
+## 3. Central payment service
+
+All ticket payments must go through the central EataLyft Payment Service:
+- Bus booking code requests a payment using a stable service-specific reference and amount breakdown.
+- The payment service handles provider selection, idempotency, payment states, callback verification, reconciliation and refunds.
+- Maviance Smobilpay is the only active provider in the approved initial target.
+- Wallet payment is an internal ledger transfer, not an external provider call.
+- Payment provider fees and EataLyft ticket fees/commissions are separate accounting dimensions.
+- Service modules must not directly call provider SDKs or write their own wallet/ledger entries.
+
+## 4. Ticket issuance and public access
+
+- A ticket is issued only after the booking is confirmed as paid (or otherwise explicitly authorized by the business policy).
+- Each ticket has a stable internal ID, human-readable reference, QR/validation token, journey/agency details and passenger details.
+- A public ticket link must use an unguessable, revocable or expiring opaque token; never expose sequential database IDs or unrestricted passenger records.
+- The public page must expose only the minimum information needed to view/validate the ticket. Sensitive passenger data must be minimized and protected.
+- The QR code and public link must resolve to the same canonical ticket record and reflect cancellation/refund/validation status.
+- Ticket validation by the agency/station must be authenticated and auditable; public viewing must not imply permission to mark a ticket as boarded or consumed.
+
+## 5. SMS and WhatsApp ticket notifications
+
+Create a centralized notification service, analogous in structure to the payment service, with channel adapters and durable delivery records.
+
+### Trigger
+
+- Send ticket notifications only after payment confirmation and successful ticket issuance.
+- Trigger from a durable outbox/event so provider or messaging outages do not roll back a paid booking.
+- Use an idempotency key per ticket, recipient and notification type to prevent duplicate sends.
+- Retry transient failures with bounded backoff; retain delivery status, provider message ID, attempt count and failure reason.
+
+### SMS
+
+- Send a concise confirmation SMS to the verified/available phone number selected for the booking.
+- Include ticket reference, route/journey summary and a short ticket link where supported.
+- Respect phone-number country code normalization and user notification preferences.
+- Audit the current SMS provider and existing OTP/WhatsApp configuration before choosing or adding an SMS provider. Do not assume an OTP provider is suitable for transactional ticket SMS.
+
+### WhatsApp
+
+- Send a WhatsApp ticket notification containing a branded ticket presentation (approved image or PDF/document template as supported by the provider), ticket summary and secure ticket link.
+- Use approved WhatsApp Business templates where the provider/Meta policy requires them; OTP templates are not automatically valid for ticket delivery.
+- Confirm the correct recipient: passenger, purchaser, or both according to the user's choice and consent.
+- Keep the public link secure and avoid placing unnecessary personal data in the message body or preview.
+- Existing WhatsApp Cloud API credentials may be present for OTP flows; audit current webhook, template and messaging permissions before reusing them.
+
+## 6. Audit plan before implementation
+
+Inspect the current `main` code and archived schema for:
+- Bus fare calculation and the existing fixed/percentage ticket fee.
+- Agency wallet/account model and admin/platform wallet/account model.
+- Ledger posting rules and wallet balance derivation.
+- Agency commission configuration and any existing settlement/payout job.
+- Booking and ticket state transitions, QR generation, public ticket route and station validation.
+- Wallet-funded and external-provider-funded checkout paths.
+- SMS provider integration, WhatsApp Cloud API integration, templates, webhook verification and delivery logs.
+- Handyman and nanny marketplace settlement/commission paths so they use the shared ledger without sharing bus-specific policy.
+
+Trace each flow from checkout UI → API/service → payment intent → authoritative payment confirmation → ledger postings → ticket issuance → notifications → agency settlement/reconciliation.
+
+## 7. Acceptance tests
+
+At minimum, staging tests must cover:
+- Self-booking and booking for another passenger.
+- Wallet payment and external-provider payment.
+- Correct agency fare and platform ticket-fee posting.
+- Commission posting after its policy is approved.
+- Insufficient wallet funds, payment failure, timeout and duplicate callback.
+- Concurrent requests and duplicate booking prevention.
+- Refund/cancellation and reversal of all relevant ledger allocations.
+- Ticket public link and QR validation, including revoked/expired tickets.
+- SMS success, retry and permanent failure.
+- WhatsApp success, template rejection, retry and permanent failure.
+- Passenger/purchaser recipient selection and consent.
+- Agency/admin reconciliation against ledger totals.
+
+**No production wallet, ledger, payment provider, SMS or WhatsApp configuration is changed by this requirements document.**
