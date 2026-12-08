@@ -18,6 +18,7 @@ import {
 } from '@/lib/meta-whatsapp';
 import { logger } from '@/lib/server-logger';
 import { redactPii } from '@/lib/log-redact';
+import { canSendExternalNotification } from '@/lib/environment/notifications';
 
 /* ── Event Enum ─────────────────────────────────────────────────────────────── */
 
@@ -319,6 +320,13 @@ export async function notifyUser(
   event: NotificationEvent,
   params: Record<string, string | number>
 ): Promise<void> {
+  if (!canSendExternalNotification({ userId: user.id, recipient: user.phone || user.email })) {
+    logger.info('[Notifications] Staging outbound notification suppressed', {
+      extra: { userId: user.id, event, channels },
+    });
+    return;
+  }
+
   const dispatchers: Promise<void>[] = [];
 
   for (const ch of channels) {
