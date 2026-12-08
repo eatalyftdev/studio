@@ -1,9 +1,9 @@
 # EataLyft MariaDB Migration — Implementation Plan
 
 **Target repository:** `eatalyftdev/studio`  
-**Target branch:** `staging`  
+**Target branch:** `main`  
 **Architecture:** Next.js 15 + Expo + MariaDB + Firebase  
-**Status:** Phase 0 repository review in progress; implementation gates recorded below  
+**Status:** Phase 0 repository review in progress; branch reconciliation and staging deployment preparation  
 **Production policy:** no automatic production deployment; production remains a manually approved release.
 
 ## Approved architecture decisions
@@ -166,15 +166,17 @@ Exit criteria:
 - Staging acceptance complete.
 - Production release remains manual and separately approved.
 
-## CI and Git operating model
+## CI, Git and release operating model
 
-- Branches used for this workflow: `staging` and `main` only.
-- Pushes to `staging`: run blocking CI; staging deployment can be enabled only after the VPS deployment contract and GitHub environment secrets are verified.
-- Pull requests targeting either `staging` or `main`: run blocking CI.
-- Pushes to `main`: run blocking CI; no production deployment is triggered.
-- Promotion: review and merge `staging` into `main` through a pull request after staging acceptance.
-- Production: manual deployment by the owner; no push-to-main or merge-to-main automatic production deployment.
-- Configure GitHub branch protection/rulesets to require CI checks and prevent force pushes/deletion. These repository settings must be verified in GitHub Settings; workflow YAML alone does not enforce them.
+- GitHub `main` is the only long-lived source-of-truth branch. Staging is an environment, not a Git branch.
+- All approved work is merged into `main` through reviewed pull requests from short-lived task branches.
+- Pushes to `main` and pull requests targeting `main` run blocking CI.
+- The intended release pipeline builds once from the exact `main` commit, deploys the immutable artifact to VPS staging, and records its commit SHA and checksum.
+- After staging acceptance, the owner manually approves promotion of the exact same artifact to production. Production must never rebuild from a later source revision or deploy automatically on push/merge.
+- SPanel must not independently poll GitHub, pull and rebuild. GitHub Actions owns build/package/deploy orchestration once the deployment contract is verified.
+- Do not configure staging deployment until host, SSH access, exact path, runtime, process manager, health URL, secrets and rollback are verified.
+- Keep Vercel as rollback until VPS staging is accepted; retain Sentry. Remove Vercel integration and stale variables only in a later verified retirement step.
+- Configure GitHub rulesets/branch protection to require CI and prevent force pushes/deletion. Verify settings in GitHub; YAML alone does not enforce them.
 
 ## Explicit blockers — do not bypass
 
@@ -183,7 +185,7 @@ The following are required before executing the corresponding phases:
 1. A verified, read-only PostgreSQL export and access to its schema/catalog. No production database credentials should be pasted into chat or committed.
 2. MariaDB staging database endpoint, database name and restricted user provisioned by the server owner. Keep credentials in GitHub Environment secrets or the server secret store.
 3. Confirmation of actual MariaDB server version, bind address, TLS/network path and backup/restore procedure.
-4. A verified staging Firestore database ID and production Firestore database ID, plus a decision on shared Firebase Auth/RTDB/Storage/FCM isolation.
+4. Development and staging are requested to share one Firebase project/database with environment-specific data namespaces. Production Firebase isolation is a separate unresolved decision; verify RTDB, Storage, FCM and Auth sharing implications before production changes.
 5. Maviance sandbox/test credentials configured privately and verified; no real credentials in Git.
 6. Verified VPS deployment contract: host, SSH port/user, staging app path, runtime process name, health URL, build mode, upload/release strategy and rollback command.
 7. Repository-wide dependency inventory. The GitHub code-search API was rate-limited during this review, so the initial findings above are not a complete symbol-level inventory.
@@ -191,7 +193,7 @@ The following are required before executing the corresponding phases:
 **No production database, Firebase resource, DNS record, payment provider, or live service is changed by this document.**
 
 
-## Newly verified branch-alignment blocker (2026-12-08)
+## Branch reconciliation record (2026-12-08)
 
 The branch comparison after the initial staging commits found:
 
@@ -204,12 +206,12 @@ The latest main commit is `fdb2f72d1d5585e9be967ea5faf7ba3b4e94dff5` (`merge: pu
 
 That proposal conflicts with the owner's current, explicit decision: **retain payment functionality with Maviance Smobilpay as the only active provider**, and migrate the authoritative financial ledger to MariaDB. The purge plan is therefore historical/proposed material, not the approved target architecture. Do not merge main wholesale into staging or copy its payment removals into the migration implementation.
 
-Before branch reconciliation:
-1. Compare all 15 main commits and identify changes that are compatible with the approved product scope.
-2. Preserve the owner's Maviance-only payment requirement and the required payment flows for retained services.
-3. Reconcile the archived `legacy/schema/` SQL history with the staging branch's Supabase migration inventory; do not execute reverse files.
-4. Prepare a reviewed `main` → `staging` integration plan that explicitly lists retained, restored and excluded files.
-5. Do not merge, force-push, reset or delete either long-lived branch until the reconciliation diff is reviewed.
+Reconciliation rules:
+1. Preserve all approved `main` history and inspect all staging-only commits before integrating them.
+2. Keep payment functionality and the Maviance-only target; do not apply the payment purge proposal.
+3. Reconcile the archived `legacy/schema/` SQL history with the Supabase migration inventory; never execute reverse files as a migration shortcut.
+4. Integrate only reviewed, approved staging-only documentation and CI changes into `main`.
+5. Do not force-push, reset or delete either branch during reconciliation. After integration, treat `main` as canonical and staging as a deployment environment, not a development branch.
 
 The full GitHub code-search endpoint returned HTTP 429 during this pass. Therefore the symbol-level inventory remains incomplete; the existing repository search must be resumed when the API rate limit clears.
 
@@ -221,10 +223,10 @@ The GitHub Actions run on the current main head reported `EBADENGINE` warnings f
 
 ## GitHub Actions preparation status
 
-The staging branch now contains these CI configuration changes:
-- `.github/workflows/check.yml` runs the blocking web checks on pushes to `staging` and `main`, pull requests targeting either branch, and manual `workflow_dispatch`.
+The reconciliation candidate contains CI configuration changes:
+- `.github/workflows/check.yml` runs blocking web checks on pushes to `main`, pull requests targeting `main`, and manual `workflow_dispatch`.
 - `.github/workflows/check.yml` uses Node.js 22.
-- `.github/workflows/mobile.yml` uses Node.js 22 for its mobile checks.
+- `.github/workflows/mobile.yml` uses Node.js 22 for mobile checks.
 
 This automates validation only. It does not SSH to the VPS, deploy staging, or deploy production. The current repository inspection does not establish a verified deployment path, PM2 process name, app build mode, staging/production environment secrets, health-check URL or rollback command. A deploy workflow must not be fabricated until those are verified.
 
