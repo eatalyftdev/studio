@@ -144,3 +144,15 @@ The first source inspection found important existing rules, but they are not yet
 - No SMS adapter was found at the initially checked path `src/lib/notifications/sms.ts`; this is not proof that no SMS provider exists elsewhere. A repository-wide inventory is still required.
 
 **Conclusion:** the 500 XAF booking fee and 95/5 split are visible in a pricing calculator, but the admin wallet, agency wallet credit, commission beneficiary, direct-booking remainder, and actual ledger postings are **not verified**. Do not change fee percentages or wallet balances until the complete booking → payment → ledger → settlement path is traced and reconciled.
+
+
+## 9. Initial notification code evidence (main, 2026-12-08)
+
+- `src/lib/whatsapp/triggers/bus.ts` already defines `notifyBusBookingConfirmed()`. It sends the `eatalyft_bus_booking_confirmed` WhatsApp template to `booking.passenger.phone` with passenger, booking reference, route, departure, boarding/dropoff points, seats, fare and operator. It also sends an admin alert.
+- `src/lib/notifications.ts` already defines `BUS_TICKET_BOOKED`, `BUS_TICKET_CANCELLED` and `BUS_QR_CODE` events and maps bus events to WhatsApp templates.
+- `src/lib/whatsapp/sendMessage.ts` is already the shared WhatsApp Cloud API sender. It supports template, text and media sends, retry/dead-letter handling, but currently persists WhatsApp delivery logs and dead letters in Firestore.
+- `src/ai/flows/bus-notification-flow.ts` separately sends FCM boarding/departure notifications. It is a trip-status notification flow, not proof that the ticket PDF/QR is sent at purchase.
+- The inspected bus WhatsApp trigger sends booking details, but its source does not itself attach a ticket image/PDF or public ticket URL. We must inspect its callers, template definition and ticket generation before changing it.
+- A dedicated SMS sender was not found in the initial path inventory. The repository has notification and WhatsApp modules, but the SMS provider/channel must be searched and verified before adding another integration.
+
+**Implementation direction:** retain and consolidate the existing WhatsApp sender rather than creating a duplicate WhatsApp client. Extend the notification domain with a provider-neutral SMS channel adapter, and move durable notification/delivery records to MariaDB with an outbox. The bus ticket-issued event should carry a secure public ticket URL and a generated ticket document/media reference. Verify that the event is emitted only after confirmed payment and successful ticket issuance.
