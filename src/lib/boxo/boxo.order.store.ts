@@ -10,6 +10,7 @@
  * `miniapp_order_id` can never write outside the collection or contain `/`.
  */
 import type { BoxoPaymentStatus } from './boxo.types';
+import type { PriceSnapshot } from '@/lib/pricing/service-pricing';
 
 export type BoxoIntentStatus = 'pending' | 'consumed' | 'cancelled';
 
@@ -33,7 +34,14 @@ export interface BoxoOrderPaymentRecord {
   clientId: string;
   hostappUserId: string;
   miniappOrderId: string | null;
+  /** Original amount supplied by Boxo; never overwrite this source value. */
   amount: number;
+  /** Amount collected from the EataLyft customer, including EataLyft fees. */
+  customerAmount?: number;
+  /** Immutable EataLyft fee calculation captured when this order was created. */
+  pricingSnapshot?: PriceSnapshot;
+  /** Boxo wholesale amount when supplied by the documented order payload. */
+  boxoWholesaleAmount?: number | null;
   currency: string;
   status: BoxoPaymentStatus;
   failReason: string | null;
