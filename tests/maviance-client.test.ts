@@ -69,11 +69,11 @@ test('Maviance quote and collect use documented request shapes', async () => {
   });
   assert.equal(collection.ptn, 'PTN-1');
   assert.equal(collection.status, 'PENDING');
-  assert.deepEqual(JSON.parse(String(calls[2].init?.body)), {
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), {
     payItemId: 'PAY-ITEM-1',
     amount: 5000,
   });
-  assert.deepEqual(JSON.parse(String(calls[3].init?.body)), {
+  assert.deepEqual(JSON.parse(String(calls[2].init?.body)), {
     quoteId: 'Q-1',
     serviceNumber: '237670000000',
     customerPhonenumber: '237670000000',
