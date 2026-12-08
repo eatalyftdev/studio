@@ -156,3 +156,21 @@ The first source inspection found important existing rules, but they are not yet
 - A dedicated SMS sender was not found in the initial path inventory. The repository has notification and WhatsApp modules, but the SMS provider/channel must be searched and verified before adding another integration.
 
 **Implementation direction:** retain and consolidate the existing WhatsApp sender rather than creating a duplicate WhatsApp client. Extend the notification domain with a provider-neutral SMS channel adapter, and move durable notification/delivery records to MariaDB with an outbox. The bus ticket-issued event should carry a secure public ticket URL and a generated ticket document/media reference. Verify that the event is emitted only after confirmed payment and successful ticket issuance.
+
+
+## 10. Owner clarification — confirmed bus pricing and agency allocation (2026-12-08)
+
+These decisions supersede the earlier default pricing examples in this document:
+
+- Platform ticket fee: **200 XAF per seat**, added to the passenger's checkout total for each seat.
+- Base ticket fare allocation: **100% to the transport agency's wallet/ledger account**.
+- Remove the agency shop/sub-agent split entirely. There is one agency beneficiary for the full base fare.
+- Bus commission remains **0% and inactive by default**.
+- The bus commission setting must remain visible in the admin panel and editable for future activation. Editing the setting must not retroactively alter prior bookings; the applied rate and policy version must be snapshotted per transaction.
+- The 200 XAF platform ticket fee is separate from the agency fare and is credited to the EataLyft platform/admin ledger account.
+- Fee multiplication is per seat: for N seats, the platform fee is 200 × N XAF. The fee is not a single 200 XAF charge per booking.
+- Example only: 2 seats with base fare 5,000 XAF each produce agency fare 10,000 XAF, platform ticket fee 400 XAF, checkout total 10,400 XAF before any separately applicable provider fee/tax. The agency receives 10,000 XAF; the platform account receives 400 XAF.
+
+Implementation must remove the obsolete 500 XAF default and all 95%/5% agency/sub-agent allocation logic from active bus pricing/settlement paths. Keep historical records and migrations intact; do not rewrite prior transactions. The admin control should allow future commission configuration but remain disabled at 0% until explicitly enabled by an authorized admin.
+
+**Acceptance test update:** one seat adds 200 XAF; multiple seats multiply it; the agency receives 100% of base fare; the platform account receives only the ticket fee while bus commission is disabled; commission admin settings are visible, editable, permission-controlled and transaction-snapshotted.
