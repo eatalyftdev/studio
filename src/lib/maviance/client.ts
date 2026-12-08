@@ -60,6 +60,15 @@ export function isMavianceConfigured(): boolean {
 export class MavianceClient {
   private accessToken: string | null = null;
   private tokenExpiresAt = 0;
+  private readonly catalogCache = new Map<string, { expiresAt: number; value: unknown }>();
+
+  private async cachedCatalog<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const cached = this.catalogCache.get(key);
+    if (cached && this.now() < cached.expiresAt) return cached.value as T;
+    const value = await load();
+    this.catalogCache.set(key, { value, expiresAt: this.now() + 24 * 60 * 60 * 1000 });
+    return value;
+  }
 
   constructor(
     private readonly config: MavianceConfig,
@@ -132,19 +141,21 @@ export class MavianceClient {
   }
 
   getMerchants<T = unknown[]>(): Promise<T> {
-    return this.request<T>('merchant');
+    return this.cachedCatalog('merchant', () => this.request<T>('merchant'));
   }
 
   getServices<T = unknown[]>(merchant: string): Promise<T> {
-    return this.request<T>('service', { query: { merchant } });
+    return this.cachedCatalog(`service:${merchant}`, () => this.request<T>('service', { query: { merchant } }));
   }
 
   getCollectionPackages<T = unknown[]>(merchant?: string, serviceid?: string): Promise<T> {
-    return this.request<T>('cashout', { query: { merchant, serviceid } });
+    return this.cachedCatalog(`cashout:${merchant ?? '*'}:${serviceid ?? '*'}`, () =>
+      this.request<T>('cashout', { query: { merchant, serviceid } }));
   }
 
   getPayoutPackages<T = unknown[]>(merchant?: string, serviceid?: string): Promise<T> {
-    return this.request<T>('cashin', { query: { merchant, serviceid } });
+    return this.cachedCatalog(`cashin:${merchant ?? '*'}:${serviceid ?? '*'}`, () =>
+      this.request<T>('cashin', { query: { merchant, serviceid } }));
   }
 
   getBills<T = unknown[]>(merchant: string, serviceid: string, serviceNumber: string): Promise<T> {
@@ -152,15 +163,18 @@ export class MavianceClient {
   }
 
   getTopups<T = unknown[]>(merchant?: string, serviceid?: string): Promise<T> {
-    return this.request<T>('topup', { query: { merchant, serviceid } });
+    return this.cachedCatalog(`topup:${merchant ?? '*'}:${serviceid ?? '*'}`, () =>
+      this.request<T>('topup', { query: { merchant, serviceid } }));
   }
 
   getVouchers<T = unknown[]>(merchant?: string, serviceid?: string): Promise<T> {
-    return this.request<T>('voucher', { query: { merchant, serviceid } });
+    return this.cachedCatalog(`voucher:${merchant ?? '*'}:${serviceid ?? '*'}`, () =>
+      this.request<T>('voucher', { query: { merchant, serviceid } }));
   }
 
   getProducts<T = unknown[]>(merchant?: string, serviceid?: string): Promise<T> {
-    return this.request<T>('product', { query: { merchant, serviceid } });
+    return this.cachedCatalog(`product:${merchant ?? '*'}:${serviceid ?? '*'}`, () =>
+      this.request<T>('product', { query: { merchant, serviceid } }));
   }
 
   getSubscriptions<T = unknown[]>(merchant: string, serviceid: string, serviceNumber: string): Promise<T> {
