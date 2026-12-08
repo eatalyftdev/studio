@@ -1,3 +1,4 @@
+import { canSendExternalNotification } from '@/lib/environment/notifications';
 import {
   type EmailProvider,
   type SendEmailInput,
@@ -80,6 +81,10 @@ export class EmailService {
   ): Promise<EmailServiceResult> {
     const { template, to, variables, idempotencyKey, tags, metadata, from, replyTo } = options;
     const recipientStr = Array.isArray(to) ? to.join(', ') : to;
+    const userId = metadata?.userId;
+    if (!canSendExternalNotification({ userId, recipient: recipientStr })) {
+      return { success: false, error: 'STAGING_NOTIFICATION_SUPPRESSED' };
+    }
 
     // 1. Idempotency Check
     if (idempotencyKey) {
@@ -195,6 +200,12 @@ export class EmailService {
    * Sends a raw email (subject, html, text) using the configured provider.
    */
   async sendRaw(input: SendEmailInput): Promise<EmailServiceResult> {
+    if (!canSendExternalNotification({
+      userId: input.metadata?.userId,
+      recipient: Array.isArray(input.to) ? input.to.join(', ') : input.to,
+    })) {
+      return { success: false, error: 'STAGING_NOTIFICATION_SUPPRESSED' };
+    }
     try {
       const provider = this.getProvider();
       const result = await provider.send(input);
