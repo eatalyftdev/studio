@@ -55,8 +55,27 @@ function assertConfiguredFirebaseProjectMatchesClient(): void {
   }
 }
 
+function resolveRealtimeDatabaseUrl(projectId?: string): string | undefined {
+  const environment = firebaseDeploymentEnvironment(
+    process.env.EATALYFT_ENVIRONMENT,
+    process.env.NODE_ENV,
+  );
+  const productionUrl = process.env.FIREBASE_DATABASE_URL ||
+    (projectId ? `https://${projectId}-default-rtdb.firebaseio.com` : undefined);
+  const stagingUrl = process.env.STAGING_FIREBASE_DATABASE_URL;
+  if (environment === 'staging') {
+    if (!stagingUrl || stagingUrl === productionUrl) {
+      throw new Error('[firebase-admin] Staging must use a separately provisioned Realtime Database instance.');
+    }
+    return stagingUrl;
+  }
+  return productionUrl;
+}
+
 export function getAdminApp(): App | null {
   assertConfiguredFirebaseProjectMatchesClient();
+  const configuredProjectId = process.env.FIREBASE_PROJECT_ID;
+  const databaseURL = resolveRealtimeDatabaseUrl(configuredProjectId);
   if (_app) return _app;
   const existing = getApps();
   if (existing.length > 0) { _app = existing[0]; return _app; }
@@ -83,7 +102,7 @@ export function getAdminApp(): App | null {
     if (projectId && clientEmail && privateKey) {
       _app = initializeApp({
         credential: cert({ projectId, clientEmail, privateKey }),
-        databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
+        databaseURL,
       });
       logColdStartOnce();
       return _app;
@@ -91,7 +110,11 @@ export function getAdminApp(): App | null {
 
     const jsonKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     if (jsonKey) {
-      _app = initializeApp({ credential: cert(JSON.parse(jsonKey)) });
+      const serviceAccount = JSON.parse(jsonKey);
+      _app = initializeApp({
+        credential: cert(serviceAccount),
+        databaseURL: resolveRealtimeDatabaseUrl(serviceAccount.project_id),
+      });
       logColdStartOnce();
       return _app;
     }
