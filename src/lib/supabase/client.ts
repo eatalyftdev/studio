@@ -88,5 +88,5 @@ function makeNoopClient(): SupabaseClient {
       getUser: () => Promise.resolve({ data: { user: null }, error: null }),
       signOut: () => Promise.resolve({ error: null }),
     },
-  } as SupabaseClient;
+  } as unknown as SupabaseClient;
 }

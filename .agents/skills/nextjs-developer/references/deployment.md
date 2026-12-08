@@ -57,7 +57,7 @@ vercel --prod
 
 ```bash
 # .env.local (not committed)
-DATABASE_URL="postgresql://user:pass@localhost:5432/db"
+DATABASE_URL="${DATABASE_URL}"
 NEXTAUTH_SECRET="your-secret"
 
 # .env.production (committed, public vars only)
@@ -175,7 +175,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/myapp
+      - DATABASE_URL=${DATABASE_URL}
       - NEXTAUTH_URL=http://localhost:3000
       - NEXTAUTH_SECRET=your-secret
     depends_on:
