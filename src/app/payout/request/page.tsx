@@ -76,7 +76,7 @@ function PayoutRequestContent() {
         PAYOUT_METHODS.find(m => m.id === method) || PAYOUT_METHODS[0]
     , [method]);
 
-    const platformFeePercent = financeSettings?.payoutFeePercent ?? 2.5;
+    const platformFeePercent = 0; // Withdrawals are fee-free; service commissions are settled earlier.
     const platformFeeAmount = useMemo(() => {
         if (!selectedMethodConfig.hasFee) return 0;
         const rawAmount = parseFloat(amount || '0');
