@@ -51,11 +51,17 @@ export async function processWalletPayment({
 
   const serviceMap: Record<string, Exclude<PricedService, 'boxo' | 'bus_ticket'>> = {
     Ride: 'ride',
+    ride: 'ride',
     Food: 'food',
+    food: 'food',
     Parcel: 'parcel',
+    parcel: 'parcel',
     Handyman: 'handyman',
+    handyman: 'handyman',
     Nanny: 'nanny',
+    nanny: 'nanny',
     Hotel: 'hotel',
+    hotel: 'hotel',
   };
   const pricingService = serviceMap[serviceType];
   if (!pricingService) return { success: false, error: 'UNSUPPORTED_PRICING_SERVICE' };
