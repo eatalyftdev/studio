@@ -197,7 +197,7 @@ The branch comparison after the initial staging commits found:
 
 - Common ancestor: `289ef3696b36bf8c36bd48150e31bc3229797a93`.
 - `main`: 15 commits ahead of that common ancestor.
-- `staging`: contains the two migration-plan/CI commits made during this task.
+- `staging`: contains the migration-plan and CI-preparation commits made during this task.
 - The branches have diverged; a direct fast-forward is not possible.
 
 The latest main commit is `fdb2f72d1d5585e9be967ea5faf7ba3b4e94dff5` (`merge: purge legacy services into main`). Its committed `PURGE_PLAN.md` explicitly proposes removing **all** payments, wallets, ledgers, payment APIs and provider integrations. Its diff also removes payment initiation/webhook routes and provider modules, while adding a `PaymentPlaceholder` that disables payment-dependent operations.
@@ -217,3 +217,15 @@ The full GitHub code-search endpoint returned HTTP 429 during this pass. Therefo
 ## Runtime compatibility finding
 
 The GitHub Actions run on the current main head reported `EBADENGINE` warnings for the installed Supabase JS packages and `googleapis-common`: their declared engine is Node.js >=22, while the workflow was using Node.js 20. The staging CI workflow has therefore been aligned to Node.js 22 for web and mobile checks. The inspected VPS runtime was previously Node.js 20.20.2; it must be upgraded and verified on the staging host before any Node 22-built application is deployed. This repository change does not upgrade the VPS.
+
+
+## GitHub Actions preparation status
+
+The staging branch now contains these CI configuration changes:
+- `.github/workflows/check.yml` runs the blocking web checks on pushes to `staging` and `main`, pull requests targeting either branch, and manual `workflow_dispatch`.
+- `.github/workflows/check.yml` uses Node.js 22.
+- `.github/workflows/mobile.yml` uses Node.js 22 for its mobile checks.
+
+This automates validation only. It does not SSH to the VPS, deploy staging, or deploy production. The current repository inspection does not establish a verified deployment path, PM2 process name, app build mode, staging/production environment secrets, health-check URL or rollback command. A deploy workflow must not be fabricated until those are verified.
+
+The first staging check run created during this task was cancelled when a newer commit superseded it. No completed green CI result is available for the latest staging HEAD. Run `check` manually from GitHub Actions using the new `workflow_dispatch` trigger, or push the latest staging commit from the owner's local Git client to start the normal push workflow.
