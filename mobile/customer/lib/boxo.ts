@@ -5,10 +5,11 @@ type BoxoModule = typeof import('@appboxo/expo-boxo-sdk');
 const CLIENT_ID = process.env.EXPO_PUBLIC_BOXO_CLIENT_ID?.trim();
 const MINIAPP_ID = process.env.EXPO_PUBLIC_BOXO_MINIAPP_ID?.trim();
 
-function assertBoxoConfiguration(): asserts CLIENT_ID is string {
+function requireBoxoConfiguration(): { clientId: string; miniappId: string } {
   if (!CLIENT_ID || !MINIAPP_ID) {
     throw new Error('BOXO_NOT_CONFIGURED: set the public host client ID and approved miniapp ID for this build.');
   }
+  return { clientId: CLIENT_ID, miniappId: MINIAPP_ID };
 }
 
 let cachedModule: BoxoModule | null = null;
@@ -21,9 +22,9 @@ function loadBoxo(): BoxoModule {
   return cachedModule;
 }
 
-function configFor(userId?: string, language?: string): ConfigOptions {
+function configFor(clientId: string, userId?: string, language?: string): ConfigOptions {
   return {
-    clientId: CLIENT_ID,
+    clientId,
     userId,
     language,
     theme: 'dark',
@@ -44,11 +45,11 @@ function configFor(userId?: string, language?: string): ConfigOptions {
 }
 
 export async function openBoxoServices(userId?: string, language?: string): Promise<void> {
-  assertBoxoConfiguration();
+  const { clientId, miniappId } = requireBoxoConfiguration();
   const Boxo = loadBoxo();
-  Boxo.setConfig(configFor(userId, language));
+  Boxo.setConfig(configFor(clientId, userId, language));
   Boxo.openMiniapp({
-    appId: MINIAPP_ID,
+    appId: miniappId,
     theme: 'dark',
     enableSplash: true,
     saveState: true,
