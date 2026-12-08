@@ -295,7 +295,7 @@ export async function POST(request: NextRequest) {
       }
 
       // F. Credit EataLyft commission and any Platform Fee not credited at checkout.
-      const feeToCredit = platformFeeSettled || paymentMethod === 'wallet' ? 0 : platformFeeAmount;
+      const feeToCredit = platformFeeSettled || (paymentMethod === 'wallet' && sData.paymentStatus === 'paid') ? 0 : platformFeeAmount;
       const totalPlatformCredit = platformCut + feeToCredit;
       if (totalPlatformCredit > 0) {
         if (!ADMIN_UID) throw new Error('PLATFORM_WALLET_NOT_CONFIGURED');
