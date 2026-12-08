@@ -329,6 +329,7 @@ export async function createOrderPayment(
     customerAmount: pricingSnapshot.customerTotal,
     pricingSnapshot,
     boxoWholesaleAmount,
+    originalOrder: input.order,
     currency,
     status: 'in_process',
     failReason: null,
