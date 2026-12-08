@@ -50,6 +50,7 @@ function createBody(overrides: Record<string, unknown> = {}) {
       miniapp_order_id: 'mini_1',
       hostapp_user_id: UID,
       items: [{ product_name: 'eSIM', quantity: 1, price: '5000.00' }],
+      custom_attributes: { original_attribute: 'kept' },
       ...overrides,
     },
   };
@@ -154,7 +155,9 @@ test('creates an order payment re-deriving the trusted amount', async () => {
   assert.equal(stored?.pricingSnapshot?.totalFeeAmount, 200);
   assert.equal(stored?.currency, 'XAF');
   assert.equal(stored?.hostappUserId, UID);
-  assert.equal((stored?.customAttributes.eatalyft_pricing as { customer_total?: number }).customer_total, 5200);
+  assert.equal(stored?.customAttributes.original_attribute, 'kept');
+  assert.equal(stored?.customAttributes.eatalyft_pricing, undefined, 'EataLyft pricing must not mutate Boxo custom attributes');
+  assert.equal(stored?.originalOrder?.amount, '5000.00');
 });
 
 test('create order payment is idempotent for the same order', async () => {
