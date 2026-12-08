@@ -1,4 +1,5 @@
 import { getMessaging } from './firebase';
+import { filterExternalPushTokens } from '@/lib/environment/notifications';
 import type { Message } from 'firebase-admin/messaging';
 
 /**
@@ -22,7 +23,7 @@ export async function sendToMultipleTokens(input: MultiNotificationInput) {
   const { tokens, title, body, data, sound } = input;
   
   // Deduplicate and filter tokens
-  const validTokens = Array.from(new Set(tokens.filter(t => t && typeof t === 'string')));
+  const validTokens = Array.from(new Set(filterExternalPushTokens(tokens.filter(t => t && typeof t === 'string'))));
   
   if (validTokens.length === 0) {
     return { success: false, error: 'NO_VALID_TOKENS' };
