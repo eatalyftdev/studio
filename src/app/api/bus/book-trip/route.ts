@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
     bookingUserData.name || bookingUserData.displayName || bookingUserData.email || '';
 
   try {
+    const bookingJournalId = db.collection('financial_ledger').doc().id;
     const result = await db.runTransaction(async (tx) => {
       /* ============================================================
          PHASE 1 — ALL READS (must come before any writes)
@@ -149,13 +150,18 @@ export async function POST(request: NextRequest) {
         agencyWalletExists = agencyWalletSnap.exists;
       }
 
-      // Read sub-agent wallet
-      let subAgentWalletExists = false;
-      let subAgentWalletRef: FirebaseFirestore.DocumentReference | null = null;
-      if (paymentMethod === 'wallet' && isSubAgent && commission > 0) {
-        subAgentWalletRef = db.collection('wallets').doc(bookingUserId);
-        const subAgentWalletSnap = await tx.get(subAgentWalletRef);
-        subAgentWalletExists = subAgentWalletSnap.exists;
+      // The fixed 200 XAF/seat fee must be credited to the configured platform wallet.
+      let platformWalletExists = false;
+      let platformWalletRef: FirebaseFirestore.DocumentReference | null = null;
+      let platformUid: string | null = null;
+      if (paymentMethod === 'wallet' && bookingFeeTotal > 0) {
+        platformUid = process.env.ADMIN_UID || null;
+        if (!platformUid || platformUid === bookingUserId || platformUid === agencyId) {
+          throw new Error('PLATFORM_WALLET_NOT_CONFIGURED');
+        }
+        platformWalletRef = db.collection('wallets').doc(platformUid);
+        const platformWalletSnap = await tx.get(platformWalletRef);
+        platformWalletExists = platformWalletSnap.exists;
       }
 
       /* ============================================================
@@ -187,21 +193,24 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        // Sub-agent commission
-        if (subAgentWalletRef && commission > 0) {
-          if (subAgentWalletExists) {
-            tx.update(subAgentWalletRef, {
-              balance: FieldValue.increment(commission),
+        // Credit the platform wallet with the fixed 200 XAF/seat fee.
+        if (platformWalletRef && platformUid) {
+          if (platformWalletExists) {
+            tx.update(platformWalletRef, {
+              balance: FieldValue.increment(bookingFeeTotal),
               updatedAt: Timestamp.now(),
             });
           } else {
-            tx.set(subAgentWalletRef, {
-              balance: commission,
+            tx.set(platformWalletRef, {
+              balance: bookingFeeTotal,
               currency: 'XAF',
               createdAt: Timestamp.now(),
               updatedAt: Timestamp.now(),
             });
           }
+          tx.set(db.collection('users').doc(platformUid), {
+            'wallet.balance': FieldValue.increment(bookingFeeTotal),
+          }, { merge: true });
         }
 
         // Debit transaction record
@@ -233,6 +242,102 @@ export async function POST(request: NextRequest) {
           transactionDate: Timestamp.now(),
           status: 'completed',
         });
+        const agencyTxRef = db.collection('transactions').doc();
+        const platformTxRef = db.collection('transactions').doc();
+        if (agencyId) {
+          tx.set(agencyTxRef, {
+            userId: agencyId,
+            type: 'bus_ticket_sale_credit',
+            amount: fareFare,
+            currency: 'XAF',
+            tripId,
+            bookingJournalId,
+            description: `Agency fare credit: ${trip.origin} → ${trip.destination}`,
+            status: 'completed',
+            createdAt: Timestamp.now(),
+          });
+          tx.set(db.collection('users').doc(agencyId).collection('transactions').doc(agencyTxRef.id), {
+            userId: agencyId,
+            type: 'bus_ticket_sale_credit',
+            amount: fareFare,
+            currency: 'XAF',
+            tripId,
+            bookingJournalId,
+            description: `Agency fare credit: ${trip.origin} → ${trip.destination}`,
+            status: 'completed',
+            transactionDate: Timestamp.now(),
+          });
+        }
+        if (platformUid) {
+          tx.set(platformTxRef, {
+            userId: platformUid,
+            type: 'bus_platform_fee_credit',
+            amount: bookingFeeTotal,
+            currency: 'XAF',
+            tripId,
+            bookingJournalId,
+            description: `Bus platform fee: ${seatNumbers.length} seat(s)`,
+            status: 'completed',
+            createdAt: Timestamp.now(),
+          });
+          tx.set(db.collection('users').doc(platformUid).collection('transactions').doc(platformTxRef.id), {
+            userId: platformUid,
+            type: 'bus_platform_fee_credit',
+            amount: bookingFeeTotal,
+            currency: 'XAF',
+            tripId,
+            bookingJournalId,
+            description: `Bus platform fee: ${seatNumbers.length} seat(s)`,
+            status: 'completed',
+            transactionDate: Timestamp.now(),
+          });
+        }
+
+        // Balanced, immutable journal in whole XAF: purchaser debit = agency fare + platform fee.
+        const journal = db.collection('financial_ledger');
+        tx.create(journal.doc(`${bookingJournalId}-customer-debit`), {
+          journalId: bookingJournalId,
+          accountType: 'customer_wallet',
+          accountId: bookingUserId,
+          direction: 'debit',
+          amountXaf: totalCharge,
+          currency: 'XAF',
+          reference: ticketCodes.join(','),
+          service: 'bus_ticket',
+          tripId,
+          seatNumbers,
+          createdAt: Timestamp.now(),
+        });
+        if (agencyId) {
+          tx.create(journal.doc(`${bookingJournalId}-agency-credit`), {
+            journalId: bookingJournalId,
+            accountType: 'agency_wallet',
+            accountId: agencyId,
+            direction: 'credit',
+            amountXaf: fareFare,
+            currency: 'XAF',
+            reference: ticketCodes.join(','),
+            service: 'bus_ticket',
+            tripId,
+            seatNumbers,
+            createdAt: Timestamp.now(),
+          });
+        }
+        if (platformUid) {
+          tx.create(journal.doc(`${bookingJournalId}-platform-credit`), {
+            journalId: bookingJournalId,
+            accountType: 'platform_wallet',
+            accountId: platformUid,
+            direction: 'credit',
+            amountXaf: bookingFeeTotal,
+            currency: 'XAF',
+            reference: ticketCodes.join(','),
+            service: 'bus_ticket',
+            tripId,
+            seatNumbers,
+            createdAt: Timestamp.now(),
+          });
+        }
       }
 
       // Create ticket docs (one per seat) in 'bus' collection
