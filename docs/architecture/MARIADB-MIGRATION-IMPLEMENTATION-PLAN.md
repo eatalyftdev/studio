@@ -212,3 +212,8 @@ Before branch reconciliation:
 5. Do not merge, force-push, reset or delete either long-lived branch until the reconciliation diff is reviewed.
 
 The full GitHub code-search endpoint returned HTTP 429 during this pass. Therefore the symbol-level inventory remains incomplete; the existing repository search must be resumed when the API rate limit clears.
+
+
+## Runtime compatibility finding
+
+The GitHub Actions run on the current main head reported `EBADENGINE` warnings for the installed Supabase JS packages and `googleapis-common`: their declared engine is Node.js >=22, while the workflow was using Node.js 20. The staging CI workflow has therefore been aligned to Node.js 22 for web and mobile checks. The inspected VPS runtime was previously Node.js 20.20.2; it must be upgraded and verified on the staging host before any Node 22-built application is deployed. This repository change does not upgrade the VPS.
