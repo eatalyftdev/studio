@@ -58,12 +58,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const transactionRef = db.collection('maviance_transactions').doc(safeDocId(trid));
 
   try {
+    const transactionOutside = await transactionRef.get();
+    const transactionData = transactionOutside.data() ?? {};
+    const paymentRequestId = String(transactionData.paymentRequestId ?? '').trim();
+    const paymentRequestRef = paymentRequestId
+      ? db.collection('payment_requests').doc(paymentRequestId)
+      : null;
+    const paymentRef = db.collection('payments').doc(trid);
+
     await db.runTransaction(async (tx) => {
-      const [deliverySnap, transactionSnap] = await Promise.all([
+      const [deliverySnap, transactionSnap, paymentRequestSnap, paymentSnap] = await Promise.all([
         tx.get(deliveryRef),
         tx.get(transactionRef),
+        paymentRequestRef ? tx.get(paymentRequestRef) : Promise.resolve(null),
+        tx.get(paymentRef),
       ]);
       if (deliverySnap.exists) return;
+
+      const transaction = transactionSnap.data() ?? {};
+      const incoming = normalizeMavianceStatus(status);
+      const current = String(transaction.status ?? 'pending').toLowerCase();
+      const canAdvance = transactionSnap.exists && (current === 'pending' || incoming === 'reversed');
 
       tx.create(deliveryRef, {
         deliveryId,
@@ -72,25 +87,52 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         timestamp: payload.timestamp ?? null,
         errorCode: payload.errorCode ?? null,
         status,
-        normalizedStatus: normalizeMavianceStatus(status),
+        normalizedStatus: incoming,
         receivedAt: FieldValue.serverTimestamp(),
         rawBody,
         processingStatus: transactionSnap.exists ? 'matched' : 'unmatched',
       });
 
-      if (transactionSnap.exists) {
-        const transaction = transactionSnap.data() ?? {};
-        // Ignore late PENDING callbacks after a final state. Reversals remain
-        // visible and must be handled by the transaction/refund workflow.
-        const current = String(transaction.status ?? 'pending').toLowerCase();
-        const incoming = normalizeMavianceStatus(status);
-        if (current === 'pending' || incoming === 'reversed') {
-          tx.set(transactionRef, {
-            status: incoming,
+      if (canAdvance) {
+        tx.set(transactionRef, {
+          status: incoming,
+          ptn,
+          lastCallbackDeliveryId: deliveryId,
+          lastCallbackAt: FieldValue.serverTimestamp(),
+          errorCode: payload.errorCode ?? null,
+        }, { merge: true });
+
+        const paymentState = incoming === 'success'
+          ? 'SUCCESS'
+          : incoming === 'reversed'
+            ? 'REVERSED'
+            : incoming === 'failed'
+              ? 'FAILED'
+              : 'PENDING';
+        const paymentDetails = {
+          userId: transaction.userId ?? null,
+          amount: transaction.amount ?? null,
+          currency: transaction.currency ?? 'XAF',
+          status: paymentState,
+          provider: 'MAVIANCE',
+          providerReference: trid,
+          ptn,
+          paymentRequestId: paymentRequestId || null,
+          serviceType: transaction.serviceType ?? null,
+          missionId: transaction.missionId ?? null,
+          errorCode: payload.errorCode ?? null,
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        tx.set(paymentRef, paymentDetails, { merge: true });
+        if (paymentRequestRef && paymentRequestSnap?.exists) {
+          tx.set(paymentRequestRef, {
+            status: paymentState,
+            paymentStatus: paymentState,
+            provider: 'MAVIANCE',
+            trxID: trid,
             ptn,
-            lastCallbackDeliveryId: deliveryId,
-            lastCallbackAt: FieldValue.serverTimestamp(),
             errorCode: payload.errorCode ?? null,
+            updatedAt: FieldValue.serverTimestamp(),
           }, { merge: true });
         }
       }
