@@ -466,6 +466,7 @@ export async function POST(request: NextRequest) {
         ticketIds,
         ticketCodes,
         bookingId: ticketIds[0],
+        bookingGroupId,
         totalFare: fareFare,
         bookingFee: bookingFeeTotal,
         totalCharge,
