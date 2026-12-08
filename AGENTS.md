@@ -66,3 +66,18 @@ No linter, formatter is configured.
 
 - Prefer existing local patterns and helper APIs before adding new abstractions.
 - Keep generated, packaged, and runtime asset boundaries intact; do not move files across host/webview ownership without updating build and packaging config.
+
+
+## EataLyft source-of-truth and release policy (mandatory)
+
+- Read `docs/architecture/RELEASE-AND-ENVIRONMENT-POLICY.md` before every repository or deployment task.
+- GitHub `main` is the only long-lived source-of-truth branch. Staging is an environment, not a development branch.
+- Use short-lived task branches from current `main`, submit reviewed PRs, and merge approved work into `main`.
+- The intended pipeline builds once from `main`, deploys the immutable artifact to staging, and promotes that exact artifact to production only after explicit manual approval. Never auto-deploy production.
+- Do not force-push, reset or delete branch history to reconcile branches. Preserve and review both sides first.
+- Do not remove Vercel or its environment variables until VPS staging is deployed, tested and accepted. Keep Sentry.
+- Do not commit real environment files or secrets. Audit variables by environment before migrating them.
+- Development and staging are requested to share one Firebase project/database; follow the environment namespace and production-isolation safeguards in the release policy.
+- Payments are retained. Follow the central Payment Service and MariaDB ledger architecture; do not reintroduce provider-specific service code or disable payment-dependent products.
+- For ticket settlement and messaging work, read `docs/payments/BUS-TICKET-SETTLEMENT-AND-NOTIFICATIONS.md` and verify actual ledger/accounting behavior before changing it.
+- The actual package scripts include `npm test`, `npm run typecheck`, `npm run check:links` and `npm run build`; verify the current `package.json` before reporting commands.
