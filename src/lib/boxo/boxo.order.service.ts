@@ -302,21 +302,12 @@ export async function createOrderPayment(
     ? null
     : normalizeAmount(wholesaleRaw);
   const now = new Date().toISOString();
+  // Keep Boxo's own custom_attributes unchanged. EataLyft's fee snapshot is
+  // stored separately on the payment record and is never sent back as if it
+  // were part of Boxo's original order.
   const customAttributes = {
     ...(intent?.metadata ?? {}),
     ...(input.order.custom_attributes ?? {}),
-    eatalyft_pricing: {
-      original_boxo_amount: amount,
-      customer_total: pricingSnapshot.customerTotal,
-      service_markup_amount: pricingSnapshot.serviceMarkupAmount,
-      service_markup_percent: pricingSnapshot.serviceMarkupPercent,
-      platform_fee_amount: pricingSnapshot.platformFeeAmount,
-      platform_fee_percent: pricingSnapshot.platformFeePercent,
-      total_fee_amount: pricingSnapshot.totalFeeAmount,
-      total_fee_percent: pricingSnapshot.totalFeePercent,
-      currency,
-      pricing_version: pricingSnapshot.pricingVersion,
-    },
   };
   const record: BoxoOrderPaymentRecord = {
     id: paymentDocId(caller.clientId, input.app_id, miniappOrderId ?? ''),
