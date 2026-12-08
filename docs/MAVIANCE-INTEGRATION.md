@@ -24,6 +24,7 @@ Do not mix the current OAuth2 contract with the older S3P HMAC/OAuth1-style auth
 - Service-number verification.
 - Quote, collect and transaction-status methods.
 - Raw-body HMAC-SHA1 callback signature verification.
+- Signed callback inbox at `POST /api/webhooks/maviance`, deduplicated by `X-Delivery` and linked to a pending transaction when one exists.
 - Normalization of `PENDING`, `SUCCESS`, `ERRORED` and `REVERSED` states.
 
 Authenticated discovery endpoints:
@@ -48,7 +49,7 @@ Every transaction must:
 9. Fulfil only on verified `SUCCESS`. `PENDING` is not success; `ERRORED` and `REVERSED` must not fulfil.
 10. Write the payment, provider cost, EataLyft fees, user transaction and accounting journal atomically/idempotently.
 
-The client methods for quote, collect and verify are present, but public collect endpoints and callback settlement are deliberately not enabled until the complete order/ledger lifecycle is implemented and tested.
+The client methods for quote, collect and verify, and the authenticated callback inbox are present. Public collect endpoints and callback-driven fulfilment are deliberately not enabled until the complete order/ledger lifecycle is implemented and tested.
 
 ## 4. Pricing constraint requiring Maviance confirmation
 
