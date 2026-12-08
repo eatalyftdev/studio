@@ -5,13 +5,8 @@
  * Configuration is stored in Firestore at:
  *   system/settings/bus/config
  *
- * The engine supports a 3-level distribution per booked seat:
- *
- *     totalCharge  =  basePrice (× peakMultiplier?)  +  platformFee
- *
- *     platformEarning  = platformFee  (booking-fee revenue, kept by EataLyft)
- *     subAgentEarning  = basePrice × subAgentCommission%   (only when booked by a sub-agent)
- *     agencyEarning    = basePrice − subAgentEarning      (everything else from the fare)
+ * The engine applies a fixed EataLyft booking fee of 200 XAF per seat.
+ * The entire base fare is credited to the agency. Sub-agent fare splits are retired.
  *
  * Route overrides allow per-route price adjustments without changing the global config.
  *
@@ -45,9 +40,9 @@ export interface BusConfig {
 
 export const DEFAULT_BUS_CONFIG: BusConfig = {
   defaultBasePrice: 5000,
-  platformFee: { type: 'fixed', value: 500 },   // mirrors the legacy hardcoded 500 XAF/seat
-  agencyCommission: 95,                          // agency keeps 95% of base by default
-  subAgentCommission: 5,                         // sub-agents earn 5% of base (legacy default)
+  platformFee: { type: 'fixed', value: 200 },
+  agencyCommission: 100,
+  subAgentCommission: 0,
   peakPricingEnabled: false,
   peakMultiplier: 1.25,
   currency: 'XAF',
@@ -82,7 +77,12 @@ export function mergeBusConfig(partial: Partial<BusConfig> | null | undefined): 
   return {
     ...DEFAULT_BUS_CONFIG,
     ...p,
-    platformFee: { ...DEFAULT_BUS_CONFIG.platformFee, ...(p.platformFee ?? {}) },
+    // Legacy stored configs may still contain the old 500 XAF fee and 95/5
+    // agency/sub-agent split. These are deliberately normalized so old saved
+    // settings cannot silently preserve the retired pricing model.
+    platformFee: { type: 'fixed', value: 200 },
+    agencyCommission: 100,
+    subAgentCommission: 0,
     routeOverrides: Array.isArray(p.routeOverrides) ? p.routeOverrides : [],
     currency: 'XAF',
   };
@@ -133,8 +133,8 @@ export interface BusBreakdownResult {
  *
  * - Resolves an applicable route override (case-insensitive match on from/to).
  * - Applies peak multiplier when enabled and `isPeak` is true.
- * - Distributes the post-fee fare between agency & sub-agent based on %.
- * - Validates: agency% + subAgent% ≤ 100. Excess is silently capped.
+ * - Credits 100% of the base fare to the agency; sub-agent splits are disabled.
+ * - Charges EataLyft's fixed 200 XAF booking fee per seat.
  */
 export function calculateBusBreakdown(input: BusBreakdownInput): BusBreakdownResult {
   const { config } = input;
@@ -161,27 +161,13 @@ export function calculateBusBreakdown(input: BusBreakdownInput): BusBreakdownRes
     ? Math.round(baseRaw * Math.max(1, config.peakMultiplier || 1))
     : Math.round(baseRaw);
 
-  // 4. Resolve platform fee (override → config)
-  const feeCfg = override?.platformFee ?? config.platformFee;
-  const fee =
-    feeCfg.type === 'percentage'
-      ? Math.round((basePrice * Math.max(0, feeCfg.value)) / 100)
-      : Math.max(0, Math.round(feeCfg.value));
+  // 4. Fixed platform booking fee — route overrides cannot change it.
+  const fee = 200;
 
-  // 5. Commission percentages (capped so they never exceed 100%)
-  const agencyPct = clamp(override?.agencyCommission ?? config.agencyCommission, 0, 100);
-  const subAgentPct = clamp(override?.subAgentCommission ?? config.subAgentCommission, 0, 100);
-  const totalPct = Math.min(100, agencyPct + subAgentPct);
-  const cappedAgencyPct = totalPct === 100 ? agencyPct : agencyPct;
-  const cappedSubAgentPct = totalPct === 100 ? subAgentPct : subAgentPct;
-
-  // 6. Per-seat distribution
-  const subAgentEarning = input.isSubAgent
-    ? Math.floor((basePrice * cappedSubAgentPct) / 100)
-    : 0;
-  // Agency gets its configured share, but never more than (basePrice − subAgentEarning)
-  const agencyEarningRaw = Math.floor((basePrice * cappedAgencyPct) / 100);
-  const agencyEarning = Math.max(0, Math.min(agencyEarningRaw, basePrice - subAgentEarning));
+  // 5. The full base fare belongs to the agency. The old 95/5 sub-agent
+  // distribution is retired; booking attribution is still retained separately.
+  const subAgentEarning = 0;
+  const agencyEarning = basePrice;
   const platformEarning = fee;
   const totalCharge = basePrice + fee;
 
