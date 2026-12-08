@@ -49,7 +49,7 @@ type Trip = {
     agencyId?: string;
 };
 
-const BOOKING_FEE_PER_SEAT = 500;
+const BOOKING_FEE_PER_SEAT = 200;
 
 export default function BusSeatBookingPage() {
     const params = useParams();
