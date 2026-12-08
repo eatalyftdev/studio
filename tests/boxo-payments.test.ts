@@ -159,10 +159,13 @@ test('create order payment is idempotent for the same order', async () => {
   assert.equal(a.body.order_payment_id, b.body.order_payment_id);
 });
 
-test('rejects unknown orders and price tampering', async () => {
+test('accepts validated direct Boxo orders and rejects trusted-intent price tampering', async () => {
   const store = new MemoryBoxoOrderStore();
   const missing = await createOrderPayment({ store }, createBody() as never, { clientId: CLIENT_ID });
-  assert.equal(missing.body.error_code, 'ORDER_NOT_FOUND');
+  // Boxo may create an order payment directly from its miniapp checkout.
+  // Without a pre-created intent, the host still validates XAF and amount bounds.
+  assert.ok(missing.body.order_payment_id);
+  assert.equal(missing.body.error_code, undefined);
 
   await createOrderIntent(store, intentInput(), UID);
   const tampered = await createOrderPayment(
