@@ -24,14 +24,13 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import LoadingSpinner from '@/components/loading-spinner';
 import {
-  ArrowLeft, Bus, Save, Plus, Trash2, Percent, Coins, Zap, Calculator,
-  CheckCircle2, AlertTriangle, RotateCcw, Route as RouteIcon, Building2, Users,
+  ArrowLeft, Bus, Save, Plus, Trash2, Coins, Zap, Calculator,
+  CheckCircle2, RotateCcw, Route as RouteIcon,
 } from 'lucide-react';
 import {
-  BusConfig, DEFAULT_BUS_CONFIG, calculateBusBreakdown, isValidDistribution, formatXAF,
+  BusConfig, DEFAULT_BUS_CONFIG, calculateBusBreakdown, formatXAF,
 } from '@/lib/bus/pricing';
 import { cn } from '@/lib/utils';
 
@@ -48,21 +47,16 @@ const routeSchema = z.object({
   fromCity: z.string().min(1, 'Required'),
   toCity: z.string().min(1, 'Required'),
   basePrice: z.coerce.number().min(0).optional().or(z.literal('').transform(() => undefined)),
-  agencyCommission: z.coerce.number().min(0).max(100).optional().or(z.literal('').transform(() => undefined)),
-  subAgentCommission: z.coerce.number().min(0).max(100).optional().or(z.literal('').transform(() => undefined)),
 });
 
 const configSchema = z.object({
   defaultBasePrice: z.coerce.number().min(0, 'Must be ≥ 0'),
-  platformFee: feeSchema,
-  agencyCommission: z.coerce.number().min(0).max(100),
-  subAgentCommission: z.coerce.number().min(0).max(100),
+  platformFee: z.object({ type: z.literal('fixed'), value: z.literal(200) }),
+  agencyCommission: z.literal(100),
+  subAgentCommission: z.literal(0),
   peakPricingEnabled: z.boolean(),
   peakMultiplier: z.coerce.number().min(1, 'Must be ≥ 1'),
   routeOverrides: z.array(routeSchema),
-}).refine((d) => d.agencyCommission + d.subAgentCommission <= 100, {
-  message: 'Agency % + Sub-Agent % cannot exceed 100%',
-  path: ['agencyCommission'],
 });
 
 type FormValues = z.infer<typeof configSchema>;
@@ -97,12 +91,12 @@ export default function AdminBusSettingsPage() {
     if (existing) {
       reset({
         defaultBasePrice: existing.defaultBasePrice ?? DEFAULT_BUS_CONFIG.defaultBasePrice,
-        platformFee: existing.platformFee ?? DEFAULT_BUS_CONFIG.platformFee,
-        agencyCommission: existing.agencyCommission ?? DEFAULT_BUS_CONFIG.agencyCommission,
-        subAgentCommission: existing.subAgentCommission ?? DEFAULT_BUS_CONFIG.subAgentCommission,
+        platformFee: { type: 'fixed', value: 200 },
+        agencyCommission: 100,
+        subAgentCommission: 0,
         peakPricingEnabled: existing.peakPricingEnabled ?? false,
         peakMultiplier: existing.peakMultiplier ?? DEFAULT_BUS_CONFIG.peakMultiplier,
-        routeOverrides: (existing.routeOverrides ?? []) as any,
+        routeOverrides: (existing.routeOverrides ?? []).map((rule: any) => ({ fromCity: rule.fromCity, toCity: rule.toCity, basePrice: rule.basePrice })),
       });
     }
   }, [existing, reset]);
@@ -118,18 +112,6 @@ export default function AdminBusSettingsPage() {
     config: { ...DEFAULT_BUS_CONFIG, ...watched, currency: 'XAF', routeOverrides: [] } as BusConfig,
   }), [watched]);
 
-  const previewSubAgent = useMemo(() => calculateBusBreakdown({
-    basePrice: watched.defaultBasePrice || 0,
-    seatCount: 1,
-    isSubAgent: true,
-    isPeak: false,
-    config: { ...DEFAULT_BUS_CONFIG, ...watched, currency: 'XAF', routeOverrides: [] } as BusConfig,
-  }), [watched]);
-
-  const distributionValid = isValidDistribution({
-    agencyCommission: watched.agencyCommission || 0,
-    subAgentCommission: watched.subAgentCommission || 0,
-  });
 
   const onSubmit = (values: FormValues) => {
     if (!configRef || !user) return;
@@ -139,6 +121,10 @@ export default function AdminBusSettingsPage() {
         configRef,
         {
           ...values,
+          platformFee: { type: 'fixed', value: 200 },
+          agencyCommission: 100,
+          subAgentCommission: 0,
+          routeOverrides: values.routeOverrides.map((rule) => ({ fromCity: rule.fromCity, toCity: rule.toCity, basePrice: rule.basePrice })),
           currency: 'XAF',
           updatedAt: serverTimestamp(),
           updatedBy: user.uid,
@@ -190,7 +176,7 @@ export default function AdminBusSettingsPage() {
           <div>
             <h2 className="text-3xl font-black uppercase tracking-tighter">Bus Pricing Engine</h2>
             <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">
-              Central control for fares, platform fees & multi-level commissions
+              Bus fare settings and the fixed 200 XAF ticket fee
             </p>
           </div>
         </div>
@@ -202,27 +188,13 @@ export default function AdminBusSettingsPage() {
             <RotateCcw size={14} /> Defaults
           </Button>
           <Button
-            type="submit" disabled={saving || !distributionValid}
+            type="submit" disabled={saving}
             className="h-12 px-8 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 gap-3 transition-all active:scale-[0.98] disabled:opacity-50"
           >
             {saving ? <><Zap size={16} className="animate-pulse" /> Saving…</> : <><Save size={16} /> Save Config</>}
           </Button>
         </div>
       </div>
-
-      {/* Validation banner */}
-      {!distributionValid && (
-        <div className="flex items-start gap-3 p-5 rounded-2xl bg-red-500/5 border border-red-500/30">
-          <AlertTriangle size={18} className="text-red-500 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-black uppercase tracking-widest text-red-600">Invalid distribution</p>
-            <p className="text-xs text-muted-foreground font-bold mt-1">
-              Agency commission ({watched.agencyCommission || 0}%) + Sub-Agent commission ({watched.subAgentCommission || 0}%)
-              {' '}must not exceed 100% of the base fare.
-            </p>
-          </div>
-        </div>
-      )}
 
       <div className="grid lg:grid-cols-3 gap-6">
         {/* ───────────────────────────────────── LEFT — Form ───────────────────────────────────── */}
@@ -255,91 +227,33 @@ export default function AdminBusSettingsPage() {
             </CardContent>
           </Card>
 
-          {/* Platform fee */}
+          {/* Fixed EataLyft ticket fee and agency allocation */}
           <Card className="border-none shadow-sm bg-card rounded-[2rem] overflow-hidden">
             <CardHeader className="bg-secondary/30 border-b border-border/10 pb-5 px-7 pt-6">
               <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-3">
-                <Percent size={16} className="text-primary" /> Platform Fee
-                <Badge className="ml-2 bg-primary/10 text-primary text-[9px] font-black uppercase border-none">
-                  Per Seat
-                </Badge>
+                <Coins size={16} className="text-primary" /> EataLyft Ticket Fee
+                <Badge className="ml-2 bg-primary/10 text-primary text-[9px] font-black uppercase border-none">Fixed per seat</Badge>
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-7 space-y-5">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Type</Label>
-                  <Controller
-                    control={control} name="platformFee.type"
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="fixed">Fixed (XAF)</SelectItem>
-                          <SelectItem value="percentage">Percentage of base</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                    Value {watched.platformFee?.type === 'percentage' ? '(%)' : '(XAF)'}
-                  </Label>
-                  <Input
-                    type="number" step="any" min="0"
-                    {...register('platformFee.value', { valueAsNumber: true })}
-                    className="h-12 bg-secondary/50 border-none rounded-xl font-bold"
-                  />
-                </div>
-              </div>
-              <p className="text-[10px] text-muted-foreground font-bold">
-                EataLyft's revenue per booked seat. Charged to the customer on top of the fare. 100% kept by the platform.
+            <CardContent className="p-7">
+              <p className="text-3xl font-black tabular-nums">200 XAF</p>
+              <p className="mt-2 text-[10px] text-muted-foreground font-bold">
+                Added once per booked seat. This fixed bus fee is separate from the general Platform Fee, which does not apply to bus tickets.
               </p>
             </CardContent>
           </Card>
 
-          {/* Commission split */}
-          <Card className={cn(
-            'border-none shadow-sm bg-card rounded-[2rem] overflow-hidden transition-all',
-            !distributionValid && 'ring-2 ring-red-500/30'
-          )}>
+          <Card className="border-none shadow-sm bg-card rounded-[2rem] overflow-hidden">
             <CardHeader className="bg-secondary/30 border-b border-border/10 pb-5 px-7 pt-6">
               <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-3">
-                <Users size={16} className="text-primary" /> Commission Distribution
-                <Badge className="ml-auto bg-secondary text-foreground text-[9px] font-black uppercase border-none">
-                  Total: {(watched.agencyCommission || 0) + (watched.subAgentCommission || 0)}%
-                </Badge>
+                <Bus size={16} className="text-primary" /> Fare Allocation
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-7 space-y-5">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                    <Building2 size={11} /> Agency (%)
-                  </Label>
-                  <Input
-                    type="number" step="any" min="0" max="100"
-                    {...register('agencyCommission', { valueAsNumber: true })}
-                    className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-lg"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                    <Users size={11} /> Sub-Agent (%)
-                  </Label>
-                  <Input
-                    type="number" step="any" min="0" max="100"
-                    {...register('subAgentCommission', { valueAsNumber: true })}
-                    className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-lg"
-                  />
-                </div>
-              </div>
-              <p className="text-[10px] text-muted-foreground font-bold leading-relaxed">
-                Both percentages apply to the <strong>base fare</strong> only. The platform fee is separate.
-                When a sub-agent books a ticket, their % is paid out of the agency's share.
+            <CardContent className="p-7 space-y-2">
+              <div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Agency receives</span><strong>100% of base fare</strong></div>
+              <div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Sub-agent fare split</span><strong>0%</strong></div>
+              <p className="pt-2 text-[10px] text-muted-foreground font-bold">
+                The previous 95/5 distribution is retired. Any future agency commission remains separately configurable in the Commission Engine and is inactive by default.
               </p>
             </CardContent>
           </Card>
@@ -391,7 +305,7 @@ export default function AdminBusSettingsPage() {
               </CardTitle>
               <Button
                 type="button" size="sm"
-                onClick={() => append({ fromCity: '', toCity: '', basePrice: undefined, agencyCommission: undefined, subAgentCommission: undefined } as any)}
+                onClick={() => append({ fromCity: '', toCity: '', basePrice: undefined } as any)}
                 className="h-9 rounded-xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] gap-2"
               >
                 <Plus size={12} /> Add
@@ -415,10 +329,8 @@ export default function AdminBusSettingsPage() {
                     <Input placeholder="From (city)" {...register(`routeOverrides.${idx}.fromCity` as const)} className="h-10 bg-background border-border/50 rounded-xl font-bold text-sm" />
                     <Input placeholder="To (city)" {...register(`routeOverrides.${idx}.toCity` as const)} className="h-10 bg-background border-border/50 rounded-xl font-bold text-sm" />
                   </div>
-                  <div className="grid grid-cols-3 gap-3">
-                    <Input type="number" placeholder="Base XAF" {...register(`routeOverrides.${idx}.basePrice` as const, { valueAsNumber: true })} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
-                    <Input type="number" placeholder="Agency %" {...register(`routeOverrides.${idx}.agencyCommission` as const, { valueAsNumber: true })} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
-                    <Input type="number" placeholder="Sub-Agent %" {...register(`routeOverrides.${idx}.subAgentCommission` as const, { valueAsNumber: true })} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
+                  <div className="grid grid-cols-1 gap-3">
+                    <Input type="number" placeholder="Base fare (XAF / seat)" {...register(`routeOverrides.${idx}.basePrice` as const, { valueAsNumber: true })} className="h-10 bg-background border-border/50 rounded-xl font-bold text-xs" />
                   </div>
                 </div>
               ))}
@@ -436,9 +348,10 @@ export default function AdminBusSettingsPage() {
               <p className="text-[10px] text-muted-foreground font-bold mt-1">Per single seat at the default base fare</p>
             </CardHeader>
             <CardContent className="p-6 space-y-6">
-              <BreakdownPanel title="Customer Direct Booking" subtitle="No sub-agent involved" data={previewCustomer} />
-              <div className="h-px bg-border/40" />
-              <BreakdownPanel title="Sub-Agent Booking" subtitle="Sub-agent earns from agency share" data={previewSubAgent} highlight />
+              <BreakdownPanel title="Customer Booking" subtitle="Same allocation for every booking" data={previewCustomer} />
+              <div className="rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
+                100% of the base fare goes to the agency. The 200 XAF fee per seat goes to EataLyft.
+              </div>
             </CardContent>
           </Card>
 
@@ -458,7 +371,7 @@ export default function AdminBusSettingsPage() {
       {isDirty && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-background/95 backdrop-blur-2xl border border-border rounded-full shadow-2xl shadow-primary/10 px-3 py-2 flex items-center gap-3 animate-in slide-in-from-bottom-4">
           <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground pl-3">Unsaved changes</span>
-          <Button type="submit" disabled={saving || !distributionValid} className="h-9 rounded-full bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] px-5 gap-2">
+          <Button type="submit" disabled={saving} className="h-9 rounded-full bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] px-5 gap-2">
             {saving ? <Zap size={12} className="animate-pulse" /> : <Save size={12} />} Save
           </Button>
         </div>
@@ -472,7 +385,7 @@ export default function AdminBusSettingsPage() {
 /* ------------------------------------------------------------------------- */
 
 function BreakdownPanel({
-  title, subtitle, data, highlight = false,
+  title, subtitle, data,
 }: {
   title: string;
   subtitle: string;
@@ -486,7 +399,7 @@ function BreakdownPanel({
   return (
     <div>
       <div className="mb-3">
-        <p className={cn('text-xs font-black uppercase tracking-widest', highlight ? 'text-primary' : 'text-foreground')}>{title}</p>
+        <p className="text-xs font-black uppercase tracking-widest text-foreground">{title}</p>
         <p className="text-[10px] text-muted-foreground font-bold">{subtitle}</p>
       </div>
       <div className="space-y-1.5">
@@ -501,10 +414,9 @@ function BreakdownPanel({
           <span className="text-base font-black text-primary tabular-nums">{formatXAF(data.perSeat.totalCharge)}</span>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <DistTile label="Platform" value={data.perSeat.platformEarning} color="bg-primary/10 text-primary" />
-        <DistTile label="Agency"   value={data.perSeat.agencyEarning}   color="bg-blue-500/10 text-blue-600" />
-        <DistTile label="Sub-Agent" value={data.perSeat.subAgentEarning} color="bg-emerald-500/10 text-emerald-600" />
+        <DistTile label="Agency" value={data.perSeat.agencyEarning} color="bg-blue-500/10 text-blue-600" />
       </div>
     </div>
   );
