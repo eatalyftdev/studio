@@ -5,6 +5,7 @@ import {
   confirmOrderPayment,
   createOrderIntent,
   createOrderPayment,
+  intentDocId,
   getOrderPaymentStatus,
   MemoryBoxoOrderStore,
   parseBoxoAuthorization,
@@ -171,10 +172,15 @@ test('accepts validated direct Boxo orders and rejects trusted-intent price tamp
   // Without a pre-created intent, the host still validates XAF and amount bounds.
   assert.ok(missing.body.order_payment_id);
   assert.equal(missing.body.error_code, undefined);
+  const implicitIntent = await store.getIntent(intentDocId('mini_1'));
+  assert.equal(implicitIntent?.uid, UID);
+  assert.equal(implicitIntent?.amount, 5000);
+  assert.equal(implicitIntent?.status, 'pending');
 
-  await createOrderIntent(store, intentInput(), UID);
+  const intentStore = new MemoryBoxoOrderStore();
+  await createOrderIntent(intentStore, intentInput(), UID);
   const tampered = await createOrderPayment(
-    { store },
+    { store: intentStore },
     createBody({ amount: '1.00' }) as never,
     { clientId: CLIENT_ID },
   );
