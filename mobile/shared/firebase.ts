@@ -20,7 +20,7 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 // which is also the SDK default; it is passed explicitly so the target can
 // never drift with an environment override.
 const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
-const EATALYFT_ENVIRONMENT = (process.env.EXPO_PUBLIC_EATALYFT_ENVIRONMENT || 'development').toLowerCase();
+const EATALYFT_ENVIRONMENT = (process.env.EXPO_PUBLIC_EATALYFT_ENVIRONMENT || (process.env.NODE_ENV === 'production' ? 'production' : 'development')).toLowerCase();
 
 if (EATALYFT_ENVIRONMENT === 'staging' && FIRESTORE_DATABASE_ID === '(default)') {
   throw new Error('[firebase] Staging builds must target a separately provisioned Firestore database.');
