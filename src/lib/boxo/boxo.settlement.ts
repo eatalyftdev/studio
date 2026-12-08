@@ -61,14 +61,21 @@ export class WalletSettlement implements BoxoSettlement {
     const { getDb } = await import('@/ai/firebase');
     const db = getDb();
     const walletRef = db.collection('wallets').doc(intent.uid);
+    const customerUserRef = db.collection('users').doc(intent.uid);
     const paymentRef = db.collection('boxo_order_payments').doc(payment.id);
     const platformWalletRef = platformUid
       ? db.collection('wallets').doc(platformUid)
+      : null;
+    const platformUserRef = platformUid
+      ? db.collection('users').doc(platformUid)
       : null;
     const customerTransactionRef = db.collection('transactions').doc(`boxo-${payment.id}`);
     const customerSubTransactionRef = db.collection('users').doc(intent.uid).collection('transactions').doc(`boxo-${payment.id}`);
     const platformTransactionRef = platformUid
       ? db.collection('transactions').doc(`boxo-fee-${payment.id}`)
+      : null;
+    const platformSubTransactionRef = platformUid && platformTransactionRef
+      ? db.collection('users').doc(platformUid).collection('transactions').doc(platformTransactionRef.id)
       : null;
     const journalId = `boxo-${payment.id}`;
 
@@ -92,6 +99,9 @@ export class WalletSettlement implements BoxoSettlement {
           balance: FieldValue.increment(-customerAmount),
           updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
+        tx.set(customerUserRef, {
+          'wallet.balance': FieldValue.increment(-customerAmount),
+        }, { merge: true });
 
         const customerTransaction = {
           userId: intent.uid,
@@ -110,13 +120,16 @@ export class WalletSettlement implements BoxoSettlement {
         tx.set(customerTransactionRef, customerTransaction, { merge: false });
         tx.set(customerSubTransactionRef, customerTransaction, { merge: false });
 
-        if (platformWalletRef && platformUid && totalEatalyftRevenue > 0) {
+        if (platformWalletRef && platformUserRef && platformUid && totalEatalyftRevenue > 0) {
           tx.set(platformWalletRef, {
             balance: FieldValue.increment(totalEatalyftRevenue),
             currency: 'XAF',
             updatedAt: FieldValue.serverTimestamp(),
           }, { merge: true });
-          tx.set(platformTransactionRef!, {
+          tx.set(platformUserRef, {
+            'wallet.balance': FieldValue.increment(totalEatalyftRevenue),
+          }, { merge: true });
+          const platformTransaction = {
             userId: platformUid,
             type: 'boxo_platform_fee_credit',
             amount: totalEatalyftRevenue,
@@ -128,7 +141,11 @@ export class WalletSettlement implements BoxoSettlement {
             description: `EataLyft revenue from Boxo ${intent.kind} order`,
             status: 'completed',
             createdAt: FieldValue.serverTimestamp(),
-          }, { merge: false });
+          };
+          tx.set(platformTransactionRef!, platformTransaction, { merge: false });
+          if (platformSubTransactionRef) {
+            tx.set(platformSubTransactionRef, platformTransaction, { merge: false });
+          }
         }
 
         // Balanced, append-only journal: customer debit = EataLyft revenue
