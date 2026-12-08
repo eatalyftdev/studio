@@ -146,9 +146,14 @@ test('creates an order payment re-deriving the trusted amount', async () => {
 
   const stored = await store.getOrderPayment(res.body.order_payment_id!);
   assert.equal(stored?.status, 'in_process');
-  assert.equal(stored?.amount, 5000);
+  assert.equal(stored?.amount, 5000, 'original Boxo amount remains unchanged');
+  assert.equal(stored?.customerAmount, 5200, 'customer pays original amount plus 4% EataLyft fees');
+  assert.equal(stored?.pricingSnapshot?.serviceMarkupAmount, 100);
+  assert.equal(stored?.pricingSnapshot?.platformFeeAmount, 100);
+  assert.equal(stored?.pricingSnapshot?.totalFeeAmount, 200);
   assert.equal(stored?.currency, 'XAF');
   assert.equal(stored?.hostappUserId, UID);
+  assert.equal((stored?.customAttributes.eatalyft_pricing as { customer_total?: number }).customer_total, 5200);
 });
 
 test('create order payment is idempotent for the same order', async () => {
