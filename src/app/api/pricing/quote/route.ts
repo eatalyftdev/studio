@@ -8,11 +8,17 @@ export const dynamic = 'force-dynamic';
 
 const SERVICE_MAP: Record<string, Exclude<PricedService, 'boxo' | 'bus_ticket'>> = {
   Ride: 'ride',
+  ride: 'ride',
   Food: 'food',
+  food: 'food',
   Parcel: 'parcel',
+  parcel: 'parcel',
   Handyman: 'handyman',
+  handyman: 'handyman',
   Nanny: 'nanny',
+  nanny: 'nanny',
   Hotel: 'hotel',
+  hotel: 'hotel',
   maviance_airtime: 'maviance_airtime',
   maviance_data: 'maviance_data',
   maviance_bill: 'maviance_bill',
