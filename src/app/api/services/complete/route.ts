@@ -295,7 +295,7 @@ export async function POST(request: NextRequest) {
       }
 
       // F. Credit EataLyft commission and any Platform Fee not credited at checkout.
-      const feeToCredit = platformFeeSettled ? 0 : platformFeeAmount;
+      const feeToCredit = platformFeeSettled || paymentMethod === 'wallet' ? 0 : platformFeeAmount;
       const totalPlatformCredit = platformCut + feeToCredit;
       if (totalPlatformCredit > 0) {
         if (!ADMIN_UID) throw new Error('PLATFORM_WALLET_NOT_CONFIGURED');
@@ -349,26 +349,68 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // Append settlement ledger entries. The payment stage creates the
-      // service-clearing credit; this stage allocates it to partners and commission.
+      // Append a balanced settlement journal. Wallet payments already have a
+      // checkout journal; debit service-clearing here. External/cash and any
+      // unpaid-wallet path debit their corresponding source account.
+      const feeToCredit = platformFeeSettled || paymentMethod === 'wallet' ? 0 : platformFeeAmount;
       const settlementJournalId = createHash('sha256')
         .update(`${type}:${serviceId}`)
         .digest('hex')
         .slice(0, 32);
       const ledger = db.collection('financial_ledger');
       if (type !== 'bus') {
-        tx.create(ledger.doc(`service-settlement-${settlementJournalId}-main`), {
+        const sourceAccountType =
+          paymentMethod === 'wallet'
+            ? (sData.paymentStatus === 'paid' ? 'service_clearing' : 'customer_wallet')
+            : paymentMethod === 'momo'
+              ? 'maviance_clearing'
+              : 'cash_clearing';
+        const sourceDebit = paymentMethod === 'wallet' && sData.paymentStatus === 'paid'
+          ? serviceBaseAmount
+          : totalFare;
+
+        tx.create(ledger.doc(`service-settlement-${settlementJournalId}-source`), {
           journalId: `service-settlement-${settlementJournalId}`,
-          accountType: 'partner_wallet',
-          accountId: mainPartnerId || 'unassigned',
-          direction: 'credit',
-          amountXaf: mainPartnerYield,
+          accountType: sourceAccountType,
+          accountId: sourceAccountType === 'customer_wallet' ? sData.userId : 'eatalyft',
+          direction: 'debit',
+          amountXaf: sourceDebit,
           currency: 'XAF',
           service: type,
           reference: serviceId,
-          commissionRate,
           createdAt: FieldValue.serverTimestamp(),
         });
+
+        // Food partners are paid on their full menu/delivery components; the
+        // promotional discount is an explicit platform-funded subsidy.
+        if (type === 'food' && discountAmount > 0) {
+          tx.create(ledger.doc(`service-settlement-${settlementJournalId}-promo-subsidy`), {
+            journalId: `service-settlement-${settlementJournalId}`,
+            accountType: 'promotion_subsidy',
+            accountId: sData.promoId || 'platform',
+            direction: 'debit',
+            amountXaf: discountAmount,
+            currency: 'XAF',
+            service: type,
+            reference: serviceId,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+
+        if (mainPartnerYield > 0 && mainPartnerId) {
+          tx.create(ledger.doc(`service-settlement-${settlementJournalId}-main`), {
+            journalId: `service-settlement-${settlementJournalId}`,
+            accountType: 'partner_wallet',
+            accountId: mainPartnerId,
+            direction: 'credit',
+            amountXaf: mainPartnerYield,
+            currency: 'XAF',
+            service: type,
+            reference: serviceId,
+            commissionRate,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
         if (secondaryPartnerYield > 0 && secondaryPartnerId) {
           tx.create(ledger.doc(`service-settlement-${settlementJournalId}-secondary`), {
             journalId: `service-settlement-${settlementJournalId}`,
@@ -393,6 +435,19 @@ export async function POST(request: NextRequest) {
             service: type,
             reference: serviceId,
             commissionRate,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+        if (feeToCredit > 0) {
+          tx.create(ledger.doc(`service-settlement-${settlementJournalId}-platform-fee`), {
+            journalId: `service-settlement-${settlementJournalId}`,
+            accountType: 'platform_wallet',
+            accountId: ADMIN_UID,
+            direction: 'credit',
+            amountXaf: feeToCredit,
+            currency: 'XAF',
+            service: type,
+            reference: serviceId,
             createdAt: FieldValue.serverTimestamp(),
           });
         }
