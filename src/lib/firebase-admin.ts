@@ -100,13 +100,9 @@ export function getAdminAuth(): Auth | null {
 
 /**
  * Firebase Admin Firestore instance — the ONE server accessor.
- * Targets the canonical database from src/lib/firebase/database-id.ts —
- * `(default)` on this project, never the `eatalyft` instance from project
- * `eatalyft237` (targeting that was the NOT_FOUND root cause).
- *
- * In production a non-`(default)` resolution is a loud throw, never a
- * silent wrong-database client: every Firestore read against a database
- * that does not exist surfaces as code 5 NOT_FOUND.
+ * Production is pinned to (default); staging must explicitly target a
+ * separately provisioned named database in the same Firebase project.
+ * Environment/database mismatches fail closed before any read or write.
  */
 export function getAdminFirestore(): Firestore | null {
   if (_db) return _db;
