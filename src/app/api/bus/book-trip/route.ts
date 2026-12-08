@@ -372,6 +372,7 @@ export async function POST(request: NextRequest) {
           fee: bookingFeePerSeat,
           totalCharge: pricePerSeat + bookingFeePerSeat,
           // ── Per-ticket commission breakdown snapshot ──
+          platformFeeSettled: paymentMethod === 'wallet',
           platformEarning: breakdown.perSeat.platformEarning,
           agencyEarning:   breakdown.perSeat.agencyEarning,
           subAgentEarning: breakdown.perSeat.subAgentEarning,
