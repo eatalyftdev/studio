@@ -44,8 +44,8 @@ type FinanceConfig = {
 
 const PAYOUT_METHODS = [
     { id: 'eatapay', name: 'EataPay Wallet', sub: 'Instant Transfer • No Fee', icon: Wallet, hasFee: false },
-    { id: 'bank', name: 'Bank Transfer', sub: '2-3 Business Days', icon: Building, hasFee: true },
-    { id: 'momo', name: 'Mobile Money (MoMo)', sub: 'Within 1 Hour', icon: Smartphone, hasFee: true },
+    { id: 'bank', name: 'Bank Transfer', sub: '2-3 Business Days', icon: Building, hasFee: false },
+    { id: 'momo', name: 'Mobile Money (MoMo)', sub: 'Within 1 Hour', icon: Smartphone, hasFee: false },
 ];
 
 function PayoutRequestContent() {
