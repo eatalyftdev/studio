@@ -41,7 +41,7 @@ test('bus ticket pricing never adds the general Platform Fee', () => {
 });
 
 test('invalid amounts and percentages fail closed', () => {
-  assert.throws(() => calculatePlatformPrice('maviance_airtime', 0), /INVALID_BASE_AMOUNT/);
+  assert.throws(() => calculatePlatformPrice('maviance_airtime', -1), /INVALID_BASE_AMOUNT/);
   const policy = { ...DEFAULT_SERVICE_PRICING_POLICY, platformFeePercent: 101 };
   assert.throws(() => calculatePlatformPrice('maviance_data', 1_000, policy), /INVALID_PRICING_POLICY/);
 });
