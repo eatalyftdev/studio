@@ -11,7 +11,7 @@
 import { initializeApp, getApps, cert, SDK_VERSION, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { FIRESTORE_DATABASE_ID, firestoreDatabaseId } from './firebase/database-id';
+import { FIRESTORE_DATABASE_ID, firestoreDatabaseId, firebaseDeploymentEnvironment, assertFirestoreDatabaseForEnvironment } from './firebase/database-id';
 
 let _app: App | null = null;
 let _db: Firestore | null = null;
@@ -58,6 +58,10 @@ export function getAdminApp(): App | null {
     }
 
     const projectId   = process.env.FIREBASE_PROJECT_ID;
+    const publicProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    if (projectId && publicProjectId && projectId !== publicProjectId) {
+      throw new Error('[firebase-admin] FIREBASE_PROJECT_ID does not match NEXT_PUBLIC_FIREBASE_PROJECT_ID.');
+    }
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
     let   privateKey  = process.env.FIREBASE_PRIVATE_KEY;
     if (privateKey) {
@@ -109,12 +113,11 @@ export function getAdminFirestore(): Firestore | null {
   const app = getAdminApp();
   if (!app) return null;
   const dbId = firestoreDatabaseId();
-  if (process.env.NODE_ENV === 'production' && dbId !== FIRESTORE_DATABASE_ID) {
-    throw new Error(
-      `[firestore] FATAL: resolved database id "${dbId}" is not the expected "${FIRESTORE_DATABASE_ID}". ` +
-      `Refusing to serve reads against a database that does not exist (would surface as 5 NOT_FOUND).`
-    );
-  }
+  const environment = firebaseDeploymentEnvironment(
+    process.env.EATALYFT_ENVIRONMENT,
+    process.env.NODE_ENV,
+  );
+  assertFirestoreDatabaseForEnvironment(environment, dbId);
   const db = getFirestore(app, dbId);
   // Applied once, before first use (settings() throws after any operation).
   // Audit/notification writes must never fail because an optional field such as
