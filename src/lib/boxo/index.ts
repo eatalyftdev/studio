@@ -87,6 +87,7 @@ export {
   serviceOrderDocId,
 } from './service-order.service';
 export type { ServiceOrderDeps, CreateServiceOrderResult } from './service-order.service';
+export { canTransition, isTerminal, isPayable, isFulfilled, transitionOrder, ServiceOrderError } from './service-order';
 export type { ServiceOrder, ServiceOrderStatus, ServiceOrderEvent } from './service-order';
 export type { ServiceOrderInput } from './service-order.service';
 export type { ServiceOrderStore as IServiceOrderStore } from './service-order.store';
