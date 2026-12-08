@@ -16,10 +16,10 @@ test('transfer fee is 3% rounded', () => {
   assert.equal(transferFee(10), 0); // rounds down — documented
 });
 
-test('withdrawal quote enforces min/max and 2% fee', () => {
+test('withdrawal quote enforces min/max and never charges a withdrawal fee', () => {
   const q = quoteWithdrawal(100_000);
-  assert.equal(q.fee, 2000);
-  assert.equal(q.net, 98_000);
+  assert.equal(q.fee, 0);
+  assert.equal(q.net, 100_000);
   assert.throws(() => quoteWithdrawal(WITHDRAWAL_MIN_MINOR - 1), /Minimum/);
   assert.throws(() => quoteWithdrawal(WITHDRAWAL_MAX_MINOR + 1), /Maximum/);
   assert.throws(() => quoteWithdrawal(0), /INVALID_AMOUNT/);
