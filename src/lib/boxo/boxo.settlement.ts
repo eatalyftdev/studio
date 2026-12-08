@@ -38,40 +38,139 @@ export class WalletSettlement implements BoxoSettlement {
     if (intent.currency !== 'XAF') {
       return { status: 'failed', failReason: 'CURRENCY_UNSUPPORTED' };
     }
-    if (!Number.isInteger(payment.amount) || payment.amount < 0) {
+    const baseAmount = payment.amount;
+    const customerAmount = payment.customerAmount ?? payment.amount;
+    if (!Number.isInteger(baseAmount) || baseAmount < 0 || !Number.isInteger(customerAmount) || customerAmount < 0) {
       return { status: 'failed', failReason: 'INVALID_AMOUNT' };
     }
-    if (payment.amount === 0) {
+    if (customerAmount === 0) {
       return { status: 'paid' };
+    }
+
+    const platformFeeAmount = payment.pricingSnapshot?.platformFeeAmount ?? 0;
+    const serviceMarkupAmount = payment.pricingSnapshot?.serviceMarkupAmount ?? 0;
+    const totalEatalyftRevenue = platformFeeAmount + serviceMarkupAmount;
+    const providerPayableAmount = payment.boxoWholesaleAmount ?? baseAmount;
+    const platformUid = process.env.ADMIN_UID;
+    if (totalEatalyftRevenue > 0 && (!platformUid || platformUid === intent.uid)) {
+      return { status: 'failed', failReason: 'PLATFORM_WALLET_NOT_CONFIGURED' };
     }
 
     const { getDb } = await import('@/ai/firebase');
     const db = getDb();
     const walletRef = db.collection('wallets').doc(intent.uid);
     const paymentRef = db.collection('boxo_order_payments').doc(payment.id);
+    const platformWalletRef = platformUid
+      ? db.collection('wallets').doc(platformUid)
+      : null;
+    const customerTransactionRef = db.collection('transactions').doc(payment.id);
+    const platformTransactionRef = platformUid
+      ? db.collection('transactions').doc(`boxo-fee-${payment.id}`)
+      : null;
+    const journalId = `boxo-${payment.id}`;
 
     try {
       await db.runTransaction(async (tx) => {
-        const [walletSnap, paymentSnap] = await Promise.all([tx.get(walletRef), tx.get(paymentRef)]);
-        const current = Number(walletSnap.data()?.balance ?? 0);
+        const [walletSnap, paymentSnap, platformWalletSnap] = await Promise.all([
+          tx.get(walletRef),
+          tx.get(paymentRef),
+          platformWalletRef ? tx.get(platformWalletRef) : Promise.resolve(null),
+        ]);
         const live = paymentSnap.data() as BoxoOrderPaymentRecord | undefined;
-        // Another worker settled first — do not debit twice.
+        // Another worker settled first — do not debit or credit twice.
         if (live && live.status !== 'in_process') return;
-        if (current < payment.amount) {
+
+        const current = Number(walletSnap.data()?.balance ?? 0);
+        if (current < customerAmount) {
           throw new SettlementError('INSUFFICIENT_FUNDS');
         }
-        const txRef = db.collection('transactions').doc();
-        tx.set(walletRef, { balance: FieldValue.increment(-payment.amount), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-        tx.set(txRef, {
+
+        tx.set(walletRef, {
+          balance: FieldValue.increment(-customerAmount),
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+
+        tx.set(customerTransactionRef, {
           userId: intent.uid,
           type: 'boxo_order',
-          amount: payment.amount,
+          amount: -customerAmount,
+          baseAmount,
+          serviceMarkup: serviceMarkupAmount,
+          platformFee: platformFeeAmount,
           currency: 'XAF',
           ref: payment.miniappOrderId ?? payment.id,
           description: `Boxo ${intent.kind} order`,
           status: 'completed',
+          pricingVersion: payment.pricingSnapshot?.pricingVersion ?? null,
+          createdAt: FieldValue.serverTimestamp(),
+        }, { merge: false });
+
+        if (platformWalletRef && platformUid && totalEatalyftRevenue > 0) {
+          tx.set(platformWalletRef, {
+            balance: FieldValue.increment(totalEatalyftRevenue),
+            currency: 'XAF',
+            updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+          tx.set(platformTransactionRef!, {
+            userId: platformUid,
+            type: 'boxo_platform_fee_credit',
+            amount: totalEatalyftRevenue,
+            baseAmount,
+            serviceMarkup: serviceMarkupAmount,
+            platformFee: platformFeeAmount,
+            currency: 'XAF',
+            ref: payment.miniappOrderId ?? payment.id,
+            description: `EataLyft revenue from Boxo ${intent.kind} order`,
+            status: 'completed',
+            createdAt: FieldValue.serverTimestamp(),
+          }, { merge: false });
+        }
+
+        // Balanced, append-only journal: customer debit = EataLyft revenue
+        // credits + Boxo wholesale payable. XAF amounts are whole units.
+        const journal = db.collection('financial_ledger');
+        tx.create(journal.doc(`${journalId}-customer-debit`), {
+          journalId,
+          accountType: 'customer_wallet',
+          accountId: intent.uid,
+          direction: 'debit',
+          amountXaf: customerAmount,
+          currency: 'XAF',
+          reference: payment.miniappOrderId ?? payment.id,
+          service: 'boxo',
+          pricingSnapshot: payment.pricingSnapshot ?? null,
           createdAt: FieldValue.serverTimestamp(),
         });
+        if (totalEatalyftRevenue > 0 && platformUid) {
+          tx.create(journal.doc(`${journalId}-platform-revenue`), {
+            journalId,
+            accountType: 'platform_wallet',
+            accountId: platformUid,
+            direction: 'credit',
+            amountXaf: totalEatalyftRevenue,
+            currency: 'XAF',
+            reference: payment.miniappOrderId ?? payment.id,
+            service: 'boxo',
+            pricingSnapshot: payment.pricingSnapshot ?? null,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+        tx.create(journal.doc(`${journalId}-boxo-payable`), {
+          journalId,
+          accountType: 'provider_payable',
+          accountId: 'BOXO',
+          direction: 'credit',
+          amountXaf: providerPayableAmount,
+          currency: 'XAF',
+          reference: payment.miniappOrderId ?? payment.id,
+          service: 'boxo',
+          wholesaleAmountKnown: payment.boxoWholesaleAmount !== null && payment.boxoWholesaleAmount !== undefined,
+          originalBoxoAmount: baseAmount,
+          customerTotal: customerAmount,
+          status: 'pending_invoice_reconciliation',
+          createdAt: FieldValue.serverTimestamp(),
+        });
+
         tx.set(paymentRef, { status: 'paid', updatedAt: new Date().toISOString() }, { merge: true });
       });
       return { status: 'paid' };
