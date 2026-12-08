@@ -7,7 +7,7 @@
  */
 
 /** Legacy constant retained for callers; no generic protocol fee is charged. */
-const PROTOCOL_FEE_RATE = 0;
+export const PROTOCOL_FEE_RATE = 0;
 
 export function protocolFeeFor(amountMinor: number): number {
   void amountMinor;
