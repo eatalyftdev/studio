@@ -11,6 +11,7 @@
  */
 import type { BoxoPaymentStatus } from './boxo.types';
 import type { PriceSnapshot } from '@/lib/pricing/service-pricing';
+import type { BoxoOrderDetailsInput } from './boxo.schemas';
 
 export type BoxoIntentStatus = 'pending' | 'consumed' | 'cancelled';
 
@@ -42,6 +43,8 @@ export interface BoxoOrderPaymentRecord {
   pricingSnapshot?: PriceSnapshot;
   /** Boxo wholesale amount when supplied by the documented order payload. */
   boxoWholesaleAmount?: number | null;
+  /** Original Boxo order payload snapshot; never mutate before reconciliation. */
+  originalOrder?: BoxoOrderDetailsInput;
   currency: string;
   status: BoxoPaymentStatus;
   failReason: string | null;
