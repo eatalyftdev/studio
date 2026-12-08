@@ -202,11 +202,6 @@ export function calculateBusBreakdown(input: BusBreakdownInput): BusBreakdownRes
 /*  Helpers                                                                  */
 /* ------------------------------------------------------------------------- */
 
-function clamp(n: number | undefined, min: number, max: number): number {
-  const v = typeof n === 'number' && isFinite(n) ? n : 0;
-  return Math.max(min, Math.min(max, v));
-}
-
 function findRouteOverride(
   overrides: BusRouteOverride[],
   from?: string,
