@@ -133,7 +133,10 @@ test('definite primary failure falls back under the SAME internal reference', as
   const mesomb = mockProvider('mesomb', {
     initiate: async (ref) => ({ success: true, providerRef: 'mesomb-tx-1', reference: ref, status: 'PENDING' }),
   });
-  const store = createMemoryRouterStore();
+  const store = createMemoryRouterStore([
+    { name: 'notchpay', enabled: true, priority: 1 },
+    { name: 'mesomb', enabled: true, priority: 2 },
+  ]);
   const ref = 'EATALYFT-WALLET-TEST-001';
 
   const out = await initiateWithFallback({
@@ -169,7 +172,10 @@ test('unknown outcome (timeout) is verified first: verified success never retrie
   const mesomb = mockProvider('mesomb', {
     initiate: async (ref) => ({ success: true, reference: ref, status: 'PENDING' }),
   });
-  const store = createMemoryRouterStore();
+  const store = createMemoryRouterStore([
+    { name: 'notchpay', enabled: true, priority: 1 },
+    { name: 'mesomb', enabled: true, priority: 2 },
+  ]);
 
   const out = await initiateWithFallback({
     method: 'MTN',
@@ -198,7 +204,10 @@ test('unknown outcome with failed verify falls back to the next provider', async
   const mesomb = mockProvider('mesomb', {
     initiate: async (ref) => ({ success: true, providerRef: 'm-2', reference: ref, status: 'PENDING' }),
   });
-  const store = createMemoryRouterStore();
+  const store = createMemoryRouterStore([
+    { name: 'notchpay', enabled: true, priority: 1 },
+    { name: 'mesomb', enabled: true, priority: 2 },
+  ]);
   const ref = 'EATALYFT-WALLET-TEST-003';
 
   const out = await initiateWithFallback({
@@ -233,7 +242,10 @@ test('open circuit skips the primary with reason circuit_open', async () => {
   const mesomb = mockProvider('mesomb', {
     initiate: async (ref) => ({ success: true, reference: ref, status: 'PENDING' }),
   });
-  const store = createMemoryRouterStore();
+  const store = createMemoryRouterStore([
+    { name: 'notchpay', enabled: true, priority: 1 },
+    { name: 'mesomb', enabled: true, priority: 2 },
+  ]);
   const ref = 'EATALYFT-WALLET-TEST-004';
 
   const out = await initiateWithFallback({
@@ -259,7 +271,10 @@ test('missing keys skips the provider without tripping its breaker', async () =>
   const mesomb = mockProvider('mesomb', {
     initiate: async (ref) => ({ success: true, reference: ref, status: 'PENDING' }),
   });
-  const store = createMemoryRouterStore();
+  const store = createMemoryRouterStore([
+    { name: 'notchpay', enabled: true, priority: 1 },
+    { name: 'mesomb', enabled: true, priority: 2 },
+  ]);
   const ref = 'EATALYFT-WALLET-TEST-005';
 
   const out = await initiateWithFallback({

@@ -20,6 +20,7 @@ import { UserGreeting } from '@/components/dashboard/user-greeting';
 import { UserWalletCard } from '@/components/dashboard/user-wallet-card';
 import { PromoFeedCarousel } from '@/components/dashboard/promo-feed-carousel';
 import { ServiceCards } from '@/components/dashboard/service-cards';
+import { BoxoDashboardSection } from '@/components/dashboard/boxo-dashboard-section';
 import { LiveActivity } from '@/components/dashboard/live-activity';
 import { StatTiles } from '@/components/dashboard/stat-tiles';
 import { ReceiptDrawer } from '@/components/dashboard/receipt-drawer';
@@ -154,6 +155,8 @@ export default function DashboardPage() {
         />
 
         <PromoFeedCarousel />
+
+        <BoxoDashboardSection />
 
         <StatTiles items={feedItems} />
 

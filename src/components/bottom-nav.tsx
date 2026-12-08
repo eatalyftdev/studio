@@ -13,6 +13,8 @@ import { FloatingDock } from '@/components/dock/FloatingDock';
 import {
   DockActivity,
   DockActivityActive,
+  DockBoxo,
+  DockBoxoActive,
   DockHome,
   DockHomeActive,
   DockProfile,
@@ -31,6 +33,14 @@ export const DOCK_ITEMS = [
     icon: <DockHome />,
     iconActive: <DockHomeActive />,
     match: (p: string) => bottomPillMatch(p, '/user/dashboard'),
+  },
+  {
+    key: 'boxo',
+    label: 'Boxo',
+    href: '/user/boxo',
+    icon: <DockBoxo />,
+    iconActive: <DockBoxoActive />,
+    match: (p: string) => bottomPillMatch(p, '/user/boxo'),
   },
   {
     key: 'services',

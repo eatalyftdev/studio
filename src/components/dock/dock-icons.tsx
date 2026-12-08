@@ -42,6 +42,16 @@ export function DockHome(p: IconProps) {
   );
 }
 
+export function DockBoxo(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M8 4h8l-4 7z" />
+      <path d="M12 4v7M8 11h8" strokeWidth={2} />
+      <circle cx="12" cy="4" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function DockServices(p: IconProps) {
   return (
     <svg {...base(p)}>
@@ -87,6 +97,16 @@ export function DockHomeActive(p: IconProps) {
   return (
     <svg {...base(p)}>
       <path {...duo()} d="M4 10.2 12 3.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5H9v5.5H5.5A1.5 1.5 0 0 1 4 19z" />
+    </svg>
+  );
+}
+
+export function DockBoxoActive(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path {...duo()} d="M8 4h8l-4 7z" />
+      <path {...duo()} d="M12 4v7M8 11h8" />
+      <circle cx="12" cy="4" r="1" fill="currentColor" stroke="none" />
     </svg>
   );
 }

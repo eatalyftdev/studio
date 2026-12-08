@@ -259,14 +259,7 @@ async function checkGateway(): Promise<ServiceResult> {
   const t0 = Date.now();
   const [notch, mesomb] = await Promise.all([checkNotchpay(), checkMeSomb()]);
   let fallbackNote = '';
-  try {
-    const { breakerSnapshot } = await import('@/lib/payments/router');
-    const snap = breakerSnapshot();
-    const open = Object.entries(snap).filter(([, s]) => s.status === 'open');
-    if (open.length > 0) {
-      fallbackNote = `Fallback active: ${open.map(([n]) => n).join(', ')} circuit open`;
-    }
-  } catch { /* in-memory snapshot unavailable — key health still reported */ }
+  /* payments removed - Phase 2 */
   if (notch.status === 'up' && !fallbackNote) {
     return { status: 'up', latencyMs: Date.now() - t0, message: 'Notch Pay primary live' };
   }
@@ -454,3 +447,4 @@ export async function checkWallet(): Promise<ServiceResult> {
 export async function checkBus(): Promise<ServiceResult> {
   return checkSupabaseTable('bus_trips', 'bus');
 }
+

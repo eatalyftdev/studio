@@ -117,6 +117,14 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'MESOMB_ACCESS_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb access key', boot: false },
   { key: 'MESOMB_SECRET_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb secret (HMAC)', boot: false },
   { key: 'MESOMB_WEBHOOK_SECRET', usedBy: 'src/app/api/webhooks/mesomb', purpose: 'MeSomb webhook HMAC', boot: false },
+  // Fapshi (replaces Notch Pay as primary provider)
+  { key: 'FAPSHI_ENV', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'sandbox | live', boot: false },
+  { key: 'FAPSHI_COLLECT_API_USER', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi Collections API user', boot: false },
+  { key: 'FAPSHI_COLLECT_API_KEY', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi Collections API key', boot: false },
+  { key: 'FAPSHI_PAYOUT_API_USER', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi Payouts/Disbursements API user', boot: false },
+  { key: 'FAPSHI_PAYOUT_API_KEY', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi Payouts/Disbursements API key', boot: false },
+  { key: 'FAPSHI_WEBHOOK_SECRET', usedBy: 'src/app/api/payments/webhooks/fapshi/*, src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi webhook secret (x-wh-secret header)', boot: false },
+  { key: 'PAYMENT_PROVIDER', usedBy: 'src/lib/payments/router.ts', purpose: 'fapshi | notchpay | mesomb', boot: false },
   // Realtime / misc servers
   { key: 'WEBSOCKET_SECRET', usedBy: 'server/websocket.*', purpose: 'WS handshake HMAC', boot: false },
   { key: 'NEXT_PUBLIC_WS_URL', usedBy: 'src/lib/socket.ts', purpose: 'WS origin', boot: false },

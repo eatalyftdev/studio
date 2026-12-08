@@ -17,6 +17,8 @@ export interface PaymentProviderInitInput {
   /** Prefixed reconciliation key (EATALYFT-*). Mirrored in webhook events. */
   reference?: string;
   mode?: 'synchronous' | 'asynchronous';
+  /** ISO-4217 currency (XAF). Optional — defaults to XAF at the provider. */
+  currency?: string;
   customer?: { firstName?: string; lastName?: string; email?: string };
   /** Agency context threaded from the manifest (multi-service reference spec). */
   agencyId?: string | null;
@@ -43,6 +45,16 @@ export interface PaymentProviderResult {
   authorizationUrl?: string | null;
   /** Provider-native reference (Notch `trx.…`). Stored on transactions/{trxID}.notchReference. */
   notchReference?: string | null;
+  /** Gross amount charged (gross-up incl. provider fee), minor units. */
+  grossAmount?: number;
+  /** Provider-native transaction id (Fapshi `transId`). */
+  providerTransactionId?: string | null;
+  /** True when this attempt fell back from a primary provider. */
+  fallback?: boolean;
+  /** Which provider this attempt fell back from. */
+  fallbackFrom?: string | null;
+  /** Machine-readable reason for the fallback. */
+  fallbackReason?: string | null;
 }
 
 export interface PaymentProviderWebhookCheck {

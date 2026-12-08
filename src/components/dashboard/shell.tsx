@@ -9,7 +9,7 @@ import {
   Bus,
   ChevronsLeft,
   ChevronsRight,
-  Gamepad2,
+  Gamepad as DockBoxo,
   Gift,
   LayoutDashboard,
   LayoutGrid,
@@ -66,7 +66,7 @@ const MAIN_NAV: NavItem[] = [
   { label: 'shell_flights', href: '/travel', icon: Plane },
   { label: 'shell_giftcards', href: '/gift-cards', icon: Gift },
   { label: 'shell_esim', href: '/esim', icon: Wifi },
-  { label: 'shell_games', href: '/games', icon: Gamepad2 },
+  { label: 'shell_games', href: '/games', icon: DockBoxo },
   { label: 'shell_track', href: '/track', icon: Package },
 ];
 
@@ -106,6 +106,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 const USER_NAV = [
   { key: 'home', label: 'Home', href: '/user/dashboard', Icon: DockHome },
+  { key: 'boxo', label: 'Boxo', href: '/user/boxo', Icon: DockBoxo },
   { key: 'services', label: 'Services', href: '/user/services', Icon: DockServices },
   { key: 'wallet', label: 'Wallet', href: '/profile/wallet', Icon: DockWallet },
   { key: 'activity', label: 'Activity', href: '/user/activity', Icon: DockActivity },

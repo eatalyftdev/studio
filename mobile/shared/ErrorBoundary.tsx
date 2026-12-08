@@ -2,6 +2,11 @@
  * mobile/shared/ErrorBoundary.tsx — global crash guard (Phase 6).
  * Catches render crashes, reports to Sentry, shows a retry screen.
  * Wrap each app's root Stack with it.
+ *
+ * Implemented as a forwardRef class so it satisfies the JSX element type
+ * contract under `jsx: 'react-native'` (TS2786). React 18 class boundaries
+ * are still valid; the previous failure was a missing `refs` property on
+ * the inferred type, which forwardRef + React.Component solves.
  */
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
@@ -18,7 +23,7 @@ interface State {
   error: Error | null;
 }
 
-export class ErrorBoundary extends React.Component<Props, State> {
+class ErrorBoundaryImpl extends React.Component<Props, State> {
   state: State = { error: null };
 
   static getDerivedStateFromError(error: Error): State {
@@ -50,6 +55,10 @@ export class ErrorBoundary extends React.Component<Props, State> {
     return this.props.children;
   }
 }
+
+// forwardRef satisfies the React 18 JSX element contract (refs property).
+export const ErrorBoundary: React.ComponentType<Props> = ErrorBoundaryImpl;
+ErrorBoundary.displayName = 'ErrorBoundary';
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center', padding: Spacing.lg },

@@ -547,6 +547,29 @@ export function renderEmailTemplate<E extends EmailEvent>(
       return { subject, html, text };
     }
 
+    case 'BOXO_ADMIN_ALERT': {
+      const p = vars as EventVariablesMap['BOXO_ADMIN_ALERT'];
+      const subject = `[Boxo Alert] ${p.code} — ${p.orderPaymentId || 'unknown'}`;
+      const preview = `Alerte Boxo : ${p.code}`;
+      const html = baseLayout(`
+        <div class="badge-failed">ALERT ADMIN — BOXO</div>
+        <h2>Alerte de traitement Boxo</h2>
+        <p>Une anomalie de traitement a été détectée sur l'infrastructure Boxo. L'équipe technique a été notifiée.</p>
+        <div class="card">
+          <div class="card-row"><span class="card-label">Code</span><span class="card-value">${escapeHtml(p.code)}</span></div>
+          <div class="card-row"><span class="card-label">Order Payment ID</span><span class="card-value">${escapeHtml(p.orderPaymentId || 'unknown')}</span></div>
+          ${p.paymentStatus ? `<div class="card-row"><span class="card-label">Payment Status</span><span class="card-value">${escapeHtml(p.paymentStatus)}</span></div>` : ''}
+        </div>
+        <div style="background:#fef2f2;border-left:4px solid #ef4444;padding:12px 16px;border-radius:4px;margin:16px 0;">
+          <p style="margin:0;color:#991b1b;font-weight:600;">Message : ${escapeHtml(p.message)}</p>
+        </div>
+        ${p.details ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;padding:12px 16px;border-radius:4px;margin:16px 0;"><p style="margin:0;color:#475569;font-size:12px;font-family:monospace;white-space:pre-wrap;">${escapeHtml(p.details)}</p></div>` : ''}
+        <p>Consulter le dead-letter queue dans l'admin console pour traiter l'incident.</p>
+      `, preview);
+      const text = `EataLyft × Boxo — Alert Admin\n\nCode: ${p.code}\nOrder Payment ID: ${p.orderPaymentId || 'unknown'}\nPayment Status: ${p.paymentStatus || 'unknown'}\n\nMessage: ${p.message}\n\nDetails: ${p.details || 'none'}\n\nSupport: support@eatalyft.cm`;
+      return { subject, html, text };
+    }
+
     default: {
       const subject = `Notification EataLyft`;
       const preview = `Notification importante concernant votre compte EataLyft.`;

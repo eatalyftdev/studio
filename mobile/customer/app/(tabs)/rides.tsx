@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore, useRideStore } from '../../../shared/store';
+import type { Ride } from '../../../shared/types';
 import { rideApi } from '../../../shared/api';
 import { Colors, Fonts, Spacing, BorderRadius, Shadow } from '../../../shared/theme';
 import { useLocation } from '../../../shared/hooks';
@@ -110,7 +111,7 @@ export default function RidesScreen() {
         paymentMethod,
         fare,
       });
-      setActiveRide(result.rideId);
+      setActiveRide({ id: result.rideId } as unknown as Ride);
       router.push(`/ride/${result.rideId}`);
     } catch (e: any) {
       Alert.alert('Booking Failed', e.message || 'Could not book your ride. Please try again.');

@@ -103,6 +103,39 @@ export class BoxoPlatformClient {
   async connect(body: BoxoConnectRequest): Promise<BoxoConnectResponse> {
     return this.request('/connect/', { method: 'POST', body });
   }
+
+  /**
+   * `POST /api/v1/esim/activate/` — provision an eSIM after the host's payment
+   * provider confirms the charge. Returns the ICCID (masked in logs).
+   */
+  async activateEsim(params: {
+    appId: string;
+    clientId: string;
+    orderPaymentId: string;
+    hostappUserId: string;
+    amount: number;
+    currency: string;
+    providerRef: string;
+  }): Promise<{ ok: boolean; iccid?: string; error?: string }> {
+    try {
+      const res = await this.request('/esim/activate/', {
+        method: 'POST',
+        body: {
+          app_id: params.appId,
+          client_id: params.clientId,
+          order_payment_id: params.orderPaymentId,
+          hostapp_user_id: params.hostappUserId,
+          amount: params.amount,
+          currency: params.currency,
+          provider_ref: params.providerRef,
+        },
+      });
+      const body = res as { ok?: boolean; iccid?: string; error?: string };
+      return { ok: body.ok !== false, iccid: body.iccid, error: body.error };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
 }
 
 /** Convenience that fails fast with the canonical 503 when unconfigured. */

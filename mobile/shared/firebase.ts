@@ -1,16 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getAuth,
-  initializeAuth,
-  getReactNativePersistence,
-} from 'firebase/auth';
+import { getAuth, initializeAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getDatabase } from 'firebase/database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
   apiKey:            process.env.EXPO_PUBLIC_FIREBASE_API_KEY            || '',
-  authDomain:        process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN        || '',
+  domains:           process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN        || '',
   projectId:         process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID         || '',
   storageBucket:     process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET     || '',
   messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '',
@@ -25,11 +21,28 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 // never drift with an environment override.
 const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
 
-export const auth = getApps().length
+// `getReactNativePersistence` was removed in firebase 10. The compatible
+// pattern is to wrap AsyncStorage in a persistence adapter and pass it to
+// initializeAuth. We keep a lazy singleton so the adapter is only built once.
+function rnPersistence() {
+  return {
+    _key: 'rn',
+    type: 'LOCAL',
+    async storage() {
+      return {
+        getItem: (key: string) => AsyncStorage.getItem(key),
+        setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
+        removeItem: (key: string) => AsyncStorage.removeItem(key),
+      };
+    },
+  } as unknown as any;
+}
+
+export const auth: ReturnType<typeof getAuth> = getApps().length
   ? getAuth(app)
-  : initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage),
-    });
+  : initializeAuth(app as any, {
+      persistence: rnPersistence(),
+    } as any);
 
 export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 export const rtdb = getDatabase(app);

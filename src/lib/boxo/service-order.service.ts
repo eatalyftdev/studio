@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { buildPaymentReference, serviceTypeCode } from '@/lib/payments/reference';
+import { PaymentPlaceholder } from '@/lib/payments/placeholder';
 import { protocolFeeFor, totalFor } from '@/lib/payments/fees';
 import { withAuth } from '@/lib/api-auth';
 import { getDb } from '@/ai/firebase';
@@ -133,45 +133,9 @@ export async function initiateServiceOrderPayment(
 
   const fee = protocolFeeFor(order.amountMinor);
   const total = totalFor(order.amountMinor);
-  const reference = buildPaymentReference({
-    serviceType: order.serviceType,
-    uniqueId: order.id,
-  });
 
-  // Forward to the canonical initiation node with the session cookie so its
-  // own `withAuth` gate and rate limit apply.
-  const initReq = new Request('http://localhost/api/payments/initiate', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      paymentRequestId: order.id,
-      service: method,
-      ...(phone ? { phoneNumber: phone } : {}),
-    }),
-  });
+  throw new Error('Payments not enabled - Phase 2');
 
-  // Re-export the initiate handler by importing the route module lazily to
-  // avoid a circular import at module load time.
-  const { POST: initiatePayment } = await import('@/app/api/payments/initiate/route');
-  const res = await initiatePayment(
-    initReq as unknown as NextRequest,
-    { params: {} },
-  );
-  const json = await res.json();
-  if (!res.ok) {
-    throw new ServiceOrderError(
-      json.error ?? 'Payment initiation failed.',
-      'PAYMENT_INITIATE_FAILED',
-      { status: res.status, body: json },
-    );
-  }
-
-  const trxID = json.trxID || json.reference;
-  await deps.store.linkPaymentOrder(order.id, trxID);
-  const linked = await deps.store.getOrder(order.id);
-  if (!linked) throw new ServiceOrderError('Order lost after link.', 'ORDER_LOST', 500);
-
-  return { reference, trxID: trxID ?? reference, status: json.status ?? 'processing' };
 }
 
 /**
@@ -313,3 +277,5 @@ export async function notifyDataLow(
 }
 
 export type { ServiceOrder, ServiceOrderStatus, ServiceOrderInput };
+
+

@@ -5,6 +5,7 @@ export interface TrustedUserProfile {
   userId: string;
   email: string | null;
   displayName: string | null;
+  phone: string | null;
 }
 
 /**
@@ -15,6 +16,7 @@ export interface TrustedUserProfile {
 export async function resolveTrustedUserProfile(userId: string): Promise<TrustedUserProfile> {
   let email: string | null = null;
   let displayName: string | null = null;
+  let phone: string | null = null;
 
   // 1. Try Supabase admin profiles table
   try {
@@ -22,13 +24,14 @@ export async function resolveTrustedUserProfile(userId: string): Promise<Trusted
     if (admin) {
       const { data } = await admin
         .from('profiles')
-        .select('email, display_name, full_name')
+        .select('email, display_name, full_name, phone')
         .or(`id.eq.${userId},firebase_uid.eq.${userId}`)
         .maybeSingle();
 
       if (data) {
         email = data.email || null;
         displayName = data.display_name || data.full_name || null;
+        phone = data.phone || null;
       }
     }
   } catch {
@@ -36,7 +39,7 @@ export async function resolveTrustedUserProfile(userId: string): Promise<Trusted
   }
 
   // 2. Fall back to Firestore users collection
-  if (!email) {
+  if (!email || !phone) {
     try {
       const db = getAdminFirestore();
       if (db) {
@@ -44,8 +47,9 @@ export async function resolveTrustedUserProfile(userId: string): Promise<Trusted
         if (snap.exists) {
           const u = snap.data();
           if (u) {
-            email = u.email || null;
+            email = email || u.email || null;
             displayName = displayName || u.displayName || u.fullName || u.name || null;
+            phone = phone || u.phone || u.phoneNumber || u.mobile || null;
           }
         }
       }
@@ -58,5 +62,6 @@ export async function resolveTrustedUserProfile(userId: string): Promise<Trusted
     userId,
     email,
     displayName,
+    phone,
   };
 }
