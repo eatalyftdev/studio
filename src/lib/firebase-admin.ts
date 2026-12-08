@@ -11,7 +11,7 @@
 import { initializeApp, getApps, cert, SDK_VERSION, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { FIRESTORE_DATABASE_ID, firestoreDatabaseId, firebaseDeploymentEnvironment, assertFirestoreDatabaseForEnvironment } from './firebase/database-id';
+import { firestoreDatabaseId, firebaseDeploymentEnvironment, assertFirestoreDatabaseForEnvironment } from './firebase/database-id';
 
 let _app: App | null = null;
 let _db: Firestore | null = null;
