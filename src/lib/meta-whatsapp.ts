@@ -11,6 +11,8 @@
  * All notification messages are in English.
  */
 
+import { canSendExternalNotification } from '@/lib/environment/notifications';
+
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v19.0';
 const GRAPH_URL     = `https://graph.facebook.com/${GRAPH_VERSION}`;
 
@@ -252,6 +254,10 @@ export function isMetaConfigured(): boolean {
 }
 
 async function metaPost<T = unknown>(payload: Record<string, unknown>): Promise<T> {
+  const recipient = String(payload.to ?? '').trim();
+  if (!canSendExternalNotification({ recipient })) {
+    throw new Error('STAGING_NOTIFICATION_SUPPRESSED');
+  }
   if (!isMetaConfigured()) {
     throw new Error('Meta WhatsApp not configured: missing WHATSAPP_TOKEN or PHONE_NUMBER_ID');
   }
