@@ -116,7 +116,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         throw new Error('BOOKING_TICKETS_INVALID');
       }
 
-      const trip = tripSnap.data()!;
       const agencyBalance = Number(agencyWalletSnap.data()?.balance ?? 0);
       const platformBalance = Number(platformWalletSnap.data()?.balance ?? 0);
       const now = FieldValue.serverTimestamp();
