@@ -116,7 +116,7 @@ function CheckoutFlow() {
     return searchParams.get('seats')?.split(',').filter(Boolean).length || 1;
   }, [serviceType, searchParams]);
 
-  const busBookingFee = serviceType === 'Bus' ? 500 * seatCount : 0;
+  const busBookingFee = serviceType === 'Bus' ? 200 * seatCount : 0;
   const platformTax = (serviceType !== 'Bus' && taxConfig?.enabled) ? subtotal * (taxConfig.rate / 100) : 0;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   
