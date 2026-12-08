@@ -251,7 +251,7 @@ function CheckoutFlow() {
           busBookingFee: busBookingFee,
           discountAmount: discount,
           amount: netPayable,
-          fee: protocolFee,
+          fee: 0,
           totalAmount: finalPayable,
           paymentMethod: paymentMethod,
           paymentStatus: 'pending',
