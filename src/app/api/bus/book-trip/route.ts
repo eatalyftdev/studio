@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
   }
 
   const db = getAdminDb();
+  const bookingGroupId = db.collection('bus_bookings').doc().id;
 
   // Load central pricing config OUTSIDE the transaction (read-only, OK to cache).
   const busConfig = await loadBusConfigAdmin(db);
@@ -355,7 +356,9 @@ export async function POST(request: NextRequest) {
         tx.set(ticketRef, {
           tripId,
           agencyId,
-          agencyName,                              // ← ticket attribution snapshot
+          agencyName,                              // ticket attribution snapshot
+          bookingGroupId,
+          bookingId: bookingGroupId,
           userId: bookingUserId,
           bookedBy: bookingUserId,
           bookedByRole: bookingUserRole,
@@ -386,7 +389,7 @@ export async function POST(request: NextRequest) {
           stationId: trip.stationId ?? '',
           stationName: trip.stationName ?? '',
           stationLocation: trip.stationLocation ?? '',
-          status: 'booked',
+          status: paymentMethod === 'wallet' ? 'booked' : 'pending_payment',
           paymentStatus: paymentMethod === 'wallet' ? 'paid' : 'pending',
           paymentMethod,
           checkedIn: false,
@@ -396,11 +399,39 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // Mark seats as booked on the trip
-      tx.update(tripRef, {
-        bookedSeats: FieldValue.arrayUnion(...seatNumbers),
-        pendingSeats: FieldValue.arrayRemove(...seatNumbers),
-        occupancy: FieldValue.increment(seatNumbers.length),
+      // Wallet bookings are final immediately. Mobile-money bookings hold
+      // seats as pending until a verified provider payment is settled server-side.
+      if (paymentMethod === 'wallet') {
+        tx.update(tripRef, {
+          bookedSeats: FieldValue.arrayUnion(...seatNumbers),
+          pendingSeats: FieldValue.arrayRemove(...seatNumbers),
+          occupancy: FieldValue.increment(seatNumbers.length),
+          updatedAt: Timestamp.now(),
+        });
+      } else {
+        tx.update(tripRef, {
+          pendingSeats: FieldValue.arrayUnion(...seatNumbers),
+          updatedAt: Timestamp.now(),
+        });
+      }
+
+      tx.set(db.collection('bus_bookings').doc(bookingGroupId), {
+        bookingGroupId,
+        bookingId: ticketIds[0],
+        ticketIds,
+        ticketCodes,
+        tripId,
+        agencyId,
+        agencyName,
+        userId: bookingUserId,
+        seatNumbers,
+        fareAmount: fareFare,
+        bookingFeeAmount: bookingFeeTotal,
+        totalCharge,
+        paymentMethod,
+        paymentStatus: paymentMethod === 'wallet' ? 'paid' : 'pending',
+        status: paymentMethod === 'wallet' ? 'booked' : 'pending_payment',
+        createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
       });
 
@@ -413,6 +444,7 @@ export async function POST(request: NextRequest) {
         subAgentId: isSubAgent ? bookingUserId : null,
         subAgentName: isSubAgent ? subAgentName : null,
         tripId,
+        bookingGroupId,
         agencyId,
         agencyName,
         seatNumbers,
