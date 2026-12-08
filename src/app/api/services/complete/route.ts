@@ -352,7 +352,6 @@ export async function POST(request: NextRequest) {
       // Append a balanced settlement journal. Wallet payments already have a
       // checkout journal; debit service-clearing here. External/cash and any
       // unpaid-wallet path debit their corresponding source account.
-      const feeToCredit = platformFeeSettled || paymentMethod === 'wallet' ? 0 : platformFeeAmount;
       const settlementJournalId = createHash('sha256')
         .update(`${type}:${serviceId}`)
         .digest('hex')
