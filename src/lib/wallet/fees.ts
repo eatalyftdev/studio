@@ -1,7 +1,7 @@
 import type { UserRole } from '@/lib/auth/types';
 
 export const TRANSFER_FEE_RATE = 0.03;
-export const WITHDRAWAL_FEE_ENABLED = process.env.WITHDRAWAL_FEE_ENABLED === 'true' || true;
+export const WITHDRAWAL_FEE_ENABLED = process.env.WITHDRAWAL_FEE_ENABLED !== 'false';
 export const WITHDRAWAL_FEE_RATE = 0.02;
 export const WITHDRAWAL_MIN_FEE_MINOR = 100;
 
@@ -57,12 +57,24 @@ export function needsAdminApproval(amountMinor: number): boolean {
   return amountMinor > WITHDRAWAL_AUTO_APPROVE_MINOR;
 }
 
-/** Quote a withdrawal with fee and net amount. */
+/** Withdrawal fee is distinct from the 3% peer-to-peer transfer fee. */
+export function withdrawalFee(amountMinor: number): number {
+  if (!WITHDRAWAL_FEE_ENABLED) return 0;
+  const amount = Math.floor(Number(amountMinor));
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.max(WITHDRAWAL_MIN_FEE_MINOR, Math.round(amount * WITHDRAWAL_FEE_RATE));
+}
+
+/** Quote a withdrawal with role-independent default bounds and its own fee rule. */
 export function quoteWithdrawal(amountMinor: number): {
   amount: number;
   fee: number;
   net: number;
 } {
-  const fee = transferFee(amountMinor);
-  return { amount: amountMinor, fee, net: amountMinor - fee };
+  const amount = Math.floor(Number(amountMinor));
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('INVALID_AMOUNT');
+  if (amount < WITHDRAWAL_MIN_MINOR) throw new Error('Minimum withdrawal is ' + WITHDRAWAL_MIN_MINOR + ' XAF.');
+  if (amount > WITHDRAWAL_MAX_MINOR) throw new Error('Maximum withdrawal is ' + WITHDRAWAL_MAX_MINOR + ' XAF.');
+  const fee = withdrawalFee(amount);
+  return { amount, fee, net: amount - fee };
 }
