@@ -128,3 +128,19 @@ At minimum, staging tests must cover:
 - Agency/admin reconciliation against ledger totals.
 
 **No production wallet, ledger, payment provider, SMS or WhatsApp configuration is changed by this requirements document.**
+
+
+## 8. Initial verified code evidence (main, 2026-12-08)
+
+The first source inspection found important existing rules, but they are not yet proven end-to-end ledger postings:
+
+- `src/lib/bus/pricing.ts` defines a default fixed platform booking fee of **500 XAF per seat**.
+- The same file defines a default **95% agency share** and **5% sub-agent share** of the base fare. The 5% sub-agent amount is only calculated when `isSubAgent` is true. When it is false, the current calculation returns 95% of the base fare to the agency and does not allocate the remaining 5% to the platform fee; that needs explicit investigation.
+- `src/lib/bus/pricing.ts` computes `platformEarning` as the fixed/percentage booking fee. This is a calculation result only; it does not prove that a corresponding admin/platform wallet or ledger account exists or is credited.
+- `src/lib/commission-engine.ts` independently defines the bus commission as **0% and inactive**, while its handyman and nanny defaults are 5%. This conflicts with the bus pricing module's 95% agency / 5% sub-agent distribution. We must identify which configuration is actually called by booking and settlement paths.
+- `src/lib/payments/ledger.ts` currently writes payment intents and wallet ledger entries to Firestore and labels the provider `fapshi`; it is not yet the approved MariaDB-authoritative ledger.
+- `src/lib/payments/placeholder.ts` exists and throws `Payments not enabled — Phase 2`. Its callers must be inventoried to identify payment-dependent modules currently disabled.
+- `src/lib/boxo/boxo.settlement.ts` currently debits a Firestore wallet and writes a Firestore transaction for Boxo payments. `src/lib/boxo/adapters/esim.ts` documents Fapshi as its provider. This must be routed through the central payment service when the Maviance integration is implemented.
+- No SMS adapter was found at the initially checked path `src/lib/notifications/sms.ts`; this is not proof that no SMS provider exists elsewhere. A repository-wide inventory is still required.
+
+**Conclusion:** the 500 XAF booking fee and 95/5 split are visible in a pricing calculator, but the admin wallet, agency wallet credit, commission beneficiary, direct-booking remainder, and actual ledger postings are **not verified**. Do not change fee percentages or wallet balances until the complete booking → payment → ledger → settlement path is traced and reconciled.
