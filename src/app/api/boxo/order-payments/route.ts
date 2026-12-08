@@ -14,6 +14,7 @@ import {
   FirestoreBoxoOrderStore,
 } from '@/lib/boxo';
 import { logger } from '@/lib/server-logger';
+import { loadServicePricingPolicy } from '@/lib/pricing/service-pricing-store';
 import { authenticatePlatform, boxoErrorResponse, readJsonBody } from '../_shared';
 
 export const runtime = 'nodejs';
@@ -33,7 +34,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   try {
     const store = new FirestoreBoxoOrderStore();
-    const result = await createOrderPayment({ store }, parsed.data, auth.caller);
+    const pricingPolicy = await loadServicePricingPolicy();
+    const result = await createOrderPayment({ store, pricingPolicy }, parsed.data, auth.caller);
     if (result.body.error_code) {
       logger.warn('[boxo] create-order-payment rejected', {
         extra: { errorCode: result.body.error_code, appId: parsed.data.app_id },
