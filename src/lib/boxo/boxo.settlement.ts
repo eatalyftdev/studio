@@ -50,7 +50,9 @@ export class WalletSettlement implements BoxoSettlement {
     const platformFeeAmount = payment.pricingSnapshot?.platformFeeAmount ?? 0;
     const serviceMarkupAmount = payment.pricingSnapshot?.serviceMarkupAmount ?? 0;
     const totalEatalyftRevenue = platformFeeAmount + serviceMarkupAmount;
-    const providerPayableAmount = payment.boxoWholesaleAmount ?? baseAmount;
+    // The monthly invoice is reconciled against Boxo's original order amount.
+    // wholesale_total is retained as evidence, but is not assumed to be the
+    // payable amount unless the commercial model is explicitly switched to prepaid.
     const platformUid = process.env.ADMIN_UID;
     if (totalEatalyftRevenue > 0 && (!platformUid || platformUid === intent.uid)) {
       return { status: 'failed', failReason: 'PLATFORM_WALLET_NOT_CONFIGURED' };
@@ -63,7 +65,8 @@ export class WalletSettlement implements BoxoSettlement {
     const platformWalletRef = platformUid
       ? db.collection('wallets').doc(platformUid)
       : null;
-    const customerTransactionRef = db.collection('transactions').doc(payment.id);
+    const customerTransactionRef = db.collection('transactions').doc(`boxo-${payment.id}`);
+    const customerSubTransactionRef = db.collection('users').doc(intent.uid).collection('transactions').doc(`boxo-${payment.id}`);
     const platformTransactionRef = platformUid
       ? db.collection('transactions').doc(`boxo-fee-${payment.id}`)
       : null;
@@ -71,14 +74,14 @@ export class WalletSettlement implements BoxoSettlement {
 
     try {
       await db.runTransaction(async (tx) => {
-        const [walletSnap, paymentSnap, platformWalletSnap] = await Promise.all([
+        const [walletSnap, paymentSnap] = await Promise.all([
           tx.get(walletRef),
           tx.get(paymentRef),
-          platformWalletRef ? tx.get(platformWalletRef) : Promise.resolve(null),
         ]);
         const live = paymentSnap.data() as BoxoOrderPaymentRecord | undefined;
+        if (!live) throw new SettlementError('ORDER_PAYMENT_NOT_FOUND');
         // Another worker settled first — do not debit or credit twice.
-        if (live && live.status !== 'in_process') return;
+        if (live.status !== 'in_process') return;
 
         const current = Number(walletSnap.data()?.balance ?? 0);
         if (current < customerAmount) {
@@ -90,7 +93,7 @@ export class WalletSettlement implements BoxoSettlement {
           updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
 
-        tx.set(customerTransactionRef, {
+        const customerTransaction = {
           userId: intent.uid,
           type: 'boxo_order',
           amount: -customerAmount,
@@ -103,7 +106,9 @@ export class WalletSettlement implements BoxoSettlement {
           status: 'completed',
           pricingVersion: payment.pricingSnapshot?.pricingVersion ?? null,
           createdAt: FieldValue.serverTimestamp(),
-        }, { merge: false });
+        };
+        tx.set(customerTransactionRef, customerTransaction, { merge: false });
+        tx.set(customerSubTransactionRef, customerTransaction, { merge: false });
 
         if (platformWalletRef && platformUid && totalEatalyftRevenue > 0) {
           tx.set(platformWalletRef, {
@@ -160,11 +165,12 @@ export class WalletSettlement implements BoxoSettlement {
           accountType: 'provider_payable',
           accountId: 'BOXO',
           direction: 'credit',
-          amountXaf: providerPayableAmount,
+          amountXaf: baseAmount,
           currency: 'XAF',
           reference: payment.miniappOrderId ?? payment.id,
           service: 'boxo',
           wholesaleAmountKnown: payment.boxoWholesaleAmount !== null && payment.boxoWholesaleAmount !== undefined,
+          boxoWholesaleAmount: payment.boxoWholesaleAmount ?? null,
           originalBoxoAmount: baseAmount,
           customerTotal: customerAmount,
           status: 'pending_invoice_reconciliation',
