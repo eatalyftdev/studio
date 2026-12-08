@@ -64,6 +64,14 @@ function CheckoutFlow() {
 
   // Inline field validation errors shown before any API call
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [pricingQuote, setPricingQuote] = useState<{
+      platformFeeAmount: number;
+      platformFeePercent: number;
+      pricingVersion: number;
+      customerTotal: number;
+  } | null>(null);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingError, setPricingError] = useState<string | null>(null);
 
   // Filter out cash for bus bookings
   const paymentMethods = useMemo(
@@ -79,13 +87,11 @@ function CheckoutFlow() {
   const configRef = useMemoFirebase(() => {
       if (!firestore) return null;
       return {
-          tax: doc(firestore, 'system/settings/tax', 'config'),
           parcel: doc(firestore, 'system/settings/parcels', 'config')
       }
   }, [firestore]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<{balance: number}>(walletRef);
-  const { data: taxConfig } = useDoc<{enabled: boolean, rate: number}>(configRef?.tax);
   const { data: parcelConfig } = useDoc<any>(configRef?.parcel);
 
   useEffect(() => {
@@ -116,13 +122,62 @@ function CheckoutFlow() {
     return searchParams.get('seats')?.split(',').filter(Boolean).length || 1;
   }, [serviceType, searchParams]);
 
-  const busBookingFee = serviceType === 'Bus' ? 200 * seatCount : 0;
-  const platformTax = (serviceType !== 'Bus' && taxConfig?.enabled) ? subtotal * (taxConfig.rate / 100) : 0;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
-  
-  const netPayable = Math.max(0, subtotal + platformTax + deliveryFee + busBookingFee - discount);
-  const protocolFee = (paymentMethod === 'momo') ? Math.ceil(netPayable * 0.02) : 0;
-  const finalPayable = netPayable + protocolFee;
+  const pricingBaseAmount = Math.max(0, Math.floor(subtotal + deliveryFee - discount));
+
+  useEffect(() => {
+    if (!serviceType || serviceType === 'Bus') {
+      setPricingQuote(null);
+      setPricingError(null);
+      setPricingLoading(false);
+      return;
+    }
+    if (!user) {
+      setPricingQuote(null);
+      setPricingLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setPricingLoading(true);
+    setPricingError(null);
+    setPricingQuote(null);
+
+    user.getIdToken()
+      .then((token) => fetch(
+        `/api/pricing/quote?serviceType=${encodeURIComponent(serviceType)}&baseAmount=${pricingBaseAmount}`,
+        { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' },
+      ))
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body?.error || 'PRICING_QUOTE_FAILED');
+        return body.quote;
+      })
+      .then((quote) => {
+        if (!cancelled) {
+          setPricingQuote({
+            platformFeeAmount: Number(quote.platformFeeAmount) || 0,
+            platformFeePercent: Number(quote.platformFeePercent) || 0,
+            pricingVersion: Number(quote.pricingVersion) || 1,
+            customerTotal: Number(quote.customerTotal) || pricingBaseAmount,
+          });
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) setPricingError(error instanceof Error ? error.message : 'PRICING_QUOTE_FAILED');
+      })
+      .finally(() => {
+        if (!cancelled) setPricingLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [user, serviceType, pricingBaseAmount]);
+
+  const busBookingFee = serviceType === 'Bus' ? 200 * seatCount : 0;
+  const platformFeeAmount = serviceType === 'Bus' ? 0 : (pricingQuote?.platformFeeAmount ?? 0);
+  const platformFeePercent = serviceType === 'Bus' ? 0 : (pricingQuote?.platformFeePercent ?? 0);
+  const netPayable = Math.max(0, subtotal + platformFeeAmount + deliveryFee + busBookingFee - discount);
+  const finalPayable = netPayable;
 
   const hasBalance = (walletData?.balance ?? 0) >= netPayable;
 
@@ -151,6 +206,10 @@ function CheckoutFlow() {
 
   const handleProcessTotal = async () => {
       if (!user || !firestore || isProcessing) return;
+      if (serviceType !== 'Bus' && (pricingLoading || pricingError || !pricingQuote)) {
+          toast({ variant: 'destructive', title: 'Pricing unavailable', description: 'We could not verify the current Platform Fee. Please retry before paying.' });
+          return;
+      }
 
       // ── Client-side validation (runs before any Firestore write or API call) ──
       const validation = validateCheckoutForm({
@@ -182,8 +241,12 @@ function CheckoutFlow() {
       
       const commonData = {
           subtotal: subtotal,
-          taxAmount: platformTax,
-          taxRate: taxConfig?.rate || 0,
+          platformFeeAmount,
+          platformFeePercent,
+          pricingVersion: pricingQuote?.pricingVersion ?? 1,
+          // Legacy fields retained for existing mission readers; now represent the Platform Fee, not tax.
+          taxAmount: platformFeeAmount,
+          taxRate: platformFeePercent,
           deliveryFee: deliveryFee,
           busBookingFee: busBookingFee,
           discountAmount: discount,
@@ -333,7 +396,10 @@ function CheckoutFlow() {
                       serviceType,
                       missionMetadata,
                       promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined,
-                      taxAmount: platformTax,
+                      platformFeeAmount,
+                      platformFeePercent,
+                      baseAmount: pricingBaseAmount,
+                      pricingVersion: pricingQuote?.pricingVersion ?? 1,
                       agencyId: busAgencyId,
                   });
 
@@ -360,8 +426,11 @@ function CheckoutFlow() {
                   missionMetadata,
                   promoId: appliedPromo?.promo?.id || null,
                   discountAmount: discount,
-                  taxAmount: platformTax,
-                  taxRate: taxConfig?.rate || 0,
+                  platformFeeAmount,
+                  platformFeePercent,
+                  pricingVersion: pricingQuote?.pricingVersion ?? 1,
+                  taxAmount: platformFeeAmount,
+                  taxRate: platformFeePercent,
                   createdAt: serverTimestamp(),
                   updatedAt: serverTimestamp()
               });
@@ -645,6 +714,17 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                         </section>
                     )}
 
+                    {pricingLoading && serviceType !== 'Bus' && (
+                        <div className="rounded-2xl border border-border/50 bg-secondary/30 px-5 py-4 text-xs text-muted-foreground">
+                            Verifying the current Platform Fee…
+                        </div>
+                    )}
+                    {pricingError && serviceType !== 'Bus' && (
+                        <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 px-5 py-4 text-xs text-destructive">
+                            Pricing could not be verified. Payment is disabled until the server returns a valid quote.
+                        </div>
+                    )}
+
                     {/* Bus booking fee notice */}
                     {serviceType === 'Bus' && busBookingFee > 0 && (
                         <div className="flex items-start gap-3 px-5 py-4 rounded-2xl bg-primary/5 border border-primary/20">
@@ -801,19 +881,19 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         <div className="flex justify-between items-center text-sm">
                                             <div className="flex items-center gap-3">
                                                 <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Bus size={16}/></div>
-                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Booking Fee ({seatCount} × ₣500)</span>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Ticket Fee ({seatCount} × ₣200)</span>
                                             </div>
                                             <span className="font-black">₣{busBookingFee.toLocaleString()}</span>
                                         </div>
                                     )}
 
-                                    {platformTax > 0 && serviceType !== 'Bus' && (
+                                    {platformFeeAmount > 0 && serviceType !== 'Bus' && (
                                         <div className="flex justify-between items-center text-sm">
                                             <div className="flex items-center gap-3">
                                                 <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Receipt size={16}/></div>
-                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Tax ({taxConfig?.rate}%)</span>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Platform Fee ({platformFeePercent}%)</span>
                                             </div>
-                                            <span className="font-black">₣{platformTax.toLocaleString()}</span>
+                                            <span className="font-black">₣{platformFeeAmount.toLocaleString()}</span>
                                         </div>
                                     )}
                                     
@@ -827,15 +907,6 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         </div>
                                     )}
 
-                                    {protocolFee > 0 && (
-                                        <div className="flex justify-between items-center text-sm text-primary">
-                                            <div className="flex items-center gap-3">
-                                                <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Zap size={16}/></div>
-                                                <span className="text-[10px] font-black uppercase tracking-widest">Protocol Sync Fee (2%)</span>
-                                            </div>
-                                            <span className="font-black">₣{protocolFee.toLocaleString()}</span>
-                                        </div>
-                                    )}
                                     <div className="h-px bg-border/50 border-dashed mt-2"></div>
                                     <div className="flex justify-between items-end">
                                         <div className="flex flex-col">
@@ -852,7 +923,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
                                         confirmedLabel="Payment authorization sent"
                                         onConfirm={handleProcessTotal}
                                         autoResetDelay={0}
-                                        disabled={isProcessing || finalPayable <= 0}
+                                        disabled={isProcessing || finalPayable <= 0 || pricingLoading || (!!pricingError) || (serviceType !== 'Bus' && !pricingQuote)}
                                         className="h-16 max-w-none"
                                     />
                                     <p className="text-center text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
