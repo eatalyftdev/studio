@@ -40,7 +40,23 @@ function logColdStartOnce(): void {
   );
 }
 
+function assertConfiguredFirebaseProjectMatchesClient(): void {
+  const clientProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  let serverProjectId = process.env.FIREBASE_PROJECT_ID;
+  if (!serverProjectId && process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
+    try {
+      serverProjectId = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY).project_id;
+    } catch {
+      // The service-account parser below will report invalid credentials.
+    }
+  }
+  if (serverProjectId && clientProjectId && serverProjectId !== clientProjectId) {
+    throw new Error('[firebase-admin] Server and client Firebase project IDs do not match.');
+  }
+}
+
 export function getAdminApp(): App | null {
+  assertConfiguredFirebaseProjectMatchesClient();
   if (_app) return _app;
   const existing = getApps();
   if (existing.length > 0) { _app = existing[0]; return _app; }
@@ -58,10 +74,6 @@ export function getAdminApp(): App | null {
     }
 
     const projectId   = process.env.FIREBASE_PROJECT_ID;
-    const publicProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (projectId && publicProjectId && projectId !== publicProjectId) {
-      throw new Error('[firebase-admin] FIREBASE_PROJECT_ID does not match NEXT_PUBLIC_FIREBASE_PROJECT_ID.');
-    }
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
     let   privateKey  = process.env.FIREBASE_PRIVATE_KEY;
     if (privateKey) {
