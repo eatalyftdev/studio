@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getClientIp, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
+import { rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { getMavianceClient, isMavianceConfigured, MavianceError } from '@/lib/maviance/client';
 
 export const runtime = 'nodejs';
