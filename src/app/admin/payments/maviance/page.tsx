@@ -50,13 +50,20 @@ export default function MavianceAdminPage() {
     setLoading(true);
     setError(null);
     try {
-      const [statusResult, merchantResult, collectionResult, payoutResult] = await Promise.all([
-        call<MavianceStatus>('/api/admin/payments/maviance-status'),
+      const statusResult = await call<MavianceStatus>('/api/admin/payments/maviance-status');
+      setStatus(statusResult);
+      if (!statusResult.configured) {
+        setMerchants(null);
+        setCollections(null);
+        setPayouts(null);
+        setError('MAVIANCE_NOT_CONFIGURED');
+        return;
+      }
+      const [merchantResult, collectionResult, payoutResult] = await Promise.all([
         call<CatalogPayload>('/api/maviance/catalog'),
         call<PackagePayload>('/api/maviance/collection-packages'),
         call<PackagePayload>('/api/maviance/payout-packages'),
       ]);
-      setStatus(statusResult);
       setMerchants(merchantResult);
       setCollections(collectionResult);
       setPayouts(payoutResult);
