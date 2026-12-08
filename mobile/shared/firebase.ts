@@ -39,7 +39,8 @@ const firebaseConfig = {
   databaseURL: EATALYFT_ENVIRONMENT === 'staging' ? stagingDatabaseUrl : productionDatabaseUrl,
 };
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const hasExistingFirebaseApp = getApps().length > 0;
+const app = hasExistingFirebaseApp ? getApp() : initializeApp(firebaseConfig);
 
 // Firestore database ID. This project has exactly one database, `(default)`,
 // which is also the SDK default; it is passed explicitly so the target can
@@ -71,7 +72,7 @@ function rnPersistence() {
   } as unknown as any;
 }
 
-export const auth: ReturnType<typeof getAuth> = getApps().length
+export const auth: ReturnType<typeof getAuth> = hasExistingFirebaseApp
   ? getAuth(app)
   : initializeAuth(app as any, {
       persistence: rnPersistence(),
