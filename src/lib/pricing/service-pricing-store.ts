@@ -26,7 +26,11 @@ export async function saveServicePricingPolicy(
   validateServicePricingPolicy(policy);
   const db = getAdminFirestore();
   if (!db) throw new Error('FIRESTORE_UNAVAILABLE');
-  await db.doc(SETTINGS_DOC).set({
+  const ref = db.doc(SETTINGS_DOC);
+  const current = await ref.get();
+  const currentVersion = Number(current.data()?.version ?? 0);
+  policy.version = Math.max(policy.version, currentVersion + 1);
+  await ref.set({
     ...policy,
     updatedAt: new Date().toISOString(),
     updatedBy: actor,
