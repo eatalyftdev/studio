@@ -122,8 +122,14 @@ export async function processWalletPayment({
 
       if (existingTransactionSnap.exists) {
         const existing = existingTransactionSnap.data();
-        if (existing?.userId !== userId || existing?.missionId !== missionMetadata.id) {
-          throw new Error('IDEMPOTENCY_KEY_COLLISION');
+        if (
+          existing?.userId !== userId ||
+          existing?.missionId !== missionMetadata.id ||
+          Number(existing?.amount) !== Number(amount) ||
+          Number(existing?.platformFeeAmount ?? existing?.taxAmount ?? 0) !== platformFeeAmount ||
+          Number(existing?.pricingVersion ?? 0) !== (pricingVersion ?? policy.version)
+        ) {
+          throw new Error('IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYMENT');
         }
         return { success: true, alreadySettled: true };
       }
