@@ -19,6 +19,12 @@
 import { createHash } from 'node:crypto';
 import { logger } from '@/lib/server-logger';
 import { loadBoxoConfig } from './boxo.config';
+import {
+  calculateBoxoOrderPrice,
+  DEFAULT_SERVICE_PRICING_POLICY,
+  type BoxoServiceCategory,
+  type ServicePricingPolicy,
+} from '@/lib/pricing/service-pricing';
 import { BoxoError } from './boxo.errors';
 import type {
   BoxoCompleteOrderRequest,
@@ -58,6 +64,7 @@ export const BOXO_MAX_AMOUNT_MINOR = 10_000_000; // 100,000 XAF
 
 export interface BoxoOrderServiceDeps {
   store: BoxoOrderStore;
+  pricingPolicy?: ServicePricingPolicy;
   settlement: BoxoSettlement;
   boxo: BoxoCompleter;
   /**
@@ -152,6 +159,25 @@ function assertConfiguredApp(appId: string): void {
   }
 }
 
+const BOXO_CATEGORIES = new Set<BoxoServiceCategory>([
+  'esim', 'giftcards', 'games', 'billpay', 'hotels', 'other',
+]);
+
+function resolveBoxoCategory(kind: string | undefined, appId: string): BoxoServiceCategory {
+  const normalized = (kind || '').toLowerCase().replace(/[-_\s]/g, '');
+  if (BOXO_CATEGORIES.has(normalized as BoxoServiceCategory)) {
+    return normalized as BoxoServiceCategory;
+  }
+  const cfg = loadBoxoConfig();
+  for (const [category, configuredAppId] of Object.entries(cfg?.miniappAppIds ?? {})) {
+    const key = category.toLowerCase().replace(/[-_\s]/g, '');
+    if (configuredAppId === appId && BOXO_CATEGORIES.has(key as BoxoServiceCategory)) {
+      return key as BoxoServiceCategory;
+    }
+  }
+  return 'other';
+}
+
 // ── Miniapp → host intents ─────────────────────────────────────────────────
 
 /** Create (or return) the trusted order intent for a miniapp checkout. */
@@ -179,7 +205,7 @@ export interface CreateOrderPaymentResult {
 }
 
 export async function createOrderPayment(
-  deps: Pick<BoxoOrderServiceDeps, 'store' | 'verifyUserId'>,
+  deps: Pick<BoxoOrderServiceDeps, 'store' | 'verifyUserId' | 'pricingPolicy'>,
   input: BoxoHostCreateOrderPaymentInput,
   caller: BoxoCallerIdentity,
 ): Promise<CreateOrderPaymentResult> {
@@ -240,7 +266,33 @@ export async function createOrderPayment(
     currency = validation.currency!;
   }
 
+  const category = resolveBoxoCategory(intent?.kind, input.app_id);
+  const pricingSnapshot = calculateBoxoOrderPrice(
+    category,
+    amount,
+    deps.pricingPolicy ?? DEFAULT_SERVICE_PRICING_POLICY,
+  );
+  const wholesaleRaw = input.order.wholesale_total;
+  const boxoWholesaleAmount = wholesaleRaw === undefined
+    ? null
+    : normalizeAmount(wholesaleRaw);
   const now = new Date().toISOString();
+  const customAttributes = {
+    ...(intent?.metadata ?? {}),
+    ...(input.order.custom_attributes ?? {}),
+    eatalyft_pricing: {
+      original_boxo_amount: amount,
+      customer_total: pricingSnapshot.customerTotal,
+      service_markup_amount: pricingSnapshot.serviceMarkupAmount,
+      service_markup_percent: pricingSnapshot.serviceMarkupPercent,
+      platform_fee_amount: pricingSnapshot.platformFeeAmount,
+      platform_fee_percent: pricingSnapshot.platformFeePercent,
+      total_fee_amount: pricingSnapshot.totalFeeAmount,
+      total_fee_percent: pricingSnapshot.totalFeePercent,
+      currency,
+      pricing_version: pricingSnapshot.pricingVersion,
+    },
+  };
   const record: BoxoOrderPaymentRecord = {
     id: paymentDocId(caller.clientId, input.app_id, miniappOrderId ?? ''),
     intentId: intent?.id ?? '',
@@ -249,10 +301,13 @@ export async function createOrderPayment(
     hostappUserId: userId,
     miniappOrderId: miniappOrderId ?? null,
     amount,
+    customerAmount: pricingSnapshot.customerTotal,
+    pricingSnapshot,
+    boxoWholesaleAmount,
     currency,
     status: 'in_process',
     failReason: null,
-    customAttributes: { ...(intent?.metadata ?? {}), ...(input.order.custom_attributes ?? {}) },
+    customAttributes,
     createdAt: now,
     updatedAt: now,
   };
