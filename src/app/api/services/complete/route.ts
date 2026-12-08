@@ -146,6 +146,13 @@ export async function POST(request: NextRequest) {
           break;
       }
 
+      if (type !== 'bus' && mainPartnerYield > 0 && !mainPartnerId) {
+        throw new Error('PARTNER_NOT_ASSIGNED');
+      }
+      if (secondaryPartnerYield > 0 && !secondaryPartnerId) {
+        throw new Error('SECONDARY_PARTNER_NOT_ASSIGNED');
+      }
+
       // Platform commission is separate from the customer-facing Platform Fee.
       // The latter is collected at checkout; commission is withheld from partner earnings here.
 
