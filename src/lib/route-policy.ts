@@ -43,6 +43,7 @@ export const PUBLIC_EXACT: string[] = [
   '/gift-cards',
   '/esim',
   '/services',
+  '/billpay',
   '/privacy',
   '/terms',
   '/cookie-policy',
@@ -66,6 +67,7 @@ const PUBLIC_LIST: string[] = [
   '/',
   '/about',
   '/blog',
+  '/billpay',
   '/contact',
   '/cookie-policy',
   '/faq',
@@ -111,6 +113,7 @@ export const PROTECTED_PREFIXES: string[] = [
     '/history',
     '/chat',
     '/settings',
+    '/user',
     // User app routes (require customer role)
     '/bus',
     '/parcel',
