@@ -25,7 +25,7 @@ export interface BoxoSettlement {
 }
 
 /** Service kinds this adapter can actually fulfill from a host wallet. */
-export const SETTLEABLE_KINDS = new Set(['wallet', 'esim', 'giftcards', 'games', 'billpay', 'hotels']);
+export const SETTLEABLE_KINDS = new Set(['wallet', 'esim', 'giftcards', 'games', 'billpay', 'hotels', 'other']);
 
 export class WalletSettlement implements BoxoSettlement {
   async settle(
