@@ -324,6 +324,7 @@ export async function processWalletPayment({
         discount: promoDetails?.discount || 0,
         platformFeeAmount,
         platformFeePercent,
+        platformFeeSettled: true,
         pricingVersion: pricingVersion ?? policy.version,
         taxAmount: taxAmount
       }, { merge: true });
