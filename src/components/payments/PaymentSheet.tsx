@@ -72,11 +72,15 @@ const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 36; // ~90s → pending/timeout state, never "failed"
 const SWIPE_CLOSE_PX = 110;
 
+// Card UI remains disabled until a server-side card acquirer and verified
+// hosted-checkout callback are configured. Never expose a nonfunctional method.
+const CARD_PAYMENTS_ENABLED = false;
+
 const METHODS: Array<{ value: PaymentMethod; label: string; sub: string }> = [
   { value: 'WALLET', label: 'EataPay Wallet', sub: 'instant' },
   { value: 'MTN', label: 'MTN Mobile Money', sub: 'momo' },
   { value: 'ORANGE', label: 'Orange Money', sub: 'om' },
-  { value: 'CARD', label: 'Card', sub: 'hosted' },
+  ...(CARD_PAYMENTS_ENABLED ? [{ value: 'CARD' as const, label: 'Card', sub: 'hosted' }] : []),
 ];
 
 function formatXaf(minor: number): string {
