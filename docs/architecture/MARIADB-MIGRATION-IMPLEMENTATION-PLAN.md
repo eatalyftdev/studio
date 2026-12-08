@@ -189,3 +189,26 @@ The following are required before executing the corresponding phases:
 7. Repository-wide dependency inventory. The GitHub code-search API was rate-limited during this review, so the initial findings above are not a complete symbol-level inventory.
 
 **No production database, Firebase resource, DNS record, payment provider, or live service is changed by this document.**
+
+
+## Newly verified branch-alignment blocker (2026-12-08)
+
+The branch comparison after the initial staging commits found:
+
+- Common ancestor: `289ef3696b36bf8c36bd48150e31bc3229797a93`.
+- `main`: 15 commits ahead of that common ancestor.
+- `staging`: contains the two migration-plan/CI commits made during this task.
+- The branches have diverged; a direct fast-forward is not possible.
+
+The latest main commit is `fdb2f72d1d5585e9be967ea5faf7ba3b4e94dff5` (`merge: purge legacy services into main`). Its committed `PURGE_PLAN.md` explicitly proposes removing **all** payments, wallets, ledgers, payment APIs and provider integrations. Its diff also removes payment initiation/webhook routes and provider modules, while adding a `PaymentPlaceholder` that disables payment-dependent operations.
+
+That proposal conflicts with the owner's current, explicit decision: **retain payment functionality with Maviance Smobilpay as the only active provider**, and migrate the authoritative financial ledger to MariaDB. The purge plan is therefore historical/proposed material, not the approved target architecture. Do not merge main wholesale into staging or copy its payment removals into the migration implementation.
+
+Before branch reconciliation:
+1. Compare all 15 main commits and identify changes that are compatible with the approved product scope.
+2. Preserve the owner's Maviance-only payment requirement and the required payment flows for retained services.
+3. Reconcile the archived `legacy/schema/` SQL history with the staging branch's Supabase migration inventory; do not execute reverse files.
+4. Prepare a reviewed `main` → `staging` integration plan that explicitly lists retained, restored and excluded files.
+5. Do not merge, force-push, reset or delete either long-lived branch until the reconciliation diff is reviewed.
+
+The full GitHub code-search endpoint returned HTTP 429 during this pass. Therefore the symbol-level inventory remains incomplete; the existing repository search must be resumed when the API rate limit clears.
