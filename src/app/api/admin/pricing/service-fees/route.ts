@@ -29,7 +29,7 @@ export const GET = withAdminAuth(async () => {
       message: error instanceof Error ? error.message : 'Could not load pricing policy.',
     }, { status: 503 });
   }
-}, 'fees:manage');
+}, 'commissions');
 
 export const POST = withAdminAuth(async (request: NextRequest, auth) => {
   let raw: unknown;
