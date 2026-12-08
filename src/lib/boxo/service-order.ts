@@ -17,6 +17,7 @@ export type ServiceOrderStatus =
   | 'fully_refunded'
   | 'refunded'
   | 'canceled'
+  | 'cancelled'
   | 'expired'
   | 'created'
   | 'fulfilled'
@@ -54,6 +55,7 @@ export type ServiceOrder = {
   version: number;
   paymentOrderId?: string;
   metadata?: Record<string, unknown>;
+  failReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
   // ... other fields
@@ -85,21 +87,63 @@ export class ServiceOrderError extends Error {
 }
 
 /* -- Standalone status helper functions -- */
+const TERMINAL_STATUSES: ServiceOrderStatus[] = [
+  'fulfilled', 'failed', 'refunded', 'fully_refunded', 'expired', 'canceled', 'cancelled',
+];
+
+const ALLOWED_TRANSITIONS: Record<ServiceOrderStatus, ServiceOrderStatus[]> = {
+  draft: ['created', 'pending'],
+  pending: ['confirmed', 'pending_payment', 'canceled', 'cancelled', 'failed', 'expired'],
+  confirmed: ['pending_payment', 'paying', 'canceled', 'cancelled', 'failed', 'expired'],
+  paying: ['paid', 'failed', 'expired', 'canceled', 'cancelled'],
+  created: ['pending_payment', 'expired', 'canceled', 'cancelled'],
+  pending_payment: ['paid', 'failed', 'expired', 'canceled', 'cancelled'],
+  paid: ['fulfilling', 'refunded', 'partially_refunded', 'fully_refunded', 'canceled', 'cancelled'],
+  fulfilling: ['fulfilled', 'failed'],
+  fulfilled: [],
+  failed: [],
+  refunded: [],
+  partially_refunded: ['fully_refunded'],
+  fully_refunded: [],
+  canceled: [],
+  cancelled: [],
+  expired: [],
+};
+
+export function canTransition(from: ServiceOrderStatus, to: ServiceOrderStatus): boolean {
+  return (ALLOWED_TRANSITIONS[from] ?? []).includes(to);
+}
+
 export function isTerminal(status: ServiceOrderStatus): boolean {
-  return ['fully_refunded', 'refunded', 'canceled', 'expired', 'failed'].includes(status);
+  return TERMINAL_STATUSES.includes(status);
 }
 
 export function isPayable(status: ServiceOrderStatus): boolean {
-  return ['pending', 'confirmed', 'paying', 'paid', 'created'].includes(status);
+  return status === 'pending_payment';
 }
 
-export function transitionOrder(order: ServiceOrder, to: ServiceOrderStatus, metadata?: Record<string, unknown>): ServiceOrder {
+export function isFulfilled(status: ServiceOrderStatus): boolean {
+  return status === 'fulfilled';
+}
+
+export function transitionOrder(
+  order: ServiceOrder,
+  to: ServiceOrderStatus,
+  metadata?: Partial<ServiceOrder>,
+): ServiceOrder {
+  if (!canTransition(order.status, to)) {
+    throw new ServiceOrderError(
+      `Invalid service-order transition: ${order.status} → ${to}.`,
+      'INVALID_TRANSITION',
+      { from: order.status, to },
+    );
+  }
   return {
     ...order,
+    ...metadata,
     status: to,
     version: (order.version || 0) + 1,
     updatedAt: new Date(),
-    ...metadata,
   };
 }
 
@@ -163,44 +207,16 @@ export async function notifyDataLow(
   });
 }
 
-/* -- boxoOrderService exports -- */
+/* -- Backward-compatible service object -- */
 export const boxoOrderService = {
-  allowedTransitions: (from: ServiceOrderStatus): ServiceOrderStatus[] => {
-    const transitions: Record<ServiceOrderStatus, ServiceOrderStatus[]> = {
-      draft: ['pending', 'created'],
-      pending: ['confirmed', 'canceled', 'failed', 'pending_payment'],
-      confirmed: ['paying', 'canceled', 'failed'],
-      paying: ['paid', 'partially_refunded', 'failed'],
-      paid: ['partially_refunded', 'fully_refunded', 'canceled', 'failed', 'fulfilled'],
-      partially_refunded: ['fully_refunded', 'canceled', 'failed'],
-      fully_refunded: [],
-      refunded: [],
-      canceled: [],
-      expired: [],
-      created: ['pending', 'paid', 'failed', 'pending_payment'],
-      fulfilling: ['fulfilled', 'failed'],
-      fulfilled: [],
-      failed: [],
-      pending_payment: ['confirmed', 'canceled', 'failed'],
-    };
-    return transitions[from] || [];
-  },
-  canTransition: (from: ServiceOrderStatus, to: ServiceOrderStatus): boolean => {
-    return boxoOrderService.allowedTransitions(from).includes(to);
-  },
-  nextVersion: (status: ServiceOrderStatus): ServiceOrderStatus => {
-    const order: ServiceOrderStatus[] = [
-      'draft', 'pending', 'confirmed', 'paying', 'paid',
-      'partially_refunded', 'fully_refunded', 'refunded', 'canceled',
-      'created', 'fulfilling', 'fulfilled', 'failed',
-    ];
-    const idx = order.indexOf(status);
-    return idx >= 0 && idx < order.length - 1 ? order[idx + 1] : status;
-  },
+  allowedTransitions: (from: ServiceOrderStatus): ServiceOrderStatus[] => [...(ALLOWED_TRANSITIONS[from] ?? [])],
+  canTransition,
   isTerminal,
   isPayable,
-  isFulfilled: (status: ServiceOrderStatus): boolean => {
-    return ['fully_refunded', 'refunded', 'failed'].includes(status);
+  isFulfilled,
+  nextVersion: (status: ServiceOrderStatus): ServiceOrderStatus => {
+    const next = ALLOWED_TRANSITIONS[status]?.[0];
+    return next ?? status;
   },
 };
 
