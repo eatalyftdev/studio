@@ -67,11 +67,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const paymentRef = db.collection('payments').doc(trid);
 
     await db.runTransaction(async (tx) => {
-      const [deliverySnap, transactionSnap, paymentRequestSnap, paymentSnap] = await Promise.all([
+      const [deliverySnap, transactionSnap, paymentRequestSnap] = await Promise.all([
         tx.get(deliveryRef),
         tx.get(transactionRef),
         paymentRequestRef ? tx.get(paymentRequestRef) : Promise.resolve(null),
-        tx.get(paymentRef),
       ]);
       if (deliverySnap.exists) return;
 
