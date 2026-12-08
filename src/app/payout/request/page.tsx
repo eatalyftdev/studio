@@ -38,10 +38,6 @@ type WalletData = {
     points: number;
 };
 
-type FinanceConfig = {
-    payoutFeePercent: number;
-};
-
 const PAYOUT_METHODS = [
     { id: 'eatapay', name: 'EataPay Wallet', sub: 'Instant Transfer • No Fee', icon: Wallet, hasFee: false },
     { id: 'bank', name: 'Bank Transfer', sub: '2-3 Business Days', icon: Building, hasFee: false },
@@ -64,13 +60,7 @@ function PayoutRequestContent() {
         return doc(firestore, 'wallets', user.uid);
     }, [user, firestore]);
 
-    const financeRef = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return doc(firestore, 'system/settings/finance', 'config');
-    }, [firestore]);
-
     const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
-    const { data: financeSettings, isLoading: isFinanceLoading } = useDoc<FinanceConfig>(financeRef);
 
     const selectedMethodConfig = useMemo(() => 
         PAYOUT_METHODS.find(m => m.id === method) || PAYOUT_METHODS[0]
@@ -130,7 +120,7 @@ toast({ title: "Error", description: (error as Error).message, variant: "destruc
         }
     };
 
-    if (isUserLoading || isWalletLoading || isFinanceLoading) return <LoadingSpinner />;
+    if (isUserLoading || isWalletLoading) return <LoadingSpinner />;
 
     return (
         <div className="min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white transition-colors duration-700">
