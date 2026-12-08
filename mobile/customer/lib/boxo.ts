@@ -108,6 +108,7 @@ function sendBoxoPaymentResult(boxo: any, event: any, status: 'success' | 'faile
       status,
     },
   });
+  boxo.openMiniapp?.(event.app_id);
 }
 
 async function handleBoxoPaymentEvent(boxo: any, event: any): Promise<void> {
@@ -115,6 +116,7 @@ async function handleBoxoPaymentEvent(boxo: any, event: any): Promise<void> {
   if (!orderPaymentId) return;
 
   try {
+    boxo.hideMiniapps?.();
     const quote = await getBoxoQuote(orderPaymentId);
     const message = [
       `Original order: ${quote.originalBoxoAmount.toLocaleString()} ${quote.currency}`,
