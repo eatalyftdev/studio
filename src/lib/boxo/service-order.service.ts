@@ -166,13 +166,13 @@ export async function confirmServiceOrderPayment(
     next = transitionOrder(next, 'fulfilling');
     next = transitionOrder(next, 'fulfilled');
   } else {
-    next = transitionOrder(order, 'failed', { reason: failReason ?? null });
+    next = transitionOrder(order, status === 'cancelled' ? 'cancelled' : 'failed', { failReason: failReason ?? null });
   }
 
   const stored = await deps.store.updateOrderCAS(order.id, next, order.version);
   if (next.status === 'fulfilled') {
     logger.info('[service-order] fulfilled', { extra: { orderId, trxID } });
-  } else if (next.status === 'failed') {
+  } else if (next.status === 'failed' || next.status === 'cancelled') {
     logger.warn('[service-order] failed', { extra: { orderId, trxID, failReason } });
   }
   return stored;
