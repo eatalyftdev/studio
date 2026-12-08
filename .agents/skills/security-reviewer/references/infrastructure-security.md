@@ -188,8 +188,8 @@ vault secrets enable database
 vault write database/config/postgresql \
   plugin_name=postgresql-database-plugin \
   allowed_roles="app" \
-  connection_url="postgresql://{{username}}:{{password}}@localhost:5432/" \
-  username="vault" password="vaultpass"
+  connection_url="${VAULT_DATABASE_URL}" \
+  username="${VAULT_DB_USER}" password="${VAULT_DB_PASSWORD}"
 
 vault write database/roles/app \
   db_name=postgresql \
