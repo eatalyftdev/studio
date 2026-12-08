@@ -212,6 +212,9 @@ export async function createOrderPayment(
   assertConfiguredApp(input.app_id);
 
   const miniappOrderId = input.order.miniapp_order_id;
+  if (!miniappOrderId || typeof miniappOrderId !== 'string' || !miniappOrderId.trim()) {
+    return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
+  }
   const requestedUserId = input.order.hostapp_user_id;
   const userId = requestedUserId || caller.userId;
 
@@ -234,6 +237,7 @@ export async function createOrderPayment(
 
   let amount: number;
   let currency: string;
+  let category: BoxoServiceCategory = 'other';
 
   if (intent) {
     // Re-derive amount/currency from the trusted intent — Boxo cannot change them.
@@ -255,6 +259,7 @@ export async function createOrderPayment(
     if (userId && userId !== intent.uid) {
       return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
     }
+    category = resolveBoxoCategory(intent.kind, input.app_id);
   } else {
     // No trusted intent — Boxo calls Create Order Payment directly after the
     // user taps pay inside the miniapp. Validate Boxo's amount server-side.
@@ -264,14 +269,34 @@ export async function createOrderPayment(
     }
     amount = validation.amount!;
     currency = validation.currency!;
+    category = resolveBoxoCategory(undefined, input.app_id);
   }
 
-  const category = resolveBoxoCategory(intent?.kind, input.app_id);
   const pricingSnapshot = calculateBoxoOrderPrice(
     category,
     amount,
     deps.pricingPolicy ?? DEFAULT_SERVICE_PRICING_POLICY,
   );
+
+  // Boxo may call Create Order Payment directly without a previously-created
+  // intent. Create a trusted host-side intent now so settlement still has an
+  // immutable user, amount, currency and service kind. Re-check after create
+  // to close the race with a concurrently-created intent.
+  if (!intent) {
+    intent = await createOrderIntent(deps.store, {
+      kind: category,
+      amount,
+      currency,
+      miniappOrderId,
+      metadata: input.order.custom_attributes ?? {},
+    }, userId);
+    if (intent.uid !== userId) {
+      return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
+    }
+    if (intent.amount !== amount || intent.currency !== currency) {
+      return { httpStatus: 200, body: { error_code: 'AMOUNT_MISMATCH' } };
+    }
+  }
   const wholesaleRaw = input.order.wholesale_total;
   const boxoWholesaleAmount = wholesaleRaw === undefined
     ? null
