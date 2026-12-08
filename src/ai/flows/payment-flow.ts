@@ -7,6 +7,7 @@
 
 import { getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
+import { createHash } from 'node:crypto';
 import { loadServicePricingPolicy } from '@/lib/pricing/service-pricing-store';
 import { calculatePlatformPrice, type PricedService } from '@/lib/pricing/service-pricing';
 
@@ -83,24 +84,41 @@ export async function processWalletPayment({
       return { success: false, error: 'PLATFORM_WALLET_NOT_CONFIGURED' };
     }
 
+    const settlementDigest = createHash('sha256')
+      .update(`${userId}\u0000${missionMetadata.type}\u0000${missionMetadata.id}`)
+      .digest('hex')
+      .slice(0, 32);
+    const transactionRef = db.collection('transactions').doc(`service-${settlementDigest}`);
+    const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
+    const platformWalletRef = platformUid ? db.collection('wallets').doc(platformUid) : null;
+    const platformUserRef = platformUid ? db.collection('users').doc(platformUid) : null;
+    const platformTransactionRef = platformUid
+      ? db.collection('transactions').doc(`platform-${settlementDigest}`)
+      : null;
+    const platformSubTransactionRef = platformUid && platformTransactionRef
+      ? db.collection('users').doc(platformUid).collection('transactions').doc(platformTransactionRef.id)
+      : null;
+    const journalId = `service-${settlementDigest}`;
+
     return await db.runTransaction(async (tx) => {
       const walletRef = db.collection('wallets').doc(userId);
       const userRef = db.collection('users').doc(userId);
       const promoRef = promoDetails?.id ? db.collection('promo_codes').doc(promoDetails.id) : null;
-      const transactionRef = db.collection('transactions').doc();
-      const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
-      const platformWalletRef = platformUid ? db.collection('wallets').doc(platformUid) : null;
-      const platformUserRef = platformUid ? db.collection('users').doc(platformUid) : null;
-      const platformTransactionRef = platformUid ? db.collection('transactions').doc() : null;
-      const platformSubTransactionRef = platformUid && platformTransactionRef
-        ? db.collection('users').doc(platformUid).collection('transactions').doc(platformTransactionRef.id)
-        : null;
 
-      // --- 1. ATOMIC READS (Must happen before any writes) ---
-      const [walletSnap, promoSnap] = await Promise.all([
+      // --- 1. ATOMIC READS (Must come before any writes) ---
+      const [walletSnap, promoSnap, existingTransactionSnap] = await Promise.all([
           tx.get(walletRef),
-          promoRef ? tx.get(promoRef) : Promise.resolve(null)
+          promoRef ? tx.get(promoRef) : Promise.resolve(null),
+          tx.get(transactionRef),
       ]);
+
+      if (existingTransactionSnap.exists) {
+        const existing = existingTransactionSnap.data();
+        if (existing?.userId !== userId || existing?.missionId !== missionMetadata.id) {
+          throw new Error('IDEMPOTENCY_KEY_COLLISION');
+        }
+        return { success: true, alreadySettled: true };
+      }
 
       const balance = walletSnap.exists ? (walletSnap.data()?.balance || 0) : 0;
       if (balance < amount) {
@@ -232,7 +250,6 @@ export async function processWalletPayment({
       }
 
       // F. Append balanced journal entries in whole XAF.
-      const journalId = `service-${transactionRef.id}`;
       const journal = db.collection('financial_ledger');
       tx.create(journal.doc(`${journalId}-customer-debit`), {
         journalId,
@@ -291,6 +308,9 @@ export async function processWalletPayment({
         updatedAt: Timestamp.now(),
         promoId: promoDetails?.id || null,
         discount: promoDetails?.discount || 0,
+        platformFeeAmount,
+        platformFeePercent,
+        pricingVersion: pricingVersion ?? policy.version,
         taxAmount: taxAmount
       }, { merge: true });
 
