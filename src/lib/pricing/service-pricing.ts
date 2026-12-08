@@ -58,7 +58,7 @@ function assertPercent(value: number, field: string): void {
 
 function assertAmount(amount: number): number {
   const normalized = Math.floor(Number(amount));
-  if (!Number.isFinite(normalized) || normalized <= 0) {
+  if (!Number.isFinite(normalized) || normalized < 0) {
     throw new Error('INVALID_BASE_AMOUNT');
   }
   return normalized;
