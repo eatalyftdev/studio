@@ -67,10 +67,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         throw new Error('PAYMENT_REQUEST_MISMATCH');
       }
       const paymentStatus = String(paymentRequest.status ?? '').toUpperCase();
+      const paymentTrxID = String(paymentRequest.trxID ?? '').trim();
+      if (paymentTrxID) {
+        const paymentSnap = await tx.get(db.collection('payments').doc(paymentTrxID));
+        const providerStatus = String(paymentSnap.data()?.status ?? '').toUpperCase();
+        if (['SUCCESS', 'COMPLETED', 'PAID'].includes(providerStatus)) {
+          throw new Error('PAYMENT_ALREADY_SETTLED');
+        }
+      }
       if (!FINAL_FAILURES.has(paymentStatus)) {
         throw new Error('PAYMENT_STILL_PENDING');
       }
-      if (ticketSnaps.some((snap) => !snap.exists)) throw new Error('BOOKING_TICKETS_INVALID');
+      if (ticketSnaps.some((snap) => !snap.exists || snap.data()?.userId !== auth.decoded.uid)) {
+        throw new Error('BOOKING_TICKETS_INVALID');
+      }
 
       const now = FieldValue.serverTimestamp();
       for (let index = 0; index < ticketRefs.length; index += 1) {
