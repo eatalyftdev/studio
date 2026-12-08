@@ -20,6 +20,17 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 // which is also the SDK default; it is passed explicitly so the target can
 // never drift with an environment override.
 const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
+const EATALYFT_ENVIRONMENT = (process.env.EXPO_PUBLIC_EATALYFT_ENVIRONMENT || 'development').toLowerCase();
+
+if (EATALYFT_ENVIRONMENT === 'staging' && FIRESTORE_DATABASE_ID === '(default)') {
+  throw new Error('[firebase] Staging builds must target a separately provisioned Firestore database.');
+}
+if (EATALYFT_ENVIRONMENT === 'production' && FIRESTORE_DATABASE_ID !== '(default)') {
+  throw new Error('[firebase] Production builds must target the production (default) Firestore database.');
+}
+if (!['development', 'staging', 'production'].includes(EATALYFT_ENVIRONMENT)) {
+  throw new Error(`[firebase] Unsupported EATALYFT environment: ${EATALYFT_ENVIRONMENT}`);
+}
 
 // `getReactNativePersistence` was removed in firebase 10. The compatible
 // pattern is to wrap AsyncStorage in a persistence adapter and pass it to
