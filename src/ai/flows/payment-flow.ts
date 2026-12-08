@@ -68,13 +68,15 @@ export async function processWalletPayment({
 
   try {
     const policy = await loadServicePricingPolicy();
-    const feeBaseAmount = Math.floor(Number(baseAmount ?? (amount - (platformFeeAmount ?? taxAmount))));
+    const rawFeeBaseAmount = Number(baseAmount ?? (amount - (platformFeeAmount ?? taxAmount)));
+    const feeBaseAmount = Math.floor(rawFeeBaseAmount);
     const expectedQuote = calculatePlatformPrice(pricingService, feeBaseAmount, policy);
     const suppliedFee = Number(platformFeeAmount ?? taxAmount ?? expectedQuote.platformFeeAmount);
     if (
-      !Number.isSafeInteger(feeBaseAmount) ||
+      !Number.isSafeInteger(rawFeeBaseAmount) ||
+      !Number.isSafeInteger(Number(amount)) ||
       suppliedFee !== expectedQuote.platformFeeAmount ||
-      Math.floor(Number(amount)) !== expectedQuote.customerTotal ||
+      Number(amount) !== expectedQuote.customerTotal ||
       (pricingVersion !== undefined && pricingVersion !== expectedQuote.pricingVersion) ||
       (platformFeePercent !== undefined && Number(platformFeePercent) !== expectedQuote.platformFeePercent)
     ) {
