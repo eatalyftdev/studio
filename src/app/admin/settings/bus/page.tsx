@@ -3,7 +3,7 @@
 /**
  * Admin → Settings → Bus Pricing
  *
- * Central control panel for the Bus Commission, Fees & Agency engine.
+ * Controls the default bus fare and peak pricing. Ticket fee and fare allocation are fixed by platform policy.
  * Mirrors the architecture of /admin/settings/parcels.
  *
  * Persists to Firestore: system/settings/bus/config
@@ -37,11 +37,6 @@ import { cn } from '@/lib/utils';
 /* ------------------------------------------------------------------------- */
 /*  Schema                                                                    */
 /* ------------------------------------------------------------------------- */
-
-const feeSchema = z.object({
-  type: z.enum(['percentage', 'fixed']),
-  value: z.coerce.number().min(0, 'Must be ≥ 0'),
-});
 
 const routeSchema = z.object({
   fromCity: z.string().min(1, 'Required'),
@@ -390,7 +385,6 @@ function BreakdownPanel({
   title: string;
   subtitle: string;
   data: ReturnType<typeof calculateBusBreakdown>;
-  highlight?: boolean;
 }) {
   const rows: Array<{ label: string; value: number; tone: 'fare' | 'fee' | 'platform' | 'agency' | 'subagent' }> = [
     { label: 'Base fare', value: data.perSeat.basePrice, tone: 'fare' },
