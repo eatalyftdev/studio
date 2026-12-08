@@ -23,10 +23,10 @@ The intended arrangement is one Firebase project with separate environment data 
 | Firestore | Separately provisioned named database | `(default)` database |
 | Authentication | Dedicated staging/test accounts | Real customer accounts |
 | Realtime Database | Separate staging instance/URL | Production instance/URL |
-| Cloud Storage | Staging-only path prefix with rules | Production paths |
+| Cloud Storage | Separate staging bucket in the same project | Production bucket |
 | FCM | Test devices/tokens only | Production devices/tokens |
 
-A shared Firebase project does not mean sharing production collections. The staging build must fail closed if it resolves Firestore database `(default)`. The server and web client now enforce this through `EATALYFT_ENVIRONMENT` / `NEXT_PUBLIC_EATALYFT_ENVIRONMENT` and their respective Firestore database ID variables. Mobile builds enforce the same condition through `EXPO_PUBLIC_EATALYFT_ENVIRONMENT` and `EXPO_PUBLIC_FIREBASE_DATABASE_ID`.
+A shared Firebase project does not mean sharing production collections. The staging build must fail closed if it resolves Firestore database `(default)`. The server, web and mobile clients now fail closed unless staging uses a separately provisioned named Firestore database, a different Realtime Database URL, and a separate Storage bucket. Environment selectors are `EATALYFT_ENVIRONMENT`, `NEXT_PUBLIC_EATALYFT_ENVIRONMENT` and `EXPO_PUBLIC_EATALYFT_ENVIRONMENT`; each surface must receive its own staging resource variables.
 
 **Provisioning gate:** create and verify the named staging Firestore database in the confirmed Firebase project before deploying the staging build. Do not guess its ID. Set all server, web and mobile database ID variables to the exact provisioned ID.
 
@@ -40,7 +40,7 @@ Before provisioning, verify the project ID from the deployed runtime credentials
 
 - Use an explicit, approved export/snapshot from production.
 - Sanitize personal information, phone numbers, email addresses, identity documents, payment references and secrets before importing to staging.
-- Import only into the staging Firestore database and staging storage paths.
+- Import only into the staging Firestore database and staging Storage bucket.
 - Never restore a production backup over staging without checking the target project and database.
 - Do not copy production payment credentials, webhook secrets, session secrets, encryption keys or service-account private keys.
 - Use synthetic balances and transactions for money-flow tests. Never simulate a real customer balance or send a live collection/disbursement from a staging test.
@@ -58,6 +58,7 @@ Test accounts should use controlled test email addresses and phone numbers, be l
 - Do not enable live provider credentials in staging.
 - Card payments require a real hosted-checkout provider adapter and server-side verification. A visible CARD option in the UI is not evidence that a card processor is connected.
 - Staging callbacks must resolve to staging transaction records only.
+- Outbound WhatsApp/email notifications are suppressed by default in staging. To test them, explicitly enable `STAGING_EXTERNAL_NOTIFICATIONS_ENABLED` and allowlist test user IDs/recipient addresses. FCM remains separately disabled unless `STAGING_FCM_ENABLED` is enabled and test device tokens are allowlisted. Never copy production FCM tokens into staging.
 - Use idempotency references with an environment prefix, for example `STG-`, and never reuse production references.
 - Never mark a payment successful from a browser/client assertion; verify through the provider's authenticated callback or server-side status check.
 - Do not fulfil a Boxo or Maviance order until the authoritative provider status is successful.
@@ -82,10 +83,14 @@ Test accounts should use controlled test email addresses and phone numbers, be l
 
 - Confirm deployed Firebase project ID against the repository's `eatalyft-d0038` alias.
 - Provision a named staging Firestore database in that project.
-- Provision or confirm an isolated staging Realtime Database instance and enforce staging storage paths/rules.
+- Provision or confirm an isolated staging Realtime Database instance and a separate staging Storage bucket with staging-only rules.
+- Configure staging notification suppression and explicit test-user, recipient and FCM-token allowlists.
 - Supply Maviance staging credentials and base URL through the secure server environment, never through chat or source control.
 - Confirm Boxo staging credentials, registered app IDs and callback URLs.
-- Identify and configure the card-acquiring/hosted-checkout provider. The current UI exposes CARD, but the admin card-issuing screen explicitly reports that no issuer is wired; acquiring/checkout support must be audited separately.
+- Identify and configure the card-acquiring/hosted-checkout provider. Card acceptance is not configured; the Card option is hidden. Card issuing is a separate capability.
+- Implement the missing shared `/api/payments/quote` and `/api/payments/initiate` lifecycle and Maviance callback-to-order settlement before end-to-end MoMo testing.
+- Confirm Maviance's fee/settlement model for VAS orders so the EataLyft Platform Fee can be collected without an unintended second customer payment.
+- Expand Boxo currency support beyond XAF only after FX conversion and provider settlement are implemented.
 - Deploy the reviewed artifact to staging and run the acceptance sequence above.
 
 No production DNS change, production data mutation, production provider charge or Vercel removal is authorized by this document.
