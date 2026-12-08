@@ -7,6 +7,8 @@
 
 import { getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
+import { loadServicePricingPolicy } from '@/lib/pricing/service-pricing-store';
+import { calculatePlatformPrice, type PricedService } from '@/lib/pricing/service-pricing';
 
 const ADMIN_UID = process.env.ADMIN_UID || '';
 
@@ -22,6 +24,10 @@ export async function processWalletPayment({
   missionMetadata,
   promoDetails,
   taxAmount = 0,
+  platformFeeAmount,
+  platformFeePercent,
+  baseAmount,
+  pricingVersion,
   agencyId,
   busData,
 }: {
@@ -30,20 +36,65 @@ export async function processWalletPayment({
   serviceType: string;
   missionMetadata: { type: string; id: string };
   promoDetails?: { id: string; discount: number };
+  /** Legacy taxAmount is retained as a compatibility alias for Platform Fee. */
   taxAmount?: number;
+  platformFeeAmount?: number;
+  platformFeePercent?: number;
+  baseAmount?: number;
+  pricingVersion?: number;
   agencyId?: string;
   busData?: { tripId: string; fareAmount: number; stationId?: string; stationName?: string };
 }) {
   const db = getDb();
   if (!db) return { success: false, error: "Database node offline." };
-  
+
+  const serviceMap: Record<string, Exclude<PricedService, 'boxo' | 'bus_ticket'>> = {
+    Ride: 'ride',
+    Food: 'food',
+    Parcel: 'parcel',
+    Handyman: 'handyman',
+    Nanny: 'nanny',
+    Hotel: 'hotel',
+  };
+  const pricingService = serviceMap[serviceType];
+  if (!pricingService) return { success: false, error: 'UNSUPPORTED_PRICING_SERVICE' };
+
   try {
+    const policy = await loadServicePricingPolicy();
+    const feeBaseAmount = Math.floor(Number(baseAmount ?? (amount - (platformFeeAmount ?? taxAmount))));
+    const expectedQuote = calculatePlatformPrice(pricingService, feeBaseAmount, policy);
+    const suppliedFee = Number(platformFeeAmount ?? taxAmount ?? expectedQuote.platformFeeAmount);
+    if (
+      !Number.isSafeInteger(feeBaseAmount) ||
+      suppliedFee !== expectedQuote.platformFeeAmount ||
+      Math.floor(Number(amount)) !== expectedQuote.customerTotal ||
+      (pricingVersion !== undefined && pricingVersion !== expectedQuote.pricingVersion) ||
+      (platformFeePercent !== undefined && Number(platformFeePercent) !== expectedQuote.platformFeePercent)
+    ) {
+      return { success: false, error: 'PRICING_POLICY_CHANGED_OR_INVALID' };
+    }
+    platformFeeAmount = expectedQuote.platformFeeAmount;
+    platformFeePercent = expectedQuote.platformFeePercent;
+    baseAmount = feeBaseAmount;
+    taxAmount = platformFeeAmount;
+
+    const platformUid = platformFeeAmount > 0 ? ADMIN_UID : '';
+    if (platformFeeAmount > 0 && (!platformUid || platformUid === userId)) {
+      return { success: false, error: 'PLATFORM_WALLET_NOT_CONFIGURED' };
+    }
+
     return await db.runTransaction(async (tx) => {
       const walletRef = db.collection('wallets').doc(userId);
       const userRef = db.collection('users').doc(userId);
       const promoRef = promoDetails?.id ? db.collection('promo_codes').doc(promoDetails.id) : null;
       const transactionRef = db.collection('transactions').doc();
       const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
+      const platformWalletRef = platformUid ? db.collection('wallets').doc(platformUid) : null;
+      const platformUserRef = platformUid ? db.collection('users').doc(platformUid) : null;
+      const platformTransactionRef = platformUid ? db.collection('transactions').doc() : null;
+      const platformSubTransactionRef = platformUid && platformTransactionRef
+        ? db.collection('users').doc(platformUid).collection('transactions').doc(platformTransactionRef.id)
+        : null;
 
       // --- 1. ATOMIC READS (Must happen before any writes) ---
       const [walletSnap, promoSnap] = await Promise.all([
@@ -132,12 +183,98 @@ export async function processWalletPayment({
         loyaltyEarned: pointsEarned,
         promoId: promoDetails?.id || null,
         discountApplied: promoDetails?.discount || 0,
-        taxApplied: taxAmount
+        platformFeeApplied: platformFeeAmount,
+        taxApplied: platformFeeAmount
       };
-      tx.set(transactionRef, txData);
-      tx.set(subTxRef, txData);
+      tx.set(transactionRef, {
+        ...txData,
+        platformFeeAmount,
+        platformFeePercent,
+        pricingVersion: pricingVersion ?? policy.version,
+        baseAmount,
+      });
+      tx.set(subTxRef, {
+        ...txData,
+        platformFeeAmount,
+        platformFeePercent,
+        pricingVersion: pricingVersion ?? policy.version,
+        baseAmount,
+      });
 
-      // D. Activate Mission
+      // E. Credit EataLyft's platform wallet exactly once for the Platform Fee.
+      if (platformWalletRef && platformUserRef && platformTransactionRef && platformSubTransactionRef && platformFeeAmount > 0) {
+        tx.set(platformWalletRef, {
+          balance: FieldValue.increment(platformFeeAmount),
+          currency: 'XAF',
+          updatedAt: Timestamp.now(),
+        }, { merge: true });
+        tx.set(platformUserRef, {
+          'wallet.balance': FieldValue.increment(platformFeeAmount),
+        }, { merge: true });
+        const platformTxData = {
+          id: platformTransactionRef.id,
+          userId: platformUid,
+          amount: platformFeeAmount,
+          type: 'platform_fee_credit',
+          status: 'completed',
+          method: 'service_settlement',
+          serviceType,
+          details: `Platform Fee — ${serviceType} Settlement`,
+          transactionDate: Timestamp.now(),
+          missionId: missionMetadata.id,
+          pricingVersion: pricingVersion ?? policy.version,
+          baseAmount,
+          platformFeeAmount,
+          platformFeePercent,
+        };
+        tx.set(platformTransactionRef, platformTxData);
+        tx.set(platformSubTransactionRef, platformTxData);
+      }
+
+      // F. Append balanced journal entries in whole XAF.
+      const journalId = `service-${transactionRef.id}`;
+      const journal = db.collection('financial_ledger');
+      tx.create(journal.doc(`${journalId}-customer-debit`), {
+        journalId,
+        accountType: 'customer_wallet',
+        accountId: userId,
+        direction: 'debit',
+        amountXaf: amount,
+        currency: 'XAF',
+        reference: missionMetadata.id,
+        service: serviceType,
+        pricingVersion: pricingVersion ?? policy.version,
+        baseAmount,
+        platformFeeAmount,
+        createdAt: Timestamp.now(),
+      });
+      if (platformFeeAmount > 0 && platformUid) {
+        tx.create(journal.doc(`${journalId}-platform-credit`), {
+          journalId,
+          accountType: 'platform_wallet',
+          accountId: platformUid,
+          direction: 'credit',
+          amountXaf: platformFeeAmount,
+          currency: 'XAF',
+          reference: missionMetadata.id,
+          service: serviceType,
+          pricingVersion: pricingVersion ?? policy.version,
+          createdAt: Timestamp.now(),
+        });
+      }
+      tx.create(journal.doc(`${journalId}-service-clearing`), {
+        journalId,
+        accountType: 'service_clearing',
+        accountId: serviceType,
+        direction: 'credit',
+        amountXaf: baseAmount,
+        currency: 'XAF',
+        reference: missionMetadata.id,
+        service: serviceType,
+        createdAt: Timestamp.now(),
+      });
+
+      // G. Activate Mission
       const collectionMap: Record<string, string> = {
           'Ride': 'rides', 'Parcel': 'parcels', 'Food': 'food_orders',
           'Bus': 'bus', 'Handyman': 'handyman_jobs', 'Nanny': 'nanny_jobs'
