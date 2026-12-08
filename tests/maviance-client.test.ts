@@ -103,3 +103,25 @@ test('Maviance statuses normalize without treating pending as success', () => {
   assert.equal(normalizeMavianceStatus('REVERSED'), 'reversed');
   assert.equal(normalizeMavianceStatus('PENDING'), 'pending');
 });
+
+
+test('Maviance static master data is cached for 24 hours', async () => {
+  let now = 10_000;
+  let merchantCalls = 0;
+  const fetcher = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/oauth/token')) return jsonResponse({ access_token: 'jwt', expires_in: 3600 });
+    if (url.endsWith('/v2/merchant')) {
+      merchantCalls += 1;
+      return jsonResponse([{ merchant: 'CMMTNMOMO' }]);
+    }
+    return jsonResponse([]);
+  };
+  const client = new MavianceClient(config, fetcher, () => now);
+  await client.getMerchants();
+  await client.getMerchants();
+  assert.equal(merchantCalls, 1);
+  now += 24 * 60 * 60 * 1000 + 1;
+  await client.getMerchants();
+  assert.equal(merchantCalls, 2);
+});
