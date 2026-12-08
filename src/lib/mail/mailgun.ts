@@ -23,6 +23,7 @@ import {
 } from './types';
 import { claimEmailSend, markEmailSent, releaseEmailClaim } from './idempotency';
 import { maskEmail, redactPii } from '@/lib/log-redact';
+import { canSendExternalNotification } from '@/lib/environment/notifications';
 
 export type { EmailSender, SenderRecord, SendersMap, CustomSenderEntry };
 export { DEFAULT_SENDERS };
@@ -217,6 +218,12 @@ export async function sendEmail({
   noClickTracking,
   idempotencyKey,
 }: EmailPayload) {
+  if (!canSendExternalNotification({
+    userId: metadata?.userId,
+    recipient: to,
+  })) {
+    return { success: false, error: 'STAGING_NOTIFICATION_SUPPRESSED' };
+  }
   const releaseClaim = () => (idempotencyKey ? releaseEmailClaim(idempotencyKey) : Promise.resolve());
 
   // Idempotency guard: a retry with the same key (or a resumed background task
