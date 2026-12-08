@@ -231,3 +231,18 @@ The reconciliation candidate contains CI configuration changes:
 This automates validation only. It does not SSH to the VPS, deploy staging, or deploy production. The current repository inspection does not establish a verified deployment path, PM2 process name, app build mode, staging/production environment secrets, health-check URL or rollback command. A deploy workflow must not be fabricated until those are verified.
 
 The first staging check run created during this task was cancelled when a newer commit superseded it. No completed green CI result is available for the latest staging HEAD. Run `check` manually from GitHub Actions using the new `workflow_dispatch` trigger, or push the latest staging commit from the owner's local Git client to start the normal push workflow.
+
+
+## CI test maintenance — legacy payment adapters
+
+The previous test suite included tests for Notch Pay, MeSomb, Fapshi fallback routing, and helper modules that are no longer present in the current application tree. Those tests failed at module resolution and described a multi-provider fallback design that is not the approved target architecture.
+
+They have been retired rather than restoring deleted provider integrations. While payment execution remains deliberately fail-closed behind `PaymentPlaceholder`, CI now asserts that payment operations remain disabled. When the central EataLyft Payment Service is implemented, replace this guard with tests for:
+- Maviance-only active provider routing;
+- payment intent creation and immutable service-specific references;
+- idempotent initiation and webhook processing;
+- callback signature verification and replay protection;
+- wallet, agency, vendor, handyman and Boxo ledger postings;
+- reconciliation, refunds, reversals and retry/dead-letter behavior.
+
+Do not interpret removal of the legacy tests as proof that the replacement Payment Service is complete. No live payment provider was enabled by this change.

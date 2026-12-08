@@ -22,7 +22,7 @@
 // Public exact paths (route-policy.ts PUBLIC_EXACT).
 const PUBLIC_EXACT = new Set([
   '/', '/about', '/contact', '/faq', '/blog', '/tracking', '/gift-cards',
-  '/esim', '/services', '/privacy', '/terms', '/cookie-policy',
+  '/esim', '/services', '/billpay', '/privacy', '/terms', '/cookie-policy',
   '/forgot-password', '/verify-email', '/verify', '/unauthorized',
   '/session-expired', '/app-entry',
 ]);
