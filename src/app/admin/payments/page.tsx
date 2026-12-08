@@ -1,37 +1,30 @@
 'use client';
 
 /**
- * /admin/payments — ONE payment-gateways console (UI consolidation).
- *
- * Tabs (deep-linkable via ?tab=): providers · routing · webhooks ·
- * attempts · cards · fees. Each tab renders the pre-existing page component
- * verbatim — no payment/ledger logic changed, only the route shell.
- * Key PRESENCE only; admin-only via useRequireRole; RBAC unchanged.
+ * /admin/payments — consolidated payment and pricing console.
+ * Maviance is the planned mobile-money/VAS provider. Legacy gateway routing
+ * pages are intentionally not exposed while their server endpoints are absent.
  */
 import * as React from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useRequireRole } from '@/hooks/use-require-role';
 import { AdminPageHeader, useAdminText } from '@/components/admin/admin-ui';
-import ProvidersPage from './providers/page';
-import RoutingPage from './routing/page';
-import WebhooksPage from './webhooks/page';
+import MaviancePage from './maviance/page';
+import ServicePricingPage from './pricing/page';
 import CardsPage from './cards/page';
 import FeesTab from './fees-tab';
-import ProvidersAttemptsOnly from './attempts-panel';
 
 const TABS = [
-  { id: 'providers', label: 'Providers' },
-  { id: 'routing', label: 'Routing' },
-  { id: 'webhooks', label: 'Webhooks' },
-  { id: 'attempts', label: 'Attempts' },
-  { id: 'cards', label: 'Cards' },
+  { id: 'maviance', label: 'Maviance' },
+  { id: 'pricing', label: 'Service Pricing' },
+  { id: 'cards', label: 'Card Acceptance' },
   { id: 'fees', label: 'Fees / Settings' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
 
-function isTab(v: string | null): v is TabId {
-  return TABS.some((t) => t.id === v);
+function isTab(value: string | null): value is TabId {
+  return TABS.some((tab) => tab.id === value);
 }
 
 export default function PaymentsConsolePage() {
@@ -49,7 +42,7 @@ function PaymentsTabs() {
   const router = useRouter();
   const pathname = usePathname();
   const initial = search.get('tab');
-  const [tab, setTab] = React.useState<TabId>(isTab(initial) ? initial : 'providers');
+  const [tab, setTab] = React.useState<TabId>(isTab(initial) ? initial : 'maviance');
 
   const select = (id: TabId) => {
     setTab(id);
@@ -62,31 +55,29 @@ function PaymentsTabs() {
     <div>
       <AdminPageHeader
         title={T('adm_payments_t', 'Payments')}
-        sub={T('adm_payments_s', 'Gateway configuration: Notch Pay primary → MeSomb fallback. Secret values are never displayed.')}
+        sub="Maviance service discovery, customer pricing, and card-acquirer readiness. Legacy gateway controls remain hidden until their server integrations are verified."
       />
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Payments sections">
-        {TABS.map((t) => (
+        {TABS.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => select(t.id)}
+            aria-selected={tab === item.id}
+            onClick={() => select(item.id)}
             className={
-              tab === t.id
+              tab === item.id
                 ? 'rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-fg'
                 : 'rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted'
             }
           >
-            {t.label}
+            {item.label}
           </button>
         ))}
       </div>
       <div role="tabpanel">
-        {tab === 'providers' && <ProvidersPage />}
-        {tab === 'routing' && <RoutingPage />}
-        {tab === 'webhooks' && <WebhooksPage />}
-        {tab === 'attempts' && <ProvidersAttemptsOnly />}
+        {tab === 'maviance' && <MaviancePage />}
+        {tab === 'pricing' && <ServicePricingPage />}
         {tab === 'cards' && <CardsPage />}
         {tab === 'fees' && <FeesTab />}
       </div>
