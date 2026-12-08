@@ -96,6 +96,7 @@ export async function POST(request: NextRequest) {
 
       const tripPrice: number = trip.price ?? 0;
       const agencyId: string = trip.agencyId ?? '';
+      if (!agencyId) throw new Error('AGENCY_NOT_CONFIGURED');
       const isSubAgent = bookingUserRole === 'sub_agent' && bookingUserId !== agencyId;
 
       // Snapshot agency name for ticket attribution
