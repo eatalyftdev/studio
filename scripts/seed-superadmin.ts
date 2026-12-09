@@ -11,7 +11,7 @@ dotenv.config({path:'.env.local'});
 
 import { initializeApp,getApps,cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { dbQuery,withMysqlTransaction,closeMysqlPool } from '../src/lib/db/mysql';
+import { withMysqlTransaction,closeMysqlPool } from '../src/lib/db/mysql';
 import type { RowDataPacket } from 'mysql2/promise';
 
 async function main(){
