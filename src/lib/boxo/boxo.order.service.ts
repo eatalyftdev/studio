@@ -110,8 +110,8 @@ export function boxoDocId(...parts: string[]): string {
   return HASH_PREFIX + createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 40);
 }
 
-export function intentDocId(miniappOrderId: string): string {
-  return boxoDocId('intent', miniappOrderId);
+export function intentDocId(miniappOrderId: string, uid: string): string {
+  return boxoDocId('intent', uid, miniappOrderId);
 }
 
 export function paymentDocId(clientId: string, appId: string, miniappOrderId: string): string {
@@ -161,7 +161,7 @@ export async function createOrderIntent(
   input: BoxoOrderIntentInput,
   uid: string,
 ): Promise<BoxoOrderIntentRecord> {
-  const id = intentDocId(input.miniappOrderId);
+  const id = intentDocId(input.miniappOrderId, uid);
   const existing = await store.getIntent(id);
   if (existing) {
     if (existing.uid !== uid) throw new BoxoError('Order already exists.', 'ORDER_ALREADY_EXISTS', 409);
@@ -206,7 +206,7 @@ export async function createOrderPayment(
   if (!miniappOrderId) {
     return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
   }
-  const intent = await deps.store.getIntent(intentDocId(miniappOrderId));
+  const intent = await deps.store.getIntent(intentDocId(miniappOrderId, userId));
   if (!intent || intent.status !== 'pending') {
     return { httpStatus: 200, body: { error_code: 'ORDER_NOT_FOUND' } };
   }
