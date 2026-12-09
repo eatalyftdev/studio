@@ -256,6 +256,18 @@ export async function POST(request: NextRequest) {
         result.totalCharge = settlement.totalPaidMinor / 100;
         (result as any).ledgerTransactionId = settlement.transactionId;
         (result as any).ticketSettlements = settlement.tickets;
+        try {
+          await Promise.all(result.ticketIds.map((ticketId:string,index:number)=>db.collection('bus').doc(ticketId).set({
+            paymentStatus:'paid',bookingStatus:'confirmed',status:'booked',
+            ticketFareMinor:Math.round(result.pricePerSeat*100),platformFeeMinor:20000,
+            totalPaidMinor:Math.round((result.pricePerSeat+200)*100),
+            amount:result.pricePerSeat,bookingFee:200,totalCharge:result.pricePerSeat+200,
+            ledgerTransactionId:settlement.transactionId,updatedAt:Timestamp.now(),
+          },{merge:true})));
+        } catch (projectionError) {
+          // MariaDB outbox retries this projection; financial settlement remains committed.
+          console.warn('[Bus/Book] Ticket status projection deferred to outbox',projectionError);
+        }
       } catch (settlementError) {
         const reason = settlementError instanceof Error ? settlementError.message : 'BUS_SETTLEMENT_FAILED';
         try {
