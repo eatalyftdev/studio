@@ -183,6 +183,45 @@ CREATE TABLE IF NOT EXISTS payment_intents (
   CONSTRAINT chk_payment_intent_amounts CHECK (amount_minor >= 0 AND fee_minor >= 0 AND gross_amount_minor >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS service_payment_links (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  uid VARCHAR(128) NOT NULL,
+  mission_type VARCHAR(40) NOT NULL,
+  mission_id VARCHAR(190) NOT NULL,
+  service_vertical VARCHAR(40) NOT NULL,
+  status ENUM('paid','refunded') NOT NULL DEFAULT 'paid',
+  amount_minor BIGINT NOT NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'XAF',
+  ledger_transaction_id CHAR(36) NOT NULL,
+  idempotency_key VARCHAR(190) NOT NULL,
+  metadata JSON NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_service_payment_mission (mission_type,mission_id),
+  UNIQUE KEY uq_service_payment_ledger (ledger_transaction_id),
+  UNIQUE KEY uq_service_payment_idempotency (idempotency_key),
+  CONSTRAINT fk_service_payment_user FOREIGN KEY (uid) REFERENCES users(uid) ON DELETE RESTRICT,
+  CONSTRAINT fk_service_payment_ledger FOREIGN KEY (ledger_transaction_id) REFERENCES ledger_transactions(id) ON DELETE RESTRICT,
+  KEY idx_service_payment_uid_created (uid,created_at),
+  KEY idx_service_payment_vertical_status (service_vertical,status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS outbox_events (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event_key VARCHAR(190) NOT NULL,
+  event_type VARCHAR(120) NOT NULL,
+  aggregate_id VARCHAR(190) NOT NULL,
+  payload JSON NOT NULL,
+  status ENUM('pending','processing','processed','failed','dead') NOT NULL DEFAULT 'pending',
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error TEXT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  processed_at DATETIME(3) NULL,
+  UNIQUE KEY uq_outbox_event_key (event_key),
+  KEY idx_outbox_status_created (status,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS boxo_webhook_events (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   event_id VARCHAR(190) NOT NULL,
