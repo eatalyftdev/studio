@@ -4,6 +4,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { adminAuth } from '@/lib/firebase/admin';
 import { dbQuery, dbExecute } from '@/lib/db/mysql';
@@ -65,7 +66,7 @@ export async function POST(request:NextRequest) {
     const role=selected.role_slug as UserRole;
 
     await dbExecute('UPDATE users SET last_login_at=UTC_TIMESTAMP(3) WHERE uid=?',[decoded.uid]);
-    const tempId=crypto.randomUUID();
+    const tempId=randomUUID();
     const tempRefresh=await signRefreshToken({uid:decoded.uid,role,sessionId:tempId});
     const sessionId=await createSession({uid:decoded.uid,role,refreshToken:tempRefresh,ipAddress:ip,deviceInfo:request.headers.get('user-agent')||undefined});
     const [accessToken,refreshToken]=await Promise.all([
