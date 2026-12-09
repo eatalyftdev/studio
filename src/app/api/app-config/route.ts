@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 
 const CACHE_SECONDS = 60;
 const DEFAULT_CONFIGS: Record<string, any> = {
+  site_branding: { name: 'EataLyft', tagline: 'Cameroon’s connected services platform' },
   maintenance_mode: { enabled: false, message: 'We\'ll be back soon.' },
   feature_flags:    { new_chat_ui: false, parcel_v2: true },
   app_banner:       { show: false, text: '', color: '#E53935', url: '' },
