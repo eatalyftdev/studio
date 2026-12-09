@@ -6,7 +6,7 @@ import { onAuthStateChanged } from 'firebase/auth'
 import { firebaseAuth } from '@/lib/firebase/client'
 import { ALL_LOGIN_PAGES } from '@/lib/auth/roles'
 import { getLoginPathForRoute } from '@/lib/route-policy'
-import { isPublicPath as isPolicyPublicPath } from '@/lib/route-policy'
+import { isPublicPath as isPolicyPublicPath, isAuthPage } from '@/lib/route-policy'
 import { devAuthLog } from '@/lib/auth/role-canonical'
 
 /** Paths that are publicly accessible without auth — no redirect on sign-out */
