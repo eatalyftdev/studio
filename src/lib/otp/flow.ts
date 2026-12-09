@@ -13,6 +13,7 @@ import { dbQuery } from '@/lib/db/mysql';
 import { ensureFirebaseUserProfile } from '@/lib/auth/mariadb-users';
 import { createSession, rotateRefreshToken } from '@/lib/auth/session-store';
 import { signRefreshToken } from '@/lib/auth/jwt-tokens';
+import { canonicalRole } from '@/lib/auth/role-canonical';
 import { adminAuth } from '@/lib/firebase/admin';
 import { loadOtpKnobs } from './config';
 import { hashCode, hashPhone, hashToken, issueSignupToken, maskPhone, parseSignupToken, randomCode, safeEqualHex, type SignupState } from './crypto';
@@ -315,7 +316,7 @@ export async function loginWithVerifiedPhone(input:{token:string;platform:'web'|
   await rotateRefreshToken(sessionId,refreshToken);
   const {signSession}=await import('@/lib/session-jwt');
   const sessionCookie=await signSession({
-    uid:user.uid,role:user.role_slug==='super_admin'?'superadmin':user.role_slug,
+    uid:user.uid,role:canonicalRole(user.role_slug),
     email:user.email,sessionId,
   });
   return {uid:user.uid,role:user.role_slug,sessionCookie};
