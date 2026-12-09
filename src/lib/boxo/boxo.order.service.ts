@@ -53,11 +53,11 @@ export interface BoxoCompleter {
   completeOrder(body: BoxoCompleteOrderRequest): Promise<BoxoCompleteOrderResponse>;
 }
 
-/** Currency allowlist for Boxo-originated amounts (no intent to re-derive from). */
+/** Currency allowlist for Boxo-originated amounts (no trusted intent to re-derive from). */
 export const BOXO_ALLOWED_CURRENCIES = new Set(['XAF']);
 
-/** Minimum/maximum amount (minor units) for Boxo-originated orders. */
-export const BOXO_MIN_AMOUNT_MINOR = 0;
+/** Minimum/maximum amount (whole XAF) for Boxo-originated orders. */
+export const BOXO_MIN_AMOUNT_XAF = 0;
 export const BOXO_MAX_AMOUNT_XAF = 100_000;
 
 export interface BoxoOrderServiceDeps {
@@ -123,7 +123,7 @@ export function paymentDocId(clientId: string, appId: string, miniappOrderId: st
   return boxoDocId('payment', clientId, appId, miniappOrderId);
 }
 
-/** Parse a Boxo decimal into a 2-decimal number; throws on garbage. */
+/** Parse a Boxo amount into whole XAF; throws on fractions or garbage. */
 export function normalizeAmount(value: string | number): number {
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n) || n < 0) {
@@ -136,6 +136,9 @@ export function normalizeAmount(value: string | number): number {
 }
 
 function intentRecord(input: BoxoOrderIntentInput, uid: string, now: string): BoxoOrderIntentRecord {
+  if (input.currency.toUpperCase() !== 'XAF') {
+    throw new BoxoError('Only XAF Boxo orders are enabled.', 'CURRENCY_UNSUPPORTED', 200);
+  }
   return {
     id: intentDocId(input.miniappOrderId, uid),
     uid,
