@@ -36,6 +36,7 @@ export default function ServicePricingPage() {
   const { call } = useAdminApi();
   const [policy, setPolicy] = React.useState<PricingPolicy>(DEFAULT_POLICY);
   const [loading, setLoading] = React.useState(true);
+  const [canManage, setCanManage] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -44,8 +45,9 @@ export default function ServicePricingPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await call<{ policy: PricingPolicy }>('/api/admin/pricing/service-fees');
+      const result = await call<{ policy: PricingPolicy; canManage?: boolean }>('/api/admin/pricing/service-fees');
       setPolicy(result.policy);
+      setCanManage(Boolean(result.canManage));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load pricing policy.');
     } finally {
@@ -163,9 +165,13 @@ export default function ServicePricingPage() {
       </section>
 
       <div className="flex flex-wrap gap-2">
-        <MotionButton variant="primary" onClick={save} disabled={loading || saving || !!invalidCategory}>
-          {saving ? 'Saving…' : 'Save Pricing Policy'}
-        </MotionButton>
+        {canManage ? (
+          <MotionButton variant="primary" onClick={save} disabled={loading || saving || !!invalidCategory}>
+            {saving ? 'Saving…' : 'Save Pricing Policy'}
+          </MotionButton>
+        ) : (
+          <p className="self-center text-sm text-muted-foreground">View-only access. A super-admin must grant the fees.manage permission to edit this policy.</p>
+        )}
         <MotionButton variant="outline" onClick={load} disabled={loading || saving}>
           Reload
         </MotionButton>
