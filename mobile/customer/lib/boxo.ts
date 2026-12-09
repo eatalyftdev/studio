@@ -1,11 +1,13 @@
 import { Alert } from 'react-native';
 import type { ConfigOptions } from '@appboxo/expo-boxo-sdk';
 import { auth } from '../../shared/firebase';
+import { auth } from '../../shared/firebase';
 
 type BoxoModule = typeof import('@appboxo/expo-boxo-sdk');
 
 const CLIENT_ID = process.env.EXPO_PUBLIC_BOXO_CLIENT_ID?.trim();
 const MINIAPP_ID = process.env.EXPO_PUBLIC_BOXO_MINIAPP_ID?.trim();
+const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || process.env.EXPO_PUBLIC_APP_URL || '').replace(/\\/+$/, '');
 const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || process.env.EXPO_PUBLIC_APP_URL || '').replace(/\/+$/, '');
 
 function requireBoxoConfiguration(): { clientId: string; miniappId: string } {
@@ -17,6 +19,7 @@ function requireBoxoConfiguration(): { clientId: string; miniappId: string } {
 
 let cachedModule: BoxoModule | null = null;
 let paymentListenerRegistered = false;
+let authListenerRegistered = false;
 
 function loadBoxo(): BoxoModule {
   if (!cachedModule) {
@@ -152,6 +155,49 @@ async function handleBoxoPaymentEvent(boxo: any, event: any): Promise<void> {
   }
 }
 
+function registerBoxoAuthListener(): void {
+  if (authListenerRegistered) return;
+  const boxo = loadBoxo() as any;
+  if (typeof boxo.addAuthListener !== 'function' || typeof boxo.setAuthTokens !== 'function') {
+    throw new Error('BOXO_AUTH_LISTENER_UNAVAILABLE');
+  }
+  boxo.addAuthListener((authEvent: any) => {
+    void (async () => {
+      const appId = typeof authEvent === 'string'
+        ? authEvent
+        : String(authEvent?.appId ?? authEvent?.app_id ?? MINIAPP_ID ?? '');
+      if (!appId || appId !== MINIAPP_ID) throw new Error('BOXO_APP_ID_MISMATCH');
+      if (!API_BASE_URL) throw new Error('EATALYFT_API_URL_NOT_CONFIGURED');
+      const user = auth.currentUser;
+      if (!user) throw new Error('AUTHENTICATION_REQUIRED');
+
+      const idToken = await user.getIdToken();
+      const response = await fetch(`${API_BASE_URL}/api/boxo/connect`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ app_id: appId }),
+        cache: 'no-store',
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.token || !body?.refresh_token) {
+        throw new Error(body?.error_code || 'BOXO_CONNECT_FAILED');
+      }
+      // These are miniapp-scoped Boxo tokens, not Firebase credentials.
+      boxo.setAuthTokens(appId, {
+        token: body.token,
+        refresh_token: body.refresh_token,
+      });
+    })().catch((error) => {
+      const code = error instanceof Error ? error.message : 'BOXO_CONNECT_FAILED';
+      console.warn('[Boxo] Direct Connect failed:', code);
+    });
+  });
+  authListenerRegistered = true;
+}
+
 function registerBoxoPaymentListener(): void {
   if (paymentListenerRegistered) return;
   const boxo = loadBoxo() as any;
@@ -167,8 +213,11 @@ function registerBoxoPaymentListener(): void {
 export async function openBoxoServices(userId?: string, language?: string): Promise<void> {
   const { clientId, miniappId } = requireBoxoConfiguration();
   const Boxo = loadBoxo();
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('AUTHENTICATION_REQUIRED');
+  registerBoxoAuthListener();
   registerBoxoPaymentListener();
-  Boxo.setConfig(configFor(clientId, userId, language));
+  Boxo.setConfig(configFor(clientId, userId ?? currentUser.uid, language));
   Boxo.openMiniapp({
     appId: miniappId,
     theme: 'dark',
