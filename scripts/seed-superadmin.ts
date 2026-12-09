@@ -50,7 +50,7 @@ async function main(){
       `INSERT INTO users (uid,email,email_normalized,phone,full_name,status,email_verified_at,profile_json)
        VALUES (?,?,?,?,'Super Administrator','active',UTC_TIMESTAMP(3),?)
        ON DUPLICATE KEY UPDATE email=VALUES(email),email_normalized=VALUES(email_normalized),
-         full_name=VALUES(full_name),status='active',email_verified_at=COALESCE(email_verified_at,UTC_TIMESTAMP(3))`,
+         full_name=VALUES(full_name),status='active',profile_json=VALUES(profile_json),email_verified_at=COALESCE(email_verified_at,UTC_TIMESTAMP(3))`,
       [user.uid,email,email,user.phoneNumber||null,JSON.stringify({mustChangePassword:true,provisionedBy:'seed-superadmin'})],
     );
     await connection.execute(
