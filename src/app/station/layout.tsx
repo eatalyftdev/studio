@@ -69,6 +69,7 @@ export default function StationLayout({ children }: { children: ReactNode }) {
     return (
         <PanelShell
             config={stationPanel}
+            showCurrency
             profile={{
                 name,
                 role: 'Station Operator',
