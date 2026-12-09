@@ -38,6 +38,8 @@ export interface BoxoRequestOptions {
   query?: Record<string, string>;
   /** Correlation id forwarded to Boxo for traceability. */
   correlationId?: string;
+  /** Override the configured host credential header for partnership-auth endpoints. */
+  auth?: boolean;
 }
 
 export class BoxoPlatformClient {
@@ -61,7 +63,7 @@ export class BoxoPlatformClient {
       method: opts.method ?? 'POST',
       headers: {
         'User-Agent': USER_AGENT,
-        Authorization: basicAuth(this.clientId, this.clientSecret),
+        ...(opts.auth === false ? {} : { Authorization: basicAuth(this.clientId, this.clientSecret) }),
         'Content-Type': 'application/json',
         Accept: 'application/json',
         ...(opts.correlationId ? { 'x-correlation-id': opts.correlationId } : {}),
@@ -101,7 +103,35 @@ export class BoxoPlatformClient {
 
   /** `POST /api/v1/connect/` — identity handoff (host already knows user). */
   async connect(body: BoxoConnectRequest): Promise<BoxoConnectResponse> {
-    return this.request('/connect/', { method: 'POST', body });
+    // Direct Connect uses partnership-level IP allowlisting or request signing,
+    // not the Host App Basic-auth header used by the inbound payment callbacks.
+    return this.request('/connect/', { method: 'POST', body, auth: false });
+  }
+
+  /** Check the platform's consent state for a host user and miniapp. */
+  async getConsent(params: { appId: string; userReference: string }): Promise<{ is_consented: boolean }> {
+    return this.request('/accounts/consent/get_consent/', {
+      method: 'GET',
+      auth: false,
+      query: {
+        client_id: this.clientId,
+        app_id: params.appId,
+        user_reference: params.userReference,
+      },
+    });
+  }
+
+  /** Revoke a user's consent for a miniapp on the Boxo platform. */
+  async revokeConsent(params: { appId: string; userReference: string }): Promise<{ status: string }> {
+    return this.request('/accounts/consent/revoke/', {
+      method: 'POST',
+      auth: false,
+      query: {
+        client_id: this.clientId,
+        app_id: params.appId,
+        user_reference: params.userReference,
+      },
+    });
   }
 
   /**
