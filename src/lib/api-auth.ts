@@ -324,7 +324,7 @@ export interface AuthContext {
   role: string;
   roleId?: string;
   /** Which grant path resolved this admin (diagnostics only, set by resolveAdminContext). */
-  grantedBy?: 'admin_uid' | 'admins_doc' | 'admin_claim';
+  grantedBy?: 'admin_uid' | 'mariadb_rbac' | 'admin_claim';
 }
 
 /** The subset of a decoded Firebase token that resolveAdminContext reads. */
@@ -426,10 +426,10 @@ export async function resolveAdminContext(uid: string, token?: TokenClaims): Pro
       permissions: [...permissions],
       role: selected.role_slug,
       roleId: String(selected.role_id),
-      grantedBy: 'admins_doc',
+      grantedBy: 'mariadb_rbac',
     };
   } catch (err: any) {
-    logger.error('[RBAC] MariaDB role lookup failed closed', {
+    logger.warn('[RBAC] MariaDB role lookup failed closed', {
       userId: uid,
       extra: { reason: 'MARIADB_RBAC_LOOKUP_FAILED', err: err?.message },
     });
