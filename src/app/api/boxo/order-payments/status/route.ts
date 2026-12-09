@@ -1,5 +1,5 @@
 /**
- * GET|POST /api/integrations/boxo/order-payments/status
+ * GET|POST /api/boxo/order-payments/status
  *
  * Boxo "Get order payment status URL". The platform polls this to learn the
  * final status of an order payment. Body/query: { app_id, client_id,
