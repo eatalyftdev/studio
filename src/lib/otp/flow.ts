@@ -362,7 +362,7 @@ export async function activate(input: { token: string; platform: 'web' | 'mobile
   // Create the web session in MariaDB; the HTTP-only cookie contains only the
   // signed session identifier and role. Server APIs revalidate it against DB.
   const { signSession } = await import('@/lib/session-jwt');
-  const { signRefreshToken: signRefresh } = await import('@/lib/auth/jwt-tokens');
+  const signRefresh = signRefreshToken;
   const provisionalId = randomUUID();
   const provisionalRefresh = await signRefresh({ uid, role: 'customer', sessionId: provisionalId });
   const sessionId = await createSession({
