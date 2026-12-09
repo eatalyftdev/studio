@@ -162,7 +162,7 @@ function registerBoxoAuthListener(): void {
   boxo.lifecycleHooksListener({
     onAuth: (appId: string) => {
       void (async () => {
-        if (!appId || appId !== MINIAPP_ID) throw new Error('BOXO_APP_ID_MISMATCH');
+        if (!appId) throw new Error('BOXO_APP_ID_MISSING');
         if (!API_BASE_URL) throw new Error('EATALYFT_API_URL_NOT_CONFIGURED');
         const user = auth.currentUser;
         if (!user) throw new Error('AUTHENTICATION_REQUIRED');
