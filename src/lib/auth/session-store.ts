@@ -18,29 +18,29 @@ export async function createSession(opts:CreateSessionOpts):Promise<string> {
   const sessionId=randomUUID();
   const expiresAt=new Date(Date.now()+REFRESH_TTL*1000);
   await dbExecute(
-    `INSERT INTO user_sessions (id,uid,refresh_token_hash,user_agent,ip_address,expires_at)
-     VALUES (?,?,?,?,?,?)`,
-    [sessionId,opts.uid,hashToken(opts.refreshToken),opts.deviceInfo?.slice(0,512) || null,
+    `INSERT INTO user_sessions (id,uid,role_slug,refresh_token_hash,user_agent,ip_address,expires_at)
+     VALUES (?,?,?,?,?,?,?)`,
+    [sessionId,opts.uid,opts.role,hashToken(opts.refreshToken),opts.deviceInfo?.slice(0,512) || null,
      opts.ipAddress || null,expiresAt],
   );
   return sessionId;
 }
 
 type SessionRow = RowDataPacket & {
-  id:string; uid:string; refresh_token_hash:string|null; user_agent:string|null;
+  id:string; uid:string; role_slug:string; refresh_token_hash:string|null; user_agent:string|null;
   ip_address:string|null; expires_at:Date|string; revoked_at:Date|null; created_at:Date;
 };
 
 export async function getSession(sessionId:string):Promise<SessionDoc|null> {
   const rows=await dbQuery<SessionRow[]>(
-    'SELECT id,uid,refresh_token_hash,user_agent,ip_address,expires_at,revoked_at,created_at FROM user_sessions WHERE id=? LIMIT 1',
+    'SELECT id,uid,role_slug,refresh_token_hash,user_agent,ip_address,expires_at,revoked_at,created_at FROM user_sessions WHERE id=? LIMIT 1',
     [sessionId],
   );
   const row=rows[0];
   if(!row)return null;
   const expiry=new Date(row.expires_at).getTime();
   return {
-    sessionId:row.id,uid:row.uid,role:'rider' as UserRole,
+    sessionId:row.id,uid:row.uid,role:row.role_slug as UserRole,
     refreshToken:row.refresh_token_hash || '',
     expiresAt:Math.floor(expiry/1000),
     createdAt:row.created_at,
