@@ -24,6 +24,16 @@ import { SESSION_COOKIE, verifySession, isSessionConfigured } from '@/lib/sessio
 // src/lib/subdomains + src/lib/auth/panel-access modules re-export it.
 import { evaluateAccess, CHANGE_PASSWORD_PATH } from '@/lib/route-policy';
 import { devAuthLog } from '@/lib/auth/role-canonical';
+
+const AUTH_ABUSE_PATHS = [
+  '/signup', '/user/signup', '/login', '/user/login',
+  '/auth/signup', '/auth/login', '/verify',
+];
+
+function clientIp(request: NextRequest): string {
+  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || request.headers.get('x-real-ip') || '';
+}
 import { isPublicMarketingPath, isPublicTrackingPath, isProtectedPath, sanitizeNextParam, isRoleAuthEntryPath, getDashboardForRole } from '@/lib/route-policy';
 
 /* ── Paths that always pass through unchanged ─────────────────────────────── */
@@ -158,6 +168,18 @@ function withNoCache(res: NextResponse): NextResponse {
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
+
+  // Preserve the edge abuse block used by the former root middleware.
+  if (AUTH_ABUSE_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
+    try {
+      const { isIpBlockedEdge } = await import('@/lib/otp/edge');
+      if (await isIpBlockedEdge(clientIp(request))) {
+        return new NextResponse('Too many attempts. Try again later.', { status: 403 });
+      }
+    } catch {
+      // API handlers remain authoritative if the optional edge store is unavailable.
+    }
+  }
 
   // ── One-time legacy cookie migration ─────────────────────────────────────
   // Users who logged in before the sb-…-auth-token cookie rename have stale
