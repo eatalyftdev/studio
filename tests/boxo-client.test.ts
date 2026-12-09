@@ -12,7 +12,7 @@ const originalEnv = {
 function configure() {
   process.env.BOXO_PLATFORM_URL = 'https://boxo.example.test';
   process.env.BOXO_CLIENT_ID = 'host_test';
-  process.env.BOXO_CLIENT_SECRET = 'secret_test';
+  process.env.BOXO_CLIENT_SECRET = 'example-value-not-a-credential';
 }
 
 test('Direct Connect uses the documented token-pair contract and no Basic header', async () => {
