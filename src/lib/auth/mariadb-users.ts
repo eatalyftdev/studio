@@ -35,20 +35,28 @@ export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
     if ((identityRows as RowDataPacket[]).some(row => row.uid !== input.uid)) {
       throw new Error('FIREBASE_IDENTITY_CONFLICT');
     }
-    await connection.execute(
-      `INSERT INTO users (uid,email,email_normalized,phone,full_name,status,email_verified_at,phone_verified_at,profile_json)
-       VALUES (?,?,?,?,?,'active',IF(?,UTC_TIMESTAMP(3),NULL),IF(?,UTC_TIMESTAMP(3),NULL),?)
-       ON DUPLICATE KEY UPDATE
-         email=COALESCE(VALUES(email),email),
-         email_normalized=COALESCE(VALUES(email_normalized),email_normalized),
-         phone=COALESCE(VALUES(phone),phone),
-         full_name=IF(VALUES(full_name)='',full_name,VALUES(full_name)),
-         profile_json=COALESCE(VALUES(profile_json),profile_json),
-         email_verified_at=COALESCE(email_verified_at,VALUES(email_verified_at)),
-         phone_verified_at=COALESCE(phone_verified_at,VALUES(phone_verified_at)),
-         updated_at=UTC_TIMESTAMP(3)`,
-      [input.uid,email,emailNormalized,phone,fullName,input.emailVerified ? 1 : 0,input.phoneVerified ? 1 : 0,profileJson],
-    );
+    const ownProfile = (identityRows as RowDataPacket[]).some(row => row.uid === input.uid);
+    if (ownProfile) {
+      await connection.execute(
+        `UPDATE users SET
+          email=COALESCE(?,email),email_normalized=COALESCE(?,email_normalized),
+          phone=COALESCE(?,phone),full_name=?,profile_json=COALESCE(?,profile_json),
+          email_verified_at=COALESCE(email_verified_at,IF(?,UTC_TIMESTAMP(3),NULL)),
+          phone_verified_at=COALESCE(phone_verified_at,IF(?,UTC_TIMESTAMP(3),NULL)),
+          updated_at=UTC_TIMESTAMP(3)
+         WHERE uid=?`,
+        [email,emailNormalized,phone,fullName,profileJson,input.emailVerified ? 1 : 0,
+         input.phoneVerified ? 1 : 0,input.uid],
+      );
+    } else {
+      await connection.execute(
+        `INSERT INTO users
+          (uid,email,email_normalized,phone,full_name,status,email_verified_at,phone_verified_at,profile_json)
+         VALUES (?,?,?,?,?,'active',IF(?,UTC_TIMESTAMP(3),NULL),IF(?,UTC_TIMESTAMP(3),NULL),?)`,
+        [input.uid,email,emailNormalized,phone,fullName,input.emailVerified ? 1 : 0,
+         input.phoneVerified ? 1 : 0,profileJson],
+      );
+    }
 
     const [userRows] = await connection.execute<RowDataPacket[]>(
       'SELECT status FROM users WHERE uid=? FOR UPDATE',[input.uid],
