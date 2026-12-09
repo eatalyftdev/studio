@@ -44,7 +44,7 @@ export async function POST(req:NextRequest){
       return NextResponse.json({error:'Password must be at least 8 characters.'},{status:400});
 
     const normalizedEmail=email.trim().toLowerCase();
-    const normalizedPhone=typeof phone==='string'&&phone.trim()
+    let normalizedPhone=typeof phone==='string'&&phone.trim()
       ?(phone.trim().startsWith('+')?phone.trim():`+${phone.trim().replace(/\D/g,'').startsWith('237')?phone.trim().replace(/\D/g,''):`237${phone.trim().replace(/\D/g,'')}`}`)
       :null;
     let phoneVerified=false;
@@ -55,6 +55,7 @@ export async function POST(req:NextRequest){
         return NextResponse.json({error:'A valid phone-authenticated Firebase token is required.'},{status:401});
       if(normalizedPhone&&normalizedPhone!==decoded.phone_number)
         return NextResponse.json({error:'The verified phone number does not match the submitted number.'},{status:403});
+      normalizedPhone=decoded.phone_number;
       phoneVerified=true;
       userId=decoded.uid;
       const update:Record<string,string>={email:normalizedEmail,password,displayName:full_name.trim()};
