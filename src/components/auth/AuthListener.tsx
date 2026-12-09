@@ -27,6 +27,9 @@ const PUBLIC_PATH_PREFIXES = [
 ]
 
 function isPublicPath(pathname: string): boolean {
+  // Login/signup and recovery routes are public auth entry points. In
+  // particular, /user/signup must never be treated as a protected /user page.
+  if (isAuthPage(pathname)) return true;
   // Single policy module is authoritative; the local prefix list below is a
   // fast-path fallback so this listener never redirects off a public page
   // the policy already opened.
