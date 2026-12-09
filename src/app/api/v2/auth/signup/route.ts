@@ -1,280 +1,105 @@
 /**
- * @fileOverview POST /api/v2/auth/signup
- *
- * Creates a new user in the correct role-scoped collection, registers them
- * in the user_index, creates their EataPay wallet, and returns token pair.
- *
- * Body: SignupPayload (see src/lib/auth/types.ts)
- *
- * Flow:
- *   1. Validate body + role
- *   2. Check email uniqueness in user_index
- *   3. Hash password with bcrypt
- *   4. Generate uid
- *   5. Write user doc to role collection (riders | drivers | ...)
- *   6. Write user_index entry
- *   7. Create zero-balance wallet
- *   8. Mint access + refresh tokens
- *   9. Persist session in auth_sessions
- *  10. Return { accessToken, refreshToken, expiresIn, role, uid }
+ * Firebase Authentication signup + MariaDB profile provisioning.
+ * Passwords are submitted only to Firebase Identity Toolkit; this API never
+ * hashes or stores credentials in the application database.
  */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import bcrypt from 'bcryptjs';
-import { v4 as uuidv4 } from 'uuid';
-import { FieldValue } from 'firebase-admin/firestore';
-
-import { isValidRole, collectionForRole } from '@/lib/auth/collections';
-import { ACCESS_TTL } from '@/lib/auth/types';
+import { isValidRole } from '@/lib/auth/collections';
 import type { UserRole } from '@/lib/auth/types';
-import { signAccessToken, signRefreshToken } from '@/lib/auth/jwt-tokens';
-import { createSession } from '@/lib/auth/session-store';
-import {
-  upsertUserIndex,
-  emailExists,
-  emailClaimDocId,
-  isAlreadyExistsError,
-  EMAIL_CLAIM_COLLECTION,
-} from '@/lib/auth/user-index';
-import { COLLECTIONS } from '@/lib/auth/collections';
+import { ACCESS_TTL } from '@/lib/auth/types';
 import { passwordSchema } from '@/lib/auth/password';
-import { createWallet } from '@/lib/auth/wallet-service';
+import { adminAuth } from '@/lib/firebase/admin';
+import { ensureFirebaseUserProfile } from '@/lib/auth/mariadb-users';
+import { createSession, rotateRefreshToken } from '@/lib/auth/session-store';
+import { signAccessToken, signRefreshToken } from '@/lib/auth/jwt-tokens';
 import { getClientIp, serverRateLimit, rateLimitResponse, handleCors } from '@/lib/api-auth';
 
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
 
-// ─── Validation ───────────────────────────────────────────────────────────────
-
-const BaseSchema = z.object({
-  role:     z.string(),
-  fullName: z.string().min(2).max(120),
-  email:    z.string().email(),
-  phone:    z.string().min(8).max(20),
-  // Shared strength policy (min 8 + 3/4 char classes + blocklist) — see src/lib/auth/password.ts
-  password: passwordSchema,
+const BodySchema=z.object({
+  role:z.string(),
+  fullName:z.string().min(2).max(120),
+  email:z.string().email(),
+  phone:z.string().min(8).max(20),
+  password:passwordSchema,
+  licenseNumber:z.string().optional(),
+  vehicleDetails:z.record(z.string(),z.unknown()).optional(),
+  vehicleType:z.enum(['bike','car','foot']).optional(),
+  skills:z.array(z.string()).optional(),
 });
 
-const RiderSchema     = BaseSchema;
-const AdminSchema     = BaseSchema.extend({ roleLevel: z.enum(['super_admin', 'admin', 'moderator']).optional() });
-const DriverSchema    = BaseSchema.extend({
-  licenseNumber: z.string().optional(),
-  vehicleDetails: z.object({
-    make:  z.string(),
-    model: z.string(),
-    plate: z.string(),
-    color: z.string(),
-    year:  z.number().optional(),
-  }).optional(),
-});
-const AgentSchema     = BaseSchema.extend({ vehicleType: z.enum(['bike', 'car', 'foot']).optional() });
-const HandymanSchema  = BaseSchema.extend({ skills: z.array(z.string()).optional() });
-
-function schemaForRole(role: string) {
-  switch (role) {
-    case 'driver':         return DriverSchema;
-    case 'delivery_agent': return AgentSchema;
-    case 'handyman':       return HandymanSchema;
-    case 'admin':          return AdminSchema;
-    default:               return RiderSchema;
+async function firebaseEmailSignup(email:string,password:string) {
+  const apiKey=process.env.FIREBASE_API_KEY || process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+  if(!apiKey)throw new Error('FIREBASE_API_KEY_NOT_CONFIGURED');
+  const response=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`,{
+    method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({email,password,returnSecureToken:true}),
+  });
+  const payload=await response.json();
+  if(!response.ok) {
+    const code=payload?.error?.message || 'FIREBASE_SIGNUP_FAILED';
+    if(code==='EMAIL_EXISTS')throw new Error('EMAIL_TAKEN');
+    throw new Error(code);
   }
+  return payload as {localId:string;idToken:string;email:string;refreshToken:string};
 }
 
-// ─── Handler ──────────────────────────────────────────────────────────────────
+export async function POST(request:NextRequest) {
+  const preflight=handleCors(request); if(preflight)return preflight;
+  const ip=getClientIp(request);
+  const limit=serverRateLimit(ip,'/api/v2/auth/signup',8,60_000);
+  if(!limit.allowed)return rateLimitResponse(limit.resetAt);
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
-  const preflight = handleCors(request);
-  if (preflight) return preflight;
-
-  const ip = getClientIp(request);
-  const rl = serverRateLimit(ip, '/api/v2/auth/signup', 10, 60_000);
-  if (!rl.allowed) return rateLimitResponse(rl.resetAt);
-
-  // 1. Parse body
-  let body: unknown;
-  try { body = await request.json(); } catch {
-    return NextResponse.json({ error: 'INVALID_JSON' }, { status: 400 });
+  let body:unknown;
+  try{body=await request.json();}catch{return NextResponse.json({error:'INVALID_JSON'},{status:400});}
+  const parsed=BodySchema.safeParse(body);
+  if(!parsed.success)return NextResponse.json({error:'VALIDATION_ERROR',issues:parsed.error.issues},{status:400});
+  const data=parsed.data;
+  if(!isValidRole(data.role) || data.role==='admin') {
+    return NextResponse.json({error:'INVALID_ROLE',message:'This role cannot be self-assigned.'},{status:400});
   }
+  const role=data.role as UserRole;
+  let firebaseUser:{localId:string;idToken:string;email:string;refreshToken:string}|null=null;
+  try{
+    firebaseUser=await firebaseEmailSignup(data.email.trim().toLowerCase(),data.password);
+    const decoded=await adminAuth.verifyIdToken(firebaseUser.idToken);
+    if(decoded.uid!==firebaseUser.localId)throw new Error('FIREBASE_UID_MISMATCH');
 
-  // 2. Validate role first
-  const raw = body as Record<string, unknown>;
-  const role = raw?.role as string | undefined;
-  if (!role || !isValidRole(role)) {
-    return NextResponse.json(
-      { error: 'INVALID_ROLE', message: `role must be one of: rider, driver, delivery_agent, handyman, admin` },
-      { status: 400 }
-    );
-  }
-
-  // 3. Validate full schema
-  const schema = schemaForRole(role);
-  const parsed = schema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'VALIDATION_ERROR', issues: parsed.error.issues },
-      { status: 400 }
-    );
-  }
-
-  const data = parsed.data;
-  const email = data.email.toLowerCase().trim();
-
-  // 4. Check uniqueness (fast pre-check for the common case; the atomic claim
-  //    in step 7 is what actually prevents duplicate registrations under race)
-  const taken = await emailExists(email);
-  if (taken) {
-    return NextResponse.json(
-      { error: 'EMAIL_TAKEN', message: 'An account with this email already exists.' },
-      { status: 409 }
-    );
-  }
-
-  // 4b. Fail before the expensive bcrypt hash when the server has no DB
-  const { getAdminFirestore: getFs } = await import('@/lib/firebase-admin');
-  if (!getFs()) {
-    return NextResponse.json(
-      { error: 'INTERNAL_ERROR', message: 'Firebase not configured on this server.' },
-      { status: 503 }
-    );
-  }
-
-  // 5. Hash password
-  const passwordHash = await bcrypt.hash(data.password, 12);
-
-  // 6. Build user doc
-  const uid = uuidv4();
-  const userRole = role as UserRole;
-  const collection = collectionForRole(userRole);
-
-  const now = FieldValue.serverTimestamp();
-  const baseDoc: Record<string, unknown> = {
-    uid,
-    fullName:    data.fullName,
-    email,
-    phone:       data.phone,
-    passwordHash,
-    createdAt:   now,
-    lastLoginAt: now,
-    status:      'active',
-  };
-
-  // Role-specific fields
-  if (userRole === 'driver') {
-    const d = data as z.infer<typeof DriverSchema>;
-    baseDoc.vehicleDetails  = d.vehicleDetails ?? null;
-    baseDoc.licenseNumber   = d.licenseNumber  ?? null;
-    baseDoc.onlineStatus    = false;
-  }
-  if (userRole === 'delivery_agent') {
-    const d = data as z.infer<typeof AgentSchema>;
-    baseDoc.vehicleType       = d.vehicleType ?? 'bike';
-    baseDoc.availabilityStatus = false;
-  }
-  if (userRole === 'handyman') {
-    const d = data as z.infer<typeof HandymanSchema>;
-    baseDoc.skills             = d.skills ?? [];
-    baseDoc.availabilityStatus = false;
-  }
-  if (userRole === 'admin') {
-    const d = data as z.infer<typeof AdminSchema>;
-    baseDoc.roleLevel   = d.roleLevel ?? 'admin';
-    baseDoc.permissions = [];
-  }
-
-  try {
-    const { getAdminFirestore } = await import('@/lib/firebase-admin');
-    const firestore = getAdminFirestore();
-
-    if (!firestore) {
-      return NextResponse.json(
-        { error: 'INTERNAL_ERROR', message: 'Firebase not configured on this server.' },
-        { status: 503 }
-      );
-    }
-
-    // 7. ATOMIC reservation: claim the email (deterministic doc id) + write
-    //    the user doc + index entry in one transaction. A concurrent signup
-    //    with the same email loses the claim → 409 below. Wallet creation
-    //    stays outside (idempotent, non-transactional side effect).
-    try {
-      await firestore.runTransaction(async (tx) => {
-        const claimRef = firestore.collection(EMAIL_CLAIM_COLLECTION).doc(emailClaimDocId(email));
-        const existing = await tx.get(claimRef);
-        if (existing.exists) {
-          const race = new Error('EMAIL_TAKEN') as Error & { code: number };
-          race.code = 6; // ALREADY_EXISTS — see isAlreadyExistsError
-          throw race;
-        }
-        tx.create(claimRef, { uid, email, claimedAt: FieldValue.serverTimestamp() });
-        tx.set(firestore.collection(collection).doc(uid), baseDoc);
-        tx.set(
-          firestore.collection(COLLECTIONS.USER_INDEX).doc(uid),
-          { uid, role: userRole, email, phone: data.phone, updatedAt: FieldValue.serverTimestamp() },
-          { merge: true }
-        );
-      });
-    } catch (txErr: unknown) {
-      if (isAlreadyExistsError(txErr) || (txErr as Error)?.message === 'EMAIL_TAKEN') {
-        return NextResponse.json(
-          { error: 'EMAIL_TAKEN', message: 'An account with this email already exists.' },
-          { status: 409 }
-        );
-      }
-      throw txErr;
-    }
-
-    // 8. Index write kept as a best-effort mirror (already written in the tx)
-    await upsertUserIndex({ uid, role: userRole, email, phone: data.phone });
-
-    // 9. Create wallet (idempotent — safe to retry / re-run)
-    await createWallet(uid, userRole);
-
-    // 10. Mint tokens
-    const sessionId = uuidv4(); // temp — we need sessionId before signing tokens
-
-    const [accessToken, refreshToken] = await Promise.all([
-      signAccessToken({ uid, role: userRole, sessionId }),
-      signRefreshToken({ uid, role: userRole, sessionId }),
-    ]);
-
-    // 11. Persist session
-    const realSessionId = await createSession({
-      uid,
-      role:         userRole,
-      refreshToken,
-      ipAddress:    ip,
-      deviceInfo:   request.headers.get('user-agent') ?? undefined,
+    await ensureFirebaseUserProfile({
+      uid:decoded.uid,email:decoded.email || data.email,phone:data.phone,fullName:data.fullName,
+      role,emailVerified:decoded.email_verified===true,
+      profile:{
+        licenseNumber:data.licenseNumber || null,
+        vehicleDetails:data.vehicleDetails || null,
+        vehicleType:data.vehicleType || null,
+        skills:data.skills || [],
+      },
     });
 
-    // Re-sign with the real sessionId
-    const [finalAccess, finalRefresh] = await Promise.all([
-      signAccessToken({ uid, role: userRole, sessionId: realSessionId }),
-      signRefreshToken({ uid, role: userRole, sessionId: realSessionId }),
-    ]);
-
-    // Update session with real refresh token
-    await firestore.collection('auth_sessions').doc(realSessionId).update({
-      refreshToken: finalRefresh,
+    const tempId=crypto.randomUUID();
+    const tempRefresh=await signRefreshToken({uid:decoded.uid,role,sessionId:tempId});
+    const sessionId=await createSession({
+      uid:decoded.uid,role,refreshToken:tempRefresh,ipAddress:ip,
+      deviceInfo:request.headers.get('user-agent') || undefined,
     });
-
-    return NextResponse.json({
-      accessToken:  finalAccess,
-      refreshToken: finalRefresh,
-      expiresIn:    ACCESS_TTL[userRole],
-      role:         userRole,
-      uid,
-    }, { status: 201 });
-
-  } catch (err: any) {
-    console.error('[/api/v2/auth/signup] Error:', err);
-    return NextResponse.json(
-      { error: 'INTERNAL_ERROR', message: 'Sign-up failed. Please try again.' },
-      { status: 500 }
-    );
+    const [accessToken,refreshToken]=await Promise.all([
+      signAccessToken({uid:decoded.uid,role,sessionId}),
+      signRefreshToken({uid:decoded.uid,role,sessionId}),
+    ]);
+    await rotateRefreshToken(sessionId,refreshToken);
+    return NextResponse.json({accessToken,refreshToken,expiresIn:ACCESS_TTL[role],role,uid:decoded.uid}, {status:201});
+  }catch(error){
+    const message=error instanceof Error?error.message:'SIGNUP_FAILED';
+    if(firebaseUser && (message==='FIREBASE_IDENTITY_CONFLICT' || message==='USER_ACCOUNT_INACTIVE')) {
+      await adminAuth.deleteUser(firebaseUser.localId).catch(()=>undefined);
+    }
+    if(message==='EMAIL_TAKEN')return NextResponse.json({error:'EMAIL_TAKEN',message:'An account with this email already exists.'},{status:409});
+    if(message==='PHONE_EXISTS' || message==='ER_DUP_ENTRY')return NextResponse.json({error:'PHONE_TAKEN'},{status:409});
+    console.error('[/api/v2/auth/signup]',message);
+    return NextResponse.json({error:'SIGNUP_FAILED',message:'Could not create your account. Please retry.'},{status:503});
   }
 }
 
-export function OPTIONS(request: NextRequest) {
-  return new NextResponse(null, { status: 204, headers: { 'Allow': 'POST, OPTIONS' } });
-}
+export function OPTIONS(){return new NextResponse(null,{status:204,headers:{Allow:'POST, OPTIONS'}});}
