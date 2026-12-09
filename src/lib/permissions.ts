@@ -171,6 +171,7 @@ export function resolvePermissions(permissions: string[]): string[] {
 }
 
 const DB_PERMISSION_ALIASES:Record<string,string[]> = {
+  roles:['roles.read','roles.manage','roles.assign'],
   users:['users.read','users.create','users.manage'],
   drivers:['users.read','users.manage'],
   agents:['users.read','users.manage'],
