@@ -10,8 +10,8 @@
  *
  * The guards also:
  *  - Enforce per-IP rate limiting (120 req/min)
- *  - Check the session is not revoked in Firestore
- *  - Check the user is not suspended in their role collection
+ *  - Check the session is not revoked in MariaDB `user_sessions`
+ *  - Check the user and assigned role are active in MariaDB
  *  - Apply CORS preflight handling
  *
  * Next.js 15 note: params are Promises. Guards await context.params before
@@ -73,7 +73,7 @@ async function extractAndVerify(request: NextRequest): Promise<
     };
   }
 
-  // Verify the session is still active in Firestore
+  // Verify the session is still active in MariaDB
   const session = await validateSession(payload.sessionId);
   if (!session) {
     return {
