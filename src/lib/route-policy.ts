@@ -267,6 +267,14 @@ export function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
 }
 
+/** True only for configured role login/signup pages. These remain public to guests,
+ * but a valid existing session must be sent to that user's own dashboard. */
+export function isRoleAuthEntryPath(pathname: string): boolean {
+  return Object.values(ROLE_CONFIG).some(
+    ({ loginPath, signupPath }) => pathname === loginPath || pathname === signupPath,
+  );
+}
+
 /** Auth entry pages can never require a session — otherwise logged-out users
     bounce login → login forever. Covers every role login/signup plus the
     generic auth utilities (forgot-password, verify, session-expired…). */

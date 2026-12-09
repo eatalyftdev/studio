@@ -170,7 +170,31 @@ export function resolvePermissions(permissions: string[]): string[] {
   return [...new Set(permissions)];
 }
 
+const DB_PERMISSION_ALIASES:Record<string,string[]> = {
+  roles:['roles.read','roles.manage','roles.assign'],
+  users:['users.read','users.create','users.manage'],
+  drivers:['users.read','users.manage'],
+  agents:['users.read','users.manage'],
+  vendors:['users.read','users.manage'],
+  accountants:['users.read','users.manage','finance.read'],
+  dispatch:['users.read','missions.read','missions.manage'],
+  agencies:['users.read','missions.read','missions.manage'],
+  hotels:['users.read','missions.read','missions.manage'],
+  handymen:['users.read','missions.read','missions.manage'],
+  nannies:['users.read','missions.read','missions.manage'],
+  influencers:['users.read'],
+  transactions:['finance.read','finance.manage'],
+  payouts:['finance.read','finance.manage'],
+  rides:['missions.read','missions.manage'],
+  food_orders:['missions.read','missions.manage'],
+  parcels:['missions.read','missions.manage'],
+  handyman_jobs:['missions.read','missions.manage'],
+  nanny_jobs:['missions.read','missions.manage'],
+  bus_tickets:['missions.read','missions.manage'],
+};
+
 export function checkPermission(permissions: string[], required: string): boolean {
   if (permissions.includes(WILDCARD)) return true;
-  return permissions.includes(required);
+  if (permissions.includes(required)) return true;
+  return (DB_PERMISSION_ALIASES[required] || []).some(permission=>permissions.includes(permission));
 }

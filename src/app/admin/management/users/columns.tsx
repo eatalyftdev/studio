@@ -16,29 +16,14 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { User } from '@/lib/types';
 import Link from 'next/link';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
-
-const WalletBalanceCell = ({ userId }: { userId: string }) => {
-    const firestore = useFirestore();
-    const walletRef = useMemoFirebase(() => firestore ? doc(firestore, 'wallets', userId) : null, [firestore, userId]);
-    const { data: wallet, isLoading } = useDoc(walletRef);
-
-    if (isLoading) return <div className="h-4 w-16 bg-muted animate-pulse rounded ml-auto"></div>;
-
-    const amount = parseFloat(String(wallet?.balance || 0));
-    const formatted = `₣${amount.toLocaleString()}`;
-
-    return (
-        <div className="text-right flex flex-col items-end">
-            <span className="font-black text-primary">{formatted}</span>
-            <div className="flex items-center gap-1 text-[9px] font-bold text-amber-600 uppercase tracking-tighter mt-0.5">
-                <Star className="size-2.5 fill-current" />
-                {(wallet?.points || 0).toLocaleString()} Stars
-            </div>
-        </div>
-    );
-};
+const WalletBalanceCell = ({ balance, points }: { balance:number; points:number }) => (
+  <div className="text-right flex flex-col items-end">
+    <span className="font-black text-primary">₣{balance.toLocaleString()}</span>
+    <div className="flex items-center gap-1 text-[9px] font-bold text-amber-600 uppercase tracking-tighter mt-0.5">
+      <Star className="size-2.5 fill-current" />{points.toLocaleString()} Stars
+    </div>
+  </div>
+);
 
 const STATUS_STYLES: Record<string, string> = {
     active:    'bg-green-500/10 text-green-600 border-green-500/20',
@@ -51,6 +36,7 @@ export const columns = (
     suspendUser:   (userId: string, userName: string) => void,
     activateUser:  (userId: string, userName: string) => void,
     resetPassword: (email: string) => void,
+    manageRoles: (userId:string,userName:string,roles:string[]) => void,
 ): ColumnDef<User>[] => [
   {
     id: 'select',
@@ -106,7 +92,7 @@ export const columns = (
   {
     id: 'wallet',
     header: () => <div className="text-right text-[10px] font-black uppercase tracking-widest pr-4">Wallet & Rewards</div>,
-    cell: ({ row }) => <WalletBalanceCell userId={row.original.id} />,
+    cell: ({ row }) => <WalletBalanceCell balance={Number((row.original as any).walletBalance||0)} points={Number((row.original as any).points||0)} />,
   },
   {
     id: 'kyc',
@@ -161,6 +147,9 @@ export const columns = (
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => manageRoles(user.id,userName,(user as any).roles||[])} className="gap-2">
+                    <ShieldCheck className="size-4" /> Manage Roles & Access
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigator.clipboard.writeText(user.id)} className="gap-2">
                     <UserIcon className="size-4" /> Copy User ID
                 </DropdownMenuItem>

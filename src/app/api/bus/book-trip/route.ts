@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
+import { Timestamp, FieldValue } from 'firebase-admin/firestore';
+import { dbQuery } from '@/lib/db/mysql';
+import type { RowDataPacket } from 'mysql2/promise';
+import { postBusTicketBookingSettlement } from '@/lib/payments/mariadb-ledger';
 import { verifyToken, corsHeaders, handleCors } from '@/lib/api-auth';
 import { triggerBusTicketBooked } from '@/lib/mail/triggers';
-import { calculateBusBreakdown, loadBusConfigAdmin } from '@/lib/bus/pricing';
+
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 import { notifyBusBookingConfirmed } from '@/lib/whatsapp/triggers/bus';
 import { getAdminFirestore } from '@/lib/firebase-admin';
@@ -60,21 +63,20 @@ export async function POST(request: NextRequest) {
   }
 
   const db = getAdminDb();
-  const bookingGroupId = db.collection('bus_bookings').doc().id;
 
-  // Load central pricing config OUTSIDE the transaction (read-only, OK to cache).
-  const busConfig = await loadBusConfigAdmin(db);
-
-  // Resolve booking user role + (if sub_agent) snapshot the user document so we
-  // can persist a clean attribution record on every ticket.
-  const bookingUserSnap = await db.collection('users').doc(bookingUserId).get();
-  const bookingUserData = bookingUserSnap.exists ? bookingUserSnap.data()! : {};
-  const bookingUserRole: string = bookingUserData.role ?? (decoded as any).role ?? 'customer';
-  const subAgentName: string =
-    bookingUserData.name || bookingUserData.displayName || bookingUserData.email || '';
+  // Resolve the authenticated profile and assigned role from MariaDB.
+  const bookingUserRows = await dbQuery<(RowDataPacket & {role_slug:string;full_name:string;email:string|null})[]>(
+    `SELECT r.slug AS role_slug,u.full_name,u.email FROM users u
+     INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
+     INNER JOIN roles r ON r.id=ur.role_id
+     WHERE u.uid=? AND u.status='active' ORDER BY ur.is_primary DESC LIMIT 1`,
+    [bookingUserId],
+  );
+  if (!bookingUserRows[0]) return NextResponse.json({error:'USER_PROFILE_NOT_FOUND'},{status:403,headers:cors});
+  const bookingUserRole: string = bookingUserRows[0].role_slug;
+  const subAgentName: string = bookingUserRows[0].full_name || bookingUserRows[0].email || '';
 
   try {
-    const bookingJournalId = db.collection('financial_ledger').doc().id;
     const result = await db.runTransaction(async (tx) => {
       /* ============================================================
          PHASE 1 — ALL READS (must come before any writes)
@@ -95,12 +97,12 @@ export async function POST(request: NextRequest) {
         throw new Error(`Seat(s) no longer available: ${unavailable.join(', ')}`);
       }
 
-      const tripPrice: number = trip.price ?? 0;
+      const tripPrice: number = Number(trip.price ?? 0);
+      if (!Number.isFinite(tripPrice) || tripPrice <= 0) throw new Error('Invalid trip fare');
       const agencyId: string = trip.agencyId ?? '';
-      if (!agencyId) throw new Error('AGENCY_NOT_CONFIGURED');
+      if (!agencyId) throw new Error('Trip has no assigned agency');
       const isSubAgent = bookingUserRole === 'sub_agent' && bookingUserId !== agencyId;
 
-      // Snapshot agency name for ticket attribution
       let agencyName = trip.agencyName ?? '';
       if (agencyId && !agencyName) {
         const agencySnap = await tx.get(db.collection('agencies').doc(agencyId));
@@ -110,237 +112,20 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      /* ───────── Multi-Level Commission Engine ───────── */
-      const breakdown = calculateBusBreakdown({
-        basePrice: tripPrice,
-        seatCount: seatNumbers.length,
-        fromCity: trip.origin,
-        toCity: trip.destination,
-        isSubAgent,
-        isPeak: !!trip.isPeak,
-        config: busConfig,
-      });
-
-      const pricePerSeat = breakdown.perSeat.basePrice;
-      const bookingFeePerSeat = breakdown.perSeat.fee;
-      const bookingFeeTotal = breakdown.totals.fee;
-      const fareFare = breakdown.totals.basePrice;
-      const totalCharge = breakdown.totals.totalCharge;
-      const commission = breakdown.totals.subAgentEarning;
-      const agencyShareTotal = breakdown.totals.agencyEarning;
-
-      // Read customer wallet
-      let customerBalance = 0;
-      let customerWalletExists = false;
-      const customerWalletRef = db.collection('wallets').doc(bookingUserId);
-      if (paymentMethod === 'wallet') {
-        const customerWalletSnap = await tx.get(customerWalletRef);
-        customerWalletExists = customerWalletSnap.exists;
-        if (!customerWalletExists) throw new Error('Wallet not found. Please top up your wallet first.');
-        customerBalance = customerWalletSnap.data()?.balance ?? 0;
-        if (customerBalance < totalCharge) {
-          throw new Error(`Insufficient balance. Need ₣${totalCharge.toLocaleString()}, have ₣${customerBalance.toLocaleString()}.`);
-        }
-      }
-
-      // Read agency wallet
-      let agencyWalletExists = false;
-      let agencyWalletRef: FirebaseFirestore.DocumentReference | null = null;
-      if (paymentMethod === 'wallet' && agencyId) {
-        agencyWalletRef = db.collection('wallets').doc(agencyId);
-        const agencyWalletSnap = await tx.get(agencyWalletRef);
-        agencyWalletExists = agencyWalletSnap.exists;
-      }
-
-      // The fixed 200 XAF/seat fee must be credited to the configured platform wallet.
-      let platformWalletExists = false;
-      let platformWalletRef: FirebaseFirestore.DocumentReference | null = null;
-      let platformUid: string | null = null;
-      if (paymentMethod === 'wallet' && bookingFeeTotal > 0) {
-        platformUid = process.env.ADMIN_UID || null;
-        if (!platformUid || platformUid === bookingUserId || platformUid === agencyId) {
-          throw new Error('PLATFORM_WALLET_NOT_CONFIGURED');
-        }
-        platformWalletRef = db.collection('wallets').doc(platformUid);
-        const platformWalletSnap = await tx.get(platformWalletRef);
-        platformWalletExists = platformWalletSnap.exists;
-      }
+      // Fixed settlement: agency receives 100% of base fare; platform receives 200 XAF per seat.
+      const pricePerSeat = tripPrice;
+      const bookingFeePerSeat = 200;
+      const fareFare = pricePerSeat * seatNumbers.length;
+      const bookingFeeTotal = bookingFeePerSeat * seatNumbers.length;
+      const totalCharge = fareFare + bookingFeeTotal;
+      const commission = 0;
+      const agencyShareTotal = fareFare;
 
       /* ============================================================
          PHASE 2 — ALL WRITES (after all reads above)
       ============================================================ */
 
-      if (paymentMethod === 'wallet') {
-        // Debit customer (fare + booking fee)
-        tx.update(customerWalletRef, {
-          balance: FieldValue.increment(-totalCharge),
-          updatedAt: Timestamp.now(),
-        });
-
-        // Credit agency (its share of the fare — sub-agent commission, when applicable,
-        // is deducted from this share by the central pricing engine)
-        if (agencyWalletRef) {
-          if (agencyWalletExists) {
-            tx.update(agencyWalletRef, {
-              balance: FieldValue.increment(agencyShareTotal),
-              updatedAt: Timestamp.now(),
-            });
-          } else {
-            tx.set(agencyWalletRef, {
-              balance: agencyShareTotal,
-              currency: 'XAF',
-              createdAt: Timestamp.now(),
-              updatedAt: Timestamp.now(),
-            });
-          }
-        }
-
-        // Credit the platform wallet with the fixed 200 XAF/seat fee.
-        if (platformWalletRef && platformUid) {
-          if (platformWalletExists) {
-            tx.update(platformWalletRef, {
-              balance: FieldValue.increment(bookingFeeTotal),
-              updatedAt: Timestamp.now(),
-            });
-          } else {
-            tx.set(platformWalletRef, {
-              balance: bookingFeeTotal,
-              currency: 'XAF',
-              createdAt: Timestamp.now(),
-              updatedAt: Timestamp.now(),
-            });
-          }
-          tx.set(db.collection('users').doc(platformUid), {
-            'wallet.balance': FieldValue.increment(bookingFeeTotal),
-          }, { merge: true });
-        }
-
-        // Debit transaction record
-        const txRef = db.collection('transactions').doc();
-        tx.set(txRef, {
-          userId: bookingUserId,
-          type: 'bus_ticket_payment',
-          amount: -totalCharge,
-          farePaid: fareFare,
-          bookingFeePaid: bookingFeeTotal,
-          currency: 'XAF',
-          description: `Bus ticket: ${trip.origin} → ${trip.destination} (${seatNumbers.join(', ')})`,
-          tripId,
-          agencyId,
-          paymentMethod: 'wallet',
-          status: 'completed',
-          createdAt: Timestamp.now(),
-        });
-        const subTxRef = db.collection('users').doc(bookingUserId).collection('transactions').doc(txRef.id);
-        tx.set(subTxRef, {
-          userId: bookingUserId,
-          type: 'bus_ticket_payment',
-          amount: -totalCharge,
-          farePaid: fareFare,
-          bookingFeePaid: bookingFeeTotal,
-          currency: 'XAF',
-          details: `Bus ticket: ${trip.origin} → ${trip.destination}`,
-          serviceType: 'Bus',
-          transactionDate: Timestamp.now(),
-          status: 'completed',
-        });
-        const agencyTxRef = db.collection('transactions').doc();
-        const platformTxRef = db.collection('transactions').doc();
-        if (agencyId) {
-          tx.set(agencyTxRef, {
-            userId: agencyId,
-            type: 'bus_ticket_sale_credit',
-            amount: fareFare,
-            currency: 'XAF',
-            tripId,
-            bookingJournalId,
-            description: `Agency fare credit: ${trip.origin} → ${trip.destination}`,
-            status: 'completed',
-            createdAt: Timestamp.now(),
-          });
-          tx.set(db.collection('users').doc(agencyId).collection('transactions').doc(agencyTxRef.id), {
-            userId: agencyId,
-            type: 'bus_ticket_sale_credit',
-            amount: fareFare,
-            currency: 'XAF',
-            tripId,
-            bookingJournalId,
-            description: `Agency fare credit: ${trip.origin} → ${trip.destination}`,
-            status: 'completed',
-            transactionDate: Timestamp.now(),
-          });
-        }
-        if (platformUid) {
-          tx.set(platformTxRef, {
-            userId: platformUid,
-            type: 'bus_platform_fee_credit',
-            amount: bookingFeeTotal,
-            currency: 'XAF',
-            tripId,
-            bookingJournalId,
-            description: `Bus platform fee: ${seatNumbers.length} seat(s)`,
-            status: 'completed',
-            createdAt: Timestamp.now(),
-          });
-          tx.set(db.collection('users').doc(platformUid).collection('transactions').doc(platformTxRef.id), {
-            userId: platformUid,
-            type: 'bus_platform_fee_credit',
-            amount: bookingFeeTotal,
-            currency: 'XAF',
-            tripId,
-            bookingJournalId,
-            description: `Bus platform fee: ${seatNumbers.length} seat(s)`,
-            status: 'completed',
-            transactionDate: Timestamp.now(),
-          });
-        }
-
-        // Balanced, immutable journal in whole XAF: purchaser debit = agency fare + platform fee.
-        const journal = db.collection('financial_ledger');
-        tx.create(journal.doc(`${bookingJournalId}-customer-debit`), {
-          journalId: bookingJournalId,
-          accountType: 'customer_wallet',
-          accountId: bookingUserId,
-          direction: 'debit',
-          amountXaf: totalCharge,
-          currency: 'XAF',
-          reference: ticketCodes.join(','),
-          service: 'bus_ticket',
-          tripId,
-          seatNumbers,
-          createdAt: Timestamp.now(),
-        });
-        if (agencyId) {
-          tx.create(journal.doc(`${bookingJournalId}-agency-credit`), {
-            journalId: bookingJournalId,
-            accountType: 'agency_wallet',
-            accountId: agencyId,
-            direction: 'credit',
-            amountXaf: fareFare,
-            currency: 'XAF',
-            reference: ticketCodes.join(','),
-            service: 'bus_ticket',
-            tripId,
-            seatNumbers,
-            createdAt: Timestamp.now(),
-          });
-        }
-        if (platformUid) {
-          tx.create(journal.doc(`${bookingJournalId}-platform-credit`), {
-            journalId: bookingJournalId,
-            accountType: 'platform_wallet',
-            accountId: platformUid,
-            direction: 'credit',
-            amountXaf: bookingFeeTotal,
-            currency: 'XAF',
-            reference: ticketCodes.join(','),
-            service: 'bus_ticket',
-            tripId,
-            seatNumbers,
-            createdAt: Timestamp.now(),
-          });
-        }
-      }
+      // Financial settlement is performed atomically in MariaDB after seat reservation.
 
       // Create ticket docs (one per seat) in 'bus' collection
       const ticketIds: string[] = [];
@@ -356,9 +141,7 @@ export async function POST(request: NextRequest) {
         tx.set(ticketRef, {
           tripId,
           agencyId,
-          agencyName,                              // ticket attribution snapshot
-          bookingGroupId,
-          bookingId: bookingGroupId,
+          agencyName,                              // ← ticket attribution snapshot
           userId: bookingUserId,
           bookedBy: bookingUserId,
           bookedByRole: bookingUserRole,
@@ -374,13 +157,14 @@ export async function POST(request: NextRequest) {
           bookingFee: bookingFeePerSeat,
           fee: bookingFeePerSeat,
           totalCharge: pricePerSeat + bookingFeePerSeat,
-          // ── Per-ticket commission breakdown snapshot ──
-          platformFeeSettled: paymentMethod === 'wallet',
-          platformEarning: breakdown.perSeat.platformEarning,
-          agencyEarning:   breakdown.perSeat.agencyEarning,
-          subAgentEarning: breakdown.perSeat.subAgentEarning,
-          breakdownVersion: breakdown.breakdownVersion,
-          appliedPeak: breakdown.appliedPeak,
+          ticketFareMinor: Math.round(pricePerSeat * 100),
+          platformFeeMinor: 20000,
+          totalPaidMinor: Math.round((pricePerSeat + bookingFeePerSeat) * 100),
+          platformEarning: bookingFeePerSeat,
+          agencyEarning: pricePerSeat,
+          subAgentEarning: 0,
+          breakdownVersion: 'fixed-200-xaf-per-ticket-v1',
+          appliedPeak: false,
           // ──────────────────────────────────────────────
           departureDate: departureAt,
           departureAt,
@@ -389,8 +173,8 @@ export async function POST(request: NextRequest) {
           stationId: trip.stationId ?? '',
           stationName: trip.stationName ?? '',
           stationLocation: trip.stationLocation ?? '',
-          status: paymentMethod === 'wallet' ? 'booked' : 'pending_payment',
-          paymentStatus: paymentMethod === 'wallet' ? 'paid' : 'pending',
+          status: 'booked',
+          paymentStatus: 'pending',
           paymentMethod,
           checkedIn: false,
           ticketCode,
@@ -399,39 +183,11 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // Wallet bookings are final immediately. Mobile-money bookings hold
-      // seats as pending until a verified provider payment is settled server-side.
-      if (paymentMethod === 'wallet') {
-        tx.update(tripRef, {
-          bookedSeats: FieldValue.arrayUnion(...seatNumbers),
-          pendingSeats: FieldValue.arrayRemove(...seatNumbers),
-          occupancy: FieldValue.increment(seatNumbers.length),
-          updatedAt: Timestamp.now(),
-        });
-      } else {
-        tx.update(tripRef, {
-          pendingSeats: FieldValue.arrayUnion(...seatNumbers),
-          updatedAt: Timestamp.now(),
-        });
-      }
-
-      tx.set(db.collection('bus_bookings').doc(bookingGroupId), {
-        bookingGroupId,
-        bookingId: ticketIds[0],
-        ticketIds,
-        ticketCodes,
-        tripId,
-        agencyId,
-        agencyName,
-        userId: bookingUserId,
-        seatNumbers,
-        fareAmount: fareFare,
-        bookingFeeAmount: bookingFeeTotal,
-        totalCharge,
-        paymentMethod,
-        paymentStatus: paymentMethod === 'wallet' ? 'paid' : 'pending',
-        status: paymentMethod === 'wallet' ? 'booked' : 'pending_payment',
-        createdAt: Timestamp.now(),
+      // Mark seats as booked on the trip
+      tx.update(tripRef, {
+        bookedSeats: FieldValue.arrayUnion(...seatNumbers),
+        pendingSeats: FieldValue.arrayRemove(...seatNumbers),
+        occupancy: FieldValue.increment(seatNumbers.length),
         updatedAt: Timestamp.now(),
       });
 
@@ -444,7 +200,6 @@ export async function POST(request: NextRequest) {
         subAgentId: isSubAgent ? bookingUserId : null,
         subAgentName: isSubAgent ? subAgentName : null,
         tripId,
-        bookingGroupId,
         agencyId,
         agencyName,
         seatNumbers,
@@ -452,10 +207,10 @@ export async function POST(request: NextRequest) {
         farePaid: fareFare,
         bookingFee: bookingFeeTotal,
         totalCharge,
-        platformEarning: breakdown.totals.platformEarning,
-        agencyEarning: breakdown.totals.agencyEarning,
-        subAgentEarning: breakdown.totals.subAgentEarning,
-        breakdownVersion: breakdown.breakdownVersion,
+        platformEarning: bookingFeeTotal,
+        agencyEarning: agencyShareTotal,
+        subAgentEarning: 0,
+        breakdownVersion: 'fixed-200-xaf-per-ticket-v1',
         paymentMethod,
         ticketIds,
         ticketCodes,
@@ -466,16 +221,75 @@ export async function POST(request: NextRequest) {
         ticketIds,
         ticketCodes,
         bookingId: ticketIds[0],
-        bookingGroupId,
+        agencyId,
         totalFare: fareFare,
         bookingFee: bookingFeeTotal,
         totalCharge,
         pricePerSeat,
+        bookingFeePerSeat,
         stationId: trip.stationId ?? '',
         stationName: trip.stationName ?? '',
         stationLocation: trip.stationLocation ?? '',
       };
     });
+
+    if (paymentMethod === 'wallet') {
+      let settlement;
+      try {
+        settlement = await postBusTicketBookingSettlement({
+          bookingId: result.bookingId,
+          passengerUid: bookingUserId,
+          agencyUid: result.agencyId,
+          tripId,
+          tickets: result.ticketIds.map((ticketId, index) => ({
+            ticketId,
+            ticketFareMinor: Math.round(result.pricePerSeat * 100),
+            seatNumber: seatNumbers[index],
+          })),
+          idempotencyKey: `bus-booking-payment:${result.bookingId}`,
+        });
+        if (settlement.totalPaidMinor !== Math.round(result.totalCharge * 100)) {
+          throw new Error('BUS_SETTLEMENT_TOTAL_MISMATCH');
+        }
+        result.totalFare = settlement.ticketFareMinor / 100;
+        result.bookingFee = settlement.platformFeeMinor / 100;
+        result.totalCharge = settlement.totalPaidMinor / 100;
+        (result as any).ledgerTransactionId = settlement.transactionId;
+        (result as any).ticketSettlements = settlement.tickets;
+        try {
+          await Promise.all(result.ticketIds.map((ticketId:string,index:number)=>db.collection('bus').doc(ticketId).set({
+            paymentStatus:'paid',bookingStatus:'confirmed',status:'booked',
+            ticketFareMinor:Math.round(result.pricePerSeat*100),platformFeeMinor:20000,
+            totalPaidMinor:Math.round((result.pricePerSeat+200)*100),
+            amount:result.pricePerSeat,bookingFee:200,totalCharge:result.pricePerSeat+200,
+            ledgerTransactionId:settlement.transactionId,updatedAt:Timestamp.now(),
+          },{merge:true})));
+        } catch (projectionError) {
+          // MariaDB outbox retries this projection; financial settlement remains committed.
+          console.warn('[Bus/Book] Ticket status projection deferred to outbox',projectionError);
+        }
+      } catch (settlementError) {
+        const reason = settlementError instanceof Error ? settlementError.message : 'BUS_SETTLEMENT_FAILED';
+        try {
+          await db.runTransaction(async tx => {
+            const tripRef = db.collection('trips').doc(tripId);
+            const currentTrip = await tx.get(tripRef);
+            if (currentTrip.exists) {
+              tx.update(tripRef, {
+                bookedSeats: FieldValue.arrayRemove(...seatNumbers),
+                pendingSeats: FieldValue.arrayUnion(...seatNumbers),
+                occupancy: FieldValue.increment(-seatNumbers.length),
+                updatedAt: Timestamp.now(),
+              });
+            }
+          });
+          await Promise.all(result.ticketIds.map((ticketId:string)=>db.collection('bus').doc(ticketId).delete()));
+        } catch (compensationError) {
+          console.error('[Bus/Book] Reservation compensation failed', compensationError);
+        }
+        return NextResponse.json({error:reason},{status:402,headers:cors});
+      }
+    }
 
     // All post-response work (ticket email, WhatsApp, push) runs AFTER the
     // response via the platform-scheduled `after()` hook — no detached

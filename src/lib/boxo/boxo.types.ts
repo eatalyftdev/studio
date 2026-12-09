@@ -6,31 +6,32 @@
 
 // ── Identity / Connect (§9) ────────────────────────────────────────────────
 
-/** Body of `POST /api/v1/connect/` — hostapp already knows the user. */
+/** Body of `POST /api/v1/connect/` — host app already knows the user.
+ * Contract follows Boxo Host Apps → Boxo Connect Direct (v2).
+ */
 export interface BoxoConnectRequest {
-  /** Host-app client id (platform-issued, looks like `host_…`). */
+  /** Host-app client id issued by Boxo. */
   client_id: string;
-  /** Mini-app app id registered on the platform. */
+  /** Mini-app app id registered in the Boxo Showroom. */
   app_id: string;
-  /** EataLyft user data the platform maps to a Boxo user. */
-  user: BoxoHostUserData;
-  /** Optional: only when Basic-auth validation is on. */
-  client_secret?: string;
+  /** Minimal verified user data; reference is the stable host-app user id. */
+  user_data: BoxoHostUserData;
 }
 
 export interface BoxoHostUserData {
-  uid: string;          // EataLyft Firebase UID
+  reference: string;
   email?: string;
-  name?: string;
   phone?: string;
-  country?: string;     // ISO-3166-1 alpha-2
-  currency?: string;    // ISO-4217
-  photo_url?: string;
+  first_name?: string;
+  last_name?: string;
+  custom_attributes?: Record<string, unknown>;
 }
 
 export interface BoxoConnectResponse {
-  miniapp_token: string;   // scoped miniapp auth token
-  expires_in?: number;
+  /** Miniapp-scoped access token returned by Boxo. */
+  token: string;
+  /** Refresh token returned by Boxo for session renewal. */
+  refresh_token: string;
 }
 
 // ── Payment bridge (§5 / §11–§13) ──────────────────────────────────────────

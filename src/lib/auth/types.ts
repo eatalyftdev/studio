@@ -8,22 +8,28 @@
 // ─── Role Enum ────────────────────────────────────────────────────────────────
 
 export type UserRole =
-  | 'rider'
-  | 'driver'
-  | 'delivery_agent'
-  | 'handyman'
-  | 'admin'
-  | 'creator';
+  | 'rider' | 'customer'
+  | 'driver' | 'delivery_agent'
+  | 'handyman' | 'nanny'
+  | 'vendor' | 'merchant'
+  | 'agency' | 'agency_manager' | 'sub_agent' | 'station_agent'
+  | 'creator' | 'partner' | 'realtor' | 'hotel_manager'
+  | 'dispatcher' | 'accountant'
+  | 'admin' | 'super_admin';
 
 // ─── Token Expiry (seconds) ───────────────────────────────────────────────────
 
 export const ACCESS_TTL: Record<UserRole, number> = {
-  rider:          60 * 60 * 24 * 7,  // 7 days
-  admin:          60 * 60 * 24 * 7,  // 7 days
-  driver:         60 * 60 * 24 * 5,  // 5 days
-  delivery_agent: 60 * 60 * 24 * 5,  // 5 days
-  handyman:       60 * 60 * 24 * 5,  // 5 days
-  creator:        60 * 60 * 24 * 7,  // 7 days — same as rider/admin
+  rider: 60 * 60 * 24 * 7, customer: 60 * 60 * 24 * 7,
+  driver: 60 * 60 * 24 * 5, delivery_agent: 60 * 60 * 24 * 5,
+  handyman: 60 * 60 * 24 * 5, nanny: 60 * 60 * 24 * 5,
+  vendor: 60 * 60 * 24 * 5, merchant: 60 * 60 * 24 * 5,
+  agency: 60 * 60 * 24 * 5, agency_manager: 60 * 60 * 24 * 5,
+  sub_agent: 60 * 60 * 24 * 5, station_agent: 60 * 60 * 24 * 5,
+  creator: 60 * 60 * 24 * 7, partner: 60 * 60 * 24 * 5,
+  realtor: 60 * 60 * 24 * 5, hotel_manager: 60 * 60 * 24 * 5,
+  dispatcher: 60 * 60 * 24 * 5, accountant: 60 * 60 * 24 * 5,
+  admin: 60 * 60 * 24 * 7, super_admin: 60 * 60 * 24 * 7,
 };
 
 export const REFRESH_TTL = 60 * 60 * 24 * 30; // 30 days — all roles

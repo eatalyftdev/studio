@@ -1,429 +1,156 @@
 'use server';
 /**
- * MeSomb Production Payment Flow & Refund Protocol:
- * Restricted to privileged operations using Admin SDK.
- * All DB operations here bypass client rules.
+ * Wallet settlement protocol.
+ * Financial balances, payment links and ledger entries are authoritative in MariaDB.
+ * Firestore is temporarily retained only for service mission status/realtime documents.
  */
-
 import { getDb } from '@/ai/firebase';
-import { Timestamp, FieldValue } from 'firebase-admin/firestore';
-import { createHash } from 'node:crypto';
-import { loadServicePricingPolicy } from '@/lib/pricing/service-pricing-store';
-import { calculatePlatformPrice, type PricedService } from '@/lib/pricing/service-pricing';
+import { Timestamp } from 'firebase-admin/firestore';
+import { recordLedgerTransaction } from '@/lib/payments/ledger';
+import { postBusTicketSettlement } from '@/lib/payments/mariadb-ledger';
 
-const ADMIN_UID = process.env.ADMIN_UID || '';
+const BUS_PLATFORM_FEE_MINOR = 20000; // 200 XAF per ticket
 
-/**
- * Atomic Wallet Payment Node.
- * Deducts funds from user wallet and activates mission server-side.
- * Bypasses client rules to ensure financial integrity.
- */
+function toMinor(amount:number,label:string):number {
+  if(!Number.isFinite(amount)||amount<=0)throw new Error(`INVALID_${label.toUpperCase()}`);
+  const value=Math.round(amount*100);
+  if(!Number.isSafeInteger(value)||value<=0)throw new Error(`INVALID_${label.toUpperCase()}`);
+  return value;
+}
+
+const missionCollection:Record<string,string>={
+  Ride:'rides',Parcel:'parcels',Food:'food_orders',Bus:'bus',
+  Handyman:'handyman_jobs',Nanny:'nanny_jobs',
+};
+const missionStatus:Record<string,string>={
+  Ride:'searching',Parcel:'requested',Food:'pending',Bus:'booked',
+  Handyman:'requested',Nanny:'requested',
+};
+const vertical:Record<string,string>={
+  Ride:'rides',Parcel:'parcels',Food:'food',Bus:'bus',
+  Handyman:'handyman',Nanny:'nanny',
+};
+
 export async function processWalletPayment({
-  userId,
-  amount,
-  serviceType,
-  missionMetadata,
-  promoDetails,
-  taxAmount = 0,
-  platformFeeAmount,
-  platformFeePercent,
-  baseAmount,
-  pricingVersion,
-  agencyId,
-  busData,
-}: {
-  userId: string;
-  amount: number;
-  serviceType: string;
-  missionMetadata: { type: string; id: string };
-  promoDetails?: { id: string; discount: number };
-  /** Legacy taxAmount is retained as a compatibility alias for Platform Fee. */
-  taxAmount?: number;
-  platformFeeAmount?: number;
-  platformFeePercent?: number;
-  baseAmount?: number;
-  pricingVersion?: number;
-  agencyId?: string;
-  busData?: { tripId: string; fareAmount: number; stationId?: string; stationName?: string };
+  userId,amount,serviceType,missionMetadata,promoDetails,taxAmount=0,
+  agencyId,busData,
+}:{
+  userId:string;amount:number;serviceType:string;
+  missionMetadata:{type:string;id:string};
+  promoDetails?:{id:string;discount:number};
+  taxAmount?:number;agencyId?:string;
+  busData?:{tripId:string;fareAmount:number;stationId?:string;stationName?:string};
 }) {
-  const db = getDb();
-  if (!db) return { success: false, error: "Database node offline." };
-
-  const serviceMap: Record<string, Exclude<PricedService, 'boxo' | 'bus_ticket'>> = {
-    Ride: 'ride',
-    ride: 'ride',
-    Food: 'food',
-    food: 'food',
-    Parcel: 'parcel',
-    parcel: 'parcel',
-    Handyman: 'handyman',
-    handyman: 'handyman',
-    Nanny: 'nanny',
-    nanny: 'nanny',
-    Hotel: 'hotel',
-    hotel: 'hotel',
-  };
-  const pricingService = serviceMap[serviceType];
-  if (!pricingService) return { success: false, error: 'UNSUPPORTED_PRICING_SERVICE' };
-
   try {
-    const policy = await loadServicePricingPolicy();
-    const rawFeeBaseAmount = Number(baseAmount ?? (amount - (platformFeeAmount ?? taxAmount)));
-    const feeBaseAmount = Math.floor(rawFeeBaseAmount);
-    const expectedQuote = calculatePlatformPrice(pricingService, feeBaseAmount, policy);
-    const suppliedFee = Number(platformFeeAmount ?? taxAmount ?? expectedQuote.platformFeeAmount);
-    if (
-      !Number.isSafeInteger(rawFeeBaseAmount) ||
-      !Number.isSafeInteger(Number(amount)) ||
-      suppliedFee !== expectedQuote.platformFeeAmount ||
-      Number(amount) !== expectedQuote.customerTotal ||
-      (pricingVersion !== undefined && pricingVersion !== expectedQuote.pricingVersion) ||
-      (platformFeePercent !== undefined && Number(platformFeePercent) !== expectedQuote.platformFeePercent)
-    ) {
-      return { success: false, error: 'PRICING_POLICY_CHANGED_OR_INVALID' };
+    if(promoDetails)throw new Error('PROMO_MIGRATION_REQUIRED');
+    const amountMinor=toMinor(amount,'payment_amount');
+    const serviceVertical=vertical[missionMetadata.type]||'other';
+    let ledgerTransactionId:string;
+
+    if(serviceType==='Bus' || missionMetadata.type==='Bus') {
+      if(!agencyId||!busData)throw new Error('BUS_SETTLEMENT_DETAILS_REQUIRED');
+      const ticketFareMinor=toMinor(busData.fareAmount,'bus_ticket_fare');
+      const totalPaidMinor=ticketFareMinor+BUS_PLATFORM_FEE_MINOR;
+      if(amountMinor!==totalPaidMinor)throw new Error('BUS_TOTAL_MUST_EQUAL_TICKET_FARE_PLUS_200_XAF_FEE');
+      const settlement=await postBusTicketSettlement({
+        ticketId:missionMetadata.id,passengerUid:userId,agencyUid:agencyId,
+        tripId:busData.tripId,ticketFareMinor,platformFeeMinor:BUS_PLATFORM_FEE_MINOR,
+        idempotencyKey:`bus-ticket-payment:${missionMetadata.id}`,
+      });
+      ledgerTransactionId=settlement.transactionId;
+    } else {
+      const payment=await recordLedgerTransaction({
+        walletId:userId,transaction_type:'debit',amount_minor:amountMinor,
+        before_balance_minor:0,after_balance_minor:0,currency:'XAF',
+        reference:`EL-SERVICE-${missionMetadata.id}`,
+        paymentIntentId:`service-payment:${missionMetadata.type}:${missionMetadata.id}`,
+        metadata:{service:serviceVertical,missionType:missionMetadata.type,missionId:missionMetadata.id,
+          taxAmountMinor:Math.max(0,Math.round(taxAmount*100)),source:'wallet-payment-flow'},
+        servicePayment:{
+          uid:userId,missionType:missionMetadata.type,missionId:missionMetadata.id,
+          serviceVertical,amountMinor,idempotencyKey:`service-payment:${missionMetadata.type}:${missionMetadata.id}`,
+          metadata:{serviceType, taxAmountMinor:Math.max(0,Math.round(taxAmount*100))},
+        },
+        outboxEvent:{
+          eventKey:`service-payment-completed:${missionMetadata.type}:${missionMetadata.id}`,
+          eventType:'service.payment.completed',aggregateId:missionMetadata.id,
+          payload:{userId,missionType:missionMetadata.type,missionId:missionMetadata.id,
+            serviceVertical,amountMinor},
+        },
+      });
+      ledgerTransactionId=payment.id;
     }
-    platformFeeAmount = expectedQuote.platformFeeAmount;
-    platformFeePercent = expectedQuote.platformFeePercent;
-    baseAmount = feeBaseAmount;
-    taxAmount = platformFeeAmount;
 
-    const platformUid = platformFeeAmount > 0 ? ADMIN_UID : '';
-    if (platformFeeAmount > 0 && (!platformUid || platformUid === userId)) {
-      return { success: false, error: 'PLATFORM_WALLET_NOT_CONFIGURED' };
-    }
-
-    const settlementDigest = createHash('sha256')
-      .update(`${userId}\u0000${missionMetadata.type}\u0000${missionMetadata.id}`)
-      .digest('hex')
-      .slice(0, 32);
-    const transactionRef = db.collection('transactions').doc(`service-${settlementDigest}`);
-    const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
-    const platformWalletRef = platformUid ? db.collection('wallets').doc(platformUid) : null;
-    const platformUserRef = platformUid ? db.collection('users').doc(platformUid) : null;
-    const platformTransactionRef = platformUid
-      ? db.collection('transactions').doc(`platform-${settlementDigest}`)
-      : null;
-    const platformSubTransactionRef = platformUid && platformTransactionRef
-      ? db.collection('users').doc(platformUid).collection('transactions').doc(platformTransactionRef.id)
-      : null;
-    const journalId = `service-${settlementDigest}`;
-
-    return await db.runTransaction(async (tx) => {
-      const walletRef = db.collection('wallets').doc(userId);
-      const userRef = db.collection('users').doc(userId);
-      const promoRef = promoDetails?.id ? db.collection('promo_codes').doc(promoDetails.id) : null;
-
-      // --- 1. ATOMIC READS (Must come before any writes) ---
-      const [walletSnap, promoSnap, existingTransactionSnap] = await Promise.all([
-          tx.get(walletRef),
-          promoRef ? tx.get(promoRef) : Promise.resolve(null),
-          tx.get(transactionRef),
-      ]);
-
-      if (existingTransactionSnap.exists) {
-        const existing = existingTransactionSnap.data();
-        if (
-          existing?.userId !== userId ||
-          existing?.missionId !== missionMetadata.id ||
-          Number(existing?.amount) !== Number(amount) ||
-          Number(existing?.platformFeeAmount ?? existing?.taxAmount ?? 0) !== platformFeeAmount ||
-          Number(existing?.pricingVersion ?? 0) !== (pricingVersion ?? policy.version)
-        ) {
-          throw new Error('IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYMENT');
-        }
-        return { success: true, alreadySettled: true };
-      }
-
-      const balance = walletSnap.exists ? (walletSnap.data()?.balance || 0) : 0;
-      if (balance < amount) {
-        throw new Error("INSUFFICIENT_FUNDS: Wallet node has insufficient credits.");
-      }
-
-      const promoData = promoSnap?.exists ? promoSnap.data() : null;
-
-      // --- 2. ATOMIC WRITES ---
-      
-      // A. Deduct Balance & Increment Points
-      const pointsEarned = Math.floor(amount * 0.1);
-      tx.update(walletRef, { 
-        balance: FieldValue.increment(-amount), 
-        points: FieldValue.increment(pointsEarned),
-        updatedAt: Timestamp.now() 
-      });
-
-      tx.update(userRef, {
-        'wallet.balance': FieldValue.increment(-amount),
-        'wallet.points': FieldValue.increment(pointsEarned)
-      });
-
-      // B. Handle Promo Logic (65/35 Split)
-      if (promoRef && promoData) {
-          tx.update(promoRef, { usedCount: FieldValue.increment(1) });
-          const usageRef = db.collection('promo_usage').doc(`${promoDetails!.id}_${userId}`);
-          tx.set(usageRef, {
-              promoId: promoDetails!.id,
-              userId,
-              usedCount: FieldValue.increment(1),
-              lastUsedAt: Timestamp.now()
-          }, { merge: true });
-
-          if (promoData.creatorId && promoData.creatorId !== 'none') {
-              const influencerId = promoData.creatorId;
-              const discountAmount = promoDetails!.discount;
-              const adminCommission = Math.round(discountAmount * 0.35);
-              const influencerYield = discountAmount - adminCommission;
-
-              const influencerRef = db.collection('influencers').doc(influencerId);
-              const influencerWalletRef = db.collection('wallets').doc(influencerId);
-              const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
-
-              tx.set(influencerRef, {
-                  revenue: FieldValue.increment(influencerYield),
-                  balance: FieldValue.increment(influencerYield),
-                  lastActivity: Timestamp.now()
-              }, { merge: true });
-              tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: Timestamp.now() }, { merge: true });
-              tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: Timestamp.now() }, { merge: true });
-
-              const rewardTxRef = db.collection('transactions').doc();
-              tx.set(rewardTxRef, {
-                  id: rewardTxRef.id,
-                  type: 'promo_reward_split',
-                  influencerId,
-                  discountAmount,
-                  influencerYield,
-                  adminCommission,
-                  promoId: promoDetails!.id,
-                  timestamp: Timestamp.now(),
-                  status: 'completed'
-              });
-          }
-      }
-
-      // C. Record Ledger
-      const txData = {
-        id: transactionRef.id,
-        userId,
-        amount,
-        type: 'payment',
-        status: 'completed',
-        method: 'wallet',
-        serviceType,
-        details: `${serviceType} Settlement`,
-        transactionDate: Timestamp.now(),
-        missionId: missionMetadata.id,
-        loyaltyEarned: pointsEarned,
-        promoId: promoDetails?.id || null,
-        discountApplied: promoDetails?.discount || 0,
-        platformFeeApplied: platformFeeAmount,
-        taxApplied: platformFeeAmount
-      };
-      tx.set(transactionRef, {
-        ...txData,
-        platformFeeAmount,
-        platformFeePercent,
-        pricingVersion: pricingVersion ?? policy.version,
-        baseAmount,
-      });
-      tx.set(subTxRef, {
-        ...txData,
-        platformFeeAmount,
-        platformFeePercent,
-        pricingVersion: pricingVersion ?? policy.version,
-        baseAmount,
-      });
-
-      // E. Credit EataLyft's platform wallet exactly once for the Platform Fee.
-      if (platformWalletRef && platformUserRef && platformTransactionRef && platformSubTransactionRef && platformFeeAmount > 0) {
-        tx.set(platformWalletRef, {
-          balance: FieldValue.increment(platformFeeAmount),
-          currency: 'XAF',
-          updatedAt: Timestamp.now(),
-        }, { merge: true });
-        tx.set(platformUserRef, {
-          'wallet.balance': FieldValue.increment(platformFeeAmount),
-        }, { merge: true });
-        const platformTxData = {
-          id: platformTransactionRef.id,
-          userId: platformUid,
-          amount: platformFeeAmount,
-          type: 'platform_fee_credit',
-          status: 'completed',
-          method: 'service_settlement',
-          serviceType,
-          details: `Platform Fee — ${serviceType} Settlement`,
-          transactionDate: Timestamp.now(),
-          missionId: missionMetadata.id,
-          pricingVersion: pricingVersion ?? policy.version,
-          baseAmount,
-          platformFeeAmount,
-          platformFeePercent,
-        };
-        tx.set(platformTransactionRef, platformTxData);
-        tx.set(platformSubTransactionRef, platformTxData);
-      }
-
-      // F. Append balanced journal entries in whole XAF.
-      const journal = db.collection('financial_ledger');
-      tx.create(journal.doc(`${journalId}-customer-debit`), {
-        journalId,
-        accountType: 'customer_wallet',
-        accountId: userId,
-        direction: 'debit',
-        amountXaf: amount,
-        currency: 'XAF',
-        reference: missionMetadata.id,
-        service: serviceType,
-        pricingVersion: pricingVersion ?? policy.version,
-        baseAmount,
-        platformFeeAmount,
-        createdAt: Timestamp.now(),
-      });
-      if (platformFeeAmount > 0 && platformUid) {
-        tx.create(journal.doc(`${journalId}-platform-credit`), {
-          journalId,
-          accountType: 'platform_wallet',
-          accountId: platformUid,
-          direction: 'credit',
-          amountXaf: platformFeeAmount,
-          currency: 'XAF',
-          reference: missionMetadata.id,
-          service: serviceType,
-          pricingVersion: pricingVersion ?? policy.version,
-          createdAt: Timestamp.now(),
-        });
-      }
-      tx.create(journal.doc(`${journalId}-service-clearing`), {
-        journalId,
-        accountType: 'service_clearing',
-        accountId: serviceType,
-        direction: 'credit',
-        amountXaf: baseAmount,
-        currency: 'XAF',
-        reference: missionMetadata.id,
-        service: serviceType,
-        createdAt: Timestamp.now(),
-      });
-
-      // G. Activate Mission
-      const collectionMap: Record<string, string> = {
-          'Ride': 'rides', 'Parcel': 'parcels', 'Food': 'food_orders',
-          'Bus': 'bus', 'Handyman': 'handyman_jobs', 'Nanny': 'nanny_jobs'
-      };
-      const statusMap: Record<string, string> = {
-          'Ride': 'searching', 'Parcel': 'requested', 'Food': 'pending',
-          'Bus': 'booked', 'Handyman': 'requested', 'Nanny': 'requested'
-      };
-
-      const missionRef = db.collection(collectionMap[missionMetadata.type] || 'missions').doc(missionMetadata.id);
-      tx.set(missionRef, { 
-        status: statusMap[missionMetadata.type] || 'active',
-        paymentStatus: 'paid',
-        updatedAt: Timestamp.now(),
-        promoId: promoDetails?.id || null,
-        discount: promoDetails?.discount || 0,
-        platformFeeAmount,
-        platformFeePercent,
-        platformFeeSettled: true,
-        pricingVersion: pricingVersion ?? policy.version,
-        taxAmount: taxAmount
-      }, { merge: true });
-
-      // E. Credit Agency Wallet for Bus Bookings
-      if (serviceType === 'Bus' && agencyId && busData) {
-        const fareAmount = busData.fareAmount;
-        const agencyWalletRef = db.collection('wallets').doc(agencyId);
-        const agencyUserRef = db.collection('users').doc(agencyId);
-        const agencyTxRef = db.collection('users').doc(agencyId).collection('transactions').doc();
-
-        tx.set(agencyWalletRef, {
-          balance: FieldValue.increment(fareAmount),
-          updatedAt: Timestamp.now(),
-        }, { merge: true });
-
-        tx.set(agencyUserRef, {
-          'wallet.balance': FieldValue.increment(fareAmount),
-        }, { merge: true });
-
-        tx.set(agencyTxRef, {
-          id: agencyTxRef.id,
-          agencyId,
-          userId: agencyId,
-          type: 'credit',
-          status: 'completed',
-          serviceType: 'Bus',
-          details: `Ticket Sale — ${busData.stationName || 'Station'}`,
-          amount: fareAmount,
-          transactionDate: Timestamp.now(),
-          method: 'ticket_sale',
-          tripId: busData.tripId,
-          stationId: busData.stationId || null,
-          stationName: busData.stationName || null,
-          passengerId: userId,
-          busTicketId: missionMetadata.id,
-        });
-      }
-
-      return { success: true };
-    });
-  } catch (error) {
-    console.error("Wallet Payment Protocol Failure:", (error as Error).message);
-    return { success: false, error: (error as Error).message };
+    // Service document update is deliberately outside the financial transaction.
+    // The durable MariaDB outbox/payment link makes a failed projection repairable.
+    const db=getDb();
+    const collection=missionCollection[missionMetadata.type]||'missions';
+    await db.collection(collection).doc(missionMetadata.id).set({
+      status:missionStatus[missionMetadata.type]||'active',
+      paymentStatus:'paid',
+      paymentLedgerTransactionId:ledgerTransactionId,
+      updatedAt:Timestamp.now(),
+      taxAmount,
+    },{merge:true});
+    return {success:true,ledgerTransactionId};
+  } catch(error) {
+    const message=error instanceof Error?error.message:'WALLET_PAYMENT_FAILED';
+    console.error('[Wallet Payment Protocol Failure]',message);
+    return {success:false,error:message};
   }
 }
 
 export async function cancelMissionAndRefund({
-  missionId,
-  missionType,
-  reason = 'Administrative/User Cancellation'
-}: {
-  missionId: string;
-  missionType: 'Ride' | 'Parcel' | 'Food';
-  reason?: string;
+  missionId,missionType,reason='Administrative/User Cancellation',
+}:{
+  missionId:string;missionType:'Ride'|'Parcel'|'Food';reason?:string;
 }) {
-  const db = getDb();
-  if (!db) return { success: false, error: "Database node offline." };
-  const collectionName = missionType === 'Ride' ? 'rides' : (missionType === 'Parcel' ? 'parcels' : 'food_orders');
-  const missionRef = db.collection(collectionName).doc(missionId);
-
   try {
-    return await db.runTransaction(async (tx) => {
-      const missionSnap = await tx.get(missionRef);
-      if (!missionSnap.exists) throw new Error("Mission node not found.");
-      
-      const missionData = missionSnap.data()!;
-      if (missionData.status === 'cancelled') return { success: true, message: "Already terminated." };
+    const db=getDb();
+    const collection=missionCollection[missionType];
+    const missionRef=db.collection(collection).doc(missionId);
+    const missionSnap=await missionRef.get();
+    if(!missionSnap.exists)throw new Error('MISSION_NOT_FOUND');
+    const missionData=missionSnap.data()!;
+    if(missionData.status==='cancelled')return {success:true,message:'Already terminated.'};
 
-      // WRITES
-      const agentId = missionData.agentId || missionData.driverId;
-      if (agentId) {
-          const agentRef = db.collection(missionType === 'Ride' ? 'drivers' : 'agents').doc(agentId);
-          tx.update(agentRef, { availability: 'available', currentJobId: null, updatedAt: Timestamp.now() });
+    const agentId=missionData.agentId||missionData.driverId;
+    if(agentId) {
+      const agentRef=db.collection(missionType==='Ride'?'drivers':'agents').doc(agentId);
+      await agentRef.set({availability:'available',currentJobId:null,updatedAt:Timestamp.now()},{merge:true});
+    }
+
+    let refundTransactionId:string|null=null;
+    if(missionData.paymentStatus==='paid') {
+      const amount=Number(missionData.fare||missionData.price||missionData.totalAmount||0);
+      const userId=missionData.userId;
+      if(amount>0&&userId) {
+        const amountMinor=toMinor(amount,'refund_amount');
+        const refund=await recordLedgerTransaction({
+          walletId:userId,transaction_type:'credit',amount_minor:amountMinor,
+          before_balance_minor:0,after_balance_minor:0,currency:'XAF',
+          reference:`EL-REFUND-${missionId}`,
+          paymentIntentId:`mission-refund:${missionType}:${missionId}`,
+          metadata:{service:vertical[missionType],missionType,missionId,reason,refund:true},
+          servicePaymentUpdate:{missionType,missionId,status:'refunded'},
+          outboxEvent:{
+            eventKey:`service-payment-refunded:${missionType}:${missionId}`,
+            eventType:'service.payment.refunded',aggregateId:missionId,
+            payload:{userId,missionType,missionId,amountMinor,reason},
+          },
+        });
+        refundTransactionId=refund.id;
       }
-
-      tx.update(missionRef, { status: 'cancelled', agentId: null, driverId: null, cancelledAt: Timestamp.now(), cancellationReason: reason });
-
-      if (missionData.paymentStatus === 'paid') {
-        const amount = Number(missionData.fare || missionData.price || missionData.totalAmount || 0);
-        const userId = missionData.userId;
-        if (amount > 0 && userId) {
-          const walletRef = db.collection('wallets').doc(userId);
-          const userRef = db.collection('users').doc(userId);
-          const transactionRef = db.collection('transactions').doc();
-          const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
-
-          tx.set(walletRef, { balance: FieldValue.increment(amount), updatedAt: Timestamp.now() }, { merge: true });
-          tx.set(userRef, { 'wallet.balance': FieldValue.increment(amount) }, { merge: true });
-
-          const refundTx = { id: transactionRef.id, userId, amount, type: 'credit', status: 'completed', details: `Refunded: ${missionType}`, serviceType: 'Refund', method: 'admin_reversal', transactionDate: Timestamp.now(), metadata: { missionId, reason } };
-          tx.set(transactionRef, refundTx);
-          tx.set(subTxRef, refundTx);
-        }
-      }
-      return { success: true };
-    });
-  } catch (error) {
-    console.error("Cancellation Protocol Failure:", (error as Error).message);
-    return { success: false, error: (error as Error).message };
+    }
+    await missionRef.set({
+      status:'cancelled',agentId:null,driverId:null,cancelledAt:Timestamp.now(),
+      cancellationReason:reason,
+      ...(refundTransactionId?{refundLedgerTransactionId:refundTransactionId}:{}),
+    },{merge:true});
+    return {success:true,refundTransactionId};
+  } catch(error) {
+    const message=error instanceof Error?error.message:'MISSION_CANCELLATION_FAILED';
+    console.error('[Cancellation Protocol Failure]',message);
+    return {success:false,error:message};
   }
 }

@@ -3,7 +3,7 @@
  *
  * Issues and verifies two separate JWT types:
  *   - Access Token  — short-lived, role-based TTL, sent as Bearer token
- *   - Refresh Token — 30-day rotation, stored in Firestore `auth_sessions`
+ *   - Refresh Token — 30-day rotation, stored as a hash in MariaDB `user_sessions`
  *
  * Both use HS256 via `jose` (edge-runtime compatible).
  * Secret: SESSION_JWT_SECRET (same key as the session cookie — or set a

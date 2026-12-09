@@ -3,7 +3,7 @@
 import { useUser } from '@/firebase';
 import { useEffect, useState, useCallback } from 'react';
 import { checkPermission } from '@/lib/permissions';
-import { canonicalRole, isAdminRole, devAuthLog } from '@/lib/auth/role-canonical';
+import { canonicalRole, isAdminRole as hasAdminRole, devAuthLog } from '@/lib/auth/role-canonical';
 
 // Superadmin identity is determined server-side by the is_superadmin() DB function.
 // Never hardcode UIDs — use profile.role === 'superadmin' for client-side checks.
@@ -87,6 +87,7 @@ export function useAdmin() {
     writeRoleCache(data.role);
 
     setIsAdmin(true);
+    setIsSuperAdmin(data.isSuperAdmin);
     setPermissions(data.permissions);
     setRole(data.role);
     setAdminProfile({
@@ -111,32 +112,6 @@ export function useAdmin() {
 
   // Fetch admin status from the session endpoint (single source of truth: session JWT claims)
   const checkAdminStatus = useCallback(async () => {
-    if (!user) {
-      clearAdmin();
-      return;
-    }
-
-    // Superadmin UID hard-wire (mirrors server-side logic)
-    if (user.uid === SUPER_ADMIN_UID) {
-      writeSessionCache(true);
-      writePermCache(['*']);
-      writeRoleCache('super_admin');
-      setIsAdmin(true);
-      setIsSuperAdmin(true);
-      setPermissions(['*']);
-      setRole('super_admin');
-      setAdminProfile({
-        uid: user.uid,
-        email: user.email || '',
-        displayName: user.displayName || 'Super Administrator',
-        role: 'super_admin',
-        permissions: ['*'],
-        isSuperAdmin: true,
-      });
-      setSessionState('admin');
-      return;
-    }
-
     setIsCheckingAdmin(true);
     try {
       const res = await fetch('/api/auth/me', { cache: 'no-store' });
@@ -152,41 +127,28 @@ export function useAdmin() {
         return;
       }
 
-      // Check if the resolved role is an admin role
-      const adminRoles = new Set([
-        'admin', 'superadmin', 'super_admin', 'superAdmin', 'accountant', 'support',
-      ]);
-      
+      // The server resolves the primary role and effective permissions from
+      // MariaDB. Never infer wildcard permissions from a client-side role name.
       const role = canonicalRole(sessionUser.role);
-      const isAdminRole = ['superadmin', 'admin', 'support', 'accountant'].includes(role);
-
-      if (!isAdminRole) {
+      if (!hasAdminRole(role)) {
         clearAdmin();
         setSessionState('not-admin');
         return;
       }
 
-      // Build permissions from role (server is source of truth for permissions)
-      let permissions: string[] = [];
-      let isSuperAdmin = false;
-      
-      if (role === 'superadmin' || role === 'super_admin' || role === 'superAdmin') {
-        isSuperAdmin = true;
-        permissions = ['*'];
-      } else if (role === 'admin') {
-        permissions = ['*'];
-      } else if (role === 'accountant') {
-        permissions = ['transactions', 'accountants'];
-      } else if (role === 'support') {
-        permissions = ['support'];
-      }
+      const isSuperAdmin = sessionUser.isSuperAdmin === true || role === 'superadmin';
+      const permissions: string[] = isSuperAdmin
+        ? ['*']
+        : Array.isArray(sessionUser.permissions)
+          ? sessionUser.permissions.filter((permission:unknown):permission is string=>typeof permission==='string')
+          : [];
 
       devAuthLog('useAdmin.decision', { decision: 'admin', role });
       setSessionState('admin');
       applyAdminData({
-        uid: user.uid,
-        email: user.email || '',
-        displayName: user.displayName || '',
+        uid: sessionUser.uid || user?.uid || '',
+        email: sessionUser.email || user?.email || '',
+        displayName: sessionUser.name || user?.displayName || '',
         role,
         permissions,
         isSuperAdmin,

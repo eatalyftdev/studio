@@ -6,7 +6,7 @@ import { onAuthStateChanged } from 'firebase/auth'
 import { firebaseAuth } from '@/lib/firebase/client'
 import { ALL_LOGIN_PAGES } from '@/lib/auth/roles'
 import { getLoginPathForRoute } from '@/lib/route-policy'
-import { isPublicPath as isPolicyPublicPath } from '@/lib/route-policy'
+import { isPublicPath as isPolicyPublicPath, isAuthPage } from '@/lib/route-policy'
 import { devAuthLog } from '@/lib/auth/role-canonical'
 
 /** Paths that are publicly accessible without auth — no redirect on sign-out */
@@ -27,6 +27,9 @@ const PUBLIC_PATH_PREFIXES = [
 ]
 
 function isPublicPath(pathname: string): boolean {
+  // Login/signup and recovery routes are public auth entry points. In
+  // particular, /user/signup must never be treated as a protected /user page.
+  if (isAuthPage(pathname)) return true;
   // Single policy module is authoritative; the local prefix list below is a
   // fast-path fallback so this listener never redirects off a public page
   // the policy already opened.
@@ -75,6 +78,9 @@ export function AuthListener() {
       (async () => {
         try {
           const res  = await fetch('/api/auth/me', { cache: 'no-store' })
+          // A database/server error is not proof of logout. Preserve the cookie
+          // and retry on the next navigation instead of revoking a valid session.
+          if (!res.ok) return;
           const { user } = await res.json().catch(() => ({ user: null }))
           if (user) {
             // Server session still valid → keep it (hydration gap / cookie-only session).

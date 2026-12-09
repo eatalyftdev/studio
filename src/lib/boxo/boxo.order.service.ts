@@ -19,12 +19,6 @@
 import { createHash } from 'node:crypto';
 import { logger } from '@/lib/server-logger';
 import { loadBoxoConfig } from './boxo.config';
-import {
-  calculateBoxoOrderPrice,
-  DEFAULT_SERVICE_PRICING_POLICY,
-  type BoxoServiceCategory,
-  type ServicePricingPolicy,
-} from '@/lib/pricing/service-pricing';
 import { BoxoError } from './boxo.errors';
 import type {
   BoxoCompleteOrderRequest,
@@ -64,7 +58,6 @@ export const BOXO_MAX_AMOUNT_MINOR = 10_000_000; // 100,000 XAF
 
 export interface BoxoOrderServiceDeps {
   store: BoxoOrderStore;
-  pricingPolicy?: ServicePricingPolicy;
   settlement: BoxoSettlement;
   boxo: BoxoCompleter;
   /**
@@ -153,29 +146,11 @@ function assertConfiguredApp(appId: string): void {
   const cfg = loadBoxoConfig();
   if (!cfg) throw new BoxoError('Boxo is not configured.', 'BOXO_NOT_CONFIGURED', 503);
   const known = Object.values(cfg.miniappAppIds);
-  // An empty map means the dashboard map is not set yet — do not hard-fail.
-  if (known.length > 0 && !known.includes(appId)) {
-    throw new BoxoError('Unknown miniapp app id.', 'INVALID_APP', 200);
+  // Fail closed until the owner has populated the Showroom registry from
+  // verified Boxo dashboard App IDs. Never accept an arbitrary miniapp ID.
+  if (known.length === 0 || !known.includes(appId)) {
+    throw new BoxoError('Unknown or unregistered miniapp app id.', 'INVALID_APP', 200);
   }
-}
-
-const BOXO_CATEGORIES = new Set<BoxoServiceCategory>([
-  'esim', 'giftcards', 'games', 'billpay', 'hotels', 'other',
-]);
-
-function resolveBoxoCategory(kind: string | undefined, appId: string): BoxoServiceCategory {
-  const normalized = (kind || '').toLowerCase().replace(/[-_\s]/g, '');
-  if (BOXO_CATEGORIES.has(normalized as BoxoServiceCategory)) {
-    return normalized as BoxoServiceCategory;
-  }
-  const cfg = loadBoxoConfig();
-  for (const [category, configuredAppId] of Object.entries(cfg?.miniappAppIds ?? {})) {
-    const key = category.toLowerCase().replace(/[-_\s]/g, '');
-    if (configuredAppId === appId && BOXO_CATEGORIES.has(key as BoxoServiceCategory)) {
-      return key as BoxoServiceCategory;
-    }
-  }
-  return 'other';
 }
 
 // ── Miniapp → host intents ─────────────────────────────────────────────────
@@ -205,16 +180,13 @@ export interface CreateOrderPaymentResult {
 }
 
 export async function createOrderPayment(
-  deps: Pick<BoxoOrderServiceDeps, 'store' | 'verifyUserId' | 'pricingPolicy'>,
+  deps: Pick<BoxoOrderServiceDeps, 'store' | 'verifyUserId'>,
   input: BoxoHostCreateOrderPaymentInput,
   caller: BoxoCallerIdentity,
 ): Promise<CreateOrderPaymentResult> {
   assertConfiguredApp(input.app_id);
 
   const miniappOrderId = input.order.miniapp_order_id;
-  if (!miniappOrderId || typeof miniappOrderId !== 'string' || !miniappOrderId.trim()) {
-    return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
-  }
   const requestedUserId = input.order.hostapp_user_id;
   const userId = requestedUserId || caller.userId;
 
@@ -229,86 +201,38 @@ export async function createOrderPayment(
     }
   }
 
-  // Look up a trusted intent, if one exists for this miniapp order.
-  let intent: BoxoOrderIntentRecord | null = null;
-  if (miniappOrderId) {
-    intent = await deps.store.getIntent(intentDocId(miniappOrderId));
+  // Every payable Boxo order must have a host-created intent. Boxo's
+  // payment payload is not an authority for amount, currency or ownership.
+  if (!miniappOrderId) {
+    return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
+  }
+  const intent = await deps.store.getIntent(intentDocId(miniappOrderId));
+  if (!intent || intent.status !== 'pending') {
+    return { httpStatus: 200, body: { error_code: 'ORDER_NOT_FOUND' } };
   }
 
   let amount: number;
   let currency: string;
-  let category: BoxoServiceCategory = 'other';
-
-  if (intent) {
-    // Re-derive amount/currency from the trusted intent — Boxo cannot change them.
-    if (intent.status !== 'pending') {
-      return { httpStatus: 200, body: { error_code: 'ORDER_NOT_FOUND' } };
-    }
-    try {
-      amount = normalizeAmount(input.order.amount);
-    } catch {
-      return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
-    }
-    currency = input.order.currency.toUpperCase();
-    if (amount !== intent.amount || currency !== intent.currency) {
-      logger.warn('[boxo] order payment amount mismatch', {
-        extra: { miniappOrderId, requestedAmount: amount, intentAmount: intent.amount },
-      });
-      return { httpStatus: 200, body: { error_code: 'AMOUNT_MISMATCH' } };
-    }
-    if (userId && userId !== intent.uid) {
-      return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
-    }
-    category = resolveBoxoCategory(intent.kind, input.app_id);
-  } else {
-    // No trusted intent — Boxo calls Create Order Payment directly after the
-    // user taps pay inside the miniapp. Validate Boxo's amount server-side.
-    const validation = validateBoxoAmount(input.order.amount, input.order.currency);
-    if (!validation.ok) {
-      return { httpStatus: 200, body: { error_code: validation.error_code } };
-    }
-    amount = validation.amount!;
-    currency = validation.currency!;
-    category = resolveBoxoCategory(undefined, input.app_id);
+  try {
+    amount = normalizeAmount(input.order.amount);
+  } catch {
+    return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
+  }
+  currency = input.order.currency.toUpperCase();
+  if (amount !== intent.amount || currency !== intent.currency) {
+    logger.warn('[boxo] order payment amount mismatch', {
+      extra: { miniappOrderId, requestedAmount: amount, intentAmount: intent.amount },
+    });
+    return { httpStatus: 200, body: { error_code: 'AMOUNT_MISMATCH' } };
+  }
+  if (userId && userId !== intent.uid) {
+    return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
+  }
+  if (caller.userId && caller.userId !== intent.uid) {
+    return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
   }
 
-  const pricingSnapshot = calculateBoxoOrderPrice(
-    category,
-    amount,
-    deps.pricingPolicy ?? DEFAULT_SERVICE_PRICING_POLICY,
-  );
-
-  // Boxo may call Create Order Payment directly without a previously-created
-  // intent. Create a trusted host-side intent now so settlement still has an
-  // immutable user, amount, currency and service kind. Re-check after create
-  // to close the race with a concurrently-created intent.
-  if (!intent) {
-    intent = await createOrderIntent(deps.store, {
-      kind: category,
-      amount,
-      currency,
-      miniappOrderId,
-      metadata: input.order.custom_attributes ?? {},
-    }, userId);
-    if (intent.uid !== userId) {
-      return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
-    }
-    if (intent.amount !== amount || intent.currency !== currency) {
-      return { httpStatus: 200, body: { error_code: 'AMOUNT_MISMATCH' } };
-    }
-  }
-  const wholesaleRaw = input.order.wholesale_total;
-  const boxoWholesaleAmount = wholesaleRaw === undefined
-    ? null
-    : normalizeAmount(wholesaleRaw);
   const now = new Date().toISOString();
-  // Keep Boxo's own custom_attributes unchanged. EataLyft's fee snapshot is
-  // stored separately on the payment record and is never sent back as if it
-  // were part of Boxo's original order.
-  const customAttributes = {
-    ...(intent?.metadata ?? {}),
-    ...(input.order.custom_attributes ?? {}),
-  };
   const record: BoxoOrderPaymentRecord = {
     id: paymentDocId(caller.clientId, input.app_id, miniappOrderId ?? ''),
     intentId: intent?.id ?? '',
@@ -317,14 +241,10 @@ export async function createOrderPayment(
     hostappUserId: userId,
     miniappOrderId: miniappOrderId ?? null,
     amount,
-    customerAmount: pricingSnapshot.customerTotal,
-    pricingSnapshot,
-    boxoWholesaleAmount,
-    originalOrder: input.order,
     currency,
     status: 'in_process',
     failReason: null,
-    customAttributes,
+    customAttributes: { ...(intent?.metadata ?? {}), ...(input.order.custom_attributes ?? {}) },
     createdAt: now,
     updatedAt: now,
   };

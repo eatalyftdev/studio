@@ -20,7 +20,7 @@ import { SignJWT } from 'jose/jwt/sign';
 import { jwtVerify } from 'jose/jwt/verify';
 import type { JWTPayload } from 'jose';
 
-/** Cookie name for the session JWT. Same name across all subdomains. */
+/** Cookie name for the session JWT. Staging is host-only; production may share the apex. */
 export const SESSION_COOKIE = '__eatalyft_session';
 
 /** Hard ceiling on session lifetime. 14 days, per the session policy. */
@@ -39,7 +39,7 @@ const AUDIENCE = 'eatalyft-app';
 export interface SessionClaims extends JWTPayload {
   /** Firebase UID */
   uid: string;
-  /** Firestore role (admin, vendor, agency, dispatcher, accountant, creator, ...) */
+  /** Canonical role resolved from MariaDB `user_roles` (admin, vendor, agency, ...) */
   role: string;
   /** Optional email (null if user signed in via phone) */
   email?: string | null;
@@ -165,7 +165,16 @@ export function buildCookieAttributes(opts: { clearing?: boolean; rememberMe?: b
   };
 } {
   const isProd = process.env.NODE_ENV === 'production';
-  const apex = process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm';
+  const apex = (process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm').toLowerCase();
+  let appHost = apex;
+  try {
+    appHost = new URL(process.env.NEXT_PUBLIC_APP_URL || `https://${apex}`).hostname.toLowerCase();
+  } catch {
+    appHost = apex;
+  }
+  // Production and staging must not share browser session cookies. Only the
+  // canonical apex app uses the shared subdomain cookie; staging stays host-only.
+  const shareAcrossSubdomains = appHost === apex || appHost === `www.${apex}`;
   return {
     name: SESSION_COOKIE,
     value: '',
@@ -179,7 +188,7 @@ export function buildCookieAttributes(opts: { clearing?: boolean; rememberMe?: b
         : opts.rememberMe
           ? SESSION_EXTENDED_MAX_AGE_SECONDS
           : SESSION_MAX_AGE_SECONDS,
-      ...(isProd ? { domain: '.' + apex } : {}),
+      ...(isProd && shareAcrossSubdomains ? { domain: '.' + apex } : {}),
     },
   };
 }

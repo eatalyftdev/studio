@@ -9,9 +9,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import bcrypt from 'bcryptjs';
-import { supabaseAdmin } from '@/lib/supabase/admin';
-import { getAdminFirestore } from '@/lib/firebase-admin';
+import { dbQuery } from '@/lib/db/mysql';
+import { ensureFirebaseUserProfile } from '@/lib/auth/mariadb-users';
+import { createSession, rotateRefreshToken } from '@/lib/auth/session-store';
+import { signRefreshToken } from '@/lib/auth/jwt-tokens';
+import { canonicalRole } from '@/lib/auth/role-canonical';
 import { adminAuth } from '@/lib/firebase/admin';
 import { loadOtpKnobs } from './config';
 import { hashCode, hashPhone, hashToken, issueSignupToken, maskPhone, parseSignupToken, randomCode, safeEqualHex, type SignupState } from './crypto';
@@ -31,6 +33,7 @@ import {
   putSignupSession,
   recordStrike,
   reservePhone,
+  updateSignupProfile,
 } from './store';
 import { recordIpFailure, recordIpSuccess } from './abuse';
 import { passwordSchema } from '@/lib/auth/password';
@@ -67,21 +70,13 @@ export interface RequestInput {
 async function phoneRegistered(phoneDigits: string, e164: string): Promise<boolean> {
   const reserved = await isReserved(phoneDigits);
   if (reserved.reserved) return true;
-  try {
-    const db = getAdminFirestore();
-    if (!db) return false;
-    // Phone formats vary across eras — check E.164, digits, and national tail.
-    const variants = [e164, `+${phoneDigits}`, phoneDigits, phoneDigits.slice(-9)];
-    for (const v of new Set(variants)) {
-      const snap = await db.collection('users').where('phone', '==', v).limit(1).get().catch(() => null);
-      if (snap && !snap.empty) return true;
-      const snap2 = await db.collection('users').where('phoneNumber', '==', v).limit(1).get().catch(() => null);
-      if (snap2 && !snap2.empty) return true;
-    }
-  } catch {
-    // fail closed toward "not registered" (verify step re-checks anyway)
-  }
-  return false;
+  const variants = [...new Set([e164, `+${phoneDigits}`, phoneDigits, phoneDigits.slice(-9)])];
+  const placeholders = variants.map(() => '?').join(',');
+  const rows = await dbQuery<(import('mysql2/promise').RowDataPacket & { uid:string })[]>(
+    `SELECT uid FROM users WHERE phone IN (${placeholders}) LIMIT 1`,
+    variants,
+  );
+  return rows.length > 0;
 }
 
 export async function requestCode(sender: OtpSender, input: RequestInput): Promise<{ masked: string; retryAfterSec: number; loginHint: boolean }> {
@@ -207,8 +202,8 @@ export async function verifyCode(input: { phoneDigits: string; code: string; ip:
   if (input.ip) {
     await recordIpSuccess(input.ip).catch(() => {});
   }
-  // A number is "registered" only now; reserve it and advance the session.
-  await reservePhone(input.phoneDigits, 'registered');
+  // OTP possession is proven here, but the phone is not reserved as a
+  // registered account until MariaDB profile creation commits successfully.
   const nonce = randomUUID();
   const { token, hash } = issueSignupToken(input.phoneDigits, 'PHONE_VERIFIED', nonce);
   await putSignupSession({
@@ -217,13 +212,6 @@ export async function verifyCode(input: { phoneDigits: string; code: string; ip:
     state: 'PHONE_VERIFIED',
     expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
   });
-  // Best-effort legacy receipt (realtor flow reader).
-  try {
-    const db = getAdminFirestore();
-    await db?.collection('verified_phones').doc(hashPhone(input.phoneDigits)).set({ phone: input.phoneDigits, verifiedAt: new Date() });
-  } catch {
-    // ignore
-  }
   return { token, loginHint: row.purpose === 'login' };
 }
 
@@ -282,11 +270,56 @@ export async function submitProfile(input: ProfileInput): Promise<{ token: strin
   }
   const nonce = randomUUID();
   const { token, hash } = issueSignupToken(phone, 'PROFILE_COMPLETE', nonce);
-  await supabaseAdmin.from('signup_sessions').update({
-    token_hash: hash, state: 'PROFILE_COMPLETE', profile: { ...b, token: undefined },
-    expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), updated_at: new Date().toISOString(),
-  }).eq('phone', phone);
+  const { token: _discarded, ...profile } = b;
+  await updateSignupProfile(phone, {
+    token_hash: hash,
+    state: 'PROFILE_COMPLETE',
+    profile,
+    expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+  });
   return { token };
+}
+
+/** Complete passwordless login after a registered phone owner proves OTP possession. */
+export async function loginWithVerifiedPhone(input:{token:string;platform:'web'|'mobile'}):Promise<{
+  uid:string;role:string;sessionCookie?:string;customToken?:string;
+}>{
+  const {phone}=await requireSessionState(input.token,'PHONE_VERIFIED');
+  const rows=await dbQuery<(import('mysql2/promise').RowDataPacket & {
+    uid:string;email:string|null;full_name:string;status:string;role_slug:string;
+  })[]>(
+    `SELECT u.uid,u.email,u.full_name,u.status,r.slug AS role_slug
+     FROM users u
+     INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
+     INNER JOIN roles r ON r.id=ur.role_id
+     WHERE u.phone=? AND u.status='active'
+     ORDER BY ur.is_primary DESC,r.slug ASC LIMIT 1`,
+    [`+${phone}`],
+  );
+  const user=rows[0];
+  if(!user)throw new OtpFlowError('ACCOUNT_NOT_FOUND','No active EataLyft account is linked to this number.',404);
+  const role=user.role_slug as import('@/lib/auth/types').UserRole;
+
+  await deleteSignupSession(phone);
+  if(input.platform==='mobile'){
+    const customToken=await adminAuth.createCustomToken(user.uid).catch(()=>null);
+    if(!customToken)throw new OtpFlowError('LOGIN_FAILED','Could not complete sign in.',503);
+    return {uid:user.uid,role:canonicalRole(user.role_slug),customToken};
+  }
+
+  const provisionalId=randomUUID();
+  const provisionalRefresh=await signRefreshToken({uid:user.uid,role,sessionId:provisionalId});
+  const sessionId=await createSession({
+    uid:user.uid,role,refreshToken:provisionalRefresh,ipAddress:null,deviceInfo:undefined,
+  });
+  const refreshToken=await signRefreshToken({uid:user.uid,role,sessionId});
+  await rotateRefreshToken(sessionId,refreshToken);
+  const {signSession}=await import('@/lib/session-jwt');
+  const sessionCookie=await signSession({
+    uid:user.uid,role:canonicalRole(user.role_slug),
+    email:user.email,sessionId,
+  });
+  return {uid:user.uid,role:canonicalRole(user.role_slug),sessionCookie};
 }
 
 export interface ActivateResult {
@@ -295,73 +328,95 @@ export interface ActivateResult {
   customToken?: string;
 }
 
-/** Finalize: create Firebase user + Firestore profile + session artifacts. */
+/** Finalize Firebase identity + MariaDB profile, role, wallet and web session. */
 export async function activate(input: { token: string; platform: 'web' | 'mobile'; deviceId?: string | null }): Promise<ActivateResult> {
   const { phone } = await requireSessionState(input.token, 'PROFILE_COMPLETE');
-  const { data: session } = await supabaseAdmin.from('signup_sessions').select('profile').eq('phone', phone).maybeSingle();
-  const profile = ((session as { profile?: Record<string, unknown> } | null)?.profile ?? {}) as Record<string, unknown>;
+  const session = await getSignupSession(phone);
+  if (!session?.profile) throw new OtpFlowError('PROFILE_MISSING', 'Complete your profile before activating the account.', 409);
+  const profile = session.profile;
 
-  // Idempotent: a verified phone maps to exactly one account.
-  const db = getAdminFirestore();
-  if (!db) throw new OtpFlowError('DB_OFFLINE', 'Server not configured.', 503);
-  const existing = await db.collection('users').where('phone', '==', `+${phone}`).limit(1).get().catch(() => null);
-  if (existing && !existing.empty) {
+  const existing = await dbQuery<(import('mysql2/promise').RowDataPacket & { uid:string })[]>(
+    'SELECT uid FROM users WHERE phone=? OR phone=? LIMIT 1',
+    [`+${phone}`,phone],
+  );
+  if (existing.length) {
     await deleteSignupSession(phone);
     throw new OtpFlowError('ALREADY_REGISTERED', 'This number is registered. Please log in.', 409);
   }
 
-  const displayName = String(profile.fullName ?? 'EataLyft User');
-  const email = typeof profile.email === 'string' ? profile.email : undefined;
+  const displayName = String(profile.fullName ?? 'EataLyft User').trim();
+  const email = typeof profile.email === 'string' ? profile.email.trim().toLowerCase() : undefined;
+  const secret = typeof profile.secret === 'string' ? profile.secret : undefined;
+
   const fbUser = await adminAuth.createUser({
     phoneNumber: `+${phone}`,
     displayName,
     ...(email ? { email } : {}),
+    ...(secret ? { password: secret } : {}),
   }).catch((err: unknown) => {
     const code = (err as { code?: string })?.code ?? '';
     if (code.includes('phone-number-already-exists') || code.includes('email-already-exists')) {
-      throw new OtpFlowError('ALREADY_REGISTERED', 'This number is registered. Please log in.', 409);
+      throw new OtpFlowError('ALREADY_REGISTERED', 'This number or email is already registered. Please log in.', 409);
     }
     throw new OtpFlowError('ACCOUNT_FAILED', 'Could not create the account.', 500);
   });
-  const uid = fbUser.uid;
-  await adminAuth.setCustomUserClaims(uid, { role: 'customer' }).catch(() => {});
 
-  const names = displayName.trim().split(/\s+/);
-  // Optional password/PIN: bcrypt-hashed so email+password login works later
-  // (same cost factor as v2 login). OTP/session auth never needs it.
-  const secret = typeof profile.secret === 'string' ? profile.secret : undefined;
-  const passwordHash = secret ? await bcrypt.hash(secret, 12) : null;
-  await db.collection('users').doc(uid).set({
-    firstName: names[0] ?? '',
-    lastName: names.slice(1).join(' ') ?? '',
-    displayName,
-    email: email ?? null,
-    phone: `+${phone}`,
-    phoneDigits: phone,
+  const uid = fbUser.uid;
+  const fullProfile: Record<string, unknown> = {
     dob: profile.dob ?? null,
     country: profile.country ?? null,
     city: profile.city ?? null,
-    role: 'customer',
-    status: 'active',
     kycStatus: 'unverified',
     kycTier: 0,
     referralCode: `EAT-${uid.slice(0, 6).toUpperCase()}`,
     referredBy: profile.referralCode ?? null,
-    termsAcceptedAt: new Date(),
-    hasSecret: passwordHash !== null,
-    ...(passwordHash ? { passwordHash } : {}),
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  }, { merge: true });
+    termsAcceptedAt: new Date().toISOString(),
+  };
+
+  try {
+    await ensureFirebaseUserProfile({
+      uid,
+      email: email ?? null,
+      phone: `+${phone}`,
+      fullName: displayName,
+      role: 'customer',
+      emailVerified: false,
+      phoneVerified: true,
+      profile: fullProfile,
+    });
+  } catch (error) {
+    await adminAuth.deleteUser(uid).catch(() => undefined);
+    const message = error instanceof Error ? error.message : 'PROFILE_CREATE_FAILED';
+    if (message === 'FIREBASE_IDENTITY_CONFLICT' || message === 'PHONE_EXISTS') {
+      throw new OtpFlowError('ALREADY_REGISTERED', 'This number or email is already registered. Please log in.', 409);
+    }
+    throw new OtpFlowError('PROFILE_CREATE_FAILED', 'Could not save your customer profile. Please retry.', 503);
+  }
 
   await deleteSignupSession(phone);
+  await reservePhone(phone, 'registered');
 
   if (input.platform === 'mobile') {
     const customToken = await adminAuth.createCustomToken(uid).catch(() => null);
     if (!customToken) throw new OtpFlowError('ACCOUNT_FAILED', 'Account created — sign in to continue.', 500);
     return { uid, customToken };
   }
+
+  // Create the web session in MariaDB; the HTTP-only cookie contains only the
+  // signed session identifier and role. Server APIs revalidate it against DB.
   const { signSession } = await import('@/lib/session-jwt');
-  const sessionCookie = await signSession({ uid, role: 'customer', email: email ?? null });
+  const signRefresh = signRefreshToken;
+  const provisionalId = randomUUID();
+  const provisionalRefresh = await signRefresh({ uid, role: 'customer', sessionId: provisionalId });
+  const sessionId = await createSession({
+    uid,
+    role: 'customer',
+    refreshToken: provisionalRefresh,
+    ipAddress: null,
+    deviceInfo: undefined,
+  });
+  const refreshToken = await signRefresh({ uid, role: 'customer', sessionId });
+  await rotateRefreshToken(sessionId, refreshToken);
+  const sessionCookie = await signSession({ uid, role: 'customer', email: email ?? null, sessionId });
   return { uid, sessionCookie };
 }

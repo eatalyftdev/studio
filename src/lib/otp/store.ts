@@ -1,8 +1,14 @@
 /**
- * OTP Supabase store (Phase 1, server-only, service role).
- * All reads/writes keyed by hashes; plaintext codes/phones never persist.
+ * MariaDB OTP/signup persistence. No OTP state is written to Supabase or Firestore.
+ * Plaintext OTP codes and phone numbers are never persisted in otp_requests;
+ * only keyed hashes and masked display values are stored.
  */
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { randomUUID } from 'node:crypto';
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbQuery, dbExecute } from '@/lib/db/mysql';
+
+const iso = (value: Date | string | null | undefined): string =>
+  value instanceof Date ? value.toISOString() : value ? new Date(value).toISOString() : '';
 
 export interface OtpRow {
   id: string;
@@ -22,164 +28,199 @@ export interface OtpRow {
   created_at: string;
 }
 
+type OtpDbRow = RowDataPacket & OtpRow & { expires_at: Date|string; created_at: Date|string };
+
+function mapOtp(row: OtpDbRow): OtpRow {
+  return { ...row, expires_at: iso(row.expires_at), created_at: iso(row.created_at) };
+}
+
 export async function latestPendingRequest(phoneHash: string): Promise<OtpRow | null> {
-  const { data } = await supabaseAdmin
-    .from('otp_requests')
-    .select('*')
-    .eq('phone_hash', phoneHash)
-    .eq('status', 'pending')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return (data as OtpRow | null) ?? null;
+  const rows = await dbQuery<OtpDbRow[]>(
+    `SELECT id,phone_hash,phone_masked,channel,code_hash,purpose,expires_at,attempts,max_attempts,
+            status,provider_message_id,delivery_status,ip,device_id,created_at
+     FROM otp_requests WHERE phone_hash=? AND status='pending'
+     ORDER BY created_at DESC LIMIT 1`,
+    [phoneHash],
+  );
+  return rows[0] ? mapOtp(rows[0]) : null;
 }
 
 export async function insertRequest(row: {
-  phone_hash: string;
-  phone_masked: string;
-  country_code: string | null;
-  channel: string;
-  code_hash: string;
-  purpose: string;
-  expires_at: string;
-  max_attempts: number;
-  ip: string | null;
-  device_id: string | null;
+  phone_hash: string; phone_masked: string; country_code: string | null; channel: string;
+  code_hash: string; purpose: string; expires_at: string; max_attempts: number;
+  ip: string | null; device_id: string | null;
 }): Promise<OtpRow> {
-  const { data, error } = await supabaseAdmin.from('otp_requests').insert(row).select('*').single();
-  if (error || !data) throw new Error(error?.message ?? 'OTP_STORE_FAILED');
-  return data as OtpRow;
+  const id = randomUUID();
+  await dbExecute(
+    `INSERT INTO otp_requests
+      (id,phone_hash,phone_masked,country_code,channel,code_hash,purpose,expires_at,max_attempts,ip,device_id)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    [id,row.phone_hash,row.phone_masked,row.country_code,row.channel,row.code_hash,row.purpose,
+     new Date(row.expires_at),row.max_attempts,row.ip,row.device_id],
+  );
+  const rows = await dbQuery<OtpDbRow[]>(
+    `SELECT id,phone_hash,phone_masked,channel,code_hash,purpose,expires_at,attempts,max_attempts,
+            status,provider_message_id,delivery_status,ip,device_id,created_at
+     FROM otp_requests WHERE id=? LIMIT 1`,[id],
+  );
+  if (!rows[0]) throw new Error('OTP_STORE_FAILED');
+  return mapOtp(rows[0]);
 }
 
 export async function expireOlderPending(phoneHash: string, exceptId: string): Promise<void> {
-  await supabaseAdmin.from('otp_requests').update({ status: 'expired' }).eq('phone_hash', phoneHash).eq('status', 'pending').neq('id', exceptId);
+  await dbExecute(
+    `UPDATE otp_requests SET status='expired'
+     WHERE phone_hash=? AND status='pending' AND id<>?`,[phoneHash,exceptId],
+  );
 }
 
 export async function bumpAttempts(id: string, attempts: number, dead: boolean): Promise<void> {
-  await supabaseAdmin.from('otp_requests').update({ attempts, status: dead ? 'failed' : 'pending' }).eq('id', id);
+  await dbExecute(
+    'UPDATE otp_requests SET attempts=?,status=? WHERE id=? AND status=\'pending\'',
+    [attempts,dead?'failed':'pending',id],
+  );
 }
 
 export async function markVerified(id: string): Promise<void> {
-  await supabaseAdmin.from('otp_requests').update({ status: 'verified' }).eq('id', id);
+  await dbExecute("UPDATE otp_requests SET status='verified' WHERE id=? AND status='pending'",[id]);
 }
 
 export async function markExpired(id: string): Promise<void> {
-  await supabaseAdmin.from('otp_requests').update({ status: 'expired' }).eq('id', id);
+  await dbExecute("UPDATE otp_requests SET status='expired' WHERE id=? AND status='pending'",[id]);
 }
 
 export async function updateDelivery(providerMessageId: string, patch: { delivery_status: string; delivery_error?: string | null }): Promise<void> {
-  await supabaseAdmin.from('otp_requests').update(patch).eq('provider_message_id', providerMessageId);
+  await dbExecute(
+    'UPDATE otp_requests SET delivery_status=?,delivery_error=? WHERE provider_message_id=?',
+    [patch.delivery_status,patch.delivery_error ?? null,providerMessageId],
+  );
 }
 
 export async function countRecentSends(phoneHash: string, sinceIso: string): Promise<number> {
-  const { count } = await supabaseAdmin.from('otp_requests').select('id', { count: 'exact', head: true }).eq('phone_hash', phoneHash).gte('created_at', sinceIso);
-  return count ?? 0;
+  const rows = await dbQuery<(RowDataPacket & { total:number|string })[]>(
+    'SELECT COUNT(*) AS total FROM otp_requests WHERE phone_hash=? AND created_at>=?',
+    [phoneHash,new Date(sinceIso)],
+  );
+  return Number(rows[0]?.total ?? 0);
 }
 
 export async function countDeviceSends(deviceId: string, sinceIso: string): Promise<number> {
-  const { count } = await supabaseAdmin.from('otp_requests').select('id', { count: 'exact', head: true }).eq('device_id', deviceId).gte('created_at', sinceIso);
-  return count ?? 0;
+  const rows = await dbQuery<(RowDataPacket & { total:number|string })[]>(
+    'SELECT COUNT(*) AS total FROM otp_requests WHERE device_id=? AND created_at>=?',
+    [deviceId,new Date(sinceIso)],
+  );
+  return Number(rows[0]?.total ?? 0);
 }
 
 export async function countSendsToday(): Promise<number> {
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
-  const { count } = await supabaseAdmin.from('otp_requests').select('id', { count: 'exact', head: true }).gte('created_at', start.toISOString());
-  return count ?? 0;
+  const rows = await dbQuery<(RowDataPacket & { total:number|string })[]>(
+    'SELECT COUNT(*) AS total FROM otp_requests WHERE created_at>=UTC_DATE()',
+  );
+  return Number(rows[0]?.total ?? 0);
 }
 
-export async function countSendsByCountryToday(): Promise<Array<{ country: string; count: number }>> {
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
-  const { data } = await supabaseAdmin
-    .from('otp_requests')
-    .select('country_code')
-    .gte('created_at', start.toISOString())
-    .limit(5000);
-  const map = new Map<string, number>();
-  for (const r of ((data ?? []) as Array<{ country_code: string | null }>)) {
-    const k = r.country_code || '??';
-    map.set(k, (map.get(k) ?? 0) + 1);
-  }
-  return [...map.entries()].map(([country, count]) => ({ country, count })).sort((a, b) => b.count - a.count);
+export async function countSendsByCountryToday(): Promise<Array<{ country:string; count:number }>> {
+  const rows = await dbQuery<(RowDataPacket & { country_code:string|null; total:number|string })[]>(
+    `SELECT country_code,COUNT(*) AS total FROM otp_requests
+     WHERE created_at>=UTC_DATE() GROUP BY country_code ORDER BY total DESC`,
+  );
+  return rows.map(row=>({country:row.country_code || '??',count:Number(row.total)}));
 }
-
-// ── Blocks ───────────────────────────────────────────────────────
 
 export interface BlockRow {
-  subject_type: string;
-  subject_value: string;
-  reason: string;
-  blocked_until: string;
-  strike_count: number;
+  subject_type: string; subject_value: string; reason: string;
+  blocked_until: string; strike_count: number;
 }
 
+type BlockDbRow = RowDataPacket & BlockRow & { blocked_until:Date|string };
+
 export async function activeBlock(subjectType: string, subjectValue: string): Promise<BlockRow | null> {
-  const { data } = await supabaseAdmin.from('otp_blocks').select('*').eq('subject_type', subjectType).eq('subject_value', subjectValue).maybeSingle();
-  const row = (data as BlockRow | null) ?? null;
-  if (!row) return null;
-  if (new Date(row.blocked_until).getTime() <= Date.now()) return null;
-  return row;
+  const rows=await dbQuery<BlockDbRow[]>(
+    'SELECT subject_type,subject_value,reason,blocked_until,strike_count FROM otp_blocks WHERE subject_type=? AND subject_value=? LIMIT 1',
+    [subjectType,subjectValue],
+  );
+  if(!rows[0])return null;
+  return {...rows[0],blocked_until:iso(rows[0].blocked_until)};
 }
 
 export async function recordStrike(subjectType: string, subjectValue: string, reason: string, blockHours: number): Promise<BlockRow> {
-  const existing = await supabaseAdmin.from('otp_blocks').select('*').eq('subject_type', subjectType).eq('subject_value', subjectValue).maybeSingle();
-  const prev = (existing.data as BlockRow | null) ?? null;
-  const strikes = (prev?.strike_count ?? 0) + 1;
-  // Escalation handled by caller ( ladder[strikes-1] ); this persists one rung.
-  const { data, error } = await supabaseAdmin.from('otp_blocks').upsert(
-    {
-      subject_type: subjectType,
-      subject_value: subjectValue,
-      reason,
-      blocked_until: new Date(Date.now() + blockHours * 3_600_000).toISOString(),
-      strike_count: strikes,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'subject_type,subject_value' },
-  ).select('*').maybeSingle();
-  if (error || !data) throw new Error(error?.message ?? 'BLOCK_STORE_FAILED');
-  return data as BlockRow;
+  const until=new Date(Date.now()+blockHours*3_600_000);
+  await dbExecute(
+    `INSERT INTO otp_blocks (subject_type,subject_value,reason,blocked_until,strike_count)
+     VALUES (?,?,?,?,1)
+     ON DUPLICATE KEY UPDATE reason=VALUES(reason),blocked_until=VALUES(blocked_until),
+       strike_count=strike_count+1,updated_at=UTC_TIMESTAMP(3)`,
+    [subjectType,subjectValue,reason,until],
+  );
+  const row=await activeBlock(subjectType,subjectValue);
+  if(!row)throw new Error('BLOCK_STORE_FAILED');
+  return row;
 }
 
 export async function clearBlock(subjectType: string, subjectValue: string): Promise<void> {
-  await supabaseAdmin.from('otp_blocks').delete().eq('subject_type', subjectType).eq('subject_value', subjectValue);
+  await dbExecute('DELETE FROM otp_blocks WHERE subject_type=? AND subject_value=?',[subjectType,subjectValue]);
 }
-
-// ── Signup sessions ──────────────────────────────────────────────
 
 export interface SignupSessionRow {
-  phone: string;
-  token_hash: string;
-  state: string;
-  expires_at: string;
+  phone: string; token_hash: string; state: string; expires_at: string;
+  profile?: Record<string,unknown>|null;
 }
+
+type SignupDbRow = RowDataPacket & {
+  phone:string;token_hash:string;state:string;expires_at:Date|string;profile_json:unknown;
+};
 
 export async function getSignupSession(phoneDigits: string): Promise<SignupSessionRow | null> {
-  const { data } = await supabaseAdmin.from('signup_sessions').select('*').eq('phone', phoneDigits).maybeSingle();
-  return (data as SignupSessionRow | null) ?? null;
+  const rows=await dbQuery<SignupDbRow[]>(
+    'SELECT phone,token_hash,state,expires_at,profile_json FROM signup_sessions WHERE phone=? LIMIT 1',
+    [phoneDigits],
+  );
+  const row=rows[0];
+  if(!row)return null;
+  let profile:Record<string,unknown>|null=null;
+  if(row.profile_json && typeof row.profile_json==='object')profile=row.profile_json as Record<string,unknown>;
+  else if(typeof row.profile_json==='string'){try{profile=JSON.parse(row.profile_json) as Record<string,unknown>;}catch{profile=null;}}
+  return {phone:row.phone,token_hash:row.token_hash,state:row.state,expires_at:iso(row.expires_at),profile};
 }
 
-export async function putSignupSession(row: { phone: string; token_hash: string; state: string; expires_at: string }): Promise<void> {
-  const { error } = await supabaseAdmin.from('signup_sessions').upsert(
-    { ...row, updated_at: new Date().toISOString() },
-    { onConflict: 'phone' },
+export async function putSignupSession(row: {
+  phone:string;token_hash:string;state:string;expires_at:string;profile?:Record<string,unknown>|null;
+}): Promise<void> {
+  await dbExecute(
+    `INSERT INTO signup_sessions (phone,token_hash,state,profile_json,expires_at)
+     VALUES (?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),state=VALUES(state),
+       profile_json=VALUES(profile_json),expires_at=VALUES(expires_at),updated_at=UTC_TIMESTAMP(3)`,
+    [row.phone,row.token_hash,row.state,row.profile?JSON.stringify(row.profile):null,new Date(row.expires_at)],
   );
-  if (error) throw new Error(error.message);
+}
+
+export async function updateSignupProfile(phone:string, row:{
+  token_hash:string;state:string;profile:Record<string,unknown>;expires_at:string;
+}):Promise<void>{
+  const result=await dbExecute(
+    `UPDATE signup_sessions SET token_hash=?,state=?,profile_json=?,expires_at=?,updated_at=UTC_TIMESTAMP(3)
+     WHERE phone=?`,
+    [row.token_hash,row.state,JSON.stringify(row.profile),new Date(row.expires_at),phone],
+  );
+  if(result.affectedRows!==1)throw new Error('SIGNUP_SESSION_NOT_FOUND');
 }
 
 export async function deleteSignupSession(phoneDigits: string): Promise<void> {
-  await supabaseAdmin.from('signup_sessions').delete().eq('phone', phoneDigits);
+  await dbExecute('DELETE FROM signup_sessions WHERE phone=?',[phoneDigits]);
 }
 
-// ── Reserved phones ──────────────────────────────────────────────
-
-export async function isReserved(phoneDigits: string): Promise<{ reserved: boolean; reason: string | null }> {
-  const { data } = await supabaseAdmin.from('reserved_phones').select('reason').eq('phone', phoneDigits).maybeSingle();
-  const row = (data as { reason: string } | null) ?? null;
-  return row ? { reserved: true, reason: row.reason } : { reserved: false, reason: null };
+export async function isReserved(phoneDigits: string): Promise<{reserved:boolean;reason:string|null}> {
+  const rows=await dbQuery<(RowDataPacket & {reason:string})[]>(
+    'SELECT reason FROM reserved_phones WHERE phone=? LIMIT 1',[phoneDigits],
+  );
+  return rows[0]?{reserved:true,reason:rows[0].reason}:{reserved:false,reason:null};
 }
 
-export async function reservePhone(phoneDigits: string, reason: 'registered' | 'deleted' | 'blocked'): Promise<void> {
-  await supabaseAdmin.from('reserved_phones').upsert({ phone: phoneDigits, reason }, { onConflict: 'phone' });
+export async function reservePhone(phoneDigits: string, reason:'registered'|'deleted'|'blocked'):Promise<void>{
+  await dbExecute(
+    `INSERT INTO reserved_phones (phone,reason) VALUES (?,?)
+     ON DUPLICATE KEY UPDATE reason=VALUES(reason)`,
+    [phoneDigits,reason],
+  );
 }

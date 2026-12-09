@@ -13,7 +13,6 @@ import { getAuth, getDb } from '@/ai/firebase';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 const ADMIN_UID = process.env.ADMIN_UID || '';
-const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL || '';
 
 const ROLE_COLLECTION_MAP: Record<string, string> = {
     user: 'users', customer: 'users',
@@ -94,113 +93,25 @@ interface AssignPayload { missionId: string; missionType: string; partnerId: str
    Call once from the admin panel — bypasses all rules.
 ======================================================== */
 export async function bootstrapSuperAdminAction() {
-    const db = getDb();
-    if (!db) return { success: false, error: 'Database offline' };
-    try {
-        await db.collection('admins').doc(ADMIN_UID).set({
-            id: ADMIN_UID,
-            email: SUPER_ADMIN_EMAIL,
-            displayName: 'Super Administrator',
-            role: 'super_admin',
-            permissions: ['*'],
-            isSuperAdmin: true,
-            createdAt: Timestamp.now(),
-            createdBy: ADMIN_UID,
-        }, { merge: true });
-        return { success: true };
-    } catch (e) {
-        return { success: false, error: (e as Error).message };
-    }
+    return { success:false, error:'Legacy Firestore bootstrap is disabled. Use npm run seed:admin to provision the MariaDB super administrator.' };
 }
 
-/* ========================================================
-   👤 ADMIN ROLE MANAGEMENT
-======================================================== */
-export async function createAdminAction(data: {
-    email: string;
-    password: string;
-    displayName: string;
-    role: 'super_admin' | 'admin';
-    permissions: string[];
-    createdBy: string;
+export async function createAdminAction(_data: {
+    email:string;password:string;displayName:string;role:'super_admin'|'admin';permissions:string[];createdBy:string;
 }) {
-    const authAdmin = getAuth();
-    const db = getDb();
-    if (!authAdmin || !db) return { success: false, error: 'Admin SDK offline' };
-    try {
-        const userRecord = await authAdmin.createUser({
-            email: data.email,
-            password: data.password,
-            displayName: data.displayName,
-        });
-        const uid = userRecord.uid;
-        await authAdmin.setCustomUserClaims(uid, { role: data.role });
-        await db.collection('admins').doc(uid).set({
-            id: uid,
-            email: data.email,
-            displayName: data.displayName,
-            role: data.role,
-            permissions: data.role === 'super_admin' ? ['*'] : data.permissions,
-            isSuperAdmin: data.role === 'super_admin',
-            createdAt: Timestamp.now(),
-            createdBy: data.createdBy,
-        });
-        return { success: true, uid };
-    } catch (e) {
-        return { success: false, error: (e as Error).message };
-    }
+    return {success:false,error:'Legacy Firestore admin creation is disabled. Use the MariaDB-backed User Management API.'};
 }
 
-export async function updateAdminPermissionsAction(uid: string, permissions: string[], role?: string) {
-    const db = getDb();
-    if (!db) return { success: false, error: 'Database offline' };
-    if (uid === ADMIN_UID) return { success: false, error: 'Cannot modify the super admin.' };
-    try {
-        const updates: { permissions: string[]; updatedAt: Timestamp; role?: string; isSuperAdmin?: boolean } = { permissions, updatedAt: Timestamp.now() };
-        if (role) { updates.role = role; updates.isSuperAdmin = role === 'super_admin'; }
-        await db.collection('admins').doc(uid).update(updates);
-        return { success: true };
-    } catch (e) {
-        return { success: false, error: (e as Error).message };
-    }
+export async function updateAdminPermissionsAction(_uid:string,_permissions:string[],_role?:string) {
+    return {success:false,error:'Legacy Firestore permission updates are disabled. Use MariaDB Roles & Permissions.'};
 }
 
-export async function deleteAdminAction(uid: string) {
-    const authAdmin = getAuth();
-    const db = getDb();
-    if (!authAdmin || !db) return { success: false, error: 'Admin SDK offline' };
-    if (uid === ADMIN_UID) return { success: false, error: 'Cannot delete the super admin.' };
-    try {
-        await authAdmin.deleteUser(uid).catch(() => {});
-        await db.collection('admins').doc(uid).delete();
-        return { success: true };
-    } catch (e) {
-        return { success: false, error: (e as Error).message };
-    }
+export async function deleteAdminAction(_uid:string) {
+    return {success:false,error:'Legacy Firestore admin deletion is disabled. Use MariaDB-backed User Management.'};
 }
 
 export async function listAdminsAction() {
-    const db = getDb();
-    if (!db) return { success: false, admins: [], error: 'Database offline' };
-    try {
-        const snap = await db.collection('admins').orderBy('createdAt', 'desc').get();
-        const admins = snap.docs.map((d) => {
-            const data = d.data();
-            return {
-                id: d.id,
-                email: data.email || '',
-                displayName: data.displayName || '',
-                role: data.role || 'admin',
-                permissions: data.permissions || [],
-                isSuperAdmin: data.isSuperAdmin || false,
-                createdAt: data.createdAt?._seconds ? new Date(data.createdAt._seconds * 1000).toISOString() : null,
-                createdBy: data.createdBy || '',
-            };
-        });
-        return { success: true, admins };
-    } catch (e: any) {
-        return { success: false, admins: [], error: e.message };
-    }
+    return {success:false,admins:[],error:'Legacy Firestore admin listing is disabled. Use GET /api/admin/users.'};
 }
 
 export async function refundMissionAction(missionId: string, missionType: 'Ride' | 'Parcel' | 'Food', reason?: string) {
@@ -1114,138 +1025,32 @@ export interface RoleRecord {
   updatedAt?: string | null;
 }
 
-export async function listRolesAction(): Promise<{ success: boolean; roles: RoleRecord[]; error?: string }> {
-  const db = getDb();
-  if (!db) return { success: false, roles: [], error: 'Database offline' };
-  try {
-    const snap = await db.collection('roles').orderBy('createdAt', 'desc').get();
-    const roles = snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        name: data.name || '',
-        description: data.description || '',
-        permissions: data.permissions || [],
-        isSystem: data.isSystem || false,
-        createdBy: data.createdBy || '',
-        createdAt: data.createdAt?._seconds ? new Date(data.createdAt._seconds * 1000).toISOString() : null,
-        updatedAt: data.updatedAt?._seconds ? new Date(data.updatedAt._seconds * 1000).toISOString() : null,
-      } as RoleRecord;
-    });
-    return { success: true, roles };
-  } catch (e: any) {
-    return { success: false, roles: [], error: e.message };
-  }
+export async function listRolesAction(): Promise<{ success:boolean; roles:RoleRecord[]; error?:string }> {
+  return {success:false,roles:[],error:'Legacy Firestore role listing is disabled. Use GET /api/admin/roles.'};
 }
 
-export async function createRoleAction(data: {
-  name: string;
-  description: string;
-  permissions: string[];
-  createdBy: string;
-}): Promise<{ success: boolean; id?: string; error?: string }> {
-  const db = getDb();
-  if (!db) return { success: false, error: 'Database offline' };
-  try {
-    const ref = await db.collection('roles').add({
-      name: data.name,
-      description: data.description,
-      permissions: data.permissions,
-      isSystem: false,
-      createdBy: data.createdBy,
-      createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    });
-    await writeAuditLog({
-      action: 'role_created',
-      actorId: data.createdBy,
-      targetId: ref.id,
-      targetType: 'role',
-      details: { name: data.name, permissions: data.permissions },
-    });
-    return { success: true, id: ref.id };
-  } catch (e: any) {
-    return { success: false, error: e.message };
-  }
+export async function createRoleAction(_data:{
+  name:string;description:string;permissions:string[];createdBy:string;
+}):Promise<{success:boolean;id?:string;error?:string}>{
+  return {success:false,error:'Legacy Firestore role creation is disabled. Use POST /api/admin/roles.'};
 }
 
 export async function updateRoleAction(
-  roleId: string,
-  data: { name?: string; description?: string; permissions?: string[] },
-  updatedBy: string
-): Promise<{ success: boolean; error?: string }> {
-  const db = getDb();
-  if (!db) return { success: false, error: 'Database offline' };
-  try {
-    const roleRef = db.collection('roles').doc(roleId);
-    const roleSnap = await roleRef.get();
-    if (!roleSnap.exists) return { success: false, error: 'Role not found' };
-    if (roleSnap.data()?.isSystem) return { success: false, error: 'Cannot modify a system role' };
-
-    await roleRef.update({ ...data, updatedAt: Timestamp.now() });
-    await writeAuditLog({
-      action: 'role_updated',
-      actorId: updatedBy,
-      targetId: roleId,
-      targetType: 'role',
-      details: data,
-    });
-    return { success: true };
-  } catch (e: any) {
-    return { success: false, error: e.message };
-  }
+  _roleId:string,_data:{name?:string;description?:string;permissions?:string[]},_updatedBy:string
+):Promise<{success:boolean;error?:string}>{
+  return {success:false,error:'Legacy Firestore role updates are disabled. Use PATCH /api/admin/roles/:roleId.'};
 }
 
 export async function deleteRoleAction(
-  roleId: string,
-  deletedBy: string
-): Promise<{ success: boolean; error?: string }> {
-  const db = getDb();
-  if (!db) return { success: false, error: 'Database offline' };
-  try {
-    const roleRef = db.collection('roles').doc(roleId);
-    const roleSnap = await roleRef.get();
-    if (!roleSnap.exists) return { success: false, error: 'Role not found' };
-    if (roleSnap.data()?.isSystem) return { success: false, error: 'Cannot delete a system role' };
-
-    await roleRef.delete();
-    await writeAuditLog({
-      action: 'role_deleted',
-      actorId: deletedBy,
-      targetId: roleId,
-      targetType: 'role',
-      details: { name: roleSnap.data()?.name },
-    });
-    return { success: true };
-  } catch (e: any) {
-    return { success: false, error: e.message };
-  }
+  _roleId:string,_deletedBy:string
+):Promise<{success:boolean;error?:string}>{
+  return {success:false,error:'Legacy Firestore role deletion is disabled. Use DELETE /api/admin/roles/:roleId.'};
 }
 
 export async function assignRoleToAdminAction(
-  adminId: string,
-  roleId: string | null,
-  assignedBy: string
-): Promise<{ success: boolean; error?: string }> {
-  const db = getDb();
-  if (!db) return { success: false, error: 'Database offline' };
-  if (adminId === ADMIN_UID) return { success: false, error: 'Cannot modify the super admin.' };
-  try {
-    await db.collection('admins').doc(adminId).update({
-      roleId: roleId || null,
-      updatedAt: Timestamp.now(),
-    });
-    await writeAuditLog({
-      action: 'role_assigned',
-      actorId: assignedBy,
-      targetId: adminId,
-      targetType: 'admin',
-      details: { roleId },
-    });
-    return { success: true };
-  } catch (e: any) {
-    return { success: false, error: e.message };
-  }
+  _adminId:string,_roleId:string|null,_assignedBy:string
+):Promise<{success:boolean;error?:string}>{
+  return {success:false,error:'Legacy Firestore roleId assignment is disabled. Assign an effective MariaDB role through PATCH /api/admin/users/:uid/role.'};
 }
 
 /* ========================================================
