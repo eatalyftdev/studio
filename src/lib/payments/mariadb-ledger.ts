@@ -57,9 +57,9 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
       accountIds,
     );
     if (accountRows.length !== accountIds.length) throw new Error('LEDGER_ACCOUNT_NOT_FOUND');
-    const accounts = new Map<number, { balance: bigint; currency: string; status: string }>();
+    const accounts = new Map<number, { balance: bigint; currency: string; status: string; kind: string }>();
     for (const row of accountRows) {
-      accounts.set(Number(row.id), { balance: BigInt(row.balance_minor), currency: row.currency, status: row.status });
+      accounts.set(Number(row.id), { balance: BigInt(row.balance_minor), currency: row.currency, status: row.status, kind: row.kind });
     }
     for (const leg of input.legs) {
       const account = accounts.get(leg.accountId)!;
