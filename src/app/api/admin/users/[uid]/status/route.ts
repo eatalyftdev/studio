@@ -21,6 +21,16 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
   const parsed=BodySchema.safeParse(raw);
   if(!parsed.success)return NextResponse.json({error:'VALIDATION_ERROR'},{status:400});
   try{
+    const roleRows=await dbQuery<(import('mysql2/promise').RowDataPacket & {slug:string})[]>(
+      `SELECT r.slug FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+       WHERE ur.uid=? AND ur.status='active'`,[uid],
+    );
+    if(roleRows.some(row=>row.slug==='super_admin'))
+      return NextResponse.json({error:'SUPER_ADMIN_PROTECTED'},{status:403});
+    if(roleRows.some(row=>['admin','super_admin','accountant'].includes(row.slug))){
+      const adminGate=await requireWebPermission(request,'admins.manage');
+      if(adminGate.error)return adminGate.error;
+    }
     const result=await dbExecute('UPDATE users SET status=?,updated_at=UTC_TIMESTAMP(3) WHERE uid=? AND status<>'deleted'',[parsed.data.status,uid]);
     if(result.affectedRows!==1)return NextResponse.json({error:'USER_NOT_FOUND'},{status:404});
     await adminAuth.updateUser(uid,{disabled:parsed.data.status==='suspended'}).catch(()=>undefined);
