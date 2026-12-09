@@ -72,7 +72,7 @@ export async function DELETE(request:NextRequest,context:{params:Promise<{roleId
       if(!rows.length)throw new Error('ROLE_NOT_FOUND');
       if(Number((rows[0] as {is_system:number}).is_system)===1)throw new Error('SYSTEM_ROLE_IMMUTABLE');
       const [assigned]=await connection.execute<RowDataPacket[]>(
-        "SELECT uid FROM user_roles WHERE role_id=? AND status='active' LIMIT 1",[Number(roleId)],
+        'SELECT uid FROM user_roles WHERE role_id=? LIMIT 1',[Number(roleId)],
       );
       if(assigned.length)throw new Error('ROLE_IN_USE');
       await connection.execute('DELETE FROM roles WHERE id=?',[Number(roleId)]);
