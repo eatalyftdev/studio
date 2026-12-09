@@ -56,13 +56,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
        FROM users u
        INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
        INNER JOIN roles r ON r.id=ur.role_id
-       WHERE u.uid=? AND u.status='active'
+       WHERE u.uid=?
        ORDER BY ur.is_primary DESC,r.slug ASC`,
       [decoded.uid],
     );
     if (!rows.length) {
       return NextResponse.json(
-        {error:'PROFILE_NOT_FOUND',code:'PROFILE_NOT_FOUND',detail:'No active EataLyft profile is assigned to this Firebase identity.'},
+        {error:'PROFILE_NOT_FOUND',code:'PROFILE_NOT_FOUND',detail:'No EataLyft role is assigned to this Firebase identity.'},
+        {status:403},
+      );
+    }
+    if(rows[0].status!=='active'){
+      const pending=rows[0].status==='pending';
+      return NextResponse.json(
+        {error:pending?'ACCOUNT_PENDING':'ACCOUNT_INACTIVE',code:pending?'ACCOUNT_PENDING':'ACCOUNT_INACTIVE',
+         detail:pending?'Your account is awaiting approval.':'This account is not active.'},
         {status:403},
       );
     }
