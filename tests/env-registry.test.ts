@@ -48,29 +48,30 @@ test('MISSING_ENV format carries names, used-by, purpose — never values', () =
 });
 
 test('fully-configured boot env reports ok', () => {
-  const saved: Record<string, string | undefined> = {};
   const stub: Record<string, string> = {
-    SESSION_JWT_SECRET: 'test-secret-at-least-32-chars-long!!',
-    AUTH_TOKEN_SECRET: 'test-secret-at-least-32-chars-long!!',
-    ADMIN_SECRET: 'test-admin-secret-16',
-    CRON_SECRET: 'test-cron-secret-16',
+    SESSION_JWT_SECRET: 'test-session-secret-at-least-32-characters-long',
+    AUTH_TOKEN_SECRET: 'test-auth-token-secret-at-least-32-characters-long',
+    ADMIN_SECRET: 'test-admin-secret-at-least-16',
+    CRON_SECRET: 'test-cron-secret-at-least-16',
     NEXT_PUBLIC_APP_URL: 'http://localhost:5000',
-    NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon-key-at-least-20-chars',
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key-20+chars',
+    DB_HOST: '127.0.0.1',
+    DB_PORT: '3306',
+    DB_USERNAME: 'test-user',
+    DB_PASSWORD: 'test-db-password',
+    DB_DATABASE: 'eatalyftcm_staging',
   };
-  for (const [k, v] of Object.entries(stub)) {
-    saved[k] = process.env[k];
-    process.env[k] = v;
+  const saved: Record<string, string | undefined> = {};
+  for (const key of Object.keys(stub)) {
+    saved[key] = process.env[key];
+    process.env[key] = stub[key];
   }
   try {
-    assert.equal(missingBootEnv().length, 0);
+    assert.deepEqual(missingBootEnv(), []);
     assert.equal(envStatus().ok, true);
   } finally {
-    for (const k of Object.keys(stub)) {
-      if (saved[k] === undefined) delete process.env[k];
-      else process.env[k] = saved[k];
+    for (const key of Object.keys(stub)) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
     }
   }
 });
