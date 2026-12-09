@@ -25,14 +25,16 @@ export async function GET(request:NextRequest){
   try{
     const rows=await dbQuery<(RowDataPacket & {
       uid:string;email:string|null;phone:string|null;full_name:string;status:string;
-      profile_json:unknown;roles:string|null;
+      profile_json:unknown;roles:string|null;wallet_balance_minor:number|string|null;
     })[]>(
       `SELECT u.uid,u.email,u.phone,u.full_name,u.status,u.profile_json,
-              GROUP_CONCAT(DISTINCT r.slug ORDER BY ur.is_primary DESC,r.slug SEPARATOR ',') AS roles
+              GROUP_CONCAT(DISTINCT r.slug ORDER BY ur.is_primary DESC,r.slug SEPARATOR ',') AS roles,
+              w.available_balance_minor AS wallet_balance_minor
        FROM users u
        LEFT JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
        LEFT JOIN roles r ON r.id=ur.role_id
-       GROUP BY u.uid,u.email,u.phone,u.full_name,u.status,u.profile_json
+       LEFT JOIN wallets w ON w.uid=u.uid
+       GROUP BY u.uid,u.email,u.phone,u.full_name,u.status,u.profile_json,w.available_balance_minor
        ORDER BY u.created_at DESC LIMIT 500`,
     );
     return NextResponse.json({users:rows.map(row=>{
@@ -46,6 +48,7 @@ export async function GET(request:NextRequest){
         firstName:names[0]||'',lastName:names.slice(1).join(''),
         fullName:row.full_name,role:roles[0]||'',roles,status:row.status,
         kycStatus:profile.kycStatus||'unverified',kycTier:profile.kycTier||0,
+        walletBalance:Number(row.wallet_balance_minor||0),points:Number(profile.points||0),
       };
     })},{headers:{'Cache-Control':'no-store, private'}});
   }catch(error){
