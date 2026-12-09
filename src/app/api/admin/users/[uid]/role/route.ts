@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2/promise';
-import { dbQuery, dbExecute, withMysqlTransaction } from '@/lib/db/mysql';
+import { withMysqlTransaction } from '@/lib/db/mysql';
 import { revokeAllSessions } from '@/lib/auth/session-store';
 import { isAdminRole } from '@/lib/auth/role-canonical';
 import { requireWebPermission } from '@/lib/auth/web-session';
