@@ -54,16 +54,17 @@ export const BOOT_ENV: EnvSpec[] = [
   { key: 'ADMIN_SECRET', usedBy: 'src/app/api/fx/*, scripts/*admin*', purpose: 'Admin header auth + FX fallback secret', boot: true, schema: minSecret(16) },
   { key: 'CRON_SECRET', usedBy: 'src/app/api/fx/refresh/route.ts, vercel.json', purpose: 'Bearer token for scheduled FX refresh', boot: true, schema: minSecret(16) },
   { key: 'NEXT_PUBLIC_APP_URL', usedBy: 'src/lib/site.ts, auth callbacks, OTP links', purpose: 'Canonical app origin, no trailing slash', boot: true, schema: urlLike },
-  { key: 'NEXT_PUBLIC_SUPABASE_URL', usedBy: 'supabase-js browser client', purpose: 'Supabase project URL', boot: true, schema: urlLike },
-  { key: 'NEXT_PUBLIC_SUPABASE_ANON_KEY', usedBy: 'supabase-js browser client', purpose: 'Supabase anon key (RLS enforced)', boot: true, schema: minSecret(20) },
-  { key: 'SUPABASE_URL', usedBy: 'server supabase clients', purpose: 'Supabase project URL (server scope)', boot: true, schema: urlLike },
-  { key: 'SUPABASE_SERVICE_ROLE_KEY', usedBy: 'admin routes, edge create-user-by-admin', purpose: 'Service-role key — bypasses RLS, server only', boot: true, schema: minSecret(20) },
+  { key: 'DB_HOST', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB server hostname or 127.0.0.1', boot: true },
+  { key: 'DB_PORT', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB TCP port (normally 3306)', boot: true, schema: z.string().regex(/^\\d{2,5}$/) },
+  { key: 'DB_USERNAME', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB application user', boot: true },
+  { key: 'DB_PASSWORD', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB application password (never log)', boot: true, schema: z.string().min(1) },
+  { key: 'DB_DATABASE', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB application database name', boot: true },
 ];
 
 /** Non-boot keys reported per subsystem by /api/health/env + env:check. */
 export const FEATURE_ENV: EnvSpec[] = [
   // Firebase public (client)
-  { key: 'NEXT_PUBLIC_FIREBASE_API_KEY', usedBy: 'src/lib/firebase.ts', purpose: 'Firebase browser key', boot: false },
+  { key: 'NEXT_PUBLIC_FIREBASE_API_KEY', usedBy: 'src/lib/firebase.ts and Firebase Identity Toolkit auth routes', purpose: 'Firebase browser/API key (public identifier)', boot: false },
   { key: 'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN', usedBy: 'src/lib/firebase.ts', purpose: 'Firebase auth domain', boot: false },
   { key: 'NEXT_PUBLIC_FIREBASE_PROJECT_ID', usedBy: 'src/lib/firebase.ts', purpose: 'Firebase project ID', boot: false },
   { key: 'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET', usedBy: 'src/lib/firebase.ts', purpose: 'Firebase storage bucket', boot: false },
