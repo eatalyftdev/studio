@@ -14,6 +14,20 @@ import { useGiftCards } from '@/hooks/use-gift-cards';
 
 const xaf = (n: number) => `${Math.round(n).toLocaleString('en-US')} XAF`;
 
+const BRAND_LOGOS: Record<string, string> = {
+  netflix: 'netflix',
+  spotify: 'spotify',
+  steam: 'steam',
+  playstation: 'playstation',
+  xbox: 'xbox',
+  apple: 'apple',
+  googleplay: 'googleplay',
+  amazon: 'amazon',
+  uber: 'uber',
+  airbnb: 'airbnb',
+};
+
+
 const steps = [
   { icon: Search, title: 'gc_step1_title', desc: 'gc_step1_desc' },
   { icon: Gift, title: 'gc_step2_title', desc: 'gc_step2_desc' },
@@ -44,9 +58,26 @@ function GiftCardTile({ product, amount, onAmount, onBuy }: {
         )}
       >
         <div aria-hidden="true" className="absolute -right-8 -top-10 size-32 rounded-full bg-white/15 blur-2xl" />
-        <div className="relative">
-          <p className="text-lg font-bold tracking-tight">{product.brand}</p>
-          <p className="text-[11px] font-semibold text-white/80">{product.category}</p>
+        <div className="relative flex items-center gap-3">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/95 p-2 shadow-lg">
+            {BRAND_LOGOS[product.id] ? (
+              <img
+                src={`https://cdn.simpleicons.org/${BRAND_LOGOS[product.id]}/111827`}
+                alt=""
+                width={32}
+                height={32}
+                loading="lazy"
+                className="max-h-8 max-w-8 object-contain"
+                onError={(event) => { event.currentTarget.style.display = 'none'; }}
+              />
+            ) : (
+              <span className="text-lg font-black text-slate-900">{product.brand.charAt(0)}</span>
+            )}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold tracking-tight">{product.brand}</p>
+            <p className="text-[11px] font-semibold text-white/80">{product.category}</p>
+          </div>
         </div>
         {product.popular && (
           <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/15 px-2 py-0.5 text-[10px] font-bold ring-1 ring-white/25">
