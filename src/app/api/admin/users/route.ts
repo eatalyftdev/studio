@@ -4,7 +4,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { dbQuery } from '@/lib/db/mysql';
 import { adminAuth } from '@/lib/firebase/admin';
 import { ensureFirebaseUserProfile } from '@/lib/auth/mariadb-users';
-import { isValidRole } from '@/lib/auth/collections';
+import { ROLE_META, type Role } from '@/lib/auth/roles';
 import { requireWebPermission } from '@/lib/auth/web-session';
 import { isAdminRole } from '@/lib/auth/role-canonical';
 
@@ -66,13 +66,33 @@ export async function POST(request:NextRequest){
   const parsed=CreateSchema.safeParse(raw);
   if(!parsed.success)return NextResponse.json({error:'VALIDATION_ERROR',issues:parsed.error.issues},{status:400});
   const data=parsed.data;
-  if(!isValidRole(data.role))return NextResponse.json({error:'INVALID_ROLE'},{status:400});
-  if(isAdminRole(data.role)){
-    if(data.role==='super_admin' && gate.auth.role!=='superadmin')
-      return NextResponse.json({error:'FORBIDDEN'},{status:403});
+  const roleRows=await dbQuery<(RowDataPacket & {
+    id:number;slug:string;is_system:number;permission_slug:string|null;
+  })[]>(
+    `SELECT r.id,r.slug,r.is_system,p.slug AS permission_slug
+       FROM roles r
+       LEFT JOIN role_permissions rp ON rp.role_id=r.id
+       LEFT JOIN permissions p ON p.id=rp.permission_id
+      WHERE r.slug=?
+      ORDER BY p.slug`,
+    [data.role],
+  );
+  if(!roleRows.length)return NextResponse.json({error:'INVALID_ROLE'},{status:400});
+  const rolePermissions=new Set(roleRows.map(row=>row.permission_slug).filter((value):value is string=>Boolean(value)));
+  const privilegedPermissions=new Set([
+    'admins.manage','roles.manage','permissions.manage','users.manage',
+    'settings.manage','finance.manage','fees.manage','pricing.manage',
+  ]);
+  const requiresSuperAdmin=isAdminRole(data.role)||[...rolePermissions].some(permission=>privilegedPermissions.has(permission));
+  if(requiresSuperAdmin){
+    if(gate.auth.role!=='superadmin')return NextResponse.json({error:'FORBIDDEN'},{status:403});
     const adminGate=await requireWebPermission(request,'admins.manage');
     if(adminGate.error)return adminGate.error;
   }
+
+  const defaultStatus = ['user','customer','rider'].includes(data.role)
+    ? 'active'
+    : (ROLE_META[data.role as Role]?.defaultStatus ?? 'pending');
 
   let createdUid:string|undefined;
   try{
