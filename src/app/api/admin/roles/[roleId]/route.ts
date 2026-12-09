@@ -36,12 +36,15 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{roleId:
         );
       }
       if(parsed.data.permissions){
-        const [found]=await connection.execute<RowDataPacket[]>(
-          `SELECT id,slug FROM permissions WHERE slug IN (${parsed.data.permissions.map(()=>'?').join(',')})`,
-          parsed.data.permissions,
-        );
-        const permissions=found as Array<{id:number;slug:string}>;
-        if(permissions.length!==new Set(parsed.data.permissions).size)throw new Error('UNKNOWN_PERMISSION');
+        let permissions:Array<{id:number;slug:string}>=[];
+        if(parsed.data.permissions.length){
+          const [found]=await connection.execute<RowDataPacket[]>(
+            `SELECT id,slug FROM permissions WHERE slug IN (${parsed.data.permissions.map(()=>'?').join(',')})`,
+            parsed.data.permissions,
+          );
+          permissions=found as Array<{id:number;slug:string}>;
+          if(permissions.length!==new Set(parsed.data.permissions).size)throw new Error('UNKNOWN_PERMISSION');
+        }
         await connection.execute('DELETE FROM role_permissions WHERE role_id=?',[Number(roleId)]);
         for(const permission of permissions){
           await connection.execute('INSERT INTO role_permissions (role_id,permission_id) VALUES (?,?)',[Number(roleId),permission.id]);
