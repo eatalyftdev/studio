@@ -30,7 +30,7 @@ export async function processOutboxBatch(limit=20) {
     return rows;
   });
   const db=getDb();
-  const results=[];
+  const results: Array<{ id: number; status: 'processed' | 'failed'; error?: string }> = [];
   for(const event of events){
     try{
       const payload=typeof event.payload==='string'?JSON.parse(event.payload):event.payload as Record<string,any>;
