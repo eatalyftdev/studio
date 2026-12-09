@@ -26,7 +26,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const parsed = z.object({ phone: z.string().min(8).max(20) }).safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
-  const result = await requestOtp(normalizePhone(parsed.data.phone));
+  const result = await requestOtp(normalizePhone(parsed.data.phone),ip);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ sent: true });
+  return NextResponse.json({ sent: true, masked:result.masked, retryAfterSec:result.retryAfterSec });
 }
