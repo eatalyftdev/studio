@@ -97,6 +97,8 @@ export default function StationDashboardPage() {
     }, [tickets]);
 
     const recentTrips = useMemo(() => trips?.filter(t => t.id !== '_init') ?? [], [trips]);
+    const chartTrips = useMemo(() => [...recentTrips].slice(0, 5).reverse(), [recentTrips]);
+    const checkInRate = stats.total > 0 ? Math.round((stats.checkedIn / stats.total) * 100) : 0;
 
     // Actionable trips = scheduled, boarding, or in_progress (not yet done)
     const actionableTrips = useMemo(() => recentTrips.filter(t =>
@@ -142,7 +144,7 @@ export default function StationDashboardPage() {
         <div className="min-h-screen bg-background font-display text-foreground">
             <main className="flex flex-col pb-32 overflow-x-hidden">
                 {/* Header */}
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
                     <div>
                         <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Station Portal</p>
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">
@@ -157,7 +159,7 @@ export default function StationDashboardPage() {
                     </div>
                 </header>
 
-                <div className="p-6 space-y-6 max-w-4xl mx-auto w-full">
+                <div className="px-4 py-5 sm:p-6 space-y-6 max-w-6xl mx-auto w-full">
                     {/* Agency banner */}
                     <div className="rounded-[2rem] bg-primary/5 border border-primary/20 p-5 flex items-center gap-4">
                         <div className="size-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
@@ -174,7 +176,7 @@ export default function StationDashboardPage() {
                     </div>
 
                     {/* Stats */}
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
                         {[
                             { label: 'Total Tickets', value: stats.total, icon: Ticket, color: 'text-blue-500', bg: 'bg-blue-500/10' },
                             { label: 'Checked In', value: stats.checkedIn, icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
@@ -190,8 +192,60 @@ export default function StationDashboardPage() {
                         ))}
                     </div>
 
+                    {/* Live operational analytics */}
+                    <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+                        <div className="rounded-[2rem] border border-border/60 bg-card p-4 shadow-sm sm:p-5">
+                            <div className="mb-5 flex items-start justify-between gap-3">
+                                <div>
+                                    <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Operations</p>
+                                    <h2 className="mt-1 text-base font-black tracking-tight">Trip occupancy</h2>
+                                </div>
+                                <Badge variant="outline" className="shrink-0">Latest {chartTrips.length}</Badge>
+                            </div>
+                            {chartTrips.length ? (
+                                <div className="grid grid-cols-5 items-end gap-2 sm:gap-3">
+                                    {chartTrips.map((trip) => {
+                                        const occupancy = trip.totalSeats > 0 ? Math.max(0, Math.min(100, Math.round((trip.occupancy / trip.totalSeats) * 100))) : 0;
+                                        return (
+                                            <div key={trip.id} className="min-w-0 text-center">
+                                                <p className="mb-2 text-[9px] font-black tabular-nums text-foreground">{occupancy}%</p>
+                                                <div className="flex h-28 items-end overflow-hidden rounded-xl bg-muted/70 p-1">
+                                                    <div className="w-full rounded-lg bg-primary transition-all" style={{ height: `${Math.max(5, occupancy)}%` }} role="img" aria-label={`${occupancy}% occupied`} />
+                                                </div>
+                                                <p className="mt-2 truncate text-[8px] font-bold text-muted-foreground">{trip.destination || 'Trip'}</p>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <div className="flex h-36 items-center justify-center rounded-2xl border border-dashed border-border text-xs text-muted-foreground">Trip occupancy will appear when trips are scheduled.</div>
+                            )}
+                        </div>
+                        <div className="rounded-[2rem] border border-border/60 bg-card p-4 shadow-sm sm:p-5">
+                            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Boarding performance</p>
+                            <h2 className="mt-1 text-base font-black tracking-tight">Ticket check-ins</h2>
+                            <div className="mt-6 flex items-end justify-between gap-3">
+                                <p className="text-4xl font-black tabular-nums">{checkInRate}<span className="text-lg text-muted-foreground">%</span></p>
+                                <p className="text-right text-[10px] font-bold text-muted-foreground">{stats.checkedIn.toLocaleString()} of {stats.total.toLocaleString()} tickets</p>
+                            </div>
+                            <div className="mt-4 h-3 overflow-hidden rounded-full bg-muted">
+                                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${checkInRate}%` }} />
+                            </div>
+                            <div className="mt-5 grid grid-cols-2 gap-3">
+                                <div className="rounded-xl bg-muted/50 p-3">
+                                    <p className="text-lg font-black tabular-nums">{Math.max(0, stats.total - stats.checkedIn).toLocaleString()}</p>
+                                    <p className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting scan</p>
+                                </div>
+                                <div className="rounded-xl bg-muted/50 p-3">
+                                    <p className="text-lg font-black tabular-nums">{recentTrips.filter(t => ['scheduled', 'boarding', 'in_progress'].includes(t.status)).length}</p>
+                                    <p className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground">Active trips</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
                     {/* Quick actions */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                         <Link href="/station/scan" className="bg-primary text-white rounded-[2rem] p-5 flex flex-col gap-3 shadow-xl shadow-primary/20 active:scale-95 transition-all">
                             <QrCode size={28} />
                             <div>
