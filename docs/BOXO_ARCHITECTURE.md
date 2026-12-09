@@ -1,90 +1,113 @@
 # Boxo Super-App Integration
 
-EataLyft is the **host app**; the miniapp (`app_iUygGr`) runs inside it and offers
-eSIM, Games, Gift Cards, Bill Payments and Hotels. This document records the
-corrected end-to-end flow implemented under `src/lib/boxo/` and
-`src/app/api/integrations/boxo/`.
+EataLyft is the **host app**. Boxo miniapps are launched inside the EataLyft customer app for eSIM, games, gift cards, bill payments, hotels and other approved services.
+
+The implementation lives under `src/lib/boxo/` and `src/app/api/boxo/`. Boxo order, payment, pricing and consent records are authoritative in MariaDB. Firebase Authentication identifies the EataLyft user; MariaDB resolves the application profile and wallet.
 
 ## Direction of calls
 
-| Flow | Caller → Callee | Endpoint |
+| Flow | Caller → Callee | EataLyft endpoint / Boxo endpoint |
 | --- | --- | --- |
-| Payment start | Boxo platform → EataLyft | `POST /api/integrations/boxo/order-payments` |
-| Payment status | Boxo platform → EataLyft | `GET\|POST /api/integrations/boxo/order-payments/status` |
+| Create order payment | Boxo platform → EataLyft | `POST /api/boxo/order-payments` |
+| Get payment status | Boxo platform → EataLyft | `POST /api/boxo/order-payments/status` |
+| Confirm payment | EataLyft customer app → EataLyft | `POST /api/boxo/order-payments/{id}/confirm` |
+| Read customer quote | EataLyft customer app → EataLyft | `GET /api/boxo/order-payments/{id}/quote` |
 | Settlement callback | EataLyft → Boxo | `POST {BOXO_PLATFORM_URL}/api/v1/orders/complete-order/` |
-| Identity handoff | EataLyft → Boxo | `POST {BOXO_PLATFORM_URL}/api/v1/connect/` |
+| Direct identity handoff | EataLyft → Boxo | `POST {BOXO_PLATFORM_URL}/api/v1/connect/` |
+| Revoke user consent | EataLyft → Boxo | `POST {BOXO_PLATFORM_URL}/api/v1/accounts/consent/revoke/` |
 
-The earlier `boxo.client.ts` modelled `create-order-payment` /
-`get-payment-status` as **outbound** platform calls. That was inverted and is
-fixed: those two are host endpoints Boxo calls, and only `complete-order` /
-`connect` are outbound.
+The Boxo platform calls EataLyft for order creation and status. Only `complete-order`, `connect`, and consent operations are outbound calls from EataLyft.
 
-## Trusted-amount rule
+## Order and amount validation
 
-Boxo is treated as an untrusted caller for money. Before checkout the miniapp
-registers an order intent:
+Boxo's authenticated create-order-payment request contains the miniapp order ID, user reference, amount, currency and order details.
 
-```
-POST /api/integrations/boxo/order-intents   (EataLyft user auth)
-  { kind, amount, currency, miniappOrderId, metadata? }
-```
+1. Verify the Boxo host-app credentials.
+2. Require a registered Showroom `app_id`; an empty registry fails closed.
+3. Resolve the customer against an active MariaDB user.
+4. Accept XAF only and whole XAF amounts within the configured server-side limit.
+5. If an EataLyft order intent already exists for that user and miniapp order ID, its amount, currency and service kind are authoritative.
+6. Otherwise create an immutable host-side intent from the authenticated and validated Boxo order request. This is necessary for the documented Boxo flow, where the miniapp creates its order and Boxo calls the host app directly.
+7. Calculate the customer-facing quote on the server and persist the original Boxo order separately from the EataLyft pricing snapshot.
 
-persisted to `boxo_order_intents/{sha256("intent" + miniappOrderId)}`. When Boxo
-later calls create-order-payment, the host re-derives amount/currency from that
-intent and rejects the request (`ORDER_NOT_FOUND`, `AMOUNT_MISMATCH`,
-`USER_MISMATCH`) if anything differs. A missing intent is never auto-created, so
-the platform can never make the host debit an arbitrary amount.
+A request cannot select another user's wallet: the body user reference must agree with the authenticated `X-User-ID` header when that header is supplied, the user must exist in MariaDB, and the later confirmation endpoint verifies the signed-in EataLyft user owns the payment.
 
-## Persistence
+## Pricing policy
 
-| Collection | Doc id | Purpose |
-| --- | --- | --- |
-| `boxo_order_intents` | `boxo_<sha256("intent"+miniappOrderId)>` | trusted amount/currency per order, `pending → consumed` |
-| `boxo_order_payments` | `boxo_<sha256(clientId+appId+miniappOrderId)>` | payment lifecycle `in_process → paid\|failed\|cancelled` |
+All pricing policy values are whole XAF and are stored in MariaDB in `service_pricing_policies`.
 
-Deterministic ids make create-order-payment idempotent for a given order. Doc ids
-never contain raw user input, so a hostile `miniapp_order_id` cannot escape the
-collection.
+- Boxo service markup: default 2%.
+- EataLyft platform fee: default 2%.
+- Combined Boxo fees must remain between 3% and 5%.
+- The original Boxo order amount is preserved.
+- The customer quote displays the original amount, service markup, platform fee and final total.
+- The fee snapshot is immutable on the payment record and is not written into Boxo's `custom_attributes`.
+
+Admins need the `fees.read` permission to view pricing and `fees.manage` to change the policy. Super-admin permissions are seeded separately from the initial role schema.
+
+## MariaDB persistence
+
+| Table | Purpose |
+| --- | --- |
+| `boxo_order_intents` | Immutable owner, amount, currency and order kind; status `pending → consumed` |
+| `boxo_order_payments` | Boxo order/payment lifecycle, original order, pricing snapshot and custom attributes |
+| `boxo_consents` | Local consent audit by user and registered miniapp |
+| `boxo_webhook_events` | Idempotency/inbox records for Boxo events |
+| `service_pricing_policies` | Versioned server-side pricing configuration |
+
+All monetary amounts are stored in integer minor units: **100 minor units = 1 XAF**. Application-facing Boxo payloads use whole XAF and are converted at the persistence boundary.
+
+The migration is `database/migrations/004_boxo_pricing_mariadb.sql`. It must be applied after migrations 001–003. Do not create or modify these tables manually on the VPS.
 
 ## Settlement
 
-`POST /api/integrations/boxo/order-payments/{id}/confirm` is authenticated as the
-**EataLyft user** (Firebase ID token) and is the only step that moves money. The
-default `WalletSettlement` debits `wallets/{uid}` and writes a `transactions`
-row atomically; insufficient funds fail the payment. Unknown service kinds,
-non-XAF currencies and non-integer amounts fail closed with
-`SERVICE_SETTLEMENT_UNAVAILABLE` / `CURRENCY_UNSUPPORTED` / `INVALID_AMOUNT`
-rather than charging a user for something the adapter cannot fulfil.
+The customer confirmation endpoint is authenticated with the EataLyft session/Firebase identity. It verifies ownership, then the wallet settlement posts a balanced, idempotent transaction through the MariaDB ledger:
 
-Confirmation is idempotent: a payment that is not `in_process` is returned as-is
-and never debited twice. The outbound `complete-order` callback is best-effort —
-a platform outage does not fail an already-settled payment, because Boxo can poll
-status.
+- Debit: customer's XAF wallet.
+- Credit: Boxo provider-clearing payable for the original order amount.
+- Credit: EataLyft service-markup revenue.
+- Credit: EataLyft platform-fee revenue.
 
-## Authentication
+The total customer debit must equal the sum of all credits. Insufficient funds fail the payment. No Firestore wallet, user balance or financial-ledger write is allowed.
 
-- **Inbound (Boxo → host):** `Authorization: Basic|Token base64(client_id:secret_key)`,
-  compared in constant time; optional `X-User-ID`. Missing config → `503`, bad
-  credentials → `401`. Secrets are never logged.
-- **Outbound (host → Boxo):** `Authorization: Basic base64(client_id:secret_key)`.
-- **Host user routes:** Firebase ID token via `verifyToken`, plus per-IP rate limits.
+The settlement idempotency key is derived from the Boxo order payment ID. A retry cannot debit the wallet twice. The outbound `complete-order` callback is best-effort after local settlement; Boxo can poll the host status endpoint if the callback is unavailable.
 
-## Errors
+The Boxo wholesale amount, when supplied, is retained as reconciliation evidence. It is not treated as a prepaid partner balance deduction unless Boxo confirms that the EataLyft partnership is on the prepaid model.
 
-Order-level problems are returned in a **200** body as `{ error_code }` per Boxo
-docs; only auth/config failures use non-200. Codes in use: `ORDER_NOT_FOUND`,
-`INVALID_ORDER_DATA`, `AMOUNT_MISMATCH`, `USER_MISMATCH`, `INVALID_APP`,
-`ORDER_ALREADY_EXISTS`, `BOXO_NOT_CONFIGURED`.
+## Direct Connect and consent
+
+The customer app invokes the Boxo SDK's Direct Connect lifecycle hook. After the user accepts Boxo's consent screen:
+
+1. The mobile app sends its Firebase ID token to `POST /api/boxo/connect`.
+2. The server verifies the session and reads the active user from MariaDB.
+3. Only verified email/phone and the minimum required name fields are sent.
+4. The server calls Boxo `POST /api/v1/connect/` with `client_id`, `app_id` and `user_data`.
+5. The returned `token` and `refresh_token` are passed to the SDK; Firebase credentials are never forwarded to the miniapp.
+6. A local consent audit is written to MariaDB.
+
+Direct Connect authentication is managed by the Boxo partnership configuration (for example outbound IP allowlisting or request signing). It does not use the inbound host-app Basic-auth header by default. The host's inbound Boxo payment endpoints use the configured host-app credential scheme.
+
+`POST /api/boxo/consent/revoke` calls Boxo's revoke-consent endpoint and marks the local MariaDB consent audit as revoked. `Boxo.logout()` clears the miniapp webview/session on host-app logout; it is not the same as revoking consent.
 
 ## Configuration
 
-Server scope only (never `NEXT_PUBLIC_*`), see `.env.example`:
-`BOXO_PLATFORM_URL`, `BOXO_CLIENT_ID`, `BOXO_CLIENT_SECRET`,
-`BOXO_WEBHOOK_SECRET`, `BOXO_EVENT_BRIDGE_URL`, `BOXO_MINIAPP_APP_IDS`.
+Server scope only (never `NEXT_PUBLIC_*`):
 
-## Tests
+- `BOXO_PLATFORM_URL`
+- `BOXO_CLIENT_ID`
+- `BOXO_CLIENT_SECRET`
+- `BOXO_WEBHOOK_SECRET` (only if the configured webhook signature mode requires it)
+- `BOXO_EVENT_BRIDGE_URL` (only when the event bridge is enabled)
+- `BOXO_MINIAPP_APP_IDS` — JSON map of category names to verified Boxo Showroom app IDs
 
-`tests/boxo-payments.test.ts` covers auth parsing/verification, trusted-amount
-enforcement, idempotent create/confirm, ownership checks, settlement guards and
-the outbound complete-order request, using an in-memory store and fake
-settlement (no Firestore, no live Boxo).
+Mobile build-time values:
+
+- `EXPO_PUBLIC_BOXO_CLIENT_ID`
+- `EXPO_PUBLIC_BOXO_MINIAPP_ID`
+- `EXPO_PUBLIC_API_BASE_URL`
+
+Never put the Boxo client secret in an Expo or `NEXT_PUBLIC_*` variable. Do not invent app IDs or enable a category until the Showroom record and required user fields are verified.
+
+## Verification
+
+Unit coverage is in `tests/boxo-payments.test.ts`, `tests/service-pricing.test.ts` and the relevant Boxo adapter tests. The live integration still requires Boxo to enable Direct Connect and Payments for the EataLyft host app, register the exact HTTPS callback URLs, configure outbound IP allowlisting/request signing, and provide sandbox miniapp IDs.
