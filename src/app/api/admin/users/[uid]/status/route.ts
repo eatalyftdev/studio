@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { dbExecute } from '@/lib/db/mysql';
+import { dbExecute, dbQuery } from '@/lib/db/mysql';
 import { adminAuth } from '@/lib/firebase/admin';
 import { revokeAllSessions } from '@/lib/auth/session-store';
 import { requireWebPermission } from '@/lib/auth/web-session';
@@ -31,7 +31,7 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
       const adminGate=await requireWebPermission(request,'admins.manage');
       if(adminGate.error)return adminGate.error;
     }
-    const result=await dbExecute('UPDATE users SET status=?,updated_at=UTC_TIMESTAMP(3) WHERE uid=? AND status<>'deleted'',[parsed.data.status,uid]);
+    const result=await dbExecute("UPDATE users SET status=?,updated_at=UTC_TIMESTAMP(3) WHERE uid=? AND status<>'deleted'",[parsed.data.status,uid]);
     if(result.affectedRows!==1)return NextResponse.json({error:'USER_NOT_FOUND'},{status:404});
     await adminAuth.updateUser(uid,{disabled:parsed.data.status==='suspended'}).catch(()=>undefined);
     if(parsed.data.status==='suspended')await revokeAllSessions(uid);
