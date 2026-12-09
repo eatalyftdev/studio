@@ -187,7 +187,7 @@ export function PublicNav() {
           <Link
             href="/"
             prefetch={false}
-            aria-label={`${brandName} — Home`}
+            aria-label={`${brandName} ï¿½ Home`}
             className="group flex shrink-0 items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span className="flex size-[42px] items-center justify-center rounded-full bg-primary/10 p-1.5 ring-1 ring-primary/20 transition-transform duration-200 group-hover:scale-105">
@@ -346,7 +346,7 @@ export function PublicNav() {
         <Link
           href="/"
           prefetch={false}
-          aria-label={`${brandName} — Home`}
+          aria-label={`${brandName} ï¿½ Home`}
           className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span className="flex size-[30px] items-center justify-center rounded-full bg-brand-gradient text-xs font-extrabold text-white">

@@ -6,6 +6,12 @@ mobile
 maestro
 legacy
 tmp
+.agents
+.claude
+.idx
+.kilo
+.vscode
+skills
 .env
 .env.*
 !.env.example

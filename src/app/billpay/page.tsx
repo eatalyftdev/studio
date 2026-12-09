@@ -45,7 +45,7 @@ const BILL_SERVICES = [
   {
     id: 'airtime',
     name: 'Airtime & Data Top-Up',
-    provider: 'MTN · Orange · Nexttel · Camtel',
+    provider: 'MTN ï¿½ Orange ï¿½ Nexttel ï¿½ Camtel',
     placeholder: '+237 6XX XXX XXX',
     icon: Smartphone,
     presets: [500, 1000, 2500, 5000],

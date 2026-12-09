@@ -462,10 +462,10 @@ export default function WalletPage() {
             <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
               {balanceVisible
                 ? `XAF ${balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-                : 'XAF ••••••'}
+                : 'XAF ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½'}
             </h1>
             <p className="mt-1 text-xs font-semibold text-white/75">
-              ˜ ${(balance * 0.00163).toFixed(2)} USD
+              ï¿½ ${(balance * 0.00163).toFixed(2)} USD
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -631,7 +631,7 @@ export default function WalletPage() {
                           </p>
                         )}
                         <p className="truncate text-[11px] text-muted-foreground">
-                          {t.method || t.serviceType || 'Wallet'} •{' '}
+                          {t.method || t.serviceType || 'Wallet'} ï¿½{' '}
                           {t.transactionDate?.toDate
                             ? format(t.transactionDate.toDate(), 'MMM d, HH:mm')
                             : 'Recent'}
