@@ -86,7 +86,7 @@ export function RateCalculator() {
 
   const amountMinor = Math.max(0, Math.round(amount));
   const feeMinor = Math.max(Math.round(amountMinor * feeRate), minimumFeeXaf);
-  const netMinor = amountMinor - feeMinor;
+  const netMinor = Math.max(0, amountMinor - feeMinor);
   const receivedMajor = cur ? netMinor * cur.rate : 0;
 
   const display = (value: number, max: number, min: number) =>
