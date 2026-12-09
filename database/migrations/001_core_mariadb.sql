@@ -277,5 +277,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 INSERT IGNORE INTO roles (slug,name,is_system) VALUES
  ('rider','Rider',1),('customer','Customer',1),('driver','Driver',1),('delivery_agent','Delivery Agent',1),('creator','Creator',1),
- ('vendor','Vendor',1),('agency','Agency',1),('handyman','Handyman',1),('nanny','Nanny',1),
+ ('vendor','Vendor',1),('agency','Agency',1),('sub_agent','Sub Agent',1),('agency_manager','Agency Manager',1),
+ ('station_agent','Station Agent',1),('accountant','Accountant',1),('merchant','Merchant',1),('partner','Partner',1),
+ ('realtor','Realtor',1),('hotel_manager','Hotel Manager',1),('dispatcher','Dispatcher',1),('handyman','Handyman',1),('nanny','Nanny',1),
  ('admin','Administrator',1),('super_admin','Super Administrator',1);
