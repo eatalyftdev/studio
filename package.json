@@ -30,7 +30,8 @@
     "env:check": "tsx scripts/env-check.ts",
     "env:check:strict": "tsx scripts/env-check.ts --strict",
     "secret-scan": "node scripts/scan-secrets.mjs",
-    "smoke": "node scripts/smoke-endpoints.mjs"
+    "smoke": "node scripts/smoke-endpoints.mjs",
+    "db:migrate:mariadb": "tsx scripts/migrate-mariadb.ts"
   },
   "dependencies": {
     "@appboxo/js-sdk": "^2.2.1",
