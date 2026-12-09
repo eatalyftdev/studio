@@ -93,14 +93,16 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
   const [tab, setTab] = React.useState<'trips' | 'saved'>('trips');
   const [agencyVersions, setAgencyVersions] = React.useState<SavedVersion[]>([]);
   const [agencyLoading, setAgencyLoading] = React.useState(false);
-  void scope;
 
   React.useEffect(() => {
     if (!user || !firestore) return;
-    getDoc(doc(firestore, 'sub_agents', user.uid)).then((snap) => {
-      setAgencyId(snap.exists() ? (snap.data().managedAgencyId || user.uid) : user.uid);
+    // Station sub-agents are provisioned in users; agency managers use sub_agents.
+    const profileCollection = scope === 'station' ? 'users' : 'sub_agents';
+    getDoc(doc(firestore, profileCollection, user.uid)).then((snap) => {
+      const profile = snap.exists() ? snap.data() : {};
+      setAgencyId(profile.managedAgencyId || profile.agencyId || user.uid);
     }).catch(() => setAgencyId(user.uid));
-  }, [user, firestore]);
+  }, [user, firestore, scope]);
 
   React.useEffect(() => {
     if (tab !== 'saved' || !agencyId) return;
