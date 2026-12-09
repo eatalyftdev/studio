@@ -57,7 +57,7 @@ const linkColumns = [
       { href: '/services/bus-service', label: 'mm_buses' },
       { href: '/realty', label: 'mm_homes' },
       { href: '/services/games-service', label: 'mm_games' },
-      { href: '/services/parcel-service', label: 'mm_delivery' },
+      { href: 'https://zeego.cm', label: 'mm_delivery' },
     ],
   },
   {
