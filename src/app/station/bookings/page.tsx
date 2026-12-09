@@ -12,14 +12,13 @@ import {
     ArrowLeft, BookOpen, Search, CheckCircle2, Clock, XCircle, Ticket,
     LayoutDashboard, Activity, QrCode, Settings, Edit3, Save, X,
     ChevronDown, ChevronUp, History, AlertTriangle, Loader2, DollarSign,
-    User, Phone, Hash, Trash2, BarChart3
+    User, Phone, Hash, BarChart3, ShieldCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { format } from 'date-fns';
 
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type BusTicket = {
@@ -78,9 +77,6 @@ export default function StationBookingsPage() {
     const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
     const [isAuditLoading, setIsAuditLoading] = useState(false);
 
-    // Delete confirm
-    const [deleteId, setDeleteId] = useState<string | null>(null);
-    const [isDeleting, setIsDeleting] = useState(false);
 
     useEffect(() => {
         if (!user || !firestore) return;
@@ -107,7 +103,7 @@ export default function StationBookingsPage() {
     const { data: allTickets, isLoading } = useCollection<BusTicket>(ticketsQuery);
 
     const tickets = useMemo(() => {
-        let t = allTickets?.filter(x => x.id !== '_init' && !x.deleted) ?? [];
+        let t = allTickets?.filter(x => x.id !== '_init') ?? [];
         if (search.trim()) {
             const q = search.toLowerCase();
             t = t.filter(x =>
@@ -120,7 +116,8 @@ export default function StationBookingsPage() {
         }
         if (payFilter !== 'all') t = t.filter(x => x.paymentStatus === payFilter);
         if (bookFilter !== 'all') t = t.filter(x => (x.bookingStatus || x.status) === bookFilter);
-        return t;
+        // Keep every ticket visible and grouped by its immutable trip reference.
+        return t.sort((a, b) => (a.tripId || 'unassigned').localeCompare(b.tripId || 'unassigned'));
     }, [allTickets, search, payFilter, bookFilter]);
 
     const openEdit = (ticket: BusTicket) => {
@@ -165,30 +162,6 @@ export default function StationBookingsPage() {
             setIsSaving(false);
         }
     }, [auth, editForm, toast]);
-
-    const handleDelete = useCallback(async (ticketId: string) => {
-        if (!auth?.currentUser) return;
-        setIsDeleting(true);
-        try {
-            const idToken = await auth.currentUser.getIdToken();
-            const res = await fetch('/api/station/update-ticket', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
-                body: JSON.stringify({ ticketId, deleted: true }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                toast({ variant: 'destructive', title: 'Delete Failed', description: data.message || data.error });
-                return;
-            }
-            toast({ title: 'Ticket Removed', description: 'The booking has been soft-deleted.' });
-            setDeleteId(null);
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Error', description: err.message });
-        } finally {
-            setIsDeleting(false);
-        }
-    }, [auth, toast]);
 
     const loadAuditLogs = useCallback(async (ticketId: string) => {
         if (!firestore) return;
@@ -282,11 +255,25 @@ export default function StationBookingsPage() {
                         </div>
                     ) : (
                         <div className="space-y-4">
-                            {tickets.map(ticket => {
+                            {tickets.map((ticket, index) => {
+                                const isFirstInTrip = index === 0 || tickets[index - 1]?.tripId !== ticket.tripId;
+                                const tripCount = tickets.filter(item => item.tripId === ticket.tripId).length;
                                 const isEditing = editId === ticket.id;
                                 const bStatus = ticket.bookingStatus || ticket.status;
                                 return (
-                                    <div key={ticket.id} className={cn(
+                                    <React.Fragment key={ticket.id}>
+                                    {isFirstInTrip && (
+                                        <div className="rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <p className="text-[9px] font-black uppercase tracking-[0.16em] text-primary">Bus trip · {ticket.from || 'Origin'} → {ticket.to || 'Destination'}</p>
+                                                    <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">Trip reference: {ticket.tripId || 'Not linked to a trip'}</p>
+                                                </div>
+                                                <Badge variant="outline" className="shrink-0">{tripCount} ticket{tripCount === 1 ? '' : 's'}</Badge>
+                                            </div>
+                                        </div>
+                                    )}
+                                    <div className={cn(
                                         "bg-card border rounded-[2rem] overflow-hidden transition-all",
                                         bStatus === 'confirmed' ? "border-emerald-500/20" :
                                         bStatus === 'cancelled' ? "border-red-500/20" : "border-border/50"
@@ -429,12 +416,9 @@ export default function StationBookingsPage() {
                                                     {auditTicketId === ticket.id ? 'Hide' : 'History'}
                                                     {auditTicketId === ticket.id ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
                                                 </button>
-                                                <button
-                                                    onClick={() => setDeleteId(ticket.id)}
-                                                    className="ml-auto flex items-center gap-1.5 h-8 px-3 rounded-xl bg-red-500/10 text-red-500 font-black text-[8px] uppercase tracking-widest hover:bg-red-500/20 transition-all"
-                                                >
-                                                    <Trash2 size={11} /> Delete
-                                                </button>
+                                                <span className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-muted/60 px-3 py-2 text-[8px] font-bold uppercase tracking-widest text-muted-foreground">
+                                                    <ShieldCheck size={11} /> Permanent record
+                                                </span>
                                             </div>
                                         </div>
 
@@ -489,41 +473,13 @@ export default function StationBookingsPage() {
                                             </div>
                                         )}
                                     </div>
+                                    </React.Fragment>
                                 );
                             })}
                         </div>
                     )}
                 </div>
             </main>
-
-            {/* Delete confirmation dialog */}
-            <Dialog open={!!deleteId} onOpenChange={open => !open && setDeleteId(null)}>
-                <DialogContent className="rounded-[2rem] border-border/50 max-w-sm">
-                    <DialogHeader>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className="size-12 rounded-2xl bg-red-500/10 flex items-center justify-center">
-                                <AlertTriangle size={20} className="text-red-500" />
-                            </div>
-                            <div>
-                                <DialogTitle className="font-black uppercase tracking-tighter">Delete Ticket?</DialogTitle>
-                                <DialogDescription className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
-                                    This action is soft — data is preserved in audit logs.
-                                </DialogDescription>
-                            </div>
-                        </div>
-                    </DialogHeader>
-                    <div className="flex gap-2 justify-end">
-                        <Button variant="ghost" className="rounded-xl font-black text-[9px] uppercase" onClick={() => setDeleteId(null)}>
-                            Cancel
-                        </Button>
-                        <Button variant="destructive" className="rounded-xl font-black text-[9px] uppercase"
-                            disabled={isDeleting} onClick={() => deleteId && handleDelete(deleteId)}>
-                            {isDeleting ? <Loader2 size={12} className="mr-1 animate-spin" /> : <Trash2 size={12} className="mr-1" />}
-                            Delete
-                        </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
 
             
         </div>
