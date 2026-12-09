@@ -203,7 +203,7 @@ export default function StationTripDetailPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Button asChild variant="outline" size="sm" className="h-9 rounded-xl text-[9px] font-black uppercase tracking-wider">
-                            <Link href="/station/manifests"><BookOpen size={13} className="mr-1.5" /> Trip manifests</Link>
+                            <Link href={`/station/manifests?tripId=${encodeURIComponent(tripId)}`}><BookOpen size={13} className="mr-1.5" /> Trip manifests</Link>
                         </Button>
                         {trip.busNumber && (
                             <Badge variant="outline" className="h-9 px-3 rounded-xl border-primary/20 text-primary font-black uppercase tracking-widest text-[9px] bg-primary/5">
