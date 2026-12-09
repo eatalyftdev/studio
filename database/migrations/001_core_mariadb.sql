@@ -237,6 +237,6 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO roles (slug,name,is_system) VALUES
- ('customer','Customer',1),('driver','Driver',1),('delivery_agent','Delivery Agent',1),
+ ('rider','Rider',1),('customer','Customer',1),('driver','Driver',1),('delivery_agent','Delivery Agent',1),
  ('vendor','Vendor',1),('agency','Agency',1),('handyman','Handyman',1),('nanny','Nanny',1),
  ('admin','Administrator',1),('super_admin','Super Administrator',1);
