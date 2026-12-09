@@ -33,13 +33,13 @@ export function getMysqlPool(): Pool {
 
 export async function dbQuery<T extends RowDataPacket[] = RowDataPacket[]>(
   sql: string,
-  values: unknown[] = [],
+  values: any[] = [],
 ): Promise<T> {
   const [rows] = await getMysqlPool().execute<T>(sql, values);
   return rows;
 }
 
-export async function dbExecute(sql: string, values: unknown[] = []): Promise<ResultSetHeader> {
+export async function dbExecute(sql: string, values: any[] = []): Promise<ResultSetHeader> {
   const [result] = await getMysqlPool().execute<ResultSetHeader>(sql, values);
   return result;
 }
