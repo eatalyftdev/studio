@@ -29,7 +29,7 @@ export const GET = withAdminAuth(async () => {
       message: error instanceof Error ? error.message : 'Could not load pricing policy.',
     }, { status: 503 });
   }
-}, 'commissions');
+}, 'fees.read');
 
 export const POST = withAdminAuth(async (request: NextRequest, auth) => {
   let raw: unknown;
@@ -57,4 +57,4 @@ export const POST = withAdminAuth(async (request: NextRequest, auth) => {
     const message = error instanceof Error ? error.message : 'Could not save pricing policy.';
     return NextResponse.json({ error: 'PRICING_POLICY_REJECTED', message }, { status: 400 });
   }
-}, 'fees:manage');
+}, 'fees.manage');
