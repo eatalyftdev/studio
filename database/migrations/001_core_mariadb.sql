@@ -193,6 +193,8 @@ CREATE TABLE IF NOT EXISTS service_payment_links (
   amount_minor BIGINT NOT NULL,
   currency CHAR(3) NOT NULL DEFAULT 'XAF',
   ledger_transaction_id CHAR(36) NOT NULL,
+  refund_ledger_transaction_id CHAR(36) NULL,
+  refunded_at DATETIME(3) NULL,
   idempotency_key VARCHAR(190) NOT NULL,
   metadata JSON NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -202,6 +204,7 @@ CREATE TABLE IF NOT EXISTS service_payment_links (
   UNIQUE KEY uq_service_payment_idempotency (idempotency_key),
   CONSTRAINT fk_service_payment_user FOREIGN KEY (uid) REFERENCES users(uid) ON DELETE RESTRICT,
   CONSTRAINT fk_service_payment_ledger FOREIGN KEY (ledger_transaction_id) REFERENCES ledger_transactions(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_service_payment_refund_ledger FOREIGN KEY (refund_ledger_transaction_id) REFERENCES ledger_transactions(id) ON DELETE RESTRICT,
   KEY idx_service_payment_uid_created (uid,created_at),
   KEY idx_service_payment_vertical_status (service_vertical,status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
