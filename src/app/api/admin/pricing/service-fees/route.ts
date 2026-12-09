@@ -19,10 +19,13 @@ const PricingBody = z.object({
   }),
 });
 
-export const GET = withAdminAuth(async () => {
+export const GET = withAdminAuth(async (_request, auth) => {
   try {
     const policy = await loadServicePricingPolicy();
-    return NextResponse.json({ policy });
+    return NextResponse.json({
+      policy,
+      canManage: auth.permissions.includes('*') || auth.permissions.includes('fees.manage'),
+    });
   } catch (error) {
     return NextResponse.json({
       error: 'PRICING_CONFIG_UNAVAILABLE',
