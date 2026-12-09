@@ -10,7 +10,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   boxoHostPaymentStatusSchema,
-  FirestoreBoxoOrderStore,
+  MariaDbBoxoOrderStore,
   getOrderPaymentStatus,
 } from '@/lib/boxo';
 import { authenticatePlatform, boxoErrorResponse, readJsonBody } from '../../_shared';
@@ -46,7 +46,7 @@ async function handle(raw: unknown): Promise<NextResponse> {
     return NextResponse.json({ error_code: 'INVALID_ORDER_DATA' }, { status: 200 });
   }
   try {
-    const store = new FirestoreBoxoOrderStore();
+    const store = new MariaDbBoxoOrderStore();
     const result = await getOrderPaymentStatus(store, parsed.data);
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
