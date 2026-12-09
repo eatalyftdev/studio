@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export const GET = withAdminAuth(async (_request: NextRequest) => {
   try {
-    const [totals, verticals, daily, ledger] = await Promise.all([
+    const [totals, verticals, daily, ledger, busTotals, recentBus] = await Promise.all([
       dbQuery<(RowDataPacket & Record<string, any>)[]>(
         `SELECT
           COALESCE(SUM(CASE WHEN e.direction='credit' THEN e.amount_minor ELSE 0 END),0) AS credits_minor,
@@ -41,6 +41,15 @@ export const GET = withAdminAuth(async (_request: NextRequest) => {
          FROM ledger_entries e JOIN ledger_transactions t ON t.id=e.transaction_id
          ORDER BY e.created_at DESC,e.id DESC LIMIT 20`,
       ),
+      dbQuery<(RowDataPacket & Record<string, any>)[]>(
+        `SELECT COUNT(*) AS tickets,SUM(ticket_fare_minor) AS ticket_fare_minor,
+          SUM(platform_fee_minor) AS platform_fee_minor,SUM(total_paid_minor) AS total_paid_minor
+         FROM bus_ticket_settlements WHERE created_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY`,
+      ),
+      dbQuery<(RowDataPacket & Record<string, any>)[]>(
+        `SELECT ticket_id,trip_id,agency_uid,passenger_uid,ticket_fare_minor,platform_fee_minor,total_paid_minor,created_at
+         FROM bus_ticket_settlements ORDER BY created_at DESC LIMIT 15`,
+      ),
     ]);
     const num = (v: unknown) => Number(v ?? 0);
     return NextResponse.json({
@@ -54,6 +63,11 @@ export const GET = withAdminAuth(async (_request: NextRequest) => {
       daily: daily.map(d => ({ day:d.day, grossMinor:num(d.gross_minor), feesMinor:num(d.fees_minor),
         netMinor:num(d.net_minor), transactions:num(d.transactions) })),
       recentLedger: ledger.map(e => ({...e,amountMinor:num(e.amount_minor)})),
+      busSettlement: {
+        tickets:num(busTotals[0]?.tickets),ticketFareMinor:num(busTotals[0]?.ticket_fare_minor),
+        platformFeeMinor:num(busTotals[0]?.platform_fee_minor),totalPaidMinor:num(busTotals[0]?.total_paid_minor),
+        recent:recentBus.map(b=>({...b,ticketFareMinor:num(b.ticket_fare_minor),platformFeeMinor:num(b.platform_fee_minor),totalPaidMinor:num(b.total_paid_minor)})),
+      },
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {
