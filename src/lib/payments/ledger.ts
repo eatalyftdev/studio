@@ -88,7 +88,7 @@ export async function recordLedgerTransaction(input: {
       { accountId:platformAccount, direction:isCredit?'debit':'credit', amountMinor:amount,
         entryType:input.transaction_type === 'credit'?'wallet_funding_clearing':'wallet_settlement', reference:input.reference },
       { accountId:walletAccount, direction:isCredit?'credit':'debit', amountMinor:amount,
-        entryType:input.transaction_type === 'credit'?'wallet_credit':input.transaction_type, reference:input.reference,
+        entryType:input.transaction_type === 'credit' && input.metadata?.earningsType === 'role_earnings' ? 'role_earnings' : (input.transaction_type === 'credit' ? 'wallet_credit' : input.transaction_type), reference:input.reference,
         metadata:input.metadata },
     ],
   });
