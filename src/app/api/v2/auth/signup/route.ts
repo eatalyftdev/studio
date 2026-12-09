@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { isValidRole } from '@/lib/auth/collections';
+import { isSelfAssignableRole } from '@/lib/auth/collections';
 import type { UserRole } from '@/lib/auth/types';
 import { ACCESS_TTL } from '@/lib/auth/types';
 import { passwordSchema } from '@/lib/auth/password';
@@ -58,7 +58,7 @@ export async function POST(request:NextRequest) {
   const parsed=BodySchema.safeParse(body);
   if(!parsed.success)return NextResponse.json({error:'VALIDATION_ERROR',issues:parsed.error.issues},{status:400});
   const data=parsed.data;
-  if(!isValidRole(data.role) || data.role==='admin') {
+  if(!isSelfAssignableRole(data.role)) {
     return NextResponse.json({error:'INVALID_ROLE',message:'This role cannot be self-assigned.'},{status:400});
   }
   const role=data.role as UserRole;
