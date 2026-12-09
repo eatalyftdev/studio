@@ -50,6 +50,14 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
       );
       if(!roleRows.length)throw new Error('ROLE_NOT_FOUND');
       const roleId=Number((roleRows[0] as {id:number}).id);
+      const [permissionRows]=await connection.execute<RowDataPacket[]>(
+        `SELECT p.slug FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id
+         WHERE rp.role_id=?`,[roleId],
+      );
+      const privilegedPermissions=new Set(['admins.manage','roles.manage','roles.assign','finance.manage','settings.manage']);
+      const carriesPrivilegedAccess=(permissionRows as Array<{slug:string}>).some(row=>privilegedPermissions.has(row.slug));
+      if(carriesPrivilegedAccess && gate.auth.role!=='superadmin')
+        throw new Error('PRIVILEGED_ROLE_ASSIGNMENT_RESTRICTED');
       const isSystemRole=Number((roleRows[0] as {is_system:number}).is_system)===1;
 
       if(active){
@@ -112,7 +120,7 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
   }catch(error){
     const message=error instanceof Error?error.message:'ROLE_ASSIGNMENT_FAILED';
     const status=message==='USER_NOT_FOUND'||message==='ROLE_NOT_FOUND'?404:
-      ['SUPER_ADMIN_REVOCATION_RESTRICTED','SUPER_ADMIN_TARGET_PROTECTED','LAST_ROLE_REQUIRED'].includes(message)?403:503;
+      ['SUPER_ADMIN_REVOCATION_RESTRICTED','SUPER_ADMIN_TARGET_PROTECTED','LAST_ROLE_REQUIRED','PRIVILEGED_ROLE_ASSIGNMENT_RESTRICTED'].includes(message)?403:503;
     console.error('[/api/admin/users/:uid/role] failed:',message);
     return NextResponse.json({error:message},{status});
   }
