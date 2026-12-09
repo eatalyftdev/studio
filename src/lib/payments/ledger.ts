@@ -67,6 +67,7 @@ export async function recordLedgerTransaction(input: {
   paymentIntentId: string;
   metadata?: Record<string, unknown>;
 }) {
+  if (input.transaction_type === 'reversal') throw new Error('REVERSAL_REQUIRES_EXPLICIT_REVERSAL_TRANSACTION');
   const amount = Math.abs(input.amount_minor);
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('INVALID_LEDGER_AMOUNT');
   const walletAccount = await accountId(input.walletId,'user_wallet');
