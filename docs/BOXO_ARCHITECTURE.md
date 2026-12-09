@@ -18,6 +18,26 @@ The implementation lives under `src/lib/boxo/` and `src/app/api/boxo/`. Boxo ord
 
 The Boxo platform calls EataLyft for order creation and status. Only `complete-order`, `connect`, and consent operations are outbound calls from EataLyft.
 
+## Domain and Boxo dashboard callback configuration
+
+Use separate callback registrations for staging and production. Do not point the staging Boxo app at production.
+
+| Boxo setting | Staging URL | Production URL |
+| --- | --- | --- |
+| Create Order Payment | `https://staging.eatalyft.cm/api/boxo/order-payments` | `https://eatalyft.cm/api/boxo/order-payments` |
+| Get Payment Status | `https://staging.eatalyft.cm/api/boxo/order-payments/status` | `https://eatalyft.cm/api/boxo/order-payments/status` |
+
+The Direct Connect route `/api/boxo/connect` is called by the EataLyft mobile app; it is not a Boxo-to-host callback URL. EataLyft calls Boxo's `/api/v1/connect/` endpoint from the server.
+
+Before enabling a Boxo miniapp:
+
+- Enable Direct Connect for the EataLyft host app.
+- Configure the staging and production outbound server IPs for Boxo partnership allowlisting, or configure the request-signing scheme supported by Boxo.
+- Keep Boxo's payment callback authentication on host-app credentials. Do not enable the "Use access token" mode until EataLyft implements and verifies the corresponding token-validation contract.
+- Register exact Showroom app IDs in `BOXO_MINIAPP_APP_IDS` on the server and the matching public IDs in the Expo app configuration.
+- Verify XAF support, required profile fields, sandbox payment behavior, refunds and the partner settlement model before enabling the miniapp.
+
+
 ## Order and amount validation
 
 Boxo's authenticated create-order-payment request contains the miniapp order ID, user reference, amount, currency and order details.
