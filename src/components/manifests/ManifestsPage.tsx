@@ -156,6 +156,18 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
     }
   }
 
+  const requestedTripHandled = React.useRef(false);
+
+  React.useEffect(() => {
+    if (requestedTripHandled.current || typeof window === 'undefined') return;
+    const requestedTripId = new URLSearchParams(window.location.search).get('tripId');
+    if (!requestedTripId || !trips.some((trip) => trip.id === requestedTripId)) return;
+    requestedTripHandled.current = true;
+    setTab('trips');
+    setOpenTrip(requestedTripId);
+    void loadPreview(requestedTripId);
+  }, [trips]);
+
   async function downloadPdf(tripId: string) {
     setBusy(tripId);
     try {
