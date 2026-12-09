@@ -485,7 +485,8 @@ const nextConfig = {
       { source: '/signup/vendor', destination: '/vendor/signup', permanent: true },
       { source: '/creators/growth', destination: '/creator/growth', permanent: true },
       { source: '/creators/rewards', destination: '/creator/rewards', permanent: true },
-      // Root /login never existed; 21 role-specific logins do.
+      // Canonical customer auth routes. Keep legacy/root entry URLs explicit.
+      { source: '/register', destination: '/user/signup', permanent: true },
       { source: '/login', destination: '/user/login', permanent: true },
       // Root /signup is now an alias: the canonical customer signup is
       // /user/signup (WhatsApp OTP flow, shared component). Permanent — the
