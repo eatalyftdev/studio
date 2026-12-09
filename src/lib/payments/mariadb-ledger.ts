@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket } from 'mysql2/promise';
 import { withMysqlTransaction } from '@/lib/db/mysql';
 
 type Direction = 'debit' | 'credit';
@@ -53,7 +53,7 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
     const accountIds = [...new Set(input.legs.map(leg => leg.accountId))].sort((a,b) => a-b);
     const placeholders = accountIds.map(() => '?').join(',');
     const [accountRows] = await connection.execute<RowDataPacket[]>(
-      `SELECT id, balance_minor, currency, status FROM ledger_accounts WHERE id IN (${placeholders}) ORDER BY id FOR UPDATE`,
+      `SELECT id, owner_uid, kind, balance_minor, currency, status FROM ledger_accounts WHERE id IN (${placeholders}) ORDER BY id FOR UPDATE`,
       accountIds,
     );
     if (accountRows.length !== accountIds.length) throw new Error('LEDGER_ACCOUNT_NOT_FOUND');
@@ -82,8 +82,6 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
        JSON.stringify(input.metadata ?? {}),input.createdBy ?? null],
     );
 
-    const balanceById = new Map<number, bigint>();
-    for (const [id, account] of accounts) balanceById.set(id, account.balance);
     // Apply legs in their declared order; persist each exact post-leg balance.
     const current = new Map<number, bigint>();
     for (const [id, row] of accountRows.map((r: any) => [Number(r.id), r] as const)) current.set(id, BigInt(row.balance_minor));
@@ -101,6 +99,14 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
     }
     for (const [id, account] of accounts) {
       await connection.execute('UPDATE ledger_accounts SET balance_minor = ? WHERE id = ?', [account.balance.toString(), id]);
+      const source = accountRows.find((row: any) => Number(row.id) === id) as any;
+      if (source && (source.kind === 'user_wallet' || source.kind === 'agency_wallet')) {
+        await connection.execute('UPDATE wallets SET available_balance_minor = ? WHERE uid = ?', [account.balance.toString(), source.owner_uid]);
+      }
+      if (source?.kind === 'user_wallet' && input.legs.some(leg => leg.accountId === id && leg.direction === 'credit' && leg.entryType === 'role_earnings')) {
+        const earned = input.legs.filter(leg => leg.accountId === id && leg.direction === 'credit' && leg.entryType === 'role_earnings').reduce((sum,leg)=>sum+leg.amountMinor,0);
+        if (earned > 0) await connection.execute('UPDATE wallets SET total_earned_minor = total_earned_minor + ? WHERE uid = ?', [earned, source.owner_uid]);
+      }
     }
     return { transactionId, duplicate: false };
   });
@@ -162,12 +168,15 @@ export async function postBusTicketSettlement(input: {
          JSON.stringify({ticketId:input.ticketId,tripId:input.tripId})],
       );
       await connection.execute('UPDATE ledger_accounts SET balance_minor = ? WHERE id = ?', [after.toString(),leg.account.id]);
+      if (leg.account.kind === 'user_wallet' || leg.account.kind === 'agency_wallet') {
+        await connection.execute('UPDATE wallets SET available_balance_minor = ? WHERE uid = ?', [after.toString(),leg.account.owner_uid]);
+      }
     }
     const settlementId = randomUUID();
     await connection.execute(
       `INSERT INTO bus_ticket_settlements
        (id,ticket_id,passenger_uid,agency_uid,trip_id,currency,ticket_fare_minor,platform_fee_minor,total_paid_minor,ledger_transaction_id)
-       VALUES (?,?,?,?,'XAF',?,?,?,?)`,
+       VALUES (?,?,?,?,?,'XAF',?,?,?,?)`,
       [settlementId,input.ticketId,input.passengerUid,input.agencyUid,input.tripId,
        input.ticketFareMinor,fee,total,ledgerId],
     );
