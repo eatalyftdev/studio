@@ -1,5 +1,5 @@
 import { NextRequest,NextResponse } from 'next/server';
-import { dbExecute } from '@/lib/db/mysql';
+import { dbExecute, dbQuery } from '@/lib/db/mysql';
 import { adminAuth } from '@/lib/firebase/admin';
 import { revokeAllSessions } from '@/lib/auth/session-store';
 import { requireWebPermission } from '@/lib/auth/web-session';
@@ -14,6 +14,16 @@ export async function DELETE(request:NextRequest,context:{params:Promise<{uid:st
   if(!uid || uid.length>128)return NextResponse.json({error:'INVALID_UID'},{status:400});
   if(uid===gate.auth.uid)return NextResponse.json({error:'CANNOT_DELETE_SELF'},{status:403});
   try{
+    const roleRows=await dbQuery<(import('mysql2/promise').RowDataPacket & {slug:string})[]>(
+      `SELECT r.slug FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+       WHERE ur.uid=? AND ur.status='active'`,[uid],
+    );
+    if(roleRows.some(row=>row.slug==='super_admin'))
+      return NextResponse.json({error:'SUPER_ADMIN_PROTECTED'},{status:403});
+    if(roleRows.some(row=>['admin','super_admin','accountant'].includes(row.slug))){
+      const adminGate=await requireWebPermission(request,'admins.manage');
+      if(adminGate.error)return adminGate.error;
+    }
     const result=await dbExecute(
       "UPDATE users SET status='deleted',updated_at=UTC_TIMESTAMP(3) WHERE uid=? AND status<>'deleted'",
       [uid],
