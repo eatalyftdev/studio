@@ -13,6 +13,7 @@
  */
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import { getDashboardForRole } from '@/lib/auth/role-config';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
@@ -113,9 +114,24 @@ export default function WhatsAppSignupFlow() {
                   setTick(0);
                   setStage({ name: 'blocked', retryAfterSec });
                 }}
-                onVerified={(token, loginHint) => {
+                onVerified={async(token, loginHint) => {
                   if (loginHint) {
-                    router.replace('/user/login');
+                    setWorking(true);
+                    setError(null);
+                    try {
+                      const response=await fetch('/api/auth/otp/login',{
+                        method:'POST',headers:{'Content-Type':'application/json'},
+                        body:JSON.stringify({signupToken:token,platform:'web'}),
+                      });
+                      const data=await response.json().catch(()=>({}));
+                      if(!response.ok)throw new Error(data.message||data.error||'Could not sign in.');
+                      setStage({name:'done'});
+                      window.setTimeout(()=>router.replace(getDashboardForRole(data.role||'customer')),900);
+                    } catch(error) {
+                      setError(error instanceof Error?error.message:String(error));
+                    } finally {
+                      setWorking(false);
+                    }
                     return;
                   }
                   setStage({ name: 'profile', token, country: stage.country });
