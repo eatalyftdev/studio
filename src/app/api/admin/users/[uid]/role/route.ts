@@ -46,22 +46,27 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
       if((targetRoleRows as Array<{slug:string}>).some(row=>row.slug==='super_admin') && gate.auth.role!=='superadmin')
         throw new Error('SUPER_ADMIN_TARGET_PROTECTED');
       const [roleRows]=await connection.execute<RowDataPacket[]>(
-        'SELECT id,slug FROM roles WHERE slug=? LIMIT 1',[roleSlug],
+        'SELECT id,slug,is_system FROM roles WHERE slug=? LIMIT 1',[roleSlug],
       );
       if(!roleRows.length)throw new Error('ROLE_NOT_FOUND');
       const roleId=Number((roleRows[0] as {id:number}).id);
+      const isSystemRole=Number((roleRows[0] as {is_system:number}).is_system)===1;
 
       if(active){
         await connection.execute(
           `INSERT INTO user_roles (uid,role_id,is_primary,status,assigned_by)
-           VALUES (?,?,1,'active',?)
-           ON DUPLICATE KEY UPDATE status='active',is_primary=1,assigned_by=VALUES(assigned_by),assigned_at=UTC_TIMESTAMP(3)`,
-          [uid,roleId,gate.auth.uid],
+           VALUES (?,?,?,'active',?)
+           ON DUPLICATE KEY UPDATE status='active',is_primary=VALUES(is_primary),assigned_by=VALUES(assigned_by),assigned_at=UTC_TIMESTAMP(3)`,
+          [uid,roleId,isSystemRole?1:0,gate.auth.uid],
         );
-        await connection.execute(
-          'UPDATE user_roles SET is_primary=0 WHERE uid=? AND role_id<>? AND status=\'active\'',
-          [uid,roleId],
-        );
+        // System roles select the dashboard identity. Custom roles are additive
+        // permission bundles and must not replace the user's primary portal.
+        if(isSystemRole){
+          await connection.execute(
+            'UPDATE user_roles SET is_primary=0 WHERE uid=? AND role_id<>? AND status=\\'active\\'',
+            [uid,roleId],
+          );
+        }
       }else{
         if(roleSlug==='super_admin')throw new Error('SUPER_ADMIN_REVOCATION_RESTRICTED');
         const [primary]=await connection.execute<RowDataPacket[]>(
