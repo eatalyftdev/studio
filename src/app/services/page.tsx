@@ -24,7 +24,10 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import Header from '@/components/header';
-import Footer from '@/components/footer';
+import SiteNav from '@/components/marketing/site-nav';
+import SiteFooter from '@/components/marketing/site-footer';
+import Image from 'next/image';
+import { SERVICE_CONTENT } from '@/lib/service-content';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -48,7 +51,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
 export default function ServicesHubPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background font-display text-foreground">
-      <Header />
+      <SiteNav />
 
       <main className="flex-1">
         <section className="border-b border-border/60 px-4 pb-16 pt-28 md:px-8 md:pb-20 md:pt-36">
@@ -62,7 +65,7 @@ export default function ServicesHubPage() {
               <span className="text-primary">One network.</span>
             </h1>
             <p className="mt-6 max-w-2xl text-base font-medium leading-relaxed text-muted-foreground md:text-xl">
-              Travel, food, delivery, home support, gifts and secure XAF payments — explore each service, see exactly how it works, then open the app when you are ready.
+              Travel, digital services, home support, gifts and secure XAF payments — explore each service, see exactly how it works, then open the app when you are ready.
             </p>
           </div>
         </section>
@@ -84,7 +87,7 @@ export default function ServicesHubPage() {
         </section>
       </main>
 
-      <Footer />
+      <SiteFooter />
     </div>
   );
 }
@@ -92,27 +95,34 @@ export default function ServicesHubPage() {
 function ServiceCard({ service }: { service: ServiceConfig }) {
   const Icon = ICONS[service.icon] ?? Bus;
   const marketingHref = `/services/${service.marketingSlug}`;
+  const heroImage = SERVICE_CONTENT[service.slug]?.heroImage;
 
   return (
     <Link
       href={marketingHref}
-      className="group flex flex-col items-start gap-6 rounded-[2.5rem] border border-border/50 bg-card p-8 shadow-sm transition-all duration-500 hover:border-primary/30 hover:bg-secondary/50 active:scale-[0.98]"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-[2rem] border border-border/60 bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl active:scale-[0.99]"
     >
-      <div className="flex size-16 shrink-0 items-center justify-center rounded-[1.5rem] bg-primary/10 text-primary shadow-xl transition-all duration-500 group-hover:scale-110">
-        <Icon className="size-8" />
+      <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-primary/15 via-secondary to-primary/5">
+        {heroImage ? (
+          <Image src={heroImage} alt={service.name} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />
+        ) : (
+          <div className="flex h-full items-center justify-center text-primary">
+            <Icon className="size-14 transition-transform duration-500 group-hover:scale-110" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 to-transparent" />
+        <span className="absolute bottom-4 left-5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white backdrop-blur">
+          EataLyft service
+        </span>
       </div>
-      <div className="space-y-2">
-        <h2 className="text-xl font-black uppercase tracking-tighter leading-none text-foreground">
-          {service.name}
-        </h2>
-        <p className="text-xs font-medium leading-relaxed text-muted-foreground transition-colors group-hover:text-foreground">
-          {service.shortDescription}
-        </p>
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <h2 className="text-lg font-black uppercase tracking-tight leading-tight text-foreground">{service.name}</h2>
+        <p className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground transition-colors group-hover:text-foreground">{service.shortDescription}</p>
+        <span className="mt-5 inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary">
+          How it works
+          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
+        </span>
       </div>
-      <span className="mt-2 inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary">
-        How it works
-        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
-      </span>
     </Link>
   );
 }
