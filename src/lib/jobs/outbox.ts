@@ -51,13 +51,23 @@ export async function processOutboxBatch(limit=20) {
           cancellationReason:payload.reason||'Cancellation refund',
           updatedAt:new Date(),
         },{merge:true});
-      }else if(event.event_type==='bus.ticket.paid'){
-        await db.collection('bus').doc(String(payload.ticketId)).set({
-          paymentStatus:'paid',bookingStatus:'confirmed',status:'confirmed',
-          ticketFareMinor:payload.ticketFareMinor,platformFeeMinor:payload.platformFeeMinor,
-          totalPaidMinor:payload.totalPaidMinor,ledgerTransactionId:payload.ledgerTransactionId||null,
-          updatedAt:new Date(),
-        },{merge:true});
+      }else if(event.event_type==='bus.ticket.paid' || event.event_type==='bus.booking.paid'){
+        const tickets=Array.isArray(payload.tickets)?payload.tickets:[{
+          ticketId:payload.ticketId,ticketFareMinor:payload.ticketFareMinor,
+          platformFeeMinor:payload.platformFeeMinor,totalPaidMinor:payload.totalPaidMinor,
+        }];
+        for(const ticket of tickets){
+          await db.collection('bus').doc(String(ticket.ticketId)).set({
+            paymentStatus:'paid',bookingStatus:'confirmed',status:'booked',
+            ticketFareMinor:ticket.ticketFareMinor,platformFeeMinor:ticket.platformFeeMinor,
+            totalPaidMinor:ticket.totalPaidMinor,
+            amount:Number(ticket.ticketFareMinor||0)/100,
+            bookingFee:Number(ticket.platformFeeMinor||0)/100,
+            totalCharge:Number(ticket.totalPaidMinor||0)/100,
+            ledgerTransactionId:payload.ledgerTransactionId||null,
+            updatedAt:new Date(),
+          },{merge:true});
+        }
       }else{
         throw new Error(`UNHANDLED_OUTBOX_EVENT: ${event.event_type}`);
       }
