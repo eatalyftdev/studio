@@ -20,7 +20,7 @@ import { SignJWT } from 'jose/jwt/sign';
 import { jwtVerify } from 'jose/jwt/verify';
 import type { JWTPayload } from 'jose';
 
-/** Cookie name for the session JWT. Same name across all subdomains. */
+/** Cookie name for the session JWT. Staging is host-only; production may share the apex. */
 export const SESSION_COOKIE = '__eatalyft_session';
 
 /** Hard ceiling on session lifetime. 14 days, per the session policy. */
@@ -39,7 +39,7 @@ const AUDIENCE = 'eatalyft-app';
 export interface SessionClaims extends JWTPayload {
   /** Firebase UID */
   uid: string;
-  /** Firestore role (admin, vendor, agency, dispatcher, accountant, creator, ...) */
+  /** Canonical role resolved from MariaDB `user_roles` (admin, vendor, agency, ...) */
   role: string;
   /** Optional email (null if user signed in via phone) */
   email?: string | null;
