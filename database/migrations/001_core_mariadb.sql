@@ -153,11 +153,19 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TRIGGER IF EXISTS trg_ledger_entries_no_update;
-CREATE TRIGGER trg_ledger_entries_no_update BEFORE UPDATE ON ledger_entries
-FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'LEDGER_IMMUTABLE: ledger_entries are append-only';
 DROP TRIGGER IF EXISTS trg_ledger_entries_no_delete;
+DELIMITER $$
+CREATE TRIGGER trg_ledger_entries_no_update BEFORE UPDATE ON ledger_entries
+FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'LEDGER_IMMUTABLE: ledger_entries are append-only';
+END$$
 CREATE TRIGGER trg_ledger_entries_no_delete BEFORE DELETE ON ledger_entries
-FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'LEDGER_IMMUTABLE: ledger_entries are append-only';
+FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'LEDGER_IMMUTABLE: ledger_entries are append-only';
+END$$
+DELIMITER ;
 
 CREATE TABLE IF NOT EXISTS payment_intents (
   id CHAR(36) NOT NULL PRIMARY KEY,
