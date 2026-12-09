@@ -181,6 +181,9 @@ export async function postBusTicketSettlement(input: {
       await connection.execute('UPDATE ledger_accounts SET balance_minor = ? WHERE id = ?', [after.toString(),leg.account.id]);
       if (leg.account.kind === 'user_wallet' || leg.account.kind === 'agency_wallet') {
         await connection.execute('UPDATE wallets SET available_balance_minor = ? WHERE uid = ?', [after.toString(),leg.account.owner_uid]);
+        if (leg.account.kind === 'agency_wallet' && leg.direction === 'credit') {
+          await connection.execute('UPDATE wallets SET total_earned_minor = total_earned_minor + ? WHERE uid = ?', [leg.amount,leg.account.owner_uid]);
+        }
       }
     }
     const settlementId = randomUUID();
