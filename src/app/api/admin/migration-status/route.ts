@@ -9,7 +9,7 @@ export const dynamic='force-dynamic';
 const TABLES=[
   'users','roles','permissions','user_roles','role_permissions','user_sessions',
   'wallets','ledger_accounts','ledger_transactions','ledger_entries',
-  'payment_intents','boxo_webhook_events','bus_ticket_settlements','audit_logs','schema_migrations',
+  'payment_intents','service_payment_links','outbox_events','boxo_webhook_events','bus_ticket_settlements','audit_logs','schema_migrations',
 ];
 
 export const GET=withAdminAuth(async (_request:NextRequest)=>{
