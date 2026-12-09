@@ -51,6 +51,9 @@ type Booking = {
     phone?: string;
     userId?: string;
     bookedByAgent?: boolean;
+    amount?: number;
+    amountPaid?: number;
+    price?: number;
     createdAt?: any;
 };
 
@@ -186,7 +189,7 @@ export default function StationTripDetailPage() {
             <main className="flex flex-col pb-32 overflow-x-hidden">
 
                 {/* Header */}
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between gap-4">
+                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-4">
                         <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                             <ArrowLeft size={20} />
@@ -198,7 +201,10 @@ export default function StationTripDetailPage() {
                             </h1>
                         </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button asChild variant="outline" size="sm" className="h-9 rounded-xl text-[9px] font-black uppercase tracking-wider">
+                            <Link href="/station/manifests"><BookOpen size={13} className="mr-1.5" /> Trip manifests</Link>
+                        </Button>
                         {trip.busNumber && (
                             <Badge variant="outline" className="h-9 px-3 rounded-xl border-primary/20 text-primary font-black uppercase tracking-widest text-[9px] bg-primary/5">
                                 Bus #{trip.busNumber}
@@ -304,6 +310,10 @@ export default function StationTripDetailPage() {
                                                 </div>
                                             </div>
 
+                                            <div className="shrink-0 text-right">
+                                                <p className="text-[10px] font-black tabular-nums">{Number(b.amountPaid ?? b.amount ?? b.price ?? trip.price ?? 0).toLocaleString()} XAF</p>
+                                                <p className="text-[7px] font-bold uppercase tracking-wider text-muted-foreground">{b.paymentStatus || b.status || 'pending'}</p>
+                                            </div>
                                             <Badge className={cn(
                                                 'text-[7px] font-black uppercase h-5 shrink-0 border',
                                                 isPaid
