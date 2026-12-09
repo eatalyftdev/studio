@@ -146,9 +146,10 @@ function assertConfiguredApp(appId: string): void {
   const cfg = loadBoxoConfig();
   if (!cfg) throw new BoxoError('Boxo is not configured.', 'BOXO_NOT_CONFIGURED', 503);
   const known = Object.values(cfg.miniappAppIds);
-  // An empty map means the dashboard map is not set yet — do not hard-fail.
-  if (known.length > 0 && !known.includes(appId)) {
-    throw new BoxoError('Unknown miniapp app id.', 'INVALID_APP', 200);
+  // Fail closed until the owner has populated the Showroom registry from
+  // verified Boxo dashboard App IDs. Never accept an arbitrary miniapp ID.
+  if (known.length === 0 || !known.includes(appId)) {
+    throw new BoxoError('Unknown or unregistered miniapp app id.', 'INVALID_APP', 200);
   }
 }
 
