@@ -1,17 +1,12 @@
 /**
- * @fileOverview Boxo adapter — host-side settlement.
+ * Boxo host-side settlement.
  *
- * When the user confirms a Boxo payment, the host must move the money and then
- * tell Boxo the final status. Settlement is pluggable so the orchestration can
- * be unit-tested without Firestore.
- *
- * The default `WalletSettlement` is the only handler that can move money today:
- * it debits the EataLyft wallet in a Firestore transaction and writes the
- * matching `transactions` row. Unknown service kinds fail closed with
- * `SERVICE_SETTLEMENT_UNAVAILABLE` rather than charging a user for a service
- * this adapter cannot fulfill.
+ * All financial mutations are posted through the MariaDB double-entry ledger.
+ * No Firestore wallet, user balance or financial_ledger writes are permitted.
  */
-import { FieldValue } from 'firebase-admin/firestore';
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbExecute, dbQuery } from '@/lib/db/mysql';
+import { postLedgerTransaction } from '@/lib/payments/mariadb-ledger';
 import type { BoxoPaymentStatus } from './boxo.types';
 import type { BoxoOrderIntentRecord, BoxoOrderPaymentRecord } from './boxo.order.store';
 
@@ -24,8 +19,24 @@ export interface BoxoSettlement {
   settle(payment: BoxoOrderPaymentRecord, intent: BoxoOrderIntentRecord): Promise<BoxoSettlementResult>;
 }
 
-/** Service kinds this adapter can actually fulfill from a host wallet. */
-export const SETTLEABLE_KINDS = new Set(['wallet', 'esim', 'giftcards', 'games', 'billpay', 'hotels', 'other']);
+/** Service kinds supported by the wallet settlement path. */
+export const SETTLEABLE_KINDS = new Set([
+  'wallet', 'esim', 'giftcards', 'games', 'billpay', 'hotels', 'other',
+]);
+
+function toMinor(value: number, label: string): number {
+  if (!Number.isFinite(value) || value < 0) throw new Error(`INVALID_${label.toUpperCase()}`);
+  const minor = Math.round(value * 100);
+  if (!Number.isSafeInteger(minor)) throw new Error(`INVALID_${label.toUpperCase()}`);
+  return minor;
+}
+
+export class SettlementError extends Error {
+  constructor(public readonly code: string) {
+    super(code);
+    this.name = 'SettlementError';
+  }
+}
 
 export class WalletSettlement implements BoxoSettlement {
   async settle(
@@ -35,178 +46,115 @@ export class WalletSettlement implements BoxoSettlement {
     if (!SETTLEABLE_KINDS.has(intent.kind)) {
       return { status: 'failed', failReason: 'SERVICE_SETTLEMENT_UNAVAILABLE' };
     }
-    if (intent.currency !== 'XAF') {
+    if (intent.currency !== 'XAF' || payment.currency !== 'XAF') {
       return { status: 'failed', failReason: 'CURRENCY_UNSUPPORTED' };
     }
+
     const baseAmount = payment.amount;
     const customerAmount = payment.customerAmount ?? payment.amount;
-    if (!Number.isInteger(baseAmount) || baseAmount < 0 || !Number.isInteger(customerAmount) || customerAmount < 0) {
-      return { status: 'failed', failReason: 'INVALID_AMOUNT' };
-    }
-    if (customerAmount === 0) {
-      return { status: 'paid' };
-    }
+    const serviceMarkup = payment.pricingSnapshot?.serviceMarkupAmount ?? 0;
+    const platformFee = payment.pricingSnapshot?.platformFeeAmount ?? 0;
+    const totalFees = serviceMarkup + platformFee;
 
-    const platformFeeAmount = payment.pricingSnapshot?.platformFeeAmount ?? 0;
-    const serviceMarkupAmount = payment.pricingSnapshot?.serviceMarkupAmount ?? 0;
-    const totalEatalyftRevenue = platformFeeAmount + serviceMarkupAmount;
-    // The monthly invoice is reconciled against Boxo's original order amount.
-    // wholesale_total is retained as evidence, but is not assumed to be the
-    // payable amount unless the commercial model is explicitly switched to prepaid.
-    const platformUid = process.env.ADMIN_UID;
-    if (totalEatalyftRevenue > 0 && (!platformUid || platformUid === intent.uid)) {
-      return { status: 'failed', failReason: 'PLATFORM_WALLET_NOT_CONFIGURED' };
+    if (![baseAmount, customerAmount, serviceMarkup, platformFee].every(Number.isSafeInteger) ||
+        baseAmount < 0 || customerAmount < baseAmount || serviceMarkup < 0 || platformFee < 0 ||
+        customerAmount !== baseAmount + totalFees) {
+      return { status: 'failed', failReason: 'INVALID_PRICING_SNAPSHOT' };
     }
-
-    const { getDb } = await import('@/ai/firebase');
-    const db = getDb();
-    const walletRef = db.collection('wallets').doc(intent.uid);
-    const customerUserRef = db.collection('users').doc(intent.uid);
-    const paymentRef = db.collection('boxo_order_payments').doc(payment.id);
-    const platformWalletRef = platformUid
-      ? db.collection('wallets').doc(platformUid)
-      : null;
-    const platformUserRef = platformUid
-      ? db.collection('users').doc(platformUid)
-      : null;
-    const customerTransactionRef = db.collection('transactions').doc(`boxo-${payment.id}`);
-    const customerSubTransactionRef = db.collection('users').doc(intent.uid).collection('transactions').doc(`boxo-${payment.id}`);
-    const platformTransactionRef = platformUid
-      ? db.collection('transactions').doc(`boxo-fee-${payment.id}`)
-      : null;
-    const platformSubTransactionRef = platformUid && platformTransactionRef
-      ? db.collection('users').doc(platformUid).collection('transactions').doc(platformTransactionRef.id)
-      : null;
-    const journalId = `boxo-${payment.id}`;
+    if (customerAmount === 0) return { status: 'paid' };
 
     try {
-      await db.runTransaction(async (tx) => {
-        const [walletSnap, paymentSnap] = await Promise.all([
-          tx.get(walletRef),
-          tx.get(paymentRef),
-        ]);
-        const live = paymentSnap.data() as BoxoOrderPaymentRecord | undefined;
-        if (!live) throw new SettlementError('ORDER_PAYMENT_NOT_FOUND');
-        // Another worker settled first — do not debit or credit twice.
-        if (live.status !== 'in_process') return;
+      const wallets = await dbQuery<(RowDataPacket & { uid: string; status: string })[]>(
+        "SELECT uid,status FROM wallets WHERE uid=? LIMIT 1",
+        [intent.uid],
+      );
+      if (!wallets[0] || wallets[0].status !== 'active') {
+        return { status: 'failed', failReason: 'WALLET_NOT_FOUND_OR_INACTIVE' };
+      }
 
-        const current = Number(walletSnap.data()?.balance ?? 0);
-        if (current < customerAmount) {
-          throw new SettlementError('INSUFFICIENT_FUNDS');
-        }
+      await dbExecute(
+        `INSERT IGNORE INTO ledger_accounts (owner_uid,kind,currency,balance_minor,status)
+         VALUES (?,'user_wallet','XAF',0,'active'),
+                ('__PLATFORM__','provider_clearing','XAF',0,'active'),
+                ('__PLATFORM__','platform_revenue','XAF',0,'active'),
+                ('__PLATFORM__','platform_fees','XAF',0,'active')`,
+        [intent.uid],
+      );
 
-        tx.set(walletRef, {
-          balance: FieldValue.increment(-customerAmount),
-          updatedAt: FieldValue.serverTimestamp(),
-        }, { merge: true });
-        tx.set(customerUserRef, {
-          'wallet.balance': FieldValue.increment(-customerAmount),
-        }, { merge: true });
+      const accountRows = await dbQuery<(RowDataPacket & { id: number; owner_uid: string; kind: string })[]>(
+        `SELECT id,owner_uid,kind FROM ledger_accounts
+          WHERE currency='XAF' AND status='active'
+            AND ((owner_uid=? AND kind='user_wallet')
+              OR (owner_uid='__PLATFORM__' AND kind IN ('provider_clearing','platform_revenue','platform_fees')))`,
+        [intent.uid],
+      );
+      const accountIds = new Map(accountRows.map(row => [`${row.owner_uid}:${row.kind}`, Number(row.id)]));
+      const customerAccountId = accountIds.get(`${intent.uid}:user_wallet`);
+      const providerAccountId = accountIds.get('__PLATFORM__:provider_clearing');
+      const revenueAccountId = accountIds.get('__PLATFORM__:platform_revenue');
+      const feeAccountId = accountIds.get('__PLATFORM__:platform_fees');
+      if (!customerAccountId || !providerAccountId || !revenueAccountId || !feeAccountId) {
+        return { status: 'failed', failReason: 'LEDGER_ACCOUNT_PROVISION_FAILED' };
+      }
 
-        const customerTransaction = {
-          userId: intent.uid,
-          type: 'boxo_order',
-          amount: -customerAmount,
-          baseAmount,
-          serviceMarkup: serviceMarkupAmount,
-          platformFee: platformFeeAmount,
-          currency: 'XAF',
-          ref: payment.miniappOrderId ?? payment.id,
-          description: `Boxo ${intent.kind} order`,
-          status: 'completed',
-          pricingVersion: payment.pricingSnapshot?.pricingVersion ?? null,
-          createdAt: FieldValue.serverTimestamp(),
-        };
-        tx.set(customerTransactionRef, customerTransaction, { merge: false });
-        tx.set(customerSubTransactionRef, customerTransaction, { merge: false });
-
-        if (platformWalletRef && platformUserRef && platformUid && totalEatalyftRevenue > 0) {
-          tx.set(platformWalletRef, {
-            balance: FieldValue.increment(totalEatalyftRevenue),
-            currency: 'XAF',
-            updatedAt: FieldValue.serverTimestamp(),
-          }, { merge: true });
-          tx.set(platformUserRef, {
-            'wallet.balance': FieldValue.increment(totalEatalyftRevenue),
-          }, { merge: true });
-          const platformTransaction = {
-            userId: platformUid,
-            type: 'boxo_platform_fee_credit',
-            amount: totalEatalyftRevenue,
-            baseAmount,
-            serviceMarkup: serviceMarkupAmount,
-            platformFee: platformFeeAmount,
-            currency: 'XAF',
-            ref: payment.miniappOrderId ?? payment.id,
-            description: `EataLyft revenue from Boxo ${intent.kind} order`,
-            status: 'completed',
-            createdAt: FieldValue.serverTimestamp(),
-          };
-          tx.set(platformTransactionRef!, platformTransaction, { merge: false });
-          if (platformSubTransactionRef) {
-            tx.set(platformSubTransactionRef, platformTransaction, { merge: false });
-          }
-        }
-
-        // Balanced, append-only journal: customer debit = EataLyft revenue
-        // credits + Boxo wholesale payable. XAF amounts are whole units.
-        const journal = db.collection('financial_ledger');
-        tx.create(journal.doc(`${journalId}-customer-debit`), {
-          journalId,
-          accountType: 'customer_wallet',
-          accountId: intent.uid,
-          direction: 'debit',
-          amountXaf: customerAmount,
-          currency: 'XAF',
+      const customerMinor = toMinor(customerAmount, 'customer_total');
+      const baseMinor = toMinor(baseAmount, 'boxo_base_amount');
+      const markupMinor = toMinor(serviceMarkup, 'service_markup');
+      const feeMinor = toMinor(platformFee, 'platform_fee');
+      const legs = [
+        {
+          accountId: customerAccountId, direction: 'debit' as const,
+          amountMinor: customerMinor, entryType: 'boxo_customer_payment',
           reference: payment.miniappOrderId ?? payment.id,
+        },
+        ...(baseMinor > 0 ? [{
+          accountId: providerAccountId, direction: 'credit' as const,
+          amountMinor: baseMinor, entryType: 'boxo_provider_payable',
+          reference: payment.miniappOrderId ?? payment.id,
+        }] : []),
+        ...(markupMinor > 0 ? [{
+          accountId: revenueAccountId, direction: 'credit' as const,
+          amountMinor: markupMinor, entryType: 'boxo_service_markup',
+          reference: payment.miniappOrderId ?? payment.id,
+        }] : []),
+        ...(feeMinor > 0 ? [{
+          accountId: feeAccountId, direction: 'credit' as const,
+          amountMinor: feeMinor, entryType: 'boxo_platform_fee',
+          reference: payment.miniappOrderId ?? payment.id,
+        }] : []),
+      ];
+
+      const posted = await postLedgerTransaction({
+        idempotencyKey: `boxo-order-payment:${payment.id}`,
+        transactionType: 'boxo_order_payment',
+        serviceVertical: 'boxo',
+        reference: payment.miniappOrderId ?? payment.id,
+        currency: 'XAF',
+        grossAmountMinor: customerMinor,
+        feeAmountMinor: markupMinor + feeMinor,
+        netAmountMinor: baseMinor,
+        createdBy: intent.uid,
+        metadata: {
           service: 'boxo',
+          kind: intent.kind,
+          uid: intent.uid,
+          appId: payment.appId,
+          clientId: payment.clientId,
+          miniappOrderId: payment.miniappOrderId,
+          orderPaymentId: payment.id,
           pricingSnapshot: payment.pricingSnapshot ?? null,
-          createdAt: FieldValue.serverTimestamp(),
-        });
-        if (totalEatalyftRevenue > 0 && platformUid) {
-          tx.create(journal.doc(`${journalId}-platform-revenue`), {
-            journalId,
-            accountType: 'platform_wallet',
-            accountId: platformUid,
-            direction: 'credit',
-            amountXaf: totalEatalyftRevenue,
-            currency: 'XAF',
-            reference: payment.miniappOrderId ?? payment.id,
-            service: 'boxo',
-            pricingSnapshot: payment.pricingSnapshot ?? null,
-            createdAt: FieldValue.serverTimestamp(),
-          });
-        }
-        tx.create(journal.doc(`${journalId}-boxo-payable`), {
-          journalId,
-          accountType: 'provider_payable',
-          accountId: 'BOXO',
-          direction: 'credit',
-          amountXaf: baseAmount,
-          currency: 'XAF',
-          reference: payment.miniappOrderId ?? payment.id,
-          service: 'boxo',
-          wholesaleAmountKnown: payment.boxoWholesaleAmount !== null && payment.boxoWholesaleAmount !== undefined,
           boxoWholesaleAmount: payment.boxoWholesaleAmount ?? null,
-          originalBoxoAmount: baseAmount,
-          customerTotal: customerAmount,
-          status: 'pending_invoice_reconciliation',
-          createdAt: FieldValue.serverTimestamp(),
-        });
-
-        tx.set(paymentRef, { status: 'paid', updatedAt: new Date().toISOString() }, { merge: true });
+        },
+        legs,
       });
       return { status: 'paid' };
-    } catch (err) {
-      if (err instanceof SettlementError) return { status: 'failed', failReason: err.code };
-      return { status: 'failed', failReason: 'SETTLEMENT_ERROR' };
+    } catch (error) {
+      const code = error instanceof Error ? error.message : 'SETTLEMENT_ERROR';
+      if (code === 'INSUFFICIENT_BALANCE') return { status: 'failed', failReason: 'INSUFFICIENT_FUNDS' };
+      if (code === 'LEDGER_ACCOUNT_INACTIVE' || code === 'LEDGER_ACCOUNT_NOT_FOUND') {
+        return { status: 'failed', failReason: 'LEDGER_ACCOUNT_UNAVAILABLE' };
+      }
+      return { status: 'failed', failReason: code.slice(0, 500) };
     }
-  }
-}
-
-export class SettlementError extends Error {
-  constructor(public readonly code: string) {
-    super(code);
-    this.name = 'SettlementError';
   }
 }
