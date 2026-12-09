@@ -99,14 +99,14 @@ CREATE TABLE IF NOT EXISTS ledger_accounts (
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   UNIQUE KEY uq_ledger_account_owner_kind_currency (owner_uid, kind, currency),
-  CONSTRAINT fk_ledger_account_owner FOREIGN KEY (owner_uid) REFERENCES users(uid) ON DELETE RESTRICT,
   KEY idx_ledger_account_kind (kind, currency)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Platform accounts use owner_uid='__PLATFORM__'; it is intentionally not a user FK.
-ALTER TABLE ledger_accounts DROP FOREIGN KEY fk_ledger_account_owner;
-ALTER TABLE ledger_accounts ADD CONSTRAINT fk_ledger_account_owner
-  FOREIGN KEY (owner_uid) REFERENCES users(uid) ON DELETE RESTRICT;
+-- Platform accounts use owner_uid='__PLATFORM__'; ledger_accounts deliberately has no user FK.
+INSERT IGNORE INTO ledger_accounts (owner_uid,kind,currency) VALUES
+ ('__PLATFORM__','platform_revenue','XAF'),('__PLATFORM__','platform_fees','XAF'),
+ ('__PLATFORM__','escrow','XAF'),('__PLATFORM__','provider_clearing','XAF'),
+ ('__PLATFORM__','withdrawals_pending','XAF');
 
 CREATE TABLE IF NOT EXISTS ledger_transactions (
   id CHAR(36) NOT NULL PRIMARY KEY,
