@@ -75,6 +75,20 @@ export function splitStatements(sql: string): string[] {
 }
 
 async function main() {
+  const directory = join(process.cwd(), 'database', 'migrations');
+  const files = (await readdir(directory)).filter((file) => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(file)).sort();
+
+  // Parse-only validation: does not open a DB connection or execute SQL.
+  if (process.argv.includes('--dry-run')) {
+    for (const file of files) {
+      const source = await readFile(join(directory, file), 'utf8');
+      const statements = splitStatements(source);
+      console.log(`DRY_RUN ${file}: ${statements.length} SQL statements parsed`);
+    }
+    console.log('Dry run complete. No database connection was opened and no SQL was executed.');
+    return;
+  }
+
   const connection = await pool.getConnection();
   try {
     await connection.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -82,9 +96,6 @@ async function main() {
       checksum CHAR(64) NOT NULL,
       applied_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
-
-    const directory = join(process.cwd(), 'database', 'migrations');
-    const files = (await readdir(directory)).filter((file) => /^\d+_[a-z0-9_-]+\.sql$/i.test(file)).sort();
 
     for (const file of files) {
       const source = await readFile(join(directory, file), 'utf8');
