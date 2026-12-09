@@ -29,12 +29,12 @@ import {
 // uniform box: the wordmarks (Visa 151×48, MeSomb 200×60) are naturally wide and
 // letterboxing them into a square next to the 48×48 MTN mark makes them unreadable.
 const PAYMENT_LOGOS = [
-  { src: '/logos/mtn.svg', alt: 'MTN Mobile Money', w: 48, h: 48 },
-  { src: '/logos/orange.svg', alt: 'Orange Money', w: 48, h: 48 },
-  { src: '/logos/visa.svg', alt: 'Visa', w: 151, h: 48 },
-  { src: '/logos/mastercard.svg', alt: 'Mastercard', w: 60, h: 37 },
-  { src: '/logos/smobilpay.svg', alt: 'Maviance Smobilpay', w: 180, h: 48 },
-  { src: '/logos/bitcoin.svg', alt: 'Bitcoin', w: 150, h: 48 },
+  { src: '/logos/mtn.png', alt: 'MTN Mobile Money', w: 110, h: 36 },
+  { src: '/logos/orangemoney.png', alt: 'Orange Money', w: 110, h: 36 },
+  { src: '/logos/mastercard.png', alt: 'Mastercard', w: 110, h: 36 },
+  { src: '/logos/visacard.png', alt: 'Visa Card', w: 110, h: 36 },
+  { src: '/logos/smobilpay.svg', alt: 'Maviance Smobilpay', w: 150, h: 36 },
+  { src: '/logos/bitcoin.svg', alt: 'Bitcoin', w: 130, h: 36 },
 ] as const;
 
 const linkColumns = [

@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTheme } from 'next-themes';
 import {
   ArrowRight,
   Building2,
@@ -78,6 +79,10 @@ export function PublicNav() {
   const { user } = useUser();
   const auth = useAuth();
   const { language, setLanguage, t } = useTranslation();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [themeMounted, setThemeMounted] = React.useState(false);
+  React.useEffect(() => { setThemeMounted(true); }, []);
+  const isDark = themeMounted && resolvedTheme === 'dark';
 
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [moreOpen, setMoreOpen] = React.useState(false);
@@ -307,6 +312,14 @@ export function PublicNav() {
 
           {/* Right Zone: Action Pills */}
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="hidden h-[42px] w-[42px] items-center justify-center rounded-full border border-border/60 bg-background/80 text-foreground transition-colors hover:bg-accent lg:inline-flex"
+            >
+              {isDark ? <Sparkles className="size-4 text-amber-500" /> : <span className="text-xs font-extrabold">☾</span>}
+            </button>
             <button
               type="button"
               onClick={() => setLanguage(language === 'en' ? 'fr' : 'en')}

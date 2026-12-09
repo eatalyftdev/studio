@@ -77,7 +77,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-success-soft to-success',
     denominations: [5000, 10000, 25000],
     blurb: 'Games and Game Pass credit',
-    imageUrl: 'https://cdn.simpleicons.org/xbox/107C10/ffffff',
+    imageUrl: '/logos/xbox.svg',
   },
   {
     id: 'apple',
@@ -105,7 +105,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-warning-soft to-warning',
     denominations: [10000, 25000, 50000, 100000],
     blurb: 'Shop everything under the sun',
-    imageUrl: 'https://cdn.simpleicons.org/amazon/FF9900/ffffff',
+    imageUrl: '/logos/amazon.svg',
   },
   {
     id: 'uber',
