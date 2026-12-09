@@ -185,14 +185,37 @@ export async function verifyToken(request: NextRequest): Promise<{ decoded: Deco
     };
   }
 
-  // ── Verify Firebase ID token — the only auth system for this app ─────────
+  // Application session JWTs are issued only after Firebase Auth has
+  // authenticated the user. Validate the MariaDB-backed session and profile.
   try {
-    const { getAuth } = await import('@/ai/firebase');
-    const auth = getAuth();
-    const decoded = await auth.verifyIdToken(token) as unknown as DecodedIdToken;
+    const { verifyAccessToken } = await import('@/lib/auth/jwt-tokens');
+    const { validateSession } = await import('@/lib/auth/session-store');
+    const appSession = await verifyAccessToken(token);
+    if (appSession) {
+      const session = await validateSession(appSession.sessionId);
+      if (!session || session.uid !== appSession.uid) throw new Error('SESSION_REVOKED');
+      const profile = await dbQuery<(RowDataPacket & {email:string|null;status:string})[]>(
+        'SELECT email,status FROM users WHERE uid=? LIMIT 1',[appSession.uid],
+      );
+      if (!profile[0] || profile[0].status !== 'active') throw new Error('ACCOUNT_INACTIVE');
+      return { decoded: {
+        uid:appSession.uid,sub:appSession.uid,email:profile[0].email || undefined,
+        role:appSession.role,exp:appSession.exp,iat:appSession.iat,
+        aud:process.env.FIREBASE_PROJECT_ID || 'eatalyft-app-session',
+        iss:'eatalyft-mariadb-session',
+      } as unknown as DecodedIdToken };
+    }
+  } catch {
+    // Not a valid active application session; continue with Firebase ID token.
+  }
+
+  // Firebase Auth remains the identity provider for direct Firebase ID tokens.
+  try {
+    const { adminAuth } = await import('@/lib/firebase/admin');
+    const decoded = await adminAuth.verifyIdToken(token) as unknown as DecodedIdToken;
     return { decoded };
   } catch {
-    // Firebase verify failed
+    // Invalid Firebase ID token.
   }
 
   return {
