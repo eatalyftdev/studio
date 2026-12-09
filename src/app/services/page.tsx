@@ -108,11 +108,6 @@ function ServiceCard({ service }: { service: ServiceConfig }) {
         <p className="text-xs font-medium leading-relaxed text-muted-foreground transition-colors group-hover:text-foreground">
           {service.shortDescription}
         </p>
-        {service.pricing && (
-          <p className="text-xs font-black text-primary">
-            From {service.pricing.startingFrom.toLocaleString()} {service.pricing.currency} {service.pricing.unit}
-          </p>
-        )}
       </div>
       <span className="mt-2 inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary">
         How it works
