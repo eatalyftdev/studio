@@ -276,8 +276,8 @@ export const SERVICES: ServiceConfig[] = [
   // Finance
   {
     slug: 'wallet',
-    name: 'EataPay Wallet',
-    nameFr: 'EataPay Wallet',
+    name: 'Paycore Wallet',
+    nameFr: 'Paycore Wallet',
     shortDescription: 'Digital wallet for payments, transfers, and savings.',
     shortDescriptionFr: 'Portefeuille numérique pour paiements, transferts et épargne.',
     longDescription: 'Secure digital wallet for payments, money transfers, bill payments, and savings with competitive interest rates.',
@@ -292,7 +292,7 @@ export const SERVICES: ServiceConfig[] = [
     hasAppRoute: true,
     hasTracking: false,
     seo: {
-      title: 'EataPay Digital Wallet | EataLyft',
+      title: 'Paycore Digital Wallet | EataLyft',
       description: 'Secure digital wallet for payments, transfers, and savings.',
       keywords: ['digital wallet', 'mobile money', 'payments', 'Cameroon'],
     },

@@ -3,33 +3,44 @@
 import {
   Wallet,
   Plane,
-  Car,
-  ShoppingBag,
+  Bus,
+  Gift,
   Gamepad2,
   Home,
-  UtensilsCrossed,
-  Package,
   BedDouble,
-  Sparkles,
+  Wifi,
+  ShieldCheck,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
+import { ACTIVE_SERVICES } from '@/lib/services-config';
+
+const SERVICE_ICONS: Record<string, any> = {
+  Bus,
+  Plane,
+  Gift,
+  Gamepad2,
+  Home,
+  BedDouble,
+  Wifi,
+  Wallet,
+};
 
 const rowA = [
-  { icon: Wallet, label: 'EataPay' },
-  { icon: Plane, label: 'EataTravel' },
-  { icon: Car, label: 'EataRide' },
-  { icon: Gamepad2, label: 'EataGames' },
-  { icon: BedDouble, label: 'EataStay' },
-  { icon: Package, label: 'EataLogistics' },
+  { slug: 'bus-service', label: 'Bus Booking' },
+  { slug: 'wallet-service', label: 'EatPay Wallet' },
+  { slug: 'gift-cards-service', label: 'Gift Cards' },
+  { slug: 'games-service', label: 'Games' },
+  { slug: 'realty-service', label: 'Home & Realty' },
+  { slug: 'esim-service', label: 'eSIM & Data' },
 ];
 
 const rowB = [
-  { icon: ShoppingBag, label: 'EataShop' },
-  { icon: Home, label: 'EataHome' },
-  { icon: UtensilsCrossed, label: 'EataFood' },
-  { icon: Sparkles, label: 'EataRewards' },
-  { icon: Wallet, label: 'EataPay' },
-  { icon: Package, label: 'EataLogistics' },
+  { slug: 'wallet-service', label: 'EatPay Wallet' },
+  { slug: 'bus-service', label: 'Bus Booking' },
+  { slug: 'gift-cards-service', label: 'Gift Cards' },
+  { slug: 'esim-service', label: 'eSIM & Data' },
+  { slug: 'realty-service', label: 'Home & Realty' },
+  { slug: 'games-service', label: 'Games' },
 ];
 
 function MarqueePill({ icon: Icon, label }: { icon: typeof Wallet; label: string }) {
@@ -57,14 +68,24 @@ export function TrustMarquee() {
           className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-background to-transparent"
         />
         <ul className="flex w-max gap-3 animate-marquee motion-reduce:animate-none group-hover/rows:[animation-play-state:paused]">
-          {[...rowA, ...rowA].map((item, i) => (
-            <MarqueePill key={`a-${i}`} {...item} />
-          ))}
+          {rowA.map((item, i) => {
+            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'];
+            return <MarqueePill key={`a-${i}`} icon={Icon} label={item.label} />;
+          })}
+          {rowA.map((item, i) => {
+            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'];
+            return <MarqueePill key={`a-${i + rowA.length}`} icon={Icon} label={item.label} />;
+          })}
         </ul>
         <ul className="flex w-max gap-3 animate-marquee-reverse motion-reduce:animate-none group-hover/rows:[animation-play-state:paused] [animation-delay:-18s]">
-          {[...rowB, ...rowB].map((item, i) => (
-            <MarqueePill key={`b-${i}`} {...item} />
-          ))}
+          {rowB.map((item, i) => {
+            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'];
+            return <MarqueePill key={`b-${i}`} icon={Icon} label={item.label} />;
+          })}
+          {rowB.map((item, i) => {
+            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'];
+            return <MarqueePill key={`b-${i + rowB.length}`} icon={Icon} label={item.label} />;
+          })}
         </ul>
       </div>
     </section>

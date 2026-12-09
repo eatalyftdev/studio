@@ -57,7 +57,7 @@ export function GiftCardsCarousel() {
   // endpoint is unreachable the hook serves the static list, so this never
   // renders empty and stays in sync with /gift-cards.
   const cards = React.useMemo(
-    () => products.map((p) => ({ name: p.brand, tone: p.gradient })),
+    () => products.map((p) => ({ name: p.brand, tone: p.gradient, imageUrl: p.imageUrl })),
     [products],
   );
 
@@ -120,6 +120,11 @@ export function GiftCardsCarousel() {
                       aria-hidden="true"
                       className="absolute -right-10 -top-10 size-40 rounded-full bg-white/15 blur-2xl"
                     />
+                    {card.imageUrl && (
+                      <div className="absolute top-4 right-4 size-16 opacity-60 transition-opacity group-hover:opacity-100">
+                        <img src={card.imageUrl} alt={`${card.name} logo`} className="size-full object-contain" loading="lazy" />
+                      </div>
+                    )}
                     <span className="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-[11px] font-bold ring-1 ring-white/25">
                       <Clock className="size-3" aria-hidden="true" />
                       {t('gifts_instant')}

@@ -12,13 +12,11 @@ import { apiClient } from '@/lib/api-client';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useUser } from '@/firebase';
 import { useAuthV2 } from '@/hooks/use-auth-v2';
-import { V2AuthBadge } from '@/components/auth/v2-auth-badge';
 import { useFireDoc } from '@/hooks/use-fire-doc';
 import { useFireCollection } from '@/hooks/use-fire-collection';
 import { getValidV2AccessToken } from '@/lib/auth-v2-client';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { playNotificationSound } from '@/lib/sound';
@@ -28,7 +26,6 @@ import { LocationPermissionBanner } from '@/components/location/LocationPermissi
 import { haversineDistance, cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
-    Bell,
     Star,
     Package,
     ShieldCheck,
@@ -36,13 +33,10 @@ import {
     Activity,
     ArrowRight,
     Layers,
-    Sun,
-    Moon,
     ShieldAlert,
     Utensils,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { startOfDay } from 'date-fns';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
@@ -108,19 +102,6 @@ export default function AgentDashboardPage() {
   const { location: agentLocation } = useGeolocation();
 
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    const theme = localStorage.getItem('theme') || 'light';
-    setIsDark(theme === 'dark');
-  }, []);
-
-  const toggleTheme = () => {
-    const next = !isDark;
-    setIsDark(next);
-    localStorage.setItem('theme', next ? 'dark' : 'light');
-    document.documentElement.classList.toggle('dark', next);
-  };
 
   // ── Data via API routes ───────────────────────────────────────────────────
 
@@ -311,7 +292,7 @@ export default function AgentDashboardPage() {
   if (agent?.currentJobId && activeJobStatus &&
       activeJobStatus !== 'delivered' && activeJobStatus !== 'cancelled') {
     return (
-      <div className={cn("flex h-screen flex-col items-center justify-center p-8 pb-32 text-center gap-10 animate-in fade-in duration-1000", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
+      <div className="flex h-screen flex-col items-center justify-center p-8 pb-32 text-center gap-10 animate-in fade-in duration-1000">
         <div className="relative">
           <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-3xl animate-pulse"></div>
           <div className="relative size-24 rounded-[2.2rem] bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/20 shadow-2xl">
@@ -335,65 +316,9 @@ export default function AgentDashboardPage() {
   }
 
   return (
-    <div className={cn("flex min-h-screen w-full flex-col overflow-x-hidden text-foreground font-display transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
-
-      {/* ── Header ── */}
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 shadow-sm">
-        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
-          <Link href="/agent/profile" className="relative group active:scale-95 transition-transform shrink-0">
-            <Avatar className="size-11 sm:size-14 border-2 border-primary/20 p-0.5 shadow-xl relative z-10 rounded-2xl">
-              <AvatarImage
-                src={agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl}
-                className="object-cover"
-              />
-              <AvatarFallback className="font-black bg-secondary text-primary">
-                {agent?.firstName?.[0]}
-              </AvatarFallback>
-            </Avatar>
-            <div className={cn(
-              "absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background shadow-lg z-20",
-              agent?.isOnline ? "bg-green-500" : "bg-slate-500",
-            )}></div>
-          </Link>
-          <div className="flex flex-col min-w-0">
-            <span className="text-[9px] font-black text-primary uppercase tracking-[0.25em] truncate">Operational Hub</span>
-            <h1 className="text-base sm:text-xl md:text-2xl font-black uppercase tracking-tighter leading-none truncate">
-              {agent?.firstName} {agent?.lastName}
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <V2AuthBadge authV2={authV2} className="hidden md:flex" />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary transition-all"
-            onClick={toggleTheme}
-          >
-            {isDark ? <Sun size={20} /> : <Moon size={20} />}
-          </Button>
-          <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-5 py-2.5 rounded-2xl border border-border/50 shadow-inner">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em]">
-              {agent?.isOnline ? 'Online' : 'Offline'}
-            </span>
-            <Switch checked={agent?.isOnline || false} onCheckedChange={handleStatusChange} />
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary border border-border/50 transition-all"
-          >
-            <Bell size={20} />
-            {availableRequests.length > 0 && (
-              <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-lg"></span>
-            )}
-          </Button>
-        </div>
-      </header>
-
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden">
       {/* GPS permission prompt — shows only when permission is missing or blocked */}
-      <div className="px-6 pt-4">
+      <div className="px-4 sm:px-6 pt-4">
         <LocationPermissionBanner role="agent" />
       </div>
 
@@ -460,18 +385,9 @@ export default function AgentDashboardPage() {
               />
             </section>
 
-            {/* Mobile status toggle */}
-            <div className="sm:hidden p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 flex items-center justify-between shadow-inner">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest">{agent?.isOnline ? 'Active Now' : 'Offline'}</p>
-                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Signal: {agent?.availability ?? 'unknown'}</p>
-              </div>
-              <Switch checked={agent?.isOnline || false} onCheckedChange={handleStatusChange} />
-            </div>
-
             {/* Security shield */}
             <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-              <div className={cn("size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary", isDark ? "bg-[#1a1a1a]" : "bg-white")}>
+              <div className="size-12 rounded-xl mx-auto flex items-center justify-center border border-border shadow-sm text-primary bg-white">
                 <ShieldCheck size={24} />
               </div>
               <h4 className="text-sm font-black uppercase tracking-widest">Protocol Guard Active</h4>

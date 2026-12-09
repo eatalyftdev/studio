@@ -89,10 +89,10 @@ export const ROLE_DOCK: Record<RoleDockKey, RoleDockConfig> = {
   },
   station: {
     tabs: [
-      { key: 'home', label: 'Home', href: '/station/dashboard', Icon: LayoutDashboard },
+      { key: 'home', label: 'Dashboard', href: '/station/dashboard', Icon: LayoutDashboard },
       { key: 'trips', label: 'Trips', href: '/station/trips', Icon: Activity },
-      { key: 'tickets', label: 'Tickets', href: '/station/bookings', Icon: Ticket },
-      { key: 'reports', label: 'Reports', href: '/station/analytics', Icon: BarChart3 },
+      { key: 'tickets', label: 'Bookings', href: '/station/bookings', Icon: Ticket },
+      { key: 'reports', label: 'Analytics', href: '/station/analytics', Icon: BarChart3 },
     ],
     // The scanner stays as the raised primary action, separate from the four tabs.
     centerLink: { label: 'Scan', href: '/station/scan', Icon: QrCode, ariaLabel: 'Scan ticket' },

@@ -244,9 +244,9 @@ export const SERVICE_CONTENT: Record<string, ServiceContent> = {
 
   wallet: {
     eyebrow: 'Payments',
-    title: 'EataPay',
+    title: 'PayCore',
     accentTitle: 'wallet',
-    description: 'Pay, send, and settle securely in XAF with MTN MoMo, Orange Money, and your EataPay balance — in one trusted place.',
+    description: 'Pay, send, and settle securely in XAF with MTN MoMo, Orange Money, and your PayCore balance — in one trusted place.',
     heroOverlayClass: OVERLAY,
     primaryLabel: 'Open your wallet',
     features: [
@@ -256,7 +256,7 @@ export const SERVICE_CONTENT: Record<string, ServiceContent> = {
       { title: 'Mobile money', description: 'Top up and pay with MTN MoMo or Orange Money.', icon: Smartphone },
     ],
     steps: [
-      { number: '01', title: 'Create your wallet', description: 'Set up your EataPay wallet with a verified account.' },
+      { number: '01', title: 'Create your wallet', description: 'Set up your PayCore wallet with a verified account.' },
       { number: '02', title: 'Add funds', description: 'Top up with mobile money and confirm your balance.' },
       { number: '03', title: 'Pay and send', description: 'Pay for services and send money with clear confirmations.' },
     ],

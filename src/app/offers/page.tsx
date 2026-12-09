@@ -5,15 +5,16 @@ import { useRouter } from 'next/navigation';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import {
-  ArrowLeft, Copy, Check, Car, Utensils, Package, Hotel, Bus,
-  Sparkles, Gift, Zap, Clock, Tag, Users, Star, Ticket,
-  ChevronRight, Shield, Info,
+  ArrowLeft, Copy, Check, Bus, Gift, Gamepad2, Home,
+  Sparkles, Zap, Clock, Tag, Users, Star, Ticket,
+  ChevronRight, Shield, Info, Wallet, Plane, Wifi,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import BottomNav from '@/components/bottom-nav';
 import LoadingSpinner from '@/components/loading-spinner';
+import { ACTIVE_SERVICES, type ServiceConfig } from '@/lib/services-config';
 
 type PromoCode = {
   id: string;
@@ -35,58 +36,75 @@ type PromoCode = {
   createdAt?: any;
 };
 
-const FILTERS = [
-  { id: 'all',     label: 'All Offers', icon: Sparkles },
-  { id: 'Rides',   label: 'Rides',      icon: Car },
-  { id: 'Food',    label: 'Food',       icon: Utensils },
-  { id: 'Parcels', label: 'Parcels',    icon: Package },
-  { id: 'Hotels',  label: 'Hotels',     icon: Hotel },
-  { id: 'Bus',     label: 'Bus',        icon: Bus },
-];
+const SERVICE_ICONS: Record<string, any> = {
+  Bus,
+  Gift,
+  Gamepad2,
+  Home,
+  Wallet,
+  Plane,
+  Wifi,
+};
 
-const SERVICE_CONFIG: Record<string, {
+const SERVICE_COLORS: Record<string, {
   gradient: string; gradientDark: string; iconBg: string; tag: string;
   icon: any; link: string; cardBg: string; textAccent: string; border: string;
 }> = {
-  Rides: {
-    gradient: 'from-red-600 via-rose-500 to-red-700',
-    gradientDark: 'from-red-900/60 via-red-800/40 to-red-900/60',
-    iconBg: 'bg-red-500/20', tag: 'Rides', icon: Car,
-    link: '/ride', cardBg: 'bg-red-50 dark:bg-red-950/30',
-    textAccent: 'text-red-600 dark:text-red-400',
-    border: 'border-red-100 dark:border-red-900/50',
-  },
-  Food: {
-    gradient: 'from-orange-500 via-amber-400 to-yellow-500',
-    gradientDark: 'from-orange-900/60 via-amber-800/40 to-orange-900/60',
-    iconBg: 'bg-orange-500/20', tag: 'Food', icon: Utensils,
-    link: '/food', cardBg: 'bg-orange-50 dark:bg-orange-950/30',
-    textAccent: 'text-orange-600 dark:text-orange-400',
-    border: 'border-orange-100 dark:border-orange-900/50',
-  },
-  Parcels: {
-    gradient: 'from-blue-600 via-sky-500 to-blue-700',
-    gradientDark: 'from-blue-900/60 via-blue-800/40 to-blue-900/60',
-    iconBg: 'bg-blue-500/20', tag: 'Parcels', icon: Package,
-    link: '/parcel', cardBg: 'bg-blue-50 dark:bg-blue-950/30',
-    textAccent: 'text-blue-600 dark:text-blue-400',
-    border: 'border-blue-100 dark:border-blue-900/50',
-  },
-  Hotels: {
-    gradient: 'from-purple-600 via-violet-500 to-purple-700',
-    gradientDark: 'from-purple-900/60 via-violet-800/40 to-purple-900/60',
-    iconBg: 'bg-purple-500/20', tag: 'Hotels', icon: Hotel,
-    link: '/hotels', cardBg: 'bg-purple-50 dark:bg-purple-950/30',
-    textAccent: 'text-purple-600 dark:text-purple-400',
-    border: 'border-purple-100 dark:border-purple-900/50',
-  },
-  Bus: {
+  'bus-service': {
     gradient: 'from-teal-600 via-emerald-500 to-teal-700',
     gradientDark: 'from-teal-900/60 via-emerald-800/40 to-teal-900/60',
-    iconBg: 'bg-teal-500/20', tag: 'Bus', icon: Bus,
+    iconBg: 'bg-teal-500/20', tag: 'Bus Booking', icon: Bus,
     link: '/bus', cardBg: 'bg-teal-50 dark:bg-teal-950/30',
     textAccent: 'text-teal-600 dark:text-teal-400',
     border: 'border-teal-100 dark:border-teal-900/50',
+  },
+  'gift-cards-service': {
+    gradient: 'from-pink-600 via-rose-500 to-pink-700',
+    gradientDark: 'from-pink-900/60 via-rose-800/40 to-pink-900/60',
+    iconBg: 'bg-pink-500/20', tag: 'Gift Cards', icon: Gift,
+    link: '/gift-cards', cardBg: 'bg-pink-50 dark:bg-pink-950/30',
+    textAccent: 'text-pink-600 dark:text-pink-400',
+    border: 'border-pink-100 dark:border-pink-900/50',
+  },
+  'games-service': {
+    gradient: 'from-purple-600 via-violet-500 to-purple-700',
+    gradientDark: 'from-purple-900/60 via-violet-800/40 to-purple-900/60',
+    iconBg: 'bg-purple-500/20', tag: 'Games', icon: Gamepad2,
+    link: '/games', cardBg: 'bg-purple-50 dark:bg-purple-950/30',
+    textAccent: 'text-purple-600 dark:text-purple-400',
+    border: 'border-purple-100 dark:border-purple-900/50',
+  },
+  'realty-service': {
+    gradient: 'from-amber-600 via-orange-500 to-amber-700',
+    gradientDark: 'from-amber-900/60 via-orange-800/40 to-amber-900/60',
+    iconBg: 'bg-amber-500/20', tag: 'Home & Realty', icon: Home,
+    link: '/realty', cardBg: 'bg-amber-50 dark:bg-amber-950/30',
+    textAccent: 'text-amber-600 dark:text-amber-400',
+    border: 'border-amber-100 dark:border-amber-900/50',
+  },
+  'wallet-service': {
+    gradient: 'from-emerald-600 via-green-500 to-emerald-700',
+    gradientDark: 'from-emerald-900/60 via-green-800/40 to-emerald-900/60',
+    iconBg: 'bg-emerald-500/20', tag: 'EatPay Wallet', icon: Wallet,
+    link: '/payments', cardBg: 'bg-emerald-50 dark:bg-emerald-950/30',
+    textAccent: 'text-emerald-600 dark:text-emerald-400',
+    border: 'border-emerald-100 dark:border-emerald-900/50',
+  },
+  'travel-service': {
+    gradient: 'from-indigo-600 via-blue-500 to-indigo-700',
+    gradientDark: 'from-indigo-900/60 via-blue-800/40 to-indigo-900/60',
+    iconBg: 'bg-indigo-500/20', tag: 'Travel & Tours', icon: Plane,
+    link: '/travel', cardBg: 'bg-indigo-50 dark:bg-indigo-950/30',
+    textAccent: 'text-indigo-600 dark:text-indigo-400',
+    border: 'border-indigo-100 dark:border-indigo-900/50',
+  },
+  'esim-service': {
+    gradient: 'from-cyan-600 via-sky-500 to-cyan-700',
+    gradientDark: 'from-cyan-900/60 via-sky-800/40 to-cyan-900/60',
+    iconBg: 'bg-cyan-500/20', tag: 'eSIM & Data', icon: Wifi,
+    link: '/esim', cardBg: 'bg-cyan-50 dark:bg-cyan-950/30',
+    textAccent: 'text-cyan-600 dark:text-cyan-400',
+    border: 'border-cyan-100 dark:border-cyan-900/50',
   },
 };
 
@@ -99,9 +117,14 @@ const DEFAULT_CONFIG = {
   border: 'border-zinc-100 dark:border-zinc-800',
 };
 
+const FILTERS = [
+  { id: 'all', label: 'All Offers', icon: Sparkles },
+  ...ACTIVE_SERVICES.map(s => ({ id: s.marketingSlug, label: s.name, icon: SERVICE_ICONS[s.icon] ?? Zap })),
+];
+
 function getCfg(services?: string[]) {
   if (!services || services.length === 0) return DEFAULT_CONFIG;
-  return SERVICE_CONFIG[services[0]] ?? DEFAULT_CONFIG;
+  return SERVICE_COLORS[services[0]] ?? DEFAULT_CONFIG;
 }
 
 function getDiscountLabel(p: PromoCode) {
