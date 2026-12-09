@@ -76,7 +76,8 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             const response=await fetch('/api/admin/users',{
                 method:'POST',headers:{'Content-Type':'application/json'},
                 body:JSON.stringify({role:data.role,fullName:`${data.firstName} ${data.lastName}`.trim(),
-                    email:data.email,password:data.password,phone:data.phoneNumber||''}),
+                    email:data.email,password:data.password,phone:data.phoneNumber||'',
+                    profile:{vehicleModel:data.vehicleModel,licensePlate:data.licensePlate,vehicleType:data.vehicleType,specialty:data.specialty,ratePerHour:data.ratePerHour,hotelName:data.hotelName}}),
             });
             const result=await response.json().catch(()=>({}));
             if(!response.ok)throw new Error(result.error||'USER_CREATE_FAILED');
