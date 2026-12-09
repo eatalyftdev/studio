@@ -228,11 +228,6 @@ export async function createOrderPayment(
     return { httpStatus: 200, body: { error_code: 'USER_NOT_FOUND' } };
   }
 
-  const miniappOrderId = input.order.miniapp_order_id;
-  if (!miniappOrderId || typeof miniappOrderId !== 'string' || !miniappOrderId.trim()) {
-    return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
-  }
-
   let intent = await deps.store.getIntent(intentDocId(miniappOrderId, userId));
   let amount: number;
   let currency: string;
@@ -305,11 +300,11 @@ export async function createOrderPayment(
   };
   const record: BoxoOrderPaymentRecord = {
     id: paymentDocId(caller.clientId, input.app_id, miniappOrderId ?? ''),
-    intentId: intent?.id ?? '',
+    intentId: intent.id,
     appId: input.app_id,
     clientId: caller.clientId,
     hostappUserId: userId,
-    miniappOrderId: miniappOrderId ?? null,
+    miniappOrderId,
     amount,
     customerAmount: pricingSnapshot.customerTotal,
     pricingSnapshot,
