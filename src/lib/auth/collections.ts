@@ -1,8 +1,8 @@
 /**
  * @fileOverview EataLyft — Collection Name Registry
  *
- * Centralizes Firestore collection names for the new auth architecture.
- * Each role has its own top-level collection — no merging.
+ * Legacy role-to-collection map retained for compatibility only.
+ * Authentication and authorization now resolve roles from MariaDB.
  */
 
 import type { UserRole } from './types';
@@ -50,7 +50,7 @@ export const ROLE_COLLECTION: Record<UserRole, string> = {
   super_admin: COLLECTIONS.ADMINS,
 };
 
-/** Return the Firestore collection name for a given role. */
+/** Return the legacy collection name for compatibility; not an auth source. */
 export function collectionForRole(role: UserRole): string {
   return ROLE_COLLECTION[role];
 }
