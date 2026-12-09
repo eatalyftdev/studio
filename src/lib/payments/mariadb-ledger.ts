@@ -203,13 +203,14 @@ export async function postBusTicketSettlement(input: {
       { account: agency, direction: 'credit', amount: input.ticketFareMinor, type: 'bus_ticket_fare' },
       ...(fee > 0 ? [{ account: platform, direction: 'credit', amount: fee, type: 'bus_platform_fee' }] : []),
     ];
-    await connection.execute(
-      `INSERT INTO ledger_transactions
+    const [busInsert] = await connection.execute<any>(
+      `INSERT IGNORE INTO ledger_transactions
        (id,idempotency_key,reference,transaction_type,service_vertical,status,currency,gross_amount_minor,fee_amount_minor,net_amount_minor,metadata)
        VALUES (?,?,?,'bus_ticket_sale','bus','posted','XAF',?,?,?,?)`,
       [ledgerId,input.idempotencyKey,input.ticketId,total,fee,input.ticketFareMinor,
        JSON.stringify({ticketId:input.ticketId,tripId:input.tripId,agencyUid:input.agencyUid,passengerUid:input.passengerUid})],
     );
+    if(busInsert.affectedRows===0)throw new Error('BUS_SETTLEMENT_IDEMPOTENCY_CONFLICT');
     for (const leg of legs) {
       const before = BigInt(leg.account.balance_minor);
       const after = before + BigInt(leg.amount) * (leg.direction === 'credit' ? 1n : -1n);
