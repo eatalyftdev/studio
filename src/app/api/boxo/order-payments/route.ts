@@ -1,8 +1,8 @@
 /**
- * POST /api/integrations/boxo/order-payments
+ * POST /api/boxo/order-payments
  *
  * Boxo "Create order payment URL". The platform calls this when the miniapp
- * starts a checkout. We resolve the trusted EataLyft order intent, re-derive the
+ * starts a checkout. We validate the registered app and active user, reuse or create a trusted
  * amount/currency, persist an `in_process` order payment, and return its id.
  *
  * Registered in the Boxo dashboard as the host create-order-payment endpoint.
