@@ -17,10 +17,21 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Building, Phone, Mail, Lock, Users, MapPin, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
+// Major intercity destinations and secondary transport hubs across all ten regions.
 const CITIES = [
-  'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua',
-  'Ngaoundéré', 'Bertoua', 'Ebolowa', 'Buea', 'Kribi', 'Limbe',
-  'Dschang', 'Foumban', 'Kousseri', 'Edéa', 'Kumbo', 'Nkongsamba', 'Tiko', 'Mbalmayo',
+  'Abong-Mbang', 'Akom II', 'Ambam', 'Bafia', 'Bafang', 'Bafoussam', 'Bali',
+  'Bamenda', 'Banyo', 'Batibo', 'Batouri', 'Bélabo', 'Bertoua', 'Bogo',
+  'Buea', 'Dibombari', 'Dimako', 'Djoum', 'Douala', 'Dschang', 'Edéa',
+  'Ebolowa', 'Ekondo Titi', 'Eséka', 'Figuil', 'Fontem', 'Foumban',
+  'Foumbot', 'Garoua', 'Garoua-Boulaï', 'Guider', 'Idenau', 'Kaélé',
+  'Kousseri', 'Kribi', 'Kumba', 'Kumbo', 'Limbe', 'Loum', 'Magba',
+  'Mamfe', 'Manjo', 'Mbandjock', 'Mbanga', 'Mbengwi', 'Mbouda',
+  'Meiganga', 'Melong', 'Mbalmayo', 'Maroua', 'Mindif', 'Mokolo',
+  'Monatélé', 'Mora', 'Muyuka', 'Nanga-Eboko', 'Ndop', 'Nkambe',
+  'Nkongsamba', 'Njombe-Penja', 'Ntui', 'Obala', 'Penja', 'Poli',
+  'Pitoa', 'Rey-Bouba', 'Sangmélima', 'Tibati', 'Tiko', 'Tignère',
+  'Wum', 'Yagoua', 'Yaoundé', 'Yokadouma', 'Bafoussam', 'Bamenda',
+  'Bertoua', 'Douala', 'Ebolowa', 'Garoua', 'Maroua', 'Ngaoundéré',
 ];
 
 type AgencyFormValue = AgencySignupValues;
