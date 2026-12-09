@@ -188,6 +188,21 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return res;
   }
 
+  /* Role login/signup pages are public for guests, but not for signed-in users. */
+  if (isRoleAuthEntryPath(pathname)) {
+    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    const session = await verifySession(token);
+    if (session) {
+      const destination = session.mustChangePassword
+        ? CHANGE_PASSWORD_PATH
+        : getDashboardForRole(session.role);
+      return finish(redirectTo(request, destination), hasLegacyCookies);
+    }
+    const response = withNoCache(NextResponse.next());
+    if (token) response.cookies.set(SESSION_COOKIE, '', { maxAge: 0, path: '/' });
+    return finish(response, hasLegacyCookies);
+  }
+
   /* 1. Always pass through non-rewritable infra paths early */
   if (isPassthrough(pathname)) {
     const res = NextResponse.next();
