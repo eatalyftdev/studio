@@ -112,32 +112,6 @@ export function useAdmin() {
 
   // Fetch admin status from the session endpoint (single source of truth: session JWT claims)
   const checkAdminStatus = useCallback(async () => {
-    if (!user) {
-      clearAdmin();
-      return;
-    }
-
-    // Superadmin UID hard-wire (mirrors server-side logic)
-    if (user.uid === SUPER_ADMIN_UID) {
-      writeSessionCache(true);
-      writePermCache(['*']);
-      writeRoleCache('super_admin');
-      setIsAdmin(true);
-      setIsSuperAdmin(true);
-      setPermissions(['*']);
-      setRole('super_admin');
-      setAdminProfile({
-        uid: user.uid,
-        email: user.email || '',
-        displayName: user.displayName || 'Super Administrator',
-        role: 'super_admin',
-        permissions: ['*'],
-        isSuperAdmin: true,
-      });
-      setSessionState('admin');
-      return;
-    }
-
     setIsCheckingAdmin(true);
     try {
       const res = await fetch('/api/auth/me', { cache: 'no-store' });
@@ -172,9 +146,9 @@ export function useAdmin() {
       devAuthLog('useAdmin.decision', { decision: 'admin', role });
       setSessionState('admin');
       applyAdminData({
-        uid: user.uid,
-        email: user.email || '',
-        displayName: user.displayName || '',
+        uid: sessionUser.uid || user?.uid || '',
+        email: sessionUser.email || user?.email || '',
+        displayName: sessionUser.name || user?.displayName || '',
         role,
         permissions,
         isSuperAdmin,
