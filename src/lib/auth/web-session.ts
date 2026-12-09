@@ -49,7 +49,7 @@ export async function getWebAuthContext(request:NextRequest):Promise<WebAuthCont
     roleSlug:roleRow.role_slug,
     sessionId:claims.jti,
     permissions:new Set(rows
-      .filter(row=>canonicalRole(row.role_slug)===canonicalRole(claims.role) && row.permission_slug)
+      .filter(row=>row.permission_slug)
       .map(row=>String(row.permission_slug))),
   };
 }
