@@ -1,0 +1,99 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbQuery, dbExecute, withMysqlTransaction } from '@/lib/db/mysql';
+import { revokeAllSessions } from '@/lib/auth/session-store';
+import { isAdminRole } from '@/lib/auth/role-canonical';
+import { requireWebPermission } from '@/lib/auth/web-session';
+
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+
+const BodySchema=z.object({
+  roleSlug:z.string().min(1).max(80),
+  active:z.boolean().optional().default(true),
+});
+
+export async function PATCH(request:NextRequest,context:{params:Promise<{uid:string}>}){
+  const gate=await requireWebPermission(request,'roles.assign');
+  if(gate.error)return gate.error;
+  const {uid}=await context.params;
+  if(!uid || uid.length>128)return NextResponse.json({error:'INVALID_UID'},{status:400});
+  if(uid===gate.auth.uid)return NextResponse.json({error:'CANNOT_CHANGE_OWN_ROLE'},{status:403});
+  let raw:unknown;
+  try{raw=await request.json();}catch{return NextResponse.json({error:'INVALID_JSON'},{status:400});}
+  const parsed=BodySchema.safeParse(raw);
+  if(!parsed.success)return NextResponse.json({error:'VALIDATION_ERROR'},{status:400});
+  const {roleSlug,active}=parsed.data;
+
+  if(roleSlug==='super_admin' && gate.auth.role!=='superadmin')
+    return NextResponse.json({error:'SUPER_ADMIN_ASSIGNMENT_RESTRICTED'},{status:403});
+  if(isAdminRole(roleSlug)){
+    const adminGate=await requireWebPermission(request,'admins.manage');
+    if(adminGate.error)return adminGate.error;
+  }
+
+  try{
+    await withMysqlTransaction(async connection=>{
+      const [targetRows]=await connection.execute<RowDataPacket[]>(
+        'SELECT uid,status FROM users WHERE uid=? FOR UPDATE',[uid],
+      );
+      if(!targetRows.length)throw new Error('USER_NOT_FOUND');
+      const [roleRows]=await connection.execute<RowDataPacket[]>(
+        'SELECT id,slug FROM roles WHERE slug=? LIMIT 1',[roleSlug],
+      );
+      if(!roleRows.length)throw new Error('ROLE_NOT_FOUND');
+      const roleId=Number((roleRows[0] as {id:number}).id);
+
+      if(active){
+        await connection.execute(
+          `INSERT INTO user_roles (uid,role_id,is_primary,status,assigned_by)
+           VALUES (?,?,1,'active',?)
+           ON DUPLICATE KEY UPDATE status='active',is_primary=1,assigned_by=VALUES(assigned_by),assigned_at=UTC_TIMESTAMP(3)`,
+          [uid,roleId,gate.auth.uid],
+        );
+        await connection.execute(
+          'UPDATE user_roles SET is_primary=0 WHERE uid=? AND role_id<>? AND status=\'active\'',
+          [uid,roleId],
+        );
+      }else{
+        if(roleSlug==='super_admin')throw new Error('SUPER_ADMIN_REVOCATION_RESTRICTED');
+        const [primary]=await connection.execute<RowDataPacket[]>(
+          'SELECT is_primary FROM user_roles WHERE uid=? AND role_id=? AND status=\'active\' FOR UPDATE',
+          [uid,roleId],
+        );
+        await connection.execute(
+          `UPDATE user_roles SET status='revoked',is_primary=0
+           WHERE uid=? AND role_id=? AND status='active'`,
+          [uid,roleId],
+        );
+        if(primary.length && Number((primary[0] as {is_primary:number}).is_primary)===1){
+          await connection.execute(
+            `UPDATE user_roles SET is_primary=1
+             WHERE uid=? AND status='active' ORDER BY assigned_at ASC LIMIT 1`,
+            [uid],
+          );
+        }
+      }
+
+      if(roleSlug==='super_admin' && active){
+        const [countRows]=await connection.execute<RowDataPacket[]>(
+          `SELECT COUNT(*) AS total FROM user_roles ur
+           JOIN roles r ON r.id=ur.role_id
+           WHERE r.slug='super_admin' AND ur.status='active'`,
+        );
+        if(Number((countRows[0] as {total:number|string}).total)<1)throw new Error('SUPER_ADMIN_ASSIGNMENT_FAILED');
+      }
+    });
+    // A changed role invalidates existing tokens/sessions so the user must
+    // authenticate again and receive a token bound to the newly assigned role.
+    await revokeAllSessions(uid);
+    return NextResponse.json({success:true,uid,roleSlug,active});
+  }catch(error){
+    const message=error instanceof Error?error.message:'ROLE_ASSIGNMENT_FAILED';
+    const status=message==='USER_NOT_FOUND'||message==='ROLE_NOT_FOUND'?404:
+      message==='SUPER_ADMIN_REVOCATION_RESTRICTED'?403:503;
+    console.error('[/api/admin/users/:uid/role] failed:',message);
+    return NextResponse.json({error:message},{status});
+  }
+}
