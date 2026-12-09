@@ -1,69 +1,48 @@
-import { NextResponse } from 'next/server';
-import { getDbPool } from '@/lib/supabase-server';
+import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAuth } from '@/lib/api-auth';
+import { dbQuery } from '@/lib/db/mysql';
+import type { RowDataPacket } from 'mysql2/promise';
 
-const TABLES = [
-  { name: 'profiles',          label: 'User Profiles',      category: 'core',      firebaseCollection: 'users' },
-  { name: 'wallets',           label: 'Wallets',            category: 'core',      firebaseCollection: 'wallets' },
-  { name: 'wallet_transactions',label: 'Wallet Transactions',category: 'core',     firebaseCollection: null },
-  { name: 'app_settings',      label: 'App Settings',       category: 'config',    firebaseCollection: 'system/settings' },
-  { name: 'role_permissions',  label: 'Role Permissions',   category: 'config',    firebaseCollection: null },
-  { name: 'auth_sessions',     label: 'Auth Sessions',      category: 'config',    firebaseCollection: null },
-  { name: 'driver_profiles',   label: 'Driver Profiles',    category: 'partners',  firebaseCollection: 'drivers' },
-  { name: 'agent_profiles',    label: 'Agent Profiles',     category: 'partners',  firebaseCollection: 'agents' },
-  { name: 'handyman_profiles', label: 'Handyman Profiles',  category: 'partners',  firebaseCollection: 'handymen' },
-  { name: 'nanny_profiles',    label: 'Nanny/Cleaner Profiles', category: 'partners', firebaseCollection: 'nannies' },
-  { name: 'hotel_profiles',    label: 'Hotel Profiles',     category: 'partners',  firebaseCollection: 'hotels' },
-  { name: 'vendor_profiles',   label: 'Vendor Profiles',    category: 'partners',  firebaseCollection: 'vendors' },
-  { name: 'audit_logs',        label: 'Audit Logs',         category: 'system',    firebaseCollection: 'audit_logs' },
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+
+const TABLES=[
+  'users','roles','permissions','user_roles','role_permissions','user_sessions',
+  'wallets','ledger_accounts','ledger_transactions','ledger_entries',
+  'payment_intents','boxo_webhook_events','bus_ticket_settlements','audit_logs','schema_migrations',
 ];
 
-async function getMigrationStatus() {
-  // Operational tool — never available in production (interim guard; see
-  // docs/SECURITY-ADMIN-SURFACES-DESIGN.md).
-  if (process.env.NODE_ENV === 'production') {
-    return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-  }
-
-  const pool = getDbPool();
-  if (!pool) {
-    return NextResponse.json({ error: 'Database not configured' }, { status: 503 });
-  }
-
-  try {
-    const counts: Record<string, number> = {};
-    await Promise.all(
-      TABLES.map(async (t) => {
-        try {
-          const res = await pool.query(`SELECT COUNT(*)::int AS n FROM public."${t.name}"`);
-          counts[t.name] = res.rows[0].n;
-        } catch {
-          counts[t.name] = -1;
-        }
-      })
+export const GET=withAdminAuth(async (_request:NextRequest)=>{
+  try{
+    const present=await dbQuery<(RowDataPacket & {table_name:string})[]>(
+      `SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
+       WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'`,
     );
-
-    const tables = TABLES.map(t => ({
-      ...t,
-      count:  counts[t.name] ?? -1,
-      status: counts[t.name] === -1 ? 'error'
-             : counts[t.name] === 0  ? 'empty'
-             : 'populated',
+    const available=new Set(present.map(row=>row.table_name));
+    const tables=await Promise.all(TABLES.map(async name=>{
+      if(!available.has(name))return {name,count:-1,status:'missing'};
+      const rows=await dbQuery<(RowDataPacket & {n:string|number})[]>(
+        `SELECT COUNT(*) AS n FROM \`${name}\``,
+      );
+      const count=Number(rows[0]?.n||0);
+      return {name,count,status:count===0?'empty':'populated'};
     }));
-
-    const totalRows    = tables.filter(t => t.count >= 0).reduce((s, t) => s + t.count, 0);
-    const populated    = tables.filter(t => t.status === 'populated').length;
-    const empty        = tables.filter(t => t.status === 'empty').length;
-    const errors       = tables.filter(t => t.status === 'error').length;
-
+    const totalRows=tables.reduce((sum,t)=>sum+(t.count>0?t.count:0),0);
     return NextResponse.json({
+      database:'MariaDB',
       tables,
-      summary: { totalRows, populated, empty, errors, total: TABLES.length },
-      checkedAt: new Date().toISOString(),
+      summary:{
+        totalTables:TABLES.length,
+        present:tables.filter(t=>t.status!=='missing').length,
+        missing:tables.filter(t=>t.status==='missing').length,
+        populated:tables.filter(t=>t.status==='populated').length,
+        empty:tables.filter(t=>t.status==='empty').length,
+        totalRows,
+      },
+      checkedAt:new Date().toISOString(),
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  }catch(error){
+    console.error('[admin/migration-status]',error);
+    return NextResponse.json({error:'DATABASE_STATUS_UNAVAILABLE'},{status:503});
   }
-}
-
-export const GET = withAdminAuth(getMigrationStatus);
+},'transactions');
