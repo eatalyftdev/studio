@@ -1,5 +1,5 @@
 /**
- * POST /api/integrations/boxo/order-intents
+ * POST /api/boxo/order-intents
  *
  * Optional pre-registration endpoint for first-party EataLyft miniapps. Boxo's
  * documented direct checkout flow can also create a validated host intent when
