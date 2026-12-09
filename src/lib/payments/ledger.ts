@@ -66,6 +66,9 @@ export async function recordLedgerTransaction(input: {
   reference: string;
   paymentIntentId: string;
   metadata?: Record<string, unknown>;
+  servicePayment?: { uid:string; missionType:string; missionId:string; serviceVertical:string; amountMinor:number; idempotencyKey:string; metadata?:Record<string,unknown> };
+  servicePaymentUpdate?: { missionType:string; missionId:string; status:'refunded' };
+  outboxEvent?: { eventKey:string; eventType:string; aggregateId:string; payload:Record<string,unknown> };
 }) {
   if (input.transaction_type === 'reversal') throw new Error('REVERSAL_REQUIRES_EXPLICIT_REVERSAL_TRANSACTION');
   const amount = Math.abs(input.amount_minor);
@@ -85,6 +88,9 @@ export async function recordLedgerTransaction(input: {
     feeAmountMinor: input.transaction_type === 'fee' ? amount : 0,
     netAmountMinor: amount,
     metadata: { ...input.metadata, paymentIntentId: input.paymentIntentId },
+    servicePayment: input.servicePayment,
+    servicePaymentUpdate: input.servicePaymentUpdate,
+    outboxEvent: input.outboxEvent,
     legs: [
       { accountId:platformAccount, direction:isCredit?'debit':'credit', amountMinor:amount,
         entryType:input.transaction_type === 'credit'?'wallet_funding_clearing':'wallet_settlement', reference:input.reference },
