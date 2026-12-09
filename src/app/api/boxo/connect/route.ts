@@ -73,8 +73,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error_code: 'USER_NOT_FOUND' }, { status: 404 });
     }
 
-    const email = user.email_verified_at && user.email ? user.email.trim().toLowerCase() : undefined;
-    const phone = user.phone_verified_at && user.phone ? user.phone.trim() : undefined;
+    const emailCandidate = user.email_verified_at && user.email
+      ? user.email.trim().toLowerCase()
+      : undefined;
+    const email = emailCandidate && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailCandidate)
+      ? emailCandidate
+      : undefined;
+    const phoneCandidate = user.phone_verified_at && user.phone ? user.phone.trim() : undefined;
+    const phone = phoneCandidate && /^\\+[1-9]\\d{7,14}$/.test(phoneCandidate)
+      ? phoneCandidate
+      : undefined;
     if (!email && !phone) {
       return NextResponse.json({ error_code: 'VERIFIED_CONTACT_REQUIRED' }, { status: 403 });
     }
