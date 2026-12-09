@@ -5,7 +5,7 @@
  *   Boxo → host : createOrderPayment, getOrderPaymentStatus
  *   host → Boxo : completeOrder (settlement callback)
  *
- * The service is free of Next.js/Firestore imports so it is unit-testable with
+ * The service is free of Next.js/database imports so it is unit-testable with
  * injected `BoxoOrderStore`, `BoxoSettlement`, and `BoxoCompleter`.
  *
  * MONEY RULE: Boxo's request is authenticated and its app_id must be registered.
@@ -67,7 +67,7 @@ export interface BoxoOrderServiceDeps {
   boxo: BoxoCompleter;
   /**
    * Optional: verify that a `hostapp_user_id` is a real EataLyft user.
-   * Provided by the route handler (Firestore-backed). When absent, user
+   * Provided by the route handler (MariaDB-backed). When absent, user
    * existence is not checked.
    */
   verifyUserId?: (uid: string) => Promise<boolean>;
@@ -110,7 +110,7 @@ export function validateBoxoAmount(
 
 const HASH_PREFIX = 'boxo_';
 
-/** Deterministic, Firestore-safe document id. Never uses raw user input. */
+/** Deterministic, user-scoped MariaDB key. Never stores raw user input as the ID. */
 export function boxoDocId(...parts: string[]): string {
   return HASH_PREFIX + createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 40);
 }
