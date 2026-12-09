@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/api-auth';
-import { FirestoreBoxoOrderStore } from '@/lib/boxo/boxo.order.store';
+import { MariaDbBoxoOrderStore } from '@/lib/boxo/boxo.order.store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ export async function GET(
   }
 
   try {
-    const store = new FirestoreBoxoOrderStore();
+    const store = new MariaDbBoxoOrderStore();
     const payment = await store.getOrderPayment(id);
     if (!payment) return NextResponse.json({ error: 'ORDER_PAYMENT_NOT_FOUND' }, { status: 404 });
     if (payment.hostappUserId !== auth.decoded.uid) {
