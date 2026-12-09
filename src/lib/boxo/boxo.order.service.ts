@@ -200,44 +200,35 @@ export async function createOrderPayment(
     }
   }
 
-  // Look up a trusted intent, if one exists for this miniapp order.
-  let intent: BoxoOrderIntentRecord | null = null;
-  if (miniappOrderId) {
-    intent = await deps.store.getIntent(intentDocId(miniappOrderId));
+  // Every payable Boxo order must have a host-created intent. Boxo's
+  // payment payload is not an authority for amount, currency or ownership.
+  if (!miniappOrderId) {
+    return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
+  }
+  const intent = await deps.store.getIntent(intentDocId(miniappOrderId));
+  if (!intent || intent.status !== 'pending') {
+    return { httpStatus: 200, body: { error_code: 'ORDER_NOT_FOUND' } };
   }
 
   let amount: number;
   let currency: string;
-
-  if (intent) {
-    // Re-derive amount/currency from the trusted intent — Boxo cannot change them.
-    if (intent.status !== 'pending') {
-      return { httpStatus: 200, body: { error_code: 'ORDER_NOT_FOUND' } };
-    }
-    try {
-      amount = normalizeAmount(input.order.amount);
-    } catch {
-      return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
-    }
-    currency = input.order.currency.toUpperCase();
-    if (amount !== intent.amount || currency !== intent.currency) {
-      logger.warn('[boxo] order payment amount mismatch', {
-        extra: { miniappOrderId, requestedAmount: amount, intentAmount: intent.amount },
-      });
-      return { httpStatus: 200, body: { error_code: 'AMOUNT_MISMATCH' } };
-    }
-    if (userId && userId !== intent.uid) {
-      return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
-    }
-  } else {
-    // No trusted intent — Boxo calls Create Order Payment directly after the
-    // user taps pay inside the miniapp. Validate Boxo's amount server-side.
-    const validation = validateBoxoAmount(input.order.amount, input.order.currency);
-    if (!validation.ok) {
-      return { httpStatus: 200, body: { error_code: validation.error_code } };
-    }
-    amount = validation.amount!;
-    currency = validation.currency!;
+  try {
+    amount = normalizeAmount(input.order.amount);
+  } catch {
+    return { httpStatus: 200, body: { error_code: 'INVALID_ORDER_DATA' } };
+  }
+  currency = input.order.currency.toUpperCase();
+  if (amount !== intent.amount || currency !== intent.currency) {
+    logger.warn('[boxo] order payment amount mismatch', {
+      extra: { miniappOrderId, requestedAmount: amount, intentAmount: intent.amount },
+    });
+    return { httpStatus: 200, body: { error_code: 'AMOUNT_MISMATCH' } };
+  }
+  if (userId && userId !== intent.uid) {
+    return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
+  }
+  if (caller.userId && caller.userId !== intent.uid) {
+    return { httpStatus: 200, body: { error_code: 'USER_MISMATCH' } };
   }
 
   const now = new Date().toISOString();
