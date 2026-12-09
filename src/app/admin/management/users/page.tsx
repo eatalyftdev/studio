@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { columns } from './columns';
 import { DataTable } from './data-table';
@@ -364,6 +365,9 @@ export default function UsersPage() {
                     <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">User Management</h2>
                     <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Audit and regulate global ecosystem identities</p>
                 </div>
+                <Button asChild variant="outline" className="h-11 px-5 font-bold uppercase tracking-widest text-xs">
+                    <Link href="/admin/management/roles">Roles & Permissions</Link>
+                </Button>
                 <Button onClick={() => setIsCreateOpen(true)} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
                     <UserPlus className="mr-2" size={16} /> New Account
                 </Button>
