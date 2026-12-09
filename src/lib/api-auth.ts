@@ -194,6 +194,9 @@ export async function verifyToken(request: NextRequest): Promise<{ decoded: Deco
     if (appSession) {
       const session = await validateSession(appSession.sessionId);
       if (!session || session.uid !== appSession.uid) throw new Error('SESSION_REVOKED');
+      const { adminAuth } = await import('@/lib/firebase/admin');
+      const firebaseUser = await adminAuth.getUser(appSession.uid);
+      if (firebaseUser.disabled) throw new Error('FIREBASE_USER_DISABLED');
       const profile = await dbQuery<(RowDataPacket & {email:string|null;status:string})[]>(
         'SELECT email,status FROM users WHERE uid=? LIMIT 1',[appSession.uid],
       );
@@ -213,9 +216,17 @@ export async function verifyToken(request: NextRequest): Promise<{ decoded: Deco
   try {
     const { adminAuth } = await import('@/lib/firebase/admin');
     const decoded = await adminAuth.verifyIdToken(token) as unknown as DecodedIdToken;
+    const profile = await dbQuery<(RowDataPacket & {status:string})[]>(
+      'SELECT status FROM users WHERE uid=? LIMIT 1',[decoded.uid],
+    );
+    if (!profile[0]) return { error:NextResponse.json({error:'PROFILE_NOT_FOUND'},{status:403}) };
+    if (profile[0].status !== 'active') return { error:NextResponse.json({error:'ACCOUNT_INACTIVE'},{status:403}) };
     return { decoded };
-  } catch {
-    // Invalid Firebase ID token.
+  } catch (error) {
+    logger.warn('[Auth] Firebase token/profile verification failed', {
+      route: request.nextUrl.pathname,
+      extra: { reason: error instanceof Error ? error.message : 'AUTH_VERIFICATION_FAILED' },
+    });
   }
 
   return {
