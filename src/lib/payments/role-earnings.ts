@@ -2,6 +2,7 @@
  * PayCore role earnings — one MariaDB ledger posting per source reference.
  * The unique idempotency key prevents a completed booking from paying twice.
  */
+import { createHash } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { dbQuery, dbExecute } from '@/lib/db/mysql';
 import { recordLedgerTransaction } from '@/lib/payments/ledger';
@@ -16,7 +17,8 @@ export async function recordRoleEarnings(
 ) {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('INVALID_EARNINGS_AMOUNT_MINOR');
   const intentReference = `EL-PAY-${reference}`;
-  const intentId = `role-earnings:${reference}`;
+  const hash = createHash('sha256').update(`eatalyft-role-earnings:${reference}`).digest('hex').slice(0,32);
+  const intentId = `${hash.slice(0,8)}-${hash.slice(8,12)}-4${hash.slice(13,16)}-a${hash.slice(17,20)}-${hash.slice(20,32)}`;
 
   // Intent is an operational tracking record; the ledger + wallet movement
   // itself is atomic. A retry reuses the same intent and idempotency key.
@@ -25,9 +27,15 @@ export async function recordRoleEarnings(
       (id,uid,reference,provider,provider_service,status,currency,amount_minor,fee_minor,gross_amount_minor,external_reference,metadata)
      VALUES (?,?,?,'internal','role-earnings','succeeded','XAF',?,0,?,?,?)
      ON DUPLICATE KEY UPDATE reference=VALUES(reference)`,
-    [intentId.slice(0,36),userId,intentReference,amount,amount,intentReference,
+    [intentId,userId,intentReference,amount,amount,intentReference,
      JSON.stringify({role,service,earningsType:'role_earnings',sourceReference:reference,...metadata})],
   );
+  const intentRows = await dbQuery<(RowDataPacket & {uid:string;amount_minor:string|number})[]>(
+    'SELECT uid,amount_minor FROM payment_intents WHERE reference=? LIMIT 1',[intentReference],
+  );
+  if (!intentRows[0] || intentRows[0].uid !== userId || Number(intentRows[0].amount_minor) !== amount) {
+    throw new Error('ROLE_EARNINGS_REFERENCE_CONFLICT');
+  }
 
   const ledgerTransaction = await recordLedgerTransaction({
     walletId:userId,
