@@ -159,22 +159,38 @@ test('create order payment is idempotent for the same order', async () => {
   assert.equal(a.body.order_payment_id, b.body.order_payment_id);
 });
 
-test('accepts validated direct Boxo orders and rejects trusted-intent price tampering', async () => {
+test('rejects direct Boxo payments without a trusted host order intent', async () => {
   const store = new MemoryBoxoOrderStore();
   const missing = await createOrderPayment({ store }, createBody() as never, { clientId: CLIENT_ID });
-  // Boxo may create an order payment directly from its miniapp checkout.
-  // Without a pre-created intent, the host still validates XAF and amount bounds.
-  assert.ok(missing.body.order_payment_id);
-  assert.equal(missing.body.error_code, undefined);
+  assert.equal(missing.httpStatus, 200);
+  assert.equal(missing.body.error_code, 'ORDER_NOT_FOUND');
+  assert.equal(missing.body.order_payment_id, undefined);
 
+  const noOrderId = await createOrderPayment(
+    { store },
+    createBody({ miniapp_order_id: undefined }) as never,
+    { clientId: CLIENT_ID },
+  );
+  assert.equal(noOrderId.body.error_code, 'INVALID_ORDER_DATA');
+});
+
+test('rejects trusted-intent price tampering and caller identity mismatch', async () => {
+  const store = new MemoryBoxoOrderStore();
   await createOrderIntent(store, intentInput(), UID);
+
   const tampered = await createOrderPayment(
     { store },
     createBody({ amount: '1.00' }) as never,
     { clientId: CLIENT_ID },
   );
   assert.equal(tampered.body.error_code, 'AMOUNT_MISMATCH');
-  assert.equal((tampered as { order_payment_id?: string }).order_payment_id, undefined);
+
+  const wrongCaller = await createOrderPayment(
+    { store },
+    createBody() as never,
+    { clientId: CLIENT_ID, userId: 'someone_else' },
+  );
+  assert.equal(wrongCaller.body.error_code, 'USER_MISMATCH');
 });
 
 test('rejects currency mismatch, user mismatch and missing order id', async () => {
