@@ -269,7 +269,12 @@ export default function StationBookingsPage() {
                                                     <p className="text-[9px] font-black uppercase tracking-[0.16em] text-primary">Bus trip · {ticket.from || 'Origin'} → {ticket.to || 'Destination'}</p>
                                                     <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">Trip reference: {ticket.tripId || 'Not linked to a trip'}</p>
                                                 </div>
-                                                <Badge variant="outline" className="shrink-0">{tripCount} ticket{tripCount === 1 ? '' : 's'}</Badge>
+                                                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                                    <Badge variant="outline">{tripCount} ticket{tripCount === 1 ? '' : 's'}</Badge>
+                                                    {ticket.tripId && (
+                                                        <Link href={`/station/trips/${encodeURIComponent(ticket.tripId)}`} className="rounded-lg bg-primary px-3 py-2 text-[8px] font-black uppercase tracking-wider text-primary-foreground">Open trip</Link>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     )}
