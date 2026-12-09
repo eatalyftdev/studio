@@ -76,11 +76,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const emailCandidate = user.email_verified_at && user.email
       ? user.email.trim().toLowerCase()
       : undefined;
-    const email = emailCandidate && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailCandidate)
+    const email = emailCandidate && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCandidate)
       ? emailCandidate
       : undefined;
     const phoneCandidate = user.phone_verified_at && user.phone ? user.phone.trim() : undefined;
-    const phone = phoneCandidate && /^\\+[1-9]\\d{7,14}$/.test(phoneCandidate)
+    const phone = phoneCandidate && /^\+[1-9]\d{7,14}$/.test(phoneCandidate)
       ? phoneCandidate
       : undefined;
     if (!email && !phone) {
