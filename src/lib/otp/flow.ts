@@ -279,6 +279,48 @@ export async function submitProfile(input: ProfileInput): Promise<{ token: strin
   return { token };
 }
 
+/** Complete passwordless login after a registered phone owner proves OTP possession. */
+export async function loginWithVerifiedPhone(input:{token:string;platform:'web'|'mobile'}):Promise<{
+  uid:string;role:string;sessionCookie?:string;customToken?:string;
+}>{
+  const {phone}=await requireSessionState(input.token,'PHONE_VERIFIED');
+  const rows=await dbQuery<(import('mysql2/promise').RowDataPacket & {
+    uid:string;email:string|null;full_name:string;status:string;role_slug:string;
+  })[]>(
+    `SELECT u.uid,u.email,u.full_name,u.status,r.slug AS role_slug
+     FROM users u
+     INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
+     INNER JOIN roles r ON r.id=ur.role_id
+     WHERE u.phone=? AND u.status='active'
+     ORDER BY ur.is_primary DESC,r.slug ASC LIMIT 1`,
+    [`+${phone}`],
+  );
+  const user=rows[0];
+  if(!user)throw new OtpFlowError('ACCOUNT_NOT_FOUND','No active EataLyft account is linked to this number.',404);
+  const role=user.role_slug as import('@/lib/auth/types').UserRole;
+
+  await deleteSignupSession(phone);
+  if(input.platform==='mobile'){
+    const customToken=await adminAuth.createCustomToken(user.uid).catch(()=>null);
+    if(!customToken)throw new OtpFlowError('LOGIN_FAILED','Could not complete sign in.',503);
+    return {uid:user.uid,role:user.role_slug,customToken};
+  }
+
+  const provisionalId=randomUUID();
+  const provisionalRefresh=await signRefreshToken({uid:user.uid,role,sessionId:provisionalId});
+  const sessionId=await createSession({
+    uid:user.uid,role,refreshToken:provisionalRefresh,ipAddress:null,deviceInfo:undefined,
+  });
+  const refreshToken=await signRefreshToken({uid:user.uid,role,sessionId});
+  await rotateRefreshToken(sessionId,refreshToken);
+  const {signSession}=await import('@/lib/session-jwt');
+  const sessionCookie=await signSession({
+    uid:user.uid,role:user.role_slug==='super_admin'?'superadmin':user.role_slug,
+    email:user.email,sessionId,
+  });
+  return {uid:user.uid,role:user.role_slug,sessionCookie};
+}
+
 export interface ActivateResult {
   uid: string;
   sessionCookie?: string;
