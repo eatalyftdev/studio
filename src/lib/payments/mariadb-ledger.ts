@@ -68,9 +68,9 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
       const account = accounts.get(leg.accountId)!;
       if (account.status !== 'active') throw new Error('LEDGER_ACCOUNT_INACTIVE');
       if (account.currency !== currency) throw new Error('LEDGER_CURRENCY_MISMATCH');
-      const delta = BigInt(leg.amountMinor) * (leg.direction === 'credit' ? 1n : -1n);
+      const delta = BigInt(leg.amountMinor) * (leg.direction === 'credit' ? BigInt(1) : BigInt(-1));
       const next = account.balance + delta;
-      if (next < 0n && (account.kind === 'user_wallet' || account.kind === 'agency_wallet')) throw new Error('INSUFFICIENT_BALANCE');
+      if (next < BigInt(0) && (account.kind === 'user_wallet' || account.kind === 'agency_wallet')) throw new Error('INSUFFICIENT_BALANCE');
       account.balance = next;
     }
 
@@ -96,7 +96,7 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
     const current = new Map<number, bigint>();
     for (const [id, row] of accountRows.map((r: any) => [Number(r.id), r] as const)) current.set(id, BigInt(row.balance_minor));
     for (const leg of input.legs) {
-      const delta = BigInt(leg.amountMinor) * (leg.direction === 'credit' ? 1n : -1n);
+      const delta = BigInt(leg.amountMinor) * (leg.direction === 'credit' ? BigInt(1) : BigInt(-1));
       const after = current.get(leg.accountId)! + delta;
       current.set(leg.accountId, after);
       await connection.execute(
@@ -225,8 +225,8 @@ export async function postBusTicketBookingSettlement(input: {
     ];
     for(const leg of legs){
       const before=BigInt(leg.account.balance_minor);
-      const after=before+BigInt(leg.amount)*(leg.direction==='credit'?1n:-1n);
-      if(after<0n&&leg.account.kind==='user_wallet')throw new Error('INSUFFICIENT_BALANCE');
+      const after=before+BigInt(leg.amount)*(leg.direction==='credit'?BigInt(1):BigInt(-1));
+      if(after<BigInt(0)&&leg.account.kind==='user_wallet')throw new Error('INSUFFICIENT_BALANCE');
       await connection.execute(
         `INSERT INTO ledger_entries
          (transaction_id,account_id,direction,amount_minor,balance_after_minor,currency,entry_type,reference,metadata)
@@ -244,7 +244,7 @@ export async function postBusTicketBookingSettlement(input: {
       [ticketFareMinor,input.agencyUid],
     );
 
-    const settlementRows=[];
+    const settlementRows: Array<{ id: string; ticketId: string; ticketFareMinor: number; platformFeeMinor: number; totalPaidMinor: number; seatNumber: string | null }> = [];
     for(const ticket of input.tickets){
       const settlementId=randomUUID();
       const ticketFee=feePerTicket;
