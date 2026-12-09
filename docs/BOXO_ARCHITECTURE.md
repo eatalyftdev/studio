@@ -111,3 +111,7 @@ Never put the Boxo client secret in an Expo or `NEXT_PUBLIC_*` variable. Do not 
 ## Verification
 
 Unit coverage is in `tests/boxo-payments.test.ts`, `tests/service-pricing.test.ts` and the relevant Boxo adapter tests. The live integration still requires Boxo to enable Direct Connect and Payments for the EataLyft host app, register the exact HTTPS callback URLs, configure outbound IP allowlisting/request signing, and provide sandbox miniapp IDs.
+
+## Separate EataLyft-owned service orders
+
+The legacy EataLyft service-order workflow under `src/lib/boxo/service-order.*` is separate from Boxo's host-app payment callbacks. Its internal payment initiation remains disabled for the agreed initial rollout and must not be enabled until that workflow is independently migrated to MariaDB and tested. The Boxo miniapp order/payment lifecycle documented above does not depend on that legacy store.
