@@ -399,6 +399,15 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      // Consolidated & retired portal redirects
+      { source: '/station/login', destination: '/agency/login', permanent: true },
+      { source: '/station/signup', destination: '/agency/signup', permanent: true },
+      { source: '/station/:path*', destination: '/agency/:path*', permanent: true },
+      { source: '/influencer/:path*', destination: '/creator/:path*', permanent: true },
+      { source: '/driver/:path*', destination: '/', permanent: true },
+      { source: '/agent/:path*', destination: '/', permanent: true },
+      { source: '/dispatch/:path*', destination: '/', permanent: true },
+      { source: '/vendor/:path*', destination: '/', permanent: true },
       // Merged admin page: legacy modules toggle lives under System now.
       {
         source: '/admin/modules',

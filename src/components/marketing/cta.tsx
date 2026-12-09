@@ -8,7 +8,7 @@ import { Reveal } from '@/components/marketing/section-heading';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
-const VERIFIED_PAYMENTS = ['MTN MoMo', 'Orange Money', 'EatPay'];
+const VERIFIED_PAYMENTS = ['MTN MoMo', 'Orange Money', 'Visa', 'Mastercard', 'Maviance Smobilpay', 'Bitcoin'];
 
 export function CtaSection() {
   const { t } = useTranslation();

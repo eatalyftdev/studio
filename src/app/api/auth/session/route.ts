@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { adminAuth } from '@/lib/firebase/admin';
 import { dbQuery } from '@/lib/db/mysql';
+import { ensureFirebaseUserProfile } from '@/lib/auth/mariadb-users';
 import { createSession, rotateRefreshToken, revokeSession } from '@/lib/auth/session-store';
 import { signRefreshToken } from '@/lib/auth/jwt-tokens';
 import type { UserRole } from '@/lib/auth/types';
@@ -61,10 +62,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       [decoded.uid],
     );
     if (!rows.length) {
-      return NextResponse.json(
-        {error:'PROFILE_NOT_FOUND',code:'PROFILE_NOT_FOUND',detail:'No EataLyft role is assigned to this Firebase identity.'},
-        {status:403},
+      const claimRole = typeof decoded.role === 'string' ? decoded.role : (requestedRole || 'customer');
+      const fallbackRole = claimRole === 'user' ? 'customer' : claimRole;
+      await ensureFirebaseUserProfile({
+        uid: decoded.uid,
+        email: decoded.email ?? null,
+        phone: typeof decoded.phone_number === 'string' ? decoded.phone_number : null,
+        fullName: typeof decoded.name === 'string' ? decoded.name : (decoded.email ?? decoded.uid),
+        role: fallbackRole,
+        emailVerified: decoded.email_verified === true,
+        phoneVerified: typeof decoded.phone_number === 'string',
+        profile: { syncedOnLogin: true },
+      });
+      const reloaded = await dbQuery<RoleRow[]>(
+        `SELECT u.uid,u.email,u.full_name,u.status,u.profile_json,r.slug AS role_slug,ur.is_primary
+         FROM users u
+         INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
+         INNER JOIN roles r ON r.id=ur.role_id
+         WHERE u.uid=?
+         ORDER BY ur.is_primary DESC,r.slug ASC`,
+        [decoded.uid],
       );
+      rows.push(...reloaded);
     }
     if(rows[0].status!=='active'){
       const pending=rows[0].status==='pending';

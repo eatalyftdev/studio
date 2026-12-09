@@ -33,8 +33,8 @@ const PAYMENT_LOGOS = [
   { src: '/logos/orange.svg', alt: 'Orange Money', w: 48, h: 48 },
   { src: '/logos/visa.svg', alt: 'Visa', w: 151, h: 48 },
   { src: '/logos/mastercard.svg', alt: 'Mastercard', w: 60, h: 37 },
-  { src: '/logos/mesomb.svg', alt: 'MeSomb', w: 200, h: 60 },
-  { src: '/logos/flutterwave.svg', alt: 'Flutterwave', w: 251, h: 48 },
+  { src: '/logos/smobilpay.svg', alt: 'Maviance Smobilpay', w: 180, h: 48 },
+  { src: '/logos/bitcoin.svg', alt: 'Bitcoin', w: 150, h: 48 },
 ] as const;
 
 const linkColumns = [

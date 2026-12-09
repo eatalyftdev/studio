@@ -324,7 +324,7 @@ io.on('connection', socket => {
 
     // Notify admin + dispatch when any service partner connects
     if (SERVICE_PARTNER_ROLES.includes(role)) {
-      const evt = { type: 'partner_online', userId, role, timestamp: Date.now() };
+      const evt = { type: 'partner_online', userId, role, silent: true, requiresActiveOrder: true, timestamp: Date.now() };
       io.to('admin').emit('admin_event', evt);
       io.to('dispatch').emit('dispatch_event', evt);
     }
@@ -551,7 +551,7 @@ io.on('connection', socket => {
         if (loc) { loc.isOnline = false; locationRegistry.set(uid, loc); }
 
         if (SERVICE_PARTNER_ROLES.includes(identity.role)) {
-          const evt = { type: 'partner_offline', userId: uid, role: identity.role, timestamp: Date.now() };
+          const evt = { type: 'partner_offline', userId: uid, role: identity.role, silent: true, requiresActiveOrder: true, timestamp: Date.now() };
           io.to('admin').emit('admin_event', evt);
           io.to('dispatch').emit('dispatch_event', evt);
         }

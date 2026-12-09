@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 48" fill="none">
+  <rect width="180" height="48" rx="10" fill="#0F172A"/>
+  <circle cx="26" cy="24" r="12" fill="#10B981"/>
+  <path d="M21 24.5L24.5 28L31.5 20.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="46" y="29" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="800" letter-spacing="0.4">Smobilpay</text>
+</svg>

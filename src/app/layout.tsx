@@ -15,7 +15,6 @@ import OfflineDetector from '@/components/OfflineDetector';
 import OfflineQueueBanner from '@/components/OfflineQueueBanner';
 import LogoutSyncListener from '@/components/LogoutSyncListener';
 import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
-import { getAdminClient } from '@/lib/supabase/admin';
 import { AuthListener } from '@/components/auth/AuthListener';
 import SiteEnhancements from '@/components/SiteEnhancements';
 import { Analytics } from '@vercel/analytics/next';
@@ -45,21 +44,7 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   let seoData: any = {};
 
-  try {
-    const supabase = getAdminClient();
-    const { data } = await supabase!
-      .from('app_settings')
-      .select('key, value')
-      .like('key', 'seo.%');
-
-    if (data) {
-      seoData = Object.fromEntries(
-        data.map((r: any) => [r.key.replace('seo.', ''), r.value])
-      );
-    }
-  } catch {
-    console.warn('[Metadata Engine] Registry latent, using fallback nodes.');
-  }
+  // Metadata uses canonical EataLyft defaults (Supabase removed).
 
   const title       = seoData.title       || 'EataLyft – Ride-Hailing, Food & Delivery in Bamenda, Cameroon';
   const description = seoData.description || 'Book affordable rides, order food & send packages across Bamenda and Cameroon. EataLyft — your all-in-one transport and delivery super app.';
