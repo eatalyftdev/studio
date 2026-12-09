@@ -80,7 +80,7 @@ export async function POST(request:NextRequest){
   if(!roleRows.length)return NextResponse.json({error:'INVALID_ROLE'},{status:400});
   const rolePermissions=new Set(roleRows.map(row=>row.permission_slug).filter((value):value is string=>Boolean(value)));
   const privilegedPermissions=new Set([
-    'admins.manage','roles.manage','permissions.manage','users.manage',
+    'admins.manage','roles.manage','permissions.manage','roles.assign','users.manage',
     'settings.manage','finance.manage','fees.manage','pricing.manage',
   ]);
   const requiresSuperAdmin=isAdminRole(data.role)||[...rolePermissions].some(permission=>privilegedPermissions.has(permission));
