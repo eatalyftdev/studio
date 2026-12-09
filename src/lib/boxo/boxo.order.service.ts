@@ -82,7 +82,7 @@ export interface BoxoAmountValidation {
 }
 
 /**
- * Validate a Boxo-supplied decimal amount and currency when no trusted intent
+ * Validate a Boxo-supplied whole-XAF amount and currency when no trusted intent
  * exists to re-derive from. Returns the normalized amount/currency on success.
  */
 export function validateBoxoAmount(
@@ -96,7 +96,7 @@ export function validateBoxoAmount(
   if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
     return { ok: false, error_code: 'INVALID_ORDER_DATA' };
   }
-  if (n < BOXO_MIN_AMOUNT_MINOR || n > BOXO_MAX_AMOUNT_XAF) {
+  if (n < BOXO_MIN_AMOUNT_XAF || n > BOXO_MAX_AMOUNT_XAF) {
     return { ok: false, error_code: 'AMOUNT_OUT_OF_RANGE' };
   }
   const c = currency?.toUpperCase();
