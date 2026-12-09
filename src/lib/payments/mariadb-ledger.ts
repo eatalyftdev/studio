@@ -149,22 +149,36 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
   });
 }
 
-export async function postBusTicketSettlement(input: {
-  ticketId: string; passengerUid: string; agencyUid: string; tripId: string;
-  ticketFareMinor: number; platformFeeMinor?: number; idempotencyKey: string;
+export async function postBusTicketBookingSettlement(input: {
+  bookingId:string; passengerUid:string; agencyUid:string; tripId:string;
+  tickets:Array<{ticketId:string;ticketFareMinor:number;seatNumber?:string}>;
+  platformFeeMinor?:number; idempotencyKey:string;
 }) {
-  const fee = 20000;
-  if (input.platformFeeMinor !== undefined && input.platformFeeMinor !== fee) throw new Error('BUS_PLATFORM_FEE_FIXED_AT_200_XAF');
-  assertPositiveInteger(input.ticketFareMinor, 'ticket_fare_minor');
-  if (!Number.isSafeInteger(fee) || fee < 0) throw new Error('INVALID_PLATFORM_FEE');
-  const total = input.ticketFareMinor + fee;
-  if (!Number.isSafeInteger(total)) throw new Error('INVALID_TOTAL');
-  return withMysqlTransaction(async connection => {
-    const [existing] = await connection.execute<RowDataPacket[]>(
-      'SELECT id,ledger_transaction_id FROM bus_ticket_settlements WHERE ticket_id = ? LIMIT 1 FOR UPDATE',
-      [input.ticketId],
+  const feePerTicket=20000; // fixed 200 XAF per ticketed seat
+  if(input.platformFeeMinor!==undefined && input.platformFeeMinor!==feePerTicket) {
+    throw new Error('BUS_PLATFORM_FEE_FIXED_AT_200_XAF');
+  }
+  if(!input.tickets.length)throw new Error('BUS_BOOKING_HAS_NO_TICKETS');
+  if(new Set(input.tickets.map(t=>t.ticketId)).size!==input.tickets.length)throw new Error('DUPLICATE_BUS_TICKET_ID');
+  for(const ticket of input.tickets)assertPositiveInteger(ticket.ticketFareMinor,'ticket_fare_minor');
+  const ticketFareMinor=input.tickets.reduce((sum,t)=>sum+t.ticketFareMinor,0);
+  const platformFeeMinor=feePerTicket*input.tickets.length;
+  const totalPaidMinor=ticketFareMinor+platformFeeMinor;
+  if(!Number.isSafeInteger(totalPaidMinor))throw new Error('BUS_TOTAL_OUT_OF_RANGE');
+
+  return withMysqlTransaction(async connection=>{
+    const [existing]=await connection.execute<RowDataPacket[]>(
+      'SELECT id,ledger_transaction_id FROM bus_ticket_settlements WHERE booking_id=? LIMIT 1 FOR UPDATE',
+      [input.bookingId],
     );
-    if (existing.length) return { settlementId: existing[0].id, transactionId: existing[0].ledger_transaction_id, duplicate: true };
+    if(existing.length){
+      const [rows]=await connection.execute<RowDataPacket[]>(
+        'SELECT ticket_id,ticket_fare_minor,platform_fee_minor,total_paid_minor FROM bus_ticket_settlements WHERE booking_id=? ORDER BY ticket_id',
+        [input.bookingId],
+      );
+      return {bookingId:input.bookingId,transactionId:existing[0].ledger_transaction_id as string,
+        tickets:rows, ticketFareMinor,platformFeeMinor,totalPaidMinor,duplicate:true};
+    }
 
     await connection.execute(
       `INSERT IGNORE INTO wallets (uid,currency,available_balance_minor,total_earned_minor,status)
@@ -177,81 +191,105 @@ export async function postBusTicketSettlement(input: {
        ('__PLATFORM__','platform_fees','XAF',0,'active')`,
       [input.passengerUid,input.agencyUid],
     );
-    const [accounts] = await connection.execute<RowDataPacket[]>(
+    const [rows]=await connection.execute<RowDataPacket[]>(
       `SELECT id,owner_uid,kind,balance_minor,currency,status FROM ledger_accounts
-       WHERE (owner_uid = ? AND kind = 'user_wallet') OR
-             (owner_uid = ? AND kind = 'agency_wallet') OR
-             (owner_uid = '__PLATFORM__' AND kind = 'platform_fees')
+       WHERE (owner_uid=? AND kind='user_wallet') OR
+             (owner_uid=? AND kind='agency_wallet') OR
+             (owner_uid='__PLATFORM__' AND kind='platform_fees')
        ORDER BY id FOR UPDATE`,
       [input.passengerUid,input.agencyUid],
     );
-    const byKey = new Map(accounts.map((r:any) => [`${r.owner_uid}:${r.kind}`,r]));
-    const passenger = byKey.get(`${input.passengerUid}:user_wallet`) as any;
-    const agency = byKey.get(`${input.agencyUid}:agency_wallet`) as any;
-    const platform = byKey.get('__PLATFORM__:platform_fees') as any;
-    if (!passenger || !agency || !platform) throw new Error('BUS_SETTLEMENT_ACCOUNT_MISSING');
-    if ([passenger,agency,platform].some((a:any)=>a.status!=='active' || a.currency!=='XAF')) throw new Error('BUS_SETTLEMENT_ACCOUNT_INVALID');
-    if (BigInt(passenger.balance_minor) < BigInt(total)) throw new Error('INSUFFICIENT_BALANCE');
+    const byKey=new Map(rows.map((row:any)=>[`${row.owner_uid}:${row.kind}`,row]));
+    const passenger=byKey.get(`${input.passengerUid}:user_wallet`) as any;
+    const agency=byKey.get(`${input.agencyUid}:agency_wallet`) as any;
+    const platform=byKey.get('__PLATFORM__:platform_fees') as any;
+    if(!passenger||!agency||!platform)throw new Error('BUS_SETTLEMENT_ACCOUNT_MISSING');
+    if([passenger,agency,platform].some((a:any)=>a.status!=='active'||a.currency!=='XAF'))throw new Error('BUS_SETTLEMENT_ACCOUNT_INVALID');
+    if(BigInt(passenger.balance_minor)<BigInt(totalPaidMinor))throw new Error('INSUFFICIENT_BALANCE');
 
-    const [existingKey] = await connection.execute(
-      'SELECT id FROM ledger_transactions WHERE idempotency_key = ? LIMIT 1', [input.idempotencyKey]
-    );
-    if (existingKey[0]) throw new Error('BUS_SETTLEMENT_IDEMPOTENCY_CONFLICT');
-    const ledgerId = randomUUID();
-    const legs = [
-      { account: passenger, direction: 'debit', amount: total, type: 'bus_ticket_payment' },
-      { account: agency, direction: 'credit', amount: input.ticketFareMinor, type: 'bus_ticket_fare' },
-      ...(fee > 0 ? [{ account: platform, direction: 'credit', amount: fee, type: 'bus_platform_fee' }] : []),
-    ];
-    const [busInsert] = await connection.execute<any>(
+    const transactionId=randomUUID();
+    const [insertResult]=await connection.execute<any>(
       `INSERT IGNORE INTO ledger_transactions
        (id,idempotency_key,reference,transaction_type,service_vertical,status,currency,gross_amount_minor,fee_amount_minor,net_amount_minor,metadata)
-       VALUES (?,?,?,'bus_ticket_sale','bus','posted','XAF',?,?,?,?)`,
-      [ledgerId,input.idempotencyKey,input.ticketId,total,fee,input.ticketFareMinor,
-       JSON.stringify({ticketId:input.ticketId,tripId:input.tripId,agencyUid:input.agencyUid,passengerUid:input.passengerUid})],
+       VALUES (?,?,?,'bus_ticket_booking','bus','posted','XAF',?,?,?,?)`,
+      [transactionId,input.idempotencyKey,input.bookingId,totalPaidMinor,platformFeeMinor,ticketFareMinor,
+       JSON.stringify({bookingId:input.bookingId,tripId:input.tripId,passengerUid:input.passengerUid,
+         agencyUid:input.agencyUid,ticketIds:input.tickets.map(t=>t.ticketId)})],
     );
-    if(busInsert.affectedRows===0)throw new Error('BUS_SETTLEMENT_IDEMPOTENCY_CONFLICT');
-    for (const leg of legs) {
-      const before = BigInt(leg.account.balance_minor);
-      const after = before + BigInt(leg.amount) * (leg.direction === 'credit' ? 1n : -1n);
+    if(insertResult.affectedRows===0)throw new Error('BUS_SETTLEMENT_IDEMPOTENCY_CONFLICT');
+
+    const legs=[
+      {account:passenger,direction:'debit',amount:totalPaidMinor,type:'bus_ticket_payment'},
+      {account:agency,direction:'credit',amount:ticketFareMinor,type:'bus_ticket_fare'},
+      {account:platform,direction:'credit',amount:platformFeeMinor,type:'bus_platform_fee'},
+    ];
+    for(const leg of legs){
+      const before=BigInt(leg.account.balance_minor);
+      const after=before+BigInt(leg.amount)*(leg.direction==='credit'?1n:-1n);
+      if(after<0n&&leg.account.kind==='user_wallet')throw new Error('INSUFFICIENT_BALANCE');
       await connection.execute(
         `INSERT INTO ledger_entries
          (transaction_id,account_id,direction,amount_minor,balance_after_minor,currency,entry_type,reference,metadata)
          VALUES (?,?,?,?,?,'XAF',?,?,?)`,
-        [ledgerId,leg.account.id,leg.direction,leg.amount,after.toString(),leg.type,input.ticketId,
-         JSON.stringify({ticketId:input.ticketId,tripId:input.tripId})],
+        [transactionId,leg.account.id,leg.direction,leg.amount,after.toString(),leg.type,input.bookingId,
+         JSON.stringify({bookingId:input.bookingId,tripId:input.tripId})],
       );
-      await connection.execute('UPDATE ledger_accounts SET balance_minor = ? WHERE id = ?', [after.toString(),leg.account.id]);
-      if (leg.account.kind === 'user_wallet' || leg.account.kind === 'agency_wallet') {
-        await connection.execute('UPDATE wallets SET available_balance_minor = ? WHERE uid = ?', [after.toString(),leg.account.owner_uid]);
-        if (leg.account.kind === 'agency_wallet' && leg.direction === 'credit') {
-          await connection.execute('UPDATE wallets SET total_earned_minor = total_earned_minor + ? WHERE uid = ?', [leg.amount,leg.account.owner_uid]);
-        }
+      await connection.execute('UPDATE ledger_accounts SET balance_minor=? WHERE id=?',[after.toString(),leg.account.id]);
+      if(leg.account.kind==='user_wallet'||leg.account.kind==='agency_wallet'){
+        await connection.execute('UPDATE wallets SET available_balance_minor=? WHERE uid=?',[after.toString(),leg.account.owner_uid]);
       }
     }
-    const settlementId = randomUUID();
     await connection.execute(
-      `INSERT INTO bus_ticket_settlements
-       (id,ticket_id,passenger_uid,agency_uid,trip_id,currency,ticket_fare_minor,platform_fee_minor,total_paid_minor,ledger_transaction_id)
-       VALUES (?,?,?,?,?,'XAF',?,?,?,?)`,
-      [settlementId,input.ticketId,input.passengerUid,input.agencyUid,input.tripId,
-       input.ticketFareMinor,fee,total,ledgerId],
+      'UPDATE wallets SET total_earned_minor=total_earned_minor+? WHERE uid=?',
+      [ticketFareMinor,input.agencyUid],
     );
+
+    const settlementRows=[];
+    for(const ticket of input.tickets){
+      const settlementId=randomUUID();
+      const ticketFee=feePerTicket;
+      const ticketTotal=ticket.ticketFareMinor+ticketFee;
+      await connection.execute(
+        `INSERT INTO bus_ticket_settlements
+         (id,ticket_id,booking_id,passenger_uid,agency_uid,trip_id,currency,ticket_fare_minor,platform_fee_minor,total_paid_minor,ledger_transaction_id)
+         VALUES (?,?,?,?,?,?,'XAF',?,?,?,?)`,
+        [settlementId,ticket.ticketId,input.bookingId,input.passengerUid,input.agencyUid,input.tripId,
+         ticket.ticketFareMinor,ticketFee,ticketTotal,transactionId],
+      );
+      settlementRows.push({id:settlementId,ticketId:ticket.ticketId,ticketFareMinor:ticket.ticketFareMinor,
+        platformFeeMinor:ticketFee,totalPaidMinor:ticketTotal,seatNumber:ticket.seatNumber||null});
+    }
     await connection.execute(
       `INSERT INTO service_payment_links
        (uid,mission_type,mission_id,service_vertical,status,amount_minor,currency,ledger_transaction_id,idempotency_key,metadata)
        VALUES (?,'Bus',?,'bus','paid',?,'XAF',?,?,?)`,
-      [input.passengerUid,input.ticketId,total,ledgerId,input.idempotencyKey,
-       JSON.stringify({tripId:input.tripId,agencyUid:input.agencyUid,ticketFareMinor:input.ticketFareMinor,platformFeeMinor:fee})],
+      [input.passengerUid,input.bookingId,totalPaidMinor,transactionId,input.idempotencyKey,
+       JSON.stringify({tripId:input.tripId,ticketIds:input.tickets.map(t=>t.ticketId),
+         ticketFareMinor,platformFeeMinor,totalPaidMinor})],
     );
     await connection.execute(
       `INSERT IGNORE INTO outbox_events (event_key,event_type,aggregate_id,payload,status)
-       VALUES (?,'bus.ticket.paid',?,?,'pending')`,
-      [`bus-ticket-paid:${input.ticketId}`,input.ticketId,
-       JSON.stringify({ticketId:input.ticketId,tripId:input.tripId,passengerUid:input.passengerUid,
-         agencyUid:input.agencyUid,ticketFareMinor:input.ticketFareMinor,platformFeeMinor:fee,totalPaidMinor:total,ledgerTransactionId:ledgerId})],
+       VALUES (?,'bus.booking.paid',?,?,'pending')`,
+      [`bus-booking-paid:${input.bookingId}`,input.bookingId,
+       JSON.stringify({bookingId:input.bookingId,tripId:input.tripId,passengerUid:input.passengerUid,
+         agencyUid:input.agencyUid,tickets:settlementRows,ticketFareMinor,platformFeeMinor,totalPaidMinor,
+         ledgerTransactionId:transactionId})],
     );
-    return { settlementId, transactionId: ledgerId, ticketFareMinor: input.ticketFareMinor,
-      platformFeeMinor: fee, totalPaidMinor: total, duplicate: false };
+    return {bookingId:input.bookingId,transactionId,tickets:settlementRows,
+      ticketFareMinor,platformFeeMinor,totalPaidMinor,duplicate:false};
   });
+}
+
+export async function postBusTicketSettlement(input: {
+  ticketId:string; passengerUid:string; agencyUid:string; tripId:string;
+  ticketFareMinor:number; platformFeeMinor?:number; idempotencyKey:string;
+}) {
+  const result=await postBusTicketBookingSettlement({
+    bookingId:input.ticketId,passengerUid:input.passengerUid,agencyUid:input.agencyUid,
+    tripId:input.tripId,tickets:[{ticketId:input.ticketId,ticketFareMinor:input.ticketFareMinor}],
+    platformFeeMinor:input.platformFeeMinor,idempotencyKey:input.idempotencyKey,
+  });
+  return {settlementId:result.tickets[0]?.id,transactionId:result.transactionId,
+    ticketFareMinor:input.ticketFareMinor,platformFeeMinor:20000,
+    totalPaidMinor:input.ticketFareMinor+20000,duplicate:result.duplicate};
 }
