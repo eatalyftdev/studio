@@ -172,6 +172,15 @@ test('create order payment is idempotent for the same order', async () => {
   assert.equal(a.body.order_payment_id, b.body.order_payment_id);
 });
 
+test('rejects a Boxo user header that conflicts with hostapp_user_id', async () => {
+  const result = await createOrderPayment(
+    { store: new MemoryBoxoOrderStore() },
+    createBody() as never,
+    { clientId: CLIENT_ID, userId: 'another_user' },
+  );
+  assert.equal(result.body.error_code, 'USER_MISMATCH');
+});
+
 test('rejects unregistered miniapp ids and fractional XAF amounts', async () => {
   const store = new MemoryBoxoOrderStore();
   const unknownApp = await createOrderPayment(
