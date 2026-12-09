@@ -78,6 +78,9 @@ export function AuthListener() {
       (async () => {
         try {
           const res  = await fetch('/api/auth/me', { cache: 'no-store' })
+          // A database/server error is not proof of logout. Preserve the cookie
+          // and retry on the next navigation instead of revoking a valid session.
+          if (!res.ok) return;
           const { user } = await res.json().catch(() => ({ user: null }))
           if (user) {
             // Server session still valid → keep it (hydration gap / cookie-only session).
