@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
 import { isValidRole } from '@/lib/auth/collections';
 import type { UserRole } from '@/lib/auth/types';
 import { ACCESS_TTL } from '@/lib/auth/types';
@@ -62,6 +63,7 @@ export async function POST(request:NextRequest) {
   }
   const role=data.role as UserRole;
   let firebaseUser:{localId:string;idToken:string;email:string;refreshToken:string}|null=null;
+  let profileCreated=false;
   try{
     firebaseUser=await firebaseEmailSignup(data.email.trim().toLowerCase(),data.password);
     const decoded=await adminAuth.verifyIdToken(firebaseUser.idToken);
@@ -77,8 +79,9 @@ export async function POST(request:NextRequest) {
         skills:data.skills || [],
       },
     });
+    profileCreated=true;
 
-    const tempId=crypto.randomUUID();
+    const tempId=randomUUID();
     const tempRefresh=await signRefreshToken({uid:decoded.uid,role,sessionId:tempId});
     const sessionId=await createSession({
       uid:decoded.uid,role,refreshToken:tempRefresh,ipAddress:ip,
@@ -92,11 +95,11 @@ export async function POST(request:NextRequest) {
     return NextResponse.json({accessToken,refreshToken,expiresIn:ACCESS_TTL[role],role,uid:decoded.uid}, {status:201});
   }catch(error){
     const message=error instanceof Error?error.message:'SIGNUP_FAILED';
-    if(firebaseUser && (message==='FIREBASE_IDENTITY_CONFLICT' || message==='USER_ACCOUNT_INACTIVE')) {
+    if(firebaseUser && !profileCreated) {
       await adminAuth.deleteUser(firebaseUser.localId).catch(()=>undefined);
     }
     if(message==='EMAIL_TAKEN')return NextResponse.json({error:'EMAIL_TAKEN',message:'An account with this email already exists.'},{status:409});
-    if(message==='PHONE_EXISTS' || message==='ER_DUP_ENTRY')return NextResponse.json({error:'PHONE_TAKEN'},{status:409});
+    if((error as any)?.code==='ER_DUP_ENTRY' || message==='PHONE_EXISTS')return NextResponse.json({error:'PHONE_TAKEN'},{status:409});
     console.error('[/api/v2/auth/signup]',message);
     return NextResponse.json({error:'SIGNUP_FAILED',message:'Could not create your account. Please retry.'},{status:503});
   }
