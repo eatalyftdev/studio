@@ -11,6 +11,7 @@ export interface FirebaseProfileInput {
   phoneVerified?: boolean;
   status?: 'active'|'pending';
   profile?: Record<string, unknown>;
+  assignedBy?: string | null;
 }
 
 /**
@@ -70,9 +71,9 @@ export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
     );
     if (!roleRows[0]) throw new Error(`UNKNOWN_ROLE: ${roleSlug}`);
     await connection.execute(
-      `INSERT IGNORE INTO user_roles (uid,role_id,is_primary,status)
-       VALUES (?,?,1,'active')`,
-      [input.uid,roleRows[0].id],
+      `INSERT IGNORE INTO user_roles (uid,role_id,is_primary,status,assigned_by)
+       VALUES (?,?,1,'active',?)`,
+      [input.uid,roleRows[0].id,input.assignedBy || null],
     );
 
     await connection.execute(
