@@ -95,7 +95,7 @@ export default function ServicePricingPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Service Pricing"
-        sub="Configure the general Platform Fee and Boxo service-specific markup. Bus tickets are excluded from the general Platform Fee."
+        sub="Configure server-side quote pricing and Boxo service markup. Bus tickets retain their separate fixed 200 XAF fee."
       />
 
       {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">{error}</p>}
@@ -103,7 +103,7 @@ export default function ServicePricingPage() {
 
       <section className="rounded-2xl border p-5">
         <h2 className="font-semibold">General Platform Fee</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Applies to eligible EataLyft services. Bus tickets are explicitly excluded.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Used by server-priced quote flows. Boxo wallet settlement applies this policy now; other payment rails must be verified before activation. Bus tickets are excluded.</p>
         <div className="mt-4 flex max-w-xs items-center gap-3">
           <Input
             aria-label="Platform Fee percentage"
