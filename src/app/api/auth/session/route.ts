@@ -28,7 +28,7 @@ function misconfigured(): NextResponse {
 }
 
 type RoleRow = RowDataPacket & {
-  uid:string; email:string|null; full_name:string; status:string; role_slug:string; is_primary:number;
+  uid:string; email:string|null; full_name:string; status:string; role_slug:string; is_primary:number; profile_json:unknown;
 };
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const requestedRole = body.role ? canonicalRole(body.role) : '';
   try {
     const rows = await dbQuery<RoleRow[]>(
-      `SELECT u.uid,u.email,u.full_name,u.status,r.slug AS role_slug,ur.is_primary
+      `SELECT u.uid,u.email,u.full_name,u.status,u.profile_json,r.slug AS role_slug,ur.is_primary
        FROM users u
        INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
        INNER JOIN roles r ON r.id=ur.role_id
@@ -97,16 +97,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       } catch { /* FCM registration must not block login. */ }
     }
 
+    let profile:Record<string,unknown>={};
+    if(typeof selected.profile_json==='string'){try{profile=JSON.parse(selected.profile_json);}catch{}}
+    else if(selected.profile_json && typeof selected.profile_json==='object')profile=selected.profile_json as Record<string,unknown>;
+    const mustChangePassword=decoded.must_change_password===true || profile.mustChangePassword===true;
     const jwt = await signSession({
       uid:decoded.uid,role:sessionRole,email:selected.email ?? decoded.email ?? null,
       rememberMe:body.rememberMe === true,
-      mustChangePassword:decoded.must_change_password === true,
+      mustChangePassword,
       sessionId,
     });
     const cookie = buildCookieAttributes({rememberMe:body.rememberMe === true});
     const response = NextResponse.json({
       success:true,ok:true,role:sessionRole,uid:decoded.uid,
-      name:selected.full_name,mustChangePassword:decoded.must_change_password === true,sessionId,
+      name:selected.full_name,mustChangePassword,sessionId,
     });
     response.cookies.set({...cookie.options,name:cookie.name,value:jwt});
     devAuthLog('session.mint',{uid:decoded.uid,role:sessionRole,sessionId});
