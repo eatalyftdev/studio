@@ -6,13 +6,15 @@
  *   • `POST /api/v1/orders/complete-order/` — settlement callback after the
  *     host processes the user's payment (BoxoPayments step 3).
  *   • `POST /api/v1/connect/` — identity handoff for Boxo Connect.
+ *   • `POST /api/v1/accounts/consent/revoke/` — revoke miniapp consent.
  *
  * The `create-order-payment` / `get-payment-status` routes are the OPPOSITE
  * direction: Boxo calls EataLyft. Those live in
  * `src/app/api/integrations/boxo/order-payments/`, not in this client.
  *
- * Authentication is HTTP Basic `base64(client_id:secret_key)` as documented at
- * https://boxo.mintlify.app/host-apps/BoxoPayments. Never log secrets.
+ * Host-app payment callbacks use the configured host credential scheme. Direct
+ * Connect and consent use Boxo's partnership-level auth configuration (for
+ * example outbound IP allowlisting or request signing). Never log secrets.
  */
 import { BOXO_NOT_CONFIGURED, BoxoError } from './boxo.errors';
 import type {
