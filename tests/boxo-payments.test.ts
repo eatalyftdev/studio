@@ -32,6 +32,7 @@ const UID = 'user_firebase_1';
 process.env.BOXO_PLATFORM_URL = 'https://boxo.sandbox.test';
 process.env.BOXO_CLIENT_ID = CLIENT_ID;
 process.env.BOXO_CLIENT_SECRET = SECRET;
+process.env.BOXO_MINIAPP_APP_IDS = JSON.stringify({ esim: APP_ID });
 
 const basic = (id = CLIENT_ID, secret = SECRET) =>
   `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`;

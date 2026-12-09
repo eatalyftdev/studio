@@ -193,13 +193,13 @@ export default function StationScanPage() {
 
     return (
         <div className="min-h-screen bg-background text-foreground font-display flex flex-col">
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center gap-4">
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+            <header className="border-b border-border/50 px-4 sm:px-6 py-4 flex items-center gap-3">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 shrink-0" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
                 </Button>
                 <div className="flex-1 min-w-0">
                     <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Validation Terminal</span>
-                    <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Ticket Scanner</h1>
+                    <h1 className="text-xl font-black uppercase tracking-tighter leading-none truncate">Ticket Scanner</h1>
                 </div>
                 {scannerStationName && (
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20">

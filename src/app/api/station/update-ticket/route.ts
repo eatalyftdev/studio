@@ -227,3 +227,10 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, ticketId, changes });
 }
+
+export async function DELETE() {
+    return NextResponse.json({
+        error: 'TICKET_DELETION_DISABLED',
+        message: 'Tickets are permanent operational and financial records and cannot be deleted.',
+    }, { status: 405 });
+}

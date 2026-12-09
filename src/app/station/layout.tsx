@@ -21,6 +21,7 @@ export default function StationLayout({ children }: { children: ReactNode }) {
     const firestore = useFirestore();
     const [isChecking, setIsChecking] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
+    const [stationProfile, setStationProfile] = useState<{ name?: string; stationName?: string; avatarUrl?: string } | null>(null);
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -36,6 +37,16 @@ export default function StationLayout({ children }: { children: ReactNode }) {
             try {
                 const role = await resolveUserRole(user, firestore);
                 if (role === 'sub_agent') {
+                    const [subSnap, userSnap] = await Promise.all([
+                        getDoc(doc(firestore, 'sub_agents', user.uid)).catch(() => null),
+                        getDoc(doc(firestore, 'users', user.uid)).catch(() => null),
+                    ]);
+                    const data = (subSnap?.exists() ? subSnap.data() : userSnap?.exists() ? userSnap.data() : {}) as Record<string, unknown>;
+                    setStationProfile({
+                        name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : undefined,
+                        stationName: typeof data.stationName === 'string' && data.stationName.trim() ? data.stationName.trim() : undefined,
+                        avatarUrl: typeof data.photoURL === 'string' ? data.photoURL : typeof data.avatarUrl === 'string' ? data.avatarUrl : undefined,
+                    });
                     setIsAuthorized(true);
                     setIsChecking(false);
                     return;
@@ -61,9 +72,11 @@ export default function StationLayout({ children }: { children: ReactNode }) {
     if (isUserLoading || isChecking) return <LoadingSpinner />;
     if (!isAuthorized) return null;
 
-    const name = user?.displayName || user?.email || 'Station';
+    const name = stationProfile?.name || user?.displayName || user?.email || 'Station Operator';
+    const roleLabel = stationProfile?.stationName ? `${stationProfile.stationName} · Station` : 'Station Operator';
+    const avatarUrl = stationProfile?.avatarUrl || user?.photoURL || undefined;
     const logout = () => {
-        if (auth) performLogout(auth, '/station/login');
+        if (auth) void performLogout(auth, '/station/login');
     };
 
     return (
@@ -72,12 +85,12 @@ export default function StationLayout({ children }: { children: ReactNode }) {
             showCurrency
             profile={{
                 name,
-                role: 'Station Operator',
-                avatarUrl: user?.photoURL || undefined,
+                role: roleLabel,
+                avatarUrl,
                 links: [{ href: '/station/profile', label: 'Profile' }],
                 onLogout: logout,
             }}
-            sidebarProfile={{ name, role: 'Station Operator', avatarUrl: user?.photoURL || undefined, onLogout: logout }}
+            sidebarProfile={{ name, role: roleLabel, avatarUrl, onLogout: logout }}
         >
             {children}
         </PanelShell>

@@ -71,7 +71,7 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
         // permission bundles and must not replace the user's primary portal.
         if(isSystemRole){
           await connection.execute(
-            'UPDATE user_roles SET is_primary=0 WHERE uid=? AND role_id<>? AND status=\\'active\\'',
+            "UPDATE user_roles SET is_primary=0 WHERE uid=? AND role_id<>? AND status='active'",
             [uid,roleId],
           );
         }

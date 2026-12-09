@@ -321,59 +321,22 @@ export default function StationAnalyticsPage() {
     const initials = (profile?.name || 'A').split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase();
 
     return (
-        <div className="min-h-screen bg-background flex">
-            {/* Desktop sidebar */}
-            <aside className="hidden lg:flex flex-col w-64 border-r border-border/50 bg-card p-6 sticky top-0 h-screen">
-                <div className="flex items-center gap-3 mb-8">
-                    <div className="size-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-lg shadow-primary/20">
-                        <Bus size={20} />
-                    </div>
-                    <div>
-                        <span className="text-sm font-black tracking-tighter uppercase block">Station Portal</span>
-                        <span className="text-[9px] font-bold text-primary uppercase tracking-widest">{profile?.stationName || 'My Station'}</span>
-                    </div>
-                </div>
-                <nav className="flex-1 space-y-1">
-                    {[
-                        { icon: LayoutDashboard, label: 'Dashboard', href: '/station/dashboard' },
-                        { icon: Activity, label: 'Missions', href: '/station/trips' },
-                        { icon: QrCode, label: 'Scanner', href: '/station/scan' },
-                        { icon: BookOpen, label: 'Bookings', href: '/station/bookings' },
-                        { icon: BarChart3, label: 'Analytics', href: '/station/analytics', active: true },
-                        { icon: Settings, label: 'Profile', href: '/station/profile' },
-                    ].map(item => (
-                        <Link key={item.label} href={item.href} className={cn(
-                            "w-full flex items-center gap-4 px-4 h-11 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all",
-                            item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        )}>
-                            <item.icon size={16} />
-                            {item.label}
-                        </Link>
-                    ))}
-                </nav>
-                <Button variant="ghost" onClick={handleLogout} className="justify-start gap-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-destructive mt-4 rounded-xl">
-                    <LogOut size={16} /> Sign Out
-                </Button>
-            </aside>
-
+        <div className="min-h-screen bg-background">
             <main className="flex-1 flex flex-col pb-32 overflow-x-hidden">
                 {/* Header */}
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <Button variant="ghost" size="icon" onClick={() => router.push('/station/dashboard')} className="lg:hidden rounded-xl">
+                <header className="border-b border-border/50 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <Button variant="ghost" size="icon" onClick={() => router.push('/station/dashboard')} className="lg:hidden rounded-xl shrink-0">
                             <ArrowLeft size={20} />
                         </Button>
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">My Performance</p>
-                            <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Analytics</h1>
+                            <h1 className="text-xl font-black uppercase tracking-tighter leading-none truncate">Analytics</h1>
                         </div>
-                    </div>
-                    <div className="size-10 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-                        <span className="text-primary font-black text-sm">{initials}</span>
                     </div>
                 </header>
 
-                <div className="px-6 py-6 space-y-6 max-w-6xl w-full">
+                <div className="px-4 sm:px-6 py-6 space-y-6 max-w-6xl mx-auto w-full">
                     {/* Settlement notice */}
                     <div className="rounded-[2rem] bg-secondary/40 border border-border/50 p-5 flex items-start gap-4">
                         <div className="size-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">

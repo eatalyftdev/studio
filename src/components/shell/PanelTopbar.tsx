@@ -221,6 +221,13 @@ export function PanelTopbar({
                 </Link>
               </DropdownMenuItem>
             ))}
+            <DropdownMenuSeparator className="sm:hidden" />
+            <DropdownMenuItem onSelect={() => setLanguage(language === 'en' ? 'fr' : 'en')} className="cursor-pointer rounded-xl py-2.5 sm:hidden">
+              {language === 'en' ? 'Français (FR)' : 'English (EN)'}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="cursor-pointer rounded-xl py-2.5 sm:hidden">
+              {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={profile.onLogout} className="cursor-pointer rounded-xl py-2.5 text-error">
               {t('admin_logout')}

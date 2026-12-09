@@ -82,7 +82,7 @@ export default function StationProfilePage() {
     };
 
     const handleLogout = async () => {
-        try { await performLogout(auth, '/signup/agency/login'); }
+        try { await performLogout(auth, '/station/login'); }
         catch { toast({ variant: 'destructive', title: 'Logout failed' }); }
     };
 
@@ -93,13 +93,13 @@ export default function StationProfilePage() {
     return (
         <div className="min-h-screen bg-background font-display text-foreground">
             <main className="flex flex-col pb-32 overflow-x-hidden">
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center gap-4">
+                <header className="border-b border-border/50 px-4 sm:px-6 py-4 flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1">
                         <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Account</p>
-                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Profile</h1>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none truncate">Profile</h1>
                     </div>
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50"
                         onClick={() => setIsEditing(!isEditing)}>

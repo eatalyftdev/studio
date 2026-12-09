@@ -54,7 +54,10 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     if (!manifestsAllowedForAgency(trip.agencyId)) {
       return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
     }
-    const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId);
+    const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId, {
+      stationId: trip.stationId,
+      stationName: trip.stationName,
+    });
     if (auth.role === 'none') {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
     }

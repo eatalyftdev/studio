@@ -335,13 +335,13 @@ export default function AgentDashboardPage() {
   }
 
   return (
-    <div className={cn("flex min-h-screen w-full flex-col text-foreground font-display transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
+    <div className={cn("flex min-h-screen w-full flex-col overflow-x-hidden text-foreground font-display transition-colors duration-700", isDark ? "bg-[#070707]" : "bg-[#f2f2f2]")}>
 
       {/* ── Header ── */}
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-5">
-          <Link href="/agent/profile" className="relative group active:scale-95 transition-transform">
-            <Avatar className="size-14 border-2 border-primary/20 p-0.5 shadow-xl relative z-10 rounded-2xl">
+      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 shadow-sm">
+        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+          <Link href="/agent/profile" className="relative group active:scale-95 transition-transform shrink-0">
+            <Avatar className="size-11 sm:size-14 border-2 border-primary/20 p-0.5 shadow-xl relative z-10 rounded-2xl">
               <AvatarImage
                 src={agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl}
                 className="object-cover"
@@ -355,15 +355,15 @@ export default function AgentDashboardPage() {
               agent?.isOnline ? "bg-green-500" : "bg-slate-500",
             )}></div>
           </Link>
-          <div className="flex flex-col">
-            <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Operational Hub</span>
-            <h1 className="text-xl md:text-2xl font-black uppercase tracking-tighter leading-none">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[9px] font-black text-primary uppercase tracking-[0.25em] truncate">Operational Hub</span>
+            <h1 className="text-base sm:text-xl md:text-2xl font-black uppercase tracking-tighter leading-none truncate">
               {agent?.firstName} {agent?.lastName}
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <V2AuthBadge authV2={authV2} className="hidden md:flex" />
           <Button
             variant="ghost"
@@ -398,21 +398,21 @@ export default function AgentDashboardPage() {
       </div>
 
       {/* ── Main ── */}
-      <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 pb-40">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+      <main className="max-w-7xl mx-auto w-full p-4 sm:p-6 md:p-10 lg:p-12 pb-36">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
 
           {/* ── Left: Wallet + Stats ── */}
-          <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
+          <aside className="lg:col-span-4 space-y-6 animate-in fade-in slide-in-from-left-4 duration-1000 min-w-0">
             {/* Wallet card */}
-            <div className="p-10 rounded-[3rem] bg-gradient-to-br from-[#1c2434] via-primary to-red-900 text-white shadow-2xl relative overflow-hidden group">
+            <div className="p-6 sm:p-8 lg:p-10 rounded-[2rem] sm:rounded-[3rem] bg-gradient-to-br from-[#1c2434] via-primary to-red-900 text-white shadow-2xl relative overflow-hidden group">
               <div className="absolute -right-10 -top-10 size-64 bg-white/10 rounded-full blur-[80px] group-hover:scale-110 transition-transform duration-1000"></div>
 
-              <div className="relative z-10 space-y-10">
+              <div className="relative z-10 space-y-8">
                 <div className="space-y-2">
                   <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Settlement Balance</p>
-                  <div className="flex items-baseline gap-3">
-                    <span className="text-white/60 text-2xl font-black">₣</span>
-                    <h2 className="text-5xl md:text-6xl font-black tracking-tighter leading-none">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-white/60 text-xl sm:text-2xl font-black">₣</span>
+                    <h2 className="text-3xl sm:text-5xl font-black tracking-tighter leading-none break-all">
                       {walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </h2>
                   </div>

@@ -51,6 +51,25 @@ export function useNotifyCenter(pollMs = 15000) {
     } catch { /* offline — keep stale list */ }
   }, []);
 
+  const markRead = useCallback(async (id: string) => {
+    const target = items.find((i) => i.id === id);
+    if (!target || target.readAt) return;
+    const now = new Date().toISOString();
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, readAt: now } : i)));
+    setUnread((prev) => Math.max(0, prev - 1));
+    try {
+      await fetch('/api/notifications', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [id] }),
+      });
+      try {
+        localStorage.setItem('eatalyft_notify_read', String(Date.now()));
+      } catch { /* noop */ }
+    } catch { /* next poll reconciles */ }
+  }, [items]);
+
   const markAllRead = useCallback(async () => {
     try {
       await fetch('/api/notifications', {
@@ -137,5 +156,5 @@ export function useNotifyCenter(pollMs = 15000) {
     };
   }, [refresh, pollMs]);
 
-  return { items, unread, connected, refresh, markAllRead };
+  return { items, unread, connected, refresh, markRead, markAllRead };
 }

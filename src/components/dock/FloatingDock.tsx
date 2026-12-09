@@ -42,8 +42,9 @@ interface Props {
 }
 
 const BAR_H = 72;
-const OVERSHOOT = 30;
-const PAD_X = 28;
+const OVERSHOOT = 32;
+const PAD_X_WIDE = 20;
+const PAD_X_NARROW = 12;
 const BUBBLE_R = 23;
 
 /** Hide the dock while the keyboard is open or a sheet/dialog is open. */
@@ -76,9 +77,12 @@ export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAc
   const geo: DockGeometry = React.useMemo(() => ({ width, height: BAR_H }), [width]);
 
   const n = items.length;
+  const padX = width < 360 ? PAD_X_NARROW : PAD_X_WIDE;
+  const centerGap = centerAction ? (width < 360 ? 58 : 70) : 0;
+  const leftCount = Math.floor(n / 2);
   const activeIndex = Math.max(0, items.findIndex((i) => i.key === activeKey));
   const visualIndex = (i: number) => (rtl ? n - 1 - i : i);
-  const targetCx = tabCenter(visualIndex(activeIndex), n, width, PAD_X);
+  const targetCx = tabCenter(visualIndex(activeIndex), n, width, padX, centerGap);
 
   React.useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -134,11 +138,13 @@ export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAc
           </AnimatePresence>
         </motion.div>
 
-        <ul className="ey-dock__tabs" style={{ top: OVERSHOOT, height: BAR_H, paddingInline: PAD_X }}>
+        <ul className="ey-dock__tabs" style={{ top: OVERSHOOT, height: BAR_H, paddingInline: padX }}>
           {items.map((item, i) => {
             const isActive = i === activeIndex;
+            const vIdx = visualIndex(i);
+            const order = centerAction && vIdx >= leftCount ? vIdx + 1 : vIdx;
             return (
-              <li key={item.key} className="ey-dock__tab" style={{ order: visualIndex(i) }}>
+              <li key={item.key} className="ey-dock__tab" style={{ order }}>
                 <Link
                   href={item.href}
                   prefetch={false}
@@ -157,6 +163,13 @@ export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAc
               </li>
             );
           })}
+          {centerAction ? (
+            <li
+              aria-hidden="true"
+              className="ey-dock__spacer"
+              style={{ order: leftCount, width: centerGap, flex: `0 0 ${centerGap}px` }}
+            />
+          ) : null}
         </ul>
 
         {centerAction ? <DockCenterActionButton action={centerAction} /> : null}

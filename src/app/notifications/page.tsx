@@ -18,7 +18,7 @@ function safeInternalHref(value: string) {
 export default function NotificationsPage() {
   const router = useRouter();
   const { user, isUserLoading } = useUser();
-  const { items, unread, connected, refresh, markAllRead } = useNotifyCenter();
+  const { items, unread, connected, refresh, markRead, markAllRead } = useNotifyCenter();
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -66,7 +66,12 @@ export default function NotificationsPage() {
           ) : (
             <div className="divide-y divide-border/60">
               {items.map((item) => (
-                <Link key={item.id} href={safeInternalHref(item.deepLink)} className="flex min-w-0 items-start gap-4 p-4 transition-colors hover:bg-muted/40 sm:p-5">
+                <Link
+                  key={item.id}
+                  href={safeInternalHref(item.deepLink)}
+                  onClick={() => { if (!item.readAt) void markRead(item.id); }}
+                  className="flex min-w-0 items-start gap-4 p-4 transition-colors hover:bg-muted/40 sm:p-5"
+                >
                   <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Bell className="size-4" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">

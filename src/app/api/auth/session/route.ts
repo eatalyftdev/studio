@@ -92,7 +92,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const provisionalRefresh = await signRefreshToken({uid:decoded.uid,role:dbRole,sessionId:provisionalId});
     const sessionId = await createSession({
       uid:decoded.uid,role:dbRole,refreshToken:provisionalRefresh,
-      ipAddress:request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+      ipAddress:request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || undefined,
       deviceInfo:request.headers.get('user-agent') || undefined,
     });
     const refreshToken = await signRefreshToken({uid:decoded.uid,role:dbRole,sessionId});

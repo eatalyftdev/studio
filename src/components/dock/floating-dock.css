@@ -1,6 +1,6 @@
 /* Floating dock styles (uses ../tokens/dashboard-tokens.css). Mobile only: render below 768px. */
 .ey-dock{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + var(--ey-dock-gap));transform:translateX(-50%);
-  width:min(calc(100vw - 24px),440px);z-index:var(--ey-z-dock);transition:transform var(--ey-dur-base) var(--ey-ease-out),opacity var(--ey-dur-base) linear;
+  width:min(calc(100vw - 16px),440px);z-index:var(--ey-z-dock);transition:transform var(--ey-dur-base) var(--ey-ease-out),opacity var(--ey-dur-base) linear;
   -webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .ey-dock[data-hidden]{transform:translate(-50%,140%);opacity:0;pointer-events:none}
 .ey-dock__inner{position:relative;width:100%}
@@ -8,33 +8,35 @@
 .ey-dock__shape{fill:var(--ey-dock-bg);filter:drop-shadow(var(--ey-dock-shadow))}
 .ey-dock__bubble{position:absolute;left:0;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;
   background:var(--ey-grad-bubble);box-shadow:0 8px 18px rgba(185,28,28,.35);pointer-events:none;will-change:transform}
-.ey-dock__bubble-icon{display:grid;place-items:center;width:24px;height:24px}
-.ey-dock__bubble-icon svg,.ey-dock__icon svg{width:24px;height:24px}
+.ey-dock__bubble-icon{display:grid;place-items:center;width:22px;height:22px}
+.ey-dock__bubble-icon svg,.ey-dock__icon svg{width:20px;height:20px}
 .ey-dock__tabs{position:absolute;left:0;right:0;margin:0;list-style:none;display:flex;align-items:stretch}
 .ey-dock__tab{flex:1 1 0;min-width:0}
-.ey-dock__link{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%;
-  padding-bottom:12px;color:var(--ey-dock-icon);text-decoration:none!important;font:500 11px/1 var(--ey-font);outline:none;min-height:48px}
+.ey-dock__spacer{pointer-events:none}
+.ey-dock__link{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;
+  padding:0 2px 12px;color:var(--ey-dock-icon);text-decoration:none!important;font:600 clamp(9px,2.5vw,11px)/1.1 var(--ey-font);outline:none;min-height:48px;min-width:0;overflow:hidden}
+.ey-dock__label{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 .ey-dock__link:focus-visible{border-radius:16px;box-shadow:0 0 0 2px var(--ey-dock-bg),0 0 0 4px var(--ey-red-500)}
 .ey-dock__link:active .ey-dock__icon{transform:scale(.9)}
-.ey-dock__icon{display:grid;place-items:center;height:24px;margin-bottom:auto;margin-top:12px;transition:transform var(--ey-dur-fast) var(--ey-ease-out),opacity var(--ey-dur-fast) linear}
+.ey-dock__icon{display:grid;place-items:center;height:22px;margin-bottom:auto;margin-top:13px;transition:transform var(--ey-dur-fast) var(--ey-ease-out),opacity var(--ey-dur-fast) linear}
 .ey-dock__icon[data-hidden]{opacity:0;transform:scale(.6)}
 .ey-dock__link[aria-current=page]{color:var(--ey-ink);font-weight:700}
 .ey-dock__badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ey-red-500);color:#fff;font:700 10px/16px var(--ey-font);text-align:center}
 @media (prefers-reduced-motion:reduce){.ey-dock,.ey-dock__icon{transition:none}}
 @media (min-width:768px){.ey-dock{display:none}}
 /* ── Raised center action (scan shortcuts, kitchen/presence toggles) ── */
-.ey-dock__center-btn{position:absolute;left:50%;bottom:calc(100% - 46px);transform:translateX(-50%);z-index:3;
+.ey-dock__center-btn{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;
   display:flex;flex-direction:column;align-items:center;text-decoration:none!important;background:none;border:0;padding:0;
   cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .2s ease}
 .ey-dock__center-btn:active{transform:translateX(-50%) scale(.94)}
 .ey-dock__center-btn:focus-visible{outline:none;filter:drop-shadow(0 0 0 var(--ey-red-500))}
-.ey-dock__center-glow{position:absolute;inset:4px;border-radius:22px;background:var(--ey-red-500);opacity:.18;filter:blur(18px);
+.ey-dock__center-glow{position:absolute;inset:4px;border-radius:22px;background:var(--ey-red-500);opacity:.18;filter:blur(16px);
   transition:opacity .4s ease,transform .4s ease;pointer-events:none}
-.ey-dock__center-glow--on{opacity:.6;transform:scale(1.2)}
-.ey-dock__center-core{position:relative;width:58px;height:58px;border-radius:19px;display:grid;place-items:center;color:var(--ey-dock-icon);
-  background:var(--ey-dock-bg);border:3px solid var(--ey-dock-bg);box-shadow:0 12px 30px rgba(0,0,0,.5);transition:background .4s ease,color .4s ease}
+.ey-dock__center-glow--on{opacity:.55;transform:scale(1.15)}
+.ey-dock__center-core{position:relative;width:54px;height:54px;border-radius:18px;display:grid;place-items:center;color:var(--ey-dock-icon);
+  background:var(--ey-dock-bg);border:3px solid var(--ey-dock-bg);box-shadow:0 10px 26px rgba(0,0,0,.4);transition:background .4s ease,color .4s ease}
 .ey-dock__center-btn--on .ey-dock__center-core{background:var(--ey-grad-bubble);color:#fff;border-color:var(--ey-dock-bg)}
-.ey-dock__center-core svg{width:30px;height:30px}
-.ey-dock__center-label{margin-top:22px;font:800 8px/1 var(--ey-font);letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;
-  color:var(--ey-dock-icon);opacity:.55;transition:color .3s ease,opacity .3s ease}
+.ey-dock__center-core svg{width:26px;height:26px}
+.ey-dock__center-label{margin-top:6px;font:800 8px/1 var(--ey-font);letter-spacing:.16em;text-transform:uppercase;white-space:nowrap;
+  color:var(--ey-dock-icon);opacity:.7;transition:color .3s ease,opacity .3s ease}
 .ey-dock__center-label--on{color:var(--ey-red-500);opacity:1}

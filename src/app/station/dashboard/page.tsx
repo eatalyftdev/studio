@@ -7,11 +7,13 @@ import { doc, getDoc, collection, query, where, orderBy, limit } from 'firebase/
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useCurrency } from '@/lib/currency';
 import {
     Bus, QrCode, Activity, MapPin, Users, Ticket,
     ChevronRight, ShieldCheck, Clock, CheckCircle2,
-    LayoutDashboard, BookOpen, Settings, Zap,
-    PlayCircle, Navigation, AlertTriangle, XCircle, BarChart3
+    PlayCircle, Navigation, AlertTriangle, XCircle, BarChart3,
+    CalendarCheck, Ban
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -25,6 +27,10 @@ type UserProfile = {
     stationName: string;
     stationId?: string;
     managedAgencyId: string;
+    photoURL?: string;
+    avatarUrl?: string;
+    role?: string;
+    canViewRevenue?: boolean;
 };
 
 type AgencyProfile = { name: string; isVerified?: boolean };
@@ -33,8 +39,14 @@ type BusTrip = {
     price: number; occupancy: number; totalSeats: number;
     status: string; departureAt: any; busNumber?: string;
     stationId?: string; stationName?: string;
+    bookedSeats?: string[]; pendingSeats?: string[];
 };
-type BusTicket = { id: string; status: string; checkedIn?: boolean; amount?: number; price?: number; };
+type BusTicket = {
+    id: string; status: string; bookingStatus?: string; paymentStatus?: string;
+    checkedIn?: boolean; amount?: number; price?: number; totalCharge?: number;
+    customerName?: string; seatNumber?: string; from?: string; to?: string;
+    createdAt?: any; agentId?: string; stationId?: string;
+};
 
 type TripStatus = 'boarding' | 'in_progress' | 'completed' | 'delayed' | 'cancelled';
 
@@ -53,6 +65,7 @@ export default function StationDashboardPage() {
     const router = useRouter();
     const { toast } = useToast();
 
+    const { formatXaf } = useCurrency();
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [agency, setAgency] = useState<AgencyProfile | null>(null);
     const [agencyId, setAgencyId] = useState<string | null>(null);
@@ -64,13 +77,20 @@ export default function StationDashboardPage() {
         if (!user || !firestore) return;
         (async () => {
             const subAgentSnap = await getDoc(doc(firestore, 'sub_agents', user.uid));
-            const snap = subAgentSnap.exists() ? subAgentSnap : await getDoc(doc(firestore, 'users', user.uid));
+            const userSnap = await getDoc(doc(firestore, 'users', user.uid));
+            const snap = subAgentSnap.exists() ? subAgentSnap : userSnap;
             if (snap.exists()) {
                 const d = snap.data() as UserProfile;
-                setProfile({ ...d, name: d.name ?? user.displayName ?? 'Station Agent' });
+                setProfile({
+                    ...d,
+                    name: d.name ?? user.displayName ?? 'Station Agent',
+                    photoURL: d.photoURL ?? d.avatarUrl ?? user.photoURL ?? undefined,
+                });
                 setAgencyId(d.managedAgencyId);
-                const agSnap = await getDoc(doc(firestore, 'agencies', d.managedAgencyId));
-                if (agSnap.exists()) setAgency(agSnap.data() as AgencyProfile);
+                if (d.managedAgencyId) {
+                    const agSnap = await getDoc(doc(firestore, 'agencies', d.managedAgencyId));
+                    if (agSnap.exists()) setAgency(agSnap.data() as AgencyProfile);
+                }
             }
             setIsProfileLoading(false);
         })();
@@ -78,27 +98,78 @@ export default function StationDashboardPage() {
 
     const tripsQuery = useMemoFirebase(() => {
         if (!agencyId || !firestore) return null;
-        return query(collection(firestore, 'trips'), where('agencyId', '==', agencyId), orderBy('departureAt', 'desc'), limit(10));
+        return query(collection(firestore, 'trips'), where('agencyId', '==', agencyId), orderBy('departureAt', 'desc'), limit(20));
     }, [agencyId, firestore]);
 
     const ticketsQuery = useMemoFirebase(() => {
         if (!agencyId || !firestore) return null;
-        return query(collection(firestore, 'bus'), where('agencyId', '==', agencyId), limit(100));
+        return query(collection(firestore, 'bus'), where('agencyId', '==', agencyId), orderBy('createdAt', 'desc'), limit(150));
     }, [agencyId, firestore]);
 
     const { data: trips, isLoading: isTripsLoading } = useCollection<BusTrip>(tripsQuery);
     const { data: tickets } = useCollection<BusTicket>(ticketsQuery);
 
     const stats = useMemo(() => {
-        const validTickets = tickets?.filter(t => t.id !== '_init') ?? [];
-        const checkedIn = validTickets.filter(t => t.checkedIn).length;
-        const revenue = validTickets.filter(t => t.status !== 'cancelled').reduce((s, t) => s + Number(t.amount || t.price || 0), 0);
-        return { total: validTickets.length, checkedIn, revenue };
-    }, [tickets]);
+        const validTickets = (tickets ?? []).filter((t) => {
+            if (t.id === '_init') return false;
+            if (profile?.stationId && t.stationId && t.stationId !== profile.stationId) return false;
+            return true;
+        });
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        const todayMs = startOfToday.getTime();
+        const bookedToday = validTickets.filter((t) => {
+            const d = t.createdAt?.toDate?.() ?? (t.createdAt ? new Date(t.createdAt) : null);
+            return d && !Number.isNaN(d.getTime()) && d.getTime() >= todayMs;
+        }).length;
+        const cancelledOrRefunded = validTickets.filter((t) => {
+            const b = String(t.bookingStatus || t.status || '').toLowerCase();
+            const p = String(t.paymentStatus || '').toLowerCase();
+            return b === 'cancelled' || b === 'refunded' || p === 'refunded';
+        }).length;
+        const checkedIn = validTickets.filter((t) => Boolean(t.checkedIn)).length;
+        const awaitingBoarding = validTickets.filter((t) => {
+            const b = String(t.bookingStatus || t.status || '').toLowerCase();
+            return !t.checkedIn && b !== 'cancelled' && b !== 'refunded';
+        }).length;
+        const canSeeAgencyRevenue = profile?.role === 'agency_manager' || profile?.role === 'admin' || profile?.canViewRevenue === true;
+        const revenueTickets = canSeeAgencyRevenue
+            ? validTickets
+            : validTickets.filter((t) => t.agentId === user?.uid);
+        const revenue = revenueTickets
+            .filter((t) => {
+                const b = String(t.bookingStatus || t.status || '').toLowerCase();
+                return b !== 'cancelled' && b !== 'refunded' && t.paymentStatus === 'paid';
+            })
+            .reduce((s, t) => s + Number(t.totalCharge ?? t.amount ?? t.price ?? 0), 0);
+        return {
+            total: validTickets.length,
+            bookedToday,
+            checkedIn,
+            awaitingBoarding,
+            cancelledOrRefunded,
+            revenue,
+            canSeeAgencyRevenue,
+            validTickets,
+        };
+    }, [tickets, profile?.stationId, profile?.role, profile?.canViewRevenue, user?.uid]);
 
-    const recentTrips = useMemo(() => trips?.filter(t => t.id !== '_init') ?? [], [trips]);
+    const recentTrips = useMemo(() => {
+        const list = (trips ?? []).filter((t) => t.id !== '_init');
+        if (!profile?.stationId) return list;
+        return list.filter((t) => !t.stationId || t.stationId === profile.stationId);
+    }, [trips, profile?.stationId]);
+    const activeTripsCount = useMemo(
+        () => recentTrips.filter((t) => ['scheduled', 'boarding', 'in_progress'].includes(t.status)).length,
+        [recentTrips],
+    );
+    const completedTripsCount = useMemo(
+        () => recentTrips.filter((t) => t.status === 'completed').length,
+        [recentTrips],
+    );
     const chartTrips = useMemo(() => [...recentTrips].slice(0, 5).reverse(), [recentTrips]);
-    const checkInRate = stats.total > 0 ? Math.round((stats.checkedIn / stats.total) * 100) : 0;
+    const eligibleForCheckIn = Math.max(0, stats.total - stats.cancelledOrRefunded);
+    const checkInRate = eligibleForCheckIn > 0 ? Math.round((stats.checkedIn / eligibleForCheckIn) * 100) : 0;
 
     // Actionable trips = scheduled, boarding, or in_progress (not yet done)
     const actionableTrips = useMemo(() => recentTrips.filter(t =>
@@ -143,19 +214,22 @@ export default function StationDashboardPage() {
     return (
         <div className="min-h-screen bg-background font-display text-foreground">
             <main className="flex flex-col pb-32 overflow-x-hidden">
-                {/* Header */}
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
-                    <div>
+                {/* Station identity header (non-sticky so PanelTopbar stays clean) */}
+                <header className="border-b border-border/50 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
                         <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Station Portal</p>
-                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none truncate">
                             {profile?.stationName || 'My Station'}
                         </h1>
                     </div>
-                    <div className="flex items-center gap-3">
-                        {agency?.isVerified && <ShieldCheck size={18} className="text-primary" />}
-                        <div className="size-10 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-                            <span className="text-primary font-black text-sm">{initials}</span>
-                        </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                        {agency?.isVerified && <ShieldCheck size={18} className="text-primary" aria-label="Verified agency" />}
+                        <Link href="/station/profile" aria-label={profile?.name || 'Station profile'} className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                            <Avatar className="size-10 ring-2 ring-primary/20">
+                                <AvatarImage src={profile?.photoURL || user?.photoURL || ''} alt={profile?.name || 'Station Operator'} />
+                                <AvatarFallback className="bg-primary/10 text-primary font-black text-xs">{initials}</AvatarFallback>
+                            </Avatar>
+                        </Link>
                     </div>
                 </header>
 
@@ -170,24 +244,33 @@ export default function StationDashboardPage() {
                             <p className="font-black text-lg uppercase tracking-tighter leading-tight truncate">{agency?.name || 'Loading…'}</p>
                             <div className="flex items-center gap-2 mt-1">
                                 <MapPin size={10} className="text-primary shrink-0" />
-                                <p className="text-[10px] font-bold text-primary uppercase tracking-widest truncate">{profile?.stationName}</p>
+                                <p className="text-[10px] font-bold text-primary uppercase tracking-widest truncate">{profile?.stationName || 'Assigned Station'}</p>
                             </div>
                         </div>
                     </div>
 
-                    {/* Stats */}
-                    <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
+                    {/* Operational Metrics */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                         {[
-                            { label: 'Total Tickets', value: stats.total, icon: Ticket, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-                            { label: 'Checked In', value: stats.checkedIn, icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-                            { label: 'Revenue (XAF)', value: stats.revenue.toLocaleString(), icon: Zap, color: 'text-primary', bg: 'bg-primary/10' },
+                            { label: 'Total Tickets', value: stats.total.toLocaleString(), icon: Ticket, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+                            { label: 'Booked Today', value: stats.bookedToday.toLocaleString(), icon: CalendarCheck, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
+                            { label: 'Checked In', value: stats.checkedIn.toLocaleString(), icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+                            { label: 'Awaiting Boarding', value: stats.awaitingBoarding.toLocaleString(), icon: Clock, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+                            { label: 'Cancelled / Refunded', value: stats.cancelledOrRefunded.toLocaleString(), icon: Ban, color: 'text-rose-500', bg: 'bg-rose-500/10' },
+                            {
+                                label: stats.canSeeAgencyRevenue ? 'Paid Collected' : 'My Paid Sales',
+                                value: formatXaf(stats.revenue),
+                                icon: BarChart3,
+                                color: 'text-primary',
+                                bg: 'bg-primary/10',
+                            },
                         ].map(s => (
-                            <div key={s.label} className="bg-card border border-border/50 rounded-[2rem] p-4 shadow-sm">
-                                <div className={cn("size-10 rounded-2xl flex items-center justify-center mb-3", s.bg)}>
-                                    <s.icon size={20} className={s.color} />
+                            <div key={s.label} className="bg-card border border-border/50 rounded-2xl p-4 shadow-sm min-w-0">
+                                <div className={cn("size-9 rounded-xl flex items-center justify-center mb-2.5", s.bg)}>
+                                    <s.icon size={18} className={s.color} />
                                 </div>
-                                <p className="text-xl font-black truncate">{s.value}</p>
-                                <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5 leading-tight">{s.label}</p>
+                                <p className="text-lg font-black tabular-nums truncate">{s.value}</p>
+                                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider mt-0.5 leading-tight">{s.label}</p>
                             </div>
                         ))}
                     </div>
@@ -205,15 +288,16 @@ export default function StationDashboardPage() {
                             {chartTrips.length ? (
                                 <div className="grid grid-cols-5 items-end gap-2 sm:gap-3">
                                     {chartTrips.map((trip) => {
-                                        const occupancy = trip.totalSeats > 0 ? Math.max(0, Math.min(100, Math.round((trip.occupancy / trip.totalSeats) * 100))) : 0;
+                                        const seatsTaken = Math.max(Number(trip.occupancy || 0), (trip.bookedSeats?.length ?? 0) + (trip.pendingSeats?.length ?? 0));
+                                        const occupancy = trip.totalSeats > 0 ? Math.max(0, Math.min(100, Math.round((seatsTaken / trip.totalSeats) * 100))) : 0;
                                         return (
-                                            <div key={trip.id} className="min-w-0 text-center">
+                                            <Link key={trip.id} href={`/station/trips/${encodeURIComponent(trip.id)}`} className="min-w-0 text-center group">
                                                 <p className="mb-2 text-[9px] font-black tabular-nums text-foreground">{occupancy}%</p>
-                                                <div className="flex h-28 items-end overflow-hidden rounded-xl bg-muted/70 p-1">
-                                                    <div className="w-full rounded-lg bg-primary transition-all" style={{ height: `${Math.max(5, occupancy)}%` }} role="img" aria-label={`${occupancy}% occupied`} />
+                                                <div className="flex h-28 items-end overflow-hidden rounded-xl bg-muted/70 p-1 group-hover:ring-2 group-hover:ring-primary/40 transition-all">
+                                                    <div className="w-full rounded-lg bg-primary transition-all" style={{ height: `${Math.max(5, occupancy)}%` }} role="img" aria-label={`${trip.destination || 'Trip'} ${occupancy}% occupied`} />
                                                 </div>
                                                 <p className="mt-2 truncate text-[8px] font-bold text-muted-foreground">{trip.destination || 'Trip'}</p>
-                                            </div>
+                                            </Link>
                                         );
                                     })}
                                 </div>
@@ -224,21 +308,25 @@ export default function StationDashboardPage() {
                         <div className="rounded-[2rem] border border-border/60 bg-card p-4 shadow-sm sm:p-5">
                             <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Boarding performance</p>
                             <h2 className="mt-1 text-base font-black tracking-tight">Ticket check-ins</h2>
-                            <div className="mt-6 flex items-end justify-between gap-3">
+                            <div className="mt-5 flex items-end justify-between gap-3">
                                 <p className="text-4xl font-black tabular-nums">{checkInRate}<span className="text-lg text-muted-foreground">%</span></p>
-                                <p className="text-right text-[10px] font-bold text-muted-foreground">{stats.checkedIn.toLocaleString()} of {stats.total.toLocaleString()} tickets</p>
+                                <p className="text-right text-[10px] font-bold text-muted-foreground">{stats.checkedIn.toLocaleString()} of {eligibleForCheckIn.toLocaleString()} eligible</p>
                             </div>
-                            <div className="mt-4 h-3 overflow-hidden rounded-full bg-muted">
+                            <div className="mt-3 h-3 overflow-hidden rounded-full bg-muted">
                                 <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${checkInRate}%` }} />
                             </div>
-                            <div className="mt-5 grid grid-cols-2 gap-3">
+                            <div className="mt-5 grid grid-cols-3 gap-2">
                                 <div className="rounded-xl bg-muted/50 p-3">
-                                    <p className="text-lg font-black tabular-nums">{Math.max(0, stats.total - stats.checkedIn).toLocaleString()}</p>
-                                    <p className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting scan</p>
+                                    <p className="text-lg font-black tabular-nums">{stats.awaitingBoarding.toLocaleString()}</p>
+                                    <p className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting</p>
                                 </div>
                                 <div className="rounded-xl bg-muted/50 p-3">
-                                    <p className="text-lg font-black tabular-nums">{recentTrips.filter(t => ['scheduled', 'boarding', 'in_progress'].includes(t.status)).length}</p>
+                                    <p className="text-lg font-black tabular-nums">{activeTripsCount}</p>
                                     <p className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground">Active trips</p>
+                                </div>
+                                <div className="rounded-xl bg-muted/50 p-3">
+                                    <p className="text-lg font-black tabular-nums">{completedTripsCount}</p>
+                                    <p className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground">Completed</p>
                                 </div>
                             </div>
                         </div>

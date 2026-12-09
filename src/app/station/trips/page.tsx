@@ -95,25 +95,25 @@ export default function StationTripsPage() {
     return (
         <div className="min-h-screen bg-background font-display text-foreground">
             <main className="flex flex-col pb-32 overflow-x-hidden">
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>
+                <header className="border-b border-border/50 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden shrink-0" onClick={() => router.back()}>
                             <ArrowLeft size={20} />
                         </Button>
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Mission Registry</p>
-                            <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Trips</h1>
+                            <h1 className="text-xl font-black uppercase tracking-tighter leading-none truncate">Trips</h1>
                         </div>
                     </div>
                     <Button
                         onClick={() => router.push('/station/trips/new')}
-                        className="rounded-2xl h-11 px-5 font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20 gap-2"
+                        className="rounded-2xl h-11 px-4 sm:px-5 font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20 gap-2 shrink-0"
                     >
                         <Plus size={16} /> Schedule
                     </Button>
                 </header>
 
-                <div className="p-6 space-y-4 max-w-4xl mx-auto w-full">
+                <div className="p-4 sm:p-6 space-y-4 max-w-4xl mx-auto w-full">
                     {trips.length === 0 ? (
                         <div className="py-40 text-center flex flex-col items-center gap-6 opacity-30 border-2 border-dashed border-border/50 rounded-[3rem]">
                             <Bus size={64} />

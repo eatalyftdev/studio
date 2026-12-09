@@ -189,14 +189,14 @@ export default function StationTripDetailPage() {
             <main className="flex flex-col pb-32 overflow-x-hidden">
 
                 {/* Header */}
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-4">
-                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+                <header className="border-b border-border/50 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 shrink-0" onClick={() => router.back()}>
                             <ArrowLeft size={20} />
                         </Button>
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Seat Management</p>
-                            <h1 className="text-xl font-black uppercase tracking-tighter leading-none">
+                            <h1 className="text-lg sm:text-xl font-black uppercase tracking-tighter leading-none truncate">
                                 {trip.origin.split(' ')[0]} → {trip.destination.split(' ')[0]}
                             </h1>
                         </div>
@@ -216,7 +216,7 @@ export default function StationTripDetailPage() {
                     </div>
                 </header>
 
-                <div className="p-6 md:p-10 flex flex-col lg:grid lg:grid-cols-12 gap-10 items-start max-w-7xl mx-auto w-full">
+                <div className="p-4 sm:p-6 md:p-10 flex flex-col lg:grid lg:grid-cols-12 gap-6 lg:gap-10 items-start max-w-7xl mx-auto w-full">
 
                     {/* ── LEFT PANEL ── */}
                     <section className="w-full lg:col-span-5 space-y-6 lg:sticky lg:top-28">

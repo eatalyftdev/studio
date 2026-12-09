@@ -25,7 +25,7 @@ const iconBtn =
 
 export function NotificationBell({ viewAllHref = '/notifications' }: { viewAllHref?: string }) {
   const { t } = useTranslation();
-  const { items, unread, markAllRead } = useNotifyCenter();
+  const { items, unread, markRead, markAllRead } = useNotifyCenter();
 
   return (
     <DropdownMenu>
@@ -34,7 +34,12 @@ export function NotificationBell({ viewAllHref = '/notifications' }: { viewAllHr
           <Bell className="size-5" aria-hidden="true" />
           {unread > 0 && (
             <>
-              <span className="absolute right-2 top-2 size-2 animate-pulse rounded-full bg-brand ring-2 ring-background" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold leading-none text-brand-fg ring-2 ring-background"
+              >
+                {unread > 99 ? '99+' : unread}
+              </span>
               <span className="sr-only" aria-live="polite">
                 {unread} unread
               </span>
@@ -62,8 +67,8 @@ export function NotificationBell({ viewAllHref = '/notifications' }: { viewAllHr
         )}
         {items.slice(0, 6).map((n) => (
           <DropdownMenuItem key={n.id} asChild className="cursor-pointer rounded-xl py-2.5">
-            <Link href={n.deepLink || '/notifications'}>
-              <span className="min-w-0">
+            <Link href={n.deepLink || '/notifications'} onClick={() => { if (!n.readAt) void markRead(n.id); }}>
+              <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{n.title}</span>
                 {n.body && <span className="block truncate text-xs text-muted-foreground">{n.body}</span>}
               </span>
