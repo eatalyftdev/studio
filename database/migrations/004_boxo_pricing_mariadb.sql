@@ -75,3 +75,22 @@ CREATE TABLE IF NOT EXISTS boxo_consents (
   KEY idx_boxo_consents_client_app (client_id, app_id),
   KEY idx_boxo_consents_revoked (revoked_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Fee administration permissions. Super-admin receives all newly added
+-- permissions; ordinary admins may view pricing but cannot change fee policy
+-- unless a super-admin explicitly assigns fees.manage to a custom role.
+INSERT IGNORE INTO permissions (slug,description) VALUES
+ ('fees.read','View service fees and pricing configuration'),
+ ('fees.manage','Create and update service fee and pricing configuration'),
+ ('pricing.read','View customer pricing quotes and policy versions'),
+ ('pricing.manage','Manage customer pricing policies');
+
+INSERT IGNORE INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r JOIN permissions p
+  ON p.slug IN ('fees.read','pricing.read')
+WHERE r.slug='admin';
+
+INSERT IGNORE INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.slug='super_admin'
+  AND p.slug IN ('fees.read','fees.manage','pricing.read','pricing.manage');
