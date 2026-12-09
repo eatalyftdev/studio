@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
+import { loadEnvConfig } from '@next/env';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import mysql from 'mysql2/promise';
+
+// Load .env.local/.env before reading DB settings in this standalone tsx script.
+loadEnvConfig(process.cwd());
 
 const database = process.env.DB_DATABASE;
 if (!database) throw new Error('DB_DATABASE is required');
