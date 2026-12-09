@@ -31,7 +31,7 @@ export default function AdminManagementPage(){
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.error||'USER_LIST_FAILED');
       const rows=(data.users||[]) as AdminUser[];
-      setAdmins(rows.filter(user=>user.roles?.some(r=>['admin','super_admin','accountant','dispatcher','support'].includes(r))));
+      setAdmins(rows.filter(user=>user.roles?.some(r=>['admin','super_admin','accountant','support'].includes(r))));
     }catch(error){toast({title:'Could not load administrators',description:(error as Error).message,variant:'destructive'});}
     finally{setLoading(false);}
   },[toast]);
@@ -39,7 +39,7 @@ export default function AdminManagementPage(){
   useEffect(()=>{
     void load();
     fetch('/api/admin/roles',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
-      if(Array.isArray(data?.roles))setRoleOptions(data.roles.filter((r:any)=>['admin','super_admin','accountant','dispatcher'].includes(r.slug)).map((r:any)=>({slug:r.slug,name:r.name})));
+      if(Array.isArray(data?.roles))setRoleOptions(data.roles.filter((r:any)=>['admin','super_admin','accountant'].includes(r.slug)).map((r:any)=>({slug:r.slug,name:r.name})));
     }).catch(()=>undefined);
   },[load]);
 
