@@ -14,7 +14,7 @@ export async function createWallet(uid: string, role: UserRole): Promise<void> {
     `INSERT IGNORE INTO wallets (uid,currency,available_balance_minor,total_earned_minor,status)
      VALUES (?,'XAF',0,0,'active')`,[uid],
   );
-  const kind = 'user_wallet';
+  const kind = role === 'agency' ? 'agency_wallet' : 'user_wallet';
   await dbExecute(
     `INSERT IGNORE INTO ledger_accounts (owner_uid,kind,currency,balance_minor,status)
      VALUES (?,?,'XAF',0,'active')`,[uid,kind],
