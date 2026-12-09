@@ -22,6 +22,15 @@ import { ACTIVE_SERVICES, getActiveAppRoutes } from '../src/lib/services-config'
  * service page cannot slip onto the wrong side.
  */
 
+test('customer login and registration routes are public auth entries', () => {
+  for (const path of ['/user/login', '/user/signup', '/vendor/signup', '/driver/signup']) {
+    assert.equal(isAuthPage(path), true, `${path} must be an auth entry`);
+    assert.equal(requiresAuth(path), false, `${path} must remain accessible to guests`);
+  }
+  assert.equal(isRoleAuthEntryPath('/user/signup'), true);
+  assert.equal(isRoleAuthEntryPath('/user/dashboard'), false);
+});
+
 test('marketing hub + service pages are public', () => {
   for (const p of ['/services', '/services/bus', '/services/food', '/services/hotel-service']) {
     assert.equal(isPublicMarketingPath(p), true, `${p} must be public marketing`);
