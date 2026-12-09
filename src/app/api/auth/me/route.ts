@@ -1,29 +1,48 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt'
+import { NextRequest, NextResponse } from 'next/server';
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbQuery } from '@/lib/db/mysql';
+import { getSession, validateSession } from '@/lib/auth/session-store';
+import { canonicalRole } from '@/lib/auth/role-canonical';
+import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt';
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    const cookie = req.cookies.get(SESSION_COOKIE)?.value
-    const session = await verifySession(cookie)
+    const token = req.cookies.get(SESSION_COOKIE)?.value;
+    const claims = await verifySession(token);
+    if (!claims?.uid || !claims.jti) return NextResponse.json({user:null},{status:200});
 
-    if (!session) {
-      return NextResponse.json({ user: null }, { status: 200 })
+    const [session, rows] = await Promise.all([
+      validateSession(claims.jti),
+      dbQuery<(RowDataPacket & {
+        uid:string;email:string|null;phone:string|null;full_name:string;status:string;role_slug:string;
+      })[]>(
+        `SELECT u.uid,u.email,u.phone,u.full_name,u.status,r.slug AS role_slug
+         FROM users u
+         INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
+         INNER JOIN roles r ON r.id=ur.role_id
+         WHERE u.uid=? AND u.status='active'`,
+        [claims.uid],
+      ),
+    ]);
+
+    if (!session || session.uid !== claims.uid || canonicalRole(session.role) !== canonicalRole(claims.role)) {
+      return NextResponse.json({user:null},{status:200});
     }
+    const activeRole = rows.find(row => canonicalRole(row.role_slug) === canonicalRole(claims.role));
+    if (!activeRole) return NextResponse.json({user:null},{status:200});
 
     return NextResponse.json({
-      user: {
-        uid:      session.uid,
-        email:    session.email ?? null,
-        name:     (session as any).name ?? null,
-        role:     session.role,
-        mustChangePassword: session.mustChangePassword === true,
-        fcmToken: (session as any).fcmToken ?? null,
+      user:{
+        uid:activeRole.uid,email:activeRole.email,name:activeRole.full_name,
+        phone:activeRole.phone,role:canonicalRole(activeRole.role_slug),
+        status:activeRole.status,mustChangePassword:claims.mustChangePassword===true,
       },
-    })
-  } catch {
-    return NextResponse.json({ user: null }, { status: 200 })
+    },{headers:{'Cache-Control':'no-store, private'}});
+  } catch (error) {
+    console.error('[/api/auth/me] session verification failed:',error instanceof Error?error.message:'unknown');
+    return NextResponse.json({user:null},{status:200});
   }
 }
