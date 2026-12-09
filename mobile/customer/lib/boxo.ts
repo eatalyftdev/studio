@@ -6,7 +6,7 @@ type BoxoModule = typeof import('@appboxo/expo-boxo-sdk');
 
 const CLIENT_ID = process.env.EXPO_PUBLIC_BOXO_CLIENT_ID?.trim();
 const MINIAPP_ID = process.env.EXPO_PUBLIC_BOXO_MINIAPP_ID?.trim();
-const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || process.env.EXPO_PUBLIC_APP_URL || '').replace(/\/+$/, '');
+const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || process.env.EXPO_PUBLIC_API_URL || process.env.EXPO_PUBLIC_APP_URL || '').replace(/\/+$/, '');
 
 function requireBoxoConfiguration(): { clientId: string; miniappId: string } {
   if (!CLIENT_ID || !MINIAPP_ID) {
