@@ -9,6 +9,7 @@ export interface FirebaseProfileInput {
   role?: string;
   emailVerified?: boolean;
   phoneVerified?: boolean;
+  profile?: Record<string, unknown>;
 }
 
 /**
@@ -21,6 +22,7 @@ export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
   const fullName = (input.fullName || input.email || input.phone || input.uid).trim().slice(0,160);
   const email = input.email?.trim().toLowerCase() || null;
   const emailNormalized = email;
+  const profileJson = input.profile ? JSON.stringify(input.profile) : null;
   const phone = input.phone?.trim() || null;
 
   return withMysqlTransaction(async connection => {
@@ -34,17 +36,18 @@ export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
       throw new Error('FIREBASE_IDENTITY_CONFLICT');
     }
     await connection.execute(
-      `INSERT INTO users (uid,email,email_normalized,phone,full_name,status,email_verified_at,phone_verified_at)
-       VALUES (?,?,?,?,?,'active',IF(?,UTC_TIMESTAMP(3),NULL),IF(?,UTC_TIMESTAMP(3),NULL))
+      `INSERT INTO users (uid,email,email_normalized,phone,full_name,status,email_verified_at,phone_verified_at,profile_json)
+       VALUES (?,?,?,?,?,'active',IF(?,UTC_TIMESTAMP(3),NULL),IF(?,UTC_TIMESTAMP(3),NULL),?)
        ON DUPLICATE KEY UPDATE
          email=COALESCE(VALUES(email),email),
          email_normalized=COALESCE(VALUES(email_normalized),email_normalized),
          phone=COALESCE(VALUES(phone),phone),
          full_name=IF(VALUES(full_name)='',full_name,VALUES(full_name)),
+         profile_json=COALESCE(VALUES(profile_json),profile_json),
          email_verified_at=COALESCE(email_verified_at,VALUES(email_verified_at)),
          phone_verified_at=COALESCE(phone_verified_at,VALUES(phone_verified_at)),
          updated_at=UTC_TIMESTAMP(3)`,
-      [input.uid,email,emailNormalized,phone,fullName,input.emailVerified ? 1 : 0,input.phoneVerified ? 1 : 0],
+      [input.uid,email,emailNormalized,phone,fullName,input.emailVerified ? 1 : 0,input.phoneVerified ? 1 : 0,profileJson],
     );
 
     const [userRows] = await connection.execute<RowDataPacket[]>(
