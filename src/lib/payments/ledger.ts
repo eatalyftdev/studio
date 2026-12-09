@@ -1,138 +1,119 @@
 /**
- * EataLyft PayCore — Wallet Ledger
- * Immutable double-entry ledger for all wallet balance mutations.
- * Per SPEC #8: Every balance mutation requires an immutable payment_intents/payment_transactions entry;
- *   no direct UPDATE wallet SET balance = ....
- * Per SPEC #9: Two endpoints—collections and disbursements webhooks.
- * Every credit/debit is an immutable row with before/after balances.
+ * EataLyft PayCore — MariaDB wallet ledger adapter.
+ * Ledger entries are immutable; balances are changed only inside an InnoDB transaction.
  */
+import { randomUUID } from 'node:crypto';
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbQuery, dbExecute } from '@/lib/db/mysql';
+import { postLedgerTransaction } from '@/lib/payments/mariadb-ledger';
 
-import { getDb } from '@/ai/firebase';
-import { v4 as uuidv4 } from 'uuid';
-import { logServerError } from '@/lib/error-logger';
-
-/**
- * Create a payment intent record before calling the provider.
- * This is the canonical entry point for all payment flows.
- * The payment intent tracks the state from initiation through provider interaction to webhook finalization.
- */
 export async function createPaymentIntent(input: {
-  userId: string;
-  reference: string;
-  amount_minor: number;          // amount in minor units (e.g., XAF * 100)
-  gross_amount_minor: number;    // gross amount including fees in minor units
-  currency: string;
-  status?: string;
-  metadata?: Record<string, unknown>;
+  userId: string; reference: string; amount_minor: number; gross_amount_minor: number;
+  currency: string; status?: string; metadata?: Record<string, unknown>;
 }) {
-  const db = getDb();
-  const paymentIntentId = uuidv4();
-
-  const paymentIntent = {
-    id: paymentIntentId,
-    userId: input.userId,
-    reference: input.reference,
-    amount_minor: input.amount_minor,
-    gross_amount_minor: input.gross_amount_minor,
-    currency: input.currency,
-    status: input.status || 'pending',
-    provider: 'fapshi',
-    providerService: input.metadata?.service || 'collections',
-    providerTransactionId: null,
-    externalReference: input.reference,
-    metadata: {
-      ...input.metadata,
-      createdAt: new Date().toISOString(),
-    },
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-
-  const ref = db.collection('payment_intents').doc(paymentIntentId);
-  await ref.set(paymentIntent);
-
-  return {
-    ref,
-    ...paymentIntent,
-  };
+  if (!Number.isSafeInteger(input.amount_minor) || input.amount_minor < 0 ||
+      !Number.isSafeInteger(input.gross_amount_minor) || input.gross_amount_minor < 0) {
+    throw new Error('INVALID_PAYMENT_INTENT_AMOUNT');
+  }
+  const id = randomUUID();
+  const provider = String(input.metadata?.provider || 'fapshi');
+  const providerService = String(input.metadata?.service || 'collections');
+  await dbExecute(
+    `INSERT INTO payment_intents
+     (id,uid,reference,provider,provider_service,status,currency,amount_minor,fee_minor,gross_amount_minor,external_reference,metadata)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [id,input.userId,input.reference,provider,providerService,input.status || 'pending',
+     input.currency,input.amount_minor,Math.max(0,input.gross_amount_minor-input.amount_minor),
+     input.gross_amount_minor,input.reference,JSON.stringify(input.metadata || {})],
+  );
+  return { id, userId:input.userId, reference:input.reference, amount_minor:input.amount_minor,
+    gross_amount_minor:input.gross_amount_minor, currency:input.currency,
+    status:input.status || 'pending', provider, providerService };
 }
 
-/**
- * Record an immutable ledger transaction.
- * Every wallet mutation (credit, debit, fee, reversal) must have a corresponding ledger entry.
- * Balances are derived from the ledger, never from direct wallet UPDATE operations.
- * 
- * @param input.walletId - Firestore doc id (uid) or Supabase profile id
- * @param input.transaction_type - 'credit', 'debit', 'fee', 'reversal'
- * @param input.amount_minor - amount in minor units; negative for debit
- * @param input.before_balance_minor - balance before this transaction
- * @param input.after_balance_minor - balance after this transaction
- * @param input.currency - e.g., 'XAF'
- * @param input.reference - EATALYFT-* reference or provider transaction ID
- * @param input.paymentIntentId - link to payment_intents table
- * @param input.metadata - additional metadata
- */
+async function accountId(uid: string, kind: 'user_wallet'|'agency_wallet'|'platform_revenue'|'platform_fees'|'provider_clearing') {
+  if (kind === 'platform_revenue' || kind === 'platform_fees' || kind === 'provider_clearing') {
+    await dbExecute(
+      `INSERT IGNORE INTO ledger_accounts (owner_uid,kind,currency,balance_minor,status)
+       VALUES ('__PLATFORM__',?,'XAF',0,'active')`,[kind],
+    );
+  } else {
+    await dbExecute(
+      `INSERT IGNORE INTO wallets (uid,currency,available_balance_minor,total_earned_minor,status)
+       VALUES (?,'XAF',0,0,'active')`,[uid],
+    );
+    await dbExecute(
+      `INSERT IGNORE INTO ledger_accounts (owner_uid,kind,currency,balance_minor,status)
+       VALUES (?,?,'XAF',0,'active')`,[uid,kind],
+    );
+  }
+  const owner = kind.startsWith('platform_') || kind === 'provider_clearing' ? '__PLATFORM__' : uid;
+  const rows = await dbQuery<RowDataPacket[]>(
+    'SELECT id FROM ledger_accounts WHERE owner_uid=? AND kind=? AND currency=? LIMIT 1',
+    [owner,kind,'XAF'],
+  );
+  if (!rows[0]) throw new Error('LEDGER_ACCOUNT_PROVISION_FAILED');
+  return Number(rows[0].id);
+}
+
 export async function recordLedgerTransaction(input: {
   walletId: string;
-  transaction_type: 'credit' | 'debit' | 'fee' | 'reversal';
-  amount_minor: number;          // amount in minor units; negative for debit
-  before_balance_minor: number;  // balance before this transaction
-  after_balance_minor: number;   // balance after this transaction
+  transaction_type: 'credit'|'debit'|'fee'|'reversal';
+  amount_minor: number;
+  before_balance_minor: number;
+  after_balance_minor: number;
   currency: string;
-  reference: string;             // EATALYFT-* reference or provider transaction ID
-  paymentIntentId: string;       // link to payment_intents table
+  reference: string;
+  paymentIntentId: string;
   metadata?: Record<string, unknown>;
 }) {
-  const db = getDb();
-  const ledgerId = uuidv4();
-
-  const ledgerEntry = {
-    id: ledgerId,
+  const amount = Math.abs(input.amount_minor);
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('INVALID_LEDGER_AMOUNT');
+  const walletAccount = await accountId(input.walletId,'user_wallet');
+  const platformAccount = await accountId('__PLATFORM__',
+    input.transaction_type === 'credit' ? 'provider_clearing' :
+    input.transaction_type === 'fee' ? 'platform_fees' : 'platform_revenue');
+  const isCredit = input.transaction_type === 'credit';
+  const transaction = await postLedgerTransaction({
+    idempotencyKey: input.paymentIntentId,
+    transactionType: input.transaction_type,
+    serviceVertical: String(input.metadata?.service || input.metadata?.serviceVertical || 'wallet'),
+    reference: input.reference,
+    currency: input.currency || 'XAF',
+    grossAmountMinor: amount,
+    feeAmountMinor: input.transaction_type === 'fee' ? amount : 0,
+    netAmountMinor: amount,
+    metadata: { ...input.metadata, paymentIntentId: input.paymentIntentId },
+    legs: [
+      { accountId:platformAccount, direction:isCredit?'debit':'credit', amountMinor:amount,
+        entryType:input.transaction_type === 'credit'?'wallet_funding_clearing':'wallet_settlement', reference:input.reference },
+      { accountId:walletAccount, direction:isCredit?'credit':'debit', amountMinor:amount,
+        entryType:input.transaction_type === 'credit'?'wallet_credit':input.transaction_type, reference:input.reference,
+        metadata:input.metadata },
+    ],
+  });
+  const rows = await dbQuery<RowDataPacket[]>(
+    'SELECT id,created_at FROM ledger_transactions WHERE id=? LIMIT 1',[transaction.transactionId],
+  );
+  return {
+    id: transaction.transactionId,
     wallet_id: input.walletId,
     transaction_type: input.transaction_type,
-    amount_minor: input.amount_minor,
-    before_balance_minor: input.before_balance_minor,
-    after_balance_minor: input.after_balance_minor,
+    amount_minor: amount,
     currency: input.currency,
     reference: input.reference,
     payment_intent_id: input.paymentIntentId,
-    created_at: new Date(),
-    metadata: {
-      ...input.metadata,
-      recordedAt: new Date().toISOString(),
-    },
-  };
-
-  const ref = db.collection('wallet_ledger').doc(ledgerId);
-  await ref.set(ledgerEntry);
-
-  return {
-    ref,
-    ...ledgerEntry,
+    created_at: rows[0]?.created_at || new Date(),
+    metadata: input.metadata || {},
+    duplicate: transaction.duplicate,
   };
 }
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/types/database.types';
-
-const supabase = createClient<Database>(
-  process.env.SUPABASE_URL || '',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-);
 
 export async function getWalletBalanceFromLedger(walletId: string): Promise<number> {
-  const db = getDb();
-  const snap = await db.collection('wallet_ledger')
-    .where('wallet_id', '==', walletId)
-    .get();
-  let totalCredits = 0;
-  let totalDebits = 0;
-  snap.forEach(doc => {
-    const data = doc.data();
-    if (data.transaction_type === 'credit') {
-      totalCredits += data.amount_minor || 0;
-    } else if (data.transaction_type === 'debit') {
-      totalDebits += data.amount_minor || 0;
-    }
-  });
-  return (totalCredits - totalDebits) / 100;
+  const rows = await dbQuery<RowDataPacket[]>(
+    `SELECT balance_minor FROM ledger_accounts
+     WHERE owner_uid=? AND kind IN ('user_wallet','agency_wallet') AND currency='XAF' LIMIT 1`,
+    [walletId],
+  );
+  return rows[0] ? Number(rows[0].balance_minor) / 100 : 0;
 }
