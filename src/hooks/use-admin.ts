@@ -87,6 +87,7 @@ export function useAdmin() {
     writeRoleCache(data.role);
 
     setIsAdmin(true);
+    setIsSuperAdmin(data.isSuperAdmin);
     setPermissions(data.permissions);
     setRole(data.role);
     setAdminProfile({
