@@ -87,8 +87,11 @@ async function extractAndVerify(request: NextRequest): Promise<
   // MariaDB is authoritative for account status. Fail closed if the profile
   // cannot be found or the database is unavailable.
   try {
-    const users = await dbQuery<(RowDataPacket & {status:string})[]>(
-      'SELECT status FROM users WHERE uid=? LIMIT 1',[payload.uid],
+    const users = await dbQuery<(RowDataPacket & {status:string;role_slug:string})[]>(
+      `SELECT u.status,r.slug AS role_slug FROM users u
+       INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
+       INNER JOIN roles r ON r.id=ur.role_id
+       WHERE u.uid=? AND r.slug=? LIMIT 1`,[payload.uid,payload.role],
     );
     if (!users[0]) {
       return { error: NextResponse.json({error:'PROFILE_NOT_FOUND',message:'User profile is not registered.'},{status:403}) };
