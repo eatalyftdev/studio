@@ -1,4 +1,5 @@
-import { getAdminFirestore } from '@/lib/firebase-admin';
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbExecute, dbQuery } from '@/lib/db/mysql';
 import {
   DEFAULT_SERVICE_PRICING_POLICY,
   mergeServicePricingPolicy,
@@ -6,14 +7,29 @@ import {
   type ServicePricingPolicy,
 } from './service-pricing';
 
-const SETTINGS_DOC = 'system/settings/pricing/config';
+type PricingRow = RowDataPacket & {
+  version: number | string;
+  policy_json: string | ServicePricingPolicy;
+};
+
+function decodePolicy(value: string | ServicePricingPolicy): Partial<ServicePricingPolicy> {
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value) as Partial<ServicePricingPolicy>;
+  } catch {
+    throw new Error('PRICING_POLICY_DATA_CORRUPT');
+  }
+}
 
 export async function loadServicePricingPolicy(): Promise<ServicePricingPolicy> {
-  const db = getAdminFirestore();
-  if (!db) return DEFAULT_SERVICE_PRICING_POLICY;
-  const snapshot = await db.doc(SETTINGS_DOC).get();
-  if (!snapshot.exists) return DEFAULT_SERVICE_PRICING_POLICY;
-  const policy = mergeServicePricingPolicy(snapshot.data() as Partial<ServicePricingPolicy>);
+  const rows = await dbQuery<PricingRow[]>(
+    'SELECT version,policy_json FROM service_pricing_policies WHERE id=1 LIMIT 1',
+  );
+  if (!rows.length) return { ...DEFAULT_SERVICE_PRICING_POLICY };
+  const policy = mergeServicePricingPolicy({
+    ...decodePolicy(rows[0].policy_json),
+    version: Number(rows[0].version),
+  });
   validateServicePricingPolicy(policy);
   return policy;
 }
@@ -24,16 +40,17 @@ export async function saveServicePricingPolicy(
 ): Promise<ServicePricingPolicy> {
   const policy = mergeServicePricingPolicy(input);
   validateServicePricingPolicy(policy);
-  const db = getAdminFirestore();
-  if (!db) throw new Error('FIRESTORE_UNAVAILABLE');
-  const ref = db.doc(SETTINGS_DOC);
-  const current = await ref.get();
-  const currentVersion = Number(current.data()?.version ?? 0);
-  policy.version = Math.max(policy.version, currentVersion + 1);
-  await ref.set({
-    ...policy,
-    updatedAt: new Date().toISOString(),
-    updatedBy: actor,
-  }, { merge: true });
+  const current = await loadServicePricingPolicy();
+  policy.version = Math.max(policy.version, current.version + 1);
+  await dbExecute(
+    `INSERT INTO service_pricing_policies (id,version,policy_json,updated_by)
+     VALUES (1,?,?,?)
+     ON DUPLICATE KEY UPDATE
+       version=VALUES(version),
+       policy_json=VALUES(policy_json),
+       updated_by=VALUES(updated_by),
+       updated_at=UTC_TIMESTAMP(3)`,
+    [policy.version, JSON.stringify(policy), actor],
+  );
   return policy;
 }
