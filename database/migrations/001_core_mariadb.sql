@@ -243,6 +243,7 @@ CREATE TABLE IF NOT EXISTS boxo_webhook_events (
 CREATE TABLE IF NOT EXISTS bus_ticket_settlements (
   id CHAR(36) NOT NULL PRIMARY KEY,
   ticket_id VARCHAR(190) NOT NULL,
+  booking_id VARCHAR(190) NOT NULL,
   passenger_uid VARCHAR(128) NOT NULL,
   agency_uid VARCHAR(128) NOT NULL,
   trip_id VARCHAR(190) NOT NULL,
@@ -253,7 +254,8 @@ CREATE TABLE IF NOT EXISTS bus_ticket_settlements (
   ledger_transaction_id CHAR(36) NOT NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   UNIQUE KEY uq_bus_ticket_settlement_ticket (ticket_id),
-  UNIQUE KEY uq_bus_ticket_settlement_ledger (ledger_transaction_id),
+  KEY idx_bus_ticket_settlement_ledger (ledger_transaction_id),
+  KEY idx_bus_ticket_settlement_booking (booking_id),
   CONSTRAINT fk_bus_settlement_passenger FOREIGN KEY (passenger_uid) REFERENCES users(uid) ON DELETE RESTRICT,
   CONSTRAINT fk_bus_settlement_agency FOREIGN KEY (agency_uid) REFERENCES users(uid) ON DELETE RESTRICT,
   CONSTRAINT fk_bus_settlement_ledger FOREIGN KEY (ledger_transaction_id) REFERENCES ledger_transactions(id) ON DELETE RESTRICT,
