@@ -87,10 +87,13 @@ export default function MavianceAdminPage() {
     <div className="space-y-5">
       <AdminPageHeader
         title="Maviance / Smobilpay"
-        sub="Live account-specific service, collection and payout catalogues. Provider secrets are never displayed here."
+        sub="Live account-specific catalogue discovery. Payment collection, payout execution and fulfilment are not enabled in this release."
       />
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge status={status?.configured && merchants && collections && payouts ? 'connected' : 'not verified'} />
+        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          Maviance is in catalogue-discovery mode only. Do not enable customer payment or payout flows until quote, collect, verification, MariaDB ledger settlement and callback matching pass sandbox acceptance tests.
+        </div>
         <span className="text-xs text-muted-foreground">Environment: {status?.environment ?? 'unknown'}</span>
         <button
           type="button"
