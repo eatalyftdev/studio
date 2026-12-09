@@ -126,10 +126,13 @@ test('creates a trusted intent and is idempotent for the same order id', async (
   assert.equal(second.amount, 5000, 're-submitting must not change the trusted amount');
 });
 
-test('a different user cannot overwrite an existing intent', async () => {
+test('order intent identifiers are scoped to the authenticated owner', async () => {
   const store = new MemoryBoxoOrderStore();
-  await createOrderIntent(store, intentInput(), UID);
-  await assert.rejects(() => createOrderIntent(store, intentInput(), 'someone_else'));
+  const first = await createOrderIntent(store, intentInput(), UID);
+  const second = await createOrderIntent(store, intentInput(), 'someone_else');
+  assert.notEqual(first.id, second.id);
+  assert.equal(first.uid, UID);
+  assert.equal(second.uid, 'someone_else');
 });
 
 // ── Boxo → host: create order payment ──────────────────────────────────────
