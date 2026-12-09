@@ -15,6 +15,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { logger } from '@/lib/server-logger';
+import { dbQuery } from '@/lib/db/mysql';
+import type { RowDataPacket } from 'mysql2/promise';
 
 export const ALLOWED_ORIGINS = new Set([
   'https://eatalyft.cm',
@@ -375,80 +377,63 @@ function claimGrant(uid: string, email: string, claimRole: string): AuthContext 
  * uid-only call still resolves doc-based admins. Inactive admins are refused.
  */
 export async function resolveAdminContext(uid: string, token?: TokenClaims): Promise<AuthContext | null> {
-  const email = token?.email || '';
-  const claimRole = token?.role || token?.customClaims?.role || '';
-  // A session cookie outlives user deletion until it expires, so it must NOT
-  // be able to grant admin from a stale role claim alone — it needs a live
-  // `admins/{uid}` doc. Genuine Firebase ID tokens and the ADMIN_SECRET
-  // server bypass may fall back to the trusted claim (revocation safe).
-  const allowClaimGrant = !token?.isSessionCredential;
-
+  const emailFromToken = token?.email || '';
   const adminUid = designatedAdminUid();
+
+  // A single operator-designated bootstrap identity is permitted before the
+  // MariaDB RBAC tables have been seeded. This is an explicit server setting,
+  // not a Firebase custom-claim shortcut.
   if (adminUid && uid === adminUid) {
-    return { uid, email, isSuperAdmin: true, permissions: ['*'], role: 'super_admin', grantedBy: 'admin_uid' };
+    return { uid, email: emailFromToken, isSuperAdmin: true, permissions: ['*'], role: 'super_admin', grantedBy: 'admin_uid' };
+  }
+
+  // ADMIN_SECRET creates this synthetic principal only after constant-time
+  // server-secret validation in tryAdminBypass; it is not a client token.
+  if (uid === 'CRON_SYSTEM' && token?.role === 'admin') {
+    return { uid, email: '', isSuperAdmin: true, permissions: ['*'], role: 'admin', grantedBy: 'admin_claim' };
   }
 
   try {
-    const { getDb } = await import('@/ai/firebase');
-    const db = getDb();
-    if (!db) {
-      logger.warn('[RBAC] resolveAdminContext: admin DB unavailable', {
-        userId: uid,
-        extra: { reason: 'CONTEXT_DB_UNAVAILABLE' },
-      });
-      return allowClaimGrant ? claimGrant(uid, email, claimRole) : null;
-    }
+    const rows = await dbQuery<(RowDataPacket & {
+      email: string | null; status: string; role_id: number; role_slug: string; permissions: string | null;
+    })[]>(
+      `SELECT u.email,u.status,r.id AS role_id,r.slug AS role_slug,
+        GROUP_CONCAT(DISTINCT p.slug ORDER BY p.slug SEPARATOR ',') AS permissions
+       FROM users u
+       INNER JOIN user_roles ur ON ur.uid = u.uid AND ur.status = 'active'
+       INNER JOIN roles r ON r.id = ur.role_id
+       LEFT JOIN role_permissions rp ON rp.role_id = r.id
+       LEFT JOIN permissions p ON p.id = rp.permission_id
+       WHERE u.uid = ? AND u.status = 'active'
+         AND r.slug IN ('admin','super_admin')
+       GROUP BY u.email,u.status,r.id,r.slug
+       ORDER BY CASE WHEN r.slug='super_admin' THEN 0 ELSE 1 END`,
+      [uid],
+    );
 
-    const adminSnap = await db.collection('admins').doc(uid).get();
-    if (!adminSnap.exists) {
-      return allowClaimGrant ? claimGrant(uid, email, claimRole) : null;
-    }
-
-    const data = adminSnap.data()!;
-
-    // Deactivated admins must not be granted, regardless of any role claim.
-    if (data.isActive === false || (typeof data.status === 'string' && data.status !== 'active')) {
-      logger.warn('[RBAC] resolveAdminContext: admin account inactive', {
-        userId: uid,
-        extra: { reason: 'ADMIN_INACTIVE', status: data.status ?? null },
-      });
-      return null;
-    }
-
-    let permissions: string[] = data.permissions || [];
-
-    if (data.roleId) {
-      const roleSnap = await db.collection('roles').doc(data.roleId).get();
-      if (roleSnap.exists) {
-        const roleData = roleSnap.data()!;
-        permissions = [...new Set([...permissions, ...(roleData.permissions || [])])];
-      }
-    }
-
-    const docRole: string = data.role || 'admin';
-    const isSuper =
-      data.isSuperAdmin === true ||
-      SUPER_ADMIN_ROLES.has(docRole) ||
-      SUPER_ADMIN_ROLES.has(claimRole);
-    if (isSuper) permissions = [...new Set([...permissions, '*'])];
+    if (!rows.length) return null;
+    const selected = rows.find(row => row.role_slug === 'super_admin') || rows[0];
+    const isSuper = selected.role_slug === 'super_admin';
+    const permissions = new Set(
+      rows.flatMap(row => (row.permissions || '').split(',').filter(Boolean)),
+    );
+    if (isSuper) permissions.add('*');
 
     return {
       uid,
-      email: data.email || email,
+      email: selected.email || emailFromToken,
       isSuperAdmin: isSuper,
-      permissions,
-      role: docRole,
-      roleId: data.roleId,
+      permissions: [...permissions],
+      role: selected.role_slug,
+      roleId: String(selected.role_id),
       grantedBy: 'admins_doc',
     };
   } catch (err: any) {
-    logger.warn('[RBAC] resolveAdminContext: unexpected error', {
+    logger.error('[RBAC] MariaDB role lookup failed closed', {
       userId: uid,
-      extra: { reason: 'CONTEXT_RESOLVE_ERROR', err: err?.message },
+      extra: { reason: 'MARIADB_RBAC_LOOKUP_FAILED', err: err?.message },
     });
-    // Firebase/Firestore failure must not lock out a trusted claim admin —
-    // matches requireAdmin()'s DB-independent claim fast-path.
-    return allowClaimGrant ? claimGrant(uid, email, claimRole) : null;
+    return null;
   }
 }
 
