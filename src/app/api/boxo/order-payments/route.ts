@@ -13,9 +13,10 @@ import { dbQuery } from '@/lib/db/mysql';
 import {
   boxoHostCreateOrderPaymentSchema,
   createOrderPayment,
-  FirestoreBoxoOrderStore,
+  MariaDbBoxoOrderStore,
 } from '@/lib/boxo';
 import { logger } from '@/lib/server-logger';
+import { loadServicePricingPolicy } from '@/lib/pricing/service-pricing-store';
 import { authenticatePlatform, boxoErrorResponse, readJsonBody } from '../_shared';
 
 export const runtime = 'nodejs';
@@ -34,9 +35,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const store = new FirestoreBoxoOrderStore();
+    const store = new MariaDbBoxoOrderStore();
+    const pricingPolicy = await loadServicePricingPolicy();
     const result = await createOrderPayment({
       store,
+      pricingPolicy,
       // Boxo's hostapp_user_id/X-User-ID must map to an active MariaDB
       // identity. Firebase claims or client-supplied profile data are not used.
       verifyUserId: async (uid: string) => {
