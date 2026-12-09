@@ -1,4 +1,9 @@
 /**
+ * Bearer-token API client for native/service clients. Web browser authentication
+ * uses the HTTP-only MariaDB session cookie issued by /api/auth/session.
+ * Both transports resolve identity and roles from Firebase + MariaDB.
+ */
+/**
  * @fileOverview EataLyft — v2 Auth Client Utilities
  *
  * Manages JWT access/refresh token storage, retrieval, and auto-refresh
