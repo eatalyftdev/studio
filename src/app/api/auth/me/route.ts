@@ -47,6 +47,6 @@ export async function GET(req: NextRequest) {
     },{headers:{'Cache-Control':'no-store, private'}});
   } catch (error) {
     console.error('[/api/auth/me] session verification failed:',error instanceof Error?error.message:'unknown');
-    return NextResponse.json({user:null},{status:200});
+    return NextResponse.json({error:'AUTH_DATABASE_UNAVAILABLE'},{status:503});
   }
 }
