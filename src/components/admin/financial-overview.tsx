@@ -8,6 +8,7 @@ import {
 import { ArrowDownLeft, ArrowUpRight, BookOpen, Coins, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { getValidV2AccessToken } from '@/lib/auth-v2-client';
 
 type Overview = {
   currency: string;
@@ -28,7 +29,8 @@ export default function FinancialOverview() {
   const load = async () => {
     setLoading(true); setError('');
     try {
-      const response = await fetch('/api/admin/analytics/financial-overview',{credentials:'include',cache:'no-store'});
+      const token = await getValidV2AccessToken();
+      const response = await fetch('/api/admin/analytics/financial-overview',{credentials:'include',cache:'no-store',headers:token?{Authorization:`Bearer ${token}`}:undefined});
       if (!response.ok) throw new Error(`Request failed (${response.status})`);
       setData(await response.json());
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to load financial overview'); }
