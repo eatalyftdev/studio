@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { columns } from './columns';
 import { DataTable } from './data-table';
@@ -14,35 +14,22 @@ import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
-import {
-    deleteUserAction,
-    createUserAction,
-    createAdminAction,
-    createDriverAction,
-    createAgentAction,
-    createHandymanAction,
-    createNannyAction,
-    createHotelAction,
-    createInfluencerAction,
-    suspendUserAction,
-    activateUserAction,
-} from '../../admin-actions';
 import { sendPasswordReset } from '@/services/auth.service';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Users, UserPlus, Lock, Mail, ShieldCheck, Phone, Car, Wrench, Baby, Building, Zap } from 'lucide-react';
 
-const ROLE_OPTIONS = [
-    { value: 'user',     label: 'Customer',             icon: '👤' },
-    { value: 'driver',   label: 'Driver',               icon: '🚗' },
-    { value: 'agent',    label: 'Delivery Agent',       icon: '🛵' },
-    { value: 'handyman', label: 'Handyman',             icon: '🔧' },
-    { value: 'nanny',    label: 'Nanny / Childcare',    icon: '👶' },
-    { value: 'cleaner',  label: 'Cleaning Pro (Maid)',  icon: '🧹' },
-    { value: 'hotel',    label: 'Hotel Manager',        icon: '🏨' },
-    { value: 'creator',  label: 'Influencer / Creator', icon: '⭐' },
-    { value: 'admin',    label: 'Administrator',        icon: '🛡️' },
+const FALLBACK_ROLE_OPTIONS = [
+    { value: 'customer', label: 'Customer', icon: '👤' },
+    { value: 'driver', label: 'Driver', icon: '🚗' },
+    { value: 'delivery_agent', label: 'Delivery Agent', icon: '🛵' },
+    { value: 'vendor', label: 'Vendor', icon: '🏪' },
+    { value: 'agency', label: 'Agency', icon: '🚌' },
+    { value: 'handyman', label: 'Handyman', icon: '🔧' },
+    { value: 'nanny', label: 'Nanny', icon: '👶' },
+    { value: 'hotel_manager', label: 'Hotel Manager', icon: '🏨' },
+    { value: 'creator', label: 'Creator', icon: '⭐' },
+    { value: 'admin', label: 'Administrator', icon: '🛡️' },
+    { value: 'super_admin', label: 'Super Administrator', icon: '🔐' },
 ];
 
 const userSchema = z.object({
@@ -65,11 +52,17 @@ type UserFormValue = z.infer<typeof userSchema>;
 function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [roleOptions,setRoleOptions] = useState<Array<{value:string;label:string;icon:string}>>(FALLBACK_ROLE_OPTIONS);
+    useEffect(()=>{
+        fetch('/api/admin/roles',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+            if(Array.isArray(j?.roles))setRoleOptions(j.roles.map((r:any)=>({value:r.slug,label:r.name,icon:r.isSystem?'🛡️':'🔑'})));
+        }).catch(()=>undefined);
+    },[]);
 
     const form = useForm<UserFormValue>({
         resolver: zodResolver(userSchema),
         defaultValues: {
-            role: 'user', firstName: '', lastName: '',
+            role: 'customer', firstName: '', lastName: '',
             email: '', phoneNumber: '', password: '',
         }
     });
@@ -79,83 +72,18 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const onSubmit = async (data: UserFormValue) => {
         setIsSubmitting(true);
         try {
-            let result: { success: boolean; error?: string; data?: any };
-
-            if (data.role === 'driver') {
-                result = await createDriverAction({
-                    email: data.email, password: data.password,
-                    firstName: data.firstName, lastName: data.lastName,
-                    phoneNumber: data.phoneNumber || '',
-                    vehicleDetails: {
-                        type: 'car',
-                        model: data.vehicleModel || '',
-                        licensePlate: data.licensePlate || '',
-                    },
-                } as any);
-            } else if (data.role === 'agent') {
-                result = await createAgentAction({
-                    email: data.email, password: data.password,
-                    firstName: data.firstName, lastName: data.lastName,
-                    phoneNumber: data.phoneNumber || '',
-                    vehicleDetails: { type: data.vehicleType || 'bike', model: '', licensePlate: '' },
-                } as any);
-            } else if (data.role === 'handyman') {
-                result = await createHandymanAction({
-                    email: data.email, password: data.password,
-                    firstName: data.firstName, lastName: data.lastName,
-                    phoneNumber: data.phoneNumber || '',
-                    specialty: data.specialty || 'General',
-                    ratePerHour: data.ratePerHour || 0,
-                    address: '', latitude: 0, longitude: 0,
-                } as any);
-            } else if (data.role === 'nanny' || data.role === 'cleaner') {
-                result = await createNannyAction({
-                    email: data.email, password: data.password,
-                    firstName: data.firstName, lastName: data.lastName,
-                    phoneNumber: data.phoneNumber || '',
-                    serviceType: data.role === 'cleaner' ? 'cleaning' : 'childcare',
-                    ratePerHour: data.ratePerHour || 0,
-                    address: '', latitude: 0, longitude: 0,
-                } as any);
-            } else if (data.role === 'hotel') {
-                result = await createHotelAction({
-                    email: data.email, password: data.password,
-                    hotelName: data.hotelName || `${data.firstName} ${data.lastName} Hotel`,
-                } as any);
-            } else if (data.role === 'creator') {
-                result = await createInfluencerAction({
-                    email: data.email, password: data.password,
-                    name: `${data.firstName} ${data.lastName}`.trim(),
-                });
-            } else if (data.role === 'admin') {
-                result = await createAdminAction({
-                    email: data.email, password: data.password,
-                    displayName: `${data.firstName} ${data.lastName}`.trim(),
-                    role: 'admin',
-                    permissions: ['users', 'missions', 'finance', 'settings'],
-                    createdBy: 'admin-panel',
-                });
-            } else {
-                result = await createUserAction({
-                    email: data.email, password: data.password,
-                    firstName: data.firstName, lastName: data.lastName,
-                    phoneNumber: data.phoneNumber || '',
-                    role: data.role,
-                } as any);
-            }
-
-            if (result.success) {
-                toast({ title: 'Account Created', description: `${data.firstName} ${data.lastName} (${data.role}) has been provisioned.` });
-                form.reset();
-                onFormSubmit();
-            } else {
-                throw new Error((result as any).error || 'Unknown error');
-            }
-        } catch (error) {
-            toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
-        } finally {
-            setIsSubmitting(false);
-        }
+            const response=await fetch('/api/admin/users',{
+                method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({role:data.role,fullName:`${data.firstName} ${data.lastName}`.trim(),
+                    email:data.email,password:data.password,phone:data.phoneNumber||''}),
+            });
+            const result=await response.json().catch(()=>({}));
+            if(!response.ok)throw new Error(result.error||'USER_CREATE_FAILED');
+            toast({title:'Account Created',description:`${data.firstName} ${data.lastName} (${data.role}) has been provisioned.`});
+            form.reset();onFormSubmit();
+        }catch(error){
+            toast({title:'Error',description:(error as Error).message,variant:'destructive'});
+        }finally{setIsSubmitting(false);}
     };
 
     return (
@@ -171,7 +99,7 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                                 </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                                {ROLE_OPTIONS.map(r => (
+                                {roleOptions.map(r => (
                                     <SelectItem key={r.value} value={r.value}>
                                         <span className="flex items-center gap-2">{r.icon} {r.label}</span>
                                     </SelectItem>
@@ -318,7 +246,7 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
                     <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
                     <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
-                        God Mode: Admin SDK atomically provisions Auth credentials, the central users doc, an EataPay wallet, and the role-specific profile — all in one batch.
+                        Secure provisioning: Firebase Authentication creates the identity; MariaDB stores the profile, wallet and assigned role. Permissions are enforced server-side.
                     </p>
                 </div>
 
@@ -332,58 +260,71 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
 export default function UsersPage() {
     const { toast } = useToast();
-    const firestore = useFirestore();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [userToDelete, setUserToDelete] = useState<{ id: string; name: string } | null>(null);
+    const [users,setUsers] = useState<User[]>([]);
+    const [isLoading,setIsLoading] = useState(true);
+    const [roleTarget,setRoleTarget] = useState<{id:string;name:string;roles:string[]}|null>(null);
+    const [availableRoles,setAvailableRoles] = useState<Array<{slug:string;name:string}>>([]);
+    const [selectedRole,setSelectedRole] = useState('');
+    const [roleSaving,setRoleSaving] = useState(false);
 
-    const usersQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'users'));
-    }, [firestore]);
+    const refreshUsers = useCallback(async()=>{
+        setIsLoading(true);
+        try{
+            const response=await fetch('/api/admin/users',{cache:'no-store'});
+            const data=await response.json().catch(()=>({}));
+            if(!response.ok)throw new Error(data.error||'USER_LIST_FAILED');
+            setUsers(Array.isArray(data.users)?data.users:[]);
+        }catch(error){toast({title:'Could not load users',description:(error as Error).message,variant:'destructive'});}
+        finally{setIsLoading(false);}
+    },[toast]);
 
-    const { data: users, isLoading } = useCollection<User>(usersQuery);
+    useEffect(()=>{
+        void refreshUsers();
+        fetch('/api/admin/roles',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+            if(Array.isArray(j?.roles))setAvailableRoles(j.roles.map((r:any)=>({slug:r.slug,name:r.name})));
+        }).catch(()=>undefined);
+    },[refreshUsers]);
 
     const handleDeleteUser = useCallback(async () => {
         if (!userToDelete) return;
         try {
-            const result = await deleteUserAction(userToDelete.id);
-            if (result.success) {
-                toast({ title: 'Account Deleted', description: `${userToDelete.name} and all associated data have been permanently removed.` });
-            } else {
-                throw new Error((result as any).error);
-            }
+            const response=await fetch(`/api/admin/users/${encodeURIComponent(userToDelete.id)}`,{method:'DELETE'});
+            const result=await response.json().catch(()=>({}));
+            if(!response.ok)throw new Error(result.error||'USER_DELETE_FAILED');
+            toast({title:'Account Deactivated',description:`${userToDelete.name} was soft-deleted and sessions were revoked.`});
+            await refreshUsers();
         } catch (error) {
             toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
         } finally {
             setUserToDelete(null);
         }
-    }, [userToDelete, toast]);
+    }, [userToDelete, toast, refreshUsers]);
 
     const handleSuspendUser = useCallback(async (uid: string, name: string) => {
         try {
-            const result = await suspendUserAction(uid);
-            if (result.success) {
-                toast({ title: 'Account Suspended', description: `${name} has been suspended and cannot log in.` });
-            } else {
-                throw new Error((result as any).error);
-            }
+            const response=await fetch(`/api/admin/users/${encodeURIComponent(uid)}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'suspended'})});
+            const result=await response.json().catch(()=>({}));
+            if(!response.ok)throw new Error(result.error||'USER_SUSPEND_FAILED');
+            toast({title:'Account Suspended',description:`${name} has been suspended and cannot log in.`});
+            await refreshUsers();
         } catch (error) {
             toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
         }
-    }, [toast]);
+    }, [toast,refreshUsers]);
 
     const handleActivateUser = useCallback(async (uid: string, name: string) => {
         try {
-            const result = await activateUserAction(uid);
-            if (result.success) {
-                toast({ title: 'Account Activated', description: `${name} can now log in.` });
-            } else {
-                throw new Error((result as any).error);
-            }
+            const response=await fetch(`/api/admin/users/${encodeURIComponent(uid)}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'active'})});
+            const result=await response.json().catch(()=>({}));
+            if(!response.ok)throw new Error(result.error||'USER_ACTIVATE_FAILED');
+            toast({title:'Account Activated',description:`${name} can now log in.`});
+            await refreshUsers();
         } catch (error) {
             toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
         }
-    }, [toast]);
+    }, [toast,refreshUsers]);
 
     const handleResetPassword = useCallback(async (email: string) => {
         const { error } = await sendPasswordReset(email);
@@ -398,9 +339,21 @@ export default function UsersPage() {
         setUserToDelete({ id, name });
     }, []);
 
+    const openRoleDialog=useCallback((id:string,name:string,roles:string[])=>{setRoleTarget({id,name,roles});setSelectedRole('');},[]);
+    const assignRole=useCallback(async(active:boolean,roleSlug:string)=>{
+        if(!roleTarget)return;setRoleSaving(true);
+        try{
+            const response=await fetch(`/api/admin/users/${encodeURIComponent(roleTarget.id)}/role`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({roleSlug,active})});
+            const data=await response.json().catch(()=>({}));
+            if(!response.ok)throw new Error(data.error||'ROLE_ASSIGNMENT_FAILED');
+            toast({title:active?'Role Assigned':'Role Revoked',description:`${roleSlug} access updated for ${roleTarget.name}. They must sign in again.`});
+            await refreshUsers();setRoleTarget(null);
+        }catch(error){toast({title:'Role update failed',description:(error as Error).message,variant:'destructive'});}
+        finally{setRoleSaving(false);}
+    },[roleTarget,toast,refreshUsers]);
     const tableColumns = useMemo(
-        () => columns(openDeleteDialog, handleSuspendUser, handleActivateUser, handleResetPassword),
-        [openDeleteDialog, handleSuspendUser, handleActivateUser, handleResetPassword]
+        () => columns(openDeleteDialog, handleSuspendUser, handleActivateUser, handleResetPassword,openRoleDialog),
+        [openDeleteDialog, handleSuspendUser, handleActivateUser, handleResetPassword,openRoleDialog]
     );
     const filteredUsers = users?.filter(u => u.id !== '_init') || [];
 
@@ -451,7 +404,37 @@ export default function UsersPage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="p-8 pt-4">
-                        <AddUserForm onFormSubmit={() => setIsCreateOpen(false)} />
+                        <AddUserForm onFormSubmit={() => {setIsCreateOpen(false);void refreshUsers();}} />
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!roleTarget} onOpenChange={(open)=>!open&&setRoleTarget(null)}>
+                <DialogContent className="max-w-md rounded-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Manage roles and access</DialogTitle>
+                        <DialogDescription>Assign or revoke MariaDB roles for {roleTarget?.name}. Role changes revoke existing sessions.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                        <div className="space-y-2">
+                            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Current roles</p>
+                            {roleTarget?.roles.length ? roleTarget.roles.map(role=>(
+                                <div key={role} className="flex items-center justify-between rounded-lg border p-2">
+                                    <span className="text-sm font-medium">{role}</span>
+                                    <Button size="sm" variant="outline" disabled={roleSaving} onClick={()=>void assignRole(false,role)}>Revoke</Button>
+                                </div>
+                            )) : <p className="text-sm text-muted-foreground">No active roles assigned.</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Assign role</p>
+                            <Select value={selectedRole} onValueChange={setSelectedRole}>
+                                <SelectTrigger><SelectValue placeholder="Choose a role" /></SelectTrigger>
+                                <SelectContent>{availableRoles.filter(r=>!roleTarget?.roles.includes(r.slug)).map(r=><SelectItem key={r.slug} value={r.slug}>{r.name}</SelectItem>)}</SelectContent>
+                            </Select>
+                            <Button className="w-full" disabled={!selectedRole||roleSaving} onClick={()=>void assignRole(true,selectedRole)}>
+                                {roleSaving?'Saving…':'Assign role'}
+                            </Button>
+                        </div>
                     </div>
                 </DialogContent>
             </Dialog>
@@ -459,9 +442,9 @@ export default function UsersPage() {
             <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
                 <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Permanently Delete Account</AlertDialogTitle>
+                        <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Deactivate Account</AlertDialogTitle>
                         <AlertDialogDescription className="text-center font-medium leading-relaxed">
-                            This will permanently erase <strong>{userToDelete?.name}</strong>, their wallet, and all role-specific data from the cluster. This cannot be undone.
+                            This will soft-delete <strong>{userToDelete?.name}</strong>, revoke assigned roles and sessions, and disable Firebase sign-in. Financial records are preserved.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="gap-2 sm:gap-0">
