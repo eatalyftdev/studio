@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS ledger_accounts (
   KEY idx_ledger_account_kind (kind, currency)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Platform accounts use owner_uid='__PLATFORM__'; ledger_accounts deliberately has no user FK.
+-- Platform accounts use the reserved owner_uid '__PLATFORM__'; no user foreign key is applied.
 INSERT IGNORE INTO ledger_accounts (owner_uid,kind,currency) VALUES
  ('__PLATFORM__','platform_revenue','XAF'),('__PLATFORM__','platform_fees','XAF'),
  ('__PLATFORM__','escrow','XAF'),('__PLATFORM__','provider_clearing','XAF'),
