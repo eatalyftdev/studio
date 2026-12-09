@@ -22,6 +22,9 @@ export interface PostLedgerInput {
   netAmountMinor?: number;
   createdBy?: string | null;
   metadata?: Record<string, unknown>;
+  servicePayment?: { uid:string; missionType:string; missionId:string; serviceVertical:string; amountMinor:number; idempotencyKey:string; metadata?:Record<string,unknown> };
+  servicePaymentUpdate?: { missionType:string; missionId:string; status:'refunded' };
+  outboxEvent?: { eventKey:string; eventType:string; aggregateId:string; payload:Record<string,unknown> };
   legs: LedgerLeg[];
 }
 
@@ -115,6 +118,33 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
         if (earned > 0) await connection.execute('UPDATE wallets SET total_earned_minor = total_earned_minor + ? WHERE uid = ?', [earned, source.owner_uid]);
       }
     }
+    if (input.servicePayment) {
+      const payment=input.servicePayment;
+      await connection.execute(
+        `INSERT INTO service_payment_links
+         (uid,mission_type,mission_id,service_vertical,status,amount_minor,currency,ledger_transaction_id,idempotency_key,metadata)
+         VALUES (?,?,?,?,'paid',?,'XAF',?,?,?)`,
+        [payment.uid,payment.missionType,payment.missionId,payment.serviceVertical,
+         payment.amountMinor,transactionId,payment.idempotencyKey,JSON.stringify(payment.metadata||{})],
+      );
+    }
+    if (input.servicePaymentUpdate) {
+      const update=input.servicePaymentUpdate;
+      const [updated]=await connection.execute<any>(
+        `UPDATE service_payment_links SET status='refunded',refund_ledger_transaction_id=?,refunded_at=UTC_TIMESTAMP(3)
+         WHERE mission_type=? AND mission_id=? AND status='paid' AND refund_ledger_transaction_id IS NULL`,
+        [transactionId,update.missionType,update.missionId],
+      );
+      if(updated.affectedRows!==1)throw new Error('SERVICE_PAYMENT_NOT_REFUNDABLE');
+    }
+    if (input.outboxEvent) {
+      const event=input.outboxEvent;
+      await connection.execute(
+        `INSERT IGNORE INTO outbox_events (event_key,event_type,aggregate_id,payload,status)
+         VALUES (?,?,?,?,'pending')`,
+        [event.eventKey,event.eventType,event.aggregateId,JSON.stringify(event.payload)],
+      );
+    }
     return { transactionId, duplicate: false };
   });
 }
@@ -123,7 +153,8 @@ export async function postBusTicketSettlement(input: {
   ticketId: string; passengerUid: string; agencyUid: string; tripId: string;
   ticketFareMinor: number; platformFeeMinor?: number; idempotencyKey: string;
 }) {
-  const fee = input.platformFeeMinor ?? 20000;
+  const fee = 20000;
+  if (input.platformFeeMinor !== undefined && input.platformFeeMinor !== fee) throw new Error('BUS_PLATFORM_FEE_FIXED_AT_200_XAF');
   assertPositiveInteger(input.ticketFareMinor, 'ticket_fare_minor');
   if (!Number.isSafeInteger(fee) || fee < 0) throw new Error('INVALID_PLATFORM_FEE');
   const total = input.ticketFareMinor + fee;
@@ -135,6 +166,17 @@ export async function postBusTicketSettlement(input: {
     );
     if (existing.length) return { settlementId: existing[0].id, transactionId: existing[0].ledger_transaction_id, duplicate: true };
 
+    await connection.execute(
+      `INSERT IGNORE INTO wallets (uid,currency,available_balance_minor,total_earned_minor,status)
+       VALUES (?,'XAF',0,0,'active'),(?,'XAF',0,0,'active')`,
+      [input.passengerUid,input.agencyUid],
+    );
+    await connection.execute(
+      `INSERT IGNORE INTO ledger_accounts (owner_uid,kind,currency,balance_minor,status)
+       VALUES (?,'user_wallet','XAF',0,'active'),(?,'agency_wallet','XAF',0,'active'),
+       ('__PLATFORM__','platform_fees','XAF',0,'active')`,
+      [input.passengerUid,input.agencyUid],
+    );
     const [accounts] = await connection.execute<RowDataPacket[]>(
       `SELECT id,owner_uid,kind,balance_minor,currency,status FROM ledger_accounts
        WHERE (owner_uid = ? AND kind = 'user_wallet') OR
@@ -193,6 +235,20 @@ export async function postBusTicketSettlement(input: {
        VALUES (?,?,?,?,?,'XAF',?,?,?,?)`,
       [settlementId,input.ticketId,input.passengerUid,input.agencyUid,input.tripId,
        input.ticketFareMinor,fee,total,ledgerId],
+    );
+    await connection.execute(
+      `INSERT INTO service_payment_links
+       (uid,mission_type,mission_id,service_vertical,status,amount_minor,currency,ledger_transaction_id,idempotency_key,metadata)
+       VALUES (?,'Bus',?,'bus','paid',?,'XAF',?,?,?)`,
+      [input.passengerUid,input.ticketId,total,ledgerId,input.idempotencyKey,
+       JSON.stringify({tripId:input.tripId,agencyUid:input.agencyUid,ticketFareMinor:input.ticketFareMinor,platformFeeMinor:fee})],
+    );
+    await connection.execute(
+      `INSERT IGNORE INTO outbox_events (event_key,event_type,aggregate_id,payload,status)
+       VALUES (?,'bus.ticket.paid',?,?,'pending')`,
+      [`bus-ticket-paid:${input.ticketId}`,input.ticketId,
+       JSON.stringify({ticketId:input.ticketId,tripId:input.tripId,passengerUid:input.passengerUid,
+         agencyUid:input.agencyUid,ticketFareMinor:input.ticketFareMinor,platformFeeMinor:fee,totalPaidMinor:total})],
     );
     return { settlementId, transactionId: ledgerId, ticketFareMinor: input.ticketFareMinor,
       platformFeeMinor: fee, totalPaidMinor: total, duplicate: false };
