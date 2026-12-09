@@ -56,7 +56,7 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const [roleOptions,setRoleOptions] = useState<Array<{value:string;label:string;icon:string}>>(FALLBACK_ROLE_OPTIONS);
     useEffect(()=>{
         fetch('/api/admin/roles',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
-            if(Array.isArray(j?.roles))setRoleOptions(j.roles.map((r:any)=>({value:r.slug,label:r.name,icon:r.isSystem?'🛡️':'🔑'})));
+            if(Array.isArray(j?.roles))setRoleOptions(j.roles.filter((r:any)=>r.isSystem).map((r:any)=>({value:r.slug,label:r.name,icon:'🛡️'})));
         }).catch(()=>undefined);
     },[]);
 
