@@ -142,7 +142,7 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
       await connection.execute(
         `INSERT IGNORE INTO outbox_events (event_key,event_type,aggregate_id,payload,status)
          VALUES (?,?,?,?,'pending')`,
-        [event.eventKey,event.eventType,event.aggregateId,JSON.stringify(event.payload)],
+        [event.eventKey,event.eventType,event.aggregateId,JSON.stringify({...event.payload,ledgerTransactionId:transactionId})],
       );
     }
     return { transactionId, duplicate: false };
@@ -248,7 +248,7 @@ export async function postBusTicketSettlement(input: {
        VALUES (?,'bus.ticket.paid',?,?,'pending')`,
       [`bus-ticket-paid:${input.ticketId}`,input.ticketId,
        JSON.stringify({ticketId:input.ticketId,tripId:input.tripId,passengerUid:input.passengerUid,
-         agencyUid:input.agencyUid,ticketFareMinor:input.ticketFareMinor,platformFeeMinor:fee,totalPaidMinor:total})],
+         agencyUid:input.agencyUid,ticketFareMinor:input.ticketFareMinor,platformFeeMinor:fee,totalPaidMinor:total,ledgerTransactionId:ledgerId})],
     );
     return { settlementId, transactionId: ledgerId, ticketFareMinor: input.ticketFareMinor,
       platformFeeMinor: fee, totalPaidMinor: total, duplicate: false };
