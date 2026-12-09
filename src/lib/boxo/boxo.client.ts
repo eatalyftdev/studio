@@ -104,7 +104,16 @@ export class BoxoPlatformClient {
   }
 
   /** `POST /api/v1/connect/` — identity handoff (host already knows user). */
-  async connect(body: BoxoConnectRequest): Promise<BoxoConnectResponse> {
+  async connect(request: BoxoConnectRequest): Promise<BoxoConnectResponse> {
+    // The Direct Connect reference schema names this field "user_data", while
+    // one published example uses "user". Default to the schema; allow the
+    // Boxo sandbox-confirmed variant to be selected without changing code.
+    const userField = process.env.BOXO_CONNECT_USER_FIELD?.trim().toLowerCase() === 'user'
+      ? 'user'
+      : 'user_data';
+    const body = userField === 'user'
+      ? { client_id: request.client_id, app_id: request.app_id, user: request.user_data }
+      : request;
     // Direct Connect uses partnership-level IP allowlisting or request signing,
     // not the Host App Basic-auth header used by the inbound payment callbacks.
     return this.request('/connect/', { method: 'POST', body, auth: false });
