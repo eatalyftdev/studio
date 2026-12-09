@@ -9,6 +9,7 @@ export interface FirebaseProfileInput {
   role?: string;
   emailVerified?: boolean;
   phoneVerified?: boolean;
+  status?: 'active'|'pending';
   profile?: Record<string, unknown>;
 }
 
@@ -41,19 +42,20 @@ export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
         `UPDATE users SET
           email=COALESCE(?,email),email_normalized=COALESCE(?,email_normalized),
           phone=COALESCE(?,phone),full_name=?,profile_json=COALESCE(?,profile_json),
+          status=IF(status='pending' AND ?='active','active',status),
           email_verified_at=COALESCE(email_verified_at,IF(?,UTC_TIMESTAMP(3),NULL)),
           phone_verified_at=COALESCE(phone_verified_at,IF(?,UTC_TIMESTAMP(3),NULL)),
           updated_at=UTC_TIMESTAMP(3)
          WHERE uid=?`,
-        [email,emailNormalized,phone,fullName,profileJson,input.emailVerified ? 1 : 0,
+        [email,emailNormalized,phone,fullName,profileJson,input.status || 'active',input.emailVerified ? 1 : 0,
          input.phoneVerified ? 1 : 0,input.uid],
       );
     } else {
       await connection.execute(
         `INSERT INTO users
           (uid,email,email_normalized,phone,full_name,status,email_verified_at,phone_verified_at,profile_json)
-         VALUES (?,?,?,?,?,'active',IF(?,UTC_TIMESTAMP(3),NULL),IF(?,UTC_TIMESTAMP(3),NULL),?)`,
-        [input.uid,email,emailNormalized,phone,fullName,input.emailVerified ? 1 : 0,
+         VALUES (?,?,?,?,?,?,IF(?,UTC_TIMESTAMP(3),NULL),IF(?,UTC_TIMESTAMP(3),NULL),?)`,
+        [input.uid,email,emailNormalized,phone,fullName,input.status || 'active',input.emailVerified ? 1 : 0,
          input.phoneVerified ? 1 : 0,profileJson],
       );
     }
@@ -61,7 +63,7 @@ export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
     const [userRows] = await connection.execute<RowDataPacket[]>(
       'SELECT status FROM users WHERE uid=? FOR UPDATE',[input.uid],
     );
-    if (!userRows[0] || userRows[0].status !== 'active') throw new Error('USER_ACCOUNT_INACTIVE');
+    if (!userRows[0] || !['active','pending'].includes(String(userRows[0].status))) throw new Error('USER_ACCOUNT_INACTIVE');
 
     const [roleRows] = await connection.execute<RowDataPacket[]>(
       'SELECT id FROM roles WHERE slug=? LIMIT 1',[roleSlug],
@@ -83,6 +85,6 @@ export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
        VALUES (?,?,'XAF',0,'active')`,[input.uid,accountKind],
     );
 
-    return { uid:input.uid, role:roleSlug, status:'active' as const };
+    return { uid:input.uid, role:roleSlug, status:String(userRows[0].status) as 'active'|'pending' };
   });
 }
