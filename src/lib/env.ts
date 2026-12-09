@@ -55,7 +55,7 @@ export const BOOT_ENV: EnvSpec[] = [
   { key: 'CRON_SECRET', usedBy: 'src/app/api/fx/refresh/route.ts, vercel.json', purpose: 'Bearer token for scheduled FX refresh', boot: true, schema: minSecret(16) },
   { key: 'NEXT_PUBLIC_APP_URL', usedBy: 'src/lib/site.ts, auth callbacks, OTP links', purpose: 'Canonical app origin, no trailing slash', boot: true, schema: urlLike },
   { key: 'DB_HOST', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB server hostname or 127.0.0.1', boot: true },
-  { key: 'DB_PORT', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB TCP port (normally 3306)', boot: true, schema: z.string().regex(/^\\d{2,5}$/) },
+  { key: 'DB_PORT', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB TCP port (normally 3306)', boot: true, schema: z.string().regex(/^\d{2,5}$/) },
   { key: 'DB_USERNAME', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB application user', boot: true },
   { key: 'DB_PASSWORD', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB application password (never log)', boot: true, schema: z.string().min(1) },
   { key: 'DB_DATABASE', usedBy: 'src/lib/db/mysql.ts', purpose: 'MariaDB application database name', boot: true },
