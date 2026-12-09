@@ -69,21 +69,21 @@ export function TrustMarquee() {
         />
         <ul className="flex w-max gap-3 animate-marquee motion-reduce:animate-none group-hover/rows:[animation-play-state:paused]">
           {rowA.map((item, i) => {
-            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'];
+            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'] || Wallet;
             return <MarqueePill key={`a-${i}`} icon={Icon} label={item.label} />;
           })}
           {rowA.map((item, i) => {
-            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'];
+            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'] || Wallet;
             return <MarqueePill key={`a-${i + rowA.length}`} icon={Icon} label={item.label} />;
           })}
         </ul>
         <ul className="flex w-max gap-3 animate-marquee-reverse motion-reduce:animate-none group-hover/rows:[animation-play-state:paused] [animation-delay:-18s]">
           {rowB.map((item, i) => {
-            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'];
+            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'] || Wallet;
             return <MarqueePill key={`b-${i}`} icon={Icon} label={item.label} />;
           })}
           {rowB.map((item, i) => {
-            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'];
+            const Icon = SERVICE_ICONS[ACTIVE_SERVICES.find(s => s.marketingSlug === item.slug)?.icon ?? 'Wallet'] || Wallet;
             return <MarqueePill key={`b-${i + rowB.length}`} icon={Icon} label={item.label} />;
           })}
         </ul>
