@@ -13,7 +13,6 @@ import { getAuth, getDb } from '@/ai/firebase';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 const ADMIN_UID = process.env.ADMIN_UID || '';
-const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL || '';
 
 const ROLE_COLLECTION_MAP: Record<string, string> = {
     user: 'users', customer: 'users',
