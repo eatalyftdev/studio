@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
-import { dbQuery, dbExecute, withMysqlTransaction } from '@/lib/db/mysql';
+import { dbQuery, dbExecute } from '@/lib/db/mysql';
 
 const iso = (value: Date | string | null | undefined): string =>
   value instanceof Date ? value.toISOString() : value ? new Date(value).toISOString() : '';
