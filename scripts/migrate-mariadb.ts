@@ -9,12 +9,19 @@ loadEnvConfig(process.cwd());
 
 const database = process.env.DB_DATABASE;
 if (!database) throw new Error('DB_DATABASE is required');
-if (!database.endsWith('_staging') && process.env.ALLOW_NON_STAGING_MIGRATIONS !== 'true') {
-  throw new Error('SAFETY_STOP: migrations are restricted to *_staging databases. Set ALLOW_NON_STAGING_MIGRATIONS=true only after explicit production authorization.');
+if (database !== 'eatalyftcm_staging') {
+  throw new Error('SAFETY_STOP: this migration runner is restricted to eatalyftcm_staging.');
+}
+const databaseHost = process.env.DB_HOST || '127.0.0.1';
+if (!['127.0.0.1', 'localhost'].includes(databaseHost)) {
+  throw new Error('SAFETY_STOP: staging migrations require a local MariaDB host.');
+}
+if (process.env.DB_USERNAME !== 'eatalyftcm_staging') {
+  throw new Error('SAFETY_STOP: unexpected staging database username.');
 }
 
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || '127.0.0.1',
+  host: databaseHost,
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USERNAME,
   password: process.env.DB_PASSWORD,
@@ -34,53 +41,131 @@ export function splitStatements(sql: string): string[] {
   const statements: string[] = [];
   let delimiter = ';';
   let buffer = '';
+  let quote: "'" | '"' | '`' | null = null;
+  let escaped = false;
+  let blockComment = false;
 
-  const emitDelimitedStatements = () => {
-    const pieces = buffer.split(delimiter);
-    buffer = pieces.pop() ?? '';
-    for (const piece of pieces) {
-      const statement = piece.trim();
-      if (statement) statements.push(statement);
-    }
+  const emit = () => {
+    const statement = buffer.trim();
+    if (statement) statements.push(statement);
+    buffer = '';
   };
 
-  for (const line of sql.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+  const lines = sql.replace(/^\uFEFF/, '').split(/\r?\n/);
+
+  for (const line of lines) {
     const directive = line.trim().match(/^DELIMITER\s+(\S+)\s*$/i);
-    if (directive) {
-      if (delimiter === ';') emitDelimitedStatements();
-      if (buffer.trim()) {
-        throw new Error('SQL_PARSE_ERROR: DELIMITER changed before the previous statement was terminated.');
-      }
+
+    if (!quote && !blockComment && buffer.trim() === '' && directive) {
+      buffer = '';
       delimiter = directive[1];
       continue;
     }
 
-    buffer += line + '\n';
-    if (delimiter === ';') {
-      emitDelimitedStatements();
-    } else {
-      let delimiterIndex = buffer.indexOf(delimiter);
-      while (delimiterIndex !== -1) {
-        const statement = buffer.slice(0, delimiterIndex).trim();
-        if (statement) statements.push(statement);
-        buffer = buffer.slice(delimiterIndex + delimiter.length);
-        delimiterIndex = buffer.indexOf(delimiter);
+    let lineComment = false;
+
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      const next = line[i + 1];
+
+      if (lineComment) break;
+
+      if (blockComment) {
+        if (ch === '*' && next === '/') {
+          blockComment = false;
+          i++;
+        }
+        continue;
       }
+
+      if (quote) {
+        buffer += ch;
+
+        if (escaped) {
+          escaped = false;
+          continue;
+        }
+
+        if (ch === '\\' && quote !== '`') {
+          escaped = true;
+          continue;
+        }
+
+        if (ch === quote) {
+          if (next === quote) {
+            buffer += next;
+            i++;
+          } else {
+            quote = null;
+          }
+        }
+        continue;
+      }
+
+      if (ch === "'" || ch === '"' || ch === '`') {
+        quote = ch;
+        buffer += ch;
+        continue;
+      }
+
+      if (ch === '#') {
+        lineComment = true;
+        continue;
+      }
+
+      if (ch === '-' && next === '-' &&
+          (i + 2 >= line.length || /\s/.test(line[i + 2]))) {
+        lineComment = true;
+        i++;
+        continue;
+      }
+
+      if (ch === '/' && next === '*') {
+        blockComment = true;
+        i++;
+        continue;
+      }
+
+      if (line.startsWith(delimiter, i)) {
+        emit();
+        i += delimiter.length - 1;
+        continue;
+      }
+
+      buffer += ch;
     }
+
+    buffer += '\n';
+  }
+
+  if (quote) {
+    throw new Error('SQL_PARSE_ERROR: unterminated quoted string or identifier.');
+  }
+
+  if (blockComment) {
+    throw new Error('SQL_PARSE_ERROR: unterminated block comment.');
   }
 
   if (buffer.trim()) {
-    throw new Error(`SQL_PARSE_ERROR: migration ended with an unterminated statement using delimiter "${delimiter}".`);
+    throw new Error(
+      `SQL_PARSE_ERROR: migration ended with an unterminated statement using delimiter "${delimiter}".`
+    );
   }
+
   if (delimiter !== ';') {
-    throw new Error(`SQL_PARSE_ERROR: migration did not restore the default delimiter (currently "${delimiter}").`);
+    throw new Error(
+      `SQL_PARSE_ERROR: migration did not restore the default delimiter (currently "${delimiter}").`
+    );
   }
+
   return statements;
 }
-
 async function main() {
   const directory = join(process.cwd(), 'database', 'migrations');
-  const files = (await readdir(directory)).filter((file) => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(file)).sort();
+  const files = (await readdir(directory)).filter((file) => /^\d+_[a-z0-9_-]+\.sql$/i.test(file)).sort();
+  if (files.length === 0) {
+    throw new Error('NO_MIGRATIONS_FOUND: refusing to continue because no numbered SQL migration files were discovered.');
+  }
 
   // Parse-only validation: does not open a DB connection or execute SQL.
   if (process.argv.includes('--dry-run')) {
