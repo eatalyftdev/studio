@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { RowDataPacket } from 'mysql2/promise';
 import { dbQuery } from '@/lib/db/mysql';
-import { getSession, validateSession } from '@/lib/auth/session-store';
+import { validateSession } from '@/lib/auth/session-store';
 import { canonicalRole } from '@/lib/auth/role-canonical';
 import { verifySession, SESSION_COOKIE } from '@/lib/session-jwt';
 
