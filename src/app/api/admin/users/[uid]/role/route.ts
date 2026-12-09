@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2/promise';
-import { withMysqlTransaction } from '@/lib/db/mysql';
+import { withMysqlTransaction, dbExecute } from '@/lib/db/mysql';
 import { revokeAllSessions } from '@/lib/auth/session-store';
 import { isAdminRole } from '@/lib/auth/role-canonical';
 import { requireWebPermission } from '@/lib/auth/web-session';
@@ -39,6 +39,12 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
         'SELECT uid,status FROM users WHERE uid=? FOR UPDATE',[uid],
       );
       if(!targetRows.length)throw new Error('USER_NOT_FOUND');
+      const [targetRoleRows]=await connection.execute<RowDataPacket[]>(
+        `SELECT r.slug FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+         WHERE ur.uid=? AND ur.status='active' FOR UPDATE`,[uid],
+      );
+      if((targetRoleRows as Array<{slug:string}>).some(row=>row.slug==='super_admin') && gate.auth.role!=='superadmin')
+        throw new Error('SUPER_ADMIN_TARGET_PROTECTED');
       const [roleRows]=await connection.execute<RowDataPacket[]>(
         'SELECT id,slug FROM roles WHERE slug=? LIMIT 1',[roleSlug],
       );
@@ -84,15 +90,23 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
         );
         if(Number((countRows[0] as {total:number|string}).total)<1)throw new Error('SUPER_ADMIN_ASSIGNMENT_FAILED');
       }
+      const [remainingRoles]=await connection.execute<RowDataPacket[]>(
+        "SELECT role_id FROM user_roles WHERE uid=? AND status='active' LIMIT 1",[uid],
+      );
+      if(!remainingRoles.length)throw new Error('LAST_ROLE_REQUIRED');
     });
     // A changed role invalidates existing tokens/sessions so the user must
     // authenticate again and receive a token bound to the newly assigned role.
     await revokeAllSessions(uid);
+    await dbExecute(
+      'INSERT INTO audit_logs (actor_uid,action,entity_type,entity_id,metadata) VALUES (?,?,?,?,?)',
+      [gate.auth.uid,active?'role_assigned':'role_revoked','user',uid,JSON.stringify({roleSlug})],
+    );
     return NextResponse.json({success:true,uid,roleSlug,active});
   }catch(error){
     const message=error instanceof Error?error.message:'ROLE_ASSIGNMENT_FAILED';
     const status=message==='USER_NOT_FOUND'||message==='ROLE_NOT_FOUND'?404:
-      message==='SUPER_ADMIN_REVOCATION_RESTRICTED'?403:503;
+      ['SUPER_ADMIN_REVOCATION_RESTRICTED','SUPER_ADMIN_TARGET_PROTECTED','LAST_ROLE_REQUIRED'].includes(message)?403:503;
     console.error('[/api/admin/users/:uid/role] failed:',message);
     return NextResponse.json({error:message},{status});
   }
