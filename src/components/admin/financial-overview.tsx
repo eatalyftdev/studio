@@ -17,6 +17,7 @@ type Overview = {
   verticals: Array<{serviceVertical:string;transactions:number;grossMinor:number;feesMinor:number;netMinor:number}>;
   daily: Array<{day:string;grossMinor:number;feesMinor:number;netMinor:number;transactions:number}>;
   recentLedger: Array<{id:number;transaction_id:string;direction:string;amountMinor:number;currency:string;entry_type:string;reference:string|null;service_vertical:string|null;created_at:string}>;
+  busSettlement: {tickets:number;ticketFareMinor:number;platformFeeMinor:number;totalPaidMinor:number;recent:Array<{ticket_id:string;trip_id:string;agency_uid:string;passenger_uid:string;ticketFareMinor:number;platformFeeMinor:number;totalPaidMinor:number;created_at:string}>};
 };
 
 const money = (minor:number) => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'XAF',maximumFractionDigits:0}).format(minor/100);
@@ -63,6 +64,18 @@ export default function FinancialOverview() {
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-muted-foreground"><th className="py-2 pr-3">Service</th><th className="py-2 pr-3 text-right">Transactions</th><th className="py-2 pr-3 text-right">Gross</th><th className="py-2 pr-3 text-right">Fees</th><th className="py-2 text-right">Net</th></tr></thead><tbody>
       {(data?.verticals||[]).map(v=><tr key={v.serviceVertical} className="border-b last:border-0"><td className="py-3 pr-3 font-medium">{title(v.serviceVertical)}</td><td className="py-3 pr-3 text-right tabular-nums">{v.transactions.toLocaleString()}</td><td className="py-3 pr-3 text-right tabular-nums">{money(v.grossMinor)}</td><td className="py-3 pr-3 text-right tabular-nums">{money(v.feesMinor)}</td><td className="py-3 text-right tabular-nums">{money(v.netMinor)}</td></tr>)}
       {!loading && !data?.verticals.length && <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">No vertical transactions recorded.</td></tr>}
+      </tbody></table></div>
+    </CardContent></Card>
+    <Card><CardHeader><CardTitle>Bus ticket settlement</CardTitle><CardDescription>Each ticket is settled as ticket fare + separate 200 XAF platform fee = total paid. Amounts are stored in integer minor units.</CardDescription></CardHeader><CardContent>
+      <div className="grid gap-3 sm:grid-cols-4 mb-5">
+        <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Tickets settled</p><p className="mt-1 text-xl font-semibold">{loading?'—':(data?.busSettlement.tickets||0).toLocaleString()}</p></div>
+        <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Ticket fare</p><p className="mt-1 text-xl font-semibold">{loading?'—':money(data?.busSettlement.ticketFareMinor||0)}</p></div>
+        <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Platform fees</p><p className="mt-1 text-xl font-semibold">{loading?'—':money(data?.busSettlement.platformFeeMinor||0)}</p></div>
+        <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Total paid</p><p className="mt-1 text-xl font-semibold">{loading?'—':money(data?.busSettlement.totalPaidMinor||0)}</p></div>
+      </div>
+      <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-muted-foreground"><th className="py-2 pr-3">Ticket</th><th className="py-2 pr-3">Trip</th><th className="py-2 pr-3 text-right">Ticket fare</th><th className="py-2 pr-3 text-right">Platform fee</th><th className="py-2 text-right">Total paid</th></tr></thead><tbody>
+      {(data?.busSettlement.recent||[]).map(row=><tr key={row.ticket_id} className="border-b last:border-0"><td className="py-3 pr-3 font-mono text-xs">{row.ticket_id}</td><td className="py-3 pr-3">{row.trip_id}</td><td className="py-3 pr-3 text-right tabular-nums">{money(row.ticketFareMinor)}</td><td className="py-3 pr-3 text-right tabular-nums">{money(row.platformFeeMinor)}</td><td className="py-3 text-right font-semibold tabular-nums">{money(row.totalPaidMinor)}</td></tr>)}
+      {!loading && !data?.busSettlement.recent.length && <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">No bus tickets settled in MariaDB yet.</td></tr>}
       </tbody></table></div>
     </CardContent></Card>
     <Card><CardHeader><CardTitle>Recent ledger entries</CardTitle><CardDescription>Read-only financial audit trail; entries are immutable.</CardDescription></CardHeader><CardContent>
