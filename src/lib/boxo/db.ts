@@ -1,107 +1,60 @@
-/** Boxo webhook event ledger for idempotency, replay protection, and
- *  dead-letter tracking. Wraps the Supabase `public.boxo_webhook_events` table.
- *  Deliberately minimal - only what the webhook receiver needs.
- *
- *  Status machine (per event row):
- *    received    - we accepted the webhook and inserted the row (pre-processing)
- *    processing  - we are actively dispatching side effects
- *    processed   - all side effects completed successfully
- *    failed      - a side effect threw; the row is dead-lettered for retry
- *    dead        - unrecoverable; requires manual intervention
- */
+/** MariaDB-backed Boxo webhook inbox. Unique event_id provides replay protection. */
+import { dbQuery, dbExecute } from '@/lib/db/mysql';
+import type { RowDataPacket } from 'mysql2/promise';
 
-import { createClient } from '@supabase/supabase-js';
+export type BoxoWebhookStatus = 'received' | 'processing' | 'processed' | 'failed' | 'dead';
 
-// Initialize Supabase admin client (server-side only)
-const supa = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+function decodePayload(value: unknown) {
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value); } catch { return value; }
+}
 
-/** Get a webhook event by event_id (for replay protection/idempotency check). */
 export async function getByEventId(eventId: string) {
-  const { data, error } = await supa
-    .from('boxo_webhook_events')
-    .select('*')
-    .eq('event_id', eventId)
-    .single();
-
-  if (error || !data) return null;
-  return data;
+  const rows = await dbQuery<(RowDataPacket & Record<string, unknown>)[]>(
+    'SELECT id,event_id,event_type,payload,status,error_message,attempts,received_at,updated_at,processed_at FROM boxo_webhook_events WHERE event_id = ? LIMIT 1',
+    [eventId],
+  );
+  if (!rows[0]) return null;
+  return { ...rows[0], payload: decodePayload(rows[0].payload) };
 }
 
-/** Create a new webhook event record (records receipt for idempotency). */
 export async function create(event: {
-  event_id: string;
-  event_type: string;
-  payload: Record<string, unknown>;
-  received_at: Date;
+  event_id: string; event_type: string; payload: Record<string, unknown>; received_at: Date;
 }) {
-  const { data, error } = await supa
-    .from('boxo_webhook_events')
-    .insert({
-      event_id: event.event_id,
-      event_type: event.event_type,
-      payload: event.payload,
-      received_at: event.received_at.toISOString(),
-      status: 'received',
-    })
-    .select()
-    .single();
-
-  if (error) {
-    console.error('[boxo/db] failed to create webhook event', error);
-    throw error;
-  }
-  return data;
+  await dbExecute(
+    `INSERT INTO boxo_webhook_events (event_id,event_type,payload,status,received_at)
+     VALUES (?,?,?,'received',?)`,
+    [event.event_id,event.event_type,JSON.stringify(event.payload),event.received_at],
+  );
+  return getByEventId(event.event_id);
 }
 
-/** Transition an event row through the status machine. */
-export async function updateStatus(
-  eventId: string,
-  status: 'received' | 'processing' | 'processed' | 'failed' | 'dead',
-  errorMessage?: string,
-): Promise<void> {
-  const update: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
-  if (errorMessage !== undefined) update.error_message = errorMessage;
-
-  const { error } = await supa
-    .from('boxo_webhook_events')
-    .update(update)
-    .eq('event_id', eventId);
-
-  if (error) {
-    console.error('[boxo/db] failed to update webhook event status', { eventId, status, error });
-    throw error;
+export async function updateStatus(eventId: string, status: BoxoWebhookStatus, errorMessage?: string): Promise<void> {
+  const processed = status === 'processed' ? new Date() : null;
+  const result = await dbExecute(
+    `UPDATE boxo_webhook_events
+       SET status = ?, error_message = ?, attempts = attempts + IF(? IN ('processing','failed'),1,0),
+           processed_at = COALESCE(?,processed_at), updated_at = CURRENT_TIMESTAMP(3)
+     WHERE event_id = ?`,
+    [status,errorMessage ?? null,status,processed,eventId],
+  );
+  if (result.affectedRows === 0) {
+    const existing = await getByEventId(eventId);
+    if (!existing) throw new Error(`BOXO_EVENT_NOT_FOUND: ${eventId}`);
   }
 }
 
-/** Fetch failed events for a retry sweep (status = 'failed', ordered oldest first). */
-export async function listFailed(limit: number = 50) {
-  const { data, error } = await supa
-    .from('boxo_webhook_events')
-    .select('*')
-    .eq('status', 'failed')
-    .order('updated_at', { ascending: true })
-    .limit(limit);
-
-  if (error) {
-    console.error('[boxo/db] failed to list failed webhook events', error);
-    return [];
-  }
-  return data || [];
+export async function listFailed(limit = 50) {
+  const safeLimit = Math.min(200,Math.max(1,Math.floor(limit)));
+  const rows = await dbQuery<(RowDataPacket & Record<string, unknown>)[]>(
+    `SELECT id,event_id,event_type,payload,status,error_message,attempts,received_at,updated_at,processed_at
+       FROM boxo_webhook_events WHERE status = 'failed' ORDER BY updated_at ASC LIMIT ${safeLimit}`,
+  );
+  return rows.map(row => ({ ...row, payload: decodePayload(row.payload) }));
 }
 
-/** Mark an event as dead (unrecoverable, needs manual intervention). */
-export async function markDead(eventId: string, reason: string): Promise<void> {
-  await updateStatus(eventId, 'dead', reason);
+export async function markDead(eventId: string, reason: string) {
+  await updateStatus(eventId,'dead',reason);
 }
 
-/* ── Re-exported namespace for webhook route imports ───────────────────── */
-export const boxoWebhookEvents = {
-  getByEventId,
-  create,
-  updateStatus,
-  listFailed,
-  markDead,
-};
+export const boxoWebhookEvents = { getByEventId, create, updateStatus, listFailed, markDead };
