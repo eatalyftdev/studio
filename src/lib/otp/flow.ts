@@ -202,8 +202,8 @@ export async function verifyCode(input: { phoneDigits: string; code: string; ip:
   if (input.ip) {
     await recordIpSuccess(input.ip).catch(() => {});
   }
-  // A number is "registered" only now; reserve it and advance the session.
-  await reservePhone(input.phoneDigits, 'registered');
+  // OTP possession is proven here, but the phone is not reserved as a
+  // registered account until MariaDB profile creation commits successfully.
   const nonce = randomUUID();
   const { token, hash } = issueSignupToken(input.phoneDigits, 'PHONE_VERIFIED', nonce);
   await putSignupSession({
