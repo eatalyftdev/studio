@@ -165,7 +165,16 @@ export function buildCookieAttributes(opts: { clearing?: boolean; rememberMe?: b
   };
 } {
   const isProd = process.env.NODE_ENV === 'production';
-  const apex = process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm';
+  const apex = (process.env.NEXT_PUBLIC_APEX_DOMAIN || 'eatalyft.cm').toLowerCase();
+  let appHost = apex;
+  try {
+    appHost = new URL(process.env.NEXT_PUBLIC_APP_URL || `https://${apex}`).hostname.toLowerCase();
+  } catch {
+    appHost = apex;
+  }
+  // Production and staging must not share browser session cookies. Only the
+  // canonical apex app uses the shared subdomain cookie; staging stays host-only.
+  const shareAcrossSubdomains = appHost === apex || appHost === `www.${apex}`;
   return {
     name: SESSION_COOKIE,
     value: '',
@@ -179,7 +188,7 @@ export function buildCookieAttributes(opts: { clearing?: boolean; rememberMe?: b
         : opts.rememberMe
           ? SESSION_EXTENDED_MAX_AGE_SECONDS
           : SESSION_MAX_AGE_SECONDS,
-      ...(isProd ? { domain: '.' + apex } : {}),
+      ...(isProd && shareAcrossSubdomains ? { domain: '.' + apex } : {}),
     },
   };
 }
