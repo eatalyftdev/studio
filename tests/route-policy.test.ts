@@ -7,6 +7,9 @@ import {
   canAccessPanel,
   evaluateAccess,
   classifyRoute,
+  isAuthPage,
+  isRoleAuthEntryPath,
+  requiresAuth,
 } from '../src/lib/route-policy';
 import { ACTIVE_SERVICES, getActiveAppRoutes } from '../src/lib/services-config';
 
