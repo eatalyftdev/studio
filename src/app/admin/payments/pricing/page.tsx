@@ -113,6 +113,7 @@ export default function ServicePricingPage() {
             min="0"
             max="100"
             step="0.1"
+            disabled={!canManage || loading || saving}
             value={String(policy.platformFeePercent)}
             onChange={(e) => setPolicy((p) => ({ ...p, platformFeePercent: Number(e.target.value) }))}
           />
@@ -139,6 +140,7 @@ export default function ServicePricingPage() {
                   min="0"
                   max="100"
                   step="0.1"
+                  disabled={!canManage || loading || saving}
                   value={String(policy.boxoMarkupPercent[key])}
                   onChange={(e) => setPolicy((p) => ({
                     ...p,
