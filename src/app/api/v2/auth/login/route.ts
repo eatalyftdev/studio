@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { adminAuth } from '@/lib/firebase/admin';
+import { canonicalRole } from '@/lib/auth/role-canonical';
 import { dbQuery, dbExecute } from '@/lib/db/mysql';
 import { signAccessToken, signRefreshToken } from '@/lib/auth/jwt-tokens';
 import { createSession, rotateRefreshToken } from '@/lib/auth/session-store';
@@ -54,13 +55,14 @@ export async function POST(request:NextRequest) {
        FROM users u
        INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
        INNER JOIN roles r ON r.id=ur.role_id
-       WHERE u.uid=? AND u.email_normalized=? AND u.status IN ('active','suspended','deleted')
+       WHERE u.uid=? AND u.email_normalized=? AND u.status IN ('active','pending','suspended','deleted')
        ORDER BY ur.is_primary DESC,r.slug ASC`,
       [decoded.uid,email],
     );
     if(!rows.length)return NextResponse.json({error:'PROFILE_NOT_FOUND',message:'Your Firebase account has no EataLyft profile yet.'},{status:403});
-    const selected=parsed.data.role ? rows.find(row=>row.role_slug===parsed.data.role) : rows[0];
+    const selected=parsed.data.role ? rows.find(row=>canonicalRole(row.role_slug)===canonicalRole(parsed.data.role!)) : rows[0];
     if(!selected)return NextResponse.json({error:'INVALID_ROLE',message:'This role is not assigned to your account.'},{status:403});
+    if(selected.status==='pending')return NextResponse.json({error:'ACCOUNT_PENDING',message:'Your account is awaiting approval.'},{status:403});
     if(selected.status==='suspended')return NextResponse.json({error:'ACCOUNT_SUSPENDED'},{status:403});
     if(selected.status==='deleted')return NextResponse.json({error:'ACCOUNT_DELETED'},{status:403});
     const role=selected.role_slug as UserRole;
