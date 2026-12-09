@@ -17,6 +17,7 @@ const CreateSchema=z.object({
   fullName:z.string().trim().min(2).max(160),
   phone:z.string().trim().min(6).max(32).optional().or(z.literal('')),
   role:z.string().min(1).max(80),
+  profile:z.record(z.string(),z.unknown()).optional(),
 });
 
 export async function GET(request:NextRequest){
@@ -85,7 +86,7 @@ export async function POST(request:NextRequest){
     await ensureFirebaseUserProfile({
       uid:user.uid,email:user.email,phone:user.phoneNumber||data.phone||null,
       fullName:data.fullName,role:data.role,emailVerified:false,phoneVerified:false,
-      profile:{provisionedBy:gate.auth.uid,provisionedAt:new Date().toISOString()},
+      profile:{...(data.profile||{}),provisionedBy:gate.auth.uid,provisionedAt:new Date().toISOString()},
     });
     return NextResponse.json({success:true,uid:user.uid},{status:201});
   }catch(error){
