@@ -80,8 +80,8 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
         );
         if(primary.length && Number((primary[0] as {is_primary:number}).is_primary)===1){
           await connection.execute(
-            `UPDATE user_roles SET is_primary=1
-             WHERE uid=? AND status='active' ORDER BY assigned_at ASC LIMIT 1`,
+            `UPDATE user_roles ur JOIN roles r ON r.id=ur.role_id SET ur.is_primary=1
+             WHERE ur.uid=? AND ur.status='active' AND r.is_system=1 ORDER BY ur.assigned_at ASC LIMIT 1`,
             [uid],
           );
         }
@@ -96,7 +96,8 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
         if(Number((countRows[0] as {total:number|string}).total)<1)throw new Error('SUPER_ADMIN_ASSIGNMENT_FAILED');
       }
       const [remainingRoles]=await connection.execute<RowDataPacket[]>(
-        "SELECT role_id FROM user_roles WHERE uid=? AND status='active' LIMIT 1",[uid],
+        `SELECT ur.role_id FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+         WHERE ur.uid=? AND ur.status='active' AND ur.is_primary=1 AND r.is_system=1 LIMIT 1`,[uid],
       );
       if(!remainingRoles.length)throw new Error('LAST_ROLE_REQUIRED');
     });
