@@ -21,7 +21,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAccessToken } from './jwt-tokens';
 import { validateSession } from './session-store';
-import { collectionForRole, isValidRole } from './collections';
+import { isValidRole } from './collections';
+import { dbQuery } from '@/lib/db/mysql';
+import type { RowDataPacket } from 'mysql2/promise';
 import { getClientIp, serverRateLimit, rateLimitResponse, corsHeaders, handleCors } from '@/lib/api-auth';
 import type { UserRole, AccessTokenPayload } from './types';
 import type { JWTPayload } from 'jose';
@@ -82,26 +84,21 @@ async function extractAndVerify(request: NextRequest): Promise<
     };
   }
 
-  // Verify the user account is not suspended
+  // MariaDB is authoritative for account status. Fail closed if the profile
+  // cannot be found or the database is unavailable.
   try {
-    const { getAdminFirestore } = await import('@/lib/firebase-admin');
-    const firestore = getAdminFirestore();
-    if (!firestore) throw new Error('Firestore not initialized');
-    const col = collectionForRole(payload.role as UserRole);
-    const userSnap = await firestore.collection(col).doc(payload.uid).get();
-    if (userSnap.exists) {
-      const status = userSnap.data()?.status as string | undefined;
-      if (status === 'suspended') {
-        return {
-          error: NextResponse.json(
-            { error: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Contact support.' },
-            { status: 403 }
-          ),
-        };
-      }
+    const users = await dbQuery<(RowDataPacket & {status:string})[]>(
+      'SELECT status FROM users WHERE uid=? LIMIT 1',[payload.uid],
+    );
+    if (!users[0]) {
+      return { error: NextResponse.json({error:'PROFILE_NOT_FOUND',message:'User profile is not registered.'},{status:403}) };
     }
-  } catch {
-    // Non-blocking — if Firestore is unavailable don't block valid sessions
+    if (users[0].status !== 'active') {
+      return { error: NextResponse.json({error:'ACCOUNT_SUSPENDED',message:'Your account is not active.'},{status:403}) };
+    }
+  } catch (error) {
+    console.error('[auth/guard] MariaDB profile check failed',error);
+    return { error: NextResponse.json({error:'AUTH_DATABASE_UNAVAILABLE'},{status:503}) };
   }
 
   return {
