@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { useRequireRole } from '@/hooks/use-require-role';
 import { useAdminApi } from '@/components/admin/use-admin-api';
 import { AdminPageHeader } from '@/components/admin/admin-ui';
 import { Input } from '@/components/ui/input';
@@ -34,7 +33,6 @@ const DEFAULT_POLICY: PricingPolicy = {
 };
 
 export default function ServicePricingPage() {
-  useRequireRole(['admin', 'super_admin', 'superAdmin', 'superadmin']);
   const { call } = useAdminApi();
   const [policy, setPolicy] = React.useState<PricingPolicy>(DEFAULT_POLICY);
   const [loading, setLoading] = React.useState(true);
