@@ -15,7 +15,16 @@ const TABLES = [
 
 export const GET = withAdminAuth(async (_request: NextRequest) => {
   // This diagnostic endpoint is for protected staging verification only.
-  if (process.env.NODE_ENV === 'production') {
+  const configuredHost = (() => {
+    try {
+      return new URL(process.env.NEXT_PUBLIC_APP_URL || '').hostname.toLowerCase().replace(/^www\\./, '');
+    } catch {
+      return '';
+    }
+  })();
+  // Next.js uses NODE_ENV=production for staging builds too. Hide this
+  // diagnostic only on the real production hostname, not staging.eatalyft.cm.
+  if (process.env.NODE_ENV === 'production' && configuredHost === 'eatalyft.cm') {
     return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   }
 
