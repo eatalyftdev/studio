@@ -1,197 +1,94 @@
 /**
- * @fileOverview POST /api/v2/auth/login
- *
- * Authenticates a user against their role-scoped Firestore collection.
- *
- * Body:
- *   { email: string, password: string, role?: string }
- *
- * Flow:
- *   1. Look up email in user_index (fast — no need to scan all collections)
- *   2. If role provided, validate it matches the index entry
- *   3. Fetch full user doc from the role collection
- *   4. bcrypt.compare(password, doc.passwordHash)
- *   5. Reject if account is suspended
- *   6. Update lastLoginAt
- *   7. Mint access + refresh tokens
- *   8. Persist new session (old sessions remain unless explicitly revoked)
- *   9. Return token pair
+ * Firebase Authentication sign-in + MariaDB application session exchange.
+ * The application never stores or compares user passwords.
  */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import bcrypt from 'bcryptjs';
-import { v4 as uuidv4 } from 'uuid';
-import { FieldValue } from 'firebase-admin/firestore';
-
-import { findByEmail } from '@/lib/auth/user-index';
-import { collectionForRole } from '@/lib/auth/collections';
+import { randomUUID } from 'node:crypto';
+import type { RowDataPacket } from 'mysql2/promise';
+import { adminAuth } from '@/lib/firebase/admin';
+import { dbQuery, dbExecute } from '@/lib/db/mysql';
 import { signAccessToken, signRefreshToken } from '@/lib/auth/jwt-tokens';
-import { createSession } from '@/lib/auth/session-store';
-import { ACCESS_TTL } from '@/lib/auth/types';
-import type { UserRole } from '@/lib/auth/types';
+import { createSession, rotateRefreshToken } from '@/lib/auth/session-store';
+import { ACCESS_TTL, type UserRole } from '@/lib/auth/types';
 import { getClientIp, serverRateLimit, rateLimitResponse, handleCors } from '@/lib/api-auth';
 
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
 
-// ─── Validation ───────────────────────────────────────────────────────────────
+const LoginSchema=z.object({email:z.string().email(),password:z.string().min(1),role:z.string().optional()});
 
-const LoginSchema = z.object({
-  email:    z.string().email(),
-  password: z.string().min(1),
-  role:     z.string().optional(),
-});
+async function firebaseEmailSignin(email:string,password:string) {
+  const apiKey=process.env.FIREBASE_API_KEY || process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+  if(!apiKey)throw new Error('FIREBASE_API_KEY_NOT_CONFIGURED');
+  const response=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,{
+    method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({email,password,returnSecureToken:true}),
+  });
+  const payload=await response.json();
+  if(!response.ok)throw new Error(payload?.error?.message || 'INVALID_CREDENTIALS');
+  return payload as {localId:string;idToken:string;email:string};
+}
 
-// ─── Handler ──────────────────────────────────────────────────────────────────
+export async function POST(request:NextRequest) {
+  const preflight=handleCors(request);if(preflight)return preflight;
+  const ip=getClientIp(request);
+  const limit=serverRateLimit(ip,'/api/v2/auth/login',8,60_000);
+  if(!limit.allowed)return rateLimitResponse(limit.resetAt);
+  let body:unknown;
+  try{body=await request.json();}catch{return NextResponse.json({error:'INVALID_JSON'},{status:400});}
+  const parsed=LoginSchema.safeParse(body);
+  if(!parsed.success)return NextResponse.json({error:'VALIDATION_ERROR',issues:parsed.error.issues},{status:400});
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
-  const preflight = handleCors(request);
-  if (preflight) return preflight;
+  try{
+    const email=parsed.data.email.trim().toLowerCase();
+    const firebase=await firebaseEmailSignin(email,parsed.data.password);
+    const decoded=await adminAuth.verifyIdToken(firebase.idToken);
+    if(decoded.uid!==firebase.localId)throw new Error('FIREBASE_UID_MISMATCH');
 
-  const ip = getClientIp(request);
-  // Tighter rate limit on login to slow brute-force
-  const rl = serverRateLimit(ip, '/api/v2/auth/login', 10, 60_000);
-  if (!rl.allowed) return rateLimitResponse(rl.resetAt);
-
-  // 1. Parse + validate
-  let body: unknown;
-  try { body = await request.json(); } catch {
-    return NextResponse.json({ error: 'INVALID_JSON' }, { status: 400 });
-  }
-
-  const parsed = LoginSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'VALIDATION_ERROR', issues: parsed.error.issues },
-      { status: 400 }
+    const rows=await dbQuery<(RowDataPacket & {
+      uid:string;email:string|null;phone:string|null;full_name:string;status:string;
+      profile_json:unknown;role_slug:string;
+    })[]>(
+      `SELECT u.uid,u.email,u.phone,u.full_name,u.status,u.profile_json,r.slug AS role_slug
+       FROM users u
+       INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
+       INNER JOIN roles r ON r.id=ur.role_id
+       WHERE u.uid=? AND u.email_normalized=? AND u.status IN ('active','suspended','deleted')
+       ORDER BY ur.is_primary DESC,r.slug ASC`,
+      [decoded.uid,email],
     );
-  }
+    if(!rows.length)return NextResponse.json({error:'PROFILE_NOT_FOUND',message:'Your Firebase account has no EataLyft profile yet.'},{status:403});
+    const selected=parsed.data.role ? rows.find(row=>row.role_slug===parsed.data.role) : rows[0];
+    if(!selected)return NextResponse.json({error:'INVALID_ROLE',message:'This role is not assigned to your account.'},{status:403});
+    if(selected.status==='suspended')return NextResponse.json({error:'ACCOUNT_SUSPENDED'},{status:403});
+    if(selected.status==='deleted')return NextResponse.json({error:'ACCOUNT_DELETED'},{status:403});
+    const role=selected.role_slug as UserRole;
 
-  const { email, password, role: roleHint } = parsed.data;
-  const normalizedEmail = email.toLowerCase().trim();
-
-  // 2. Look up in user_index
-  const indexEntry = await findByEmail(normalizedEmail);
-  if (!indexEntry) {
-    // Generic message to prevent user enumeration
-    return NextResponse.json(
-      { error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' },
-      { status: 401 }
-    );
-  }
-
-  // 3. If caller provided a role hint, verify it matches
-  if (roleHint && roleHint !== indexEntry.role) {
-    return NextResponse.json(
-      { error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' },
-      { status: 401 }
-    );
-  }
-
-  const userRole = indexEntry.role as UserRole;
-  const uid      = indexEntry.uid;
-
-  try {
-    const { getAdminFirestore } = await import('@/lib/firebase-admin');
-    const firestore = getAdminFirestore();
-
-    if (!firestore) {
-      return NextResponse.json(
-        { error: 'INTERNAL_ERROR', message: 'Firebase not configured on this server.' },
-        { status: 503 }
-      );
-    }
-
-    // 4. Fetch full user doc from role collection
-    const collection = collectionForRole(userRole);
-    const userSnap   = await firestore.collection(collection).doc(uid).get();
-
-    if (!userSnap.exists) {
-      return NextResponse.json(
-        { error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' },
-        { status: 401 }
-      );
-    }
-
-    const userData = userSnap.data()!;
-
-    // 5. Verify password
-    const storedHash: string = userData.passwordHash;
-    const isValid = await bcrypt.compare(password, storedHash);
-    if (!isValid) {
-      return NextResponse.json(
-        { error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' },
-        { status: 401 }
-      );
-    }
-
-    // 6. Check suspension / deletion (deleted accounts stay blocked)
-    if (userData.status === 'suspended') {
-      return NextResponse.json(
-        { error: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Contact support@eatalyft.cm.' },
-        { status: 403 }
-      );
-    }
-    if (userData.status === 'deleted' || userData.deleted === true) {
-      return NextResponse.json(
-        { error: 'ACCOUNT_DELETED', message: 'This account has been deleted. Contact support@eatalyft.cm to appeal.' },
-        { status: 403 }
-      );
-    }
-
-    // 7. Update lastLoginAt (non-blocking)
-    firestore.collection(collection).doc(uid).update({
-      lastLoginAt: FieldValue.serverTimestamp(),
-    }).catch(() => {});
-
-    // 8. Mint tokens
-    const tempId = uuidv4();
-    const [accessToken, refreshToken] = await Promise.all([
-      signAccessToken({ uid, role: userRole, sessionId: tempId }),
-      signRefreshToken({ uid, role: userRole, sessionId: tempId }),
+    await dbExecute('UPDATE users SET last_login_at=UTC_TIMESTAMP(3) WHERE uid=?',[decoded.uid]);
+    const tempId=randomUUID();
+    const tempRefresh=await signRefreshToken({uid:decoded.uid,role,sessionId:tempId});
+    const sessionId=await createSession({uid:decoded.uid,role,refreshToken:tempRefresh,ipAddress:ip,deviceInfo:request.headers.get('user-agent')||undefined});
+    const [accessToken,refreshToken]=await Promise.all([
+      signAccessToken({uid:decoded.uid,role,sessionId}),
+      signRefreshToken({uid:decoded.uid,role,sessionId}),
     ]);
-
-    // 9. Persist session
-    const sessionId = await createSession({
-      uid,
-      role:         userRole,
-      refreshToken,
-      ipAddress:    ip,
-      deviceInfo:   request.headers.get('user-agent') ?? undefined,
-    });
-
-    // Re-sign with real sessionId
-    const [finalAccess, finalRefresh] = await Promise.all([
-      signAccessToken({ uid, role: userRole, sessionId }),
-      signRefreshToken({ uid, role: userRole, sessionId }),
-    ]);
-
-    await firestore.collection('auth_sessions').doc(sessionId).update({
-      refreshToken: finalRefresh,
-    });
-
-    // 10. Return safe user profile (never expose passwordHash)
-    const { passwordHash: _omit, ...safeProfile } = userData;
-
+    await rotateRefreshToken(sessionId,refreshToken);
+    let profile=selected.profile_json;
+    if(typeof profile==='string'){try{profile=JSON.parse(profile);}catch{profile={};}}
     return NextResponse.json({
-      accessToken:  finalAccess,
-      refreshToken: finalRefresh,
-      expiresIn:    ACCESS_TTL[userRole],
-      role:         userRole,
-      uid,
-      user:         safeProfile,
+      accessToken,refreshToken,expiresIn:ACCESS_TTL[role],role,uid:decoded.uid,
+      user:{uid:decoded.uid,email:selected.email,phone:selected.phone,fullName:selected.full_name,status:selected.status,
+        role,profile:profile||{}},
     });
-
-  } catch (err: any) {
-    console.error('[/api/v2/auth/login] Error:', err);
-    return NextResponse.json(
-      { error: 'INTERNAL_ERROR', message: 'Login failed. Please try again.' },
-      { status: 500 }
-    );
+  }catch(error){
+    const message=error instanceof Error?error.message:'LOGIN_FAILED';
+    if(['INVALID_PASSWORD','EMAIL_NOT_FOUND','INVALID_LOGIN_CREDENTIALS','INVALID_CREDENTIALS'].includes(message)){
+      return NextResponse.json({error:'INVALID_CREDENTIALS',message:'Invalid email or password.'},{status:401});
+    }
+    console.error('[/api/v2/auth/login]',message);
+    return NextResponse.json({error:'LOGIN_FAILED',message:'Could not sign in. Please retry.'},{status:503});
   }
 }
 
-export function OPTIONS(request: NextRequest) {
-  return new NextResponse(null, { status: 204, headers: { 'Allow': 'POST, OPTIONS' } });
-}
+export function OPTIONS(){return new NextResponse(null,{status:204,headers:{Allow:'POST, OPTIONS'}});}

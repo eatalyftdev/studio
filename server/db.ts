@@ -1,17 +1,23 @@
-import { Pool } from "pg";
+/** Server database compatibility facade — MariaDB only. */
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbQuery, dbExecute, getMysqlPool } from '@/lib/db/mysql';
 
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
-  );
+export { getMysqlPool };
+
+export async function query<T extends RowDataPacket[] = RowDataPacket[]>(
+  sql: string,
+  params: unknown[] = [],
+): Promise<T> {
+  if (/\$\d+/.test(sql)) {
+    throw new Error('POSTGRES_PLACEHOLDERS_NOT_SUPPORTED: use MariaDB ? placeholders.');
+  }
+  return dbQuery<T>(sql,params);
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-
-export async function query<T = Record<string, unknown>>(
-  text: string,
-  params?: unknown[],
-): Promise<T[]> {
-  const result = await pool.query(text, params);
-  return result.rows as T[];
-}
+export const pool = {
+  query: async (sql:string,params:unknown[] = []) => {
+    const rows=await dbQuery(sql,params);
+    return {rows,rowCount:rows.length};
+  },
+  execute: dbExecute,
+};

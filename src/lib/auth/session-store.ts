@@ -1,116 +1,79 @@
 /**
- * @fileOverview EataLyft — Firestore Session Store
- *
- * Manages `auth_sessions` documents.
- *
- * Each login issues a NEW session document. On refresh, the old refresh
- * token is invalidated and a fresh one is written (rotation). On logout the
- * document is soft-deleted (revoked = true).
- *
- * Schema: see SessionDoc in types.ts
+ * MariaDB session repository. Refresh tokens are stored only as SHA-256 hashes.
  */
-
-import { v4 as uuidv4 } from 'uuid';
-import { FieldValue } from 'firebase-admin/firestore';
-import { COLLECTIONS } from './collections';
+import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbQuery, dbExecute } from '@/lib/db/mysql';
 import type { SessionDoc, UserRole } from './types';
 import { REFRESH_TTL } from './types';
 
-async function db() {
-  const { getAdminFirestore } = await import('@/lib/firebase-admin');
-  return getAdminFirestore();
-}
-
-// ─── Create ───────────────────────────────────────────────────────────────────
+const hashToken = (token:string) => createHash('sha256').update(token).digest('hex');
 
 export interface CreateSessionOpts {
-  uid: string;
-  role: UserRole;
-  refreshToken: string;
-  ipAddress?: string;
-  deviceInfo?: string;
+  uid:string; role:UserRole; refreshToken:string; ipAddress?:string; deviceInfo?:string;
 }
 
-/** Persist a new session document and return the sessionId. */
-export async function createSession(opts: CreateSessionOpts): Promise<string> {
-  const firestore = await db();
-  if (!firestore) throw new Error('Firestore not initialized');
-  const sessionId = uuidv4();
-  const expiresAt = Math.floor(Date.now() / 1000) + REFRESH_TTL;
-
-  const doc: Omit<SessionDoc, 'createdAt'> & { createdAt: any } = {
-    sessionId,
-    uid:          opts.uid,
-    role:         opts.role,
-    refreshToken: opts.refreshToken,
-    expiresAt,
-    createdAt:    FieldValue.serverTimestamp(),
-    ipAddress:    opts.ipAddress,
-    deviceInfo:   opts.deviceInfo,
-    revoked:      false,
-  };
-
-  await firestore.collection(COLLECTIONS.SESSIONS).doc(sessionId).set(doc);
+export async function createSession(opts:CreateSessionOpts):Promise<string> {
+  const sessionId=randomUUID();
+  const expiresAt=new Date(Date.now()+REFRESH_TTL*1000);
+  await dbExecute(
+    `INSERT INTO user_sessions (id,uid,refresh_token_hash,user_agent,ip_address,expires_at)
+     VALUES (?,?,?,?,?,?)`,
+    [sessionId,opts.uid,hashToken(opts.refreshToken),opts.deviceInfo?.slice(0,512) || null,
+     opts.ipAddress || null,expiresAt],
+  );
   return sessionId;
 }
 
-// ─── Read ─────────────────────────────────────────────────────────────────────
+type SessionRow = RowDataPacket & {
+  id:string; uid:string; refresh_token_hash:string|null; user_agent:string|null;
+  ip_address:string|null; expires_at:Date|string; revoked_at:Date|null; created_at:Date;
+};
 
-/** Fetch a session by ID. Returns null if not found. */
-export async function getSession(sessionId: string): Promise<SessionDoc | null> {
-  const firestore = await db();
-  if (!firestore) return null;
-  const snap = await firestore.collection(COLLECTIONS.SESSIONS).doc(sessionId).get();
-  if (!snap.exists) return null;
-  return snap.data() as SessionDoc;
+export async function getSession(sessionId:string):Promise<SessionDoc|null> {
+  const rows=await dbQuery<SessionRow[]>(
+    'SELECT id,uid,refresh_token_hash,user_agent,ip_address,expires_at,revoked_at,created_at FROM user_sessions WHERE id=? LIMIT 1',
+    [sessionId],
+  );
+  const row=rows[0];
+  if(!row)return null;
+  const expiry=new Date(row.expires_at).getTime();
+  return {
+    sessionId:row.id,uid:row.uid,role:'rider' as UserRole,
+    refreshToken:row.refresh_token_hash || '',
+    expiresAt:Math.floor(expiry/1000),
+    createdAt:row.created_at,
+    ipAddress:row.ip_address || undefined,
+    deviceInfo:row.user_agent || undefined,
+    revoked:Boolean(row.revoked_at),
+  };
 }
 
-// ─── Validate ─────────────────────────────────────────────────────────────────
-
-/** Return the session only if it is valid (not revoked, not expired). */
-export async function validateSession(sessionId: string): Promise<SessionDoc | null> {
-  const session = await getSession(sessionId);
-  if (!session) return null;
-  if (session.revoked) return null;
-  if (Math.floor(Date.now() / 1000) > session.expiresAt) return null;
+export async function validateSession(sessionId:string):Promise<SessionDoc|null> {
+  const session=await getSession(sessionId);
+  if(!session || session.revoked || session.expiresAt < Math.floor(Date.now()/1000))return null;
   return session;
 }
 
-// ─── Rotate Refresh Token ─────────────────────────────────────────────────────
-
-/** Replace the refresh token on an existing session (token rotation). */
-export async function rotateRefreshToken(sessionId: string, newRefreshToken: string): Promise<void> {
-  const firestore = await db();
-  if (!firestore) return;
-  const newExpiresAt = Math.floor(Date.now() / 1000) + REFRESH_TTL;
-  await firestore.collection(COLLECTIONS.SESSIONS).doc(sessionId).update({
-    refreshToken: newRefreshToken,
-    expiresAt:    newExpiresAt,
-  });
+export async function rotateRefreshToken(sessionId:string,newRefreshToken:string):Promise<void> {
+  const result=await dbExecute(
+    `UPDATE user_sessions SET refresh_token_hash=?,expires_at=?
+     WHERE id=? AND revoked_at IS NULL AND expires_at>UTC_TIMESTAMP(3)`,
+    [hashToken(newRefreshToken),new Date(Date.now()+REFRESH_TTL*1000),sessionId],
+  );
+  if(result.affectedRows!==1)throw new Error('SESSION_NOT_ACTIVE');
 }
 
-// ─── Revoke ───────────────────────────────────────────────────────────────────
-
-/** Soft-delete a session (logout). */
-export async function revokeSession(sessionId: string): Promise<void> {
-  const firestore = await db();
-  if (!firestore) return;
-  await firestore.collection(COLLECTIONS.SESSIONS).doc(sessionId).update({
-    revoked: true,
-  });
+export async function revokeSession(sessionId:string):Promise<void> {
+  await dbExecute('UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP(3)) WHERE id=?',[sessionId]);
 }
 
-/** Revoke ALL active sessions for a user (force re-login on all devices). */
-export async function revokeAllSessions(uid: string): Promise<void> {
-  const firestore = await db();
-  if (!firestore) return;
-  const snap = await firestore
-    .collection(COLLECTIONS.SESSIONS)
-    .where('uid', '==', uid)
-    .where('revoked', '==', false)
-    .get();
-
-  const batch = firestore.batch();
-  snap.docs.forEach(doc => batch.update(doc.ref, { revoked: true }));
-  await batch.commit();
+export async function revokeAllSessions(uid:string):Promise<void> {
+  await dbExecute(
+    'UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP(3)) WHERE uid=? AND revoked_at IS NULL',
+    [uid],
+  );
 }
+
+export function hashRefreshToken(token:string):string { return hashToken(token); }

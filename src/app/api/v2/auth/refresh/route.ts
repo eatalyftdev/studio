@@ -23,7 +23,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { verifyRefreshToken, signAccessToken, signRefreshToken } from '@/lib/auth/jwt-tokens';
-import { validateSession, rotateRefreshToken } from '@/lib/auth/session-store';
+import { validateSession, rotateRefreshToken, hashRefreshToken } from '@/lib/auth/session-store';
 import { ACCESS_TTL } from '@/lib/auth/types';
 import type { UserRole } from '@/lib/auth/types';
 import { getClientIp, serverRateLimit, rateLimitResponse, handleCors } from '@/lib/api-auth';
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   // 3. Validate refresh token matches stored value (rotation check)
-  if (session.refreshToken !== refreshToken) {
+  if (session.refreshToken !== hashRefreshToken(refreshToken)) {
     return NextResponse.json(
       { error: 'TOKEN_REUSE', message: 'Refresh token reuse detected. Session revoked for security.' },
       { status: 401 }

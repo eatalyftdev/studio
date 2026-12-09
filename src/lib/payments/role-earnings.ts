@@ -1,192 +1,88 @@
 /**
- * EataLyft PayCore — Role-Based Earnings
- * Ensures all role earnings flow through PayCore wallet.
- * Per SPEC #16: Same implementation for all roles - customer, vendor, agency,
- *   handyman, nanny, merchant, partner.
- * Do not create separate payout implementations.
+ * PayCore role earnings — one MariaDB ledger posting per source reference.
+ * The unique idempotency key prevents a completed booking from paying twice.
  */
-
-import { getDb } from '@/ai/firebase';
-import { logServerError } from '@/lib/error-logger';
+import { createHash } from 'node:crypto';
+import type { RowDataPacket } from 'mysql2/promise';
+import { dbQuery, dbExecute } from '@/lib/db/mysql';
 import { recordLedgerTransaction } from '@/lib/payments/ledger';
-import { FieldValue } from 'firebase-admin/firestore';
 
-/**
- * Record earnings from a completed booking/service into the user's PayCore wallet.
- * This is the canonical entry point for all role earnings.
- * 
- * @param userId - The user's ID (Firestore doc id or Supabase profile id)
- * @param role - The user's role (customer, vendor, agency, handyman, nanny, merchant, partner)
- * @param amount - The earnings amount in minor units (e.g., XAF * 100)
- * @param reference - The booking/reference ID that generated the earnings
- * @param service - The type of service (e.g., 'booking', 'delivery', 'task', 'sale')
- * @param metadata - Additional metadata (booking ID, customer ID, etc.)
- * @returns The created ledger transaction
- */
 export async function recordRoleEarnings(
   userId: string,
   role: string,
   amount: number,
   reference: string,
   service: string,
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, unknown>,
 ) {
-  const db = getDb();
-  const transactionId = `earnings-${userId}-${Date.now()}`;
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('INVALID_EARNINGS_AMOUNT_MINOR');
+  const intentReference = `EL-PAY-${reference}`;
+  const hash = createHash('sha256').update(`eatalyft-role-earnings:${reference}`).digest('hex').slice(0,32);
+  const intentId = `${hash.slice(0,8)}-${hash.slice(8,12)}-4${hash.slice(13,16)}-a${hash.slice(17,20)}-${hash.slice(20,32)}`;
 
-  // 1. Record ledger transaction as a credit
+  // Intent is an operational tracking record; the ledger + wallet movement
+  // itself is atomic. A retry reuses the same intent and idempotency key.
+  await dbExecute(
+    `INSERT INTO payment_intents
+      (id,uid,reference,provider,provider_service,status,currency,amount_minor,fee_minor,gross_amount_minor,external_reference,metadata)
+     VALUES (?,?,?,'internal','role-earnings','succeeded','XAF',?,0,?,?,?)
+     ON DUPLICATE KEY UPDATE reference=VALUES(reference)`,
+    [intentId,userId,intentReference,amount,amount,intentReference,
+     JSON.stringify({role,service,earningsType:'role_earnings',sourceReference:reference,...metadata})],
+  );
+  const intentRows = await dbQuery<(RowDataPacket & {uid:string;amount_minor:string|number})[]>(
+    'SELECT uid,amount_minor FROM payment_intents WHERE reference=? LIMIT 1',[intentReference],
+  );
+  if (!intentRows[0] || intentRows[0].uid !== userId || Number(intentRows[0].amount_minor) !== amount) {
+    throw new Error('ROLE_EARNINGS_REFERENCE_CONFLICT');
+  }
+
   const ledgerTransaction = await recordLedgerTransaction({
-    walletId: userId,
-    transaction_type: 'credit',
-    amount_minor: amount,
-    before_balance_minor: 0, // Will be calculated from ledger
-    after_balance_minor: 0, // Will be calculated from ledger
-    currency: 'XAF',
-    reference: reference,
-    paymentIntentId: transactionId,
-    metadata: {
-      role,
-      service,
-      earningsType: 'role_earnings',
-      sourceReference: reference,
-      ...metadata,
-    },
+    walletId:userId,
+    transaction_type:'credit',
+    amount_minor:amount,
+    before_balance_minor:0,
+    after_balance_minor:0,
+    currency:'XAF',
+    reference,
+    paymentIntentId:intentId,
+    metadata:{role,service,earningsType:'role_earnings',sourceReference:reference,...metadata},
   });
-
-  // 2. Update wallet document with new balances
-  // We derive balances from ledger, but we also update the cached fields
-  const walletRef = db.collection('wallets').doc(userId);
-  await db.collection('wallets').doc(userId).update({
-    availableBalance: FieldValue.increment(amount / 100),
-    totalEarned: FieldValue.increment(amount / 100),
-    updatedAt: new Date(),
-  });
-
-  // 3. Create a payment intent link if needed (for tracking)
-  await db.collection('payment_intents').add({
-    userId,
-    reference: `EL-PAY-${reference}`,
-    amount_minor: amount,
-    gross_amount_minor: amount, // No fee for role earnings flowing through PayCore
-    currency: 'XAF',
-    status: 'succeeded',
-    provider: 'internal',
-    providerService: 'role-earnings',
-    providerTransactionId: transactionId,
-    externalReference: reference,
-    metadata: {
-      role,
-      service,
-      earningsType: 'role_earnings',
-      sourceReference: reference,
-      createdAt: new Date().toISOString(),
-    },
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  });
-
   return ledgerTransaction;
 }
 
-/**
- * Get the total earnings for a user by role.
- * Sums all credit transactions tagged as role earnings.
- * 
- * @param userId - The user's ID
- * @param role - The user's role (optional, returns all if not specified)
- * @returns Total earnings by role
- */
-export async function getRoleEarningsTotal(
-  userId: string,
-  role?: string
-) {
-  const db = getDb();
-
-  let earningsQuery = db.collection('wallet_ledger')
-    .where('wallet_id', '==', userId)
-    .where('transaction_type', '==', 'credit');
-
-  if (role) {
-    earningsQuery = earningsQuery.where('metadata.role', '==', role);
-  }
-
-  earningsQuery = earningsQuery.orderBy('created_at', 'asc');
-
-  const snap = await earningsQuery.get();
-
-  let totals: Record<string, number> = {};
-
-  snap.forEach(doc => {
-    const data = doc.data();
-    const roleKey = data.metadata?.role || 'unknown';
-    const amount = (data.amount_minor || 0) / 100; // convert to major units
-
-    if (!totals[roleKey]) {
-      totals[roleKey] = 0;
-    }
-    totals[roleKey] += amount;
-  });
-
+export async function getRoleEarningsTotal(userId: string, role?: string) {
+  const rows = await dbQuery<(RowDataPacket & {role_key:string|null;total_minor:string|number})[]>(
+    `SELECT JSON_UNQUOTE(JSON_EXTRACT(e.metadata,'$.role')) AS role_key,
+       COALESCE(SUM(e.amount_minor),0) AS total_minor
+     FROM ledger_entries e
+     INNER JOIN ledger_accounts a ON a.id=e.account_id
+     WHERE a.owner_uid=? AND a.kind IN ('user_wallet','agency_wallet')
+       AND e.direction='credit' AND e.entry_type='role_earnings'
+       AND (? IS NULL OR JSON_UNQUOTE(JSON_EXTRACT(e.metadata,'$.role'))=?)
+     GROUP BY JSON_UNQUOTE(JSON_EXTRACT(e.metadata,'$.role'))`,
+    [userId,role || null,role || null],
+  );
+  const totals:Record<string,number>={};
+  for(const row of rows) totals[row.role_key || 'unknown']=Number(row.total_minor)/100;
   return totals;
 }
 
-/**
- * Get all earnings for a user, regardless of role.
- * 
- * @param userId - The user's ID
- * @returns Total earnings across all roles
- */
 export async function getAllRoleEarningsTotal(userId: string) {
-  const db = getDb();
-
-  const snap = await db.collection('wallet_ledger')
-    .where('wallet_id', '==', userId)
-    .where('transaction_type', '==', 'credit')
-    .get();
-
-  let total = 0;
-  snap.forEach(doc => {
-    const data = doc.data();
-    total += (data.amount_minor || 0) / 100;
-  });
-
-  return total;
+  const rows = await dbQuery<(RowDataPacket & {total_minor:string|number})[]>(
+    `SELECT COALESCE(SUM(e.amount_minor),0) AS total_minor
+     FROM ledger_entries e INNER JOIN ledger_accounts a ON a.id=e.account_id
+     WHERE a.owner_uid=? AND a.kind IN ('user_wallet','agency_wallet')
+       AND e.direction='credit' AND e.entry_type='role_earnings'`,
+    [userId],
+  );
+  return Number(rows[0]?.total_minor || 0)/100;
 }
 
-/**
- * Process a completed booking and record earnings through PayCore.
- * This is the integration point for bus bookings, handyman tasks, etc.
- * 
- * @param userId - The user/role ID
- * @param role - The user's role
- * @param bookingId - The booking identifier
- * @param earningsAmount - The amount to credit to the wallet
- * @param bookingReference - The booking reference
- * @returns The recorded earnings transaction
- */
 export async function processCompletedBooking(
-  userId: string,
-  role: string,
-  bookingId: string,
-  earningsAmount: number,
-  bookingReference: string
+  userId:string, role:string, bookingId:string, earningsAmount:number, bookingReference:string,
 ) {
-  // Record the earnings through PayCore
-  const transaction = await recordRoleEarnings(
-    userId,
-    role,
-    earningsAmount,
-    bookingReference,
-    'booking',
-    {
-      bookingId,
-      processedAt: new Date().toISOString(),
-    }
-  );
-
-  // Notify about the earnings
-  // TODO: Integrate with notification service
-  // notifyEarnings(transaction);
-
-  return transaction;
+  return recordRoleEarnings(userId,role,earningsAmount,bookingReference,'booking',{
+    bookingId,processedAt:new Date().toISOString(),
+  });
 }
