@@ -1,0 +1,77 @@
+-- EataLyft Boxo and pricing persistence — MariaDB is authoritative.
+-- All money is stored as integer minor units (100 minor = 1 XAF).
+-- No historical Boxo Firestore records are imported into fresh staging.
+
+CREATE TABLE IF NOT EXISTS service_pricing_policies (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  version INT UNSIGNED NOT NULL,
+  policy_json JSON NOT NULL,
+  updated_by VARCHAR(128) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  CONSTRAINT chk_service_pricing_policy_singleton CHECK (id = 1),
+  KEY idx_service_pricing_policy_updated (updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS boxo_order_intents (
+  id CHAR(45) NOT NULL PRIMARY KEY,
+  uid VARCHAR(128) NOT NULL,
+  kind VARCHAR(40) NOT NULL,
+  amount_minor BIGINT NOT NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'XAF',
+  miniapp_order_id VARCHAR(250) NOT NULL,
+  status ENUM('pending','consumed','cancelled') NOT NULL DEFAULT 'pending',
+  metadata JSON NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  consumed_at DATETIME(3) NULL,
+  CONSTRAINT fk_boxo_intents_user FOREIGN KEY (uid) REFERENCES users(uid) ON DELETE RESTRICT,
+  CONSTRAINT chk_boxo_intent_amount CHECK (amount_minor >= 0),
+  UNIQUE KEY uq_boxo_intent_uid_order (uid, miniapp_order_id),
+  KEY idx_boxo_intent_status_created (status, created_at),
+  KEY idx_boxo_intent_order (miniapp_order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS boxo_order_payments (
+  id CHAR(45) NOT NULL PRIMARY KEY,
+  intent_id CHAR(45) NOT NULL,
+  app_id VARCHAR(250) NOT NULL,
+  client_id VARCHAR(250) NOT NULL,
+  hostapp_user_id VARCHAR(128) NOT NULL,
+  miniapp_order_id VARCHAR(250) NOT NULL,
+  amount_minor BIGINT NOT NULL,
+  customer_amount_minor BIGINT NOT NULL,
+  boxo_wholesale_amount_minor BIGINT NULL,
+  pricing_snapshot JSON NULL,
+  original_order JSON NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'XAF',
+  status ENUM('in_process','paid','cancelled','failed','expired','fulfilled','refunded') NOT NULL DEFAULT 'in_process',
+  fail_reason VARCHAR(500) NULL,
+  custom_attributes JSON NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  CONSTRAINT fk_boxo_payments_intent FOREIGN KEY (intent_id) REFERENCES boxo_order_intents(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_boxo_payments_user FOREIGN KEY (hostapp_user_id) REFERENCES users(uid) ON DELETE RESTRICT,
+  CONSTRAINT chk_boxo_payment_amounts CHECK (
+    amount_minor >= 0 AND customer_amount_minor >= amount_minor
+    AND (boxo_wholesale_amount_minor IS NULL OR boxo_wholesale_amount_minor >= 0)
+  ),
+  UNIQUE KEY uq_boxo_payment_order (client_id, app_id, miniapp_order_id),
+  KEY idx_boxo_payment_user_created (hostapp_user_id, created_at),
+  KEY idx_boxo_payment_status_created (status, created_at),
+  KEY idx_boxo_payment_intent (intent_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS boxo_consents (
+  uid VARCHAR(128) NOT NULL,
+  app_id VARCHAR(250) NOT NULL,
+  client_id VARCHAR(250) NOT NULL,
+  consent_version VARCHAR(80) NOT NULL DEFAULT 'v1',
+  consented_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  revoked_at DATETIME(3) NULL,
+  source VARCHAR(40) NOT NULL DEFAULT 'boxo_sdk',
+  PRIMARY KEY (uid, app_id),
+  CONSTRAINT fk_boxo_consents_user FOREIGN KEY (uid) REFERENCES users(uid) ON DELETE CASCADE,
+  KEY idx_boxo_consents_client_app (client_id, app_id),
+  KEY idx_boxo_consents_revoked (revoked_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
