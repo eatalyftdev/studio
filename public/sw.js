@@ -1,3 +1,4 @@
+/* cache-bust: 20261209235915 */
 /**
  * @fileOverview Universal EataSync Service Worker v7.
  *
