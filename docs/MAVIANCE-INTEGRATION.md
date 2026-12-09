@@ -1,6 +1,6 @@
 # Maviance Smobilpay Integration
 
-**Status:** OAuth2 client, dynamic catalogue and discovery endpoints implemented on the feature branch. Quote/collect order orchestration, webhook persistence, ledger posting and end-to-end fulfilment remain pending. No live credentials are committed.
+**Status:** OAuth2 client, dynamic catalogue/discovery endpoints and a signed MariaDB callback inbox are implemented on the feature branch. Quote/collect order orchestration, transaction matching, ledger posting and end-to-end fulfilment remain pending. No live credentials are committed.
 
 ## 1. API version and authentication
 
