@@ -67,13 +67,13 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
       if (account.currency !== currency) throw new Error('LEDGER_CURRENCY_MISMATCH');
       const delta = BigInt(leg.amountMinor) * (leg.direction === 'credit' ? 1n : -1n);
       const next = account.balance + delta;
-      if (next < 0n) throw new Error('INSUFFICIENT_BALANCE');
+      if (next < 0n && (account.kind === 'user_wallet' || account.kind === 'agency_wallet')) throw new Error('INSUFFICIENT_BALANCE');
       account.balance = next;
     }
 
     const transactionId = randomUUID();
-    await connection.execute(
-      `INSERT INTO ledger_transactions
+    const [insertResult] = await connection.execute<any>(
+      `INSERT IGNORE INTO ledger_transactions
        (id,idempotency_key,reference,transaction_type,service_vertical,status,currency,gross_amount_minor,fee_amount_minor,net_amount_minor,metadata,created_by)
        VALUES (?,?,?,?,?,'posted',?,?,?,?,?,?)`,
       [transactionId,input.idempotencyKey,input.reference ?? null,input.transactionType,
@@ -81,6 +81,13 @@ export async function postLedgerTransaction(input: PostLedgerInput) {
        input.feeAmountMinor ?? 0,input.netAmountMinor ?? credits,
        JSON.stringify(input.metadata ?? {}),input.createdBy ?? null],
     );
+    if (insertResult.affectedRows === 0) {
+      const [duplicateRows] = await connection.execute(
+        'SELECT id FROM ledger_transactions WHERE idempotency_key = ? LIMIT 1', [input.idempotencyKey]
+      );
+      if (!duplicateRows[0]) throw new Error('LEDGER_IDEMPOTENCY_CONFLICT');
+      return { transactionId: duplicateRows[0].id, duplicate: true };
+    }
 
     // Apply legs in their declared order; persist each exact post-leg balance.
     const current = new Map<number, bigint>();
@@ -144,6 +151,10 @@ export async function postBusTicketSettlement(input: {
     if ([passenger,agency,platform].some((a:any)=>a.status!=='active' || a.currency!=='XAF')) throw new Error('BUS_SETTLEMENT_ACCOUNT_INVALID');
     if (BigInt(passenger.balance_minor) < BigInt(total)) throw new Error('INSUFFICIENT_BALANCE');
 
+    const [existingKey] = await connection.execute(
+      'SELECT id FROM ledger_transactions WHERE idempotency_key = ? LIMIT 1', [input.idempotencyKey]
+    );
+    if (existingKey[0]) throw new Error('BUS_SETTLEMENT_IDEMPOTENCY_CONFLICT');
     const ledgerId = randomUUID();
     const legs = [
       { account: passenger, direction: 'debit', amount: total, type: 'bus_ticket_payment' },
