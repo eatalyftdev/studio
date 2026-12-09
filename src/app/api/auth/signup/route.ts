@@ -45,12 +45,17 @@ export async function POST(req:NextRequest){
 
     const normalizedEmail=email.trim().toLowerCase();
     const normalizedPhone=typeof phone==='string'&&phone.trim()
-      ?(phone.trim().startsWith('+')?phone.trim():`+237${phone.trim().replace(/\D/g,'')}`)
+      ?(phone.trim().startsWith('+')?phone.trim():`+${phone.trim().replace(/\D/g,'').startsWith('237')?phone.trim().replace(/\D/g,''):`237${phone.trim().replace(/\D/g,'')}`}`)
       :null;
+    let phoneVerified=false;
 
     if(typeof firebase_id_token==='string'&&firebase_id_token){
       const decoded=await adminAuth.verifyIdToken(firebase_id_token).catch(()=>null);
-      if(!decoded)return NextResponse.json({error:'Phone verification token is invalid or expired.'},{status:401});
+      if(!decoded||typeof decoded.phone_number!=='string')
+        return NextResponse.json({error:'A valid phone-authenticated Firebase token is required.'},{status:401});
+      if(normalizedPhone&&normalizedPhone!==decoded.phone_number)
+        return NextResponse.json({error:'The verified phone number does not match the submitted number.'},{status:403});
+      phoneVerified=true;
       userId=decoded.uid;
       const update:Record<string,string>={email:normalizedEmail,password,displayName:full_name.trim()};
       if(normalizedPhone&&!decoded.phone_number)update.phoneNumber=normalizedPhone;
@@ -140,7 +145,7 @@ export async function POST(req:NextRequest){
 
     const saved=await ensureFirebaseUserProfile({
       uid:userId,email:normalizedEmail,phone:normalizedPhone,fullName:full_name.trim(),
-      role,status,emailVerified:false,phoneVerified:Boolean(firebase_id_token),profile,
+      role,status,emailVerified:false,phoneVerified,profile,
     });
     const effectiveStatus=saved.status;
     runInBackground(async()=>{
