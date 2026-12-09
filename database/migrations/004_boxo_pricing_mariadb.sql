@@ -94,3 +94,24 @@ INSERT IGNORE INTO role_permissions (role_id,permission_id)
 SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
 WHERE r.slug='super_admin'
   AND p.slug IN ('fees.read','fees.manage','pricing.read','pricing.manage');
+
+-- Maviance callback inbox only. This table does not mark payments paid or
+-- trigger fulfilment; the verified quote/collect/ledger lifecycle is a
+-- separate feature and remains disabled until provider acceptance testing.
+CREATE TABLE IF NOT EXISTS maviance_webhook_events (
+  id CHAR(64) NOT NULL PRIMARY KEY,
+  delivery_id VARCHAR(80) NOT NULL,
+  ptn VARCHAR(180) NOT NULL,
+  trid VARCHAR(180) NOT NULL,
+  provider_timestamp VARCHAR(80) NULL,
+  error_code VARCHAR(100) NULL,
+  provider_status VARCHAR(20) NOT NULL,
+  normalized_status ENUM('pending','success','failed','reversed') NOT NULL,
+  processing_status ENUM('unmatched','matched','processed') NOT NULL DEFAULT 'unmatched',
+  payload_json JSON NOT NULL,
+  raw_body LONGTEXT NOT NULL,
+  received_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_maviance_delivery_id (delivery_id),
+  KEY idx_maviance_trid_status (trid,normalized_status),
+  KEY idx_maviance_received (received_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
