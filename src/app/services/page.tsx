@@ -23,7 +23,6 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
-import Header from '@/components/header';
 import SiteNav from '@/components/marketing/site-nav';
 import SiteFooter from '@/components/marketing/site-footer';
 import Image from 'next/image';
