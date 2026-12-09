@@ -24,9 +24,12 @@ export async function createWallet(uid: string, role: UserRole): Promise<void> {
 export async function getWallet(uid: string): Promise<Wallet | null> {
   const rows = await dbQuery<(RowDataPacket & {
     uid:string; currency:string; available_balance_minor:string|number;
-    total_earned_minor:string|number; status:string; updated_at:Date;
+    total_earned_minor:string|number; status:string; updated_at:Date; role_slug:string;
   })[]>(
-    'SELECT uid,currency,available_balance_minor,total_earned_minor,status,updated_at FROM wallets WHERE uid=? LIMIT 1',
+    `SELECT w.uid,w.currency,w.available_balance_minor,w.total_earned_minor,w.status,w.updated_at,
+      COALESCE((SELECT r.slug FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+        WHERE ur.uid=w.uid AND ur.status='active' ORDER BY ur.is_primary DESC LIMIT 1),'rider') AS role_slug
+     FROM wallets w WHERE w.uid=? LIMIT 1`,
     [uid],
   );
   const row = rows[0];
@@ -34,7 +37,7 @@ export async function getWallet(uid: string): Promise<Wallet | null> {
   return {
     walletId: row.uid,
     uid: row.uid,
-    role: 'customer' as UserRole,
+    role: row.role_slug as UserRole,
     balance: Number(row.available_balance_minor) / 100,
     currency: row.currency,
     lastUpdated: row.updated_at,
@@ -51,11 +54,13 @@ export async function getBalance(uid: string): Promise<number> {
 }
 
 export async function creditWallet(uid: string, amount: number, ref: string, description?: string): Promise<number> {
-  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('INVALID_AMOUNT_MINOR');
-  const result = await recordLedgerTransaction({
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('INVALID_WALLET_CREDIT_AMOUNT');
+  const amountMinor = Math.round(amount * 100);
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new Error('INVALID_WALLET_CREDIT_AMOUNT');
+  await recordLedgerTransaction({
     walletId: uid,
     transaction_type: 'credit',
-    amount_minor: amount,
+    amount_minor: amountMinor,
     before_balance_minor: 0,
     after_balance_minor: 0,
     currency: 'XAF',
