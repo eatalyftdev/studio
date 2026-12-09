@@ -17,13 +17,22 @@ export interface FirebaseProfileInput {
  */
 export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
   if (!input.uid || input.uid.length > 128) throw new Error('INVALID_FIREBASE_UID');
-  const roleSlug = input.role || 'customer';
+  const roleSlug = input.role || 'rider';
   const fullName = (input.fullName || input.email || input.phone || input.uid).trim().slice(0,160);
   const email = input.email?.trim().toLowerCase() || null;
   const emailNormalized = email;
   const phone = input.phone?.trim() || null;
 
   return withMysqlTransaction(async connection => {
+    const [identityRows] = await connection.execute(
+      `SELECT uid FROM users
+       WHERE uid=? OR (? IS NOT NULL AND email_normalized=?) OR (? IS NOT NULL AND phone=?)
+       FOR UPDATE`,
+      [input.uid,email,email,phone,phone],
+    );
+    if ((identityRows as RowDataPacket[]).some(row => row.uid !== input.uid)) {
+      throw new Error('FIREBASE_IDENTITY_CONFLICT');
+    }
     await connection.execute(
       `INSERT INTO users (uid,email,email_normalized,phone,full_name,status,email_verified_at,phone_verified_at)
        VALUES (?,?,?,?,?,'active',IF(?,UTC_TIMESTAMP(3),NULL),IF(?,UTC_TIMESTAMP(3),NULL))
