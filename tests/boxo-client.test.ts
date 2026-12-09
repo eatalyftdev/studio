@@ -93,3 +93,35 @@ test('consent revoke uses URL-encoded query parameters and POST', async () => {
     }
   }
 });
+
+test('Direct Connect can use the Boxo example field when sandbox confirms it', async () => {
+  configure();
+  const previousField = process.env.BOXO_CONNECT_USER_FIELD;
+  process.env.BOXO_CONNECT_USER_FIELD = 'user';
+  let requestBody: unknown;
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requestBody = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ token: 'miniapp-token', refresh_token: 'miniapp-refresh' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  try {
+    const client = new BoxoPlatformClient();
+    await client.connect({
+      client_id: 'host_test',
+      app_id: 'app_verified',
+      user_data: { reference: 'firebase-user-1' },
+    });
+    assert.deepEqual(requestBody, {
+      client_id: 'host_test',
+      app_id: 'app_verified',
+      user: { reference: 'firebase-user-1' },
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousField === undefined) delete process.env.BOXO_CONNECT_USER_FIELD;
+    else process.env.BOXO_CONNECT_USER_FIELD = previousField;
+  }
+});
