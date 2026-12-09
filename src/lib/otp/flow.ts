@@ -304,7 +304,7 @@ export async function loginWithVerifiedPhone(input:{token:string;platform:'web'|
   if(input.platform==='mobile'){
     const customToken=await adminAuth.createCustomToken(user.uid).catch(()=>null);
     if(!customToken)throw new OtpFlowError('LOGIN_FAILED','Could not complete sign in.',503);
-    return {uid:user.uid,role:user.role_slug,customToken};
+    return {uid:user.uid,role:canonicalRole(user.role_slug),customToken};
   }
 
   const provisionalId=randomUUID();
@@ -319,7 +319,7 @@ export async function loginWithVerifiedPhone(input:{token:string;platform:'web'|
     uid:user.uid,role:canonicalRole(user.role_slug),
     email:user.email,sessionId,
   });
-  return {uid:user.uid,role:user.role_slug,sessionCookie};
+  return {uid:user.uid,role:canonicalRole(user.role_slug),sessionCookie};
 }
 
 export interface ActivateResult {
