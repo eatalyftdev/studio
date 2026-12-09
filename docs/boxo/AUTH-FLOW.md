@@ -4,7 +4,7 @@
 
 EataLyft uses **Boxo Connect Direct** for the host-app to miniapp identity handoff. The OAuth flow is not enabled in this integration and must not be presented as implemented.
 
-Official contract: HTTPS POST `/api/v1/connect/` on the Boxo platform. The request contains the host `client_id`, registered `app_id`, and the minimum verified `user_data`. Success returns a miniapp-scoped `token` and `refresh_token`.
+Official contract: HTTPS POST `/api/v1/connect/` on the Boxo platform. The request contains the host `client_id`, registered `app_id`, and the minimum verified user profile. The reference schema names the profile field `user_data`, while one published example uses `user`; EataLyft defaults to `user_data` and exposes `BOXO_CONNECT_USER_FIELD` so the exact Boxo sandbox-confirmed variant can be selected. Success returns a miniapp-scoped `token` and `refresh_token`.
 
 ## End-to-end flow
 
@@ -47,6 +47,7 @@ Server-only:
 - `BOXO_CLIENT_ID`
 - `BOXO_CLIENT_SECRET`
 - `BOXO_MINIAPP_APP_IDS`
+- `BOXO_CONNECT_USER_FIELD` (default `user_data`; change only after Boxo sandbox confirmation)
 
 Expo build-time public values:
 
