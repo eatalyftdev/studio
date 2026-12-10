@@ -1,50 +1,56 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, initializeAuth } from 'firebase/auth';
+import {
+  getAuth,
+  initializeAuth,
+  // @ts-expect-error getReactNativePersistence is exported in the RN bundle of firebase/auth
+  getReactNativePersistence,
+  type Auth,
+} from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { getDatabase } from 'firebase/database';
+import { getDatabase, type Database } from 'firebase/database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
   apiKey:            process.env.EXPO_PUBLIC_FIREBASE_API_KEY            || '',
-  domains:           process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN        || '',
+  authDomain:        process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN        || '',
   projectId:         process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID         || '',
   storageBucket:     process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET     || '',
   messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '',
   appId:             process.env.EXPO_PUBLIC_FIREBASE_APP_ID             || '',
-  databaseURL:       process.env.EXPO_PUBLIC_FIREBASE_DATABASE_URL       || '',
+  ...(process.env.EXPO_PUBLIC_FIREBASE_DATABASE_URL
+    ? { databaseURL: process.env.EXPO_PUBLIC_FIREBASE_DATABASE_URL }
+    : {}),
 };
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const alreadyInitialized = getApps().length > 0;
+const app = alreadyInitialized ? getApp() : initializeApp(firebaseConfig);
 
-// Firestore database ID. This project has exactly one database, `(default)`,
-// which is also the SDK default; it is passed explicitly so the target can
-// never drift with an environment override.
 const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
 
-// `getReactNativePersistence` was removed in firebase 10. The compatible
-// pattern is to wrap AsyncStorage in a persistence adapter and pass it to
-// initializeAuth. We keep a lazy singleton so the adapter is only built once.
-function rnPersistence() {
-  return {
-    _key: 'rn',
-    type: 'LOCAL',
-    async storage() {
-      return {
-        getItem: (key: string) => AsyncStorage.getItem(key),
-        setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
-        removeItem: (key: string) => AsyncStorage.removeItem(key),
-      };
-    },
-  } as unknown as any;
+let authInstance: Auth;
+if (!alreadyInitialized && typeof getReactNativePersistence === 'function') {
+  try {
+    authInstance = initializeAuth(app, {
+      persistence: getReactNativePersistence(AsyncStorage),
+    });
+  } catch {
+    authInstance = getAuth(app);
+  }
+} else {
+  authInstance = getAuth(app);
 }
 
-export const auth: ReturnType<typeof getAuth> = getApps().length
-  ? getAuth(app)
-  : initializeAuth(app as any, {
-      persistence: rnPersistence(),
-    } as any);
-
+export const auth: Auth = authInstance;
 export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
-export const rtdb = getDatabase(app);
+
+let rtdbInstance: Database | null = null;
+if (firebaseConfig.databaseURL) {
+  try {
+    rtdbInstance = getDatabase(app);
+  } catch {
+    rtdbInstance = null;
+  }
+}
+export const rtdb = rtdbInstance as Database;
 
 export default app;

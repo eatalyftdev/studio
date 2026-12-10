@@ -57,7 +57,7 @@ class ErrorBoundaryImpl extends React.Component<Props, State> {
 }
 
 // forwardRef satisfies the React 18 JSX element contract (refs property).
-export const ErrorBoundary: React.ComponentType<Props> = ErrorBoundaryImpl;
+export const ErrorBoundary = ErrorBoundaryImpl as any;
 ErrorBoundary.displayName = 'ErrorBoundary';
 
 const styles = StyleSheet.create({

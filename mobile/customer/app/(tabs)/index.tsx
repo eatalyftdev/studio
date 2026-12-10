@@ -91,7 +91,7 @@ function ServiceCard({
         <LinearGradient
           colors={[bg, bg + '80', 'transparent']}
           start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
       </View>
       {/* Live pill */}
@@ -175,11 +175,11 @@ export default function HomeScreen() {
         {/* ── Hero Promo Carousel ── */}
         <View style={s.carouselWrap}>
           <View style={s.carousel}>
-            <Image source={{ uri: promo.img }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
+            <Image source={{ uri: promo.img }} style={StyleSheet.absoluteFill} contentFit="cover" />
             <LinearGradient
               colors={['rgba(200,29,35,0.95)', 'rgba(227,30,36,0.85)', 'rgba(227,30,36,0.2)']}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-              style={StyleSheet.absoluteFillObject}
+              style={StyleSheet.absoluteFill}
             />
             <View style={s.carouselContent}>
               <Text style={s.carouselHeadline}>{promo.headline}</Text>
@@ -320,7 +320,7 @@ const s = StyleSheet.create({
   // Service grid
   grid: { flexDirection: 'row', flexWrap: 'wrap', padding: Spacing.md, gap: Spacing.sm },
   serviceCard: { width: CARD_W, minHeight: 150, borderRadius: 18, overflow: 'hidden', borderWidth: 1, position: 'relative', padding: 12, justifyContent: 'flex-end' },
-  serviceImgWrap: { ...StyleSheet.absoluteFillObject },
+  serviceImgWrap: { ...StyleSheet.absoluteFill },
   serviceImg: { width: '100%', height: '100%' },
   livePill: { position: 'absolute', top: 8, right: 8, backgroundColor: '#E31E24', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
   livePillText: { color: '#FFF', fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },

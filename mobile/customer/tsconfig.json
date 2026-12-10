@@ -2,15 +2,27 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
     "baseUrl": ".",
-    "moduleResolution": "node",
-    // shared/ lives outside customer/ (sibling under mobile/) so tsc cannot
-    // walk up past mobile/ to find customer/node_modules. rootDirs merges
-    // customer/ and mobile/ into one virtual root whose node_modules is
-    // customer/node_modules — the same resolution Metro uses at runtime.
     "rootDirs": [".", ".."],
+    "typeRoots": ["./node_modules/@types"],
     "paths": {
-      "@shared/*": ["../shared/*"]
+      "@shared/*": ["../shared/*"],
+      "react-native": ["./node_modules/react-native/types_generated/index.d.ts"],
+      "expo-haptics": ["./node_modules/expo-haptics"],
+      "expo-location": ["./node_modules/expo-location"],
+      "expo-notifications": ["./node_modules/expo-notifications"],
+      "expo-device": ["./node_modules/expo-device"],
+      "expo-constants": ["./node_modules/expo-constants"],
+      "expo-secure-store": ["./node_modules/expo-secure-store"],
+      "@expo/vector-icons": ["./node_modules/@expo/vector-icons"],
+      "@react-native-async-storage/async-storage": ["./node_modules/@react-native-async-storage/async-storage"]
     }
-  }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "../shared/**/*.ts", "../shared/**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

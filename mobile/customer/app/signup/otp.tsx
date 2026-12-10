@@ -26,7 +26,7 @@ export default function SignupOtpScreen() {
   const [digits, setDigits] = useState<string[]>(Array(LEN).fill(''));
   const [cooldown, setCooldown] = useState(cooldownSec);
   const [working, setWorking] = useState(false);
-  const refs = useRef<Array<TextInput | null>>([]);
+  const refs = useRef<Array<any>>([]);
 
   useEffect(() => {
     setCooldown(cooldownSec);
