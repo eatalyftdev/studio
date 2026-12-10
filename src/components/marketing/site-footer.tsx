@@ -31,8 +31,8 @@ import {
 const PAYMENT_LOGOS = [
   { src: '/logos/mtn.png', alt: 'MTN Mobile Money', w: 110, h: 36 },
   { src: '/logos/orangemoney.png', alt: 'Orange Money', w: 110, h: 36 },
-  { src: '/logos/mastercard.png', alt: 'Mastercard', w: 110, h: 36 },
-  { src: '/logos/visacard.png', alt: 'Visa Card', w: 110, h: 36 },
+  { src: '/logos/mastercard.png', alt: 'Mastercard', w: 66, h: 42 },
+  { src: '/logos/visacard.png', alt: 'Visa Card', w: 66, h: 42 },
   { src: '/logos/smobilpay.svg', alt: 'Maviance Smobilpay', w: 150, h: 36 },
   { src: '/logos/bitcoin.svg', alt: 'Bitcoin', w: 130, h: 36 },
 ] as const;
