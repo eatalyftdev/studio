@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import SiteNav from '@/components/marketing/site-nav';
 import SiteFooter from '@/components/marketing/site-footer';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import {
   CheckCircle2,
   Droplets,
   Flame,
+  LogIn,
   ReceiptText,
   ShieldCheck,
   Smartphone,
@@ -18,76 +20,110 @@ import {
   Wallet,
 } from 'lucide-react';
 
+interface BouquetOption {
+  id: string;
+  label: string;
+  priceXaf?: number;
+}
+
+const TV_BOUQUETS: BouquetOption[] = [
+  { id: 'canal-access', label: 'Canal+ Access' },
+  { id: 'canal-evasion', label: 'Canal+ Evasion' },
+  { id: 'canal-tout', label: 'Canal+ Tout Canal' },
+  { id: 'dstv-compact', label: 'DSTV Compact' },
+  { id: 'dstv-premium', label: 'DSTV Premium' },
+];
+
 const BILL_SERVICES = [
   {
-    id: 'dstv',
-    name: 'DSTV & Canal+ TV',
+    id: 'tv',
+    name: 'DSTV & Canal+ Subscription',
     provider: 'Maviance Smobilpay',
     placeholder: 'Smartcard / Decoder Number',
     icon: Tv,
-    presets: [5000, 10000, 18500, 35000],
   },
   {
     id: 'eneo',
-    name: 'ENEO Electricity',
+    name: 'ENEO Electricity Prepaid & Postpaid',
     provider: 'Maviance Smobilpay',
     placeholder: 'Meter or Contract Number',
     icon: Flame,
-    presets: [2000, 5000, 15000, 30000],
   },
   {
     id: 'camwater',
-    name: 'CamWater Bills',
+    name: 'CamWater Utility Bill',
     provider: 'Maviance Smobilpay',
     placeholder: 'Subscriber Reference Number',
     icon: Droplets,
-    presets: [3000, 7500, 15000, 25000],
   },
   {
     id: 'airtime',
-    name: 'Airtime & Data Top-Up',
-    provider: 'MTN - Orange - Nexttel - Camtel',
-    placeholder: '+237 6XX XXX XXX',
+    name: 'MTN & Orange Airtime Top-Up',
+    provider: 'MTN Cameroon & Orange',
+    placeholder: 'Recipient Number (e.g. 670 000 000)',
     icon: Smartphone,
-    presets: [500, 1000, 2500, 5000],
   },
 ] as const;
 
 export default function BillPaymentsPage() {
   const { toast } = useToast();
   const { user } = useUser();
-  const [selectedId, setSelectedId] = useState<string>('dstv');
+  const [selectedId, setSelectedId] = useState<string>('tv');
+  const [selectedBouquet, setSelectedBouquet] = useState<string>('');
   const [accountRef, setAccountRef] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
-  const [amount, setAmount] = useState<number>(5000);
+  const [amount, setAmount] = useState<string>('');
   const [payMethod, setPayMethod] = useState<'momo' | 'wallet'>('momo');
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<{
     ref: string;
     service: string;
     account: string;
-    amount: number;
+    amountLabel: string;
     method: string;
   } | null>(null);
 
   const service = BILL_SERVICES.find((s) => s.id === selectedId) ?? BILL_SERVICES[0];
+  const activeBouquetObj = TV_BOUQUETS.find((b) => b.id === selectedBouquet);
+  const numericAmount = activeBouquetObj?.priceXaf ?? (Number(amount) || 0);
+  const requiresWalletLogin = payMethod === 'wallet' && !user;
 
   const handlePayBill = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accountRef.trim() || amount < 100 || submitting) return;
-    if (payMethod === 'wallet' && !user) {
+    if (requiresWalletLogin || submitting) return;
+
+    if (!accountRef.trim()) {
       toast({
         variant: 'destructive',
-        title: 'Sign in required for Wallet',
-        description: 'Switch to Mobile Money to pay directly as a guest, or sign in to use your EatPay Wallet.',
+        title: 'Reference Number Required',
+        description: `Please enter your ${service.placeholder}.`,
       });
       return;
     }
-    if (payMethod === 'momo' && payerPhone.trim().length < 8) {
+
+    if (selectedId === 'tv' && !selectedBouquet) {
       toast({
         variant: 'destructive',
-        title: 'Mobile Money number required',
-        description: 'Enter the MTN MoMo or Orange Money number to authorize payment.',
+        title: 'Select a TV Package',
+        description: 'Choose your DSTV or Canal+ bouquet before paying.',
+      });
+      return;
+    }
+
+    if (selectedId !== 'tv' && numericAmount < 100) {
+      toast({
+        variant: 'destructive',
+        title: 'Enter Amount',
+        description: 'Enter a valid payment amount in XAF.',
+      });
+      return;
+    }
+
+    if (payMethod === 'momo' && payerPhone.replace(/\D/g, '').length < 9) {
+      toast({
+        variant: 'destructive',
+        title: 'Mobile Money Number Required',
+        description: 'Enter your 9-digit MTN MoMo or Orange Money number to authorize payment.',
       });
       return;
     }
@@ -98,15 +134,15 @@ export default function BillPaymentsPage() {
       const ref = `SMB-${Date.now().toString(36).toUpperCase()}`;
       setReceipt({
         ref,
-        service: service.name,
+        service: activeBouquetObj ? `${service.name} (${activeBouquetObj.label})` : service.name,
         account: accountRef.trim(),
-        amount,
+        amountLabel: numericAmount > 0 ? `XAF ${numericAmount.toLocaleString()}` : 'Provider Package Rate',
         method: payMethod === 'wallet' ? 'EatPay Wallet' : `Mobile Money (${payerPhone.trim()})`,
       });
       toast({
         variant: 'success' as any,
-        title: 'Bill Payment Initiated',
-        description: `Reference ${ref} submitted via Maviance Smobilpay.`,
+        title: 'Payment Request Sent',
+        description: `Approve the prompt on ${payerPhone.trim() || 'your phone'}. Token & receipt will be sent via SMS/WhatsApp.`,
       });
     } finally {
       setSubmitting(false);
@@ -119,13 +155,13 @@ export default function BillPaymentsPage() {
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
         <div className="mb-8 space-y-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-primary">
-            <ReceiptText size={14} /> Instant Public Bill Pay - No Account Needed
+            <ReceiptText size={14} /> Public Bill Payments - No Account Required
           </span>
           <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
-            Bill Payments & Airtime Top-Up
+            Pay Bills & Top Up Airtime Instantly
           </h1>
           <p className="text-sm text-muted-foreground sm:text-base">
-            Pay DSTV, ENEO electricity, CamWater, and mobile airtime directly with MTN MoMo or Orange Money—no sign-in required.
+            Pay DSTV, Canal+, ENEO electricity, CamWater, and MTN/Orange airtime directly via Mobile Money without creating an account, or sign in to pay with EatPay Wallet.
           </p>
         </div>
 
@@ -140,7 +176,8 @@ export default function BillPaymentsPage() {
                   type="button"
                   onClick={() => {
                     setSelectedId(item.id);
-                    setAmount(item.presets[1]);
+                    setSelectedBouquet('');
+                    setAmount('');
                     setReceipt(null);
                   }}
                   className={cn(
@@ -169,9 +206,41 @@ export default function BillPaymentsPage() {
                 <p className="text-xs text-muted-foreground">Powered by {service.provider}</p>
               </div>
 
+              {selectedId === 'tv' && (
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Select DSTV / Canal+ Bouquet
+                  </label>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {TV_BOUQUETS.map((bq) => (
+                      <button
+                        key={bq.id}
+                        type="button"
+                        onClick={() => setSelectedBouquet(bq.id)}
+                        className={cn(
+                          'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-extrabold transition-colors',
+                          selectedBouquet === bq.id
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border bg-background text-foreground hover:border-primary/40',
+                        )}
+                      >
+                        <span>{bq.label}</span>
+                        {typeof bq.priceXaf === 'number' && bq.priceXaf > 0 && (
+                          <span>XAF {bq.priceXaf.toLocaleString()}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Account / Meter / Recipient Number
+                  {selectedId === 'airtime'
+                    ? 'Phone Number to Top Up'
+                    : selectedId === 'tv'
+                      ? 'Decoder / Smartcard Number'
+                      : 'Meter / Subscriber Number'}
                 </label>
                 <input
                   type="text"
@@ -183,68 +252,76 @@ export default function BillPaymentsPage() {
                 />
               </div>
 
+              {selectedId !== 'tv' && (
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Amount (XAF)
+                  </label>
+                  <input
+                    type="number"
+                    min={100}
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="Enter amount in XAF"
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-lg font-black outline-none focus:border-primary"
+                  />
+                  <div className="grid grid-cols-4 gap-2">
+                    {[1000, 2500, 5000, 10000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setAmount(String(preset))}
+                        className={cn(
+                          'rounded-xl border py-2 text-xs font-bold',
+                          Number(amount) === preset
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-muted/40 text-foreground',
+                        )}
+                      >
+                        {preset.toLocaleString()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Amount (XAF)
+                  Payment Method
                 </label>
-                <input
-                  type="number"
-                  min={100}
-                  required
-                  value={amount || ''}
-                  onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))}
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-xl font-black outline-none focus:border-primary"
-                />
-                <div className="grid grid-cols-4 gap-2">
-                  {service.presets.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setAmount(preset)}
-                      className={cn(
-                        'rounded-xl border py-2 text-xs font-bold',
-                        amount === preset
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-muted/40 text-foreground',
-                      )}
-                    >
-                      {preset.toLocaleString()}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod('momo')}
+                    className={cn(
+                      'flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-extrabold',
+                      payMethod === 'momo'
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border bg-background text-muted-foreground',
+                    )}
+                  >
+                    <Smartphone size={16} /> MTN / Orange MoMo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod('wallet')}
+                    className={cn(
+                      'flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-extrabold',
+                      payMethod === 'wallet'
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border bg-background text-muted-foreground',
+                    )}
+                  >
+                    <Wallet size={16} /> EatPay Wallet
+                  </button>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setPayMethod('momo')}
-                  className={cn(
-                    'flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-extrabold',
-                    payMethod === 'momo'
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border bg-background text-muted-foreground',
-                  )}
-                >
-                  <Smartphone size={16} /> Mobile Money (Guest)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPayMethod('wallet')}
-                  className={cn(
-                    'flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-extrabold',
-                    payMethod === 'wallet'
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border bg-background text-muted-foreground',
-                  )}
-                >
-                  <Wallet size={16} /> EatPay Wallet
-                </button>
               </div>
 
               {payMethod === 'momo' && (
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Payer MTN MoMo / Orange Money Number
+                    Your MTN MoMo or Orange Money Number
                   </label>
                   <input
                     type="tel"
@@ -257,32 +334,45 @@ export default function BillPaymentsPage() {
                 </div>
               )}
 
-              <Button
-                type="submit"
-                disabled={submitting || !accountRef.trim() || amount < 100}
-                className="h-12 w-full rounded-xl bg-brand-gradient font-extrabold text-white shadow-glow-brand"
-              >
-                {submitting ? 'Processing...' : `Pay XAF ${amount.toLocaleString()}`}
-              </Button>
+              {requiresWalletLogin ? (
+                <Link
+                  href="/user/login?redirect=%2Fbillpay"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-extrabold text-primary-foreground shadow-sm transition-opacity hover:opacity-95"
+                >
+                  <LogIn size={16} /> Sign in to use Wallet
+                </Link>
+              ) : (
+                <Button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-12 w-full rounded-xl bg-brand-gradient font-extrabold text-white shadow-glow-brand"
+                >
+                  {submitting
+                    ? 'Processing...'
+                    : numericAmount > 0
+                      ? `Pay XAF ${numericAmount.toLocaleString()}`
+                      : 'Pay Now'}
+                </Button>
+              )}
 
               <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                <ShieldCheck size={14} className="text-primary" /> Audited ledger settlement via Maviance Smobilpay
+                <ShieldCheck size={14} className="text-primary" /> Instant token & receipt delivery via MTN/Orange MoMo & SMS
               </p>
             </form>
 
             {receipt && (
               <div className="mt-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
                 <div className="flex items-center gap-2 font-extrabold text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 size={18} /> Payment Logged ({receipt.ref})
+                  <CheckCircle2 size={18} /> Payment Dispatched ({receipt.ref})
                 </div>
                 <dl className="mt-2 grid grid-cols-2 gap-1 text-xs text-muted-foreground">
                   <dt>Service:</dt>
                   <dd className="font-bold text-foreground">{receipt.service}</dd>
-                  <dt>Account:</dt>
+                  <dt>Account / Number:</dt>
                   <dd className="font-bold text-foreground">{receipt.account}</dd>
                   <dt>Amount:</dt>
-                  <dd className="font-bold text-foreground">XAF {receipt.amount.toLocaleString()}</dd>
-                  <dt>Method:</dt>
+                  <dd className="font-bold text-foreground">{receipt.amountLabel}</dd>
+                  <dt>Paid Via:</dt>
                   <dd className="font-bold text-foreground">{receipt.method}</dd>
                 </dl>
               </div>

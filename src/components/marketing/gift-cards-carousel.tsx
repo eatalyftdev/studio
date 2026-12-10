@@ -169,9 +169,9 @@ export function GiftCardsCarousel() {
                     )}
 
                     {/* Bottom title & CTA */}
-                    <div className="relative z-10 flex items-end justify-between gap-2 pt-1">
-                      <div>
-                        <p className="text-lg font-extrabold tracking-tight text-white drop-shadow-sm">
+                    <div className="relative z-10 flex items-center justify-between gap-2 pt-1">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate whitespace-nowrap text-base sm:text-lg font-extrabold tracking-tight text-white drop-shadow-sm">
                           {card.name}
                         </p>
                         <p className="text-xs font-semibold text-white/85">
