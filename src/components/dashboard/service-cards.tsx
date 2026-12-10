@@ -34,7 +34,7 @@ const ORDERED_SUPER_APP_SERVICES: SuperAppServiceTile[] = [
     href: '/bus',
     icon: Bus,
     accent: 'from-rose-500/15 to-red-600/5 text-rose-600',
-    fallbackArt: '/dashboard-assets/illustrations/service-bus.svg',
+    fallbackArt: '/images/services/bus-fleet-hero.jpg',
   },
   {
     slug: 'esim',
@@ -43,6 +43,7 @@ const ORDERED_SUPER_APP_SERVICES: SuperAppServiceTile[] = [
     href: '/esim',
     icon: Smartphone,
     accent: 'from-sky-500/15 to-blue-600/5 text-sky-600',
+    fallbackArt: '/images/services/esim-travel.jpg',
   },
   {
     slug: 'nanny',
@@ -102,6 +103,7 @@ const ORDERED_SUPER_APP_SERVICES: SuperAppServiceTile[] = [
     href: '/games',
     icon: Gamepad2,
     accent: 'from-fuchsia-500/15 to-pink-500/5 text-fuchsia-600',
+    fallbackArt: '/images/services/games-controller.jpg',
   },
 ];
 

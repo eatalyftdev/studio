@@ -55,6 +55,15 @@ export function HeroSection() {
       id="home"
       className="relative overflow-hidden pb-20 pt-10 sm:pb-28 sm:pt-16 lg:pb-32 lg:pt-20"
     >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <img
+          src="/images/hero-bus-drive.jpg"
+          alt=""
+          className="h-full w-full object-cover object-center opacity-20 mix-blend-multiply dark:opacity-15 dark:mix-blend-luminosity"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/85 via-background/70 to-background" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(236,19,19,0.14),transparent_60%)]" />
+      </div>
       <motion.div
         aria-hidden="true"
         animate={reduced ? undefined : { scale: [1, 1.06, 1], opacity: [0.65, 0.85, 0.65] }}
