@@ -104,6 +104,8 @@ function toast({ ...props }: Toast) {
 
     /* 2. Sound + haptic feedback */
     playErrorSound()
+    try { navigator.vibrate?.([180, 70, 180]); } catch {}
+    try { navigator.vibrate?.([180, 70, 180]); } catch {}
 
     /* 3. Fire-and-forget: persist raw error to Firestore server_logs */
     logServerError({
@@ -118,11 +120,15 @@ function toast({ ...props }: Toast) {
   /* ── Success toasts: play a pleasant confirmation sound ───────────────── */
   if ((props.variant as string) === "success" && typeof window !== "undefined") {
     playSuccessSound()
+    try { navigator.vibrate?.([80, 40, 80]); } catch {}
+    try { navigator.vibrate?.([80, 40, 80]); } catch {}
   }
 
   /* ── Standard and warning toasts: notify without blocking the UI ──────── */
   if ((!props.variant || props.variant === "default" || props.variant === "warning") && typeof window !== "undefined") {
     playNotificationSound()
+    try { navigator.vibrate?.(60); } catch {}
+    try { navigator.vibrate?.(60); } catch {}
   }
 
   /* ── Standard toast dispatch ──────────────────────────────────────────── */

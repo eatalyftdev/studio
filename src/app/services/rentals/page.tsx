@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import Header from '@/components/header';
-import Footer from '@/components/footer';
+import SiteNav from '@/components/marketing/site-nav';
+import SiteFooter from '@/components/marketing/site-footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Key, Car, Bike, ShieldCheck, ArrowRight, Zap, MapPin, Activity } from 'lucide-react';
@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 export default function RentalsServiceOverview() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <Header />
+      <SiteNav />
       <main className="flex-1 pt-24">
         <section className="relative h-[60vh] flex items-center overflow-hidden bg-slate-950">
           <div className="absolute inset-0 z-0">
@@ -80,7 +80,7 @@ export default function RentalsServiceOverview() {
           </div>
         </section>
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
   );
 }

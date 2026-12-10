@@ -94,7 +94,7 @@ export function ServicesBento() {
                   <p
                     className={cn(
                       'mt-1 text-sm leading-relaxed text-muted-foreground',
-                      i >= 4 && 'hidden md:block',
+                      '',
                     )}
                   >
                     {t(desc)}

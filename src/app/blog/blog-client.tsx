@@ -27,7 +27,7 @@ type BlogPost = {
   publishedAt: any;
 };
 
-const CATEGORIES = ['All', 'Rides', 'Food', 'Delivery', 'Earning', 'News', 'Tips', 'Guide', 'Announcement'];
+const CATEGORIES = ['All', 'Travel', 'EatPay', 'Hotels', 'Realty', 'Earning', 'News', 'Tips', 'Guide', 'Announcement'];
 
 function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boolean }) {
   const href = `/blog/${post.slug || post.id}`;
@@ -43,6 +43,7 @@ function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boole
               src={post.imageUrl}
               alt={post.title}
               fill
+              
               className="object-cover opacity-60 group-hover:opacity-70 group-hover:scale-105 transition-all duration-700"
               priority
             />
@@ -94,6 +95,7 @@ function BlogCard({ post, featured = false }: { post: BlogPost; featured?: boole
               src={post.imageUrl}
               alt={post.title}
               fill
+              
               className="object-cover group-hover:scale-105 transition-transform duration-700"
             />
           ) : (

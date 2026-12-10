@@ -17,6 +17,7 @@ import { getDashboardForRole } from '@/lib/auth/role-config';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
+import { useToast } from '@/hooks/use-toast';
 import { MotionButton } from '@/components/ui/motion-button';
 import { PhoneStep, fmtCountdown } from '@/components/otp/PhoneStep';
 import { OtpStep } from '@/components/otp/OtpStep';
@@ -32,6 +33,7 @@ type Stage =
 export default function WhatsAppSignupFlow() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { toast } = useToast();
   const reduceMotion = useReducedMotion();
   const [stage, setStage] = React.useState<Stage>({ name: 'phone' });
   const [error, setError] = React.useState<string | null>(null);
@@ -99,6 +101,8 @@ export default function WhatsAppSignupFlow() {
             {stage.name === 'phone' && (
               <PhoneStep
                 onSent={(s) => {
+                  toast({ variant: 'success' as any, title: 'Verification code sent', description: 'Check your WhatsApp messages for your 6-digit code.' });
+                  toast({ variant: 'success' as any, title: 'Verification code sent', description: 'Check your WhatsApp messages for your 6-digit code.' });
                   setTick(0);
                   setStage({ name: 'otp', phone: s.phone, country: s.country, masked: s.masked, cooldown: s.retryAfterSec });
                 }}

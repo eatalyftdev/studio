@@ -13,8 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Search, Package, ShieldCheck, Zap, ArrowRight, Activity, Car, Plane, Bus, BedDouble } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { findParcelByTrackingId } from "@/ai/flows/track-parcel-flow";
-import Header from "@/components/header";
-import Footer from "@/components/footer";
+import SiteNav from "@/components/marketing/site-nav";
+import SiteFooter from "@/components/marketing/site-footer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useFirestore } from "@/firebase";
@@ -89,7 +89,7 @@ export default function TrackOrderPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display transition-colors duration-700">
-      <Header />
+      <SiteNav />
       <main className="flex-1 flex flex-col items-center justify-center p-6 pt-32 pb-24 relative overflow-y-auto">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-primary/5 rounded-full blur-[120px] -z-10"></div>
         
@@ -151,7 +151,7 @@ export default function TrackOrderPage() {
             </div>
         </div>
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
   );
 }

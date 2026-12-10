@@ -5,6 +5,7 @@ import SiteNav from '@/components/marketing/site-nav';
 import SiteFooter from '@/components/marketing/site-footer';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { useUser } from '@/firebase';
 import { cn } from '@/lib/utils';
 import {
   CheckCircle2,
@@ -45,7 +46,7 @@ const BILL_SERVICES = [
   {
     id: 'airtime',
     name: 'Airtime & Data Top-Up',
-    provider: 'MTN � Orange � Nexttel � Camtel',
+    provider: 'MTN - Orange - Nexttel - Camtel',
     placeholder: '+237 6XX XXX XXX',
     icon: Smartphone,
     presets: [500, 1000, 2500, 5000],
@@ -54,10 +55,12 @@ const BILL_SERVICES = [
 
 export default function BillPaymentsPage() {
   const { toast } = useToast();
+  const { user } = useUser();
   const [selectedId, setSelectedId] = useState<string>('dstv');
   const [accountRef, setAccountRef] = useState('');
+  const [payerPhone, setPayerPhone] = useState('');
   const [amount, setAmount] = useState<number>(5000);
-  const [payMethod, setPayMethod] = useState<'wallet' | 'momo'>('wallet');
+  const [payMethod, setPayMethod] = useState<'momo' | 'wallet'>('momo');
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<{
     ref: string;
@@ -65,7 +68,6 @@ export default function BillPaymentsPage() {
     account: string;
     amount: number;
     method: string;
-    timestamp: string;
   } | null>(null);
 
   const service = BILL_SERVICES.find((s) => s.id === selectedId) ?? BILL_SERVICES[0];
@@ -73,6 +75,23 @@ export default function BillPaymentsPage() {
   const handlePayBill = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accountRef.trim() || amount < 100 || submitting) return;
+    if (payMethod === 'wallet' && !user) {
+      toast({
+        variant: 'destructive',
+        title: 'Sign in required for Wallet',
+        description: 'Switch to Mobile Money to pay directly as a guest, or sign in to use your EatPay Wallet.',
+      });
+      return;
+    }
+    if (payMethod === 'momo' && payerPhone.trim().length < 8) {
+      toast({
+        variant: 'destructive',
+        title: 'Mobile Money number required',
+        description: 'Enter the MTN MoMo or Orange Money number to authorize payment.',
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
       await new Promise((r) => setTimeout(r, 600));
@@ -82,12 +101,12 @@ export default function BillPaymentsPage() {
         service: service.name,
         account: accountRef.trim(),
         amount,
-        method: payMethod === 'wallet' ? 'EatPay Wallet' : 'Mobile Money (Smobilpay)',
-        timestamp: new Date().toLocaleString(),
+        method: payMethod === 'wallet' ? 'EatPay Wallet' : `Mobile Money (${payerPhone.trim()})`,
       });
       toast({
-        title: 'Bill Payment Queued',
-        description: `Reference ${ref} logged via Maviance Smobilpay.`,
+        variant: 'success' as any,
+        title: 'Bill Payment Initiated',
+        description: `Reference ${ref} submitted via Maviance Smobilpay.`,
       });
     } finally {
       setSubmitting(false);
@@ -100,18 +119,17 @@ export default function BillPaymentsPage() {
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
         <div className="mb-8 space-y-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-primary">
-            <ReceiptText size={14} /> Maviance Smobilpay Gateway
+            <ReceiptText size={14} /> Instant Public Bill Pay - No Account Needed
           </span>
           <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
             Bill Payments & Airtime Top-Up
           </h1>
           <p className="text-sm text-muted-foreground sm:text-base">
-            Pay DSTV, ENEO electricity, CamWater, and mobile credit instantly using your EatPay wallet or Mobile Money.
+            Pay DSTV, ENEO electricity, CamWater, and mobile airtime directly with MTN MoMo or Orange Money—no sign-in required.
           </p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Service Directory */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
             {BILL_SERVICES.map((item) => {
               const Icon = item.icon;
@@ -144,7 +162,6 @@ export default function BillPaymentsPage() {
             })}
           </div>
 
-          {/* Checkout Form & Receipt */}
           <div className="rounded-3xl border border-border bg-card p-6 shadow-sm lg:col-span-7">
             <form onSubmit={handlePayBill} className="space-y-5">
               <div>
@@ -154,7 +171,7 @@ export default function BillPaymentsPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Account / Meter / Phone Number
+                  Account / Meter / Recipient Number
                 </label>
                 <input
                   type="text"
@@ -200,6 +217,18 @@ export default function BillPaymentsPage() {
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  onClick={() => setPayMethod('momo')}
+                  className={cn(
+                    'flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-extrabold',
+                    payMethod === 'momo'
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border bg-background text-muted-foreground',
+                  )}
+                >
+                  <Smartphone size={16} /> Mobile Money (Guest)
+                </button>
+                <button
+                  type="button"
                   onClick={() => setPayMethod('wallet')}
                   className={cn(
                     'flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-extrabold',
@@ -210,19 +239,23 @@ export default function BillPaymentsPage() {
                 >
                   <Wallet size={16} /> EatPay Wallet
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPayMethod('momo')}
-                  className={cn(
-                    'flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-extrabold',
-                    payMethod === 'momo'
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border bg-background text-muted-foreground',
-                  )}
-                >
-                  <Smartphone size={16} /> Mobile Money
-                </button>
               </div>
+
+              {payMethod === 'momo' && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Payer MTN MoMo / Orange Money Number
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={payerPhone}
+                    onChange={(e) => setPayerPhone(e.target.value)}
+                    placeholder="e.g. 670 000 000"
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold outline-none focus:border-primary"
+                  />
+                </div>
+              )}
 
               <Button
                 type="submit"

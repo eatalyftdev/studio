@@ -14,10 +14,12 @@ import {
   Home,
   Layers,
   LogOut,
+  Moon,
   Plane,
   Receipt,
   Smartphone,
   Sparkles,
+  Sun,
   Tag,
   X,
 } from 'lucide-react';
@@ -36,42 +38,12 @@ const PRIMARY_LINKS = [
 ] as const;
 
 const MORE_ITEMS = [
-  {
-    href: '/gift-cards',
-    title: 'Gift Cards',
-    subtitle: 'Instant global & local vouchers',
-    icon: Gift,
-  },
-  {
-    href: '/esim',
-    title: 'Travel eSIM',
-    subtitle: '4G/5G roaming in 190+ countries',
-    icon: Smartphone,
-  },
-  {
-    href: '/billpay',
-    title: 'Bill Payments',
-    subtitle: 'DSTV, ENEO, CamWater & airtime',
-    icon: Receipt,
-  },
-  {
-    href: '/offers',
-    title: 'Offers & Promos',
-    subtitle: 'Active XAF discount codes',
-    icon: Tag,
-  },
-  {
-    href: '/about',
-    title: 'About EataLyft',
-    subtitle: 'Our Cameroon super-app mission',
-    icon: Sparkles,
-  },
-  {
-    href: '/faq',
-    title: 'Help & Support',
-    subtitle: '24/7 customer & partner desk',
-    icon: HelpCircle,
-  },
+  { href: '/gift-cards', title: 'Gift Cards', subtitle: 'Instant digital vouchers', icon: Gift },
+  { href: '/esim', title: 'Travel eSIM', subtitle: '4G/5G in 190+ countries', icon: Smartphone },
+  { href: '/billpay', title: 'Bill Payments', subtitle: 'DSTV, ENEO, CamWater & airtime', icon: Receipt },
+  { href: '/offers', title: 'Offers & Promos', subtitle: 'Active XAF discount codes', icon: Tag },
+  { href: '/about', title: 'About EataLyft', subtitle: 'Our Cameroon super-app story', icon: Sparkles },
+  { href: '/faq', title: 'Help & FAQ', subtitle: '24/7 customer & partner desk', icon: HelpCircle },
 ] as const;
 
 export function PublicNav() {
@@ -80,10 +52,8 @@ export function PublicNav() {
   const auth = useAuth();
   const { language, setLanguage, t } = useTranslation();
   const { resolvedTheme, setTheme } = useTheme();
-  const [themeMounted, setThemeMounted] = React.useState(false);
-  React.useEffect(() => { setThemeMounted(true); }, []);
-  const isDark = themeMounted && resolvedTheme === 'dark';
 
+  const [themeMounted, setThemeMounted] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
@@ -98,9 +68,11 @@ export function PublicNav() {
     visible: false,
   });
 
+  const isDark = themeMounted && resolvedTheme === 'dark';
   const dashboardHref = user ? getDashboardForRole(user.role) : '/user/signup';
 
   React.useEffect(() => {
+    setThemeMounted(true);
     let active = true;
     fetch('/api/app-config?app=user&role=public', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
@@ -176,45 +148,36 @@ export function PublicNav() {
 
   return (
     <>
-      {/* Top spacer so fixed floating pill never collides with hero sections */}
-      <div aria-hidden="true" className="h-[80px] md:h-[96px] w-full shrink-0" />
+      <div aria-hidden="true" className="h-[80px] w-full shrink-0 md:h-[94px]" />
 
-      {/* Desktop Floating Pill Navbar (> 760px) */}
+      {/* Desktop Floating Pill Navbar (single-line compact pill geometry) */}
       <header
         data-public-nav="desktop"
         className={cn(
-          'fixed left-1/2 z-[1200] hidden w-[min(1200px,calc(100%-28px))] -translate-x-1/2 transition-all duration-200 md:block',
+          'fixed left-1/2 z-[1200] hidden w-[min(1160px,calc(100%-28px))] -translate-x-1/2 transition-all duration-200 md:block',
           isScrolled ? 'top-3' : 'top-[18px]',
         )}
       >
-        <div className="flex items-center justify-between gap-4 rounded-full border border-border/60 bg-background/90 px-[18px] py-3 shadow-[0_12px_32px_rgba(15,23,42,0.14),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-[15px]">
-          {/* Left Zone: Brand Anchor */}
+        <div className="flex items-center justify-between gap-3 rounded-full border border-border/60 bg-background/90 px-4 py-2.5 shadow-[0_12px_32px_rgba(15,23,42,0.12),0_2px_8px_rgba(15,23,42,0.05)] backdrop-blur-[15px]">
+          {/* Brand Emblem */}
           <Link
             href="/"
             prefetch={false}
-            aria-label={`${brandName} � Home`}
-            className="group flex shrink-0 items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label={`${brandName} - Home`}
+            className="group flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <span className="flex size-[42px] items-center justify-center rounded-full bg-primary/10 p-1.5 ring-1 ring-primary/20 transition-transform duration-200 group-hover:scale-105">
-              <span className="flex size-full items-center justify-center rounded-full bg-brand-gradient text-base font-extrabold text-white shadow-sm">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 p-1 ring-1 ring-primary/20 transition-transform duration-200 group-hover:scale-105">
+              <span className="flex size-full items-center justify-center rounded-full bg-brand-gradient text-sm font-extrabold text-white shadow-sm">
                 {brandName.charAt(0).toUpperCase()}
-              </span>
-            </span>
-            <span className="hidden flex-col lg:flex">
-              <span className="text-[1rem] font-extrabold leading-tight tracking-tight text-foreground">
-                {brandName}
-              </span>
-              <span className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-primary">
-                Cameroon Super App
               </span>
             </span>
           </Link>
 
-          {/* Center Zone: Inner Pill Track with Sliding Active Indicator */}
+          {/* Center Pill Track */}
           <div
             ref={trackRef}
             onMouseLeave={resetIndicatorToActive}
-            className="relative flex flex-1 items-center justify-center gap-1.5 rounded-full border border-border/50 bg-muted/80 p-1.5"
+            className="relative flex items-center justify-center gap-1 rounded-full border border-border/50 bg-muted/80 p-1.5"
           >
             <span
               aria-hidden="true"
@@ -244,10 +207,8 @@ export function PublicNav() {
                   onFocus={() => moveIndicatorToIndex(idx)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'relative z-[1] inline-flex items-center gap-2 rounded-full px-3.5 py-2.5 text-[0.8rem] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                    isActive
-                      ? 'text-primary'
-                      : 'text-muted-foreground hover:text-primary',
+                    'relative z-[1] inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                    isActive ? 'text-primary' : 'text-muted-foreground hover:text-primary',
                   )}
                 >
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -256,21 +217,20 @@ export function PublicNav() {
               );
             })}
 
-            {/* More 2-Column Mega-Dropdown */}
-            <div ref={moreRef} className="relative z-[1]">
+            <div ref={moreRef} className="relative z-[1] shrink-0">
               <button
                 type="button"
                 aria-expanded={moreOpen}
                 aria-haspopup="menu"
                 onClick={() => setMoreOpen((prev) => !prev)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-[0.8rem] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   moreOpen ? 'text-primary' : 'text-muted-foreground hover:text-primary',
                 )}
               >
                 <span>More</span>
                 <ChevronDown
-                  className={cn('size-3.5 transition-transform duration-200', moreOpen && 'rotate-180')}
+                  className={cn('size-3.5 shrink-0 transition-transform duration-200', moreOpen && 'rotate-180')}
                   aria-hidden="true"
                 />
               </button>
@@ -278,7 +238,7 @@ export function PublicNav() {
               {moreOpen && (
                 <div
                   role="menu"
-                  className="absolute right-[-40px] top-[calc(100%+12px)] z-[1400] grid w-[360px] max-w-[calc(100vw-32px)] grid-cols-2 gap-2 rounded-2xl border border-border bg-popover p-2.5 shadow-[0_16px_36px_-8px_rgba(15,23,42,0.18)]"
+                  className="absolute right-0 top-[calc(100%+12px)] z-[1400] grid w-[360px] max-w-[calc(100vw-32px)] grid-cols-2 gap-2 rounded-2xl border border-border bg-popover p-2.5 shadow-[0_16px_36px_-8px_rgba(15,23,42,0.18)]"
                 >
                   {MORE_ITEMS.map((item) => {
                     const ItemIcon = item.icon;
@@ -289,13 +249,13 @@ export function PublicNav() {
                         role="menuitem"
                         prefetch={false}
                         onClick={() => setMoreOpen(false)}
-                        className="group flex items-start gap-2.5 rounded-xl border border-border/50 bg-muted/40 p-2.5 transition-colors hover:border-primary/30 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="group flex items-start gap-2.5 rounded-xl border border-border/50 bg-muted/40 p-2.5 transition-colors hover:border-primary/30 hover:bg-primary/10"
                       >
-                        <span className="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary transition-transform group-hover:scale-105">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
                           <ItemIcon className="size-4" aria-hidden="true" />
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate text-[12.5px] font-bold text-foreground">
+                          <span className="block truncate text-xs font-bold text-foreground">
                             {item.title}
                           </span>
                           <span className="line-clamp-1 block text-[11px] text-muted-foreground">
@@ -310,21 +270,22 @@ export function PublicNav() {
             </div>
           </div>
 
-          {/* Right Zone: Action Pills */}
+          {/* Right Action Pills */}
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setTheme(isDark ? 'light' : 'dark')}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="hidden h-[42px] w-[42px] items-center justify-center rounded-full border border-border/60 bg-background/80 text-foreground transition-colors hover:bg-accent lg:inline-flex"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/80 text-foreground transition-colors hover:bg-accent"
             >
-              {isDark ? <Sparkles className="size-4 text-amber-500" /> : <span className="text-xs font-extrabold">☾</span>}
+              {isDark ? <Sun className="size-4 text-amber-500" /> : <Moon className="size-4" />}
             </button>
+
             <button
               type="button"
               onClick={() => setLanguage(language === 'en' ? 'fr' : 'en')}
               aria-label="Switch language"
-              className="hidden h-[42px] items-center justify-center rounded-full border border-border/60 bg-background/80 px-3.5 text-[0.75rem] font-extrabold uppercase text-foreground transition-colors hover:bg-accent lg:inline-flex"
+              className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-border/60 bg-background/80 px-3 text-xs font-extrabold uppercase text-foreground transition-colors hover:bg-accent"
             >
               {language}
             </button>
@@ -333,7 +294,7 @@ export function PublicNav() {
               <Link
                 href="/user/login"
                 prefetch={false}
-                className="hidden h-[42px] items-center justify-center rounded-full bg-primary/12 px-4 text-[0.76rem] font-extrabold text-primary transition-colors hover:bg-primary/20 lg:inline-flex"
+                className="hidden h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-primary/12 px-4 text-xs font-extrabold text-primary transition-colors hover:bg-primary/20 xl:inline-flex"
               >
                 {t('sign_in')}
               </Link>
@@ -342,16 +303,16 @@ export function PublicNav() {
             <Link
               href={dashboardHref}
               prefetch={false}
-              className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-full bg-brand-gradient px-4 text-[0.76rem] font-extrabold text-white shadow-glow-brand transition-transform hover:-translate-y-0.5 active:translate-y-0"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-brand-gradient px-4 text-xs font-extrabold text-white shadow-glow-brand transition-transform hover:-translate-y-0.5 active:translate-y-0"
             >
               <span>{user ? t('dashboard') : t('get_started')}</span>
-              <ArrowRight className="size-3.5" aria-hidden="true" />
+              <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Mobile Floating Pill Bar (<= 760px) */}
+      {/* Mobile Floating Pill Bar */}
       <div
         data-public-nav="mobile"
         className="fixed left-3 right-3 top-3 z-[1201] flex w-[calc(100%-24px)] items-center justify-between rounded-full border border-border/60 bg-background/95 py-2 pl-3.5 pr-2.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)] backdrop-blur-[15px] md:hidden"
@@ -359,8 +320,8 @@ export function PublicNav() {
         <Link
           href="/"
           prefetch={false}
-          aria-label={`${brandName} � Home`}
-          className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label={`${brandName} - Home`}
+          className="flex items-center gap-2.5"
         >
           <span className="flex size-[30px] items-center justify-center rounded-full bg-brand-gradient text-xs font-extrabold text-white">
             {brandName.charAt(0).toUpperCase()}
@@ -370,11 +331,20 @@ export function PublicNav() {
           </span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="flex size-9 items-center justify-center rounded-full border border-border/60 bg-background text-foreground"
+          >
+            {isDark ? <Sun className="size-4 text-amber-500" /> : <Moon className="size-4" />}
+          </button>
+
           <Link
             href={dashboardHref}
             prefetch={false}
-            className="inline-flex h-9 items-center justify-center rounded-full bg-brand-gradient px-3.5 text-xs font-extrabold text-white shadow-sm"
+            className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-brand-gradient px-3.5 text-xs font-extrabold text-white shadow-sm"
           >
             {user ? t('dashboard') : t('get_started')}
           </Link>
@@ -384,47 +354,31 @@ export function PublicNav() {
             aria-expanded={drawerOpen}
             aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
             onClick={() => setDrawerOpen((prev) => !prev)}
-            className="flex size-10 items-center justify-center rounded-full border border-border/60 bg-background text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex size-9 items-center justify-center rounded-full border border-border/60 bg-background text-foreground"
           >
-            <span className="relative flex h-4 w-5 flex-col justify-between" aria-hidden="true">
-              <span
-                className={cn(
-                  'block h-0.5 w-full rounded-full bg-current transition-transform duration-200',
-                  drawerOpen && 'translate-y-[7px] rotate-45',
-                )}
-              />
-              <span
-                className={cn(
-                  'block h-0.5 w-full rounded-full bg-current transition-opacity duration-200',
-                  drawerOpen && 'opacity-0',
-                )}
-              />
-              <span
-                className={cn(
-                  'block h-0.5 w-full rounded-full bg-current transition-transform duration-200',
-                  drawerOpen && '-translate-y-[7px] -rotate-45',
-                )}
-              />
+            <span className="relative flex h-3.5 w-4 flex-col justify-between" aria-hidden="true">
+              <span className={cn('block h-0.5 w-full rounded-full bg-current transition-transform duration-200', drawerOpen && 'translate-y-[6px] rotate-45')} />
+              <span className={cn('block h-0.5 w-full rounded-full bg-current transition-opacity duration-200', drawerOpen && 'opacity-0')} />
+              <span className={cn('block h-0.5 w-full rounded-full bg-current transition-transform duration-200', drawerOpen && '-translate-y-[6px] -rotate-45')} />
             </span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Slide-Over Backdrop */}
+      {/* Mobile Slide-Over Backdrop & Drawer */}
       {drawerOpen && (
         <div
           aria-hidden="true"
           onClick={() => setDrawerOpen(false)}
-          className="fixed inset-0 z-[4599] bg-slate-950/50 backdrop-blur-[4px] transition-opacity md:hidden"
+          className="fixed inset-0 z-[4599] bg-slate-950/50 backdrop-blur-[4px] md:hidden"
         />
       )}
 
-      {/* Mobile Curved Slide-Over Drawer */}
       <aside
         aria-label="Mobile Navigation"
         aria-hidden={!drawerOpen}
         className={cn(
-          'fixed bottom-0 right-0 top-0 z-[4601] flex w-[min(100%,320px)] flex-col rounded-l-[24px] border-l border-border bg-background shadow-[-12px_0_40px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:hidden',
+          'fixed bottom-0 right-0 top-0 z-[4601] flex w-[min(100%,320px)] flex-col rounded-l-[24px] border-l border-border bg-background shadow-[-12px_0_40px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out md:hidden',
           drawerOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none',
         )}
       >
@@ -439,14 +393,13 @@ export function PublicNav() {
             type="button"
             onClick={() => setDrawerOpen(false)}
             aria-label="Close drawer"
-            className="flex size-9 items-center justify-center rounded-full border border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex size-9 items-center justify-center rounded-full border border-border/60 text-muted-foreground hover:bg-accent"
           >
-            <X className="size-4" aria-hidden="true" />
+            <X className="size-4" />
           </button>
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4">
-          {/* 2-Column Service Pill Grid */}
           <div>
             <p className="mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
               Explore Services
@@ -463,7 +416,7 @@ export function PublicNav() {
                     onClick={() => setDrawerOpen(false)}
                     className="flex items-center gap-2 rounded-[14px] border border-border/60 bg-muted/40 px-3 py-2.5 text-[13px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/10"
                   >
-                    <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                    <Icon className="size-4 shrink-0 text-primary" />
                     <span className="truncate">{label}</span>
                   </Link>
                 );
@@ -471,7 +424,6 @@ export function PublicNav() {
             </div>
           </div>
 
-          {/* Stacked Action CTAs */}
           <div className="space-y-2">
             <Link
               href={dashboardHref}
@@ -500,13 +452,12 @@ export function PublicNav() {
                 }}
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-[14px] border border-border bg-background text-sm font-semibold text-foreground"
               >
-                <LogOut className="size-4" aria-hidden="true" />
+                <LogOut className="size-4" />
                 Log out
               </button>
             )}
           </div>
 
-          {/* Help & Utility Links */}
           <div>
             <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
               Support & Company
@@ -522,7 +473,7 @@ export function PublicNav() {
                     onClick={() => setDrawerOpen(false)}
                     className="flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-[14px] font-semibold text-foreground transition-colors hover:bg-accent"
                   >
-                    <Icon className="size-4 text-primary" aria-hidden="true" />
+                    <Icon className="size-4 text-primary" />
                     <span>{link.title}</span>
                   </Link>
                 );

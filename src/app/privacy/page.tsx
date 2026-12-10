@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import Header from '@/components/header';
-import Footer from '@/components/footer';
+import SiteNav from '@/components/marketing/site-nav';
+import SiteFooter from '@/components/marketing/site-footer';
 import { Card, CardContent } from '@/components/ui/card';
 import { ShieldCheck, Lock, Globe, Database, UserCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 export default function PrivacyPolicyPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <Header />
+      <SiteNav />
       <main className="flex-1 py-32 bg-secondary/30">
         <div className="container mx-auto max-w-4xl px-4">
           <div className="text-center mb-12">
@@ -144,7 +144,7 @@ export default function PrivacyPolicyPage() {
           </Card>
         </div>
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
   );
 }
