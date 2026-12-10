@@ -1,5 +1,5 @@
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { nextSequentialId } from '@/lib/firebase/counters';
+import { nextSequentialId, prefixForRole } from '@/lib/firebase/counters';
 
 export interface FirebaseProfileInput {
   uid: string;
@@ -21,12 +21,13 @@ export async function ensureFirebaseUserProfile(input: FirebaseProfileInput) {
   if (!input.uid || input.uid.length > 128) throw new Error('INVALID_FIREBASE_UID');
   const roleSlug = input.role || 'customer';
   const db = getAdminFirestore();
-  let memberId = 'ET001';
+  const prefix = prefixForRole(roleSlug);
+  let memberId = `${prefix}001`;
 
   if (db) {
     const userRef = db.collection('users').doc(input.uid);
     const existing = await userRef.get();
-    memberId = existing.data()?.memberId || (await nextSequentialId('ET'));
+    memberId = existing.data()?.memberId || (await nextSequentialId(prefix));
 
     await userRef.set(
       {

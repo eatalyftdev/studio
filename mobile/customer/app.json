@@ -15,7 +15,7 @@
     "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "cm.eatalyft.customer",
+      "bundleIdentifier": "cm.eatalyft.customer",`n      "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "EataLyft needs your location to book rides and deliveries.",
         "NSLocationAlwaysUsageDescription": "EataLyft needs your location for ride tracking.",

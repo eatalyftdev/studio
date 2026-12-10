@@ -1,9 +1,17 @@
 import { getAdminFirestore } from '@/lib/firebase-admin';
 
-export type CounterPrefix = 'ET' | 'AG' | 'SRV';
+export type CounterPrefix = 'SA' | 'EU' | 'ER' | 'AB' | 'AG' | 'SRV';
+
+export function prefixForRole(role?: string | null): CounterPrefix {
+  const r = (role || '').toLowerCase();
+  if (r === 'super_admin' || r === 'admin') return 'SA';
+  if (r === 'realtor') return 'ER';
+  if (r === 'agency_manager' || r === 'agency' || r === 'partner') return 'AG';
+  return 'EU';
+}
 
 /**
- * Generates sequential human-readable IDs (e.g. ET001, ET002, AG001, SRV001)
+ * Generates sequential human-readable IDs (e.g. SA001, EU001, ER001, AB001, AG001, SRV001)
  * using an atomic Firestore transaction on `system/counters`.
  */
 export async function nextSequentialId(prefix: CounterPrefix, padLength = 3): Promise<string> {

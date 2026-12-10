@@ -14,7 +14,7 @@
     "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "cm.eatalyft.realtor",
+      "bundleIdentifier": "cm.eatalyft.realtor",`n      "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "EataLyft Realtor uses your location to place listings and detect your market.",
         "NSCameraUsageDescription": "EataLyft Realtor uses the camera for listing photos and your profile.",

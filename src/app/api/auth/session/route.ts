@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { nextSequentialId } from '@/lib/firebase/counters';
+import { nextSequentialId, prefixForRole } from '@/lib/firebase/counters';
 import { canonicalRole } from '@/lib/auth/role-canonical';
 import {
   signSession,
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       if (typeof data.role === 'string' && data.role) {
         resolvedRole = canonicalRole(data.role);
       }
-      memberId = data.memberId || (await nextSequentialId('ET'));
+      memberId = data.memberId || (await nextSequentialId(prefixForRole(resolvedRole)));
       await userRef.set(
         {
           memberId,
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { merge: true },
       );
     } else {
-      memberId = await nextSequentialId('ET');
+      memberId = await nextSequentialId(prefixForRole(resolvedRole));
       await userRef.set({
         uid: decoded.uid,
         memberId,

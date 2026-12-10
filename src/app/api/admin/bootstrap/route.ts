@@ -57,10 +57,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
 
   const db = getAdminFirestore();
-  let memberCode = 'ET001';
+  let memberCode = 'SA001';
   if (db) {
     const existingDoc = await db.collection('users').doc(fbUser.uid).get();
-    memberCode = existingDoc.data()?.memberId || (await nextSequentialId('ET'));
+    memberCode = existingDoc.data()?.memberId || (await nextSequentialId('SA'));
 
     await db.collection('users').doc(fbUser.uid).set(
       {
