@@ -22,6 +22,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Timestamp }                  from 'firebase-admin/firestore';
 import { getAdminFirestore }          from '@/lib/firebase-admin';
 import { sendText, buildTemplateMessage } from '@/lib/meta-whatsapp';
+import { sendUnifiedMessage } from '@/lib/messaging/dispatch';
 import type { WaTemplate }            from '@/lib/meta-whatsapp';
 import { corsHeaders, handleCors, withAdminAuth } from '@/lib/api-auth';
 
