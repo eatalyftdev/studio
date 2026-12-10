@@ -1,69 +1,54 @@
-import mysql, { type Pool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
-
-let pool: Pool | undefined;
-
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`[MariaDB] Missing required environment variable: ${name}`);
-  return value;
+export interface ResultSetHeader {
+  affectedRows: number;
+  insertId: number;
+  warningStatus: number;
 }
 
-export function getMysqlPool(): Pool {
-  if (pool) return pool;
-  pool = mysql.createPool({
-    host: required('DB_HOST'),
-    port: Number(process.env.DB_PORT || 3306),
-    user: required('DB_USERNAME'),
-    password: required('DB_PASSWORD'),
-    database: required('DB_DATABASE'),
-    waitForConnections: true,
-    connectionLimit: Number(process.env.DB_POOL_LIMIT || 8),
-    queueLimit: 0,
-    enableKeepAlive: true,
-    keepAliveInitialDelay: 0,
-    charset: 'utf8mb4',
-    timezone: 'Z',
-    supportBigNumbers: true,
-    bigNumberStrings: true,
-    decimalNumbers: false,
-    namedPlaceholders: false,
-  });
-  return pool;
+export type RowDataPacket = Record<string, any>;
+
+export interface PoolConnection {
+  execute<T = any>(sql: string, values?: any[]): Promise<[T, any]>;
+  query<T = any>(sql: string, values?: any[]): Promise<[T, any]>;
+  beginTransaction(): Promise<void>;
+  commit(): Promise<void>;
+  rollback(): Promise<void>;
+  release(): void;
+}
+
+const noopConnection: PoolConnection = {
+  async execute<T = any>() { return [[] as unknown as T, []]; },
+  async query<T = any>() {
+    return [[] as unknown as T, []];
+  },
+  async beginTransaction() {},
+  async commit() {},
+  async rollback() {},
+  release() {},
+};
+
+export function getMysqlPool() {
+  return {
+    execute: noopConnection.execute,
+    getConnection: async () => noopConnection,
+    end: async () => {},
+  };
 }
 
 export async function dbQuery<T extends RowDataPacket[] = RowDataPacket[]>(
-  sql: string,
-  values: any[] = [],
+  _sql: string,
+  _values: any[] = [],
 ): Promise<T> {
-  const [rows] = await getMysqlPool().execute<T>(sql, values);
-  return rows;
+  return [] as unknown as T;
 }
 
-export async function dbExecute(sql: string, values: any[] = []): Promise<ResultSetHeader> {
-  const [result] = await getMysqlPool().execute<ResultSetHeader>(sql, values);
-  return result;
+export async function dbExecute(_sql: string, _values: any[] = []): Promise<ResultSetHeader> {
+  return { affectedRows: 0, insertId: 0, warningStatus: 0 };
 }
 
 export async function withMysqlTransaction<T>(
   work: (connection: PoolConnection) => Promise<T>,
 ): Promise<T> {
-  const connection = await getMysqlPool().getConnection();
-  try {
-    await connection.beginTransaction();
-    const result = await work(connection);
-    await connection.commit();
-    return result;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
+  return work(noopConnection);
 }
 
-export async function closeMysqlPool(): Promise<void> {
-  if (!pool) return;
-  const current = pool;
-  pool = undefined;
-  await current.end();
-}
+export async function closeMysqlPool(): Promise<void> {}

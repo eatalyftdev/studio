@@ -16,8 +16,6 @@ import {
   ShieldCheck,
   Smartphone,
 } from 'lucide-react';
-import { doc, getDoc } from 'firebase/firestore';
-import { useUser, useFirestore } from '@/firebase';
 import { useTranslation } from '@/lib/i18n';
 import { formatXafWhole, usdDisplay, type FxRateRow } from '@/lib/money';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -68,21 +66,25 @@ function useCountUp(target: number, active: boolean): number {
 
 export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error, onRetry }: Props) {
   const { t } = useTranslation();
-  const { user } = useUser();
-  const firestore = useFirestore();
   const { toast } = useToast();
 
   const [hidden, setHidden] = useState(false);
   const [currency, setCurrency] = useState<'XAF' | 'USD'>('XAF');
   const [rates, setRates] = useState<FxRateRow[] | null>(null);
-  const [memberId, setMemberId] = useState<string>('ET001');
 
-  // Inline Deposit Portal Modal State
+  // Inline Deposit Modal State
   const [depositOpen, setDepositOpen] = useState(false);
   const [depositAmount, setDepositAmount] = useState('5000');
   const [depositRail, setDepositRail] = useState<'MTN' | 'ORANGE' | 'CARD'>('MTN');
   const [depositPhone, setDepositPhone] = useState('');
   const [depositing, setDepositing] = useState(false);
+
+  // Inline Withdraw Modal State
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawAmount, setWithdrawAmount] = useState('5000');
+  const [withdrawRail, setWithdrawRail] = useState<'MTN' | 'ORANGE'>('MTN');
+  const [withdrawPhone, setWithdrawPhone] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
 
   const shown = useCountUp(Math.floor(balanceMinor), !loading && !error);
 
@@ -92,16 +94,6 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
       if (localStorage.getItem('ey-currency') === 'USD') setCurrency('USD');
     } catch {}
   }, []);
-
-  useEffect(() => {
-    if (!user || !firestore) return;
-    getDoc(doc(firestore, 'users', user.uid))
-      .then((snap) => {
-        const mid = snap.data()?.memberId;
-        if (typeof mid === 'string' && mid) setMemberId(mid);
-      })
-      .catch(() => {});
-  }, [user, firestore]);
 
   useEffect(() => {
     let cancelled = false;
@@ -184,6 +176,59 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
     }
   };
 
+  const handleQuickWithdraw = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = Number(withdrawAmount);
+    if (!amt || amt < 500 || withdrawing) return;
+    if (amt > shown) {
+      toast({
+        variant: 'destructive',
+        title: 'Insufficient Balance',
+        description: 'Withdrawal amount exceeds your available EatPay balance.',
+      });
+      return;
+    }
+    if (withdrawPhone.replace(/\D/g, '').length < 9) {
+      toast({
+        variant: 'destructive',
+        title: 'Phone Number Required',
+        description: 'Enter the 9-digit MTN MoMo or Orange Money number to receive funds.',
+      });
+      return;
+    }
+
+    setWithdrawing(true);
+    try {
+      const res = await fetch('/api/wallet/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: amt,
+          provider: withdrawRail,
+          phone: withdrawPhone.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error || json?.message || 'Withdrawal request failed.');
+      }
+      toast({
+        variant: 'success' as any,
+        title: 'Withdrawal Submitted',
+        description: `XAF ${amt.toLocaleString()} is being sent to ${withdrawRail} (${withdrawPhone.trim()}).`,
+      });
+      setWithdrawOpen(false);
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Withdrawal Error',
+        description: err instanceof Error ? err.message : 'Could not process withdrawal.',
+      });
+    } finally {
+      setWithdrawing(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="overflow-hidden rounded-[1.75rem] border border-border/60" aria-busy="true">
@@ -213,24 +258,19 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
     <>
       <section
         aria-label={t('wallet_available')}
-        className="relative flex aspect-[1.68/1] min-h-[212px] w-full flex-col justify-between overflow-hidden rounded-[1.75rem] border border-white/15 bg-gradient-to-br from-[#141418] via-[#2b1116] to-[#991b1b] p-4 text-white shadow-[0_20px_45px_-15px_rgba(185,28,28,0.45)] sm:aspect-auto sm:p-6"
+        className="relative flex aspect-[1.68/1] min-h-[202px] w-full flex-col justify-between overflow-hidden rounded-[1.75rem] border border-white/15 bg-gradient-to-br from-[#141418] via-[#2b1116] to-[#991b1b] p-4 text-white shadow-[0_20px_45px_-15px_rgba(185,28,28,0.45)] sm:aspect-auto sm:p-6"
       >
         <div aria-hidden="true" className="pointer-events-none absolute -right-14 -top-14 size-48 rounded-full bg-rose-500/20 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(255,255,255,0.12)_0%,transparent_48%)]" />
 
-        {/* Top Row: Card Brand, Member ID & Status */}
+        {/* Top Row: EatPay Card Brand & Controls */}
         <div className="relative flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex size-8 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
               <CreditCard className="size-4 text-white" />
             </span>
             <div>
-              <div className="flex items-center gap-1.5">
-                <p className="text-xs font-black uppercase tracking-[0.18em] text-white/95">EatPay</p>
-                <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white/90">
-                  {memberId}
-                </span>
-              </div>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-white/95">EatPay</p>
               <p className="font-mono text-[10px] tracking-widest text-white/65">•••• •••• •••• 4829</p>
             </div>
           </div>
@@ -280,7 +320,7 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
           </p>
         </div>
 
-        {/* Bottom Row: Single-Line Actions + Last Transaction */}
+        {/* Bottom Row: Single-Line Actions (Deposit, Transfer, Withdraw) + Desktop-only Last Transaction */}
         <div className="relative space-y-2.5">
           <div className="grid grid-cols-3 gap-2">
             <button
@@ -299,17 +339,17 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
               <Send className="size-3.5 shrink-0" />
               <span>Transfer</span>
             </Link>
-            <Link
-              href="/profile/wallet?tab=withdraw"
-              prefetch={false}
+            <button
+              type="button"
+              onClick={() => setWithdrawOpen(true)}
               className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-2 text-xs font-extrabold text-white backdrop-blur transition-transform active:scale-95"
             >
               <ArrowUpRight className="size-3.5 shrink-0" />
               <span>Withdraw</span>
-            </Link>
+            </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-2 text-[11px]">
+          <div className="hidden items-center justify-between gap-2 border-t border-white/15 pt-2 text-[11px] sm:flex">
             {lastTx ? (
               <div className="flex min-w-0 items-center gap-1.5 text-white/85">
                 <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-white/15">
@@ -423,6 +463,107 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
               ) : (
                 <>
                   <CheckCircle2 className="mr-2 size-4" /> Deposit XAF {Number(depositAmount || 0).toLocaleString()}
+                </>
+              )}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Direct Inline Withdraw Modal */}
+      <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-black">Withdraw from EatPay Wallet</DialogTitle>
+            <DialogDescription>
+              Send funds instantly from your wallet to MTN Mobile Money or Orange Money.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleQuickWithdraw} className="mt-2 space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <span>Amount (XAF)</span>
+                <span>Available: XAF {shown.toLocaleString()}</span>
+              </div>
+              <input
+                type="number"
+                min={500}
+                max={Math.max(500, shown)}
+                required
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(e.target.value)}
+                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-xl font-black outline-none focus:border-primary"
+              />
+              <div className="grid grid-cols-4 gap-2">
+                {[2000, 5000, 10000, 25000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setWithdrawAmount(String(preset))}
+                    className={cn(
+                      'rounded-xl border py-2 text-xs font-extrabold',
+                      Number(withdrawAmount) === preset
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-muted/40 text-foreground',
+                    )}
+                  >
+                    {preset.toLocaleString()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Payout Network
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['MTN', 'ORANGE'] as const).map((rail) => (
+                  <button
+                    key={rail}
+                    type="button"
+                    onClick={() => setWithdrawRail(rail)}
+                    className={cn(
+                      'flex h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-extrabold',
+                      withdrawRail === rail
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border bg-background text-muted-foreground',
+                    )}
+                  >
+                    <Smartphone className="size-3.5" />
+                    <span>{rail === 'MTN' ? 'MTN MoMo' : 'Orange Money'}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Recipient {withdrawRail === 'MTN' ? 'MTN MoMo' : 'Orange Money'} Number
+              </label>
+              <input
+                type="tel"
+                required
+                value={withdrawPhone}
+                onChange={(e) => setWithdrawPhone(e.target.value)}
+                placeholder="e.g. 670 000 000"
+                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold outline-none focus:border-primary"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={withdrawing}
+              className="h-12 w-full rounded-xl bg-brand-gradient font-extrabold text-white shadow-glow-brand"
+            >
+              {withdrawing ? (
+                <>
+                  <Loader2 className="mr-2 size-4 animate-spin" /> Processing...
+                </>
+              ) : (
+                <>
+                  <ArrowUpRight className="mr-2 size-4" /> Withdraw XAF {Number(withdrawAmount || 0).toLocaleString()}
                 </>
               )}
             </Button>

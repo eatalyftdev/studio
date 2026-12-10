@@ -538,11 +538,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/user/notifications"
                 aria-label={t('shell_notifications')}
-                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background/80 text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="relative inline-flex items-center gap-1 px-1.5 py-1 text-foreground transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
-                <Bell className="size-5" aria-hidden="true" />
+                <Bell
+                  className={cn(
+                    'size-5 transition-transform',
+                    unreadCount > 0 && 'origin-top animate-bounce text-brand',
+                  )}
+                  aria-hidden="true"
+                />
                 {unreadCount > 0 && (
-                  <span className="absolute -right-1.5 -top-1.5 inline-flex min-w-[20px] items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-black leading-none text-white shadow-sm">
+                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-black leading-none text-white">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}

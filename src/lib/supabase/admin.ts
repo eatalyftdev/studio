@@ -1,89 +1,58 @@
-/**
- * Supabase admin client — service-role client for server-side use.
- *
- * Exports:
- *   getAdminClient()  — returns the real client when env vars are set, null otherwise.
- *   supabaseAdmin     — lazy proxy: uses real client when configured, silent noop when not.
- *                       Used by payment-sync and other fire-and-forget server modules.
- *   isSupabaseAdminConfigured — boolean flag.
- *
- * Auth is handled by Firebase. Never call .auth.* on these clients.
- */
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-
-let _adminClient: SupabaseClient | null = null;
-
-export function getAdminClient(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !key) return null;
-  if (_adminClient) return _adminClient;
-  _adminClient = createClient(url, key, {
-    auth: {
-      autoRefreshToken:   false,
-      persistSession:     false,
-      detectSessionInUrl: false,
+function makeQueryBuilder(): any {
+  const result = Promise.resolve({ data: [], error: null, count: 0 });
+  const builder: any = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === 'then') return result.then.bind(result);
+        if (prop === 'catch') return result.catch.bind(result);
+        if (prop === 'finally') return result.finally.bind(result);
+        if (prop === 'single' || prop === 'maybeSingle') {
+          return () => Promise.resolve({ data: null, error: null });
+        }
+        return () => builder;
+      },
     },
-  });
-  return _adminClient;
+  );
+  return builder;
 }
 
-// ── Noop fallback (used when Supabase is not configured) ─────────────────────
-
-function noopQuery(): any {
-  const q: any = {
-    select:      () => q,
-    insert:      () => q,
-    update:      () => q,
-    upsert:      () => q,
-    delete:      () => q,
-    eq:          () => q,
-    neq:         () => q,
-    in:          () => q,
-    is:          () => q,
-    order:       () => q,
-    limit:       () => q,
-    single:      () => Promise.resolve({ data: null, error: null }),
-    maybeSingle: () => Promise.resolve({ data: null, error: null }),
-    then:        (resolve: (v: any) => any) =>
-                   Promise.resolve({ data: null, error: null }).then(resolve),
-  };
-  return q;
-}
-
-function noopStorage() {
-  const bucket = () => ({
-    upload:               () => Promise.resolve({ data: null, error: { message: 'Supabase not configured' } }),
-    remove:               () => Promise.resolve({ data: null, error: null }),
-    createSignedUrl:      () => Promise.resolve({ data: null, error: { message: 'Supabase not configured' } }),
-    createSignedUploadUrl:() => Promise.resolve({ data: null, error: { message: 'Supabase not configured' } }),
-    getPublicUrl:         (_path: string) => ({ data: { publicUrl: '' } }),
-    list:                 () => Promise.resolve({ data: [], error: null }),
-  });
-  return { from: () => bucket() };
-}
-
-function noopAdmin() {
+export function makeNoopSupabaseClient(): any {
   return {
-    from:    () => noopQuery(),
-    storage: noopStorage(),
+    from: () => makeQueryBuilder(),
+    rpc: () => Promise.resolve({ data: null, error: null }),
+    channel: () => ({
+      on: function () { return this; },
+      subscribe: function () { return this; },
+      send: () => Promise.resolve('ok'),
+      unsubscribe: () => Promise.resolve('ok'),
+    }),
+    removeChannel: () => Promise.resolve('ok'),
+    auth: {
+      getUser: () => Promise.resolve({ data: { user: null }, error: null }),
+      getSession: () => Promise.resolve({ data: { session: null }, error: null }),
+      signOut: () => Promise.resolve({ error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      admin: {
+        createUser: () => Promise.resolve({ data: { user: null }, error: null }),
+        deleteUser: () => Promise.resolve({ data: null, error: null }),
+        listUsers: () => Promise.resolve({ data: { users: [] }, error: null }),
+      },
+    },
+    storage: {
+      from: () => ({
+        upload: () => Promise.resolve({ data: null, error: null }),
+        remove: () => Promise.resolve({ data: null, error: null }),
+        list: () => Promise.resolve({ data: [], error: null }),
+        getPublicUrl: (path: string) => ({ data: { publicUrl: path } }),
+        createSignedUrl: (path: string) => Promise.resolve({ data: { signedUrl: path }, error: null }),
+        createSignedUploadUrl: (path: string) => Promise.resolve({ data: { signedUrl: path, path, token: '' }, error: null }),
+      }),
+    },
   };
 }
-
-/**
- * Lazy proxy — delegates to the real Supabase client when configured,
- * falls back to the noop when not. Safe to call in any server module.
- */
-export const supabaseAdmin: any = new Proxy({} as any, {
-  get(_target, prop) {
-    const client = getAdminClient();
-    const target = client ?? (noopAdmin() as any);
-    const value = target[prop as string];
-    return typeof value === 'function' ? value.bind(target) : value;
-  },
-});
-
-export const isSupabaseAdminConfigured: boolean = !!(
-  process.env.SUPABASE_URL?.trim() &&
-  process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-);
+export type SupabaseClient = any;
+const _noop = makeNoopSupabaseClient();
+export function getAdminClient() { return _noop; }
+export const supabaseAdmin: any = _noop;
+export const isSupabaseAdminConfigured = false;

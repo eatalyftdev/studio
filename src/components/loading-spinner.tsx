@@ -1,31 +1,43 @@
 'use client';
 
+import React from 'react';
 import { cn } from '@/lib/utils';
 
-/**
- * Single EataLyft loading treatment.
- * Compact when className is supplied; otherwise a full-screen loading state.
- */
-export default function LoadingSpinner({ className }: { className?: string } = {}) {
-  const compact = Boolean(className);
+interface LoadingSpinnerProps {
+  className?: string;
+  fullScreen?: boolean;
+  label?: string;
+}
 
+export default function LoadingSpinner({
+  className,
+  fullScreen = true,
+  label,
+}: LoadingSpinnerProps) {
   return (
     <div
       role="status"
       aria-live="polite"
-      aria-label="Loading"
       className={cn(
-        'flex items-center justify-center',
-        compact ? className : 'fixed inset-0 z-[200] bg-background/95 backdrop-blur-sm',
+        'flex flex-col items-center justify-center gap-3 bg-background text-foreground',
+        fullScreen ? 'min-h-[60dvh] w-full' : 'py-8',
+        className,
       )}
     >
-      <span className={cn('relative flex shrink-0 items-center justify-center', compact ? 'size-8' : 'size-16')}>
-        <span className="absolute inset-0 animate-spin rounded-full border-[3px] border-primary/20 border-t-primary" />
-        <span className={cn('relative flex items-center justify-center rounded-full bg-primary font-black text-primary-foreground shadow-lg', compact ? 'size-5 text-[10px]' : 'size-10 text-lg')}>
+      <div className="relative flex size-14 items-center justify-center">
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 animate-ping rounded-2xl bg-brand/20 [animation-duration:1.8s]"
+        />
+        <span className="relative flex size-12 items-center justify-center rounded-2xl bg-brand-gradient text-xl font-black text-white shadow-glow-brand">
           E
         </span>
-      </span>
-      {!compact && <span className="sr-only">Loading EataLyft</span>}
+      </div>
+      {label ? (
+        <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
+          {label}
+        </p>
+      ) : null}
     </div>
   );
 }
