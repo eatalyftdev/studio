@@ -1,19 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { ensureFirebaseUserProfile } from '@/lib/auth/mariadb-users';
-import { dbExecute, dbQuery } from '@/lib/db/mysql';
-import type { RowDataPacket } from 'mysql2/promise';
+import { nextSequentialId } from '@/lib/firebase/counters';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/**
- * POST /api/admin/bootstrap
- * Header: x-bootstrap-secret: <ADMIN_BOOTSTRAP_SECRET>
- * Body: { email: string, phone?: string, password: string, fullName?: string }
- * Creates or promotes a Super Admin across Firebase Auth, MariaDB (users + user_roles), and Firestore.
- */
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const expectedSecret = process.env.ADMIN_BOOTSTRAP_SECRET || process.env.SESSION_JWT_SECRET || '';
   const providedSecret =
@@ -60,48 +52,54 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   await adminAuth.setCustomUserClaims(fbUser.uid, {
-    role: 'admin',
+    role: 'super_admin',
     superAdmin: true,
   });
 
-  await dbExecute(
-    `INSERT IGNORE INTO roles (slug, name, description) VALUES ('admin', 'Super Administrator', 'Full platform administrative access')`,
-  ).catch(() => {});
-
-  await ensureFirebaseUserProfile({
-    uid: fbUser.uid,
-    email: email || fbUser.email || null,
-    phone: phone || fbUser.phoneNumber || null,
-    fullName,
-    role: 'admin',
-    emailVerified: true,
-    phoneVerified: true,
-    status: 'active',
-  });
-
-  const roleRows = await dbQuery<RowDataPacket[]>(`SELECT id FROM roles WHERE slug='admin' LIMIT 1`).catch(() => []);
-  if (roleRows[0]?.id) {
-    await dbExecute(
-      `INSERT INTO user_roles (uid, role_id, is_primary, status)
-       VALUES (?, ?, 1, 'active')
-       ON DUPLICATE KEY UPDATE is_primary=1, status='active'`,
-      [fbUser.uid, roleRows[0].id],
-    ).catch(() => {});
-  }
-
   const db = getAdminFirestore();
+  let memberCode = 'ET001';
   if (db) {
+    const existingDoc = await db.collection('users').doc(fbUser.uid).get();
+    memberCode = existingDoc.data()?.memberId || (await nextSequentialId('ET'));
+
     await db.collection('users').doc(fbUser.uid).set(
       {
         uid: fbUser.uid,
-        email: email || fbUser.email || null,
+        memberId: memberCode,
+        email,
         phone: phone || fbUser.phoneNumber || null,
         displayName: fullName,
-        role: 'admin',
+        role: 'super_admin',
         isSuperAdmin: true,
         kycStatus: 'approved',
         status: 'active',
         updatedAt: new Date().toISOString(),
+      },
+      { merge: true },
+    );
+
+    await db.collection('admins').doc(fbUser.uid).set(
+      {
+        uid: fbUser.uid,
+        memberId: memberCode,
+        email,
+        displayName: fullName,
+        role: 'super_admin',
+        isSuperAdmin: true,
+        active: true,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true },
+    );
+
+    await db.collection('wallets').doc(fbUser.uid).set(
+      {
+        uid: fbUser.uid,
+        memberId: memberCode,
+        currency: 'XAF',
+        balance: 0,
+        points: 0,
+        status: 'active',
       },
       { merge: true },
     );
@@ -110,8 +108,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json({
     ok: true,
     uid: fbUser.uid,
-    email: email || fbUser.email || null,
-    phone: phone || fbUser.phoneNumber || null,
-    role: 'admin',
+    memberId: memberCode,
+    email,
+    role: 'super_admin',
   });
 }

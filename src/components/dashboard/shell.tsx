@@ -521,8 +521,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl" style={{ paddingTop: 'var(--safe-top)', paddingLeft: 'var(--safe-left)', paddingRight: 'var(--safe-right)' }}>
-          <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6">
+        <header className="sticky top-3 z-40 mx-3 mt-3 rounded-full border border-border/70 bg-background/90 shadow-[0_10px_30px_rgba(15,23,42,0.12)] backdrop-blur-xl md:mx-0 md:mt-0 md:top-0 md:rounded-none md:border-x-0 md:border-t-0 md:shadow-none">
+          <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
               <Link href="/user/dashboard" className="flex items-center gap-2.5 lg:hidden">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-gradient text-base font-extrabold text-white shadow-glow-brand">

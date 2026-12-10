@@ -119,11 +119,23 @@ export async function POST(request: NextRequest) {
             }).catch((e: Error) => logger.warn('update-status: ws emit failed', { extra: { err: e.message } }));
         }
 
-        // Fetch all booked passengers for FCM push notifications (non-blocking)
+        // Fetch all booked passengers for FCM push notifications & cascade ticket status
         const bookingsSnap = await db.collection('bus')
             .where('tripId', '==', tripId)
             .where('status', '!=', 'cancelled')
             .get();
+
+        if ((tripStatus === 'cancelled' || tripStatus === 'completed') && !bookingsSnap.empty) {
+            const batch = db.batch();
+            bookingsSnap.docs.forEach((bDoc) => {
+                batch.update(bDoc.ref, {
+                    status: tripStatus,
+                    tripStatus,
+                    updatedAt: FieldValue.serverTimestamp(),
+                });
+            });
+            await batch.commit().catch(() => {});
+        }
 
         if (!bookingsSnap.empty) {
             const userIds = [...new Set(bookingsSnap.docs.map(d => d.data().userId).filter(Boolean))];
