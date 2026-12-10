@@ -9,6 +9,7 @@
  */
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { dockPath, tabCenter, type DockGeometry } from './dock-path';
 import { useIsRtl } from '@/components/nav/hooks';
@@ -69,6 +70,7 @@ function useDockHidden() {
 }
 
 export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAction }: Props) {
+  const router = useRouter();
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(358);
   const reduce = useReducedMotion();
@@ -150,8 +152,15 @@ export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAc
                   prefetch={false}
                   className="ey-dock__link"
                   aria-current={isActive ? 'page' : undefined}
-                  onClick={() => {
-                    if (!isActive) navigator.vibrate?.(8);
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigator.vibrate?.(8);
+                    if (window.location.pathname !== item.href) {
+                      router.push(item.href);
+                      window.setTimeout(() => {
+                        if (window.location.pathname !== item.href) window.location.assign(item.href);
+                      }, 220);
+                    }
                   }}
                 >
                   <span className={`ey-dock__icon ${item.inactiveClassName ?? ''}`} data-hidden={isActive || undefined}>

@@ -473,7 +473,7 @@ export default function WalletPage() {
                 <Wallet size={12} /> Primary XAF Account
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold text-emerald-100">
-                <ShieldCheck size={12} /> MariaDB Ledger Verified
+                <ShieldCheck size={12} /> EatPay Secure Account
               </span>
             </div>
           </div>

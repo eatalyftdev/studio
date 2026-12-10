@@ -1,18 +1,10 @@
 'use client';
 
-/**
- * Dashboard wallet card on the pack art (red + dark variant). Whole-XAF
- * balance (lib/money), eye toggle (remembered), XAF/USD display chip fed by
- * the live FX rates endpoint (hidden when unavailable — never a guess),
- * count-up on first load only, last-transaction line, KYC hint, skeleton /
- * error / offline states. Balances are never cached for offline.
- */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Eye, EyeOff, Plus, Send } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CreditCard, Eye, EyeOff, Plus, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { formatXafWhole, usdDisplay, type FxRateRow } from '@/lib/money';
-import { cn } from '@/lib/utils';
 
 export interface LastTx {
   amountXaf: number;
@@ -43,7 +35,7 @@ function useCountUp(target: number, active: boolean): number {
     }
     let raf = 0;
     const start = performance.now();
-    const dur = 700;
+    const dur = 650;
     const tick = (now: number) => {
       const k = Math.min(1, (now - start) / dur);
       setValue(Math.round(target * (1 - Math.pow(1 - k, 3))));
@@ -55,19 +47,18 @@ function useCountUp(target: number, active: boolean): number {
   return value;
 }
 
-export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error, onRetry, online = true }: Props) {
+export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error, onRetry }: Props) {
   const { t } = useTranslation();
   const [hidden, setHidden] = useState(false);
   const [currency, setCurrency] = useState<'XAF' | 'USD'>('XAF');
   const [rates, setRates] = useState<FxRateRow[] | null>(null);
-  const [more, setMore] = useState(false);
   const shown = useCountUp(Math.floor(balanceMinor), !loading && !error);
 
   useEffect(() => {
     try {
       setHidden(localStorage.getItem('ey-balance-hidden') === '1');
       if (localStorage.getItem('ey-currency') === 'USD') setCurrency('USD');
-    } catch { /* ignore */ }
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -85,10 +76,11 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
 
   const toggleHidden = () => {
     setHidden((v) => {
+      const next = !v;
       try {
-        localStorage.setItem('ey-balance-hidden', v ? '0' : '1');
-      } catch { /* ignore */ }
-      return !v;
+        localStorage.setItem('ey-balance-hidden', next ? '1' : '0');
+      } catch {}
+      return next;
     });
   };
 
@@ -97,28 +89,25 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
       const next = c === 'XAF' ? 'USD' : 'XAF';
       try {
         localStorage.setItem('ey-currency', next);
-      } catch { /* ignore */ }
+      } catch {}
       return next;
     });
   };
 
-  const usd = usdDisplay(shown, rates);
-  const display = currency === 'USD' && usd !== null ? usd.text : formatXafWhole(shown);
-
   if (loading) {
     return (
-      <div className="overflow-hidden rounded-[1.75rem] border border-border/60" aria-busy="true" aria-label={t('wallet_available')}>
-        <div className="h-44 animate-pulse bg-secondary" />
+      <div className="overflow-hidden rounded-[1.75rem] border border-border/60" aria-busy="true">
+        <div className="h-52 animate-pulse bg-secondary" />
       </div>
     );
   }
 
-  if (error || !online) {
+  if (error) {
     return (
       <div className="rounded-[1.75rem] border border-border/60 bg-card p-6 text-center" role="alert">
-        <p className="text-sm font-bold text-foreground">{!online ? t('wallet_offline') : error}</p>
+        <p className="text-sm font-bold text-foreground">{error}</p>
         {onRetry && (
-          <button type="button" onClick={onRetry} className="mt-3 h-11 rounded-xl bg-brand px-5 text-xs font-black uppercase tracking-widest text-brand-fg">
+          <button type="button" onClick={onRetry} className="mt-3 h-10 rounded-xl bg-brand px-5 text-xs font-black uppercase tracking-widest text-white">
             Retry
           </button>
         )}
@@ -126,101 +115,123 @@ export function UserWalletCard({ balanceMinor, lastTx, kycStatus, loading, error
     );
   }
 
-  const kycPending = kycStatus !== undefined && kycStatus !== 'approved';
+  const usd = usdDisplay(shown, rates);
+  const display = currency === 'USD' && usd !== null ? usd.text : formatXafWhole(shown);
+  const isVerified = kycStatus === 'approved';
 
   return (
-    <section aria-label={t('wallet_available')} className="ey-card relative overflow-hidden rounded-[1.75rem] text-white shadow-xl">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/dashboard-assets/wallet/wallet-card-bg.svg" alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover dark:hidden" />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/dashboard-assets/wallet/wallet-card-bg-dark.svg" alt="" aria-hidden className="absolute inset-0 hidden h-full w-full object-cover dark:block" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" aria-hidden />
-      <div className="relative space-y-4 p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/70">{t('wallet_available')}</p>
-            <p className="mt-1 truncate text-4xl font-black tracking-tight tabular-nums sm:text-5xl" aria-live="polite">
-              {hidden ? '••••••' : display}
-            </p>
+    <section
+      aria-label={t('wallet_available')}
+      className="relative overflow-hidden rounded-[1.85rem] border border-white/15 bg-gradient-to-br from-[#141418] via-[#261115] to-[#8f1119] p-5 text-white shadow-[0_20px_45px_-15px_rgba(185,28,28,0.45)] sm:p-6"
+    >
+      {/* Subtle metallic card sheen */}
+      <div aria-hidden="true" className="pointer-events-none absolute -right-14 -top-14 size-48 rounded-full bg-rose-500/20 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(255,255,255,0.12)_0%,transparent_48%)]" />
+
+      <div className="relative space-y-5">
+        {/* Card Header: EatPay Brand + Verification Chip + Currency/Eye Controls */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex size-8 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
+              <CreditCard className="size-4 text-white" />
+            </span>
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-white/90">EatPay Virtual</p>
+              <p className="font-mono text-[11px] tracking-widest text-white/60">•••• •••• •••• 4829</p>
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+
+          <div className="flex items-center gap-1.5">
+            <Link
+              href={isVerified ? '/profile/wallet' : '/profile/verify'}
+              className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white backdrop-blur"
+            >
+              {isVerified ? (
+                <>
+                  <ShieldCheck className="size-3 text-emerald-300" /> Verified
+                </>
+              ) : (
+                <>
+                  <ShieldAlert className="size-3 text-amber-300" /> Unverified
+                </>
+              )}
+            </Link>
+
             {usd !== null && (
               <button
                 type="button"
                 onClick={toggleCurrency}
-                aria-label="Switch currency"
-                title={usd.fetchedAt ? `Rate at ${new Date(usd.fetchedAt).toLocaleString()}` : undefined}
-                className="h-9 rounded-xl bg-white/15 px-3 text-[11px] font-black tracking-widest backdrop-blur-md transition-transform active:scale-95"
+                className="h-8 rounded-lg bg-white/15 px-2.5 text-[11px] font-black tracking-wider text-white backdrop-blur transition-transform active:scale-95"
               >
                 {currency}
               </button>
             )}
+
             <button
               type="button"
               onClick={toggleHidden}
               aria-label={hidden ? 'Show balance' : 'Hide balance'}
-              aria-pressed={hidden}
-              className="flex size-9 items-center justify-center rounded-xl bg-white/15 backdrop-blur-md transition-transform active:scale-95"
+              className="flex size-8 items-center justify-center rounded-lg bg-white/15 text-white backdrop-blur transition-transform active:scale-95"
             >
-              {hidden ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+              {hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
         </div>
 
-        <div className="flex gap-2">
+        {/* Main Balance */}
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/65">{t('wallet_available')}</p>
+          <p className="mt-1 truncate text-3xl font-black tracking-tight tabular-nums sm:text-4xl" aria-live="polite">
+            {hidden ? '••••••••' : display}
+          </p>
+        </div>
+
+        {/* Single-line Quick Actions */}
+        <div className="grid grid-cols-3 gap-2">
           <Link
             href="/profile/wallet"
             prefetch={false}
-            className="flex h-12 min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-white font-black text-[11px] uppercase tracking-[0.2em] text-red-700 no-underline transition-transform active:scale-[0.98]"
+            className="flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-2 text-xs font-extrabold text-slate-950 shadow-sm transition-transform active:scale-95"
           >
-            <Plus size={16} aria-hidden /> Top up
+            <Plus className="size-3.5 shrink-0" />
+            <span>Deposit</span>
           </Link>
           <Link
             href="/profile/wallet/send"
             prefetch={false}
-            className="flex h-12 min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-white/15 font-black text-[11px] uppercase tracking-[0.2em] text-white no-underline backdrop-blur-md transition-transform active:scale-[0.98]"
+            className="flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-2 text-xs font-extrabold text-white backdrop-blur transition-transform active:scale-95"
           >
-            <Send size={16} aria-hidden /> Send
+            <Send className="size-3.5 shrink-0" />
+            <span>Transfer</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setMore((v) => !v)}
-            aria-expanded={more}
-            className="h-12 min-h-[48px] rounded-2xl bg-white/15 px-4 text-[11px] font-black uppercase tracking-[0.2em] text-white backdrop-blur-md transition-transform active:scale-[0.98]"
+          <Link
+            href="/profile/wallet?tab=withdraw"
+            prefetch={false}
+            className="flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-2 text-xs font-extrabold text-white backdrop-blur transition-transform active:scale-95"
           >
-            More
-          </button>
+            <ArrowUpRight className="size-3.5 shrink-0" />
+            <span>Withdraw</span>
+          </Link>
         </div>
 
-        {more && (
-          <nav aria-label="More wallet actions" className="grid grid-cols-3 gap-2">
-            {[
-              { label: 'Withdraw', href: '/profile/wallet' },
-              { label: 'Gift card', href: '/gift-cards' },
-              { label: 'History', href: '/profile/history' },
-            ].map((a) => (
-              <Link
-                key={a.label}
-                href={a.href}
-                prefetch={false}
-                className="flex h-11 items-center justify-center rounded-xl bg-white/10 text-[10px] font-black uppercase tracking-widest text-white no-underline backdrop-blur-md transition-transform active:scale-95"
-              >
-                {a.label}
-              </Link>
-            ))}
-          </nav>
-        )}
-
-        <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-3 text-[11px]">
+        {/* Last Transaction Footer Strip */}
+        <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-3 text-xs">
           {lastTx ? (
-            <p className="truncate text-white/75">
-              {t('wallet_last_tx')}: <strong className="tabular-nums">{lastTx.credit ? '+' : '−'}{Math.floor(lastTx.amountXaf).toLocaleString('en-US')}</strong> · {lastTx.label}
-            </p>
+            <div className="flex min-w-0 items-center gap-2 text-white/85">
+              <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white/15">
+                {lastTx.credit ? <ArrowDownLeft className="size-3 text-emerald-300" /> : <ArrowUpRight className="size-3 text-rose-300" />}
+              </span>
+              <span className="truncate">
+                Last: <strong className="tabular-nums">{lastTx.credit ? '+' : '-'}{Math.floor(lastTx.amountXaf).toLocaleString('en-US')} XAF</strong> · {lastTx.label}
+              </span>
+            </div>
           ) : (
-            <p className="text-white/50">No recent activity</p>
+            <span className="text-white/60">No recent wallet transactions</span>
           )}
+          <Link href="/user/activity" className="shrink-0 text-[11px] font-extrabold text-white/90 hover:underline">
+            History
+          </Link>
         </div>
-        {kycPending && <p className="text-[11px] font-bold text-amber-200">{t('wallet_kyc_hint')}</p>}
       </div>
     </section>
   );

@@ -25,6 +25,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useAuth, useFirestore } from '@/firebase';
+import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { performLogout } from '@/lib/logout';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -106,7 +107,6 @@ const ROLE_LABELS: Record<string, string> = {
 
 const USER_NAV = [
   { key: 'home', label: 'Home', href: '/user/dashboard', Icon: DockHome },
-  { key: 'boxo', label: 'Boxo', href: '/user/boxo', Icon: DockBoxo },
   { key: 'services', label: 'Services', href: '/user/services', Icon: DockServices },
   { key: 'wallet', label: 'Wallet', href: '/profile/wallet', Icon: DockWallet },
   { key: 'activity', label: 'Activity', href: '/user/activity', Icon: DockActivity },
@@ -273,6 +273,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [role, setRole] = React.useState<string | null>(null);
+  const { activities } = useUserNotifications(user?.uid);
+  const unreadCount = activities.filter((a) => !(a as { read?: boolean }).read).length;
   const [dashboardUrl, setDashboardUrl] = React.useState('/user/dashboard');
 
   React.useEffect(() => {
@@ -521,20 +523,29 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl" style={{ paddingTop: 'var(--safe-top)', paddingLeft: 'var(--safe-left)', paddingRight: 'var(--safe-right)' }}>
           <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <Link href="/" className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-gradient text-base font-extrabold text-white shadow-glow-brand lg:hidden">
-                E
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Link href="/user/dashboard" className="flex items-center gap-2.5 lg:hidden">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-gradient text-base font-extrabold text-white shadow-glow-brand">
+                  E
+                </span>
+                <span className="text-base font-black tracking-tight text-foreground">
+                  Eata<span className="text-brand">Lyft</span>
+                </span>
               </Link>
             </div>
 
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Link
                 href="/user/notifications"
                 aria-label={t('shell_notifications')}
-                className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background/80 text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
-                <Bell className="size-4" aria-hidden="true" />
-                <span className="absolute right-2.5 top-2.5 size-1.5 rounded-full bg-brand" aria-hidden="true" />
+                <Bell className="size-5" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1.5 -top-1.5 inline-flex min-w-[20px] items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-black leading-none text-white shadow-sm">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </Link>
 
               {!isUserLoading && user && (
