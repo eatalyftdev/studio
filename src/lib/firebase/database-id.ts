@@ -3,10 +3,10 @@
  *
  * This project does NOT use a custom-named database. The live database is:
  *
- *   projects/studio-5970129460-290fb/databases/(default)   (STANDARD)
+ *   projects/eatalyft-d0038/databases/(default)   (STANDARD)
  *
  * Verified via `firebase firestore:databases:list --project
- * studio-5970129460-290fb`, which reports exactly one database. The `eatalyft`
+ * eatalyft-d0038`, which reports exactly one database. The `eatalyft`
  * database named in earlier revisions of this file lives in a DIFFERENT project
  * (`eatalyft237`) and does not exist here — targeting it made every read and
  * write fail with NOT_FOUND while surfacing as "empty data".

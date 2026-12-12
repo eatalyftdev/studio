@@ -81,7 +81,7 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'FB_PROJECT_ID', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_PROJECT_ID', boot: false },
   { key: 'FB_CLIENT_EMAIL', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_CLIENT_EMAIL', boot: false },
   { key: 'FB_PRIVATE_KEY', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_PRIVATE_KEY', boot: false },
-  // Firestore database ID (NOT the RTDB URL). Project studio-5970129460-290fb
+  // Firestore database ID (NOT the RTDB URL). Project eatalyft-d0038
   // has exactly one database, `(default)` (STANDARD), which is also the SDK
   // default. The ID is still passed explicitly everywhere so that the target is
   // never inferred and cannot drift via an environment override.
