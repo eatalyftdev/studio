@@ -16,15 +16,14 @@ import { auth } from '@shared/firebase';
 import { EataTokens } from '@theme/tokens';
 import { FintechInput, triggerTapFeedback, triggerErrorFeedback } from '@components/ui/FintechFeedback';
 import { TopToastBanner, type ToastNotice } from '@components/ui/TopToastBanner';
+import { SlideInBox } from '@components/ui/FintechMotion';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function FintechRegisterScreen() {
   const router = useRouter();
-  const [mode, setMode] = useState<'email' | 'whatsapp'>('email');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -52,21 +51,48 @@ export default function FintechRegisterScreen() {
   const fireInAppError = (title: string, body: string, rawErr?: unknown) => {
     if (rawErr) {
       const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
-      fetch(`${apiBase}/api/health`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client-Log': 'register' }, body: JSON.stringify({ error: rawErr instanceof Error ? rawErr.message : String(rawErr) }), }).catch(() => {}); } setToast({ id: String(Date.now()), title, body, tone: 'error' }); };  const handleSocialTap = (provider: 'Google' | 'Facebook' | 'WhatsApp' | 'Apple') => { triggerTapFeedback(); if (provider === 'WhatsApp') { setMode('whatsapp'); return; } if (provider === 'Facebook') { setToast({ id: String(Date.now()), title: 'Service still loading', body: 'Facebook sign-in is rolling out soon.', tone: 'info' }); return; } if (provider === 'Apple' && Platform.OS !== 'ios') { setToast({ id: String(Date.now()), title: 'Service still loading', body: 'Apple Sign-In is active on iOS devices.', tone: 'info' }); return; } setToast({ id: String(Date.now()), title: `${provider} Sign-In`, body: 'Connecting to your account...', tone: 'info' });
+      fetch(`${apiBase}/api/health`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Client-Log': 'register' },
+        body: JSON.stringify({ error: rawErr instanceof Error ? rawErr.message : String(rawErr) }),
+      }).catch(() => {});
+    }
+    setToast({ id: String(Date.now()), title, body, tone: 'error' });
+  };
+
+  const handleSocialTap = (provider: 'Google' | 'Facebook' | 'WhatsApp' | 'Apple') => {
+    triggerTapFeedback();
+    if (provider === 'WhatsApp') {
+      router.push('/signup/phone' as any);
+      return;
+    }
+    if (provider === 'Facebook') {
+      setToast({
+        id: String(Date.now()),
+        title: 'Service still loading',
+        body: 'Facebook sign-in is rolling out soon.',
+        tone: 'info',
+      });
+      return;
+    }
+    if (provider === 'Apple' && Platform.OS !== 'ios') {
+      setToast({
+        id: String(Date.now()),
+        title: 'Service still loading',
+        body: 'Apple Sign-In is active on iOS devices.',
+        tone: 'info',
+      });
+      return;
+    }
+    setToast({
+      id: String(Date.now()),
+      title: `${provider} Sign-In`,
+      body: 'Connecting to your account...',
+      tone: 'info',
+    });
   };
 
   const handleSignUp = async () => {
-    if (mode === 'whatsapp') {
-      if (phone.trim().length < 8) {
-        triggerErrorFeedback();
-        fireInAppError('Invalid WhatsApp number', 'Enter a valid WhatsApp number with country code.');
-        return;
-      }
-      triggerTapFeedback();
-      router.push({ pathname: '/signup/otp', params: { phone: phone.trim() } } as any);
-      return;
-    }
-
     if (!emailValid || !isStrong) {
       triggerErrorFeedback();
       fireInAppError('Complete your details', 'Ensure your email and password strength bars turn green.');
@@ -82,15 +108,96 @@ export default function FintechRegisterScreen() {
       await sendEmailVerification(cred.user).catch(() => {});
       const idToken = await cred.user.getIdToken();
       const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
-      await fetch(`${apiBase}/api/auth/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, platform: 'mobile', isNewRegistration: true }), }).catch(() => {});  setToast({ id: String(Date.now()), title: 'Account Created!', body: 'Welcome gift code sent to your email. Set your Safe PIN next.', tone: 'success', }); setTimeout(() => router.replace('/signup/pin' as any), 600); } catch (err) { fireInAppError('Registration failed', 'Unable to reach authentication servers. Check your connection and try again.', err); } finally { setSubmitting(false); } };  return ( <LinearGradient colors={['#1B0507', '#0A0A0A', '#070708']} style={styles.root}> <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}> <TopToastBanner notice={toast} onDismiss={() => setToast(null)} />  <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}> <View style={styles.glowTop} />  <Text style={styles.eyebrow}>CREATE YOUR FINTECH ACCOUNT</Text> <Text style={styles.title}>Join EataLyft</Text> <Text style={styles.sub}>One wallet for bus travel, global eSIMs, gift cards, bills, and transfers.</Text>  {/* Segmented Mode Switch */} <View style={styles.segment}> <TouchableOpacity style={[styles.segBtn, mode === 'email' && styles.segBtnActive]} onPress={() => { triggerTapFeedback(); setMode('email'); }} > <Text style={[styles.segText, mode === 'email' && styles.segTextActive]}>Email</Text> </TouchableOpacity> <TouchableOpacity style={[styles.segBtn, mode === 'whatsapp' && styles.segBtnActive]} onPress={() => { triggerTapFeedback(); setMode('whatsapp'); }} > <Text style={[styles.segText, mode === 'whatsapp' && styles.segTextActive]}>WhatsApp</Text> </TouchableOpacity> </View>  <View style={styles.formCard}> <FintechInput label="Full Name" placeholder="e.g. Zayne Mbah" value={fullName} onChangeText={setFullName} />  {mode === 'whatsapp' ? ( <FintechInput label="WhatsApp Number" placeholder="+237 6XX XXX XXX" keyboardType="phone-pad" value={phone} onChangeText={setPhone} /> ) : ( <> <FintechInput label="Email Address" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} hasError={email.length > 0 && !emailValid} /> {email.length > 0 && ( <View style={styles.barTrack}> <View style={[ styles.barFill, { width: emailValid ? '100%' : '45%', backgroundColor: emailValid ? EataTokens.colors.success : EataTokens.colors.error, }, ]} /> </View> )}  <FintechInput label="Password" placeholder="Create a strong password" secureTextEntry value={password} onChangeText={setPassword} hasError={password.length > 0 && !isStrong} /> {/* Clean Password Strength Bar Only */} {password.length > 0 && ( <View style={styles.barTrack}> <View style={[ styles.barFill, { width: `${(strengthScore / 5) * 100}%`,
-                          backgroundColor: barColor,
-                        },
-                      ]}
-                    />
-                  </View>
-                )}
-              </>
-            )}
+      await fetch(`${apiBase}/api/auth/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken, platform: 'mobile', isNewRegistration: true }),
+      }).catch(() => {});
+
+      setToast({
+        id: String(Date.now()),
+        title: 'Account Created!',
+        body: 'Welcome gift code sent to your email. Set your Safe PIN next.',
+        tone: 'success',
+      });
+      setTimeout(() => router.replace('/signup/pin' as any), 600);
+    } catch (err) {
+      fireInAppError(
+        'Registration failed',
+        'Unable to reach authentication servers. Check your connection and try again.',
+        err
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <LinearGradient colors={['#1B0507', '#0A0A0A', '#070708']} style={styles.root}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <TopToastBanner notice={toast} onDismiss={() => setToast(null)} />
+
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={styles.glowTop} />
+
+          <SlideInBox delay={40}>
+            <Text style={styles.eyebrow}>CREATE YOUR FINTECH ACCOUNT</Text>
+            <Text style={styles.title}>Join EataLyft</Text>
+            <Text style={styles.sub}>One wallet for bus travel, global eSIMs, gift cards, bills, and transfers.</Text>
+          </SlideInBox>
+
+          <SlideInBox delay={120} style={styles.formCard}>
+            <FintechInput
+              label="Full Name"
+              placeholder="e.g. Zayne Mbah"
+              value={fullName}
+              onChangeText={setFullName}
+            />
+
+            <FintechInput
+              label="Email Address"
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              value={email}
+              onChangeText={setEmail}
+              hasError={email.length > 0 && !emailValid}
+            />
+            {email.length > 0 ? (
+              <View style={styles.barTrack}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: emailValid ? '100%' : '45%',
+                      backgroundColor: emailValid ? EataTokens.colors.success : EataTokens.colors.error,
+                    },
+                  ]}
+                />
+              </View>
+            ) : null}
+
+            <FintechInput
+              label="Password"
+              placeholder="Create a strong password"
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+              hasError={password.length > 0 && !isStrong}
+            />
+            {password.length > 0 ? (
+              <View style={styles.barTrack}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${(strengthScore / 5) * 100}%`,
+                      backgroundColor: barColor,
+                    },
+                  ]}
+                />
+              </View>
+            ) : null}
 
             <TouchableOpacity
               style={styles.submitBtn}
@@ -100,39 +207,40 @@ export default function FintechRegisterScreen() {
             >
               <Text style={styles.submitText}>{submitting ? 'Creating Account...' : 'Sign Up'}</Text>
             </TouchableOpacity>
-          </View>
+          </SlideInBox>
 
-          {/* Continue With Social Row */}
-          <Text style={styles.orLabel}>Continue with</Text>
-          <View style={styles.socialRow}>
-            <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Google')}>
-              <Ionicons name="logo-google" size={18} color="#FFFFFF" />
-              <Text style={styles.socialText}>Google</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Facebook')}>
-              <Ionicons name="logo-facebook" size={18} color="#60A5FA" />
-              <Text style={styles.socialText}>Facebook</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('WhatsApp')}>
-              <Ionicons name="logo-whatsapp" size={18} color="#34D399" />
-              <Text style={styles.socialText}>WhatsApp</Text>
-            </TouchableOpacity>
-
-            {Platform.OS === 'ios' && (
-              <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Apple')}>
-                <Ionicons name="logo-apple" size={18} color="#FFFFFF" />
-                <Text style={styles.socialText}>Apple</Text>
+          <SlideInBox delay={210}>
+            <Text style={styles.orLabel}>Continue with</Text>
+            <View style={styles.socialRow}>
+              <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Google')}>
+                <Ionicons name="logo-google" size={18} color="#FFFFFF" />
+                <Text style={styles.socialText}>Google</Text>
               </TouchableOpacity>
-            )}
-          </View>
 
-          <TouchableOpacity style={styles.switchAuth} onPress={() => router.replace('/(auth)/login')}>
-            <Text style={styles.switchAuthText}>
-              Already have an account? <Text style={styles.switchAuthRed}>Sign In</Text>
-            </Text>
-          </TouchableOpacity>
+              <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Facebook')}>
+                <Ionicons name="logo-facebook" size={18} color="#60A5FA" />
+                <Text style={styles.socialText}>Facebook</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('WhatsApp')}>
+                <Ionicons name="logo-whatsapp" size={18} color="#34D399" />
+                <Text style={styles.socialText}>WhatsApp</Text>
+              </TouchableOpacity>
+
+              {Platform.OS === 'ios' ? (
+                <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Apple')}>
+                  <Ionicons name="logo-apple" size={18} color="#FFFFFF" />
+                  <Text style={styles.socialText}>Apple</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            <TouchableOpacity style={styles.switchAuth} onPress={() => router.replace('/(auth)/login')}>
+              <Text style={styles.switchAuthText}>
+                Already have an account? <Text style={styles.switchAuthRed}>Sign In</Text>
+              </Text>
+            </TouchableOpacity>
+          </SlideInBox>
         </ScrollView>
       </KeyboardAvoidingView>
     </LinearGradient>
@@ -154,19 +262,6 @@ const styles = StyleSheet.create({
   eyebrow: { color: EataTokens.colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.4 },
   title: { color: '#FFFFFF', fontSize: 30, fontWeight: '900', marginTop: 4 },
   sub: { color: '#A1A1AA', fontSize: 13.5, lineHeight: 20, marginTop: 6, marginBottom: 18 },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(20,20,22,0.9)',
-    borderRadius: 999,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: '#27272A',
-    marginBottom: 16,
-  },
-  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 999, alignItems: 'center' },
-  segBtnActive: { backgroundColor: EataTokens.colors.primary },
-  segText: { color: '#A1A1AA', fontSize: 13, fontWeight: '700' },
-  segTextActive: { color: '#FFFFFF' },
   formCard: {
     backgroundColor: 'rgba(20,20,22,0.88)',
     borderWidth: 1,
