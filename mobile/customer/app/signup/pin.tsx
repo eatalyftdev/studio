@@ -11,7 +11,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { EataTokens } from '@theme/tokens';
-import { ErrorBanner } from '../../components/ui/FintechFeedback';
+import { ErrorBanner } from '@components/ui/FintechFeedback';
 
 const PIN_STORAGE_KEY = 'eatalyft_safe_pin_v1';
 const BIOMETRIC_ENABLED_KEY = 'eatalyft_biometric_enabled_v1';

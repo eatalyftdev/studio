@@ -25,7 +25,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { EataTokens } from '@theme/tokens';
 import { HapticButton } from '@shared/components/HapticButton';
-import { FintechInput, ErrorBanner, triggerErrorFeedback, triggerTapFeedback } from '../../../components/ui/FintechFeedback';
+import { FintechInput, ErrorBanner, triggerErrorFeedback, triggerTapFeedback } from '@components/ui/FintechFeedback';
 
 const PIN_LENGTH = 4;
 const MAX_ATTEMPTS = 3;

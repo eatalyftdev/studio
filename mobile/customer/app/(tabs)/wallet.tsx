@@ -32,7 +32,7 @@ import { paymentApi, ApiError } from '@shared/api';
 import { EataTokens } from '@theme/tokens';
 import { formatCurrency, formatDate, getStatusColor } from '@shared/utils';
 import { Transaction } from '@shared/types';
-import { FintechInput, ErrorBanner, triggerErrorFeedback, triggerTapFeedback } from '../../../components/ui/FintechFeedback';
+import { FintechInput, ErrorBanner, triggerErrorFeedback, triggerTapFeedback } from '@components/ui/FintechFeedback';
 import { Skeleton, SkeletonRow } from '@shared/components/Skeleton';
 import { HapticButton } from '@shared/components/HapticButton';
 import { EmptyState } from '@shared/components/EmptyState';

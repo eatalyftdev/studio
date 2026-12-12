@@ -9,7 +9,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { EataTokens } from '@theme/tokens';
-import { triggerTapFeedback } from '../../components/ui/FintechFeedback';
+import { triggerTapFeedback } from '@components/ui/FintechFeedback';
 
 export default function BrandSplashScreen() {
   const router = useRouter();
