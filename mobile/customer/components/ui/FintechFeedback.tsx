@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Easing } from 'react-native';
 import { EataTokens } from '../../theme/tokens';
 
 export function triggerErrorFeedback() {
@@ -35,7 +36,7 @@ export function ErrorBanner({ message, onDismiss }: ErrorBannerProps) {
     }
     triggerErrorFeedback();
     Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: EataTokens.motion.duration.stateChange, easing: EataTokens.motion.easing.stateChange, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: EataTokens.motion.duration.stateChange, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.sequence([
         Animated.timing(shakeX, { toValue: -9, duration: 55, useNativeDriver: true }),
         Animated.timing(shakeX, { toValue: 9, duration: 55, useNativeDriver: true }),

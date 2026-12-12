@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Animated, Pressable, PressableProps, StyleProp, ViewStyle, ActivityIndicator } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Easing } from 'react-native';
 import { EataTokens } from '@theme/tokens';
 
 type Props = Omit<PressableProps, 'style'> & {
@@ -29,7 +30,7 @@ export function HapticButton({
     Animated.timing(s, {
       toValue: scale,
       duration: EataTokens.motion.duration.stateChange,
-      easing: EataTokens.motion.easing.stateChange,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
     onPressIn?.(e);
@@ -38,7 +39,7 @@ export function HapticButton({
     Animated.timing(s, {
       toValue: 1,
       duration: EataTokens.motion.duration.stateChange,
-      easing: EataTokens.motion.easing.stateChange,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
     onPressOut?.(e);
