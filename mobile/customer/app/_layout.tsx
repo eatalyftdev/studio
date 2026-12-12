@@ -35,7 +35,7 @@ export default function RootLayout() {
     const sub = ExpoLinking.addEventListener('url', ({ url }) => {
       if (url.startsWith('eatalyft://signup')) {
         // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require
-        const { useSignupStore } = require('../../shared/signup') as typeof import('../../shared/signup');
+        const { useSignupStore } = require('@shared/signup') as typeof import('@shared/signup');
         useSignupStore.getState().reset();
         router.push('/signup/phone' as never);
       }

@@ -4,9 +4,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { EataTokens } from '@theme/tokens';
-import { HapticButton } from '../../shared/components/HapticButton';
-import { Skeleton } from '../../shared/components/Skeleton';
-import { EmptyState } from '../../shared/components/EmptyState';
+import { HapticButton } from '@shared/components/HapticButton';
+import { Skeleton } from '@shared/components/Skeleton';
+import { EmptyState } from '@shared/components/EmptyState';
 
 interface Service {
   id: string;
