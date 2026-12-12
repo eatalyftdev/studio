@@ -167,3 +167,30 @@ export async function firebaseRestSignIn(
   await saveRestSession(session);
   return session;
 }
+export async function firestoreRestUpsertDoc(
+  collectionName: string,
+  docId: string,
+  idToken: string,
+  fields: Record<string, string | number | boolean>,
+): Promise<void> {
+  const projectId = (process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'eatalyft-d0038').trim();
+  const formattedFields: Record<string, any> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    if (typeof v === 'number') {
+      formattedFields[k] = Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+    } else if (typeof v === 'boolean') {
+      formattedFields[k] = { booleanValue: v };
+    } else {
+      formattedFields[k] = { stringValue: String(v) };
+    }
+  }
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
+  await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ fields: formattedFields }),
+  }).catch(() => {});
+}

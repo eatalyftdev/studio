@@ -2,8 +2,21 @@ const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const projectRoot = __dirname;
-const config = getDefaultConfig(projectRoot);
+const workspaceRoot = path.resolve(projectRoot, '../..');
 
-config.watchFolders = [path.resolve(projectRoot, '..', 'shared')];
+const config = getDefaultConfig(projectRoot);
+config.watchFolders = [workspaceRoot];
+config.resolver.nodeModulesPaths = [
+  path.resolve(projectRoot, 'node_modules'),
+  path.resolve(workspaceRoot, 'node_modules'),
+];
+
+// Force a single canonical instance of firebase & @firebase/* to prevent dual-instance Firestore errors
+config.resolver.extraNodeModules = new Proxy(
+  {},
+  {
+    get: (_, name) => path.join(projectRoot, 'node_modules', String(name)),
+  },
+);
 
 module.exports = config;

@@ -12,9 +12,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { firebaseRestSignIn } from '@shared/restAuth';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { auth, db } from '@shared/firebase';
+import { firebaseRestSignIn, firestoreRestUpsertDoc } from '@shared/restAuth';
+
 import { EataTokens } from '@theme/tokens';
 import { FintechInput, triggerTapFeedback, triggerErrorFeedback } from '@components/ui/FintechFeedback';
 import { TopToastBanner, type ToastNotice } from '@components/ui/TopToastBanner';
@@ -103,11 +102,11 @@ export default function FintechLoginScreen() {
       const cleanEmail = email.trim().toLowerCase();
       const session = await firebaseRestSignIn(cleanEmail, password);
 
-      if (db) await setDoc(
-        doc(db, 'users', session.uid),
-        { lastLoginAt: serverTimestamp() },
-        { merge: true },
-      ).catch(() => {});
+      await firestoreRestUpsertDoc('users', session.uid, session.idToken, {
+        uid: session.uid,
+        email: cleanEmail,
+        lastLoginAt: new Date().toISOString(),
+      });
 
       const idToken = session.idToken;
       const apiBase = getApiBaseUrl();

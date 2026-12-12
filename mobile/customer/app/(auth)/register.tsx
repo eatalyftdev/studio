@@ -12,9 +12,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { firebaseRestSignUp } from '@shared/restAuth';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { auth, db } from '@shared/firebase';
+import { firebaseRestSignUp, firestoreRestUpsertDoc } from '@shared/restAuth';
+
 import { EataTokens } from '@theme/tokens';
 import { FintechInput, triggerTapFeedback, triggerErrorFeedback } from '@components/ui/FintechFeedback';
 import { TopToastBanner, type ToastNotice } from '@components/ui/TopToastBanner';
@@ -122,35 +121,27 @@ export default function FintechRegisterScreen() {
       const session = await firebaseRestSignUp(cleanEmail, password, cleanName);
 
       const memberId = `EL-${Math.floor(100000 + Math.random() * 900000)}`;
-      if (db) await setDoc(
-        doc(db, 'users', session.uid),
-        {
-          uid: session.uid,
-          memberId,
-          email: cleanEmail,
-          displayName: cleanName,
-          role: 'customer',
-          kycStatus: 'unverified',
-          status: 'active',
-          createdAt: serverTimestamp(),
-          lastLoginAt: serverTimestamp(),
-        },
-        { merge: true },
-      ).catch(() => {});
+      await firestoreRestUpsertDoc('users', session.uid, session.idToken, {
+        uid: session.uid,
+        memberId,
+        email: cleanEmail,
+        displayName: cleanName,
+        role: 'customer',
+        kycStatus: 'unverified',
+        status: 'active',
+        createdAt: new Date().toISOString(),
+        lastLoginAt: new Date().toISOString(),
+      });
 
-      if (db) await setDoc(
-        doc(db, 'wallets', session.uid),
-        {
-          uid: session.uid,
-          memberId,
-          balance: 0,
-          points: 0,
-          currency: 'XAF',
-          status: 'active',
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      ).catch(() => {});
+      await firestoreRestUpsertDoc('wallets', session.uid, session.idToken, {
+        uid: session.uid,
+        memberId,
+        balance: 0,
+        points: 0,
+        currency: 'XAF',
+        status: 'active',
+        updatedAt: new Date().toISOString(),
+      });
 
       const idToken = session.idToken;
       const apiBase = getApiBaseUrl();
