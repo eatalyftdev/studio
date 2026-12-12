@@ -12,7 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { firebaseRestSignIn } from '@shared/restAuth';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '@shared/firebase';
 import { EataTokens } from '@theme/tokens';
@@ -101,15 +101,15 @@ export default function FintechLoginScreen() {
     setSubmitting(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      const session = await firebaseRestSignIn(cleanEmail, password);
 
       await setDoc(
-        doc(db, 'users', cred.user.uid),
+        doc(db, 'users', session.uid),
         { lastLoginAt: serverTimestamp() },
         { merge: true },
       ).catch(() => {});
 
-      const idToken = await cred.user.getIdToken();
+      const idToken = session.idToken;
       const apiBase = getApiBaseUrl();
       fetch(`${apiBase}/api/auth/session`, {
         method: 'POST',
@@ -121,7 +121,7 @@ export default function FintechLoginScreen() {
     } catch (err: any) {
       triggerErrorFeedback();
       const title = 'Sign in failed';
-      const body = mapSignInError(err);
+      const body = (err?.message || 'Sign in failed. Please try again.');
       setToast({ id: String(Date.now()), title, body, tone: 'error' });
       sendBrandedPushNotification(title, body, { screen: 'login' });
     } finally {

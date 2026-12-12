@@ -12,11 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import {
-  createUserWithEmailAndPassword,
-  sendEmailVerification,
-  updateProfile,
-} from 'firebase/auth';
+import { firebaseRestSignUp } from '@shared/restAuth';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '@shared/firebase';
 import { EataTokens } from '@theme/tokens';
@@ -123,15 +119,13 @@ export default function FintechRegisterScreen() {
       const cleanEmail = email.trim().toLowerCase();
       const cleanName = fullName.trim() || cleanEmail.split('@')[0];
 
-      const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-      await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
-      await sendEmailVerification(cred.user).catch(() => {});
+      const session = await firebaseRestSignUp(cleanEmail, password, cleanName);
 
       const memberId = `EL-${Math.floor(100000 + Math.random() * 900000)}`;
       await setDoc(
-        doc(db, 'users', cred.user.uid),
+        doc(db, 'users', session.uid),
         {
-          uid: cred.user.uid,
+          uid: session.uid,
           memberId,
           email: cleanEmail,
           displayName: cleanName,
@@ -145,9 +139,9 @@ export default function FintechRegisterScreen() {
       ).catch(() => {});
 
       await setDoc(
-        doc(db, 'wallets', cred.user.uid),
+        doc(db, 'wallets', session.uid),
         {
-          uid: cred.user.uid,
+          uid: session.uid,
           memberId,
           balance: 0,
           points: 0,
@@ -158,7 +152,7 @@ export default function FintechRegisterScreen() {
         { merge: true },
       ).catch(() => {});
 
-      const idToken = await cred.user.getIdToken();
+      const idToken = session.idToken;
       const apiBase = getApiBaseUrl();
       fetch(`${apiBase}/api/auth/session`, {
         method: 'POST',
@@ -173,7 +167,7 @@ export default function FintechRegisterScreen() {
       setTimeout(() => router.replace('/signup/pin' as any), 600);
     } catch (err: any) {
       triggerErrorFeedback();
-      fireInAppError('Registration failed', mapAuthError(err));
+      fireInAppError('Registration failed', (err?.message || 'Registration failed. Please try again.'));
     } finally {
       setSubmitting(false);
     }
