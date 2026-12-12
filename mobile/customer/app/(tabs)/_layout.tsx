@@ -75,20 +75,20 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="rides"
+        name="bus"
         options={{
-          title: 'Travel',
+          title: 'Bus',
           tabBarIcon: ({ focused }) => (
-            <AnimatedTabIcon name={focused ? 'bus' : 'bus-outline'} label="Travel" focused={focused} />
+            <AnimatedTabIcon name={focused ? 'bus' : 'bus-outline'} label="Bus" focused={focused} />
           ),
         }}
       />
       <Tabs.Screen
-        name="food"
+        name="services"
         options={{
-          title: 'Explore',
+          title: 'Services',
           tabBarIcon: ({ focused }) => (
-            <AnimatedTabIcon name={focused ? 'sparkles' : 'sparkles-outline'} label="Explore" focused={focused} />
+            <AnimatedTabIcon name={focused ? 'grid' : 'grid-outline'} label="Services" focused={focused} />
           ),
         }}
       />

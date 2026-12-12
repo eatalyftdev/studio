@@ -120,27 +120,46 @@ export default function FintechRegisterScreen() {
 
       const session = await firebaseRestSignUp(cleanEmail, password, cleanName);
 
-      const memberId = `EL-${Math.floor(100000 + Math.random() * 900000)}`;
+      const randNum = Math.floor(100000 + Math.random() * 900000);
+      const memberId = `EL-${randNum}`;
+      const walletId = `WLT-EL-${randNum}`;
+      const nowIso = new Date().toISOString();
+
       await firestoreRestUpsertDoc('users', session.uid, session.idToken, {
         uid: session.uid,
         memberId,
+        walletId,
+        schemaVersion: 2,
         email: cleanEmail,
         displayName: cleanName,
         role: 'customer',
         kycStatus: 'unverified',
+        hasSafePin: false,
+        biometricEnabled: false,
         status: 'active',
-        createdAt: new Date().toISOString(),
-        lastLoginAt: new Date().toISOString(),
+        createdAt: nowIso,
+        lastLoginAt: nowIso,
       });
 
       await firestoreRestUpsertDoc('wallets', session.uid, session.idToken, {
         uid: session.uid,
         memberId,
+        walletId,
         balance: 0,
         points: 0,
         currency: 'XAF',
         status: 'active',
-        updatedAt: new Date().toISOString(),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      await firestoreRestUpsertDoc('wallet_directory', walletId, session.idToken, {
+        walletId,
+        uid: session.uid,
+        memberId,
+        displayName: cleanName,
+        currency: 'XAF',
+        status: 'active',
       });
 
       const idToken = session.idToken;

@@ -1,25 +1,22 @@
 /**
- * EataLyft Customer App — Home Screen (redesigned).
- * Matches the reference design: header → location+search → promo carousel →
- * 2×2 service grid → quick ride banner → wallet card → stats → bottom section.
+ * EataLyft Customer App — Home Screen (redesigned for v2).
+ * Header → location+search → promo carousel → service grid → wallet card → stats.
  */
 
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Dimensions, Pressable, ImageBackground,
+  Dimensions, Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { useAuthStore, useNotificationStore } from '@shared/store';
-import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EataTokens } from '@theme/tokens';
 
 const { width } = Dimensions.get('window');
-const CARD_W = (width - Spacing.md * 2 - Spacing.sm) / 2;
-
-// ─── Data constants ────────────────────────────────────────────────────────────
+const CARD_W = (width - 16 * 2 - 8) / 2;
 
 const PROMO_SLIDES = [
   {
@@ -31,76 +28,88 @@ const PROMO_SLIDES = [
     img: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=800&q=80',
   },
   {
+    id: 'esim',
+    headline: 'STAY CONNECTED\nEVERYWHERE',
+    sub: 'Instant eSIM activation\nfor 200+ countries',
+    cta: 'GET eSIM',
+    route: '/esim',
+    img: 'https://images.unsplash.com/photo-1558346490-a72e53ae2d4f?auto=format&fit=crop&w=800&q=80',
+  },
+  {
     id: 'hotel',
     headline: 'STAY WELL\nWHEREVER YOU GO',
     sub: 'Find comfortable hotel stays\nwith secure XAF payments',
     cta: 'EXPLORE HOTELS',
-    route: '/hotel/',
+    route: '/hotels',
     img: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
   },
 ];
 
 const SERVICES = [
   {
-    id: 'bus', title: 'BUS TRAVEL', sub: 'Book tickets to any destination',
-    badge: '1,200+ Routes', variant: 'red' as const,
+    id: 'bus',
+    title: 'BUS TRAVEL',
+    sub: 'Book tickets to 1,200+ routes',
+    badge: '1,200+ Routes',
+    variant: 'red' as const,
     img: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=600&q=80',
     route: '/bus/',
   },
   {
-    id: 'hotel', title: 'HOTEL STAYS', sub: 'Comfortable stays with secure XAF payments',
-    badge: 'Core service', variant: 'black' as const,
+    id: 'hotel',
+    title: 'HOTEL STAYS',
+    sub: 'Comfortable stays with secure XAF payments',
+    badge: 'Core service',
+    variant: 'black' as const,
     img: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80',
-    route: '/hotel/',
+    route: '/hotels',
   },
   {
-    id: 'handyman', title: 'HANDYMAN', sub: 'Trusted help for repairs and maintenance',
-    badge: 'Core service', variant: 'white' as const,
-    img: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=600&q=80',
-    route: null,
+    id: 'esim',
+    title: 'eSIM & DATA',
+    sub: 'Instant activation for 200+ countries',
+    badge: '200+ Countries',
+    variant: 'blue' as const,
+    img: 'https://images.unsplash.com/photo-1558346490-a72e53ae2d4f?auto=format&fit=crop&w=600&q=80',
+    route: '/esim',
   },
   {
-    id: 'agent', title: 'AGENT DELIVERY', sub: 'Request, assign, fulfill, and confirm',
-    badge: 'Agent fulfillment', variant: 'white' as const,
+    id: 'giftcards',
+    title: 'GIFT CARDS',
+    sub: 'Netflix, Steam, Xbox, Apple & 50+ brands',
+    badge: '50+ Brands',
+    variant: 'pink' as const,
     img: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=600&q=80',
-    route: null,
+    route: '/gift-cards',
   },
 ];
 
-// ─── Sub-components ─────────────────────────────────────────────────────────
-
 function ServiceCard({
-  title, sub, badge, variant, img, live, route, onPress,
+  title, sub, badge, variant, img, route, onPress,
 }: {
   title: string; sub: string; badge: string;
-  variant: 'red' | 'black' | 'white'; img: string;
-  live?: boolean; route?: string | null; onPress: () => void;
+  variant: 'red' | 'black' | 'blue' | 'pink'; img: string;
+  route?: string; onPress: () => void;
 }) {
-  const bg = variant === 'red' ? '#E31E24' : variant === 'black' ? '#0D0D0D' : '#FFFFFF';
-  const titleColor = variant === 'white' ? '#111' : '#FFF';
-  const subColor = variant === 'white' ? '#666' : 'rgba(255,255,255,0.7)';
-  const badgeBg = variant === 'white' ? 'rgba(227,30,36,0.1)' : 'rgba(255,255,255,0.15)';
-  const badgeColor = variant === 'white' ? '#E31E24' : '#FFF';
+  const bg = variant === 'red' ? EataTokens.colors.primary
+    : variant === 'black' ? EataTokens.colors.surface
+    : variant === 'blue' ? '#0891b2'
+    : '#ec4899';
+  const titleColor = variant === 'black' ? EataTokens.colors.textPrimary : EataTokens.colors.white;
+  const subColor = variant === 'black' ? EataTokens.colors.textMuted : 'rgba(255,255,255,0.7)';
+  const badgeBg = variant === 'black' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.15)';
+  const badgeColor = variant === 'black' ? EataTokens.colors.textPrimary : EataTokens.colors.white;
 
   return (
-    <Pressable onPress={onPress} style={[s.serviceCard, { backgroundColor: bg, borderColor: variant === 'white' ? '#eee' : 'transparent' }]}>
-      {/* Photo */}
+    <Pressable onPress={onPress} style={[s.serviceCard, { backgroundColor: bg, borderColor: variant === 'black' ? EataTokens.colors.border : 'transparent' }]}>
       <View style={s.serviceImgWrap}>
         <Image source={{ uri: img }} style={s.serviceImg} contentFit="cover" />
-        {/* Blend gradient */}
         <LinearGradient
           colors={[bg, bg + '80', 'transparent']}
           start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
           style={StyleSheet.absoluteFill}
         />
       </View>
-      {/* Live pill */}
-      {live && (
-        <View style={s.livePill}>
-          <Text style={s.livePillText}>● LIVE</Text>
-        </View>
-      )}
-      {/* Content */}
       <View style={s.serviceContent}>
         <Text style={[s.serviceTitle, { color: titleColor }]}>{title}</Text>
         <Text style={[s.serviceSub, { color: subColor }]}>{sub}</Text>
@@ -108,7 +117,7 @@ function ServiceCard({
           <View style={[s.serviceBadge, { backgroundColor: badgeBg }]}>
             <Text style={[s.serviceBadgeText, { color: badgeColor }]}>{badge}</Text>
           </View>
-          <View style={[s.serviceArrow, { backgroundColor: variant === 'white' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.2)' }]}>
+          <View style={[s.serviceArrow, { backgroundColor: variant === 'black' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.2)' }]}>
             <Text style={{ color: titleColor, fontSize: 13 }}>›</Text>
           </View>
         </View>
@@ -116,8 +125,6 @@ function ServiceCard({
     </Pressable>
   );
 }
-
-// ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -128,9 +135,8 @@ export default function HomeScreen() {
   const [slide, setSlide] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Auto-rotate carousel
   useEffect(() => {
-    timerRef.current = setInterval(() => setSlide(c => (c + 1) % PROMO_SLIDES.length), 4000);
+    timerRef.current = setInterval(() => setSlide(c => (c + 1) % PROMO_SLIDES.length), 5000);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, []);
 
@@ -140,7 +146,6 @@ export default function HomeScreen() {
     <View style={[s.root, { paddingTop: insets.top }]}>
       {/* ── Sticky Header ── */}
       <View style={s.header}>
-        {/* Row 1: Logo + Bell + Wallet */}
         <View style={s.headerRow}>
           <Text style={s.logoEata}>EATA<Text style={s.logoLyft}>LYFT</Text></Text>
           <View style={s.headerRight}>
@@ -156,7 +161,6 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
         </View>
-        {/* Row 2: Location + Search */}
         <View style={s.searchRow}>
           <TouchableOpacity style={s.locationBtn}>
             <Text style={s.pinIcon}>📍</Text>
@@ -165,7 +169,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
           <TouchableOpacity style={s.searchBar}>
             <Text style={s.searchIcon}>🔍</Text>
-            <Text style={s.searchText}>Search buses, hotels, care, and Agents...</Text>
+            <Text style={s.searchText}>Search buses, hotels, eSIM, gift cards...</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -177,7 +181,7 @@ export default function HomeScreen() {
           <View style={s.carousel}>
             <Image source={{ uri: promo.img }} style={StyleSheet.absoluteFill} contentFit="cover" />
             <LinearGradient
-              colors={['rgba(200,29,35,0.95)', 'rgba(227,30,36,0.85)', 'rgba(227,30,36,0.2)']}
+              colors={[EataTokens.colors.primary, EataTokens.colors.primaryDark, 'transparent']}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
               style={StyleSheet.absoluteFill}
             />
@@ -188,7 +192,6 @@ export default function HomeScreen() {
                 <Text style={s.ctaBtnText}>{promo.cta}  ›</Text>
               </TouchableOpacity>
             </View>
-            {/* Dots */}
             <View style={s.dots}>
               {PROMO_SLIDES.map((_, i) => (
                 <View key={i} style={[s.dot, i === slide && s.dotActive]} />
@@ -208,22 +211,6 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {/* ── Agent Fulfillment Banner ── */}
-        <TouchableOpacity style={s.quickRide} onPress={() => router.push('/services/')}>
-          <View style={s.quickRideLeft}>
-            <View style={s.quickRideIcon}>
-              <Text style={{ fontSize: 18 }}>📦</Text>
-            </View>
-            <View>
-              <Text style={s.quickRideTitle}>AGENT FULFILLMENT</Text>
-              <Text style={s.quickRideSub}>Request, assign, fulfill, and confirm without live GPS</Text>
-            </View>
-          </View>
-          <View style={s.quickRideArrow}>
-            <Text style={{ color: '#E31E24', fontSize: 18 }}>›</Text>
-          </View>
-        </TouchableOpacity>
-
         {/* ── Wallet Card ── */}
         <View style={s.walletCard}>
           <View style={s.walletCardTop}>
@@ -237,13 +224,13 @@ export default function HomeScreen() {
           <View style={s.walletDivider} />
           <View style={s.walletActions}>
             {[
-              { label: 'Add Money', icon: '+', red: true,  route: '/(tabs)/wallet' },
-              { label: 'Send',      icon: '↗', red: false, route: '/(tabs)/wallet' },
-              { label: 'Receive',   icon: '↙', red: false, route: '/(tabs)/wallet' },
-              { label: 'Scan QR',   icon: '▦', red: false, route: '/(tabs)/wallet' },
+              { label: 'Add Money', icon: '+', primary: true,  route: '/(tabs)/wallet' },
+              { label: 'Send',      icon: '↗', primary: false, route: '/(tabs)/wallet' },
+              { label: 'Receive',   icon: '↙', primary: false, route: '/(tabs)/wallet' },
+              { label: 'Scan QR',   icon: '▦', primary: false, route: '/(tabs)/wallet' },
             ].map(a => (
               <TouchableOpacity key={a.label} style={s.walletAction} onPress={() => router.push(a.route as any)}>
-                <View style={[s.walletActionIcon, { backgroundColor: a.red ? '#E31E24' : 'rgba(255,255,255,0.12)' }]}>
+                <View style={[s.walletActionIcon, { backgroundColor: a.primary ? EataTokens.colors.primary : 'rgba(255,255,255,0.12)' }]}>
                   <Text style={s.walletActionIconText}>{a.icon}</Text>
                 </View>
                 <Text style={s.walletActionLabel}>{a.label}</Text>
@@ -256,9 +243,9 @@ export default function HomeScreen() {
         <View style={s.stats}>
           {[
             { icon: '🚌', label: 'Bus Tickets',  n: 0 },
-            { icon: '📦', label: 'Parcels Sent', n: 0 },
             { icon: '🏨', label: 'Hotel Stays',   n: 0 },
-            { icon: '🛠️', label: 'Care Requests', n: 0 },
+            { icon: '📶', label: 'eSIM Plans',    n: 0 },
+            { icon: '🎁', label: 'Gift Cards',    n: 0 },
           ].map(st => (
             <View key={st.label} style={s.statCard}>
               <Text style={s.statIcon}>{st.icon}</Text>
@@ -269,61 +256,58 @@ export default function HomeScreen() {
           ))}
         </View>
 
+        {/* ── CTA ── */}
+        <TouchableOpacity style={s.ctaBanner} onPress={() => router.push('/(tabs)/services')}>
+          <LinearGradient colors={[EataTokens.colors.primary, EataTokens.colors.primaryDark]} style={StyleSheet.absoluteFill} />
+          <View style={s.ctaContent}>
+            <Text style={s.ctaTitle}>Discover All Services</Text>
+            <Text style={s.ctaSub}>eSIM, Gift Cards, Games, Hotels & more</Text>
+            <Text style={s.ctaArrow}>Explore  ›</Text>
+          </View>
+        </TouchableOpacity>
+
       </ScrollView>
     </View>
   );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F6F6F8' },
-
-  // Header
-  header: { backgroundColor: '#FFF', paddingHorizontal: Spacing.md, paddingBottom: Spacing.sm, gap: 10, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+  root: { flex: 1, backgroundColor: EataTokens.colors.lightBg },
+  header: { backgroundColor: EataTokens.colors.lightSurface, paddingHorizontal: 16, paddingBottom: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: EataTokens.colors.border },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
-  logoEata: { fontSize: 22, fontWeight: '900', color: '#111', letterSpacing: -1 },
-  logoLyft: { color: '#E31E24' },
+  logoEata: { fontSize: 22, fontWeight: '900', color: EataTokens.colors.textPrimary, letterSpacing: -1 },
+  logoLyft: { color: EataTokens.colors.primary },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bellBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#F6F6F8', alignItems: 'center', justifyContent: 'center' },
+  bellBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: EataTokens.colors.lightSurface, alignItems: 'center', justifyContent: 'center' },
   bellIcon: { fontSize: 17 },
-  bellBadge: { position: 'absolute', top: 2, right: 2, backgroundColor: '#E31E24', borderRadius: 8, minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
-  bellBadgeText: { color: '#FFF', fontSize: 9, fontWeight: '900' },
-  walletPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#111', paddingHorizontal: 12, height: 38, borderRadius: 19 },
+  bellBadge: { position: 'absolute', top: 2, right: 2, backgroundColor: EataTokens.colors.primary, borderRadius: 8, minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
+  bellBadgeText: { color: EataTokens.colors.white, fontSize: 9, fontWeight: '900' },
+  walletPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: EataTokens.colors.textPrimary, paddingHorizontal: 12, height: 38, borderRadius: 19 },
   walletIcon: { fontSize: 13 },
-  walletText: { color: '#FFF', fontSize: 12, fontWeight: '900' },
-
-  // Search row
+  walletText: { color: EataTokens.colors.white, fontSize: 12, fontWeight: '900' },
   searchRow: { flexDirection: 'row', gap: 8, paddingBottom: 4 },
-  locationBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#F6F6F8', borderRadius: 12, paddingHorizontal: 10, height: 42, borderWidth: 1, borderColor: '#E8E8E8', maxWidth: 130 },
+  locationBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: EataTokens.colors.lightSurface, borderRadius: 12, paddingHorizontal: 10, height: 42, borderWidth: 1, borderColor: EataTokens.colors.border, maxWidth: 130 },
   pinIcon: { fontSize: 13 },
-  cityName: { fontSize: 12, fontWeight: '700', color: '#111', flex: 1 },
-  chevron: { fontSize: 14, color: '#888' },
-  searchBar: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F6F6F8', borderRadius: 12, paddingHorizontal: 12, height: 42, borderWidth: 1, borderColor: '#E8E8E8' },
+  cityName: { fontSize: 12, fontWeight: '700', color: EataTokens.colors.textPrimary, flex: 1 },
+  chevron: { fontSize: 14, color: EataTokens.colors.textMuted },
+  searchBar: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: EataTokens.colors.lightSurface, borderRadius: 12, paddingHorizontal: 12, height: 42, borderWidth: 1, borderColor: EataTokens.colors.border },
   searchIcon: { fontSize: 14 },
-  searchText: { color: '#999', fontSize: 12, fontWeight: '500', flex: 1 },
-
+  searchText: { color: EataTokens.colors.textMuted, fontSize: 12, fontWeight: '500', flex: 1 },
   scroll: { flex: 1 },
-
-  // Promo carousel
-  carouselWrap: { padding: Spacing.md, paddingBottom: 0 },
+  carouselWrap: { padding: 16, paddingBottom: 0 },
   carousel: { height: 180, borderRadius: 20, overflow: 'hidden', position: 'relative' },
   carouselContent: { position: 'absolute', left: 16, right: '45%', top: 0, bottom: 0, justifyContent: 'center', gap: 6 },
-  carouselHeadline: { color: '#FFF', fontSize: 16, fontWeight: '900', lineHeight: 20 },
+  carouselHeadline: { color: EataTokens.colors.white, fontSize: 16, fontWeight: '900', lineHeight: 20 },
   carouselSub: { color: 'rgba(255,255,255,0.8)', fontSize: 10, lineHeight: 14 },
-  ctaBtn: { alignSelf: 'flex-start', backgroundColor: '#FFF', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, marginTop: 4 },
-  ctaBtnText: { color: '#E31E24', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+  ctaBtn: { alignSelf: 'flex-start', backgroundColor: EataTokens.colors.white, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, marginTop: 4 },
+  ctaBtnText: { color: EataTokens.colors.primary, fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
   dots: { position: 'absolute', bottom: 10, left: '50%', flexDirection: 'row', gap: 5, transform: [{ translateX: -16 }] },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
-  dotActive: { width: 18, backgroundColor: '#FFF' },
-
-  // Service grid
-  grid: { flexDirection: 'row', flexWrap: 'wrap', padding: Spacing.md, gap: Spacing.sm },
+  dotActive: { width: 18, backgroundColor: EataTokens.colors.white },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', padding: 16, gap: 8 },
   serviceCard: { width: CARD_W, minHeight: 150, borderRadius: 18, overflow: 'hidden', borderWidth: 1, position: 'relative', padding: 12, justifyContent: 'flex-end' },
   serviceImgWrap: { ...StyleSheet.absoluteFill },
   serviceImg: { width: '100%', height: '100%' },
-  livePill: { position: 'absolute', top: 8, right: 8, backgroundColor: '#E31E24', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
-  livePillText: { color: '#FFF', fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },
   serviceContent: { gap: 4 },
   serviceTitle: { fontSize: 12, fontWeight: '900', letterSpacing: -0.3 },
   serviceSub: { fontSize: 9, fontWeight: '500', lineHeight: 12 },
@@ -331,34 +315,27 @@ const s = StyleSheet.create({
   serviceBadge: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
   serviceBadgeText: { fontSize: 8, fontWeight: '900' },
   serviceArrow: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-
-  // Quick ride
-  quickRide: { marginHorizontal: Spacing.md, marginTop: 0, marginBottom: 0, backgroundColor: '#FFF', borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#F0F0F0' },
-  quickRideLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  quickRideIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(227,30,36,0.1)', alignItems: 'center', justifyContent: 'center' },
-  quickRideTitle: { fontSize: 13, fontWeight: '900', color: '#111', letterSpacing: -0.3 },
-  quickRideSub: { fontSize: 10, color: '#888', fontWeight: '500', marginTop: 1 },
-  quickRideArrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(227,30,36,0.08)', alignItems: 'center', justifyContent: 'center' },
-
-  // Wallet card
-  walletCard: { margin: Spacing.md, marginBottom: 0, backgroundColor: '#0D0D0D', borderRadius: 22, padding: 16, gap: 10 },
+  walletCard: { margin: 16, marginBottom: 0, backgroundColor: EataTokens.colors.textPrimary, borderRadius: 22, padding: 16, gap: 10 },
   walletCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   walletCardLabel: { color: 'rgba(255,255,255,0.5)', fontSize: 10, fontWeight: '900', letterSpacing: 1 },
   walletViewAll: { color: 'rgba(255,255,255,0.5)', fontSize: 10, fontWeight: '900' },
-  walletBalance: { color: '#FFF', fontSize: 28, fontWeight: '900', letterSpacing: -1 },
-  walletTrend: { color: '#1FAE5C', fontSize: 11, fontWeight: '700' },
+  walletBalance: { color: EataTokens.colors.white, fontSize: 28, fontWeight: '900', letterSpacing: -1 },
+  walletTrend: { color: EataTokens.colors.success, fontSize: 11, fontWeight: '700' },
   walletDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.08)' },
   walletActions: { flexDirection: 'row', justifyContent: 'space-around' },
   walletAction: { alignItems: 'center', gap: 6 },
   walletActionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  walletActionIconText: { color: '#FFF', fontSize: 18, fontWeight: '700' },
+  walletActionIconText: { color: EataTokens.colors.white, fontSize: 18, fontWeight: '700' },
   walletActionLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 9, fontWeight: '700' },
-
-  // Stats
-  stats: { flexDirection: 'row', margin: Spacing.md, marginBottom: 0, gap: Spacing.sm },
-  statCard: { flex: 1, backgroundColor: '#FFF', borderRadius: 16, padding: 10, alignItems: 'center', gap: 3, borderWidth: 1, borderColor: '#F0F0F0' },
+  stats: { flexDirection: 'row', margin: 16, marginBottom: 0, gap: 8 },
+  statCard: { flex: 1, backgroundColor: EataTokens.colors.white, borderRadius: 16, padding: 10, alignItems: 'center', gap: 3, borderWidth: 1, borderColor: EataTokens.colors.border },
   statIcon: { fontSize: 18 },
-  statCount: { fontSize: 17, fontWeight: '900', color: '#111' },
-  statLabel: { fontSize: 8, fontWeight: '700', color: '#444', textAlign: 'center' },
-  statSub: { fontSize: 7, color: '#AAA', fontWeight: '500' },
+  statCount: { fontSize: 17, fontWeight: '900', color: EataTokens.colors.textPrimary },
+  statLabel: { fontSize: 8, fontWeight: '700', color: EataTokens.colors.textMuted, textAlign: 'center' },
+  statSub: { fontSize: 7, color: EataTokens.colors.textMuted, fontWeight: '500' },
+  ctaBanner: { margin: 16, borderRadius: 16, overflow: 'hidden', height: 80 },
+  ctaContent: { flex: 1, padding: 16, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  ctaTitle: { color: EataTokens.colors.white, fontSize: 16, fontWeight: '900' },
+  ctaSub: { color: 'rgba(255,255,255,0.8)', fontSize: 11 },
+  ctaArrow: { color: EataTokens.colors.white, fontSize: 13, fontWeight: '700' },
 });

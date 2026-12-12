@@ -1,3 +1,5 @@
+import { getRestSession } from '@shared/restAuth';
+import { getApiBaseUrl } from '@components/ui/apiBase';
 import { useEffect, useState } from 'react';
 import {
   Platform,
@@ -54,7 +56,15 @@ export default function SafePinSetupScreen() {
         }
         await SecureStore.setItemAsync(PIN_STORAGE_KEY, next).catch(() => {});
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        router.replace('/(tabs)');
+        const s = await getRestSession();
+      if (s?.idToken) {
+        await fetch(`${getApiBaseUrl()}/api/user/security/pin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.idToken}` },
+          body: JSON.stringify({ action: 'set', pin }),
+        }).catch(() => {});
+      }
+      router.replace('/(tabs)');
       }
     }
   };

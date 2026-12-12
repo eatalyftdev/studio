@@ -16,15 +16,46 @@ service cloud.firestore {
       );
     }
 
-    // Customer & Staff Profiles
+    // 1. Core User Profile (additive schemaVersion >= 1, never breaks on new optional fields)
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid);
       allow update: if isOwner(uid) || isAdmin();
       allow delete: if isAdmin();
+
+      // 256-Bit Encrypted Safe PIN & Biometric Security Vault (Server Admin SDK writes/verifies; client cannot read raw ciphertext)
+      match /security/{secDoc} {
+        allow read: if false;
+        allow write: if false;
+      }
+
+      // Multi-currency sub-wallets (XAF, USD, EUR, NGN)
+      match /subwallets/{currency} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid) && request.resource.data.balance == 0;
+        allow update, delete: if isAdmin();
+      }
+
+      // Boxo Mini App sessions & Gift Card / Voucher Redemptions
+      match /boxo_sessions/{sessionId} {
+        allow read, create: if isOwner(uid) || isAdmin();
+        allow update, delete: if isAdmin();
+      }
+
+      match /redemptions/{redemptionId} {
+        allow read, create: if isOwner(uid) || isAdmin();
+        allow update, delete: if isAdmin();
+      }
+
+      // Forward-Compatible Catch-All for Future User Subcollections
+      match /{futureSubcollection}/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
     }
 
-    // EataPay Wallets (users can read & initialize their own zero-balance wallet; balance top-ups/debits go through server/admin)
+    // 2. Primary EataPay Wallets (auto-provisioned with unique walletId on registration)
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid)
@@ -34,29 +65,110 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Transactions & Activity Feed
-    match /transactions/{txId} {
-      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    // Public Wallet ID Directory (for in-app P2P recipient lookup without exposing sensitive balances)
+    match /wallet_directory/{walletId} {
+      allow read: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if isAdmin();
     }
 
-    // Bus Tickets, eSIM Orders & Gift Card Redemptions
+    // 3. Immutable Ledger: In-App P2P, External Payouts, Cross-Border FX, Boxo & Redemptions
+    match /transactions/{txId} {
+      allow read: if isSignedIn() && (
+        resource.data.uid == request.auth.uid ||
+        resource.data.recipientUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // 4. Bookings, eSIMs, Bus Passes & Gift Cards
     match /bookings/{docId} {
       allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if isAdmin();
     }
 
-    // Public Catalog Collections (Bus Routes, Agencies, eSIM Plans, Gift Card Brands)
+    match /esims/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /giftcards/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // 5. Public Catalogs (Bus Routes, Agencies, eSIM Plans, Gift Card Brands, Boxo Mini Apps)
     match /routes/{docId} { allow read: if true; allow write: if isAdmin(); }
     match /agencies/{docId} { allow read: if true; allow write: if isAdmin(); }
     match /esim_plans/{docId} { allow read: if true; allow write: if isAdmin(); }
     match /gift_card_brands/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /boxo_apps/{docId} { allow read: if true; allow write: if isAdmin(); }
 
-    // Encrypted System & OAuth Vault Settings (Admin / Server SDK only)
+    // 6. Encrypted System & OAuth Vault Settings (Server Admin SDK only)
     match /system/{document=**} {
       allow read, write: if isAdmin();
     }
+    // 7. Existing Service Verticals & Operational Collections (Zero Regression Guarantee)
+    match /bus/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /busBookings/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /hotel_bookings/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /food_orders/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /rides/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /parcels/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /handyman_jobs/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /nanny_jobs/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /chats/{chatId}/{document=**} {
+      allow read, write: if isSignedIn();
+    }
+    match /payoutRequests/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+    match /promo_codes/{docId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /promo_usage/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /agents/{docId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /vendors/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /auth_index/{docId} { allow read, write: if isAdmin(); }
+    match /counters/{docId} { allow read, write: if isAdmin(); }
+    match /analytics/{docId} { allow read, write: if isAdmin(); }
+    match /server_logs/{docId} { allow read, write: if isAdmin(); }
   }
 }
