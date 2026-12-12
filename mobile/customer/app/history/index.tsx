@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
-import { useAuthStore } from '../../../shared/store';
-import { useRealtimeCollection } from '../../../shared/hooks';
-import { EmptyState, HapticButton } from '../../../shared/components';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency, formatDate, getStatusColor } from '../../../shared/utils';
+import { useAuthStore } from '@shared/store';
+import { useRealtimeCollection } from '@shared/hooks';
+import { EmptyState, HapticButton } from '@shared/components';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency, formatDate, getStatusColor } from '@shared/utils';
 
 type Kind = 'ride' | 'food' | 'parcel' | 'bus' | 'hotel';
 type Item = {

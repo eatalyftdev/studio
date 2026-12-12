@@ -6,8 +6,8 @@ import {
 import { useRouter } from 'expo-router';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '../../../shared/firebase';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { auth, db } from '@shared/firebase';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
 
 export default function RegisterScreen() {
   const router = useRouter();

@@ -7,9 +7,9 @@ import { useRouter, Stack } from 'expo-router';
 import {
   collection, query, where, orderBy, limit, onSnapshot, Timestamp,
 } from 'firebase/firestore';
-import { db } from '../../../shared/firebase';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency, formatDate } from '../../../shared/utils';
+import { db } from '@shared/firebase';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency, formatDate } from '@shared/utils';
 
 type Trip = {
   id: string;

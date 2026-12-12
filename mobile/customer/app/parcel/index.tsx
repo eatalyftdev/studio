@@ -4,10 +4,10 @@ import {
   ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAuthStore } from '../../../shared/store';
-import { parcelApi } from '../../../shared/api';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency, estimateFare } from '../../../shared/utils';
+import { useAuthStore } from '@shared/store';
+import { parcelApi } from '@shared/api';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency, estimateFare } from '@shared/utils';
 
 const PAYMENT_METHODS = [
   { id: 'wallet', icon: '💳', label: 'EataPay Wallet' },

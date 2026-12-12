@@ -5,9 +5,9 @@ import {
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { doc, onSnapshot } from 'firebase/firestore';
 import QRCode from 'react-native-qrcode-svg';
-import { db } from '../../../../shared/firebase';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../../shared/theme';
-import { formatCurrency, formatDate } from '../../../../shared/utils';
+import { db } from '@shared/firebase';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency, formatDate } from '@shared/utils';
 
 /**
  * E-ticket screen.

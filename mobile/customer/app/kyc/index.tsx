@@ -9,9 +9,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ExpoLinking from 'expo-linking';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useLocaleStore } from '../../../shared/locale';
-import { kycStatus, kycStart, kycRetry, pollKycTerminal, type KycState } from '../../../shared/kyc';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useLocaleStore } from '@shared/locale';
+import { kycStatus, kycStart, kycRetry, pollKycTerminal, type KycState } from '@shared/kyc';
 
 function openBrowser(url: string): Promise<{ type: string }> {
   try {

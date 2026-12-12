@@ -11,8 +11,8 @@ import {
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
-import { useAuthStore, useNotificationStore } from '../../../shared/store';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { useAuthStore, useNotificationStore } from '@shared/store';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 

@@ -5,12 +5,12 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../../shared/firebase';
-import { useAuthStore, useCartStore } from '../../../shared/store';
-import { foodApi } from '../../../shared/api';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency } from '../../../shared/utils';
-import { Restaurant, MenuItem } from '../../../shared/types';
+import { db } from '@shared/firebase';
+import { useAuthStore, useCartStore } from '@shared/store';
+import { foodApi } from '@shared/api';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency } from '@shared/utils';
+import { Restaurant, MenuItem } from '@shared/types';
 
 export default function RestaurantScreen() {
   const { restaurantId } = useLocalSearchParams<{ restaurantId: string }>();

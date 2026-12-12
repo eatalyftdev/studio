@@ -7,10 +7,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, FlatList, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useCurrencyStore, fetchQuote, formatMinor, quoteCountdownMs, type SignedFxQuote } from '../../../shared/fx';
-import { useLocaleStore } from '../../../shared/locale';
-import { api, ApiError } from '../../../shared/api';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useCurrencyStore, fetchQuote, formatMinor, quoteCountdownMs, type SignedFxQuote } from '@shared/fx';
+import { useLocaleStore } from '@shared/locale';
+import { api, ApiError } from '@shared/api';
 
 function useNow(stepMs = 1000): number {
   const [now, setNow] = useState(Date.now());

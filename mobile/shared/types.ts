@@ -130,6 +130,7 @@ export interface MenuItem {
 }
 
 export interface Transaction {
+  reference?: string;
   id: string;
   userId: string;
   type: 'credit' | 'debit';
@@ -280,4 +281,18 @@ export interface ShopOrderItem {
   name: string;
   price: number;
   quantity: number;
+}
+
+
+export type TransactionType = 'topup' | 'transfer' | 'payment' | 'refund' | 'withdrawal' | string;
+
+export interface Contact {
+  id: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  avatar?: string;
+  memberId?: string;
+  isFavorite?: boolean;
+  color?: string;
 }

@@ -4,6 +4,8 @@ import { adminAuth } from '@/lib/firebase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { nextSequentialId, prefixForRole } from '@/lib/firebase/counters';
 import { canonicalRole } from '@/lib/auth/role-canonical';
+import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
+import { triggerWelcomeEmailWithPromo } from '@/lib/email/welcome-trigger';
 import {
   signSession,
   buildCookieAttributes,
@@ -16,6 +18,13 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  const preflight = handleCors(request);
+  if (preflight) return preflight;
+
+  const ip = getClientIp(request);
+  const { allowed, resetAt } = serverRateLimit(ip, '/api/auth/session', 20, 60_000);
+  if (!allowed) return rateLimitResponse(resetAt);
+
   if (!isSessionConfigured()) {
     return NextResponse.json(
       { error: 'server_misconfigured', code: 'SESSION_JWT_SECRET_UNCONFIGURED' },
@@ -23,7 +32,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  let body: { idToken?: string; role?: string };
+  let body: { idToken?: string; role?: string; platform?: 'web' | 'mobile'; isNewRegistration?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -41,11 +50,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'invalid_id_token' }, { status: 401 });
   }
 
+  // Enforce email verification for email/password sign-ins
+  const signInProvider = decoded.firebase?.sign_in_provider;
+  if (signInProvider === 'password' && decoded.email && !decoded.email_verified) {
+    return NextResponse.json(
+      { error: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email address before signing in.' },
+      { status: 403 },
+    );
+  }
+
+  const platform = body.platform === 'mobile' ? 'mobile' : 'web';
   const db = getAdminFirestore();
   let resolvedRole = canonicalRole(
     typeof decoded.role === 'string' ? decoded.role : body.role || 'customer',
   );
   let memberId = '';
+  let isFirstTimeUser = Boolean(body.isNewRegistration);
 
   if (db) {
     const userRef = db.collection('users').doc(decoded.uid);
@@ -67,6 +87,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { merge: true },
       );
     } else {
+      isFirstTimeUser = true;
       memberId = await nextSequentialId(prefixForRole(resolvedRole));
       await userRef.set({
         uid: decoded.uid,
@@ -94,27 +115,39 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   }
 
+  if (isFirstTimeUser && decoded.email) {
+    triggerWelcomeEmailWithPromo({
+      uid: decoded.uid,
+      email: decoded.email,
+      displayName: decoded.name || null,
+    }).catch(() => {});
+  }
+
   const sessionId = randomUUID();
   const sessionCookie = await signSession({
     uid: decoded.uid,
     role: resolvedRole,
     email: decoded.email ?? null,
+    platform,
     sessionId,
   });
 
-  const cookie = buildCookieAttributes();
+  const cookie = buildCookieAttributes({ platform });
   const response = NextResponse.json({
     ok: true,
     uid: decoded.uid,
     memberId,
     role: resolvedRole,
+    sessionToken: sessionCookie,
+    expiresInSeconds: cookie.options.maxAge,
   });
   response.cookies.set({ ...cookie.options, name: SESSION_COOKIE, value: sessionCookie });
   return response;
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const bearer = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  const token = bearer || request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return NextResponse.json({ authenticated: false }, { status: 401 });
   const session = await verifySession(token);
   if (!session) return NextResponse.json({ authenticated: false }, { status: 401 });
@@ -123,11 +156,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     uid: session.uid,
     role: session.role,
     email: session.email ?? null,
+    platform: session.platform ?? 'web',
   });
 }
 
 export async function DELETE(): Promise<NextResponse> {
-  const cookie = buildCookieAttributes();
+  const cookie = buildCookieAttributes({ clearing: true });
   const response = NextResponse.json({ ok: true });
   response.cookies.set({ ...cookie.options, name: SESSION_COOKIE, value: '', maxAge: 0 });
   return response;

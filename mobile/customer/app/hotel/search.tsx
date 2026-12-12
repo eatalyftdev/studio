@@ -5,9 +5,9 @@
  */
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, TextInput, Modal, Alert, ScrollView } from 'react-native';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useLocaleStore } from '../../../shared/locale';
-import { api, ApiError } from '../../../shared/api';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useLocaleStore } from '@shared/locale';
+import { api, ApiError } from '@shared/api';
 
 interface Hit {
   id: string;

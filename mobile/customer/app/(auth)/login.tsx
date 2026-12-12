@@ -5,9 +5,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../../../shared/firebase';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { ensurePushWithPrePrompt } from '../../../shared/permissions';
+import { auth } from '@shared/firebase';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { ensurePushWithPrePrompt } from '@shared/permissions';
 
 export default function LoginScreen() {
   const router = useRouter();

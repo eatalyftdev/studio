@@ -5,13 +5,13 @@ import {
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { doc, getDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../../shared/firebase';
-import { useAuthStore } from '../../../shared/store';
-import { useRealtimeCollection } from '../../../shared/hooks';
-import { Hotel, Room } from '../../../shared/types';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency } from '../../../shared/utils';
-import { HapticButton, EmptyState, Skeleton } from '../../../shared/components';
+import { db } from '@shared/firebase';
+import { useAuthStore } from '@shared/store';
+import { useRealtimeCollection } from '@shared/hooks';
+import { Hotel, Room } from '@shared/types';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency } from '@shared/utils';
+import { HapticButton, EmptyState, Skeleton } from '@shared/components';
 
 const AMENITY_ICON: Record<string, string> = {
   wifi: '📶', pool: '🏊', parking: '🅿️', restaurant: '🍽️',

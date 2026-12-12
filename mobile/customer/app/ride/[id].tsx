@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Linking, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSocket, useRealtimeDoc } from '../../../shared/hooks';
-import { rideApi } from '../../../shared/api';
-import { useAuthStore } from '../../../shared/store';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency, getStatusColor, getStatusLabel } from '../../../shared/utils';
-import { Ride } from '../../../shared/types';
+import { useSocket, useRealtimeDoc } from '@shared/hooks';
+import { rideApi } from '@shared/api';
+import { useAuthStore } from '@shared/store';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency, getStatusColor, getStatusLabel } from '@shared/utils';
+import { Ride } from '@shared/types';
 
 const STATUS_STEPS = ['searching', 'matched', 'driver_arriving', 'in_progress', 'completed'];
 

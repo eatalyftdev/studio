@@ -5,11 +5,11 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../../shared/firebase';
-import { Colors, Fonts, Spacing, BorderRadius, Shadow } from '../../../shared/theme';
-import { useCartStore } from '../../../shared/store';
-import { formatCurrency } from '../../../shared/utils';
-import { Restaurant } from '../../../shared/types';
+import { db } from '@shared/firebase';
+import { Colors, Fonts, Spacing, BorderRadius, Shadow } from '@shared/theme';
+import { useCartStore } from '@shared/store';
+import { formatCurrency } from '@shared/utils';
+import { Restaurant } from '@shared/types';
 import { useEffect } from 'react';
 
 const CATEGORIES = ['All', 'Fast Food', 'Pizza', 'Chicken', 'African', 'Drinks', 'Dessert'];

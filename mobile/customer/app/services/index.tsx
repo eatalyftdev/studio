@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Linking } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
 import { openBoxoServices } from '../../lib/boxo';
-import { useAuthStore } from '../../../shared/store';
-import { useLocaleStore } from '../../../shared/locale';
+import { useAuthStore } from '@shared/store';
+import { useLocaleStore } from '@shared/locale';
 
 const WEB_URL = `${process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm'}/services`;
 const MINIAPP_URL = 'https://eatalyft.cm/services/app';

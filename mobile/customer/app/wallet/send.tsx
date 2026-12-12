@@ -6,9 +6,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useLocaleStore } from '../../../shared/locale';
-import { api, ApiError } from '../../../shared/api';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useLocaleStore } from '@shared/locale';
+import { api, ApiError } from '@shared/api';
 
 const FEE_RATE = 0.03;
 

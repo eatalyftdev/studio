@@ -5,10 +5,10 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, TextInput, Image, Modal, Alert, Linking } from 'react-native';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useLocaleStore } from '../../../shared/locale';
-import { useCurrencyStore, formatMinor } from '../../../shared/fx';
-import { api } from '../../../shared/api';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useLocaleStore } from '@shared/locale';
+import { useCurrencyStore, formatMinor } from '@shared/fx';
+import { api } from '@shared/api';
 
 interface Item {
   id: string;

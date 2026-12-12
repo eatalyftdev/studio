@@ -6,10 +6,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, FlatList, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useLocaleStore } from '../../../shared/locale';
-import { api, ApiError } from '../../../shared/api';
-import { deviceId, useSignupStore } from '../../../shared/signup';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useLocaleStore } from '@shared/locale';
+import { api, ApiError } from '@shared/api';
+import { deviceId, useSignupStore } from '@shared/signup';
 
 const DIALS = [
   { cc: 'CM', dial: '237' }, { cc: 'GA', dial: '241' }, { cc: 'GQ', dial: '240' },

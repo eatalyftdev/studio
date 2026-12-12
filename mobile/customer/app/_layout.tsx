@@ -4,12 +4,12 @@ import * as ExpoLinking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useAuthListener, useNotifications } from '../../shared/hooks';
-import { useAuthStore } from '../../shared/store';
-import { useCurrencyStore } from '../../shared/fx';
-import { useLocaleStore } from '../../shared/locale';
-import { ErrorBoundary } from '../../shared/ErrorBoundary';
-import { initSentry } from '../../shared/sentry';
+import { useAuthListener, useNotifications } from '@shared/hooks';
+import { useAuthStore } from '@shared/store';
+import { useCurrencyStore } from '@shared/fx';
+import { useLocaleStore } from '@shared/locale';
+import { ErrorBoundary } from '@shared/ErrorBoundary';
+import { initSentry } from '@shared/sentry';
 
 SplashScreen.preventAutoHideAsync();
 

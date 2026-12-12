@@ -8,11 +8,11 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Switch, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { signInWithCustomToken } from 'firebase/auth';
-import { auth } from '../../../shared/firebase';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useLocaleStore } from '../../../shared/locale';
-import { api } from '../../../shared/api';
-import { useSignupStore } from '../../../shared/signup';
+import { auth } from '@shared/firebase';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useLocaleStore } from '@shared/locale';
+import { api } from '@shared/api';
+import { useSignupStore } from '@shared/signup';
 
 export default function SignupProfileScreen() {
   const router = useRouter();

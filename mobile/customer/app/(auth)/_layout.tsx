@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Stack, useRouter } from 'expo-router';
-import { useAuthStore } from '../../../shared/store';
+import { useAuthStore } from '@shared/store';
 
 export default function AuthLayout() {
   const { isAuthenticated, user } = useAuthStore();

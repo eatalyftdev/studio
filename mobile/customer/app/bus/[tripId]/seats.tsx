@@ -4,9 +4,9 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../../../../shared/firebase';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../../shared/theme';
-import { formatCurrency } from '../../../../shared/utils';
+import { db } from '@shared/firebase';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency } from '@shared/utils';
 
 const MAX_SEATS = 5;
 

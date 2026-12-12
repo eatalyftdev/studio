@@ -5,12 +5,12 @@ import {
   Platform, Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAuthStore, useRideStore } from '../../../shared/store';
-import type { Ride } from '../../../shared/types';
-import { rideApi } from '../../../shared/api';
-import { Colors, Fonts, Spacing, BorderRadius, Shadow } from '../../../shared/theme';
-import { useLocation } from '../../../shared/hooks';
-import { estimateFare, formatCurrency } from '../../../shared/utils';
+import { useAuthStore, useRideStore } from '@shared/store';
+import type { Ride } from '@shared/types';
+import { rideApi } from '@shared/api';
+import { Colors, Fonts, Spacing, BorderRadius, Shadow } from '@shared/theme';
+import { useLocation } from '@shared/hooks';
+import { estimateFare, formatCurrency } from '@shared/utils';
 
 // ─── constants ────────────────────────────────────────────────────────────────
 

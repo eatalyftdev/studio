@@ -13,6 +13,8 @@
     "typeRoots": ["./node_modules/@types"],
     "paths": {
       "@shared/*": ["../shared/*"],
+      "@theme/*": ["./theme/*"],
+      "@components/*": ["./components/*"],
       "react-native": ["./node_modules/react-native/types_generated/index.d.ts"],
       "expo-haptics": ["./node_modules/expo-haptics"],
       "expo-location": ["./node_modules/expo-location"],
@@ -20,6 +22,9 @@
       "expo-device": ["./node_modules/expo-device"],
       "expo-constants": ["./node_modules/expo-constants"],
       "expo-secure-store": ["./node_modules/expo-secure-store"],
+      "expo-clipboard": ["./node_modules/expo-clipboard"],
+      "expo-document-picker": ["./node_modules/expo-document-picker"],
+      "expo-local-authentication": ["./node_modules/expo-local-authentication"],
       "@expo/vector-icons": ["./node_modules/@expo/vector-icons"],
       "@react-native-async-storage/async-storage": ["./node_modules/@react-native-async-storage/async-storage"]
     }

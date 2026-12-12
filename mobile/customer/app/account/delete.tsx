@@ -8,10 +8,10 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { signOut } from 'firebase/auth';
-import { auth } from '../../../shared/firebase';
-import { api } from '../../../shared/api';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useLocaleStore } from '../../../shared/locale';
+import { auth } from '@shared/firebase';
+import { api } from '@shared/api';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useLocaleStore } from '@shared/locale';
 import { logoutBoxo } from '../../lib/boxo';
 
 export default function DeleteAccountScreen() {

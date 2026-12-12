@@ -1,19 +1,44 @@
-import { useState, useEffect, useRef } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+/**
+ * EataLyft Customer App — Wallet Screen (Fintech UI Kit Design)
+ * Based on Wallet.png from Fintech App UI Kit (Community)
+ * Uses EataTokens, FintechInput, ErrorBanner, Skeleton, HapticButton, LinearGradient
+ */
+
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, FlatList,
-  TextInput, Alert, ActivityIndicator, Modal, ScrollView,
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  Modal,
+  ScrollView,
+  Alert,
+  ActivityIndicator,
+  RefreshControl,
+  KeyboardAvoidingView,
+  Platform,
+  Image,
+  SafeAreaView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { doc, onSnapshot, collection, addDoc, serverTimestamp, query, where, orderBy, limit } from 'firebase/firestore';
-import { db } from '../../../shared/firebase';
-import { useAuthStore, useWalletStore } from '../../../shared/store';
-import { paymentApi, ApiError } from '../../../shared/api';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency, formatDate, getStatusColor } from '../../../shared/utils';
-import { Transaction } from '../../../shared/types';
+import { db } from '@shared/firebase';
+import { useAuthStore, useWalletStore } from '@shared/store';
+import { paymentApi, ApiError } from '@shared/api';
+import { EataTokens } from '@theme/tokens';
+import { formatCurrency, formatDate, getStatusColor } from '@shared/utils';
+import { Transaction } from '@shared/types';
+import { FintechInput, ErrorBanner, triggerErrorFeedback, triggerTapFeedback } from '../../../components/ui/FintechFeedback';
+import { Skeleton, SkeletonRow } from '@shared/components/Skeleton';
+import { HapticButton } from '@shared/components/HapticButton';
+import { EmptyState } from '@shared/components/EmptyState';
 
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000, 20000, 50000];
+const MOBILE_SERVICES = ['MTN', 'ORANGE'] as const;
 
 export default function WalletScreen() {
   const router = useRouter();
@@ -21,47 +46,87 @@ export default function WalletScreen() {
   const { wallet, setWallet } = useWalletStore();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [topupModal, setTopupModal] = useState(false);
   const [topupAmount, setTopupAmount] = useState('');
+  const [topupAmountError, setTopupAmountError] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [mobileService, setMobileService] = useState<'MTN' | 'ORANGE'>('MTN');
   const [topupLoading, setTopupLoading] = useState(false);
+  const [topupError, setTopupError] = useState<string | null>(null);
   const topupUnsubRef = useRef<(() => void) | null>(null);
+  const firstName = user?.displayName?.split(' ')[0] || 'User';
 
-  useEffect(() => () => { topupUnsubRef.current?.(); }, []);
-
-  useEffect(() => {
+  const loadData = useCallback(async () => {
     if (!user?.uid) return;
-    const unsub = onSnapshot(doc(db, 'wallets', user.uid), (snap) => {
-      if (snap.exists()) setWallet({ userId: user.uid, ...snap.data() } as any);
+    try {
+      setLoading(true);
+      const walletUnsub = onSnapshot(doc(db, 'wallets', user.uid), (snap) => {
+        if (snap.exists()) setWallet({ userId: user.uid, ...snap.data() } as any);
+      });
+      const q = query(
+        collection(db, 'transactions'),
+        where('userId', '==', user.uid),
+        orderBy('createdAt', 'desc'),
+        limit(30)
+      );
+      const txUnsub = onSnapshot(q, (snap) => {
+        setTransactions(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Transaction)));
+        setLoading(false);
+        setRefreshing(false);
+      });
+      return () => {
+        walletUnsub();
+        txUnsub();
+      };
+    } catch {
       setLoading(false);
-    });
-    return () => unsub();
+      setRefreshing(false);
+    }
   }, [user?.uid]);
 
   useEffect(() => {
-    if (!user?.uid) return;
-    const q = query(
-      collection(db, 'transactions'),
-      where('userId', '==', user.uid),
-      orderBy('createdAt', 'desc'),
-      limit(30)
-    );
-    const unsub = onSnapshot(q, (snap) => {
-      setTransactions(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Transaction)));
-    });
-    return () => unsub();
-  }, [user?.uid]);
+    const cleanup = loadData();
+    return () => { (cleanup as any)?.(); topupUnsubRef.current?.(); };
+  }, [loadData]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadData();
+  }, [loadData]);
+
+  const validateTopup = (): boolean => {
+    let valid = true;
+    const amount = parseInt(topupAmount);
+    if (!amount || amount < 100) {
+      setTopupAmountError('Minimum top-up is 100 FCFA');
+      valid = false;
+    } else {
+      setTopupAmountError(null);
+    }
+    if (!phone.trim()) {
+      setPhoneError('Enter your mobile money number');
+      valid = false;
+    } else if (!/^\+?237\s?[0-9]{9}$/.test(phone.replace(/\s/g, ''))) {
+      setPhoneError('Invalid Cameroon phone format');
+      valid = false;
+    } else {
+      setPhoneError(null);
+    }
+    return valid;
+  };
 
   const handleTopUp = async () => {
-    const amount = parseInt(topupAmount);
-    if (!amount || amount < 100) { Alert.alert('Invalid Amount', 'Minimum top-up is 100 FCFA.'); return; }
-    if (!phone.trim()) { Alert.alert('Phone Required', 'Enter your mobile money number.'); return; }
+    if (!validateTopup()) {
+      triggerErrorFeedback();
+      return;
+    }
+    triggerTapFeedback();
     setTopupLoading(true);
+    setTopupError(null);
     try {
-      // The initiate endpoint resolves the payment manifest from Firestore, so
-      // the payment_requests doc must exist first (mirrors the web settle and
-      // checkout flows) — a fabricated id would 404 'Payment manifest not found'.
+      const amount = parseInt(topupAmount);
       const requestRef = await addDoc(collection(db, 'payment_requests'), {
         userId: user!.uid,
         amount,
@@ -77,15 +142,13 @@ export default function WalletScreen() {
         phoneNumber: phone.trim(),
         service: mobileService,
       });
-      Alert.alert('Success', 'Top-up initiated. Check your phone to confirm.');
+
       setTopupModal(false);
       setTopupAmount('');
       setPhone('');
+      setTopupAmountError(null);
+      setPhoneError(null);
 
-      // Listen for the final SUCCESS/FAILED status from the webhook (parity
-      // with the web settle/checkout flows). The live microservice path updates
-      // transactions/{trxID}; the main-app webhook also writes
-      // payment_requests/{id}. Dedupe so the first final status wins.
       const txId = res.trxID || res.reference;
       let resolved = false;
       const finish = (ok: boolean, reason?: string) => {
@@ -113,230 +176,350 @@ export default function WalletScreen() {
       }));
       topupUnsubRef.current = () => unsubs.forEach((u) => u());
     } catch (e: any) {
-      // ApiError carries the backend code plus a friendly message — surface the
-      // specific reason (INSUFFICIENT_FUNDS, USER_CANCELLED, TIMEOUT, …) instead
-      // of a generic failure. Keep the modal open so the user can retry.
+      triggerErrorFeedback();
       const code = e instanceof ApiError ? e.code : undefined;
       const title =
         code === 'INSUFFICIENT_FUNDS' ? 'Insufficient Balance'
         : code === 'INVALID_PHONE' ? 'Invalid Phone Number'
         : 'Top-up Failed';
+      setTopupError(e.message || 'Please try again.');
       Alert.alert(title, e.message || 'Please try again.');
     } finally {
       setTopupLoading(false);
     }
   };
 
-  if (loading) return (
-    <View style={[styles.container, { alignItems: 'center', justifyContent: 'center' }]}>
-      <ActivityIndicator color={Colors.primary} size="large" />
+  const handleQuickAmount = (amount: number) => {
+    triggerTapFeedback();
+    setTopupAmount(String(amount));
+    setTopupAmountError(null);
+  };
+
+  const renderTransaction = ({ item: t }: { item: Transaction }) => (
+    <TouchableOpacity
+      style={styles.transactionRow}
+      onPress={() => router.push(`/wallet/transaction/${t.id}` as never)}
+      activeOpacity={0.85}
+    >
+      <View style={[
+        styles.txIcon,
+        { backgroundColor: t.type === 'credit' ? EataTokens.colors.success + '22' : EataTokens.colors.error + '22' }
+      ]}>
+        <Text style={styles.txIconText}>{t.type === 'credit' ? '↓' : '↑'}</Text>
+      </View>
+      <View style={styles.txInfo}>
+        <Text style={styles.txDescription}>{t.description}</Text>
+        <Text style={styles.txDate}>{formatDate(t.createdAt)}</Text>
+      </View>
+      <View style={styles.txRight}>
+        <Text style={[styles.txAmount, { color: t.type === 'credit' ? EataTokens.colors.success : EataTokens.colors.error }]}>
+          {t.type === 'credit' ? '+' : '-'}{formatCurrency(t.amount)}
+        </Text>
+        <Text style={[styles.txStatus, { color: getStatusColor(t.status) }]}>{t.status}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderTransactionSkeleton = () => (
+    <View style={styles.transactionRow}>
+      <Skeleton width={40} height={40} radius={20} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Skeleton width="60%" height={16} />
+        <Skeleton width="40%" height={12} />
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        <Skeleton width="30%" height={18} />
+        <Skeleton width="25%" height={12} />
+      </View>
     </View>
   );
 
+  const headerHeight = 280;
+
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>EataPay Wallet</Text>
-        <Text style={styles.subtitle}>Your digital money</Text>
-      </View>
-
-      <LinearGradient colors={['#DC2626', '#991B1B']} style={styles.balanceCard}>
-        <Text style={styles.balanceLabel}>Available Balance</Text>
-        <Text style={styles.balanceAmount}>{formatCurrency(wallet?.balance || 0)}</Text>
-        <View style={styles.balanceActions}>
-          <TouchableOpacity style={styles.balanceAction} onPress={() => setTopupModal(true)}>
-            <Text style={styles.balanceActionIcon}>➕</Text>
-            <Text style={styles.balanceActionText}>Top Up</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.balanceAction} onPress={() => router.push('/wallet/send' as never)}>
-            <Text style={styles.balanceActionIcon}>↑</Text>
-            <Text style={styles.balanceActionText}>Send</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.balanceAction} onPress={() => router.push('/history/' as never)}>
-            <Text style={styles.balanceActionIcon}>📋</Text>
-            <Text style={styles.balanceActionText}>History</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.balanceAction} onPress={() => router.push('/wallet/convert' as never)}>
-            <Text style={styles.balanceActionIcon}>💱</Text>
-            <Text style={styles.balanceActionText}>Convert</Text>
-          </TouchableOpacity>
-        </View>
-      </LinearGradient>
-
-      <View style={styles.transactionsSection}>
-        <Text style={styles.transactionsTitle}>Recent Transactions</Text>
-        {transactions.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>💳</Text>
-            <Text style={styles.emptyText}>No transactions yet</Text>
-          </View>
-        ) : (
-          <FlatList
-            data={transactions}
-            keyExtractor={(item) => item.id}
-            showsVerticalScrollIndicator={false}
-            renderItem={({ item: t }) => (
-              <View style={styles.transactionRow}>
-                <View style={[styles.txIcon, { backgroundColor: t.type === 'credit' ? Colors.success + '22' : Colors.error + '22' }]}>
-                  <Text style={styles.txIconText}>{t.type === 'credit' ? '↓' : '↑'}</Text>
-                </View>
-                <View style={styles.txInfo}>
-                  <Text style={styles.txDescription}>{t.description}</Text>
-                  <Text style={styles.txDate}>{formatDate(t.createdAt)}</Text>
-                </View>
-                <View style={styles.txRight}>
-                  <Text style={[styles.txAmount, { color: t.type === 'credit' ? Colors.success : Colors.error }]}>
-                    {t.type === 'credit' ? '+' : '-'}{formatCurrency(t.amount)}
-                  </Text>
-                  <Text style={[styles.txStatus, { color: getStatusColor(t.status) }]}>{t.status}</Text>
-                </View>
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        style={styles.scrollView}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[EataTokens.colors.primary]} />}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 100 }}
+      >
+        {/* ── Hero Balance Card ── */}
+        <View style={styles.heroCardWrapper}>
+          <LinearGradient
+            colors={[EataTokens.colors.primary, EataTokens.colors.primaryDark]}
+            style={styles.heroCard}
+            locations={[0, 0.5, 1]}
+          >
+            <View style={styles.heroTop}>
+              <View>
+                <Text style={styles.greeting}>Good {new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 17 ? 'Afternoon' : 'Evening'},</Text>
+                <Text style={styles.userName}>{firstName}</Text>
               </View>
-            )}
-          />
-        )}
-      </View>
+              <TouchableOpacity
+                style={styles.notificationBtn}
+                onPress={() => router.push('/notifications' as never)}
+              >
+                <Text style={{ fontSize: 22 }}>🔔</Text>
+              </TouchableOpacity>
+            </View>
 
-      <Modal visible={topupModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+            <View style={styles.balanceSection}>
+              <Text style={styles.balanceLabel}>Available Balance</Text>
+              <Text style={styles.balanceAmount}>{formatCurrency(wallet?.balance || 0)}</Text>
+              <Text style={styles.balanceCurrency}>XAF</Text>
+            </View>
+
+            <View style={styles.quickActions}>
+              {[
+                { icon: '➕', label: 'Top Up', route: 'topup', gradient: [EataTokens.colors.primary, EataTokens.colors.primaryDark] },
+                { icon: '↑', label: 'Send', route: '/wallet/send' as never, gradient: [EataTokens.colors.surfaceElevated, EataTokens.colors.surfaceInput] },
+                { icon: '↓', label: 'Receive', route: '/wallet/receive' as never, gradient: [EataTokens.colors.surfaceElevated, EataTokens.colors.surfaceInput] },
+                { icon: '🔄', label: 'Convert', route: '/wallet/convert' as never, gradient: [EataTokens.colors.surfaceElevated, EataTokens.colors.surfaceInput] },
+              ].map((action, i) => (
+                <HapticButton
+                  key={action.label}
+                  haptic="selection"
+                  style={[
+                    styles.quickAction,
+                    action.route === 'topup' ? styles.quickActionPrimary : styles.quickActionSecondary,
+                  ]}
+                  onPress={() => action.route === 'topup' ? setTopupModal(true) : router.push(action.route)}
+                >
+                  <Text style={[
+                    styles.quickActionIcon,
+                    action.route === 'topup' ? styles.quickActionIconPrimary : styles.quickActionIconSecondary,
+                  ]}>{action.icon}</Text>
+                  <Text style={[
+                    styles.quickActionLabel,
+                    action.route === 'topup' ? styles.quickActionLabelPrimary : styles.quickActionLabelSecondary,
+                  ]}>{action.label}</Text>
+                </HapticButton>
+              ))}
+            </View>
+          </LinearGradient>
+        </View>
+
+        {/* ── Transaction History ── */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Transactions</Text>
+            <TouchableOpacity onPress={() => router.push('/history' as never)}>
+              <Text style={styles.seeAll}>See All</Text>
+            </TouchableOpacity>
+          </View>
+
+          {loading ? (
+            <SkeletonRow count={3} />
+          ) : transactions.length === 0 ? (
+            <EmptyState
+              icon="💳"
+              title="No transactions yet"
+              subtitle="Your transaction history will appear here"
+            />
+          ) : (
+            <FlatList
+              data={transactions}
+              keyExtractor={(item) => item.id}
+              showsVerticalScrollIndicator={false}
+              renderItem={renderTransaction}
+              ItemSeparatorComponent={() => <View style={styles.separator} />}
+              ListFooterComponent={() => <View style={{ height: 20 }} />}
+            />
+          )}
+        </View>
+      </ScrollView>
+
+      {/* ── Top Up Modal ── */}
+      <Modal
+        visible={topupModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => { setTopupModal(false); setTopupAmount(''); setPhone(''); setTopupAmountError(null); setPhoneError(null); setTopupError(null); }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <TouchableOpacity onPress={() => { setTopupModal(false); setTopupAmount(''); setPhone(''); setTopupAmountError(null); setPhoneError(null); setTopupError(null); }} style={{ flex: 1 }} />
           <View style={styles.modalSheet}>
+            <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>Top Up Wallet</Text>
             <Text style={styles.modalSubtitle}>Add funds via Mobile Money</Text>
 
-            <Text style={styles.modalLabel}>Amount (FCFA)</Text>
-            <View style={styles.quickAmounts}>
-              {QUICK_AMOUNTS.map((a) => (
-                <TouchableOpacity
-                  key={a}
-                  style={[styles.quickChip, topupAmount === String(a) && styles.quickChipActive]}
-                  onPress={() => setTopupAmount(String(a))}
-                >
-                  <Text style={[styles.quickChipText, topupAmount === String(a) && styles.quickChipTextActive]}>
-                    {formatCurrency(a)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Or enter custom amount"
-              placeholderTextColor={Colors.textMuted}
+            <ErrorBanner message={topupError} onDismiss={() => setTopupError(null)} />
+
+            <FintechInput
+              label="Amount (FCFA)"
               value={topupAmount}
               onChangeText={setTopupAmount}
+              onBlur={() => {
+                if (topupAmount) {
+                  const amount = parseInt(topupAmount);
+                  if (amount < 100) setTopupAmountError('Minimum top-up is 100 FCFA');
+                }
+              }}
+              hasError={!!topupAmountError}
+              errorMessage={topupAmountError}
+              placeholder="Enter amount"
               keyboardType="numeric"
+              rightElement={
+                <View style={styles.quickAmounts}>
+                  {QUICK_AMOUNTS.map((a) => (
+                    <TouchableOpacity
+                      key={a}
+                      style={[styles.quickChip, topupAmount === String(a) && styles.quickChipActive]}
+                      onPress={() => handleQuickAmount(a)}
+                    >
+                      <Text style={[styles.quickChipText, topupAmount === String(a) && styles.quickChipTextActive]}>
+                        {formatCurrency(a)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              }
             />
 
-            <Text style={styles.modalLabel}>Service</Text>
+            <View style={styles.serviceLabel}>
+              <Text style={styles.label}>Service</Text>
+            </View>
             <View style={styles.serviceRow}>
-              {(['MTN', 'ORANGE'] as const).map((s) => (
-                <TouchableOpacity
+              {MOBILE_SERVICES.map((s) => (
+                <HapticButton
                   key={s}
-                  style={[styles.serviceChip, mobileService === s && styles.serviceChipActive]}
-                  onPress={() => setMobileService(s)}
+                  haptic="selection"
+                  style={[
+                    styles.serviceChip,
+                    mobileService === s && styles.serviceChipActive,
+                  ]}
+                  onPress={() => { triggerTapFeedback(); setMobileService(s); }}
                 >
-                  <Text style={styles.serviceChipText}>{s === 'MTN' ? '📱 MTN MoMo' : '🟠 Orange Money'}</Text>
-                </TouchableOpacity>
+                  <Text style={styles.serviceChipText}>
+                    {s === 'MTN' ? '📱 MTN MoMo' : '🟠 Orange Money'}
+                  </Text>
+                </HapticButton>
               ))}
             </View>
 
-            <Text style={styles.modalLabel}>Mobile Money Number</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="+237 6XX XXX XXX"
-              placeholderTextColor={Colors.textMuted}
+            <FintechInput
+              label="Mobile Money Number"
               value={phone}
-              onChangeText={setPhone}
+              onChangeText={(val) => {
+                setPhone(val);
+                if (phoneError) setPhoneError(null);
+              }}
+              hasError={!!phoneError}
+              errorMessage={phoneError}
+              placeholder="+237 6XX XXX XXX"
               keyboardType="phone-pad"
+              autoComplete="tel"
             />
 
-            <TouchableOpacity
-              style={[styles.topupBtn, topupLoading && styles.topupBtnDisabled]}
+            <HapticButton
+              haptic="heavy"
+              style={[
+                styles.topupBtn,
+                topupLoading && styles.topupBtnDisabled,
+              ]}
               onPress={handleTopUp}
               disabled={topupLoading}
             >
-              {topupLoading
-                ? <ActivityIndicator color={Colors.white} />
-                : <Text style={styles.topupBtnText}>Proceed to Pay</Text>
-              }
-            </TouchableOpacity>
+              {topupLoading ? (
+                <ActivityIndicator color={EataTokens.colors.white} size="small" />
+              ) : (
+                <Text style={styles.topupBtnText}>Proceed to Pay</Text>
+              )}
+            </HapticButton>
 
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setTopupModal(false)}>
+            <HapticButton
+              haptic="light"
+              style={styles.cancelBtn}
+              onPress={() => {
+                triggerTapFeedback();
+                setTopupModal(false);
+                setTopupAmount('');
+                setPhone('');
+                setTopupAmountError(null);
+                setPhoneError(null);
+                setTopupError(null);
+              }}
+            >
               <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
+            </HapticButton>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: { paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md, gap: 4 },
-  title: { ...Fonts.extrabold, fontSize: 28, color: Colors.white },
-  subtitle: { ...Fonts.regular, fontSize: 13, color: Colors.textSecondary },
-  balanceCard: {
-    marginHorizontal: Spacing.lg, borderRadius: BorderRadius.xl,
-    padding: Spacing.lg, gap: 4, marginBottom: Spacing.md,
-  },
-  balanceLabel: { ...Fonts.medium, fontSize: 13, color: 'rgba(255,255,255,0.8)' },
-  balanceAmount: { ...Fonts.extrabold, fontSize: 36, color: Colors.white },
-  balanceActions: { flexDirection: 'row', gap: Spacing.lg, marginTop: Spacing.md },
-  balanceAction: { alignItems: 'center', gap: 4 },
-  balanceActionIcon: { fontSize: 20, color: Colors.white },
-  balanceActionText: { ...Fonts.medium, fontSize: 11, color: 'rgba(255,255,255,0.9)' },
-  transactionsSection: { flex: 1, paddingHorizontal: Spacing.lg },
-  transactionsTitle: { ...Fonts.bold, fontSize: 17, color: Colors.white, marginBottom: Spacing.md },
-  emptyState: { alignItems: 'center', paddingVertical: 40, gap: 8 },
-  emptyIcon: { fontSize: 48 },
-  emptyText: { ...Fonts.semibold, fontSize: 15, color: Colors.textSecondary },
-  transactionRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.border,
-  },
-  txIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  txIconText: { fontSize: 18 },
+  container: { flex: 1, backgroundColor: EataTokens.colors.bg },
+  scrollView: { flex: 1 },
+  heroCardWrapper: { marginHorizontal: EataTokens.spacing.md, marginTop: EataTokens.spacing.md, borderRadius: EataTokens.radius.xl, overflow: 'hidden' },
+  heroCard: { padding: EataTokens.spacing.lg, gap: EataTokens.spacing.lg },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  greeting: { color: 'rgba(255,255,255,0.7)', fontSize: 14, fontWeight: '500' },
+  userName: { color: EataTokens.colors.white, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
+  notificationBtn: { padding: 8 },
+  balanceSection: { gap: 4 },
+  balanceLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' },
+  balanceAmount: { color: EataTokens.colors.white, fontSize: 42, fontWeight: '800', letterSpacing: -1, lineHeight: 48 },
+  balanceCurrency: { color: 'rgba(255,255,255,0.5)', fontSize: 14, fontWeight: '600', marginTop: -4 },
+  quickActions: { flexDirection: 'row', gap: EataTokens.spacing.sm, marginTop: EataTokens.spacing.sm },
+  quickAction: { flex: 1, flexDirection: 'column', alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: EataTokens.radius.md },
+  quickActionPrimary: { backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.3)' },
+  quickActionSecondary: { backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
+  quickActionIcon: { fontSize: 22 },
+  quickActionIconPrimary: {},
+  quickActionIconSecondary: { opacity: 0.8 },
+  quickActionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase' },
+  quickActionLabelPrimary: { color: EataTokens.colors.white },
+  quickActionLabelSecondary: { color: 'rgba(255,255,255,0.8)' },
+
+  section: { paddingHorizontal: EataTokens.spacing.lg, marginTop: EataTokens.spacing.lg },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: EataTokens.spacing.md },
+  sectionTitle: { color: EataTokens.colors.white, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  seeAll: { color: EataTokens.colors.primary, fontSize: 13, fontWeight: '700' },
+  separator: { height: 1, backgroundColor: EataTokens.colors.border, marginHorizontal: EataTokens.spacing.lg },
+  transactionRow: { flexDirection: 'row', alignItems: 'center', gap: EataTokens.spacing.md, paddingVertical: EataTokens.spacing.sm },
+  txIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  txIconText: { fontSize: 20 },
   txInfo: { flex: 1, gap: 2 },
-  txDescription: { ...Fonts.medium, fontSize: 13, color: Colors.white },
-  txDate: { ...Fonts.regular, fontSize: 11, color: Colors.textMuted },
+  txDescription: { color: EataTokens.colors.white, fontSize: 15, fontWeight: '600' },
+  txDate: { color: EataTokens.colors.textMuted, fontSize: 12, fontWeight: '400' },
   txRight: { alignItems: 'flex-end', gap: 2 },
-  txAmount: { ...Fonts.bold, fontSize: 14 },
-  txStatus: { ...Fonts.regular, fontSize: 11 },
+  txAmount: { fontSize: 15, fontWeight: '700' },
+  txStatus: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase' },
+
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
   modalSheet: {
-    backgroundColor: Colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    padding: Spacing.lg, gap: Spacing.md, paddingBottom: 40,
+    backgroundColor: EataTokens.colors.surface,
+    borderTopLeftRadius: EataTokens.radius.xl,
+    borderTopRightRadius: EataTokens.radius.xl,
+    padding: EataTokens.spacing.lg,
+    gap: EataTokens.spacing.md,
+    paddingBottom: 40,
+    maxHeight: '85%',
   },
-  modalTitle: { ...Fonts.extrabold, fontSize: 22, color: Colors.white },
-  modalSubtitle: { ...Fonts.regular, fontSize: 13, color: Colors.textSecondary, marginTop: -8 },
-  modalLabel: { ...Fonts.semibold, fontSize: 13, color: Colors.textSecondary, marginBottom: -4 },
-  quickAmounts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  quickChip: {
-    backgroundColor: Colors.surfaceLight, borderRadius: BorderRadius.md,
-    paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: Colors.border,
-  },
-  quickChipActive: { backgroundColor: Colors.primary + '22', borderColor: Colors.primary },
-  quickChipText: { ...Fonts.medium, fontSize: 12, color: Colors.textSecondary },
-  quickChipTextActive: { color: Colors.primary },
-  modalInput: {
-    backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border,
-    borderRadius: BorderRadius.md, paddingHorizontal: 14, paddingVertical: 12,
-    color: Colors.white, fontSize: 15,
-  },
-  serviceRow: { flexDirection: 'row', gap: 10 },
-  serviceChip: {
-    flex: 1, backgroundColor: Colors.surfaceLight, borderRadius: BorderRadius.md,
-    paddingVertical: 12, alignItems: 'center', borderWidth: 1.5, borderColor: Colors.border,
-  },
-  serviceChipActive: { borderColor: Colors.primary, backgroundColor: Colors.primary + '15' },
-  serviceChipText: { ...Fonts.medium, fontSize: 13, color: Colors.white },
-  topupBtn: {
-    backgroundColor: Colors.primary, borderRadius: BorderRadius.xl,
-    paddingVertical: 16, alignItems: 'center',
-    shadowColor: Colors.primary, shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4, shadowRadius: 12, elevation: 6,
-  },
+  modalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: EataTokens.colors.border, alignSelf: 'center', marginBottom: EataTokens.spacing.sm },
+  modalTitle: { color: EataTokens.colors.white, fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  modalSubtitle: { color: EataTokens.colors.textSecondary, fontSize: 14, textAlign: 'center', marginTop: -6 },
+  modalLabel: { color: EataTokens.colors.textSecondary, fontSize: 12, fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase', marginBottom: 4 },
+  serviceLabel: { marginTop: EataTokens.spacing.sm },
+  label: { color: EataTokens.colors.textSecondary, fontSize: 12, fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase' },
+  serviceRow: { flexDirection: 'row', gap: EataTokens.spacing.sm },
+  serviceChip: { flex: 1, paddingVertical: 14, borderRadius: EataTokens.radius.md, alignItems: 'center', borderWidth: 1.5, borderColor: EataTokens.colors.border, backgroundColor: EataTokens.colors.surfaceInput },
+  serviceChipActive: { borderColor: EataTokens.colors.primary, backgroundColor: EataTokens.colors.primarySoft },
+  serviceChipText: { color: EataTokens.colors.white, fontSize: 13, fontWeight: '700' },
+  quickAmounts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: EataTokens.spacing.sm },
+  quickChip: { backgroundColor: EataTokens.colors.surfaceInput, borderRadius: EataTokens.radius.md, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1.5, borderColor: EataTokens.colors.border },
+  quickChipActive: { backgroundColor: EataTokens.colors.primarySoft, borderColor: EataTokens.colors.primary },
+  quickChipText: { color: EataTokens.colors.textSecondary, fontSize: 12, fontWeight: '700' },
+  quickChipTextActive: { color: EataTokens.colors.primary },
+  topupBtn: { backgroundColor: EataTokens.colors.primary, borderRadius: EataTokens.radius.xl, paddingVertical: 16, alignItems: 'center', marginTop: EataTokens.spacing.sm },
   topupBtnDisabled: { opacity: 0.7 },
-  topupBtnText: { ...Fonts.bold, fontSize: 15, color: Colors.white },
-  cancelBtn: { alignItems: 'center', paddingVertical: 8 },
-  cancelText: { ...Fonts.medium, fontSize: 15, color: Colors.textSecondary },
+  topupBtnText: { color: EataTokens.colors.white, fontSize: 15, fontWeight: '800' },
+  cancelBtn: { alignItems: 'center', paddingVertical: EataTokens.spacing.sm },
+  cancelText: { color: EataTokens.colors.textSecondary, fontSize: 15, fontWeight: '700' },
 });

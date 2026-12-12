@@ -1,9 +1,9 @@
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useNotificationStore } from '../../shared/store';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../shared/theme';
-import { timeAgo } from '../../shared/utils';
-import { Notification } from '../../shared/types';
+import { useNotificationStore } from '@shared/store';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { timeAgo } from '@shared/utils';
+import { Notification } from '@shared/types';
 
 const TYPE_ICONS: Record<string, string> = {
   ride: '🚗',

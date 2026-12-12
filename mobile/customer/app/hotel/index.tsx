@@ -5,12 +5,12 @@ import {
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { useAuthStore, useNotificationStore } from '../../../shared/store';
-import { useRealtimeCollection } from '../../../shared/hooks';
-import { Hotel, HotelCategory } from '../../../shared/types';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { calculateDistance, formatCurrency, getInitials } from '../../../shared/utils';
-import { HapticButton, EmptyState } from '../../../shared/components';
+import { useAuthStore, useNotificationStore } from '@shared/store';
+import { useRealtimeCollection } from '@shared/hooks';
+import { Hotel, HotelCategory } from '@shared/types';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { calculateDistance, formatCurrency, getInitials } from '@shared/utils';
+import { HapticButton, EmptyState } from '@shared/components';
 
 const CATEGORIES: { id: HotelCategory | 'all'; label: string; icon: string }[] = [
   { id: 'all',        label: 'All',         icon: '🏠' },
