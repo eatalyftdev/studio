@@ -35,7 +35,7 @@ export function ErrorBanner({ message, onDismiss }: ErrorBannerProps) {
     }
     triggerErrorFeedback();
     Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: EataTokens.motion.duration.stateChange, easing: EataTokens.motion.easing.stateChange, useNativeDriver: true }),
       Animated.sequence([
         Animated.timing(shakeX, { toValue: -9, duration: 55, useNativeDriver: true }),
         Animated.timing(shakeX, { toValue: 9, duration: 55, useNativeDriver: true }),
@@ -99,7 +99,7 @@ export function FintechInput({
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <View style={[styles.inputShell, hasError && styles.inputShellError]}>
         <TextInput
-          placeholderTextColor={EataTokens.colors.textMuted}
+          placeholderTextColor={EataTokens.colors.dark.onSurfaceVariant}
           style={[styles.input, style]}
           {...rest}
         />
@@ -114,9 +114,9 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: EataTokens.colors.errorSoft,
+    backgroundColor: EataTokens.colors.light.errorContainer,
     borderWidth: 1.5,
-    borderColor: EataTokens.colors.error,
+    borderColor: EataTokens.colors.light.error,
     borderRadius: EataTokens.radius.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -127,60 +127,65 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: EataTokens.colors.error,
+    backgroundColor: EataTokens.colors.light.error,
   },
   bannerText: {
     flex: 1,
-    color: EataTokens.colors.white,
+    color: EataTokens.colors.light.onErrorContainer,
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
+    fontFamily: EataTokens.typography.fontFamily.body,
   },
   dismissBtn: {
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
   dismissText: {
-    color: EataTokens.colors.white,
+    color: EataTokens.colors.light.onErrorContainer,
     fontSize: 14,
     fontWeight: '700',
+    fontFamily: EataTokens.typography.fontFamily.label,
   },
   fieldWrap: {
     marginBottom: 14,
   },
   label: {
-    color: EataTokens.colors.textSecondary,
+    color: EataTokens.colors.dark.onSurfaceVariant,
     fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.4,
     marginBottom: 6,
     textTransform: 'uppercase',
+    fontFamily: EataTokens.typography.fontFamily.label,
   },
   inputShell: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: EataTokens.colors.surfaceInput,
+    backgroundColor: EataTokens.colors.dark.surfaceContainer,
     borderWidth: 1.5,
-    borderColor: EataTokens.colors.border,
+    borderColor: EataTokens.colors.dark.outlineVariant,
     borderRadius: EataTokens.radius.md,
     paddingHorizontal: 14,
     minHeight: 52,
   },
   inputShellError: {
-    borderColor: EataTokens.colors.error,
+    borderColor: EataTokens.colors.light.error,
     backgroundColor: 'rgba(239, 68, 68, 0.08)',
   },
   input: {
     flex: 1,
-    color: EataTokens.colors.white,
+    color: EataTokens.colors.dark.onSurface,
     fontSize: 15,
     paddingVertical: 12,
+    fontFamily: EataTokens.typography.fontFamily.body,
   },
   errorText: {
-    color: EataTokens.colors.error,
+    color: EataTokens.colors.light.error,
     fontSize: 11,
     fontWeight: '500',
     marginTop: 4,
     marginLeft: 2,
+    fontFamily: EataTokens.typography.fontFamily.body,
   },
 });

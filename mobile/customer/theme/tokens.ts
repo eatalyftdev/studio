@@ -1,3 +1,5 @@
+import { Easing } from 'react-native';
+
 export const EataTokens = {
   colors: {
     // Primary Stitch Teal & Mint Accents
@@ -40,6 +42,53 @@ export const EataTokens = {
     error: '#93000A',
     errorSoft: '#FFDAD6',
     info: '#80D5CB',
+
+    // Material-3 Dark & Light Token Groups (Stitch UI Components)
+    dark: {
+      primary: '#80D5CB',
+      onPrimary: '#003733',
+      surface: '#101414',
+      surfaceContainer: '#181C1C',
+      surfaceContainerHigh: '#2D3130',
+      onSurface: '#E0E3E1',
+      onSurfaceVariant: '#BDC9C6',
+      outline: '#899390',
+      outlineVariant: '#3E4947',
+      error: '#FFB4AB',
+      errorContainer: '#93000A',
+      onErrorContainer: '#FFDAD6',
+    },
+    light: {
+      primary: '#0F766E',
+      onPrimary: '#FFFFFF',
+      surface: '#F7FAF8',
+      surfaceContainer: '#FFFFFF',
+      onSurface: '#101414',
+      onSurfaceVariant: '#3E4947',
+      outline: '#6F7977',
+      outlineVariant: '#BDC9C6',
+      error: '#BA1A1A',
+      errorContainer: '#FFDAD6',
+      onErrorContainer: '#410002',
+    },
+  },
+  typography: {
+    fontFamily: {
+      display: 'System',
+      body: 'System',
+      label: 'System',
+    },
+  },
+  motion: {
+    duration: {
+      stateChange: 200,
+      surfaceEnter: 320,
+      modalTransition: 380,
+    },
+    easing: {
+      stateChange: Easing.out(Easing.cubic),
+      surfaceEnter: Easing.out(Easing.exp),
+    },
   },
   spacing: {
     xs: 4,

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, StyleProp, ViewStyle } from 'react-native';
+import { Animated, StyleProp, ViewStyle, Easing } from 'react-native';
+import { EataTokens } from '@theme/tokens';
 
 interface SlideInBoxProps {
   children: React.ReactNode;
@@ -14,11 +15,11 @@ export function SlideInBox({ children, delay = 0, distance = 22, direction = 'up
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      Animated.spring(progress, {
+      Animated.timing(progress, {
         toValue: 1,
-        friction: 7,
-        tension: 65,
-        useNativeDriver: false,
+        duration: EataTokens.motion.duration.surfaceEnter,
+        easing: Easing.bezier(0.2, 0, 0, 1),
+        useNativeDriver: true,
       }).start();
     }, delay);
     return () => clearTimeout(timer);
@@ -32,4 +33,50 @@ export function SlideInBox({ children, delay = 0, distance = 22, direction = 'up
   const transform = direction === 'up' ? [{ translateY: translate }] : [{ translateX: translate }];
 
   return <Animated.View style={[{ opacity: progress, transform }, style]}>{children}</Animated.View>;
+}
+
+export function useFadeIn(delay = 0, duration = EataTokens.motion.duration.surfaceEnter) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration,
+        easing: Easing.bezier(0.2, 0, 0, 1),
+        useNativeDriver: true,
+      }).start();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [delay, duration, opacity]);
+  return opacity;
+}
+
+export function useSlideUp(delay = 0, distance = 20, duration = EataTokens.motion.duration.surfaceEnter) {
+  const translateY = useRef(new Animated.Value(distance)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      Animated.parallel([
+        Animated.timing(translateY, { toValue: 0, duration, easing: Easing.bezier(0.2, 0, 0, 1), useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration, easing: Easing.bezier(0.2, 0, 0, 1), useNativeDriver: true }),
+      ]).start();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [delay, duration, distance, translateY, opacity]);
+  return { translateY, opacity };
+}
+
+export function useScaleIn(delay = 0, duration = EataTokens.motion.duration.stateChange) {
+  const scale = useRef(new Animated.Value(0.95)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      Animated.parallel([
+        Animated.timing(scale, { toValue: 1, duration, easing: Easing.bezier(0.2, 0, 0, 1), useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration, easing: Easing.bezier(0.2, 0, 0, 1), useNativeDriver: true }),
+      ]).start();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [delay, duration, scale, opacity]);
+  return { scale, opacity };
 }

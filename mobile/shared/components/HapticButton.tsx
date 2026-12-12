@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Animated, Pressable, PressableProps, StyleProp, ViewStyle, ActivityIndicator } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { EataTokens } from '@theme/tokens';
 
 type Props = Omit<PressableProps, 'style'> & {
   haptic?: 'light' | 'medium' | 'heavy' | 'selection' | 'none';
@@ -10,15 +11,36 @@ type Props = Omit<PressableProps, 'style'> & {
   loadingColor?: string;
 };
 
-export function HapticButton({ haptic = 'light', scale = 0.96, style, onPressIn, onPressOut, onPress, children, loading = false, loadingColor = '#FFFFFF', ...rest }: Props) {
+export function HapticButton({ 
+  haptic = 'light', 
+  scale = 0.96, 
+  style, 
+  onPressIn, 
+  onPressOut, 
+  onPress, 
+  children, 
+  loading = false, 
+  loadingColor = EataTokens.colors.dark.onPrimary,
+  ...rest 
+}: Props) {
   const s = useRef(new Animated.Value(1)).current;
 
   const handleIn = (e: any) => {
-    Animated.spring(s, { toValue: scale, useNativeDriver: true, speed: 40, bounciness: 0 }).start();
+    Animated.timing(s, {
+      toValue: scale,
+      duration: EataTokens.motion.duration.stateChange,
+      easing: EataTokens.motion.easing.stateChange,
+      useNativeDriver: true,
+    }).start();
     onPressIn?.(e);
   };
   const handleOut = (e: any) => {
-    Animated.spring(s, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 4 }).start();
+    Animated.timing(s, {
+      toValue: 1,
+      duration: EataTokens.motion.duration.stateChange,
+      easing: EataTokens.motion.easing.stateChange,
+      useNativeDriver: true,
+    }).start();
     onPressOut?.(e);
   };
   const handlePress = (e: any) => {
