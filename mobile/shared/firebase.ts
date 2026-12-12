@@ -8,7 +8,7 @@ import {
   getReactNativePersistence,
   type Auth,
 } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, type Firestore } from 'firebase/firestore';
 import { getDatabase, type Database } from 'firebase/database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -27,7 +27,8 @@ const firebaseConfig = {
 const alreadyInitialized = getApps().length > 0;
 const app = alreadyInitialized ? getApp() : initializeApp(firebaseConfig);
 
-const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
+const rawDbId = (process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || '').trim();
+const useNamedDb = rawDbId && rawDbId !== '(default)';
 
 let authInstance: Auth;
 if (!alreadyInitialized) {
@@ -45,8 +46,17 @@ if (!alreadyInitialized) {
   authInstance = getAuth(app);
 }
 
+let firestoreInstance: Firestore;
+try {
+  firestoreInstance = useNamedDb
+    ? initializeFirestore(app, { experimentalForceLongPolling: true }, rawDbId)
+    : initializeFirestore(app, { experimentalForceLongPolling: true });
+} catch {
+  firestoreInstance = useNamedDb ? getFirestore(app, rawDbId) : getFirestore(app);
+}
+
 export const auth: Auth = authInstance;
-export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
+export const db: Firestore = firestoreInstance;
 
 let rtdbInstance: Database | null = null;
 if (firebaseConfig.databaseURL) {

@@ -103,7 +103,7 @@ export default function FintechLoginScreen() {
       const cleanEmail = email.trim().toLowerCase();
       const session = await firebaseRestSignIn(cleanEmail, password);
 
-      await setDoc(
+      if (db) await setDoc(
         doc(db, 'users', session.uid),
         { lastLoginAt: serverTimestamp() },
         { merge: true },

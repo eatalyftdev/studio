@@ -122,7 +122,7 @@ export default function FintechRegisterScreen() {
       const session = await firebaseRestSignUp(cleanEmail, password, cleanName);
 
       const memberId = `EL-${Math.floor(100000 + Math.random() * 900000)}`;
-      await setDoc(
+      if (db) await setDoc(
         doc(db, 'users', session.uid),
         {
           uid: session.uid,
@@ -138,7 +138,7 @@ export default function FintechRegisterScreen() {
         { merge: true },
       ).catch(() => {});
 
-      await setDoc(
+      if (db) await setDoc(
         doc(db, 'wallets', session.uid),
         {
           uid: session.uid,
