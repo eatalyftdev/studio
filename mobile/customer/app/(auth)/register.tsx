@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -60,19 +61,10 @@ export default function FintechRegisterScreen() {
     setToast({ id: String(Date.now()), title, body, tone: 'error' });
   };
 
-  const handleSocialTap = (provider: 'Google' | 'Facebook' | 'WhatsApp' | 'Apple') => {
+  const handleSocialTap = async (provider: 'Google' | 'Facebook' | 'WhatsApp' | 'Apple') => {
     triggerTapFeedback();
     if (provider === 'WhatsApp') {
       router.push('/signup/phone' as any);
-      return;
-    }
-    if (provider === 'Facebook') {
-      setToast({
-        id: String(Date.now()),
-        title: 'Service still loading',
-        body: 'Facebook sign-in is rolling out soon.',
-        tone: 'info',
-      });
       return;
     }
     if (provider === 'Apple' && Platform.OS !== 'ios') {
@@ -84,12 +76,31 @@ export default function FintechRegisterScreen() {
       });
       return;
     }
-    setToast({
-      id: String(Date.now()),
-      title: `${provider} Sign-In`,
-      body: 'Connecting to your account...',
-      tone: 'info',
-    });
+    const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
+    const oauthUrl = `${apiBase}/api/auth/oauth/start?provider=${provider.toLowerCase()}&platform=mobile`;
+    try {
+      const probe = await fetch(oauthUrl, { redirect: 'manual' });
+      if (probe.status === 503) {
+        const info = await probe.json().catch(() => ({}));
+        setToast({
+          id: String(Date.now()),
+          title: 'Service still loading',
+          body: info?.message || `${provider} OAuth is awaiting Admin configuration.`,
+          tone: 'info',
+        });
+        return;
+      }
+      await Linking.openURL(oauthUrl);
+    } catch {
+      await Linking.openURL(oauthUrl).catch(() => {
+        setToast({
+          id: String(Date.now()),
+          title: 'Service still loading',
+          body: `${provider} sign-in could not be opened right now.`,
+          tone: 'info',
+        });
+      });
+    }
   };
 
   const handleSignUp = async () => {
@@ -124,7 +135,7 @@ export default function FintechRegisterScreen() {
     } catch (err) {
       fireInAppError(
         'Registration failed',
-        'Unable to reach authentication servers. Check your connection and try again.',
+        'Unable to complete registration. Check your network and try again.',
         err
       );
     } finally {
@@ -136,16 +147,13 @@ export default function FintechRegisterScreen() {
     <LinearGradient colors={['#1B0507', '#0A0A0A', '#070708']} style={styles.root}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <TopToastBanner notice={toast} onDismiss={() => setToast(null)} />
-
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.glowTop} />
-
           <SlideInBox delay={40}>
             <Text style={styles.eyebrow}>CREATE YOUR FINTECH ACCOUNT</Text>
             <Text style={styles.title}>Join EataLyft</Text>
             <Text style={styles.sub}>One wallet for bus travel, global eSIMs, gift cards, bills, and transfers.</Text>
           </SlideInBox>
-
           <SlideInBox delay={120} style={styles.formCard}>
             <FintechInput
               label="Full Name"
@@ -153,7 +161,6 @@ export default function FintechRegisterScreen() {
               value={fullName}
               onChangeText={setFullName}
             />
-
             <FintechInput
               label="Email Address"
               placeholder="you@example.com"
@@ -176,7 +183,6 @@ export default function FintechRegisterScreen() {
                 />
               </View>
             ) : null}
-
             <FintechInput
               label="Password"
               placeholder="Create a strong password"
@@ -198,7 +204,6 @@ export default function FintechRegisterScreen() {
                 />
               </View>
             ) : null}
-
             <TouchableOpacity
               style={styles.submitBtn}
               disabled={submitting}
@@ -208,7 +213,6 @@ export default function FintechRegisterScreen() {
               <Text style={styles.submitText}>{submitting ? 'Creating Account...' : 'Sign Up'}</Text>
             </TouchableOpacity>
           </SlideInBox>
-
           <SlideInBox delay={210}>
             <Text style={styles.orLabel}>Continue with</Text>
             <View style={styles.socialRow}>
@@ -216,17 +220,14 @@ export default function FintechRegisterScreen() {
                 <Ionicons name="logo-google" size={18} color="#FFFFFF" />
                 <Text style={styles.socialText}>Google</Text>
               </TouchableOpacity>
-
               <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Facebook')}>
                 <Ionicons name="logo-facebook" size={18} color="#60A5FA" />
                 <Text style={styles.socialText}>Facebook</Text>
               </TouchableOpacity>
-
               <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('WhatsApp')}>
                 <Ionicons name="logo-whatsapp" size={18} color="#34D399" />
                 <Text style={styles.socialText}>WhatsApp</Text>
               </TouchableOpacity>
-
               {Platform.OS === 'ios' ? (
                 <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Apple')}>
                   <Ionicons name="logo-apple" size={18} color="#FFFFFF" />
@@ -234,7 +235,6 @@ export default function FintechRegisterScreen() {
                 </TouchableOpacity>
               ) : null}
             </View>
-
             <TouchableOpacity style={styles.switchAuth} onPress={() => router.replace('/(auth)/login')}>
               <Text style={styles.switchAuthText}>
                 Already have an account? <Text style={styles.switchAuthRed}>Sign In</Text>
