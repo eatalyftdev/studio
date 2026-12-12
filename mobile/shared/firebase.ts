@@ -1,7 +1,9 @@
+import { Platform } from 'react-native';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
   initializeAuth,
+  browserLocalPersistence,
   // @ts-expect-error getReactNativePersistence is exported in the RN bundle of firebase/auth
   getReactNativePersistence,
   type Auth,
@@ -28,10 +30,13 @@ const app = alreadyInitialized ? getApp() : initializeApp(firebaseConfig);
 const FIRESTORE_DATABASE_ID = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
 
 let authInstance: Auth;
-if (!alreadyInitialized && typeof getReactNativePersistence === 'function') {
+if (!alreadyInitialized) {
   try {
     authInstance = initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage),
+      persistence:
+        Platform.OS === 'web'
+          ? browserLocalPersistence
+          : getReactNativePersistence(AsyncStorage),
     });
   } catch {
     authInstance = getAuth(app);
