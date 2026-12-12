@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from '@components/ui/apiBase';
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { TopToastBanner, type ToastNotice } from './TopToastBanner';
 
@@ -26,7 +27,7 @@ export function InAppToastProvider({ children }: { children: React.ReactNode }) 
     (context: string, rawError: unknown, userTitle = 'Registration failed', userBody = 'Unable to complete request. Please try again.') => {
       const techMsg = rawError instanceof Error ? rawError.message : String(rawError);
       // Silently log technical error to backend for admin review
-      const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
+      const apiBase = getApiBaseUrl();
       fetch(`${apiBase}/api/health`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Client-Log': context },

@@ -12,12 +12,19 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signInWithCustomToken,
+  updateProfile,
+} from 'firebase/auth';
 import { auth } from '@shared/firebase';
 import { EataTokens } from '@theme/tokens';
 import { FintechInput, triggerTapFeedback, triggerErrorFeedback } from '@components/ui/FintechFeedback';
 import { TopToastBanner, type ToastNotice } from '@components/ui/TopToastBanner';
 import { SlideInBox } from '@components/ui/FintechMotion';
+import { getApiBaseUrl, getApiCandidates } from '@components/ui/apiBase';
+import { sendBrandedPushNotification } from '@components/ui/FintechPermissions';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,7 +58,7 @@ export default function FintechRegisterScreen() {
 
   const fireInAppError = (title: string, body: string, rawErr?: unknown) => {
     if (rawErr) {
-      const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
+      const apiBase = getApiBaseUrl();
       fetch(`${apiBase}/api/health`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Client-Log': 'register' },
@@ -59,6 +66,7 @@ export default function FintechRegisterScreen() {
       }).catch(() => {});
     }
     setToast({ id: String(Date.now()), title, body, tone: 'error' });
+    sendBrandedPushNotification(title, body, { screen: 'register' });
   };
 
   const handleSocialTap = async (provider: 'Google' | 'Facebook' | 'WhatsApp' | 'Apple') => {
@@ -76,7 +84,7 @@ export default function FintechRegisterScreen() {
       });
       return;
     }
-    const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
+    const apiBase = getApiBaseUrl();
     const oauthUrl = `${apiBase}/api/auth/oauth/start?provider=${provider.toLowerCase()}&platform=mobile`;
     try {
       const probe = await fetch(oauthUrl, { redirect: 'manual' });
@@ -112,30 +120,57 @@ export default function FintechRegisterScreen() {
 
     setSubmitting(true);
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      if (fullName.trim()) {
-        await updateProfile(cred.user, { displayName: fullName.trim() }).catch(() => {});
+      const apiBase = getApiBaseUrl();
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+        if (fullName.trim()) {
+          await updateProfile(cred.user, { displayName: fullName.trim() }).catch(() => {});
+        }
+        await sendEmailVerification(cred.user).catch(() => {});
+        const idToken = await cred.user.getIdToken();
+        await fetch(`${apiBase}/api/auth/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken, platform: 'mobile', isNewRegistration: true }),
+        }).catch(() => {});
+      } catch (clientErr: any) {
+        let srvRes: Response | null = null;
+        for (const base of getApiCandidates()) {
+          try {
+            srvRes = await fetch(`${base}/api/auth/mobile-auth`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'register',
+                email: email.trim().toLowerCase(),
+                password,
+                displayName: fullName.trim(),
+              }),
+            });
+            if (srvRes.ok || srvRes.status === 409 || srvRes.status === 400) break;
+          } catch {
+            // Try next API endpoint candidate
+          }
+        }
+        if (!srvRes) {
+          throw new Error(clientErr?.message || 'Unable to reach authentication server.');
+        }
+        const srvData = await srvRes.json();
+        if (!srvRes.ok || !srvData?.customToken) {
+          throw new Error(srvData?.error || 'Registration failed');
+        }
+        await signInWithCustomToken(auth, srvData.customToken).catch(() => {});
       }
-      await sendEmailVerification(cred.user).catch(() => {});
-      const idToken = await cred.user.getIdToken();
-      const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
-      await fetch(`${apiBase}/api/auth/session`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken, platform: 'mobile', isNewRegistration: true }),
-      }).catch(() => {});
 
-      setToast({
-        id: String(Date.now()),
-        title: 'Account Created!',
-        body: 'Welcome gift code sent to your email. Set your Safe PIN next.',
-        tone: 'success',
-      });
+      const okTitle = 'Account Created!';
+      const okBody = 'Welcome gift code sent to your email. Set your Safe PIN next.';
+      setToast({ id: String(Date.now()), title: okTitle, body: okBody, tone: 'success' });
+      sendBrandedPushNotification(okTitle, okBody, { screen: 'pin' });
       setTimeout(() => router.replace('/signup/pin' as any), 600);
-    } catch (err) {
+    } catch (err: any) {
       fireInAppError(
         'Registration failed',
-        'Unable to complete registration. Check your network and try again.',
+        err?.message || 'Unable to complete registration. Check your network and try again.',
         err
       );
     } finally {

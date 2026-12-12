@@ -12,12 +12,14 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '@shared/firebase';
 import { EataTokens } from '@theme/tokens';
 import { FintechInput, triggerTapFeedback, triggerErrorFeedback } from '@components/ui/FintechFeedback';
 import { TopToastBanner, type ToastNotice } from '@components/ui/TopToastBanner';
 import { SlideInBox } from '@components/ui/FintechMotion';
+import { getApiBaseUrl, getApiCandidates } from '@components/ui/apiBase';
+import { sendBrandedPushNotification } from '@components/ui/FintechPermissions';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -45,7 +47,7 @@ export default function FintechLoginScreen() {
       });
       return;
     }
-    const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
+    const apiBase = getApiBaseUrl();
     const oauthUrl = `${apiBase}/api/auth/oauth/start?provider=${provider.toLowerCase()}&platform=mobile`;
     try {
       const probe = await fetch(oauthUrl, { redirect: 'manual' });
@@ -75,17 +77,15 @@ export default function FintechLoginScreen() {
   const handleSignIn = async () => {
     if (!emailValid || !password) {
       triggerErrorFeedback();
-      setToast({
-        id: String(Date.now()),
-        title: 'Missing details',
-        body: 'Enter a valid email and password.',
-        tone: 'error',
-      });
+      const title = 'Missing details';
+      const body = 'Enter a valid email and password.';
+      setToast({ id: String(Date.now()), title, body, tone: 'error' });
+      sendBrandedPushNotification(title, body, { screen: 'login' });
       return;
     }
 
     setSubmitting(true);
-    const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
+    const apiBase = getApiBaseUrl();
     try {
       const checkRes = await fetch(`${apiBase}/api/auth/check-email`, {
         method: 'POST',
@@ -97,49 +97,71 @@ export default function FintechLoginScreen() {
 
       if (checkRes && checkRes.exists === false) {
         triggerErrorFeedback();
-        setToast({
-          id: String(Date.now()),
-          title: 'Account not found',
-          body: 'No account exists with this email. Sign up first.',
-          tone: 'error',
-        });
+        const title = 'Account not found';
+        const body = 'No account exists with this email. Sign up first.';
+        setToast({ id: String(Date.now()), title, body, tone: 'error' });
+        sendBrandedPushNotification(title, body, { screen: 'login' });
         setSubmitting(false);
         return;
       }
       if (checkRes && checkRes.exists === true && checkRes.emailVerified === false) {
         triggerErrorFeedback();
-        setToast({
-          id: String(Date.now()),
-          title: 'Email not verified',
-          body: 'Please verify your email address before signing in.',
-          tone: 'error',
-        });
+        const title = 'Email not verified';
+        const body = 'Please verify your email address before signing in.';
+        setToast({ id: String(Date.now()), title, body, tone: 'error' });
+        sendBrandedPushNotification(title, body, { screen: 'login' });
         setSubmitting(false);
         return;
       }
 
-      const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      const idToken = await cred.user.getIdToken();
-      await fetch(`${apiBase}/api/auth/session`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken, platform: 'mobile' }),
-      }).catch(() => {});
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+        const idToken = await cred.user.getIdToken();
+        await fetch(`${apiBase}/api/auth/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken, platform: 'mobile' }),
+        }).catch(() => {});
+      } catch (clientErr: any) {
+        let srvRes: Response | null = null;
+        for (const base of getApiCandidates()) {
+          try {
+            srvRes = await fetch(`${base}/api/auth/mobile-auth`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'login',
+                email: email.trim().toLowerCase(),
+                password,
+              }),
+            });
+            if (srvRes.ok || srvRes.status === 401 || srvRes.status === 400) break;
+          } catch {
+            // Try next API endpoint candidate
+          }
+        }
+        if (!srvRes) {
+          throw new Error(clientErr?.message || 'Unable to reach authentication server.');
+        }
+        const srvData = await srvRes.json();
+        if (!srvRes.ok || !srvData?.customToken) {
+          throw new Error(srvData?.error || 'Sign in failed');
+        }
+        await signInWithCustomToken(auth, srvData.customToken).catch(() => {});
+      }
 
       router.replace('/(tabs)');
-    } catch (err) {
+    } catch (err: any) {
       fetch(`${apiBase}/api/health`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Client-Log': 'login' },
         body: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
       }).catch(() => {});
       triggerErrorFeedback();
-      setToast({
-        id: String(Date.now()),
-        title: 'Sign in failed',
-        body: 'Check your credentials and connection, then try again.',
-        tone: 'error',
-      });
+      const title = 'Sign in failed';
+      const body = err?.message || 'Check your credentials and connection, then try again.';
+      setToast({ id: String(Date.now()), title, body, tone: 'error' });
+      sendBrandedPushNotification(title, body, { screen: 'login' });
     } finally {
       setSubmitting(false);
     }

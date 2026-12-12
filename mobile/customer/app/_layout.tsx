@@ -1,3 +1,4 @@
+import { requestEssentialFintechPermissions } from '@components/ui/FintechPermissions';
 import { useEffect } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import * as ExpoLinking from 'expo-linking';
@@ -15,6 +16,7 @@ SplashScreen.preventAutoHideAsync();
 
 initSentry(process.env.EXPO_PUBLIC_SENTRY_DSN);
 export default function RootLayout() {
+  useEffect(() => { requestEssentialFintechPermissions(); }, []);
   useAuthListener(['users']);
   useNotifications();
   const router = useRouter();

@@ -21,7 +21,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 export const ALLOWED_ORIGINS = new Set([
   'https://eatalyft.cm',
   'https://www.eatalyft.cm',
-  'http://localhost:3000',
+  'http://localhost:3000', 'http://localhost:8085', 'http://192.168.29.83:8085',
   'http://localhost:5000',
   'http://0.0.0.0:5000',
 ]);

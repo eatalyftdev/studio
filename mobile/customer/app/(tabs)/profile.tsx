@@ -1,3 +1,4 @@
+import { requestBiometricCameraPermission } from '@components/ui/FintechPermissions';
 import { useEffect, useState } from 'react';
 import {
   Platform,
@@ -59,6 +60,8 @@ export default function FintechProfileScreen() {
         });
         return;
       }
+      const camOk = await requestBiometricCameraPermission();
+      if (!camOk) { setToast({ id: String(Date.now()), title: 'Camera Permission Needed', body: 'Allow camera access to activate Face / Biometric lock.', tone: 'error' }); return; }
       const res = await LocalAuthentication.authenticateAsync({
         promptMessage: Platform.OS === 'ios' ? 'Confirm Face ID / Touch ID' : 'Confirm Fingerprint Lock',
       }).catch(() => ({ success: false }));
