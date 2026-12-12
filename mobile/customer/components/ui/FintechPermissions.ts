@@ -3,17 +3,21 @@ import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 
-const STARTUP_PERM_KEY = 'eatalyft_startup_perms_prompted_v1';
+const STARTUP_PERM_KEY = 'eatalyft_startup_perms_prompted_v2';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+} catch {
+  // Safe fallback on web
+}
 
 export async function requestEssentialFintechPermissions(): Promise<void> {
   if (Platform.OS === 'web') return;
@@ -25,9 +29,10 @@ export async function requestEssentialFintechPermissions(): Promise<void> {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('eatalyft-alerts', {
         name: 'EataLyft Security & Activity',
-        importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 180, 100, 180],
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 200, 120, 200],
         lightColor: '#E31E24',
+        enableVibrate: true,
       }).catch(() => {});
 
       await PermissionsAndroid.requestMultiple([
@@ -37,7 +42,9 @@ export async function requestEssentialFintechPermissions(): Promise<void> {
       ]).catch(() => {});
     }
 
-    await Notifications.requestPermissionsAsync().catch(() => {});
+    await Notifications.requestPermissionsAsync({
+      ios: { allowAlert: true, allowBadge: true, allowSound: true },
+    }).catch(() => {});
     await Location.requestForegroundPermissionsAsync().catch(() => {});
   } catch {
     // Non-blocking startup permission prompts
@@ -61,19 +68,24 @@ export async function sendBrandedPushNotification(
 ): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
-    const perms = await Notifications.getPermissionsAsync();
+    let perms = await Notifications.getPermissionsAsync();
+    if (perms.status !== 'granted') {
+      perms = await Notifications.requestPermissionsAsync();
+    }
     if (perms.status !== 'granted') return;
+
     await Notifications.scheduleNotificationAsync({
       content: {
         title,
         body,
-        sound: true,
+        sound: 'default',
         color: '#E31E24',
+        ...(Platform.OS === 'android' ? { channelId: 'eatalyft-alerts' } : {}),
         data: data || {},
       },
       trigger: null,
     });
   } catch {
-    // Ignore notification scheduling errors on unsupported simulators
+    // Non-blocking if device blocks local notifications
   }
 }

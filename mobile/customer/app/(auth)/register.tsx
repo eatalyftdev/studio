@@ -15,18 +15,27 @@ import { useRouter } from 'expo-router';
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
-  signInWithCustomToken,
   updateProfile,
 } from 'firebase/auth';
-import { auth } from '@shared/firebase';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db } from '@shared/firebase';
 import { EataTokens } from '@theme/tokens';
 import { FintechInput, triggerTapFeedback, triggerErrorFeedback } from '@components/ui/FintechFeedback';
 import { TopToastBanner, type ToastNotice } from '@components/ui/TopToastBanner';
 import { SlideInBox } from '@components/ui/FintechMotion';
-import { getApiBaseUrl, getApiCandidates } from '@components/ui/apiBase';
+import { getApiBaseUrl } from '@components/ui/apiBase';
 import { sendBrandedPushNotification } from '@components/ui/FintechPermissions';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function mapAuthError(err: any): string {
+  const code = String(err?.code || '');
+  if (code.includes('email-already-in-use')) return 'An account with this email already exists. Please sign in.';
+  if (code.includes('invalid-email')) return 'Please enter a valid email address.';
+  if (code.includes('weak-password')) return 'Password must be at least 8 characters with uppercase, lowercase, number, and symbol.';
+  if (code.includes('network-request-failed')) return 'Network error reaching Firebase. Check your internet connection and try again.';
+  return 'Registration could not be completed. Please try again.';
+}
 
 export default function FintechRegisterScreen() {
   const router = useRouter();
@@ -56,15 +65,7 @@ export default function FintechRegisterScreen() {
         ? EataTokens.colors.warning
         : EataTokens.colors.success;
 
-  const fireInAppError = (title: string, body: string, rawErr?: unknown) => {
-    if (rawErr) {
-      const apiBase = getApiBaseUrl();
-      fetch(`${apiBase}/api/health`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Client-Log': 'register' },
-        body: JSON.stringify({ error: rawErr instanceof Error ? rawErr.message : String(rawErr) }),
-      }).catch(() => {});
-    }
+  const fireInAppError = (title: string, body: string) => {
     setToast({ id: String(Date.now()), title, body, tone: 'error' });
     sendBrandedPushNotification(title, body, { screen: 'register' });
   };
@@ -85,15 +86,14 @@ export default function FintechRegisterScreen() {
       return;
     }
     const apiBase = getApiBaseUrl();
-    const oauthUrl = `${apiBase}/api/auth/oauth/start?provider=${provider.toLowerCase()}&platform=mobile`;
+    const oauthUrl = `${apiBase}/api/auth/oauth/start?provider=${provider.toLowerCase()}&platform=${Platform.OS === 'web' ? 'web' : 'mobile'}`;
     try {
       const probe = await fetch(oauthUrl, { redirect: 'manual' });
-      if (probe.status === 503) {
-        const info = await probe.json().catch(() => ({}));
+      if (probe.status === 503 || probe.status === 404) {
         setToast({
           id: String(Date.now()),
           title: 'Service still loading',
-          body: info?.message || `${provider} OAuth is awaiting Admin configuration.`,
+          body: `${provider} OAuth is awaiting Admin configuration.`,
           tone: 'info',
         });
         return;
@@ -120,59 +120,60 @@ export default function FintechRegisterScreen() {
 
     setSubmitting(true);
     try {
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanName = fullName.trim() || cleanEmail.split('@')[0];
+
+      const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+      await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+      await sendEmailVerification(cred.user).catch(() => {});
+
+      const memberId = `EL-${Math.floor(100000 + Math.random() * 900000)}`;
+      await setDoc(
+        doc(db, 'users', cred.user.uid),
+        {
+          uid: cred.user.uid,
+          memberId,
+          email: cleanEmail,
+          displayName: cleanName,
+          role: 'customer',
+          kycStatus: 'unverified',
+          status: 'active',
+          createdAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp(),
+        },
+        { merge: true },
+      ).catch(() => {});
+
+      await setDoc(
+        doc(db, 'wallets', cred.user.uid),
+        {
+          uid: cred.user.uid,
+          memberId,
+          balance: 0,
+          points: 0,
+          currency: 'XAF',
+          status: 'active',
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      ).catch(() => {});
+
+      const idToken = await cred.user.getIdToken();
       const apiBase = getApiBaseUrl();
-      try {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-        if (fullName.trim()) {
-          await updateProfile(cred.user, { displayName: fullName.trim() }).catch(() => {});
-        }
-        await sendEmailVerification(cred.user).catch(() => {});
-        const idToken = await cred.user.getIdToken();
-        await fetch(`${apiBase}/api/auth/session`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken, platform: 'mobile', isNewRegistration: true }),
-        }).catch(() => {});
-      } catch (clientErr: any) {
-        let srvRes: Response | null = null;
-        for (const base of getApiCandidates()) {
-          try {
-            srvRes = await fetch(`${base}/api/auth/mobile-auth`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'register',
-                email: email.trim().toLowerCase(),
-                password,
-                displayName: fullName.trim(),
-              }),
-            });
-            if (srvRes.ok || srvRes.status === 409 || srvRes.status === 400) break;
-          } catch {
-            // Try next endpoint
-          }
-        }
-        if (!srvRes) {
-          throw new Error(clientErr?.message || 'Unable to reach authentication server.');
-        }
-        const srvData = await srvRes.json();
-        if (!srvRes.ok || !srvData?.customToken) {
-          throw new Error(srvData?.error || 'Registration failed');
-        }
-        await signInWithCustomToken(auth, srvData.customToken).catch(() => {});
-      }
+      fetch(`${apiBase}/api/auth/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken, platform: Platform.OS === 'web' ? 'web' : 'mobile', isNewRegistration: true }),
+      }).catch(() => {});
 
       const okTitle = 'Account Created!';
-      const okBody = 'Welcome gift code sent to your email. Set your Safe PIN next.';
+      const okBody = 'Welcome to EataLyft! Set your Safe PIN to protect your wallet.';
       setToast({ id: String(Date.now()), title: okTitle, body: okBody, tone: 'success' });
       sendBrandedPushNotification(okTitle, okBody, { screen: 'pin' });
       setTimeout(() => router.replace('/signup/pin' as any), 600);
     } catch (err: any) {
-      fireInAppError(
-        'Registration failed',
-        err?.message || 'Unable to complete registration. Check your network and try again.',
-        err
-      );
+      triggerErrorFeedback();
+      fireInAppError('Registration failed', mapAuthError(err));
     } finally {
       setSubmitting(false);
     }

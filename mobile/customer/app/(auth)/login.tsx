@@ -12,16 +12,31 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '@shared/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db } from '@shared/firebase';
 import { EataTokens } from '@theme/tokens';
 import { FintechInput, triggerTapFeedback, triggerErrorFeedback } from '@components/ui/FintechFeedback';
 import { TopToastBanner, type ToastNotice } from '@components/ui/TopToastBanner';
 import { SlideInBox } from '@components/ui/FintechMotion';
-import { getApiBaseUrl, getApiCandidates } from '@components/ui/apiBase';
+import { getApiBaseUrl } from '@components/ui/apiBase';
 import { sendBrandedPushNotification } from '@components/ui/FintechPermissions';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function mapSignInError(err: any): string {
+  const code = String(err?.code || '');
+  if (code.includes('user-not-found') || code.includes('invalid-credential') || code.includes('wrong-password')) {
+    return 'Incorrect email or password. Please check and try again.';
+  }
+  if (code.includes('too-many-requests')) {
+    return 'Too many failed attempts. Wait a moment before trying again.';
+  }
+  if (code.includes('network-request-failed')) {
+    return 'Network error reaching Firebase. Check your internet connection and try again.';
+  }
+  return 'Sign in failed. Please check your credentials and try again.';
+}
 
 export default function FintechLoginScreen() {
   const router = useRouter();
@@ -48,15 +63,14 @@ export default function FintechLoginScreen() {
       return;
     }
     const apiBase = getApiBaseUrl();
-    const oauthUrl = `${apiBase}/api/auth/oauth/start?provider=${provider.toLowerCase()}&platform=mobile`;
+    const oauthUrl = `${apiBase}/api/auth/oauth/start?provider=${provider.toLowerCase()}&platform=${Platform.OS === 'web' ? 'web' : 'mobile'}`;
     try {
       const probe = await fetch(oauthUrl, { redirect: 'manual' });
-      if (probe.status === 503) {
-        const info = await probe.json().catch(() => ({}));
+      if (probe.status === 503 || probe.status === 404) {
         setToast({
           id: String(Date.now()),
           title: 'Service still loading',
-          body: info?.message || `${provider} OAuth is awaiting Admin configuration.`,
+          body: `${provider} OAuth is awaiting Admin configuration.`,
           tone: 'info',
         });
         return;
@@ -85,81 +99,29 @@ export default function FintechLoginScreen() {
     }
 
     setSubmitting(true);
-    const apiBase = getApiBaseUrl();
     try {
-      const checkRes = await fetch(`${apiBase}/api/auth/check-email`, {
+      const cleanEmail = email.trim().toLowerCase();
+      const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+
+      await setDoc(
+        doc(db, 'users', cred.user.uid),
+        { lastLoginAt: serverTimestamp() },
+        { merge: true },
+      ).catch(() => {});
+
+      const idToken = await cred.user.getIdToken();
+      const apiBase = getApiBaseUrl();
+      fetch(`${apiBase}/api/auth/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
-      })
-        .then((r) => r.json())
-        .catch(() => null);
-
-      if (checkRes && checkRes.exists === false) {
-        triggerErrorFeedback();
-        const title = 'Account not found';
-        const body = 'No account exists with this email. Sign up first.';
-        setToast({ id: String(Date.now()), title, body, tone: 'error' });
-        sendBrandedPushNotification(title, body, { screen: 'login' });
-        setSubmitting(false);
-        return;
-      }
-      if (checkRes && checkRes.exists === true && checkRes.emailVerified === false) {
-        triggerErrorFeedback();
-        const title = 'Email not verified';
-        const body = 'Please verify your email address before signing in.';
-        setToast({ id: String(Date.now()), title, body, tone: 'error' });
-        sendBrandedPushNotification(title, body, { screen: 'login' });
-        setSubmitting(false);
-        return;
-      }
-
-      try {
-        const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-        const idToken = await cred.user.getIdToken();
-        await fetch(`${apiBase}/api/auth/session`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken, platform: 'mobile' }),
-        }).catch(() => {});
-      } catch (clientErr: any) {
-        let srvRes: Response | null = null;
-        for (const base of getApiCandidates()) {
-          try {
-            srvRes = await fetch(`${base}/api/auth/mobile-auth`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'login',
-                email: email.trim().toLowerCase(),
-                password,
-              }),
-            });
-            if (srvRes.ok || srvRes.status === 401 || srvRes.status === 400) break;
-          } catch {
-            // Try next endpoint
-          }
-        }
-        if (!srvRes) {
-          throw new Error(clientErr?.message || 'Unable to reach authentication server.');
-        }
-        const srvData = await srvRes.json();
-        if (!srvRes.ok || !srvData?.customToken) {
-          throw new Error(srvData?.error || 'Sign in failed');
-        }
-        await signInWithCustomToken(auth, srvData.customToken).catch(() => {});
-      }
+        body: JSON.stringify({ idToken, platform: Platform.OS === 'web' ? 'web' : 'mobile' }),
+      }).catch(() => {});
 
       router.replace('/(tabs)');
     } catch (err: any) {
-      fetch(`${apiBase}/api/health`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Client-Log': 'login' },
-        body: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
-      }).catch(() => {});
       triggerErrorFeedback();
       const title = 'Sign in failed';
-      const body = err?.message || 'Check your credentials and connection, then try again.';
+      const body = mapSignInError(err);
       setToast({ id: String(Date.now()), title, body, tone: 'error' });
       sendBrandedPushNotification(title, body, { screen: 'login' });
     } finally {
