@@ -137,7 +137,7 @@ export default function FintechLoginScreen() {
             });
             if (srvRes.ok || srvRes.status === 401 || srvRes.status === 400) break;
           } catch {
-            // Try next API endpoint candidate
+            // Try next endpoint
           }
         }
         if (!srvRes) {

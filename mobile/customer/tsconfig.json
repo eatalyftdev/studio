@@ -5,7 +5,7 @@
     "target": "esnext",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "jsx": "react-jsx",
+    "jsx": "preserve",
     "esModuleInterop": true,
     "skipLibCheck": true,
     "baseUrl": ".",
@@ -62,12 +62,20 @@
       "@react-native-async-storage/async-storage": [
         "./node_modules/@react-native-async-storage/async-storage"
       ]
-    }
+    },
+    "incremental": true,
+    "isolatedModules": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ]
   },
   "include": [
     "**/*.ts",
     "**/*.tsx",
     "../shared/**/*.ts",
-    "../shared/**/*.tsx"
+    "../shared/**/*.tsx",
+    ".next/types/**/*.ts"
   ]
 }

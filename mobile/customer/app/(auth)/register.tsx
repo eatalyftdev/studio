@@ -149,7 +149,7 @@ export default function FintechRegisterScreen() {
             });
             if (srvRes.ok || srvRes.status === 409 || srvRes.status === 400) break;
           } catch {
-            // Try next API endpoint candidate
+            // Try next endpoint
           }
         }
         if (!srvRes) {
