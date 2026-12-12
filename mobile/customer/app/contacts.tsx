@@ -267,7 +267,7 @@ export default function ContactListScreen() {
       {/* ── Alphabet Sidebar ── */}
       <View style={styles.sidebar}>
         <ScrollView
-          style={styles.sidebarScroll}
+          style={styles.sidebarScroll} contentContainerStyle={styles.sidebarScrollContent}
           showsVerticalScrollIndicator={false}
         >
           {ALPHABET.map((letter) => (
@@ -425,7 +425,8 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, color: EataTokens.colors.white, fontSize: 15, paddingVertical: 0 },
   clearBtn: { padding: 4 },
   sidebar: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 30, zIndex: 10 },
-  sidebarScroll: { flex: 1, alignItems: 'center', paddingVertical: EataTokens.spacing.lg, gap: 2 },
+  sidebarScroll: { flex: 1 },
+  sidebarScrollContent: { alignItems: 'center', paddingVertical: EataTokens.spacing.lg, gap: 2 },
   sidebarLetter: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   sidebarLetterActive: { backgroundColor: EataTokens.colors.primary, borderRadius: 12 },
   sidebarLetterText: { color: EataTokens.colors.textMuted, fontSize: 9, fontWeight: '700' },

@@ -71,7 +71,7 @@ export default function VerificationScreen() {
       toValue: (index + 1) / (STEPS.length - 1),
       duration: 400,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: false,
     }).start();
   }, []);
 
@@ -82,7 +82,7 @@ export default function VerificationScreen() {
       toValue: 1,
       duration: 300,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: false,
     }).start();
   }, [stepIndex, updateProgress]);
 

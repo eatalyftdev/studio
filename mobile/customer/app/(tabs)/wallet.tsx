@@ -87,8 +87,8 @@ export default function WalletScreen() {
   }, [user?.uid]);
 
   useEffect(() => {
-    const cleanup = loadData();
-    return () => { (cleanup as any)?.(); topupUnsubRef.current?.(); };
+    loadData();
+    return () => { topupUnsubRef.current?.(); };
   }, [loadData]);
 
   const onRefresh = useCallback(() => {

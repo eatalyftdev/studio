@@ -203,7 +203,7 @@ export default function ServicesTab() {
       >
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Available Now</Text>
-          <FlatList
+          <FlatList scrollEnabled={false}
             data={SERVICES.filter(s => !s.comingSoon)}
             keyExtractor={item => item.id}
             renderItem={renderService}
@@ -220,7 +220,7 @@ export default function ServicesTab() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Coming Soon</Text>
-          <FlatList
+          <FlatList scrollEnabled={false}
             data={SERVICES.filter(s => s.comingSoon)}
             keyExtractor={item => item.id}
             renderItem={renderService}
