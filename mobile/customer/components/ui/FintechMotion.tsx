@@ -9,13 +9,7 @@ interface SlideInBoxProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function SlideInBox({
-  children,
-  delay = 0,
-  distance = 22,
-  direction = 'up',
-  style,
-}: SlideInBoxProps) {
+export function SlideInBox({ children, delay = 0, distance = 22, direction = 'up', style }: SlideInBoxProps) {
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -35,12 +29,7 @@ export function SlideInBox({
     outputRange: [direction === 'left' ? -distance : distance, 0],
   });
 
-  const transform =
-    direction === 'up' ? [{ translateY: translate }] : [{ translateX: translate }];
+  const transform = direction === 'up' ? [{ translateY: translate }] : [{ translateX: translate }];
 
-  return (
-    <Animated.View style={[{ opacity: progress, transform }, style]}>
-      {children}
-    </Animated.View>
-  );
+  return <Animated.View style={[{ opacity: progress, transform }, style]}>{children}</Animated.View>;
 }
