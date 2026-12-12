@@ -1,154 +1,206 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, Alert, ActivityIndicator, ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '@shared/firebase';
-import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth';
+import { auth } from '@shared/firebase';
+import { EataTokens } from '@theme/tokens';
+import { FintechInput, triggerTapFeedback, triggerErrorFeedback } from '@components/ui/FintechFeedback';
+import { TopToastBanner, type ToastNotice } from '@components/ui/TopToastBanner';
 
-export default function RegisterScreen() {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export default function FintechRegisterScreen() {
   const router = useRouter();
-  const [name, setName] = useState('');
+  const [mode, setMode] = useState<'email' | 'whatsapp'>('email');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState<ToastNotice | null>(null);
 
-  const handleRegister = async () => {
-    if (!name.trim() || !email.trim() || !phone.trim() || !password) {
-      Alert.alert('Missing fields', 'Please fill in all fields.');
-      return;
-    }
-    if (password.length < 6) {
-      Alert.alert('Weak password', 'Password must be at least 6 characters.');
-      return;
-    }
-    setLoading(true);
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      await updateProfile(cred.user, { displayName: name.trim() });
-      await setDoc(doc(db, 'users', cred.user.uid), {
-        uid: cred.user.uid,
-        displayName: name.trim(),
-        email: email.trim().toLowerCase(),
-        phoneNumber: phone.trim(),
-        role: 'user',
-        createdAt: serverTimestamp(),
-        isActive: true,
-      });
-      await setDoc(doc(db, 'wallets', cred.user.uid), {
-        userId: cred.user.uid,
-        balance: 0,
-        currency: 'XAF',
-        updatedAt: serverTimestamp(),
-      });
-      router.replace('/(tabs)');
-    } catch (e: any) {
-      const msg = e.code === 'auth/email-already-in-use'
-        ? 'An account with this email already exists.'
-        : e.message || 'Registration failed. Please try again.';
-      Alert.alert('Registration Failed', msg);
-    } finally {
-      setLoading(false);
-    }
+  const emailValid = useMemo(() => EMAIL_RE.test(email.trim()), [email]);
+
+  const strengthScore = useMemo(() => {
+    let score = 0;
+    if (password.length >= 8) score += 1;
+    if (/[A-Z]/.test(password)) score += 1;
+    if (/[a-z]/.test(password)) score += 1;
+    if (/\d/.test(password)) score += 1;
+    if (/[^A-Za-z0-9]/.test(password)) score += 1;
+    return score;
+  }, [password]);
+
+  const isStrong = strengthScore === 5;
+  const barColor =
+    strengthScore <= 2
+      ? EataTokens.colors.error
+      : strengthScore < 5
+        ? EataTokens.colors.warning
+        : EataTokens.colors.success;
+
+  const fireInAppError = (title: string, body: string, rawErr?: unknown) => {
+    if (rawErr) {
+      const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
+      fetch(`${apiBase}/api/health`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client-Log': 'register' }, body: JSON.stringify({ error: rawErr instanceof Error ? rawErr.message : String(rawErr) }), }).catch(() => {}); } setToast({ id: String(Date.now()), title, body, tone: 'error' }); };  const handleSocialTap = (provider: 'Google' \vert{} 'Facebook' \vert{} 'WhatsApp' \vert{} 'Apple') => { triggerTapFeedback(); if (provider === 'WhatsApp') { setMode('whatsapp'); return; } if (provider === 'Facebook') { setToast({ id: String(Date.now()), title: 'Service still loading', body: 'Facebook sign-in is rolling out soon.', tone: 'info' }); return; } if (provider === 'Apple' && Platform.OS !== 'ios') { setToast({ id: String(Date.now()), title: 'Service still loading', body: 'Apple Sign-In is active on iOS devices.', tone: 'info' }); return; } setToast({ id: String(Date.now()), title: `${provider} Sign-In`, body: 'Connecting to your account...', tone: 'info' });
   };
 
-  return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
+  const handleSignUp = async () => {
+    if (mode === 'whatsapp') {
+      if (phone.trim().length < 8) {
+        triggerErrorFeedback();
+        fireInAppError('Invalid WhatsApp number', 'Enter a valid WhatsApp number with country code.');
+        return;
+      }
+      triggerTapFeedback();
+      router.push({ pathname: '/signup/otp', params: { phone: phone.trim() } } as any);
+      return;
+    }
 
-        <View style={styles.header}>
-          <Text style={styles.title}>Create account</Text>
-          <Text style={styles.subtitle}>Join millions using EataLyft</Text>
-        </View>
+    if (!emailValid || !isStrong) {
+      triggerErrorFeedback();
+      fireInAppError('Complete your details', 'Ensure your email and password strength bars turn green.');
+      return;
+    }
 
-        <View style={styles.form}>
-          {[
-            { label: 'Full Name', value: name, onChange: setName, placeholder: 'John Doe', type: 'default' },
-            { label: 'Email Address', value: email, onChange: setEmail, placeholder: 'you@example.com', type: 'email-address' },
-            { label: 'Phone Number', value: phone, onChange: setPhone, placeholder: '+237 6XX XXX XXX', type: 'phone-pad' },
-          ].map((field) => (
-            <View key={field.label} style={styles.inputGroup}>
-              <Text style={styles.label}>{field.label}</Text>
-              <TextInput
-                style={styles.input}
-                placeholder={field.placeholder}
-                placeholderTextColor={Colors.textMuted}
-                value={field.value}
-                onChangeText={field.onChange}
-                keyboardType={field.type as any}
-                autoCapitalize={field.type === 'default' ? 'words' : 'none'}
-              />
-            </View>
-          ))}
+    setSubmitting(true);
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      if (fullName.trim()) {
+        await updateProfile(cred.user, { displayName: fullName.trim() }).catch(() => {});
+      }
+      await sendEmailVerification(cred.user).catch(() => {});
+      const idToken = await cred.user.getIdToken();
+      const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm';
+      await fetch(`${apiBase}/api/auth/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, platform: 'mobile', isNewRegistration: true }), }).catch(() => {});  setToast({ id: String(Date.now()), title: 'Account Created!', body: 'Welcome gift code sent to your email. Set your Safe PIN next.', tone: 'success', }); setTimeout(() => router.replace('/signup/pin' as any), 600); } catch (err) { fireInAppError('Registration failed', 'Unable to reach authentication servers. Check your connection and try again.', err); } finally { setSubmitting(false); } };  return ( <LinearGradient colors={['#1B0507', '#0A0A0A', '#070708']} style={styles.root}> <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}> <TopToastBanner notice={toast} onDismiss={() => setToast(null)} />  <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}> <View style={styles.glowTop} />  <Text style={styles.eyebrow}>CREATE YOUR FINTECH ACCOUNT</Text> <Text style={styles.title}>Join EataLyft</Text> <Text style={styles.sub}>One wallet for bus travel, global eSIMs, gift cards, bills, and transfers.</Text>  {/* Segmented Mode Switch */} <View style={styles.segment}> <TouchableOpacity style={[styles.segBtn, mode === 'email' && styles.segBtnActive]} onPress={() => { triggerTapFeedback(); setMode('email'); }} > <Text style={[styles.segText, mode === 'email' && styles.segTextActive]}>Email</Text> </TouchableOpacity> <TouchableOpacity style={[styles.segBtn, mode === 'whatsapp' && styles.segBtnActive]} onPress={() => { triggerTapFeedback(); setMode('whatsapp'); }} > <Text style={[styles.segText, mode === 'whatsapp' && styles.segTextActive]}>WhatsApp</Text> </TouchableOpacity> </View>  <View style={styles.formCard}> <FintechInput label="Full Name" placeholder="e.g. Zayne Mbah" value={fullName} onChangeText={setFullName} />  {mode === 'whatsapp' ? ( <FintechInput label="WhatsApp Number" placeholder="+237 6XX XXX XXX" keyboardType="phone-pad" value={phone} onChangeText={setPhone} /> ) : ( <> <FintechInput label="Email Address" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} hasError={email.length > 0 && !emailValid} /> {email.length > 0 && ( <View style={styles.barTrack}> <View style={[ styles.barFill, { width: emailValid ? '100\%' : '45\%', backgroundColor: emailValid ? EataTokens.colors.success : EataTokens.colors.error, }, ]} /> </View> )}  <FintechInput label="Password" placeholder="Create a strong password" secureTextEntry value={password} onChangeText={setPassword} hasError={password.length > 0 && !isStrong} /> {/* Clean Password Strength Bar Only */} {password.length > 0 && ( <View style={styles.barTrack}> <View style={[ styles.barFill, { width: `${(strengthScore / 5) * 100}%`,
+                          backgroundColor: barColor,
+                        },
+                      ]}
+                    />
+                  </View>
+                )}
+              </>
+            )}
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Password</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Min 6 characters"
-              placeholderTextColor={Colors.textMuted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
+            <TouchableOpacity
+              style={styles.submitBtn}
+              disabled={submitting}
+              onPress={handleSignUp}
+              activeOpacity={0.9}
+            >
+              <Text style={styles.submitText}>{submitting ? 'Creating Account...' : 'Sign Up'}</Text>
+            </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            style={[styles.registerBtn, loading && styles.btnDisabled]}
-            onPress={handleRegister}
-            disabled={loading}
-            activeOpacity={0.85}
-          >
-            {loading
-              ? <ActivityIndicator color={Colors.white} />
-              : <Text style={styles.registerBtnText}>Create Account</Text>
-            }
-          </TouchableOpacity>
-        </View>
+          {/* Continue With Social Row */}
+          <Text style={styles.orLabel}>Continue with</Text>
+          <View style={styles.socialRow}>
+            <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Google')}>
+              <Ionicons name="logo-google" size={18} color="#FFFFFF" />
+              <Text style={styles.socialText}>Google</Text>
+            </TouchableOpacity>
 
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Already have an account? </Text>
-          <TouchableOpacity onPress={() => router.push('/(auth)/login')}>
-            <Text style={styles.footerLink}>Sign In</Text>
+            <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Facebook')}>
+              <Ionicons name="logo-facebook" size={18} color="#60A5FA" />
+              <Text style={styles.socialText}>Facebook</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('WhatsApp')}>
+              <Ionicons name="logo-whatsapp" size={18} color="#34D399" />
+              <Text style={styles.socialText}>WhatsApp</Text>
+            </TouchableOpacity>
+
+            {Platform.OS === 'ios' && (
+              <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialTap('Apple')}>
+                <Ionicons name="logo-apple" size={18} color="#FFFFFF" />
+                <Text style={styles.socialText}>Apple</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <TouchableOpacity style={styles.switchAuth} onPress={() => router.replace('/(auth)/login')}>
+            <Text style={styles.switchAuthText}>
+              Already have an account? <Text style={styles.switchAuthRed}>Sign In</Text>
+            </Text>
           </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  scroll: { flexGrow: 1, paddingHorizontal: Spacing.lg, paddingTop: 60, paddingBottom: 40 },
-  backBtn: { marginBottom: Spacing.xl },
-  backText: { ...Fonts.medium, color: Colors.textSecondary, fontSize: 15 },
-  header: { marginBottom: Spacing.xl * 1.5, gap: 6 },
-  title: { ...Fonts.extrabold, fontSize: 32, color: Colors.white },
-  subtitle: { ...Fonts.regular, fontSize: 15, color: Colors.textSecondary },
-  form: { gap: Spacing.md },
-  inputGroup: { gap: 8 },
-  label: { ...Fonts.semibold, fontSize: 13, color: Colors.textSecondary },
-  input: {
-    backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border,
-    borderRadius: BorderRadius.md, paddingHorizontal: 16, paddingVertical: 14,
-    color: Colors.white, fontSize: 15,
+  root: { flex: 1 },
+  scroll: { paddingHorizontal: 22, paddingTop: 60, paddingBottom: 42 },
+  glowTop: {
+    position: 'absolute',
+    top: -60,
+    right: -50,
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    backgroundColor: 'rgba(227,30,36,0.18)',
   },
-  registerBtn: {
-    backgroundColor: Colors.primary, borderRadius: BorderRadius.xl,
-    paddingVertical: 18, alignItems: 'center', marginTop: 8,
-    shadowColor: Colors.primary, shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4, shadowRadius: 12, elevation: 6,
+  eyebrow: { color: EataTokens.colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.4 },
+  title: { color: '#FFFFFF', fontSize: 30, fontWeight: '900', marginTop: 4 },
+  sub: { color: '#A1A1AA', fontSize: 13.5, lineHeight: 20, marginTop: 6, marginBottom: 18 },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(20,20,22,0.9)',
+    borderRadius: 999,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#27272A',
+    marginBottom: 16,
   },
-  btnDisabled: { opacity: 0.7 },
-  registerBtnText: { ...Fonts.bold, color: Colors.white, fontSize: 16 },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: Spacing.xl },
-  footerText: { ...Fonts.regular, color: Colors.textSecondary, fontSize: 14 },
-  footerLink: { ...Fonts.bold, color: Colors.primary, fontSize: 14 },
+  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 999, alignItems: 'center' },
+  segBtnActive: { backgroundColor: EataTokens.colors.primary },
+  segText: { color: '#A1A1AA', fontSize: 13, fontWeight: '700' },
+  segTextActive: { color: '#FFFFFF' },
+  formCard: {
+    backgroundColor: 'rgba(20,20,22,0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 24,
+    padding: 18,
+  },
+  barTrack: { height: 4, borderRadius: 2, backgroundColor: '#27272A', overflow: 'hidden', marginTop: -6, marginBottom: 14 },
+  barFill: { height: '100%', borderRadius: 2 },
+  submitBtn: {
+    backgroundColor: EataTokens.colors.primary,
+    borderRadius: 999,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  submitText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  orLabel: { color: '#A1A1AA', fontSize: 12, fontWeight: '700', textAlign: 'center', marginVertical: 18 },
+  socialRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  socialBtn: {
+    flex: 1,
+    minWidth: '30%',
+    flexDirection: 'row',
+    gap: 7,
+    backgroundColor: '#141416',
+    borderWidth: 1,
+    borderColor: '#2E2E32',
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  socialText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
+  switchAuth: { alignItems: 'center', marginTop: 22 },
+  switchAuthText: { color: '#A1A1AA', fontSize: 13 },
+  switchAuthRed: { color: EataTokens.colors.primary, fontWeight: '800' },
 });

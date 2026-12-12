@@ -1,22 +1,20 @@
-import { useEffect } from 'react';
-import { Stack, useRouter } from 'expo-router';
-import { useAuthStore } from '@shared/store';
+import { Stack } from 'expo-router';
 
 export default function AuthLayout() {
-  const { isAuthenticated, user } = useAuthStore();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isAuthenticated && user?.role === 'user') {
-      router.replace('/(tabs)');
-    }
-  }, [isAuthenticated, user]);
-
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="login" />
-      <Stack.Screen name="register" />
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: 'slide_from_right',
+        animationDuration: 280,
+        contentStyle: { backgroundColor: '#0A0A0A' },
+      }}
+    >
+      <Stack.Screen name="index" options={{ animation: 'fade' }} />
+      <Stack.Screen name="onboarding" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="register" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="login" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="biometric" options={{ animation: 'fade_from_bottom' }} />
     </Stack>
   );
 }

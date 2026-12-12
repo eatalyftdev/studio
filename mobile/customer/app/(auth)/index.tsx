@@ -1,11 +1,5 @@
 import { useEffect, useRef } from 'react';
-import {
-  Animated,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { EataTokens } from '@theme/tokens';
@@ -13,217 +7,166 @@ import { triggerTapFeedback } from '@components/ui/FintechFeedback';
 
 export default function BrandSplashScreen() {
   const router = useRouter();
-  const scaleAnim = useRef(new Animated.Value(0.88)).current;
+  const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  const floatAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.parallel([
-      Animated.spring(scaleAnim, { toValue: 1, friction: 6, tension: 65, useNativeDriver: true }),
-      Animated.timing(fadeAnim, { toValue: 1, duration: 550, useNativeDriver: true }),
+      Animated.spring(scaleAnim, { toValue: 1, friction: 6, tension: 60, useNativeDriver: true }),
+      Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
     ]).start();
-  }, [fadeAnim, scaleAnim]);
 
-  const continueToOnboarding = () => {
-    triggerTapFeedback();
-    router.push('/(auth)/onboarding');
-  };
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatAnim, { toValue: -7, duration: 1800, useNativeDriver: true }),
+        Animated.timing(floatAnim, { toValue: 0, duration: 1800, useNativeDriver: true }),
+      ])
+    ).start();
+  }, [fadeAnim, floatAnim, scaleAnim]);
 
   return (
-    <LinearGradient
-      colors={['#1A0506', EataTokens.colors.bg, '#050505']}
-      locations={[0, 0.48, 1]}
-      style={styles.container}
-    >
-      {/* Floating Fintech Glass Pills inspired by dark splash reference */}
-      <View style={styles.topBadgesRow}>
-        <View style={styles.glassPill}>
-          <View style={styles.liveDot} />
-          <Text style={styles.glassPillText}>Fintech & Mobility</Text>
-        </View>
-        <View style={styles.glassPill}>
-          <Text style={styles.glassPillText}>190+ Countries</Text>
-        </View>
-      </View>
+    <View style={styles.root}>
+      {/* Background Dark Fintech Artwork from UI Kit */}
+      <Image
+        source={require('../../assets/ui-kit/gradient-dark-mode-app-template/9059721.jpg')}
+        style={styles.bgArt}
+        resizeMode="cover"
+      />
+      <LinearGradient
+        colors={['rgba(10,10,10,0.72)', 'rgba(22,4,6,0.88)', '#0A0A0A']}
+        locations={[0, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+      />
 
-      {/* Center Logo Placeholder (Ready for redesigned EataLyft emblem) */}
-      <Animated.View
-        style={[
-          styles.logoCluster,
-          { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
-        ]}
-      >
-        <View style={styles.outerGlowRing}>
-          <LinearGradient
-            colors={[EataTokens.colors.primary, EataTokens.colors.primaryDark]}
-            style={styles.logoMarkBox}
-          >
-            <Text style={styles.logoInitials}>EL</Text>
-          </LinearGradient>
+      {/* Floating Glass Status Badges */}
+      <Animated.View style={[styles.topRow, { transform: [{ translateY: floatAnim }] }]}>
+        <View style={styles.glassBadge}>
+          <View style={styles.pulseDot} />
+          <Text style={styles.glassBadgeText}>EataPay Core v2</Text>
         </View>
-
-        <Text style={styles.brandTitle}>
-          EATA<Text style={styles.brandTitleRed}>LYFT</Text>
-        </Text>
-        <Text style={styles.logoSlotNote}>BRAND EMBLEM PLACEHOLDER</Text>
+        <View style={styles.glassBadge}>
+          <Text style={styles.glassBadgeText}>190+ Countries</Text>
+        </View>
       </Animated.View>
 
-      {/* Bottom Headline & CTA */}
-      <Animated.View style={[styles.bottomBlock, { opacity: fadeAnim }]}>
-        <Text style={styles.headline}>
-          Move freely.{'\n'}Pay without borders.
+      {/* Center Logo Emblem Card */}
+      <Animated.View style={[styles.centerHero, { opacity: fadeAnim, transform: [{ scale: scaleAnim }] }]}>
+        <View style={styles.emblemOuter}>
+          <LinearGradient
+            colors={[EataTokens.colors.primary, '#7F1D1D']}
+            style={styles.emblemCore}
+          >
+            <Text style={styles.emblemLetters}>EL</Text>
+          </LinearGradient>
+        </View>
+        <Text style={styles.brandWordmark}>
+          EATA<Text style={{ color: EataTokens.colors.primary }}>LYFT</Text>
         </Text>
+        <View style={styles.logoSlotPill}>
+          <Text style={styles.logoSlotText}>CUSTOM LOGO SLOT • READY FOR ASSET</Text>
+        </View>
+      </Animated.View>
+
+      {/* Bottom Glass Action Sheet */}
+      <Animated.View style={[styles.bottomGlass, { opacity: fadeAnim }]}>
+        <Text style={styles.title}>Move freely.{'\n'}Pay without borders.</Text>
         <Text style={styles.subtitle}>
-          Bus tickets, global eSIMs, gift cards, bills, and instant transfers in one unified super-app.
+          Intercity bus tickets, instant global eSIMs, digital gift cards, bill pay, and cross-border transfers.
         </Text>
 
         <TouchableOpacity
-          style={styles.primaryCta}
-          onPress={continueToOnboarding}
-          activeOpacity={0.88}
+          style={styles.ctaPrimary}
+          activeOpacity={0.9}
+          onPress={() => {
+            triggerTapFeedback();
+            router.push('/(auth)/onboarding');
+          }}
         >
-          <Text style={styles.primaryCtaText}>Explore EataLyft</Text>
-          <Text style={styles.primaryCtaArrow}>→</Text>
+          <Text style={styles.ctaPrimaryText}>Get Started</Text>
+          <Text style={styles.ctaArrow}>→</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.secondaryLink}
+          style={styles.ctaSecondary}
           onPress={() => {
             triggerTapFeedback();
             router.push('/(auth)/login');
           }}
         >
-          <Text style={styles.secondaryLinkText}>
-            Already have an account? <Text style={styles.secondaryLinkBold}>Sign In</Text>
+          <Text style={styles.ctaSecondaryText}>
+            Already have an account? <Text style={styles.ctaSecondaryBold}>Sign In</Text>
           </Text>
         </TouchableOpacity>
       </Animated.View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 62,
-    paddingBottom: 42,
-    justifyContent: 'space-between',
-  },
-  topBadgesRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  glassPill: {
+  root: { flex: 1, backgroundColor: '#0A0A0A', justifyContent: 'space-between', padding: 22, paddingTop: 58, paddingBottom: 34 },
+  bgArt: { ...StyleSheet.absoluteFill, opacity: 0.34 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  glassBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    gap: 7,
+    backgroundColor: 'rgba(20,20,22,0.82)',
     borderWidth: 1,
-    borderColor: 'rgba(227,30,36,0.35)',
-    borderRadius: EataTokens.radius.pill,
+    borderColor: 'rgba(227,30,36,0.45)',
+    borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 7,
-    gap: 7,
   },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: EataTokens.colors.primary,
-  },
-  glassPillText: {
-    color: EataTokens.colors.white,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  logoCluster: {
-    alignItems: 'center',
-  },
-  outerGlowRing: {
-    width: 118,
-    height: 118,
-    borderRadius: 36,
-    backgroundColor: 'rgba(227,30,36,0.14)',
+  pulseDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: EataTokens.colors.primary },
+  glassBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  centerHero: { alignItems: 'center', gap: 10 },
+  emblemOuter: {
+    width: 112,
+    height: 112,
+    borderRadius: 34,
+    backgroundColor: 'rgba(227,30,36,0.16)',
     borderWidth: 1.5,
-    borderColor: 'rgba(227,30,36,0.45)',
+    borderColor: 'rgba(227,30,36,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    shadowColor: '#E31E24',
+    shadowOpacity: 0.45,
+    shadowRadius: 24,
   },
-  logoMarkBox: {
-    width: 88,
-    height: 88,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
+  emblemCore: { width: 84, height: 84, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  emblemLetters: { color: '#FFFFFF', fontSize: 34, fontWeight: '900', letterSpacing: 1 },
+  brandWordmark: { color: '#FFFFFF', fontSize: 34, fontWeight: '900', letterSpacing: 2.5, marginTop: 4 },
+  logoSlotPill: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
-  logoInitials: {
-    color: EataTokens.colors.white,
-    fontSize: 36,
-    fontWeight: '900',
-    letterSpacing: 1,
+  logoSlotText: { color: '#A1A1AA', fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
+  bottomGlass: {
+    backgroundColor: 'rgba(18,18,20,0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 28,
+    padding: 22,
+    gap: 12,
   },
-  brandTitle: {
-    color: EataTokens.colors.white,
-    fontSize: 34,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-  brandTitleRed: {
-    color: EataTokens.colors.primary,
-  },
-  logoSlotNote: {
-    marginTop: 8,
-    color: EataTokens.colors.textMuted,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.8,
-  },
-  bottomBlock: {
-    gap: 14,
-  },
-  headline: {
-    color: EataTokens.colors.white,
-    fontSize: 30,
-    fontWeight: '800',
-    lineHeight: 36,
-  },
-  subtitle: {
-    color: EataTokens.colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  primaryCta: {
-    marginTop: 6,
+  title: { color: '#FFFFFF', fontSize: 28, fontWeight: '900', lineHeight: 34 },
+  subtitle: { color: '#A1A1AA', fontSize: 13.5, lineHeight: 20 },
+  ctaPrimary: {
+    marginTop: 4,
     backgroundColor: EataTokens.colors.primary,
-    borderRadius: EataTokens.radius.pill,
-    paddingVertical: 17,
-    paddingHorizontal: 24,
+    borderRadius: 999,
+    paddingVertical: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
   },
-  primaryCtaText: {
-    color: EataTokens.colors.white,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  primaryCtaArrow: {
-    color: EataTokens.colors.white,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  secondaryLink: {
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  secondaryLinkText: {
-    color: EataTokens.colors.textSecondary,
-    fontSize: 13,
-  },
-  secondaryLinkBold: {
-    color: EataTokens.colors.white,
-    fontWeight: '700',
-  },
+  ctaPrimaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  ctaArrow: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
+  ctaSecondary: { alignItems: 'center', paddingTop: 4 },
+  ctaSecondaryText: { color: '#A1A1AA', fontSize: 13 },
+  ctaSecondaryBold: { color: '#FFFFFF', fontWeight: '800' },
 });
