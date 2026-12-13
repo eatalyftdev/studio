@@ -72,6 +72,7 @@ interface FintechInputProps extends TextInputProps {
   hasError?: boolean;
   errorMessage?: string | null;
   rightElement?: React.ReactNode;
+  placeholder?: string;
 }
 
 export function FintechInput({

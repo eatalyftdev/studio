@@ -1,6 +1,5 @@
 import React, { forwardRef } from 'react';
 import { StyleSheet, View, TouchableOpacity, ViewStyle, StyleProp, Text } from 'react-native';
-import { Animated, Easing } from 'react-native';
 import { useTheme } from '../ThemeContext';
 
 interface CheckboxProps {
@@ -41,35 +40,6 @@ const Checkbox = forwardRef<View, CheckboxProps>(
     };
 
     const sizes = checkboxSizeStyles[size];
-    const [scale, setScale] = React.useState(1);
-
-    const handlePress = () => {
-      if (!disabled) {
-        // Scale animation
-        Animated.sequence([
-          Animated.timing(
-            { current: { value: 1 } } as any,
-            {
-              toValue: 0.8,
-              duration: 100,
-              easing: Easing.out(Easing.cubic),
-              useNativeDriver: true,
-            }
-          ),
-          Animated.timing(
-            { current: { value: 1 } } as any,
-            {
-              toValue: 1,
-              duration: 100,
-              easing: Easing.out(Easing.cubic),
-              useNativeDriver: true,
-            }
-          ),
-        ]).start();
-
-        onValueChange?.(!value);
-      }
-    };
 
     const handlePress = () => {
       if (!disabled) {

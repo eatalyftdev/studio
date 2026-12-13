@@ -137,7 +137,7 @@ const ToastItem = ({ toast, onHide }: ToastItemProps) => {
         </Text>
         {toast.action && (
           <TouchableOpacity
-            onPress={() => { toast.action.onPress(); onHide(toast.id); }}
+            onPress={() => { toast.action?.onPress(); onHide(toast.id); }}
             style={styles.actionButton}
           >
             <Text style={styles.actionText}>{toast.action.label}</Text>

@@ -1,5 +1,5 @@
 import React, { forwardRef } from 'react';
-import { StyleSheet, View, ViewStyle, StyleProp, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, Text, ViewStyle, StyleProp, ActivityIndicator } from 'react-native';
 import { Animated, Easing } from 'react-native';
 import { useTheme } from '../ThemeContext';
 
@@ -81,7 +81,6 @@ const Progress = forwardRef<View, ProgressProps>(
                   borderRadius: sizes.borderRadius,
                   backgroundColor: progressColor,
                   transform: [{ scaleX: progressValue }],
-                  transformOrigin: [{ x: 0, y: 0 }],
                 },
               ]}
             />
@@ -96,7 +95,7 @@ const Progress = forwardRef<View, ProgressProps>(
     if (variant === 'circular') {
       const circleSize = size === 'sm' ? 32 : size === 'md' ? 48 : 64;
       const strokeWidth = 4;
-      const radius = (circleSize - strokeWidth) / 2;
+      const radius = (circleSize - 4) / 2;
       const circumference = 2 * Math.PI * radius;
 
       return (
@@ -106,8 +105,12 @@ const Progress = forwardRef<View, ProgressProps>(
               style={[
                 styles.circularProgress,
                 {
-                  strokeDasharray: circumference,
-                  strokeDashoffset: circumference * (1 - (progress ?? 0)),
+                  width: circleSize,
+                  height: circleSize,
+                  borderRadius: circleSize / 2,
+                  borderWidth: 4,
+                  borderColor: progressColor,
+                  borderStyle: 'solid',
                 },
               ]}
             />

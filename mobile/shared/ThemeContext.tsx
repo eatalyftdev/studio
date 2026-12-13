@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
-import { StyleSheet, useColorScheme, Appearance, View } from 'react-native';
+import { StyleSheet, Appearance, View } from 'react-native';
 import { EataTokens, ColorMode, getColor } from '@theme/tokens';
 
 interface ThemeContextValue {
@@ -17,7 +17,7 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const systemColorScheme = useColorScheme();
+  const systemColorScheme = Appearance.getColorScheme();
   const [mode, setMode] = useState<ColorMode>(() => {
     // Check localStorage first, then system preference
     if (typeof window !== 'undefined') {

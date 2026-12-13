@@ -31,11 +31,10 @@ const Divider = forwardRef<View, DividerProps>(
     const theme = useTheme();
     const dividerColor = color || 'rgba(255,255,255,0.12)';
 
-    const variantStyles = {
-      solid: { borderStyle: 'solid' as const },
-      dashed: { borderStyle: 'dashed' as const },
-      dotted: { borderStyle: 'dotted' as const },
-    };
+    // For dashed/dotted variants, we'll use a solid border with opacity
+    // as React Native View doesn't support borderStyle dashed/dotted
+    const isSolid = variant === 'solid';
+    const borderStyle = isSolid ? 'solid' : 'solid'; // RN View only supports solid
 
     if (orientation === 'horizontal') {
       return (
@@ -45,10 +44,10 @@ const Divider = forwardRef<View, DividerProps>(
             styles.horizontal,
             {
               borderBottomWidth: thickness,
-              borderBottomColor: dividerColor,
-              borderBottomStyle: variantStyles[variant].borderStyle,
+              borderBottomColor: variant === 'solid' ? dividerColor : `${dividerColor}80`,
               marginLeft: insetStart,
               marginRight: insetEnd,
+              opacity: isSolid ? 1 : 0.6,
             },
             style,
           ]}
@@ -63,10 +62,10 @@ const Divider = forwardRef<View, DividerProps>(
           styles.vertical,
           {
             borderLeftWidth: thickness,
-            borderLeftColor: dividerColor,
-            borderLeftStyle: variantStyles[variant].borderStyle,
+            borderLeftColor: variant === 'solid' ? dividerColor : `${dividerColor}80`,
             marginTop: insetStart,
             marginBottom: insetEnd,
+            opacity: isSolid ? 1 : 0.6,
           },
           style,
         ]}
@@ -76,12 +75,6 @@ const Divider = forwardRef<View, DividerProps>(
 );
 
 Divider.displayName = 'Divider';
-
-const variantStyles = {
-  solid: { borderStyle: 'solid' as const },
-  dashed: { borderStyle: 'dashed' as const },
-  dotted: { borderStyle: 'dotted' as const },
-};
 
 const styles = StyleSheet.create({
   horizontal: {

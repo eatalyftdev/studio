@@ -205,14 +205,6 @@ const Modal = forwardRef<View, ModalProps>(
 
 Modal.displayName = 'Modal';
 
-const modalSizeStyles = {
-  sm: { width: '85%', maxHeight: '70%' },
-  md: { width: '90%', maxHeight: '80%' },
-  lg: { width: '95%', maxHeight: '90%' },
-  xl: { width: '100%', maxHeight: '95%' },
-  full: { width: '100%', maxHeight: '100%' },
-};
-
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,

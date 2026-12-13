@@ -58,25 +58,6 @@ const ListItem = forwardRef<View, ListItemProps>(
       if (!disabled && onPress) onPress();
     };
 
-    const getLayout = () => {
-      switch (variant) {
-        case 'subtitle':
-          return styles.subtitleLayout;
-        case 'icon':
-          return styles.iconLayout;
-        case 'avatar':
-          return styles.avatarLayout;
-        case 'two-line':
-          return styles.twoLineLayout;
-        case 'three-line':
-          return styles.threeLineLayout;
-        default:
-          return styles.defaultLayout;
-      }
-    };
-
-    const layout = getLayout();
-
     return (
       <TouchableOpacity
         ref={ref}
@@ -92,7 +73,7 @@ const ListItem = forwardRef<View, ListItemProps>(
           },
         ]}
       >
-        <View style={layout.main}>
+        <View style={styles.content}>
           {(leftAvatar || leftIcon) && (
             <View style={styles.leftContainer}>
               {leftAvatar ? (
@@ -104,7 +85,7 @@ const ListItem = forwardRef<View, ListItemProps>(
               )}
             </View>
           )}
-          <View style={layout.content} style={styles.content}>
+          <View style={styles.contentInner}>
             <Text
               style={[
                 styles.title,
@@ -206,6 +187,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#262B2A',
   },
   content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+  },
+  contentInner: {
     flex: 1,
     minWidth: 0,
     gap: 2,
@@ -236,30 +223,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     color: 'rgba(255,255,255,0.6)',
-  },
-  iconLayout: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatarLayout: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  defaultLayout: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  subtitleLayout: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  twoLineLayout: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  threeLineLayout: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
   },
 });
 

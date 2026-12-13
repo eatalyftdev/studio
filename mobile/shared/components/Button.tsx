@@ -94,7 +94,7 @@ const Button = forwardRef<View, ButtonProps>(
     const theme = useTheme();
     const variants = buttonVariantStyles(theme);
     const sizes = buttonSizeStyles[size];
-    const variant = variants[variant];
+    const selectedVariant = variants[variant];
 
     const handlePress = (e: any) => {
       if (loading || disabled) return;
@@ -110,8 +110,8 @@ const Button = forwardRef<View, ButtonProps>(
       onPress?.(e);
     };
 
-    const bgColor = loading ? `${variant.backgroundColor}80` : variant.backgroundColor;
-    const borderColor = variant.borderColor;
+    const bgColor = loading ? `${selectedVariant.backgroundColor}80` : selectedVariant.backgroundColor;
+    const borderColor = selectedVariant.borderColor;
 
     return (
       <TouchableOpacity
@@ -125,7 +125,7 @@ const Button = forwardRef<View, ButtonProps>(
           {
             backgroundColor: bgColor,
             borderColor,
-            borderWidth: variant.borderColor !== 'transparent' ? 1.5 : 0,
+            borderWidth: selectedVariant.borderColor !== 'transparent' ? 1.5 : 0,
             height: sizes.height,
             paddingHorizontal: sizes.paddingHorizontal,
             borderRadius: sizes.borderRadius,
@@ -137,7 +137,6 @@ const Button = forwardRef<View, ButtonProps>(
           },
           style,
         ]}
-        activeOpacity={0.85}
       >
         {loading ? (
           <ActivityIndicator
@@ -149,7 +148,7 @@ const Button = forwardRef<View, ButtonProps>(
             {leftIcon && <View style={{ marginRight: 4 }}>{leftIcon}</View>}
             <Text
               style={{
-                color: variant.textColor,
+                color: selectedVariant.textColor,
                 fontSize: sizes.fontSize,
                 fontWeight: '600',
                 fontFamily: 'System',
