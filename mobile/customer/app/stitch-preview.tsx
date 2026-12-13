@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
+import { useEataTheme } from '../theme/provider';
 import { useRouter } from 'expo-router';
 import {
   BackButton, BalanceCard, BottomNav, Button, Card, Chip, Header, Input,
@@ -9,6 +10,7 @@ import {
 
 export default function StitchComponentsPreview() {
   const router = useRouter();
+  const { mode, setMode } = useEataTheme();
   const [otp, setOtp] = useState('24');
   const [email, setEmail] = useState('amara@example.com');
   const [selectedChip, setSelectedChip] = useState('All');
@@ -18,6 +20,9 @@ export default function StitchComponentsPreview() {
   return (
     <Screen scroll contentStyle={{ gap: 20, paddingBottom: 28 }}>
       <Header title="Shared components" subtitle="EataLyft · Stitch design system" onBack={() => router.back()} />
+      <Card variant="outlined">
+        <Toggle label="Dark mode preview" description={mode === "dark" ? "Dark token palette active" : "Light token palette active"} value={mode === "dark"} onValueChange={(value) => setMode(value ? "dark" : "light")} />
+      </Card>
       <View style={{ gap: 10 }}>
         <StatusBadge label="STEP 1 · COMPONENT REVIEW" tone="success" />
         <BalanceCard label="Available balance" balance="—" currency="XAF" cardholder="Your name" maskedNumber="••••  ••••  4364" actionLabel="Balance card action" />
