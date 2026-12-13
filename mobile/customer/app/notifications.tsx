@@ -13,6 +13,8 @@ const TYPE_ICONS: Record<string, string> = {
   system: '🔔',
 };
 
+const AnyFlatList = FlatList as any;
+
 export default function NotificationsScreen() {
   const router = useRouter();
   const { notifications, markRead, markAllRead } = useNotificationStore();
@@ -33,9 +35,9 @@ export default function NotificationsScreen() {
         </View>
       </View>
 
-      <FlatList
+      <AnyFlatList
         data={notifications}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item: any) => item.id}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={

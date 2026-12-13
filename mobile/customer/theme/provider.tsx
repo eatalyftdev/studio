@@ -5,7 +5,7 @@ import { EataTokens } from './tokens';
 export type ThemeMode = 'light' | 'dark';
 type ThemeContextValue = {
   mode: ThemeMode;
-  colors: typeof EataTokens.colors.light;
+  colors: any;
   setMode: (mode: ThemeMode) => Promise<void>;
   toggleMode: () => Promise<void>;
 };
@@ -31,7 +31,7 @@ export function EataThemeProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<ThemeContextValue>(() => ({
     mode,
-    colors: EataTokens.colors[mode],
+    colors: (EataTokens.colors as any)[mode],
     setMode,
     toggleMode: () => setMode(mode === 'light' ? 'dark' : 'light'),
   }), [mode]);

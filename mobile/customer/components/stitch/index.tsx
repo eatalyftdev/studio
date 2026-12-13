@@ -263,7 +263,7 @@ export type OtpBoxesProps = {
 
 export function OtpBoxes({ value, onChangeText, length = 6, error = false, disabled = false }: OtpBoxesProps) {
   const { c } = usePalette();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<any>(null);
   const digits = useMemo(() => Array.from({ length }, (_, index) => value[index] ?? ''), [length, value]);
   return (
     <Pressable

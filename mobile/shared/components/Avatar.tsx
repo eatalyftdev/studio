@@ -25,7 +25,7 @@ const avatarSizeStyles = {
   xxl: { width: 96, height: 96, fontSize: 24, statusSize: 18, statusOffset: -5, borderRadius: 48 },
 };
 
-const Avatar = forwardRef<View, AvatarProps>(
+const Avatar = forwardRef<any, AvatarProps>(
   (
     {
       source,

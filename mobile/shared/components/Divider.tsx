@@ -15,7 +15,7 @@ interface DividerProps {
   insetEnd?: number;
 }
 
-const Divider = forwardRef<View, DividerProps>(
+const Divider = forwardRef<any, DividerProps>(
   (
     {
       orientation = 'horizontal',

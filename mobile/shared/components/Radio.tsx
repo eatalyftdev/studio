@@ -76,8 +76,6 @@ const RadioItem = ({ value, label, checked, disabled = false, onPress, labelStyl
         },
         itemStyle,
       ]}
-      onPress={handlePress}
-      disabled={disabled}
       accessibilityRole="radio"
       accessibilityState={{ checked }}
       accessibilityLabel={label}

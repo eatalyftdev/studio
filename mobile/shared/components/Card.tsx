@@ -17,7 +17,7 @@ const cardPaddingStyles = {
   lg: 24,
 };
 
-const Card = forwardRef<View, CardProps>(
+const Card = forwardRef<any, CardProps>(
   (
     {
       variant = 'elevated',
@@ -89,7 +89,7 @@ const Card = forwardRef<View, CardProps>(
           {
             backgroundColor: variantStyle.backgroundColor,
             borderWidth: variantStyle.borderWidth,
-            borderColor: variantStyle.borderColor,
+            borderColor: (variantStyle as any).borderColor,
             borderRadius: 16,
             padding: paddingValue,
             shadowColor: variantStyle.shadowColor,

@@ -19,7 +19,7 @@ interface ChipProps {
   containerStyle?: ViewStyle;
 }
 
-const Chip = forwardRef<View, ChipProps>(
+const Chip = forwardRef<any, ChipProps>(
   (
     {
       label,

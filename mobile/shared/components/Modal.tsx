@@ -31,7 +31,7 @@ const modalSizeStyles = {
   full: { width: '100%', maxHeight: '100%' },
 };
 
-const Modal = forwardRef<View, ModalProps>(
+const Modal = forwardRef<any, ModalProps>(
   (
     {
       visible,
@@ -165,7 +165,7 @@ const Modal = forwardRef<View, ModalProps>(
                 maxHeight: modalMaxHeight,
                 backgroundColor: '#1C2020',
               },
-              getPositionStyles(),
+              getPositionStyles() as any,
               style,
             ]}
           >

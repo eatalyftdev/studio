@@ -17,11 +17,10 @@ interface BottomSheetProps {
   style?: ViewStyle;
   contentStyle?: ViewStyle;
   onOpen?: () => void;
-  onClose?: () => void;
   onSnap?: (index: number) => void;
 }
 
-const BottomSheet = forwardRef<View, BottomSheetProps>(
+const BottomSheet = forwardRef<any, BottomSheetProps>(
   (
     {
       visible,
@@ -152,3 +151,9 @@ const bottomSheetStyles = StyleSheet.create({
 });
 
 export default BottomSheet;
+const styles = StyleSheet.create({
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16 },
+  handle: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12, backgroundColor: '#899390' },
+  content: { flex: 1 },
+});

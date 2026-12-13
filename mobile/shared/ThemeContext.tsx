@@ -6,7 +6,7 @@ interface ThemeContextValue {
   mode: ColorMode;
   toggleTheme: () => void;
   setMode: (mode: ColorMode) => void;
-  colors: typeof EataTokens.colors.light;
+  colors: any;
   spacing: typeof EataTokens.spacing;
   radius: typeof EataTokens.radius;
   typography: typeof EataTokens.typography;

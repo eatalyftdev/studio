@@ -16,7 +16,7 @@ interface InputProps extends Omit<TextInputProps, 'style'> {
   helperTextStyle?: TextStyle;
 }
 
-const Input = forwardRef<TextInput, InputProps>(
+const Input = forwardRef<any, InputProps>(
   (
     {
       label,
@@ -65,7 +65,6 @@ const Input = forwardRef<TextInput, InputProps>(
               styles.input,
               {
                 color: theme.colors.onSurface,
-                placeholderTextColor: theme.colors.onSurfaceVariant,
                 backgroundColor: 'transparent',
               },
               inputStyle,

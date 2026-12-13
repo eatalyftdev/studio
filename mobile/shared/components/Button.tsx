@@ -72,7 +72,7 @@ const buttonSizeStyles = {
   },
 };
 
-const Button = forwardRef<View, ButtonProps>(
+const Button = forwardRef<any, ButtonProps>(
   (
     {
       variant = 'primary',

@@ -14,7 +14,7 @@ interface BadgeProps {
   containerStyle?: ViewStyle;
 }
 
-const Badge = forwardRef<View, BadgeProps>(
+const Badge = forwardRef<any, BadgeProps>(
   (
     {
       children,
@@ -89,7 +89,7 @@ const Badge = forwardRef<View, BadgeProps>(
       <View
         ref={ref}
         style={[
-          styles.badge,
+          
           {
             backgroundColor: variantStyle.backgroundColor,
             borderRadius: sizes.borderRadius,

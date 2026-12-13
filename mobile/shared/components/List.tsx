@@ -30,7 +30,7 @@ interface ListProps {
   dividerInset?: boolean;
 }
 
-const ListItem = forwardRef<View, ListItemProps>(
+const ListItem = forwardRef<any, ListItemProps>(
   (
     {
       title,

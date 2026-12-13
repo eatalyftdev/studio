@@ -15,7 +15,7 @@ interface CheckboxProps {
   onPress?: () => void;
 }
 
-const Checkbox = forwardRef<View, CheckboxProps>(
+const Checkbox = forwardRef<any, CheckboxProps>(
   (
     {
       value,

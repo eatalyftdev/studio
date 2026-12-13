@@ -14,7 +14,7 @@ interface SwitchProps {
   onPress?: () => void;
 }
 
-const Switch = forwardRef<View, SwitchProps>(
+const Switch = forwardRef<any, SwitchProps>(
   (
     {
       value,

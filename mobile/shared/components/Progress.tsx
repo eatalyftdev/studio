@@ -18,7 +18,7 @@ interface ProgressProps {
   label?: string;
 }
 
-const Progress = forwardRef<View, ProgressProps>(
+const Progress = forwardRef<any, ProgressProps>(
   (
     {
       progress,
