@@ -62,6 +62,7 @@ function RootNavigator() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="stitch-preview" />
           <Stack.Screen name="signup" />
           <Stack.Screen name="ride/[id]" options={{ presentation: 'fullScreenModal' }} />
           <Stack.Screen name="food/[restaurantId]" />
