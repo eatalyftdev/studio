@@ -2,22 +2,24 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { EataTokens } from '@theme/tokens';
+import { useEataTheme } from '@theme/provider';
 
 export default function TabsLayout() {
+  const { colors } = useEataTheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: EataTokens.colors.surface,
-          borderTopColor: EataTokens.colors.border,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.outlineVariant,
           borderTopWidth: 1,
           height: 68,
           paddingBottom: 10,
           paddingTop: 8,
         },
-        tabBarActiveTintColor: EataTokens.colors.primaryLight,
-        tabBarInactiveTintColor: EataTokens.colors.textMuted,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.onSurfaceVariant,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}
     >
@@ -29,7 +31,7 @@ export default function TabsLayout() {
             <Ionicons
               name={focused ? 'grid' : 'grid-outline'}
               size={22}
-              color={focused ? EataTokens.colors.primaryLight : EataTokens.colors.textMuted}
+              color={focused ? colors.primary : colors.onSurfaceVariant}
             />
           ),
         }}
