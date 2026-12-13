@@ -3,10 +3,12 @@ import { View, Text, StyleSheet, ScrollView, Pressable, Switch } from 'react-nat
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { EataTokens } from '@theme/tokens';
+import { useEataTheme } from '@theme/provider';
 import { getRestSession, clearRestSession } from '@shared/restAuth';
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { mode, setMode } = useEataTheme();
   const [email, setEmail] = useState('member@eatalyft.cm');
   const [name, setName] = useState('EataLyft Member');
   const [biometrics, setBiometrics] = useState(false);
@@ -34,6 +36,11 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.menuCard}>
+        <View style={styles.menuRow}>
+          <Ionicons name={mode === 'light' ? 'sunny' : 'moon'} size={20} color={EataTokens.colors.primaryLight} />
+          <Text style={styles.menuText}>Appearance · {mode === 'light' ? 'Light theme' : 'Dark theme'}</Text>
+          <Switch value={mode === 'dark'} onValueChange={(enabled) => setMode(enabled ? 'dark' : 'light')} />
+        </View>
         <Pressable style={styles.menuRow} onPress={() => router.push('/signup/pin')}>
           <Ionicons name="keypad" size={20} color={EataTokens.colors.primaryLight} />
           <Text style={styles.menuText}>Set / Reset 256-Bit Safe PIN</Text>
