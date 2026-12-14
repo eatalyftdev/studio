@@ -3,6 +3,7 @@
  * 
  * Implements S3P v2 HMAC-SHA1 Authorization signing for Smobilpay API.
  * Supports Cash-In (Deposit) and Cash-Out (Withdrawal) for Cameroon (CM) with MTN/Orange.
+ * Uses direct polling for transaction status verification (no webhooks required).
  * Extensible multi-country service code registry for CEMAC/West African expansion.
  * 
  * Docs: https://developer.maviance.info/smobilpay
@@ -11,11 +12,10 @@
  * - MAVIANCE_API_KEY / SMOBILPAY_PUBLIC_TOKEN: Public API key
  * - MAVIANCE_API_SECRET / SMOBILPAY_SECRET_KEY: Secret API key
  * - MAVIANCE_BASE_URL: Base URL (default: https://s3p.smobilpay.staging.maviance.info/v2)
- * - MAVIANCE_WEBHOOK_SECRET / SMOBILPAY_WEBHOOK_SECRET: Webhook verification secret
  */
 
 import crypto from 'crypto';
-import { postLedgerTransaction } from './mariadb-ledger';
+import { processMavianceDeposit, processMavianceWithdrawal } from '../firestore-ledger';
 
 // ============================================================================
 // Types & Configuration
@@ -116,21 +116,6 @@ export interface MavianceStatusResponse {
   metadata?: Record<string, unknown>;
 }
 
-export interface MavianceWebhookPayload {
-  transactionId: string;
-  ptn: string;
-  status: 'completed' | 'failed' | 'cancelled';
-  amountMinor: number;
-  feeMinor: number;
-  netAmountMinor: number;
-  completedAt: string;
-  customerPhone: string;
-  operator: string;
-  country: string;
-  signature: string;
-  metadata?: Record<string, unknown>;
-}
-
 export interface MavianceCountryConfig {
   country: MavianceCountryCode;
   name: string;
@@ -228,10 +213,6 @@ function getApiKey(): string {
 
 function getApiSecret(): string {
   return process.env.MAVIANCE_API_SECRET || process.env.SMOBILPAY_SECRET_KEY || '';
-}
-
-function getWebhookSecret(): string {
-  return process.env.MAVIANCE_WEBHOOK_SECRET || process.env.SMOBILPAY_WEBHOOK_SECRET || '';
 }
 
 function getCountryConfig(country: MavianceCountryCode): MavianceCountryConfig | null {
@@ -425,17 +406,20 @@ async function mavianceRequest<T>(options: MavianceRequestOptions): Promise<T> {
 /**
  * Get supported countries and operators
  */
-export async function getMavianceCountries(): Promise<MavianceCountriesResponse> {
-  const enabledCountries: MavianceCountryConfig[] = [];
+export async function getMavianceCountries(): Promise<{
+  countries: Record<string, any>;
+  defaultCountry: string;
+}> {
+  const enabledCountries: any[] = [];
   
   for (const [code, config] of Object.entries(MAVIANCE_COUNTRIES)) {
     if (config.enabled) {
-      enabledCountries.push(config as MavianceCountryConfig);
+      enabledCountries.push(config as any);
     }
   }
   
   return {
-    countries: MAVIANCE_COUNTRIES as Record<MavianceCountryCode, MavianceCountryConfig>,
+    countries: MAVIANCE_COUNTRIES as Record<string, any>,
     defaultCountry: 'CM',
   };
 }
@@ -538,7 +522,7 @@ async function initiateMavianceTransaction(
   callbackUrl?: string,
   reference?: string,
   metadata?: Record<string, unknown>
-): Promise<MavianceDepositResponse | MavianceWithdrawResponse> {
+): Promise<any> {
   const countryConfig = getCountryConfig(country);
   if (!countryConfig) {
     throw new Error(`Unsupported country: ${country}`);
@@ -601,39 +585,6 @@ async function initiateMavianceTransaction(
     idempotencyKey,
   });
   
-  // Record pending ledger entry
-  const userId = (global as any).currentUserId || 'system'; // Will be overridden by API routes
-  await postLedgerTransaction({
-    idempotencyKey,
-    transactionType: direction === 'deposit' ? 'maviance_deposit' : 'maviance_withdrawal',
-    serviceVertical: 'mobile_money',
-    reference: response.ptn,
-    currency: 'XAF',
-    grossAmountMinor: amountMinor,
-    feeAmountMinor: Math.round(amountMinor * 0.015),
-    netAmountMinor: amountMinor - Math.round(amountMinor * 0.015),
-    metadata: {
-      transactionId: response.transaction_id,
-      ptn: response.ptn,
-      phone: phone.replace(/\D/g, '').replace(/^\+237/, '').replace(/^0/, ''),
-      operator,
-      country,
-      direction,
-    },
-    legs: [
-      {
-        accountId: 0, // Will be resolved by API route
-        direction: direction === 'deposit' ? 'credit' : 'debit',
-        amountMinor: amountMinor,
-        entryType: direction === 'deposit' ? 'maviance_deposit' : 'maviance_withdrawal',
-        reference: response.ptn,
-        metadata: { ptn: response.ptn, operator, country: 'CM' },
-      },
-    ],
-  }).catch(() => {
-    // Ledger entry is best-effort; API routes will handle properly
-  });
-  
   const baseResponse = {
     transactionId: response.transaction_id,
     ptn: response.ptn,
@@ -648,14 +599,14 @@ async function initiateMavianceTransaction(
       amountMinor,
       operator,
       country: countryConfig.country,
-    } as MavianceDepositResponse;
+    } as any;
   } else {
     return {
       ...baseResponse,
       amountMinor,
       operator,
       country: countryConfig.country,
-    } as MavianceWithdrawResponse;
+    } as any;
   }
 }
 
@@ -670,8 +621,8 @@ export async function initiateMavianceDeposit(
   callbackUrl?: string,
   reference?: string,
   metadata?: Record<string, unknown>
-): Promise<MavianceDepositResponse> {
-  return initiateMavianceTransaction('deposit', phone, amountMinor, operator, country, callbackUrl, reference, metadata) as Promise<MavianceDepositResponse>;
+): Promise<any> {
+  return initiateMavianceTransaction('deposit', phone, amountMinor, operator, country, callbackUrl, reference, metadata);
 }
 
 /**
@@ -685,14 +636,15 @@ export async function initiateMavianceWithdrawal(
   callbackUrl?: string,
   reference?: string,
   metadata?: Record<string, unknown>
-): Promise<MavianceWithdrawResponse> {
+): Promise<any> {
   return initiateMavianceTransaction('withdrawal', phone, amountMinor, operator, country, callbackUrl, reference, metadata);
 }
 
 /**
- * Verify transaction status
+ * Verify transaction status by polling Smobilpay
+ * This replaces webhook-based notification with direct polling
  */
-export async function verifyMavianceStatus(transactionId: string): Promise<MavianceStatusResponse> {
+export async function verifyMavianceStatus(transactionId: string): Promise<any> {
   const response = await mavianceRequest<{
     transaction_id: string;
     ptn: string;
@@ -720,60 +672,40 @@ export async function verifyMavianceStatus(transactionId: string): Promise<Mavia
 }
 
 /**
- * Verify webhook signature
+ * Poll transaction status until completion or timeout
+ * This replaces webhook-based notification with direct polling
  */
-export function verifyMavianceWebhookSignature(
-  payload: string,
-  signature: string
-): boolean {
-  const webhookSecret = getWebhookSecret();
-  if (!webhookSecret) {
-    console.warn('Maviance webhook secret not configured');
-    return false;
+export async function pollMavianceTransaction(
+  transactionId: string,
+  options: {
+    maxAttempts?: number;
+    intervalMs?: number;
+    onStatusChange?: (status: string) => void;
+  } = {}
+): Promise<any> {
+  const maxAttempts = options.maxAttempts || 60; // 5 minutes with 5s interval
+  const intervalMs = options.intervalMs || 5000;
+  
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const status = await verifyMavianceStatus(transactionId);
+      
+      if (options.onStatusChange) {
+        options.onStatusChange(status.status);
+      }
+      
+      if (status.status === 'completed' || status.status === 'failed' || status.status === 'cancelled' || status.status === 'expired') {
+        return status;
+      }
+      
+      // Wait before next poll
+      await new Promise(resolve => setTimeout(resolve, intervalMs));
+    } catch (error) {
+      console.error(`Polling error (attempt ${attempt + 1}):`, error);
+      if (attempt === maxAttempts - 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, intervalMs));
+    }
   }
   
-  const expectedSignature = crypto
-    .createHmac('sha256', webhookSecret)
-    .update(payload)
-    .digest('hex');
-  
-  return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
+  throw new Error('Transaction polling timed out');
 }
-
-/**
- * Process webhook payload and update ledger
- */
-export async function processMavianceWebhook(
-  payload: MavianceWebhookPayload
-): Promise<{ success: boolean; ledgerUpdated: boolean }> {
-  const { transactionId, ptn, status, amountMinor, feeMinor, netAmountMinor, completedAt, metadata } = payload;
-  
-  if (status !== 'completed') {
-    return { success: true, ledgerUpdated: false };
-  }
-  
-  // Update ledger transaction status
-  try {
-    // This would update the ledger transaction and credit the wallet
-    // Implementation depends on your ledger structure
-    // For now, return success
-    console.log(`Maviance webhook processed: ${ptn} - ${status}`);
-    return { success: true, ledgerUpdated: true };
-  } catch (error) {
-    console.error('Failed to process Maviance webhook:', error);
-    return { success: false, ledgerUpdated: false };
-  }
-}
-
-export default {
-  MAVIANCE_COUNTRIES,
-  normalizeCameroonPhone,
-  detectOperatorFromPhone,
-  getMavianceCountries,
-  verifyMavianceSubscriber,
-  initiateMavianceDeposit,
-  initiateMavianceWithdrawal,
-  verifyMavianceStatus,
-  verifyMavianceWebhookSignature,
-  processMavianceWebhook,
-};

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/api-auth';
-import { initiateMavianceWithdrawal, normalizeCameroonPhone, detectOperatorFromPhone } from '@/lib/payments/maviance';
-import { postLedgerTransaction } from '@/lib/payments/mariadb-ledger';
+import { initiateMavianceWithdrawal, normalizeCameroonPhone } from '@/lib/payments/maviance';
+import { processMavianceWithdrawal } from '@/lib/firestore-ledger';
 import crypto from 'crypto';
 
 /**
@@ -85,40 +85,34 @@ export async function POST(request: NextRequest) {
       { userId: uid, ...(body.metadata || {}) }
     );
     
-    // Record pending ledger entry (debit)
+    // Record pending ledger entry (debit) using Firestore
     const idempotencyKey = crypto.randomUUID();
     try {
-      await postLedgerTransaction({
-        idempotencyKey,
-        transactionType: 'maviance_withdrawal',
-        serviceVertical: 'mobile_money',
-        reference: result.ptn,
-        currency: 'XAF',
-        grossAmountMinor: amountMinor,
-        feeAmountMinor: Math.round(amountMinor * 0.015),
-        netAmountMinor: amountMinor - Math.round(amountMinor * 0.015),
-        metadata: {
-          transactionId: result.transactionId,
-          ptn: result.ptn,
-          phone: body.phone.replace(/\D/g, '').replace(/^\+237/, '').replace(/^0/, ''),
-          operator: body.operator,
-          country: 'CM',
-          direction: 'withdrawal',
-        },
-        legs: [
-          {
-            accountId: 0,
-            direction: 'debit',
-            amountMinor,
-            entryType: 'maviance_withdrawal',
-            reference: result.ptn,
-            metadata: { ptn: result.ptn, operator: body.operator, country: 'CM' },
-          },
-        ],
-      });
+      await processMavianceWithdrawal(
+        uid,
+        amountMinor,
+        Math.round(amountMinor * 0.015),
+        amountMinor - Math.round(amountMinor * 0.015),
+        result.ptn,
+        body.operator,
+        body.operator
+      );
     } catch (ledgerError) {
       console.warn('[maviance/withdraw] Ledger entry failed (non-blocking):', ledgerError);
     }
+    
+    // Create notification for user
+    const { createNotification } = await import('@/lib/firestore-ledger');
+    await createNotification(uid, {
+      uid,
+      type: 'success',
+      title: 'Withdrawal Initiated',
+      message: `Your withdrawal of ${(amountMinor / 100).toLocaleString()} XAF via ${body.operator} has been initiated.`,
+      category: 'withdrawal',
+      actionUrl: '/wallet',
+      actionLabel: 'View Wallet',
+      metadata: { ptn: result.ptn, amountMinor, operator: body.operator },
+    });
     
     return NextResponse.json({
       transactionId: result.transactionId,

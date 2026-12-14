@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/api-auth';
 import { initiateMavianceDeposit, normalizeCameroonPhone, detectOperatorFromPhone } from '@/lib/payments/maviance';
-import { postLedgerTransaction } from '@/lib/payments/mariadb-ledger';
+import { processMavianceDeposit } from '@/lib/firestore-ledger';
 import crypto from 'crypto';
 
 /**
@@ -72,40 +72,50 @@ export async function POST(request: NextRequest) {
       { userId: uid, ...(body.metadata || {}) }
     );
     
-    // Record pending ledger entry
+    // Record pending ledger entry using Firestore
     const idempotencyKey = crypto.randomUUID();
     try {
-      await postLedgerTransaction({
-        idempotencyKey,
-        transactionType: 'maviance_deposit',
-        serviceVertical: 'mobile_money',
-        reference: result.ptn,
-        currency: 'XAF',
-        grossAmountMinor: amountMinor,
-        feeAmountMinor: Math.round(amountMinor * 0.015),
+      await processMavianceDeposit(uid, {
+        ptn: result.ptn,
+        transactionId: result.transactionId,
+        uid,
+        direction: 'deposit',
+        operator: body.operator,
+        country: 'CM',
+        amountMinor,
+        feeMinor: Math.round(amountMinor * 0.015),
         netAmountMinor: amountMinor - Math.round(amountMinor * 0.015),
-        metadata: {
-          transactionId: result.transactionId,
-          ptn: result.ptn,
-          phone: phone.replace(/\D/g, '').replace(/^\+237/, '').replace(/^0/, ''),
-          operator: body.operator,
-          country: 'CM',
-          direction: 'deposit',
-        },
-        legs: [
-          {
-            accountId: 0, // Will be resolved by the ledger using user's wallet
-            direction: 'credit',
-            amountMinor,
-            entryType: 'maviance_deposit',
-            reference: result.ptn,
-            metadata: { ptn: result.ptn, operator: body.operator, country: 'CM' },
-          },
-        ],
+        status: result.status,
+        phone: phone.replace(/\D/g, '').replace(/^\+237/, '').replace(/^0/, ''),
+        operatorName: body.operator,
+        operatorCode: body.operator,
+        countryCode: 'CM',
+        phoneDigits: phone.replace(/\D/g, '').replace(/^\+237/, '').replace(/^0/, ''),
+        statusHistory: [{
+          status: result.status,
+          timestamp: { _seconds: Math.floor(Date.now() / 1000), _nanoseconds: 0 },
+          source: 'api',
+        }],
+        smobilpayResponse: result,
+        createdAt: { _seconds: Math.floor(Date.now() / 1000), _nanoseconds: 0 },
+        updatedAt: { _seconds: Math.floor(Date.now() / 1000), _nanoseconds: 0 },
       });
     } catch (ledgerError) {
       console.warn('[maviance/deposit] Ledger entry failed (non-blocking):', ledgerError);
     }
+    
+    // Create notification for user
+    const { createNotification } = await import('@/lib/firestore-ledger');
+    await createNotification(uid, {
+      uid,
+      type: 'success',
+      title: 'Deposit Initiated',
+      message: `Your deposit of ${(amountMinor / 100).toLocaleString()} XAF via ${body.operator} has been initiated.`,
+      category: 'payment',
+      actionUrl: '/wallet',
+      actionLabel: 'View Wallet',
+      metadata: { ptn: result.ptn, amountMinor, operator: body.operator },
+    });
     
     return NextResponse.json({
       transactionId: result.transactionId,
