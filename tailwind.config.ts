@@ -207,6 +207,10 @@ export default {
           '0%, 100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-10px)' },
         },
+        'float-slow': {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-10px)' },
+        },
         'pulse-glow': {
           '0%, 100%': { opacity: '0.6' },
           '50%': { opacity: '1' },
@@ -227,6 +231,7 @@ export default {
         'marquee-reverse': 'marquee-reverse 40s linear infinite',
         shimmer: 'shimmer 2.2s linear infinite',
         float: 'float 6s ease-in-out infinite',
+        'float-slow': 'float-slow 5s ease-in-out infinite',
         'pulse-glow': 'pulse-glow 3s ease-in-out infinite',
       },
       backgroundImage: {

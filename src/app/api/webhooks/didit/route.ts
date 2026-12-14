@@ -1,22 +1,26 @@
-import crypto from "node:crypto";
-import { getRedis } from "@/lib/redis/client";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyDiditWebhookSignature, applyDiditStatus } from '@/lib/kyc/didit';
 
-// ── Canonicalisation Helpers ──
-
-// Whole-number floats (1.0) -> integers (1), recursively. Matches Didit's server canonicalisation.
-function shortenFloats(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(shortenFloats);
-  if (v && typeof v === "object") {
-    return Object.fromEntries(
-      Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, shortenFloats(x)]),
-    );
+export async function POST(req: NextRequest) {
+  const signature = req.headers.get('x-didit-signature') ?? '';
+  const payload = await req.text();
+  const secret = process.env.DIDIT_WEBHOOK_SECRET;
+  if (!secret || !verifyDiditWebhookSignature(payload, signature, secret)) {
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
   }
-  if (typeof v === "number" && !Number.isInteger(v) && v % 1 === 0) return Math.trunc(v);
-  return v;
-}
 
-// Recursive lexicographic key sort (array order preserved).
-function sortKeys(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(sortKeys);
-  if (v &
+  let body: unknown;
+  try {
+    body = JSON.parse(payload);
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
+
+  const event = body as { type?: string; data?: { uid?: string; sessionId?: string; status?: unknown } };
+  const { uid, sessionId, status } = event?.data ?? {};
+  if (uid && sessionId && typeof status === 'string' && (status === 'Approved' || status === 'Declined' || status === 'In Review')) {
+    await applyDiditStatus(uid, sessionId, status).catch(() => {});
+  }
+
+  return NextResponse.json({ received: true });
+}

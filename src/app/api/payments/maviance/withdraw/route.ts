@@ -21,7 +21,9 @@ export async function POST(request: NextRequest) {
 
     // KYC gate
     const { getAdminFirestore } = await import('@/lib/firebase-admin');
-    const userDoc = await getAdminFirestore().collection('users').doc(uid).get();
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'Firestore unavailable' }, { status: 503 });
+    const userDoc = await db.collection('users').doc(uid).get();
     if (!userDoc.exists || userDoc.data()?.kycStatus !== 'verified') {
       return NextResponse.json({ error: 'KYC verification required', code: 'KYC_REQUIRED' }, { status: 403 });
     }

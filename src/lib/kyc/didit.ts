@@ -13,6 +13,7 @@ export interface DiditSession {
 
 export async function createDiditSession(uid: string, kind: 'kyc' | 'kyb'): Promise<DiditSession> {
   const db = getAdminFirestore();
+  if (!db) throw new Error('Firestore unavailable');
   const sessionId = crypto.randomUUID();
   const collection = kind === 'kyc' ? 'kyc_sessions' : 'kyb_verifications';
   const session: DiditSession = {
@@ -37,7 +38,7 @@ export function verifyDiditWebhookSignature(payload: string, signature: string, 
 
 export async function applyDiditStatus(uid: string, sessionId: string, status: DiditStatus): Promise<void> {
   const db = getAdminFirestore();
+  if (!db) throw new Error('Firestore unavailable');
   await db.collection('users').doc(uid).set({ kycStatus: status === 'Approved' ? 'verified' : 'pending' }, { merge: true });
   await db.collection('kyc_sessions').doc(sessionId).set({ status }, { merge: true });
 }
-'@
