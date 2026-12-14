@@ -27,6 +27,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { EataTokens } from '@theme/tokens';
 import { HapticButton } from '@shared/components/HapticButton';
 import { Skeleton } from '@shared/components/Skeleton';
+import { Card } from '@components/stitch';
 import { api, ApiError } from '@shared/api';
 import * as ExpoLinking from 'expo-linking';
 import { FintechInput, ErrorBanner, triggerErrorFeedback, triggerTapFeedback } from '@components/ui/FintechFeedback';
@@ -672,7 +673,7 @@ export default function VerificationScreen() {
   return (
     <SafeAreaView style={styles.container}>
       {diditStatus === 'VERIFIED' ? (
-        <View style={styles.verifiedCard}>
+        <Card variant="default" style={styles.verifiedCard}>
           <View style={styles.verifiedIcon}>✔</View>
           <Text style={styles.verifiedTitle}>Account Verified</Text>
           <Text style={styles.verifiedSub}>
@@ -687,7 +688,7 @@ export default function VerificationScreen() {
           >
             <Text style={styles.verifiedCtaText}>Back to dashboard</Text>
           </HapticButton>
-        </View>
+        </Card>
       ) : (
         <>
           {/* ── Header ── */}
@@ -778,13 +779,13 @@ export default function VerificationScreen() {
 const styles = StyleSheet.create({
   stepIndicator: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, marginBottom: 20 },
   stepItem: { flexDirection: 'row', alignItems: 'center' },
-  stepCircle: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#1C1C1E', borderWidth: 1, borderColor: '#27272A', alignItems: 'center', justifyContent: 'center' },
-  stepCircleActive: { backgroundColor: '#E31E24', borderColor: '#E31E24' },
-  stepCircleCurrent: { borderWidth: 2, borderColor: '#FFFFFF' },
-  stepCheck: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  stepNumber: { color: '#A1A1AA', fontSize: 13, fontWeight: '700' },
-  stepLine: { width: 36, height: 2, backgroundColor: '#27272A', marginHorizontal: 6 },
-  stepLineActive: { backgroundColor: '#E31E24' },
+  stepCircle: { width: 30, height: 30, borderRadius: 15, backgroundColor: EataTokens.colors.surface, borderWidth: 1, borderColor: EataTokens.colors.border, alignItems: 'center', justifyContent: 'center' },
+  stepCircleActive: { backgroundColor: EataTokens.colors.error, borderColor: EataTokens.colors.error },
+  stepCircleCurrent: { borderWidth: 2, borderColor: EataTokens.colors.white },
+  stepCheck: { color: EataTokens.colors.white, fontSize: 13, fontWeight: '800' },
+  stepNumber: { color: EataTokens.colors.textMuted, fontSize: 13, fontWeight: '700' },
+  stepLine: { width: 36, height: 2, backgroundColor: EataTokens.colors.border, marginHorizontal: 6 },
+  stepLineActive: { backgroundColor: EataTokens.colors.error },
   container: { flex: 1, backgroundColor: EataTokens.colors.bg },
   header: { marginBottom: EataTokens.spacing.md },
   headerGradient: { paddingTop: EataTokens.spacing.lg, paddingBottom: EataTokens.spacing.md, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
@@ -828,7 +829,7 @@ const styles = StyleSheet.create({
   },
   documentSlotFilled: { borderStyle: 'solid', borderColor: EataTokens.colors.primary, backgroundColor: EataTokens.colors.primarySoft },
   documentImage: { width: '100%', height: '100%', borderRadius: EataTokens.radius.md },
-  documentOverlay: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.7)', paddingVertical: 6, alignItems: 'center' },
+  documentOverlay: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: EataTokens.colors.background, paddingVertical: 6, alignItems: 'center' },
   documentOverlayText: { color: EataTokens.colors.white, fontSize: 11, fontWeight: '700' },
   documentIcon: { fontSize: 28 },
   documentText: { color: EataTokens.colors.textSecondary, fontSize: 13, fontWeight: '600' },
@@ -886,7 +887,7 @@ const styles = StyleSheet.create({
   doneBtn: { width: '100%', paddingVertical: EataTokens.spacing.md, borderRadius: EataTokens.radius.xl, backgroundColor: EataTokens.colors.primary, alignItems: 'center', marginTop: EataTokens.spacing.lg },
   doneBtnText: { color: EataTokens.colors.white, fontSize: 15, fontWeight: '800' },
 
-  verifiedCard: { alignItems: 'center', padding: EataTokens.spacing.lg },
+  verifiedCard: { alignItems: 'center' },
   verifiedIcon: { width: 80, height: 80, borderRadius: 40, backgroundColor: `${EataTokens.colors.success}18`, alignItems: 'center', justifyContent: 'center', marginBottom: EataTokens.spacing.md },
   verifiedTitle: { color: EataTokens.colors.white, fontSize: 24, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
   verifiedSub: { color: EataTokens.colors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 18, marginBottom: 24, paddingHorizontal: 16 },
