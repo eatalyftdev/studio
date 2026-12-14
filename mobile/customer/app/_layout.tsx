@@ -11,14 +11,20 @@ import { useCurrencyStore } from '@shared/fx';
 import { useLocaleStore } from '@shared/locale';
 import { ErrorBoundary } from '@shared/ErrorBoundary';
 import { initSentry } from '@shared/sentry';
+import { EataThemeProvider, useEataTheme } from '../theme/provider';
 
 SplashScreen.preventAutoHideAsync();
 
 initSentry(process.env.EXPO_PUBLIC_SENTRY_DSN);
 export default function RootLayout() {
+  return <EataThemeProvider><RootNavigator /></EataThemeProvider>;
+}
+
+function RootNavigator() {
   useEffect(() => { requestEssentialFintechPermissions(); }, []);
   useAuthListener(['users']);
   useNotifications();
+  const { mode } = useEataTheme();
   const router = useRouter();
   const { isLoading } = useAuthStore();
   const initCurrency = useCurrencyStore((s) => s.init);
@@ -52,10 +58,11 @@ export default function RootLayout() {
   return (
     <ErrorBoundary appName="customer">
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style="light" />
+        <StatusBar style={mode === "light" ? "dark" : "light"} />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="stitch-preview" />
           <Stack.Screen name="signup" />
           <Stack.Screen name="ride/[id]" options={{ presentation: 'fullScreenModal' }} />
           <Stack.Screen name="food/[restaurantId]" />

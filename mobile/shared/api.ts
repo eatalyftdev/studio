@@ -162,6 +162,112 @@ export const parcelApi = {
     api.post<{ success: boolean }>('/api/services/parcel/admin-assign', { parcelId, agentId }),
 };
 
+// ── Maviance Smobilpay Payment APIs ────────────────────────────────────────────
+export const mavianceApi = {
+  // Get supported countries and operators
+  getCountries: () =>
+    api.get<{
+      countries: Array<{
+        code: string;
+        name: string;
+        currency: string;
+        dialCode: string;
+        flag: string;
+        operators: Array<{
+          code: string;
+          name: string;
+          minAmountMinor: number;
+          maxAmountMinor: number;
+          feeRate: number;
+          feeDisplay: string;
+          minAmountDisplay: string;
+          maxAmountDisplay: string;
+        }>;
+        minAmountMinor: number;
+        maxAmountMinor: number;
+        feeRate: number;
+        feeDisplay: string;
+      }>;
+      defaultCountry: string;
+      baseCurrency: string;
+    }>('/api/payments/maviance/countries'),
+
+  // Verify subscriber phone and service availability
+  verifySubscriber: (body: {
+    country: string;
+    operator: 'MTN' | 'ORANGE' | 'MOOV';
+    phone: string;
+    direction: 'deposit' | 'withdrawal';
+  }) =>
+    api.post<{
+      valid: boolean;
+      normalizedPhone: string;
+      operator: string;
+      country: string;
+      serviceId: string;
+      payItemId: string;
+      minAmountMinor: number;
+      maxAmountMinor: number;
+      feeRate: number;
+      operatorName: string;
+      direction: 'deposit' | 'withdrawal';
+    }>('/api/payments/maviance/verify', body),
+
+  // Initiate deposit (Cash-In)
+  deposit: (body: {
+    phone: string;
+    amountMinor: number;
+    operator: 'MTN' | 'ORANGE' | 'MOOV';
+    country?: 'CM';
+    callbackUrl?: string;
+    reference?: string;
+    metadata?: Record<string, unknown>;
+  }) =>
+    api.post<{
+      transactionId: string;
+      ptn: string;
+      status: 'pending' | 'processing' | 'completed' | 'failed';
+      redirectUrl?: string;
+      statusUrl: string;
+      amountMinor: number;
+      operator: string;
+      country: string;
+    }>('/api/payments/maviance/deposit', body),
+
+  // Initiate withdrawal (Cash-Out)
+  withdraw: (body: {
+    phone: string;
+    amountMinor: number;
+    operator: 'MTN' | 'ORANGE' | 'MOOV';
+    country?: 'CM';
+    callbackUrl?: string;
+    reference?: string;
+    metadata?: Record<string, unknown>;
+    pin: string;
+  }) =>
+    api.post<{
+      transactionId: string;
+      ptn: string;
+      status: 'pending' | 'processing' | 'completed' | 'failed';
+      amountMinor: number;
+      operator: string;
+      country: string;
+    }>('/api/payments/maviance/withdraw', body),
+
+  // Check transaction status
+  status: (transactionIdOrPtn: string) =>
+    api.get<{
+      transactionId: string;
+      ptn: string;
+      status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled' | 'expired';
+      amountMinor: number;
+      feeMinor: number;
+      netAmountMinor: number;
+      completedAt?: string;
+      metadata?: Record<string, unknown>;
+    }>(`/api/payments/maviance/status?${new URLSearchParams({ transactionId: transactionIdOrPtn }).toString()}`),
+};
+
 // ── Payment APIs ─────────────────────────────────────────────────────────────
 export const paymentApi = {
   initiate: (body: {
@@ -198,4 +304,340 @@ export const servicesApi = {
 
   assign: (missionId: string, providerId: string, type: string) =>
     api.post<{ success: boolean }>('/api/services/assign', { missionId, providerId, type }),
+};
+
+// ── Wallet & Ledger APIs ─────────────────────────────────────────────────────
+export const walletApi = {
+  // Get wallet balance and info
+  getWallet: () =>
+    api.get<{
+      walletId: string;
+      balanceMinor: number;
+      currency: string;
+      availableBalanceMinor: number;
+      totalEarnedMinor: number;
+      status: 'active' | 'frozen' | 'closed';
+      kycStatus: 'pending' | 'verified' | 'rejected';
+    }>('/api/data/wallet'),
+
+  // Get wallet transaction history
+  getHistory: (params?: { limit?: number; offset?: number; type?: string }) =>
+    api.get<{
+      transactions: Array<{
+        id: string;
+        type: 'credit' | 'debit';
+        amountMinor: number;
+        currency: string;
+        description: string;
+        reference: string;
+        status: 'pending' | 'completed' | 'failed';
+        createdAt: string;
+        metadata?: Record<string, unknown>;
+      }>;
+      total: number;
+    }>(`/api/ledger/history?${new URLSearchParams(params as any).toString()}`),
+
+  // Send money (P2P)
+  send: (body: {
+    recipientPhone: string;
+    amountMinor: number;
+    description?: string;
+    pin: string;
+  }) =>
+    api.post<{
+      transactionId: string;
+      reference: string;
+      status: 'pending' | 'completed' | 'failed';
+    }>('/api/wallet/send', body),
+
+  // Convert currency (FX)
+  convert: (body: {
+    fromCurrency: string;
+    toCurrency: string;
+    amountMinor: number;
+  }) =>
+    api.post<{
+      quoteId: string;
+      fromAmountMinor: number;
+      toAmountMinor: number;
+      rate: number;
+      feeMinor: number;
+      expiresAt: string;
+    }>('/api/fx/quote', body),
+
+  // Execute FX conversion
+  executeConversion: (body: {
+    quoteId: string;
+    pin: string;
+  }) =>
+    api.post<{
+      transactionId: string;
+      fromAmountMinor: number;
+      toAmountMinor: number;
+      status: 'pending' | 'completed' | 'failed';
+    }>('/api/fx/execute', body),
+
+  // Get FX rates
+  getRates: (params?: { from?: string; to?: string }) =>
+    api.get<{
+      rates: Array<{
+        from: string;
+        to: string;
+        rate: number;
+        feeRate: number;
+        minAmountMinor: number;
+        maxAmountMinor: number;
+        updatedAt: string;
+      }>;
+    }>(`/api/fx/rates?${new URLSearchParams(params as any).toString()}`),
+};
+
+// ── Bus Travel APIs ──────────────────────────────────────────────────────────
+export const busApi = {
+  // Search available bus trips
+  searchTrips: (params: {
+    from: string;
+    to: string;
+    date: string;
+    passengers?: number;
+    operator?: string;
+  }) =>
+    api.get<{
+      trips: Array<{
+        id: string;
+        tripId: string;
+        origin: string;
+        destination: string;
+        departureAt: string;
+        arrivalAt: string;
+        durationMinutes: number;
+        operator: string;
+        operatorName: string;
+        busClass: 'VIP' | 'EXECUTIVE' | 'STANDARD';
+        totalSeats: number;
+        availableSeats: number;
+        priceMinor: number;
+        currency: string;
+        amenities: string[];
+        busNumber: string;
+        driverName?: string;
+      }>;
+      total: number;
+    }>(`/api/public/trips?${new URLSearchParams(params as any).toString()}`),
+
+  // Get trip details with seat map
+  getTrip: (tripId: string) =>
+    api.get<{
+      trip: {
+        id: string;
+        tripId: string;
+        origin: string;
+        destination: string;
+        departureAt: string;
+        arrivalAt: string;
+        operator: string;
+        operatorName: string;
+        busClass: 'VIP' | 'EXECUTIVE' | 'STANDARD';
+        totalSeats: number;
+        availableSeats: number;
+        priceMinor: number;
+        currency: string;
+        seats: Array<{
+          number: string;
+          status: 'available' | 'occupied' | 'selected' | 'reserved';
+          deck: 'lower' | 'upper';
+          priceMinor?: number;
+        }>;
+        amenities: string[];
+        busNumber: string;
+        driverName?: string;
+      };
+    }>(`/api/public/trips/${tripId}`),
+
+  // Book trip (select seats)
+  bookTrip: (body: {
+    tripId: string;
+    seatNumbers: string[];
+    passengerName: string;
+    passengerPhone: string;
+    subAgentCode?: string;
+    paymentMethod: 'wallet' | 'momopay';
+    pin?: string; // required for wallet payment
+  }) =>
+    api.post<{
+      bookingId: string;
+      transactionId: string;
+      ptn: string;
+      status: 'pending' | 'confirmed' | 'failed';
+      seats: Array<{
+        number: string;
+        ticketId: string;
+        fareMinor: number;
+        platformFeeMinor: number;
+        totalPaidMinor: number;
+      }>;
+      totalPaidMinor: number;
+    }>('/api/bus/book-trip', body),
+
+  // Get digital ticket/boarding pass
+  getTicket: (bookingId: string) =>
+    api.get<{
+      ticket: {
+        id: string;
+        bookingId: string;
+        tripId: string;
+        passengerName: string;
+        passengerPhone: string;
+        origin: string;
+        destination: string;
+        departureAt: string;
+        arrivalAt: string;
+        seatNumber: string;
+        busNumber: string;
+        busClass: string;
+        qrCodeUrl: string;
+        qrToken: string;
+        status: 'valid' | 'used' | 'cancelled';
+        issuedAt: string;
+      };
+    }>(`/api/tickets/${bookingId}`),
+};
+
+// ── Activity & Receipts ──────────────────────────────────────────────────────
+export const activityApi = {
+  getHistory: (params?: { limit?: number; offset?: number; type?: string; startDate?: string; endDate?: string }) =>
+    api.get<{
+      transactions: Array<{
+        id: string;
+        type: 'credit' | 'debit';
+        amountMinor: number;
+        currency: string;
+        description: string;
+        reference: string;
+        status: 'pending' | 'completed' | 'failed';
+        createdAt: string;
+        metadata?: Record<string, unknown>;
+        receiptUrl?: string;
+      }>;
+      total: number;
+    }>(`/api/ledger/history?${new URLSearchParams(params as any).toString()}`),
+
+  getReceipt: (transactionId: string) =>
+    api.get<{
+      receipt: {
+        id: string;
+        transactionId: string;
+        type: 'credit' | 'debit';
+        amountMinor: number;
+        currency: string;
+        description: string;
+        reference: string;
+        status: 'completed';
+        createdAt: string;
+        completedAt: string;
+        metadata: Record<string, unknown>;
+        pdfUrl: string;
+      };
+    }>(`/api/receipt/${transactionId}`),
+};
+
+// ── Auth & Security ──────────────────────────────────────────────────────────
+export const authApi = {
+  // Safe PIN operations
+  setPin: (body: { pin: string; confirmPin: string }) =>
+    api.post<{ success: boolean }>('/api/user/security/pin', { ...body, action: 'set' }),
+
+  changePin: (body: { currentPin: string; newPin: string; confirmPin: string }) =>
+    api.post<{ success: boolean }>('/api/user/security/pin', { ...body, action: 'change' }),
+
+  verifyPin: (pin: string) =>
+    api.post<{ valid: boolean }>('/api/user/security/pin', { action: 'verify', pin }),
+
+  // Biometric authentication
+  setupBiometric: (body: { type: 'fingerprint' | 'face'; publicKey: string }) =>
+    api.post<{ success: boolean }>('/api/user/security/biometric', { ...body, action: 'setup' }),
+
+  verifyBiometric: (body: { type: 'fingerprint' | 'face'; signature: string; challenge: string }) =>
+    api.post<{ valid: boolean; token?: string }>('/api/user/security/biometric', { ...body, action: 'verify' }),
+
+  // Session management
+  getSession: () =>
+    api.get<{
+      user: {
+        uid: string;
+        email: string;
+        displayName: string;
+        phoneNumber: string;
+        role: string;
+        walletId: string;
+      };
+      session: {
+        accessToken: string;
+        refreshToken: string;
+        expiresAt: string;
+      };
+    }>('/api/auth/session'),
+
+  refreshSession: () =>
+    api.post<{
+      accessToken: string;
+      refreshToken: string;
+      expiresAt: string;
+    }>('/api/auth/refresh', {}),
+
+  logout: () =>
+    api.post<{ success: boolean }>('/api/auth/logout', {}),
+};
+
+// ── Boxo Mini-Apps ───────────────────────────────────────────────────────────
+export const boxoApi = {
+  // Connect to Boxo
+  connect: (body: { appId: string; redirectUrl?: string }) =>
+    api.post<{
+      connectUrl: string;
+      sessionId: string;
+    }>('/api/boxo/connect', body),
+
+  // Create service order
+  createOrder: (body: {
+    sessionId: string;
+    appId: string;
+    productId: string;
+    quantity: number;
+    metadata?: Record<string, unknown>;
+  }) =>
+    api.post<{
+      orderId: string;
+      status: 'pending' | 'processing' | 'completed' | 'failed';
+      paymentUrl?: string;
+    }>('/api/boxo/service-orders', body),
+
+  // Pay for service order
+  payOrder: (body: {
+    orderId: string;
+    paymentMethod: 'wallet' | 'maviance';
+    pin?: string;
+  }) =>
+    api.post<{
+      success: boolean;
+      transactionId: string;
+      status: 'completed' | 'failed';
+    }>('/api/boxo/service-orders/pay', body),
+
+  // Get order status
+  getOrder: (orderId: string) =>
+    api.get<{
+      order: {
+        id: string;
+        appId: string;
+        productId: string;
+        quantity: number;
+        status: 'pending' | 'processing' | 'completed' | 'failed';
+        amountMinor: number;
+        currency: string;
+        metadata: Record<string, unknown>;
+        createdAt: string;
+        completedAt?: string;
+      };
+    }>(`/api/boxo/service-orders/${orderId}`),
 };

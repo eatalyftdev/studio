@@ -47,6 +47,59 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
 
+      // Boxo Service Orders (eSIM, Gift Cards, Games, Handyman, Nanny)
+      match /boxo_service_orders/{orderId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
+
+      match /esims/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
+
+      match /giftcards/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
+
+      match /game_topups/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
+
+      // Handyman & Nanny Service Orders
+      match /handyman_orders/{docId} {
+        allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+
+      match /nanny_orders/{docId} {
+        allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+
+      // Maviance Transaction Records
+      match /maviance_transactions/{ptn} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+
+      // User Notifications
+      match /notifications/{notifId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid) || isAdmin();
+        allow update: if isOwner(uid) || isAdmin();
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
       // Forward-Compatible Catch-All for Future User Subcollections
       match /{futureSubcollection}/{docId} {
         allow read: if isOwner(uid) || isAdmin();
@@ -109,55 +162,63 @@ service cloud.firestore {
     match /gift_card_brands/{docId} { allow read: if true; allow write: if isAdmin(); }
     match /boxo_apps/{docId} { allow read: if true; allow write: if isAdmin(); }
 
-    // 6. Encrypted System & OAuth Vault Settings (Server Admin SDK only)
-    match /system/{document=**} {
-      allow read, write: if isAdmin();
-    }
-    // 7. Existing Service Verticals & Operational Collections (Zero Regression Guarantee)
+    // 6. Bus Travel & Ticketing
     match /bus/{docId} { allow read: if true; allow write: if isAdmin(); }
     match /busBookings/{docId} {
       allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow create: if isSignedIn();
       allow update, delete: if isAdmin();
     }
+
+    // Hotel Booking (Coming Soon - rules ready)
     match /hotel_bookings/{docId} {
       allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow create: if isSignedIn();
       allow update, delete: if isAdmin();
     }
-    match /food_orders/{docId} {
-      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
-    }
-    match /rides/{docId} {
-      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
-    }
-    match /parcels/{docId} {
-      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
-    }
-    match /handyman_jobs/{docId} {
-      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
-    }
-    match /nanny_jobs/{docId} {
-      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
-    }
-    match /chats/{chatId}/{document=**} {
-      allow read, write: if isSignedIn();
-    }
-    match /payoutRequests/{docId} {
+
+    // Handyman & Nanny Services
+    match /handyman_orders/{docId} {
       allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if isAdmin();
     }
+    match /nanny_orders/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Maviance Transaction Records
+    match /maviance_transactions/{ptn} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // User Notifications
+    match /notifications/{notifId} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) || isAdmin();
+      allow update: if isOwner(uid) || isAdmin();
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // 6. Encrypted System & OAuth Vault Settings (Server Admin SDK only)
+    match /system/{document=**} {
+      allow read, write: if isAdmin();
+    }
+
+    // 7. Legacy Verticals Removed: food_orders, rides, parcels
+    // These collections have been deprecated and removed.
+    // Data may exist in legacy archives but no new writes allowed.
+    match /food_orders/{docId} { allow read: if isAdmin(); allow write: if false; }
+    match /rides/{docId} { allow read: if isAdmin(); allow write: if false; }
+    match /parcels/{docId} { allow read: if isAdmin(); allow write: if false; }
+    match /handyman_jobs/{docId} { allow read: if isAdmin(); allow write: if false; }
+    match /nanny_jobs/{docId} { allow read: if isAdmin(); allow write: if false; }
+
+    // Promo Codes
     match /promo_codes/{docId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
     match /promo_usage/{docId} {
       allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());

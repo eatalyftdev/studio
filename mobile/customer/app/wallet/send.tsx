@@ -1,116 +1,305 @@
-/**
- * Customer app — Send screen (Phase 2).
- * Recipient UID + XAF amount + note → POST /api/wallet/transfer.
- * Tier/limit rejections surface with a verify CTA (server still enforces).
- */
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
-import { useLocaleStore } from '@shared/locale';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { useTheme } from '@shared/ThemeContext';
 import { api, ApiError } from '@shared/api';
+import { useSecureAuth } from '../../hooks/useSecureAuth';
 
-const FEE_RATE = 0.03;
-
-export default function SendScreen() {
+export default function WalletSendScreen() {
   const router = useRouter();
-  const { t } = useLocaleStore();
-  const [recipient, setRecipient] = useState('');
-  const [amountStr, setAmountStr] = useState('');
+  const params = useLocalSearchParams<{ contact?: string; walletId?: string }>();
+  const theme = useTheme();
+  const c = theme?.colors ?? {};
+
+  const [recipient, setRecipient] = useState(
+    String(params.walletId || params.contact || '')
+  );
+  const [amountInput, setAmountInput] = useState('');
   const [note, setNote] = useState('');
-  const [sending, setSending] = useState(false);
+  const [authModalVisible, setAuthModalVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const amount = Math.max(0, Math.round(Number(amountStr.replace(/[^\d]/g, '')) || 0));
-  const fee = Math.round(amount * FEE_RATE);
+  const amountNum = useMemo(() => {
+    const parsed = parseFloat(amountInput.replace(/,/g, '.'));
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
+  }, [amountInput]);
 
-  const submit = async () => {
-    if (!recipient.trim() || amount < 100) {
-      Alert.alert('Check input', 'Recipient and an amount of at least XAF 100 are required.');
+  const feeAmt = useMemo(
+    () => (amountNum > 0 ? Math.max(50, Math.round(amountNum * 0.01)) : 0),
+    [amountNum]
+  );
+  const totalAmt = amountNum + feeAmt;
+
+  const latestRef = useRef({ recipient, amountNum, note, pin: '' });
+  latestRef.current = { ...latestRef.current, recipient, amountNum, note };
+
+  const executeTransfer = useCallback(async () => {
+    const { recipient: toVal, amountNum: amtVal, note: noteVal, pin: pinVal } = latestRef.current;
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res: any = await (api as any).wallet?.send?.({
+        to: toVal.trim().toUpperCase(),
+        amount: amtVal,
+        currency: 'XAF',
+        note: noteVal.trim() || undefined,
+        pin: pinVal || undefined,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setAuthModalVisible(false);
+      setSuccessMsg(
+        res?.message ||
+          `Sent ${amtVal.toLocaleString()} XAF to ${toVal.trim().toUpperCase()}.`
+      );
+      setAmountInput('');
+      setNote('');
+    } catch (err: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err?.message || 'Transfer failed. Please verify recipient and balance.';
+      setErrorMsg(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const secureAuth = useSecureAuth({
+    onSuccess: executeTransfer,
+    onError: (msg: string) => setErrorMsg(msg),
+  });
+  latestRef.current.pin = secureAuth.pin;
+
+  const handleContinue = () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (!recipient.trim()) {
+      setErrorMsg('Enter a valid recipient Wallet ID or phone number.');
       return;
     }
-    setSending(true);
-    try {
-      const j = await api.post<{ ref: string }>('/api/wallet/transfer', {
-        recipientUid: recipient.trim(),
-        amount,
-        note: note.trim() || undefined,
-      });
-      Alert.alert('Sent', `Reference ${j.ref}`, [{ text: 'Done', onPress: () => router.back() }]);
-    } catch (e) {
-      const code = e instanceof ApiError ? e.code : undefined;
-      if (code === 'KYC_TIER_REQUIRED' || code === 'KYC_LIMIT_SINGLE' || code === 'KYC_LIMIT_DAILY' || code === 'KYC_LIMIT_MONTHLY') {
-        Alert.alert('Verification needed', e instanceof Error ? e.message : 'Tier limit reached.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Verify now', onPress: () => router.push('/kyc/' as never) },
-        ]);
-      } else {
-        Alert.alert('Send failed', e instanceof Error ? e.message : 'Try again.');
-      }
-    } finally {
-      setSending(false);
+    if (amountNum <= 0) {
+      setErrorMsg('Enter an amount greater than 0 XAF.');
+      return;
+    }
+    if (secureAuth.locked) {
+      setErrorMsg(`Security lockout active. Try again in ${secureAuth.lockedTime}s.`);
+      return;
+    }
+    secureAuth.setPin('');
+    setAuthModalVisible(true);
+    if (secureAuth.biometricAvailable && secureAuth.mode === 'biometric') {
+      secureAuth.switchToBiometric?.();
     }
   };
 
+  const bg = c.background ?? c.surface ?? '#F7FAF8';
+  const cardBg = c.surfaceContainer ?? c.card ?? '#FFFFFF';
+  const inputBg = c.surfaceContainerLow ?? c.surfaceLight ?? '#F1F4F3';
+  const border = c.outlineVariant ?? c.border ?? '#BDC9C6';
+  const textPrimary = c.onSurface ?? c.textPrimary ?? '#181C1C';
+  const textSecondary = c.onSurfaceVariant ?? c.textSecondary ?? '#3E4947';
+  const primary = c.primary ?? '#005C55';
+  const onPrimary = c.onPrimary ?? '#FFFFFF';
+  const errorColor = c.error ?? '#BA1A1A';
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{t('send_title')}</Text>
+    <ScrollView style={[styles.root, { backgroundColor: bg }]} contentContainerStyle={styles.content}>
+      <View style={styles.topRow}>
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: cardBg, borderColor: border }]}
+          onPress={() => router.back()}
+        >
+          <Ionicons name="arrow-back" size={20} color={textPrimary} />
+        </TouchableOpacity>
+        <Text style={[styles.title, { color: textPrimary }]}>Send Money</Text>
+      </View>
 
-      <Text style={styles.label}>{t('send_recipient')}</Text>
-      <TextInput
-        style={styles.input}
-        value={recipient}
-        onChangeText={setRecipient}
-        placeholder="UID"
-        placeholderTextColor={Colors.muted}
-        autoCapitalize="none"
-        accessibilityLabel={t('send_recipient')}
-      />
+      {errorMsg ? (
+        <View style={[styles.alertBox, { borderColor: errorColor, backgroundColor: cardBg }]}>
+          <Ionicons name="alert-circle" size={18} color={errorColor} />
+          <Text style={[styles.alertText, { color: errorColor }]}>{errorMsg}</Text>
+        </View>
+      ) : null}
 
-      <Text style={styles.label}>{t('send_amount')}</Text>
-      <TextInput
-        style={styles.input}
-        value={amountStr}
-        onChangeText={setAmountStr}
-        keyboardType="numeric"
-        placeholder="0"
-        placeholderTextColor={Colors.muted}
-        accessibilityLabel={t('send_amount')}
-      />
-      {amount > 0 && (
-        <Text style={styles.fee}>Fee XAF {fee.toLocaleString()} · Total XAF {(amount + fee).toLocaleString()}</Text>
-      )}
+      {successMsg ? (
+        <View style={[styles.alertBox, { borderColor: primary, backgroundColor: cardBg }]}>
+          <Ionicons name="checkmark-circle" size={18} color={primary} />
+          <Text style={[styles.alertText, { color: textPrimary }]}>{successMsg}</Text>
+        </View>
+      ) : null}
 
-      <Text style={styles.label}>{t('send_note')}</Text>
-      <TextInput
-        style={styles.input}
-        value={note}
-        onChangeText={setNote}
-        placeholder="Note"
-        placeholderTextColor={Colors.muted}
-        maxLength={140}
-        accessibilityLabel={t('send_note')}
-      />
+      <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+        <Text style={[styles.label, { color: textSecondary }]}>Recipient Wallet ID or Phone</Text>
+        <TextInput
+          style={[styles.input, { backgroundColor: inputBg, color: textPrimary, borderColor: border }]}
+          value={recipient}
+          onChangeText={setRecipient}
+          autoCapitalize="characters"
+          placeholder="WLT-EL-XXXXXX or +237..."
+          placeholderTextColor={textSecondary}
+        />
 
-      <TouchableOpacity
-        style={[styles.cta, (sending || amount < 100) && styles.disabled]}
-        onPress={submit}
-        disabled={sending || amount < 100}
-        accessibilityRole="button"
-        accessibilityLabel={t('send_cta')}
+        <Text style={[styles.label, { color: textSecondary }]}>Amount (XAF)</Text>
+        <TextInput
+          style={[styles.amountInput, { backgroundColor: inputBg, color: textPrimary, borderColor: border }]}
+          value={amountInput}
+          onChangeText={setAmountInput}
+          keyboardType="numeric"
+          placeholder="0"
+          placeholderTextColor={textSecondary}
+        />
+
+        <Text style={[styles.label, { color: textSecondary }]}>Note (Optional)</Text>
+        <TextInput
+          style={[styles.input, { backgroundColor: inputBg, color: textPrimary, borderColor: border }]}
+          value={note}
+          onChangeText={setNote}
+          placeholder="e.g. Bus ticket split"
+          placeholderTextColor={textSecondary}
+        />
+      </View>
+
+      <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+        <View style={styles.summaryRow}>
+          <Text style={[styles.summaryLabel, { color: textSecondary }]}>Transfer Amount</Text>
+          <Text style={[styles.summaryVal, { color: textPrimary }]}>{amountNum.toLocaleString()} XAF</Text>
+        </View>
+        <View style={styles.summaryRow}>
+          <Text style={[styles.summaryLabel, { color: textSecondary }]}>Network Fee (1%)</Text>
+          <Text style={[styles.summaryVal, { color: textPrimary }]}>{feeAmt.toLocaleString()} XAF</Text>
+        </View>
+        <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: border }]}>
+          <Text style={[styles.totalLabel, { color: textPrimary }]}>Total Debit</Text>
+          <Text style={[styles.totalVal, { color: primary }]}>{totalAmt.toLocaleString()} XAF</Text>
+        </View>
+      </View>
+
+      <Pressable
+        style={[styles.cta, { backgroundColor: primary, opacity: loading ? 0.7 : 1 }]}
+        disabled={loading}
+        onPress={handleContinue}
       >
-        <Text style={styles.ctaText}>{sending ? t('send_sending') : t('send_cta')}</Text>
-      </TouchableOpacity>
-    </View>
+        {loading ? (
+          <ActivityIndicator color={onPrimary} />
+        ) : (
+          <>
+            <Ionicons
+              name={secureAuth.biometricAvailable ? 'finger-print' : 'shield-checkmark'}
+              size={18}
+              color={onPrimary}
+            />
+            <Text style={[styles.ctaText, { color: onPrimary }]}>
+              {secureAuth.biometricAvailable ? 'Authorize with Biometrics / PIN' : 'Authorize with Safe PIN'}
+            </Text>
+          </>
+        )}
+      </Pressable>
+
+      <Modal
+        visible={authModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAuthModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: border }]}>
+            <Text style={[styles.modalTitle, { color: textPrimary }]}>Authorize Transfer</Text>
+            <Text style={[styles.modalSub, { color: textSecondary }]}>
+              Confirm transfer of {totalAmt.toLocaleString()} XAF to {recipient.trim().toUpperCase()}
+            </Text>
+
+            {secureAuth.pinError ? (
+              <Text style={{ color: errorColor, fontSize: 12, fontWeight: '600' }}>
+                {secureAuth.pinError}
+              </Text>
+            ) : null}
+
+            <TextInput
+              style={[styles.pinInput, { backgroundColor: inputBg, color: textPrimary, borderColor: border }]}
+              value={secureAuth.pin}
+              onChangeText={secureAuth.setPin}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+              placeholder="••••••"
+              placeholderTextColor={textSecondary}
+            />
+
+            {secureAuth.biometricAvailable ? (
+              <TouchableOpacity
+                style={[styles.bioLink, { borderColor: border }]}
+                onPress={() => secureAuth.switchToBiometric?.()}
+              >
+                <Ionicons name="finger-print" size={18} color={primary} />
+                <Text style={{ color: primary, fontWeight: '700', fontSize: 13 }}>
+                  Use Fingerprint / Face ID
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalBtn, { borderColor: border, borderWidth: 1 }]}
+                onPress={() => setAuthModalVisible(false)}
+              >
+                <Text style={{ color: textPrimary, fontWeight: '700' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, { backgroundColor: primary }]}
+                onPress={() => secureAuth.verifyPin(secureAuth.pin)}
+              >
+                <Text style={{ color: onPrimary, fontWeight: '800' }}>Confirm</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background, padding: Spacing.lg },
-  title: { ...Fonts.extrabold, fontSize: 24, color: Colors.white, marginTop: 48, marginBottom: 8 },
-  label: { ...Fonts.bold, fontSize: 12, color: Colors.muted, marginTop: 14, marginBottom: 6, textTransform: 'uppercase' },
-  input: { backgroundColor: Colors.card, borderRadius: BorderRadius.lg, minHeight: 52, paddingHorizontal: 16, fontSize: 16, color: Colors.white, borderWidth: 1, borderColor: Colors.border },
-  fee: { fontSize: 13, color: Colors.muted, marginTop: 6 },
-  cta: { backgroundColor: Colors.primary, borderRadius: BorderRadius.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
-  disabled: { opacity: 0.5 },
-  ctaText: { ...Fonts.bold, fontSize: 16, color: Colors.white },
+  root: { flex: 1 },
+  content: { padding: 20, paddingTop: 52, paddingBottom: 40, gap: 16 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  backBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 22, fontWeight: '800' },
+  alertBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, borderWidth: 1 },
+  alertText: { flex: 1, fontSize: 13, fontWeight: '600' },
+  card: { borderRadius: 20, padding: 16, gap: 10, borderWidth: 1 },
+  label: { fontSize: 12, fontWeight: '700' },
+  input: { borderRadius: 12, borderWidth: 1, padding: 13, fontSize: 14 },
+  amountInput: { borderRadius: 12, borderWidth: 1, padding: 14, fontSize: 24, fontWeight: '800' },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  summaryLabel: { fontSize: 13 },
+  summaryVal: { fontSize: 13, fontWeight: '700' },
+  totalRow: { borderTopWidth: 1, paddingTop: 10, marginTop: 4 },
+  totalLabel: { fontSize: 14, fontWeight: '800' },
+  totalVal: { fontSize: 16, fontWeight: '900' },
+  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, paddingVertical: 16 },
+  ctaText: { fontSize: 15, fontWeight: '800' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 24 },
+  modalCard: { borderRadius: 24, padding: 20, gap: 12, borderWidth: 1 },
+  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalSub: { fontSize: 13 },
+  pinInput: { borderRadius: 12, borderWidth: 1, padding: 14, fontSize: 20, textAlign: 'center', letterSpacing: 6 },
+  bioLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  modalBtn: { flex: 1, borderRadius: 999, paddingVertical: 13, alignItems: 'center' },
 });
