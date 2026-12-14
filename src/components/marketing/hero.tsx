@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
+import HeroDualPhoneMockup from '@/components/landing/HeroDualPhoneMockup';
 
 const quickActions = [
   { icon: Send, label: 'Send' },
@@ -59,7 +60,7 @@ export function HeroSection() {
         <img
           src="/images/hero-bus-drive.jpg"
           alt=""
-          className="h-full w-full object-cover object-center opacity-20 mix-blend-multiply dark:opacity-15 dark:mix-blend-luminosity"
+          className="h-full w-full object-cover object-center opacity-[0.24] mix-blend-multiply dark:opacity-[0.19] dark:mix-blend-luminosity"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/85 via-background/70 to-background" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(236,19,19,0.14),transparent_60%)]" />
@@ -142,130 +143,7 @@ export function HeroSection() {
           </motion.div>
         </div>
 
-        <motion.div
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 40, rotateY: 8 }}
-          animate={{ opacity: 1, y: 0, rotateY: 0 }}
-          transition={{ duration: 0.65, ease: 'easeOut' }}
-          className="relative mx-auto w-full max-w-[400px]"
-        >
-          <div
-            aria-hidden="true"
-            className="absolute -inset-6 rounded-[3rem] bg-brand-glow opacity-40 blur-3xl"
-          />
-
-          {heroAppImage ? (
-            <div className="relative overflow-hidden rounded-[2.5rem] border border-border/80 bg-surface p-2 shadow-pop">
-              <img
-                src={heroAppImage}
-                alt="EataLyft Mobile App"
-                className="h-auto w-full rounded-[2rem] object-cover"
-              />
-            </div>
-          ) : (
-            <div className="relative rounded-[2.5rem] border border-border/80 bg-gradient-to-b from-surface to-surface-elevated p-3 shadow-pop">
-              <div className="rounded-[2rem] bg-background p-5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex size-9 items-center justify-center rounded-xl bg-brand-gradient text-sm font-extrabold text-white shadow-glow-brand">
-                      E
-                    </span>
-                    <div className="leading-tight">
-                      <p className="text-sm font-bold text-foreground">{t('hero_card_title')}</p>
-                      <p className="text-[11px] text-muted-foreground">{t('hero_card_sub')}</p>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-[10px] font-bold text-success">
-                    <span className="size-1.5 rounded-full bg-success animate-pulse" />
-                    {t('hero_card_live')}
-                  </span>
-                </div>
-
-                <p className="mt-6 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-                  {t('hero_card_balance')}
-                </p>
-                <p className="mt-1 flex items-baseline gap-1.5 text-3xl font-bold tracking-tight text-foreground">
-                  245 000 <span className="text-base font-semibold text-muted-foreground">XAF</span>
-                </p>
-
-                <div className="mt-5 grid grid-cols-4 gap-2">
-                  {quickActions.map(({ icon: Icon, label }, i) => (
-                    <motion.div
-                      key={i}
-                      whileHover={reduced ? undefined : { y: -3, scale: 1.03 }}
-                      className="flex flex-col items-center gap-1.5 rounded-2xl border border-border/60 bg-muted/30 py-3"
-                    >
-                      <span className="inline-flex size-8 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="text-[10px] font-bold text-muted-foreground">{label}</span>
-                    </motion.div>
-                  ))}
-                </div>
-
-                <div className="mt-4 space-y-2">
-                  {activity.map(({ icon: Icon, amount }, i) => (
-                    <motion.div
-                      key={i}
-                      initial={reduced ? undefined : { opacity: 0, x: 16 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.35 + i * 0.1 }}
-                      className="flex items-center justify-between rounded-2xl border border-border/50 bg-muted/20 px-3.5 py-2.5"
-                    >
-                      <span className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
-                        <span className="inline-flex size-6 items-center justify-center rounded-lg bg-brand-soft/70 text-brand">
-                          <Icon className="size-3.5" aria-hidden="true" />
-                        </span>
-                        {t(`hero_activity_${i}`)}
-                      </span>
-                      <span
-                        className={[
-                          'text-xs font-bold',
-                          amount.startsWith('+') ? 'text-success' : 'text-foreground',
-                        ].join(' ')}
-                      >
-                        {amount}
-                      </span>
-                    </motion.div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <motion.div
-            animate={reduced ? undefined : { y: [0, -8, 0] }}
-            transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute -left-10 top-16 hidden rounded-2xl border border-border/70 bg-background/95 p-3 shadow-card backdrop-blur sm:block"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex size-8 items-center justify-center rounded-xl bg-success-soft text-success">
-                <TrendingUp className="size-4" aria-hidden="true" />
-              </span>
-              <div className="leading-tight">
-                <p className="text-xs font-bold text-foreground">USD to XAF</p>
-                <p className="text-[11px] text-success">624.5</p>
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.div
-            animate={reduced ? undefined : { y: [0, 8, 0] }}
-            transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }}
-            className="absolute -right-8 bottom-14 hidden rounded-2xl border border-border/70 bg-background/95 p-3 shadow-card backdrop-blur sm:block"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex size-8 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-              </span>
-              <div className="leading-tight">
-                <p className="text-xs font-bold text-foreground">{t('hero_transfer_ok')}</p>
-                <p className="text-[11px] text-muted-foreground">18 {t('hero_transfer_sec')}</p>
-              </div>
-            </div>
-          </motion.div>
-        </motion.div>
-      </div>
-    </section>
+        <HeroDualPhoneMockup />\n      </div>\n    </section>
   );
 }
 
