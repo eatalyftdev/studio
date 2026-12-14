@@ -17,7 +17,8 @@ export const useFCM = () => {
   const [error, setError] = useState<any | null>(null);
   
   const firebaseApp = useFirebaseApp();
-  const firestore = useFirestore();
+  let firestore: ReturnType<typeof useFirestore> | null = null;
+  try { firestore = useFirestore(); } catch { firestore = null; }
   const { user } = useUser();
   const { isAdmin } = useAdmin();
 

@@ -32,20 +32,16 @@ export function HeroDualPhoneMockup() {
 
   return (
     <div className="relative mx-auto flex items-center justify-center gap-6 py-4 select-none">
-      <Image
-        unoptimized
+      <Image width={900} height={1100} unoptimized
         src="/images/hero/hero-phones-light.jpg"
         alt=""
         className={[base, light, transition, enter, float].filter(Boolean).join(' ')}
-        priority
-      />
-      <Image
-        unoptimized
+        priority />
+      <Image width={900} height={1100} unoptimized
         src="/images/hero/hero-phones-dark.jpg"
         alt=""
         className={[base, dark, transition, enter, float].filter(Boolean).join(' ')}
-        priority
-      />
+        priority />
     </div>
   );
 }
