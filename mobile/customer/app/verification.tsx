@@ -27,6 +27,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { EataTokens } from '@theme/tokens';
 import { HapticButton } from '@shared/components/HapticButton';
 import { Skeleton } from '@shared/components/Skeleton';
+import { api, ApiError } from '@shared/api';
+import * as ExpoLinking from 'expo-linking';
 import { FintechInput, ErrorBanner, triggerErrorFeedback, triggerTapFeedback } from '@components/ui/FintechFeedback';
 
 type VerificationStep = 'personal' | 'document' | 'selfie' | 'review' | 'complete';
@@ -40,6 +42,47 @@ const STEPS: { id: VerificationStep; title: string; subtitle: string; icon: stri
 ];
 
 const DOCUMENT_TYPES = ['national_id', 'passport', 'drivers_license'] as const;
+
+type DiditStatus = 'Approved' | 'Declined' | 'In Review';
+
+interface DiditSessionResponse {
+  sessionId: string;
+  url: string;
+  status: DiditStatus;
+  uid: string;
+  createdAt: number;
+}
+
+interface DiditStatusResponse {
+  sessionId: string;
+  status: DiditStatus;
+  uid?: string;
+  createdAt?: number;
+}
+
+function mapDiditStatus(status: DiditStatus): 'VERIFIED' | 'REJECTED' | 'IN_REVIEW' {
+  switch (status) {
+    case 'Approved':
+      return 'VERIFIED';
+    case 'Declined':
+      return 'REJECTED';
+    case 'In Review':
+      return 'IN_REVIEW';
+  }
+}
+
+function openBrowser(url: string): Promise<{ type: string }> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require
+    const WB = require('expo-web-browser') as {
+      openBrowserAsync: (u: string) => Promise<{ type: string }>;
+    };
+    if (WB?.openBrowserAsync) return WB.openBrowserAsync(url);
+  } catch {
+    // module missing — system browser fallback
+  }
+  return ExpoLinking.openURL(url).then(() => ({ type: 'opened' }));
+}
 
 export default function VerificationScreen() {
   const router = useRouter();
@@ -62,6 +105,11 @@ export default function VerificationScreen() {
   const [documentBack, setDocumentBack] = useState<string | null>(null);
   const [selfie, setSelfie] = useState<string | null>(null);
   const [reviewConfirmed, setReviewConfirmed] = useState(false);
+  const [diditSessionId, setDiditSessionId] = useState<string | null>(null);
+  const [diditStatus, setDiditStatus] = useState<'VERIFIED' | 'REJECTED' | 'IN_REVIEW' | null>(null);
+  const [diditLoading, setDiditLoading] = useState(false);
+  const [diditWorking, setDiditWorking] = useState(false);
+  const diditPolling = useRef(false);
 
   const progressAnim = useRef(new Animated.Value(0)).current;
   const stepAnim = useRef(new Animated.Value(0)).current;
@@ -134,17 +182,74 @@ export default function VerificationScreen() {
     triggerTapFeedback();
     setSubmitting(true);
 
-    try {
-      // Simulate API submission
-      await new Promise(resolve => setTimeout(resolve, 2000));
+    const step = STEPS[stepIndex].id;
+    if (step === 'review') {
+      // Hand off to Didit sandbox KYC; the Didit portal completes identity proofing.
+      setSubmitting(false);
+      await launchDidit(false);
+      return;
+    }
 
-      setStepIndex(STEPS.length - 1); // complete step
+    try {
+      setStepIndex(stepIndex + 1);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e: any) {
       triggerErrorFeedback();
       Alert.alert('Submission Failed', e.message || 'Please try again');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const loadDidit = useCallback(async () => {
+    if (!diditSessionId) {
+      setDiditLoading(false);
+      return;
+    }
+    try {
+      const res = await api.get<DiditStatusResponse>(`/api/kyc/didit/status?sessionId=${encodeURIComponent(diditSessionId)}`);
+      setDiditStatus(mapDiditStatus(res.status));
+    } catch {
+      // offline — keep last status
+    } finally {
+      setDiditLoading(false);
+    }
+  }, [diditSessionId]);
+
+  useEffect(() => {
+    loadDidit().catch(() => setDiditLoading(false));
+  }, [loadDidit]);
+
+  // Deep-link return: eatalyft://kyc/return → poll server truth to terminal.
+  useEffect(() => {
+    const sub = ExpoLinking.addEventListener('url', ({ url }) => {
+      if (!url.startsWith('eatalyft://kyc/return') || diditPolling.current) return;
+      diditPolling.current = true;
+      setDiditLoading(true);
+      loadDidit()
+        .catch(() => {})
+        .finally(() => {
+          diditPolling.current = false;
+          setDiditLoading(false);
+        });
+    });
+    return () => sub.remove();
+  }, [loadDidit]);
+
+  const launchDidit = async (retry: boolean) => {
+    setDiditWorking(true);
+    try {
+      const body: { kind?: string } = {};
+      const res = await api.post<DiditSessionResponse>('/api/kyc/didit/session', body);
+      setDiditSessionId(res.sessionId);
+      if (!res.url) throw new Error('No verification URL returned.');
+      await openBrowser(res.url);
+      await loadDidit();
+    } catch (e: unknown) {
+      triggerErrorFeedback();
+      Alert.alert('Error', e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'Could not start verification.');
+    } finally {
+      setDiditWorking(false);
     }
   };
 
@@ -566,84 +671,105 @@ export default function VerificationScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* ── Header ── */}
-      <View style={styles.header}>
-        <LinearGradient
-          colors={[EataTokens.colors.primary, EataTokens.colors.primaryDark]}
-          style={styles.headerGradient}
-        >
-          <View style={styles.headerContent}>
-            <TouchableOpacity onPress={stepIndex > 0 ? prevStep : () => router.back()} style={styles.backBtn}>
-              <Text style={{ fontSize: 20 }}>←</Text>
-            </TouchableOpacity>
-            <View style={styles.headerCenter}>
-              <Text style={styles.headerTitle}>Identity Verification</Text>
-              <Text style={styles.headerSubtitle}>Step {stepIndex + 1} of {STEPS.length - 1}</Text>
-            </View>
-            <View style={styles.headerRight} />
-          </View>
-        </LinearGradient>
-      </View>
-
-      {/* ── Progress ── */}
-      <View style={styles.progressSection}>
-        {renderProgressBar()}
-        <View style={styles.progressLabels}>
-          {STEPS.slice(0, -1).map((step, i) => (
-            <Text
-              key={step.id}
-              style={[
-                styles.progressLabel,
-                i <= stepIndex && styles.progressLabelActive,
-                i === stepIndex && styles.progressLabelCurrent,
-              ]}
-            >
-              {step.title}
-            </Text>
-          ))}
-        </View>
-      </View>
-
-      {/* ── Step Content ── */}
-      <Animated.View
-        style={[
-          styles.stepContainer,
-          { opacity: stepAnim, transform: [{ translateX: stepAnim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] },
-        ]}
-      >
-        {renderStep()}
-      </Animated.View>
-
-      {/* ── Navigation ── */}
-      {currentStep !== 'complete' && (
-        <View style={styles.navBar}>
-          {stepIndex > 0 && (
-            <HapticButton
-              haptic="light"
-              style={styles.navBtnSecondary}
-              onPress={prevStep}
-            >
-              <Text style={styles.navBtnText}>Back</Text>
-            </HapticButton>
-          )}
+      {diditStatus === 'VERIFIED' ? (
+        <View style={styles.verifiedCard}>
+          <View style={styles.verifiedIcon}>✔</View>
+          <Text style={styles.verifiedTitle}>Account Verified</Text>
+          <Text style={styles.verifiedSub}>
+            Your identity has been verified. You can now withdraw earnings and access all features.
+          </Text>
           <HapticButton
             haptic="heavy"
-            style={[
-              styles.navBtnPrimary,
-              submitting && styles.navBtnDisabled,
-            ]}
-            onPress={stepIndex === STEPS.length - 2 ? handleSubmit : nextStep}
-            disabled={submitting}
+            style={styles.verifiedCta}
+            onPress={() => router.replace('/(tabs)' as never)}
+            accessibilityRole="button"
+            accessibilityLabel="Back to dashboard"
           >
-            {submitting ? (
-              <Text style={styles.navBtnText}>Submitting...</Text>
-            ) : stepIndex === STEPS.length - 2 ? (
-              <Text style={styles.navBtnText}>Submit for Review</Text>
-            ) : (
-              <Text style={styles.navBtnText}>Continue  ›</Text>
-            )}
+            <Text style={styles.verifiedCtaText}>Back to dashboard</Text>
           </HapticButton>
         </View>
+      ) : (
+        <>
+          {/* ── Header ── */}
+          <View style={styles.header}>
+            <LinearGradient
+              colors={[EataTokens.colors.primary, EataTokens.colors.primaryDark]}
+              style={styles.headerGradient}
+            >
+              <View style={styles.headerContent}>
+                <TouchableOpacity onPress={stepIndex > 0 ? prevStep : () => router.back()} style={styles.backBtn}>
+                  <Text style={{ fontSize: 20 }}>←</Text>
+                </TouchableOpacity>
+                <View style={styles.headerCenter}>
+                  <Text style={styles.headerTitle}>Identity Verification</Text>
+                  <Text style={styles.headerSubtitle}>Step {stepIndex + 1} of {STEPS.length - 1}</Text>
+                </View>
+                <View style={styles.headerRight} />
+              </View>
+            </LinearGradient>
+          </View>
+
+          {/* ── Progress ── */}
+          <View style={styles.progressSection}>
+            {renderProgressBar()}
+            <View style={styles.progressLabels}>
+              {STEPS.slice(0, -1).map((step, i) => (
+                <Text
+                  key={step.id}
+                  style={[
+                    styles.progressLabel,
+                    i <= stepIndex && styles.progressLabelActive,
+                    i === stepIndex && styles.progressLabelCurrent,
+                  ]}
+                >
+                  {step.title}
+                </Text>
+              ))}
+            </View>
+          </View>
+
+          {/* ── Step Content ── */}
+          <Animated.View
+            style={[
+              styles.stepContainer,
+              { opacity: stepAnim, transform: [{ translateX: stepAnim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] },
+            ]}
+          >
+            {renderStep()}
+          </Animated.View>
+
+          {/* ── Navigation ── */}
+          {currentStep !== 'complete' && (
+            <View style={styles.navBar}>
+              {stepIndex > 0 && (
+                <HapticButton
+                  haptic="light"
+                  style={styles.navBtnSecondary}
+                  onPress={prevStep}
+                >
+                  <Text style={styles.navBtnText}>Back</Text>
+                </HapticButton>
+              )}
+              <HapticButton
+                haptic="heavy"
+                style={[
+                  styles.navBtnPrimary,
+                  submitting && styles.navBtnDisabled,
+                ]}
+                onPress={stepIndex === STEPS.length - 2 ? handleSubmit : nextStep}
+                disabled={submitting || diditWorking}
+              >
+                {submitting || diditWorking ? (
+                  <Text style={styles.navBtnText}>Submitting...</Text>
+                ) : stepIndex === STEPS.length - 2 ? (
+                  <Text style={styles.navBtnText}>Submit for Review</Text>
+                ) : (
+                  <Text style={styles.navBtnText}>Continue  ›</Text>
+                )}
+              </HapticButton>
+            </View>
+          )}
+        </>
       )}
     </SafeAreaView>
   );
@@ -759,4 +885,11 @@ const styles = StyleSheet.create({
 
   doneBtn: { width: '100%', paddingVertical: EataTokens.spacing.md, borderRadius: EataTokens.radius.xl, backgroundColor: EataTokens.colors.primary, alignItems: 'center', marginTop: EataTokens.spacing.lg },
   doneBtnText: { color: EataTokens.colors.white, fontSize: 15, fontWeight: '800' },
+
+  verifiedCard: { alignItems: 'center', padding: EataTokens.spacing.lg },
+  verifiedIcon: { width: 80, height: 80, borderRadius: 40, backgroundColor: `${EataTokens.colors.success}18`, alignItems: 'center', justifyContent: 'center', marginBottom: EataTokens.spacing.md },
+  verifiedTitle: { color: EataTokens.colors.white, fontSize: 24, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
+  verifiedSub: { color: EataTokens.colors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 18, marginBottom: 24, paddingHorizontal: 16 },
+  verifiedCta: { backgroundColor: EataTokens.colors.primary, borderRadius: EataTokens.radius.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center', width: '100%' },
+  verifiedCtaText: { color: EataTokens.colors.white, fontSize: 16, fontWeight: '800' },
 });
