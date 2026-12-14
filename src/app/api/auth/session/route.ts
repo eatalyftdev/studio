@@ -26,8 +26,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!allowed) return rateLimitResponse(resetAt);
 
   if (!isSessionConfigured()) {
+    console.error('[auth/session] SESSION_JWT_SECRET is missing in environment variables');
     return NextResponse.json(
-      { error: 'server_misconfigured', code: 'SESSION_JWT_SECRET_UNCONFIGURED' },
+      {
+        error: 'server_misconfigured',
+        code: 'SESSION_JWT_SECRET_UNCONFIGURED',
+        message: 'Server session secret is not configured. Contact support or set SESSION_JWT_SECRET.',
+      },
       { status: 503 },
     );
   }
@@ -46,15 +51,33 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   let decoded;
   try {
     decoded = await adminAuth.verifyIdToken(body.idToken);
-  } catch {
-    return NextResponse.json({ error: 'invalid_id_token' }, { status: 401 });
+  } catch (err) {
+    console.error('[auth/session] verifyIdToken failed:', err instanceof Error ? err.message : err);
+    return NextResponse.json(
+      {
+        error: 'invalid_id_token',
+        code: 'INVALID_ID_TOKEN',
+        message: 'Your authentication token expired or is invalid. Please sign in again.',
+      },
+      { status: 401 },
+    );
   }
 
-  // Enforce email verification for email/password sign-ins
+  // Enforce email verification for standard email/password sign-ins (exempt super_admin / admin bootstrap)
   const signInProvider = decoded.firebase?.sign_in_provider;
-  if (signInProvider === 'password' && decoded.email && !decoded.email_verified) {
+  const bootstrapEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
+  const isBootstrapAdmin = Boolean(bootstrapEmail && decoded.email && decoded.email.toLowerCase() === bootstrapEmail);
+  const claimRole = typeof decoded.role === 'string' ? canonicalRole(decoded.role) : '';
+  const isPrivilegedRole = isBootstrapAdmin || claimRole === 'admin' || claimRole === 'super_admin';
+
+  if (signInProvider === 'password' && decoded.email && !decoded.email_verified && !isPrivilegedRole) {
+    console.warn('[auth/session] Blocked unverified email login:', decoded.email);
     return NextResponse.json(
-      { error: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email address before signing in.' },
+      {
+        error: 'EMAIL_NOT_VERIFIED',
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Your email address is not verified yet. Please check your inbox for the verification link.',
+      },
       { status: 403 },
     );
   }
@@ -73,7 +96,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (snap.exists) {
       const data = snap.data() || {};
       if (data.status === 'suspended' || data.status === 'banned') {
-        return NextResponse.json({ error: 'account_suspended' }, { status: 403 });
+        return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Please contact EataLyft support.' }, { status: 403 });
       }
       if (typeof data.role === 'string' && data.role) {
         resolvedRole = canonicalRole(data.role);

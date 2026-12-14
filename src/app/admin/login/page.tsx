@@ -85,6 +85,7 @@ function AdminLoginForm() {
       const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim().toLowerCase(), password);
       const idToken = await getIdToken(credential.user, true);
 
+      let sessionErrorMsg = '';
       const res = await fetch('/api/auth/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -94,6 +95,12 @@ function AdminLoginForm() {
       if (!res.ok) {
         await firebaseSignOut(firebaseAuth);
         const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        console.error('[admin/login] /api/auth/session error:', res.status, body);
+        throw new Error(String(body?.message || body?.error || 'Session creation failed. Please try again.'));
+      }
+        sessionErrorMsg = String(body?.message || body?.error || '');
+        if (!res.ok) console.error('[admin/login] /api/auth/session failed:', res.status, body);
         setError(body.detail || copy.session);
         return;
       }
