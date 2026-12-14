@@ -1,3 +1,8 @@
+/**
+ * Bearer-token auth hook for API clients only. Browser web routes use the
+ * Firebase-backed HTTP-only MariaDB session cookie via /api/auth/session;
+ * do not wire this hook into customer/admin web login pages.
+ */
 'use client';
 
 /**

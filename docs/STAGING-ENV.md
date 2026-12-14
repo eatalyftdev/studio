@@ -1,7 +1,8 @@
-# Staging / Preview environment
+# Historical Staging / Preview Environment Audit
 
-Scope: Vercel **Preview** and **Development** deployments. Production is a
-separate environment and is not covered by the "can be blank" guidance below.
+> **Historical snapshot — 2026-10-19.** This document records an earlier Vercel/Supabase staging investigation. It is not the current deployment or data-isolation specification. Its Supabase-first assumptions and its earlier recommendation not to use a staging subdomain are superseded by [STAGING-ISOLATION-AND-ACCEPTANCE.md](./STAGING-ISOLATION-AND-ACCEPTANCE.md). The currently approved web staging hostname is `staging.eatalyft.cm`; the approved architecture uses the VPS release flow and isolated Firebase staging data stores. Do not use this historical document as a provisioning checklist.
+
+Scope of the historical checks below: Vercel **Preview** and **Development** deployments.
 
 Verified: 2026-10-19 on `security/interim-admin-guards` (`a6d1bb6d`) with a
 local Firebase Auth/Firestore emulator. The temporary emulator hook used for

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * /admin/payments/cards — Card Issuing status.
+ * /admin/payments/cards — Card acceptance readiness.
  *
  * No issuer is wired today: this page shows the honest state plus the
  * provider registry filtered to card-capable entries, so the moment an
@@ -37,15 +37,15 @@ export default function CardsPage() {
   return (
     <div>
       <AdminPageHeader
-        title={T('adm_cards_t', 'Card Issuing')}
-        sub={T('adm_cards_s', 'Visa/Mastercard issuance is not connected. Register a card-capable provider to begin.')}
+        title={T('adm_cards_t', 'Card Acceptance')}
+        sub={T('adm_cards_s', 'No card acquirer is connected. Card acceptance is separate from issuing physical or virtual cards.')}
       />
       <div className="mb-4 rounded-2xl border border-warning/30 bg-warning-soft/40 p-4 text-sm">
         <StatusBadge status="not connected" />
         <p className="mt-2 text-muted-foreground">
-          No issuer API is wired. Configure one under{' '}
+          No card-acquiring API or verified payment callback is wired. Configure an approved acquirer under{' '}
           <Link href="/admin/payments?tab=providers" className="font-semibold text-brand hover:underline">Payment Providers</Link>{' '}
-          (add a `cards: true` field) and it will appear below.
+          (add a card-acceptance capability flag) and it will appear below.
         </p>
       </div>
       <AdminTable<Row>
@@ -56,7 +56,7 @@ export default function CardsPage() {
         rows={rows}
         loading={loading}
         searchKeys={['name']}
-        emptyHint={T('adm_cards_empty', 'No card-capable providers registered.')}
+        emptyHint={T('adm_cards_empty', 'No card-acquiring providers registered.')}
       />
     </div>
   );

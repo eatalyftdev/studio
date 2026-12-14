@@ -36,7 +36,7 @@ export type {
   BoxoHostPaymentStatusInput,
 } from './boxo.schemas';
 export {
-  FirestoreBoxoOrderStore,
+  MariaDbBoxoOrderStore,
   MemoryBoxoOrderStore,
 } from './boxo.order.store';
 export type {
@@ -94,17 +94,17 @@ export type { ServiceOrderStore as IServiceOrderStore } from './service-order.st
 export { FirestoreServiceOrderStore, MemoryServiceOrderStore } from './service-order.store';
 
 import { boxoClient } from './boxo.client';
-import { FirestoreBoxoOrderStore } from './boxo.order.store';
+import { MariaDbBoxoOrderStore } from './boxo.order.store';
 import { FirestoreServiceOrderStore } from './service-order.store';
 import { WalletSettlement } from './boxo.settlement';
 import type { BoxoCompleteOrderRequest, BoxoCompleteOrderResponse } from './boxo.types';
 import type { BoxoOrderServiceDeps } from './boxo.order.service';
 import type { ServiceOrderDeps } from './service-order.service';
 
-/** Production wiring for the order service (Firestore store + wallet settlement). */
+/** Production wiring for the order service (MariaDB store + double-entry wallet settlement). */
 export function boxoOrderDeps(): BoxoOrderServiceDeps {
   return {
-    store: new FirestoreBoxoOrderStore(),
+    store: new MariaDbBoxoOrderStore(),
     settlement: new WalletSettlement(),
     boxo: {
       // Constructed lazily so a missing Boxo config fails inside the guarded

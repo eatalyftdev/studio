@@ -9,7 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2/promise';
-import { dbQuery } from '@/lib/db/mysql';
+import { dbExecute, dbQuery } from '@/lib/db/mysql';
 import { verifyToken, getClientIp, serverRateLimit, rateLimitResponse } from '@/lib/api-auth';
 import { boxoClient, BoxoError, loadBoxoConfig } from '@/lib/boxo';
 import { logger } from '@/lib/server-logger';
@@ -73,8 +73,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error_code: 'USER_NOT_FOUND' }, { status: 404 });
     }
 
-    const email = user.email_verified_at && user.email ? user.email.trim().toLowerCase() : undefined;
-    const phone = user.phone_verified_at && user.phone ? user.phone.trim() : undefined;
+    const emailCandidate = user.email_verified_at && user.email
+      ? user.email.trim().toLowerCase()
+      : undefined;
+    const email = emailCandidate && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCandidate)
+      ? emailCandidate
+      : undefined;
+    const phoneCandidate = user.phone_verified_at && user.phone ? user.phone.trim() : undefined;
+    const phone = phoneCandidate && /^\+[1-9]\d{7,14}$/.test(phoneCandidate)
+      ? phoneCandidate
+      : undefined;
     if (!email && !phone) {
       return NextResponse.json({ error_code: 'VERIFIED_CONTACT_REQUIRED' }, { status: 403 });
     }
@@ -100,6 +108,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       });
       return NextResponse.json({ error_code: 'BOXO_CONNECT_FAILED' }, { status: 502 });
     }
+
+    // The SDK invokes this gateway only after the user accepts the consent
+    // screen. Keep a MariaDB audit record; Boxo remains the consent authority.
+    await dbExecute(
+      `INSERT INTO boxo_consents
+       (uid,app_id,client_id,consent_version,consented_at,revoked_at,source)
+       VALUES (?,?,?,'direct-v1',UTC_TIMESTAMP(3),NULL,'boxo_sdk')
+       ON DUPLICATE KEY UPDATE
+         client_id=VALUES(client_id),
+         consent_version=VALUES(consent_version),
+         consented_at=UTC_TIMESTAMP(3),
+         revoked_at=NULL,
+         source='boxo_sdk'`,
+      [user.uid, parsed.data.app_id, config.clientId],
+    );
 
     return NextResponse.json(
       { token: tokens.token, refresh_token: tokens.refresh_token },

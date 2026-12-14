@@ -54,7 +54,10 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
         `SELECT p.slug FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id
          WHERE rp.role_id=?`,[roleId],
       );
-      const privilegedPermissions=new Set(['admins.manage','roles.manage','roles.assign','finance.manage','settings.manage']);
+      const privilegedPermissions=new Set([
+        'admins.manage','roles.manage','permissions.manage','roles.assign',
+        'users.manage','finance.manage','settings.manage','fees.manage','pricing.manage',
+      ]);
       const carriesPrivilegedAccess=(permissionRows as Array<{slug:string}>).some(row=>privilegedPermissions.has(row.slug));
       if(carriesPrivilegedAccess && gate.auth.role!=='superadmin')
         throw new Error('PRIVILEGED_ROLE_ASSIGNMENT_RESTRICTED');

@@ -1,21 +1,20 @@
 /**
- * EataLyft Payments — server-side fee rule (single source of truth).
+ * Legacy payment-protocol fee compatibility layer.
  *
- * The 2% protocol fee is computed HERE and in the API routes that import this
- * module. UI code must never hardcode it — it reads fee/total from the
- * server quote (`GET /api/payments/quote`) and the poll endpoint.
+ * The old hardcoded 2% surcharge is retired. Service pricing now comes from
+ * src/lib/pricing/service-pricing.ts and is applied with a service-aware
+ * immutable quote. Do not reintroduce a generic payment-method surcharge here.
  */
 
-const PROTOCOL_FEE_RATE = 0.02;
+/** Legacy constant retained for callers; no generic protocol fee is charged. */
+export const PROTOCOL_FEE_RATE = 0;
 
-/** Whole-XAF protocol fee for a net amount (minor units, integer in/out). */
 export function protocolFeeFor(amountMinor: number): number {
-  const net = Math.max(0, Math.floor(Number(amountMinor) || 0));
-  return Math.ceil(net * PROTOCOL_FEE_RATE);
+  void amountMinor;
+  return 0;
 }
 
-/** Total to charge (net + fee), whole XAF. */
+/** Legacy helper now returns the original amount; service-aware fees are separate. */
 export function totalFor(amountMinor: number): number {
-  const net = Math.max(0, Math.floor(Number(amountMinor) || 0));
-  return net + protocolFeeFor(net);
+  return Math.max(0, Math.floor(Number(amountMinor) || 0));
 }

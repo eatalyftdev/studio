@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runInBackground } from '@/lib/background';
 import { getDb } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { createHash } from 'node:crypto';
 import { verifyToken } from '@/lib/api-auth';
+import { loadCommissionRates } from '@/lib/commission-loader';
+import { calculateCommission } from '@/lib/commission-engine';
 import { logger } from '@/lib/server-logger';
 import { notifyFoodOrderDelivered } from '@/lib/whatsapp/triggers/foodOrder';
 import { notifyParcelDelivered } from '@/lib/whatsapp/triggers/parcel';
@@ -44,11 +47,22 @@ export async function POST(request: NextRequest) {
 
     const serviceRef = db.collection(collectionMap[type] || 'missions').doc(serviceId);
 
+    const commissionRates = await loadCommissionRates();
+    const callerUid = authResult.decoded.uid;
+    const callerRole = String((authResult.decoded as any).role ?? '');
+    const isAdminCaller = ['admin', 'super_admin', 'superadmin'].includes(callerRole) ||
+      (authResult.decoded as any).admin === true;
+
     const result = await db.runTransaction(async (tx: import('firebase-admin/firestore').Transaction) => {
       // ── 1. ATOMIC READS ──────────────────────────────────────────────
       const sSnap = await tx.get(serviceRef);
       if (!sSnap.exists) throw new Error('Service record not found.');
       const sData = sSnap.data()!;
+      const isServiceParty = [
+        sData.userId, sData.driverId, sData.agentId, sData.vendorId,
+        sData.handymanId, sData.nannyId, sData.agencyId, sData.hotelId,
+      ].includes(callerUid);
+      if (!isServiceParty && !isAdminCaller) throw new Error('FORBIDDEN');
 
       if (sData.status === 'delivered' || sData.status === 'completed') {
         return { success: true, message: 'Already settled.' };
@@ -64,6 +78,9 @@ export async function POST(request: NextRequest) {
 
       const totalFare = Number(sData.totalAmount || sData.price || sData.totalCost || sData.estimatedCost || 0);
       const discountAmount = Number(sData.discountAmount || sData.discount || 0);
+      const platformFeeAmount = Math.max(0, Number(sData.platformFeeAmount ?? sData.taxAmount ?? 0));
+      const platformFeeSettled = sData.platformFeeSettled === true;
+      const serviceBaseAmount = Math.max(0, totalFare - platformFeeAmount);
       const paymentMethod: string = sData.paymentMethod || 'cash'; // wallet | cash | momo
 
       // ── 2. SPLIT CALCULATIONS ────────────────────────────────────────
@@ -74,6 +91,9 @@ export async function POST(request: NextRequest) {
       let mainPartnerId: string | null = null;
       let secondaryPartnerId: string | null = null;
       let mainPartnerRole = '';
+      let platformCut = 0;
+      let commissionRate = 0;
+      let commissionFixedFee = 0;
 
       switch (type) {
         case 'food': {
@@ -81,18 +101,31 @@ export async function POST(request: NextRequest) {
           const menuSubtotal = items.reduce((acc: number, item: { price: number | string; quantity?: number }) => acc + (Number(item.price) * (item.quantity || 1)), 0);
           const deliveryFee = Number(sData.deliveryFee || 0);
           secondaryPartnerYield = menuSubtotal;
-          mainPartnerYield = Math.floor(deliveryFee * 0.75);
+          const foodCommission = calculateCommission('food', deliveryFee, commissionRates.food);
+          mainPartnerYield = foodCommission.partnerPayout;
+          platformCut = foodCommission.commissionAmount;
+          commissionRate = foodCommission.percentage;
+          commissionFixedFee = foodCommission.fixedFee;
           if (sData.agentId) { mainPartnerRef = db.collection('agents').doc(sData.agentId); mainPartnerId = sData.agentId; mainPartnerRole = 'agent'; }
           if (sData.vendorId) { secondaryPartnerRef = db.collection('wallets').doc(sData.vendorId); secondaryPartnerId = sData.vendorId; }
           break;
         }
-        case 'parcel':
-          mainPartnerYield = Math.floor(totalFare * 0.75);
+        case 'parcel': {
+          const parcelCommission = calculateCommission('parcel', serviceBaseAmount, commissionRates.parcel);
+          mainPartnerYield = parcelCommission.partnerPayout;
+          platformCut = parcelCommission.commissionAmount;
+          commissionRate = parcelCommission.percentage;
+          commissionFixedFee = parcelCommission.fixedFee;
           if (sData.agentId) { mainPartnerRef = db.collection('agents').doc(sData.agentId); mainPartnerId = sData.agentId; mainPartnerRole = 'agent'; }
           break;
+        }
         case 'handyman':
         case 'nanny': {
-          mainPartnerYield = Math.floor(totalFare * 0.95);
+          const commission = calculateCommission(type, serviceBaseAmount, commissionRates[type]);
+          mainPartnerYield = commission.partnerPayout;
+          platformCut = commission.commissionAmount;
+          commissionRate = commission.percentage;
+          commissionFixedFee = commission.fixedFee;
           const proId = sData.handymanId || sData.nannyId;
           if (proId) {
             mainPartnerRef = db.collection(type === 'handyman' ? 'handymen' : 'nannies').doc(proId);
@@ -102,16 +135,26 @@ export async function POST(request: NextRequest) {
           break;
         }
         case 'bus':
-          mainPartnerYield = totalFare;
-          if (sData.agencyId) { mainPartnerRef = db.collection('wallets').doc(sData.agencyId); mainPartnerId = sData.agencyId; mainPartnerRole = 'agency'; }
+          // Bus booking already credits the agency and the 200 XAF/seat fee.
+          // Completion must only change ticket state, never pay the agency twice.
+          mainPartnerYield = 0;
+          platformCut = 0;
           break;
         case 'hotel':
-          mainPartnerYield = totalFare;
+          mainPartnerYield = serviceBaseAmount;
           if (sData.hotelId) { mainPartnerRef = db.collection('wallets').doc(sData.hotelId); mainPartnerId = sData.hotelId; mainPartnerRole = 'hotel'; }
           break;
       }
 
-      const platformCut = totalFare - mainPartnerYield - secondaryPartnerYield;
+      if (type !== 'bus' && mainPartnerYield > 0 && !mainPartnerId) {
+        throw new Error('PARTNER_NOT_ASSIGNED');
+      }
+      if (secondaryPartnerYield > 0 && !secondaryPartnerId) {
+        throw new Error('SECONDARY_PARTNER_NOT_ASSIGNED');
+      }
+
+      // Platform commission is separate from the customer-facing Platform Fee.
+      // The latter is collected at checkout; commission is withheld from partner earnings here.
 
       // ── 3. ATOMIC WRITES ─────────────────────────────────────────────
 
@@ -258,26 +301,162 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // F. Platform fee transaction (transparency)
-      if (platformCut > 0) {
+      // F. Credit EataLyft commission and any Platform Fee not credited at checkout.
+      const feeToCredit = platformFeeSettled || (paymentMethod === 'wallet' && sData.paymentStatus === 'paid') ? 0 : platformFeeAmount;
+      const totalPlatformCredit = platformCut + feeToCredit;
+      if (totalPlatformCredit > 0) {
+        if (!ADMIN_UID) throw new Error('PLATFORM_WALLET_NOT_CONFIGURED');
         const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
-        tx.set(adminWalletRef, { balance: FieldValue.increment(platformCut), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        tx.set(adminWalletRef, {
+          balance: FieldValue.increment(totalPlatformCredit),
+          updatedAt: FieldValue.serverTimestamp(),
+          currency: 'XAF',
+        }, { merge: true });
+        tx.set(db.collection('users').doc(ADMIN_UID), {
+          'wallet.balance': FieldValue.increment(totalPlatformCredit),
+        }, { merge: true });
+      }
 
-        const platformTxRef = db.collection('transactions').doc();
-        tx.set(platformTxRef, {
-          id: platformTxRef.id,
+      if (platformCut > 0) {
+        const commissionTxRef = db.collection('transactions').doc();
+        tx.set(commissionTxRef, {
+          id: commissionTxRef.id,
+          userId: ADMIN_UID,
           serviceType: type.toUpperCase(),
           serviceId,
-          userId: sData.userId,
-          category: 'platform_fee',
+          partnerId: mainPartnerId,
+          category: 'partner_commission',
           type: 'credit',
           method: 'internal',
           amount: platformCut,
-          description: `Platform fee for ${type} #${serviceId.substring(0, 8).toUpperCase()}`,
+          commissionRate,
+          commissionFixedFee,
+          description: `Partner commission (${commissionRate}%) for ${type} #${serviceId.substring(0, 8).toUpperCase()}`,
           paymentMethod,
           status: 'completed',
           transactionDate: FieldValue.serverTimestamp(),
         });
+      }
+
+      if (feeToCredit > 0) {
+        const platformFeeTxRef = db.collection('transactions').doc();
+        tx.set(platformFeeTxRef, {
+          id: platformFeeTxRef.id,
+          userId: ADMIN_UID,
+          serviceType: type.toUpperCase(),
+          serviceId,
+          category: 'platform_fee',
+          type: 'credit',
+          method: 'internal',
+          amount: feeToCredit,
+          description: `Platform Fee for ${type} #${serviceId.substring(0, 8).toUpperCase()}`,
+          paymentMethod,
+          status: 'completed',
+          transactionDate: FieldValue.serverTimestamp(),
+        });
+      }
+
+      // Append a balanced settlement journal. Wallet payments already have a
+      // checkout journal; debit service-clearing here. External/cash and any
+      // unpaid-wallet path debit their corresponding source account.
+      const settlementJournalId = createHash('sha256')
+        .update(`${type}:${serviceId}`)
+        .digest('hex')
+        .slice(0, 32);
+      const ledger = db.collection('financial_ledger');
+      if (type !== 'bus') {
+        const sourceAccountType =
+          paymentMethod === 'wallet'
+            ? (sData.paymentStatus === 'paid' ? 'service_clearing' : 'customer_wallet')
+            : paymentMethod === 'momo'
+              ? 'maviance_clearing'
+              : 'cash_clearing';
+        const sourceDebit = paymentMethod === 'wallet' && sData.paymentStatus === 'paid'
+          ? serviceBaseAmount
+          : totalFare;
+
+        tx.create(ledger.doc(`service-settlement-${settlementJournalId}-source`), {
+          journalId: `service-settlement-${settlementJournalId}`,
+          accountType: sourceAccountType,
+          accountId: sourceAccountType === 'customer_wallet' ? sData.userId : 'eatalyft',
+          direction: 'debit',
+          amountXaf: sourceDebit,
+          currency: 'XAF',
+          service: type,
+          reference: serviceId,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+
+        // Food partners are paid on their full menu/delivery components; the
+        // promotional discount is an explicit platform-funded subsidy.
+        if (type === 'food' && discountAmount > 0) {
+          tx.create(ledger.doc(`service-settlement-${settlementJournalId}-promo-subsidy`), {
+            journalId: `service-settlement-${settlementJournalId}`,
+            accountType: 'promotion_subsidy',
+            accountId: sData.promoId || 'platform',
+            direction: 'debit',
+            amountXaf: discountAmount,
+            currency: 'XAF',
+            service: type,
+            reference: serviceId,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+
+        if (mainPartnerYield > 0 && mainPartnerId) {
+          tx.create(ledger.doc(`service-settlement-${settlementJournalId}-main`), {
+            journalId: `service-settlement-${settlementJournalId}`,
+            accountType: 'partner_wallet',
+            accountId: mainPartnerId,
+            direction: 'credit',
+            amountXaf: mainPartnerYield,
+            currency: 'XAF',
+            service: type,
+            reference: serviceId,
+            commissionRate,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+        if (secondaryPartnerYield > 0 && secondaryPartnerId) {
+          tx.create(ledger.doc(`service-settlement-${settlementJournalId}-secondary`), {
+            journalId: `service-settlement-${settlementJournalId}`,
+            accountType: 'partner_wallet',
+            accountId: secondaryPartnerId,
+            direction: 'credit',
+            amountXaf: secondaryPartnerYield,
+            currency: 'XAF',
+            service: type,
+            reference: serviceId,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+        if (platformCut > 0) {
+          tx.create(ledger.doc(`service-settlement-${settlementJournalId}-commission`), {
+            journalId: `service-settlement-${settlementJournalId}`,
+            accountType: 'platform_wallet',
+            accountId: ADMIN_UID,
+            direction: 'credit',
+            amountXaf: platformCut,
+            currency: 'XAF',
+            service: type,
+            reference: serviceId,
+            commissionRate,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+        if (feeToCredit > 0) {
+          tx.create(ledger.doc(`service-settlement-${settlementJournalId}-platform-fee`), {
+            journalId: `service-settlement-${settlementJournalId}`,
+            accountType: 'platform_wallet',
+            accountId: ADMIN_UID,
+            direction: 'credit',
+            amountXaf: feeToCredit,
+            currency: 'XAF',
+            service: type,
+            reference: serviceId,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
       }
 
       // G. Finalize service record
@@ -286,6 +465,11 @@ export async function POST(request: NextRequest) {
         completedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
         paymentStatus: 'paid',
+        platformFeeSettled: true,
+        platformFeeAmount,
+        commissionAmount: platformCut,
+        commissionRate,
+        commissionFixedFee,
       });
 
       return {

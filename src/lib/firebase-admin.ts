@@ -11,7 +11,7 @@
 import { initializeApp, getApps, cert, SDK_VERSION, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { FIRESTORE_DATABASE_ID, firestoreDatabaseId } from './firebase/database-id';
+import { firestoreDatabaseId, firebaseDeploymentEnvironment, assertFirestoreDatabaseForEnvironment } from './firebase/database-id';
 
 let _app: App | null = null;
 let _db: Firestore | null = null;
@@ -40,7 +40,42 @@ function logColdStartOnce(): void {
   );
 }
 
+function assertConfiguredFirebaseProjectMatchesClient(): void {
+  const clientProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  let serverProjectId = process.env.FIREBASE_PROJECT_ID;
+  if (!serverProjectId && process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
+    try {
+      serverProjectId = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY).project_id;
+    } catch {
+      // The service-account parser below will report invalid credentials.
+    }
+  }
+  if (serverProjectId && clientProjectId && serverProjectId !== clientProjectId) {
+    throw new Error('[firebase-admin] Server and client Firebase project IDs do not match.');
+  }
+}
+
+function resolveRealtimeDatabaseUrl(projectId?: string): string | undefined {
+  const environment = firebaseDeploymentEnvironment(
+    process.env.EATALYFT_ENVIRONMENT,
+    process.env.NODE_ENV,
+  );
+  const productionUrl = process.env.FIREBASE_DATABASE_URL ||
+    (projectId ? `https://${projectId}-default-rtdb.firebaseio.com` : undefined);
+  const stagingUrl = process.env.STAGING_FIREBASE_DATABASE_URL;
+  if (environment === 'staging') {
+    if (!stagingUrl || stagingUrl === productionUrl) {
+      throw new Error('[firebase-admin] Staging must use a separately provisioned Realtime Database instance.');
+    }
+    return stagingUrl;
+  }
+  return productionUrl;
+}
+
 export function getAdminApp(): App | null {
+  assertConfiguredFirebaseProjectMatchesClient();
+  const configuredProjectId = process.env.FIREBASE_PROJECT_ID;
+  const databaseURL = resolveRealtimeDatabaseUrl(configuredProjectId);
   if (_app) return _app;
   const existing = getApps();
   if (existing.length > 0) { _app = existing[0]; return _app; }
@@ -67,7 +102,7 @@ export function getAdminApp(): App | null {
     if (projectId && clientEmail && privateKey) {
       _app = initializeApp({
         credential: cert({ projectId, clientEmail, privateKey }),
-        databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
+        databaseURL,
       });
       logColdStartOnce();
       return _app;
@@ -75,7 +110,11 @@ export function getAdminApp(): App | null {
 
     const jsonKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     if (jsonKey) {
-      _app = initializeApp({ credential: cert(JSON.parse(jsonKey)) });
+      const serviceAccount = JSON.parse(jsonKey);
+      _app = initializeApp({
+        credential: cert(serviceAccount),
+        databaseURL: resolveRealtimeDatabaseUrl(serviceAccount.project_id),
+      });
       logColdStartOnce();
       return _app;
     }
@@ -96,25 +135,20 @@ export function getAdminAuth(): Auth | null {
 
 /**
  * Firebase Admin Firestore instance — the ONE server accessor.
- * Targets the canonical database from src/lib/firebase/database-id.ts —
- * `(default)` on this project, never the `eatalyft` instance from project
- * `eatalyft237` (targeting that was the NOT_FOUND root cause).
- *
- * In production a non-`(default)` resolution is a loud throw, never a
- * silent wrong-database client: every Firestore read against a database
- * that does not exist surfaces as code 5 NOT_FOUND.
+ * Production is pinned to (default); staging must explicitly target a
+ * separately provisioned named database in the same Firebase project.
+ * Environment/database mismatches fail closed before any read or write.
  */
 export function getAdminFirestore(): Firestore | null {
   if (_db) return _db;
   const app = getAdminApp();
   if (!app) return null;
   const dbId = firestoreDatabaseId();
-  if (process.env.NODE_ENV === 'production' && dbId !== FIRESTORE_DATABASE_ID) {
-    throw new Error(
-      `[firestore] FATAL: resolved database id "${dbId}" is not the expected "${FIRESTORE_DATABASE_ID}". ` +
-      `Refusing to serve reads against a database that does not exist (would surface as 5 NOT_FOUND).`
-    );
-  }
+  const environment = firebaseDeploymentEnvironment(
+    process.env.EATALYFT_ENVIRONMENT,
+    process.env.NODE_ENV,
+  );
+  assertFirestoreDatabaseForEnvironment(environment, dbId);
   const db = getFirestore(app, dbId);
   // Applied once, before first use (settings() throws after any operation).
   // Audit/notification writes must never fail because an optional field such as

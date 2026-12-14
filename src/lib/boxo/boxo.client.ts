@@ -6,13 +6,15 @@
  *   • `POST /api/v1/orders/complete-order/` — settlement callback after the
  *     host processes the user's payment (BoxoPayments step 3).
  *   • `POST /api/v1/connect/` — identity handoff for Boxo Connect.
+ *   • `POST /api/v1/accounts/consent/revoke/` — revoke miniapp consent.
  *
  * The `create-order-payment` / `get-payment-status` routes are the OPPOSITE
  * direction: Boxo calls EataLyft. Those live in
  * `src/app/api/integrations/boxo/order-payments/`, not in this client.
  *
- * Authentication is HTTP Basic `base64(client_id:secret_key)` as documented at
- * https://boxo.mintlify.app/host-apps/BoxoPayments. Never log secrets.
+ * Host-app payment callbacks use the configured host credential scheme. Direct
+ * Connect and consent use Boxo's partnership-level auth configuration (for
+ * example outbound IP allowlisting or request signing). Never log secrets.
  */
 import { BOXO_NOT_CONFIGURED, BoxoError } from './boxo.errors';
 import type {
@@ -38,6 +40,8 @@ export interface BoxoRequestOptions {
   query?: Record<string, string>;
   /** Correlation id forwarded to Boxo for traceability. */
   correlationId?: string;
+  /** Override the configured host credential header for partnership-auth endpoints. */
+  auth?: boolean;
 }
 
 export class BoxoPlatformClient {
@@ -61,7 +65,7 @@ export class BoxoPlatformClient {
       method: opts.method ?? 'POST',
       headers: {
         'User-Agent': USER_AGENT,
-        Authorization: basicAuth(this.clientId, this.clientSecret),
+        ...(opts.auth === false ? {} : { Authorization: basicAuth(this.clientId, this.clientSecret) }),
         'Content-Type': 'application/json',
         Accept: 'application/json',
         ...(opts.correlationId ? { 'x-correlation-id': opts.correlationId } : {}),
@@ -100,8 +104,45 @@ export class BoxoPlatformClient {
   }
 
   /** `POST /api/v1/connect/` — identity handoff (host already knows user). */
-  async connect(body: BoxoConnectRequest): Promise<BoxoConnectResponse> {
-    return this.request('/connect/', { method: 'POST', body });
+  async connect(request: BoxoConnectRequest): Promise<BoxoConnectResponse> {
+    // The Direct Connect reference schema names this field "user_data", while
+    // one published example uses "user". Default to the schema; allow the
+    // Boxo sandbox-confirmed variant to be selected without changing code.
+    const userField = process.env.BOXO_CONNECT_USER_FIELD?.trim().toLowerCase() === 'user'
+      ? 'user'
+      : 'user_data';
+    const body = userField === 'user'
+      ? { client_id: request.client_id, app_id: request.app_id, user: request.user_data }
+      : request;
+    // Direct Connect uses partnership-level IP allowlisting or request signing,
+    // not the Host App Basic-auth header used by the inbound payment callbacks.
+    return this.request('/connect/', { method: 'POST', body, auth: false });
+  }
+
+  /** Check the platform's consent state for a host user and miniapp. */
+  async getConsent(params: { appId: string; userReference: string }): Promise<{ is_consented: boolean }> {
+    return this.request('/accounts/consent/get_consent/', {
+      method: 'GET',
+      auth: false,
+      query: {
+        client_id: this.clientId,
+        app_id: params.appId,
+        user_reference: params.userReference,
+      },
+    });
+  }
+
+  /** Revoke a user's consent for a miniapp on the Boxo platform. */
+  async revokeConsent(params: { appId: string; userReference: string }): Promise<{ status: string }> {
+    return this.request('/accounts/consent/revoke/', {
+      method: 'POST',
+      auth: false,
+      query: {
+        client_id: this.clientId,
+        app_id: params.appId,
+        user_reference: params.userReference,
+      },
+    });
   }
 
   /**

@@ -12,6 +12,31 @@ import { getFirestore, initializeFirestore, type Firestore } from 'firebase/fire
 import { getDatabase, type Database } from 'firebase/database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+const EATALYFT_ENVIRONMENT = (
+  process.env.EXPO_PUBLIC_EATALYFT_ENVIRONMENT ||
+  (process.env.NODE_ENV === 'production' ? 'production' : 'development')
+).toLowerCase();
+
+const productionDatabaseUrl = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_URL || '';
+const productionStorageBucket = process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || '';
+const stagingDatabaseUrl = process.env.EXPO_PUBLIC_STAGING_FIREBASE_DATABASE_URL || '';
+const stagingStorageBucket = process.env.EXPO_PUBLIC_STAGING_FIREBASE_STORAGE_BUCKET || '';
+
+if (EATALYFT_ENVIRONMENT === 'staging') {
+  if (!stagingDatabaseUrl || stagingDatabaseUrl === productionDatabaseUrl) {
+    throw new Error('[firebase] Staging builds must use a separately provisioned Realtime Database instance.');
+  }
+  if (!stagingStorageBucket || stagingStorageBucket === productionStorageBucket) {
+    throw new Error('[firebase] Staging builds must use a separately provisioned Storage bucket.');
+  }
+}
+if (EATALYFT_ENVIRONMENT === 'production' && process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID && process.env.EXPO_PUBLIC_FIREBASE_DATABASE_ID !== '(default)') {
+  throw new Error('[firebase] Production builds must target the production (default) Firestore database.');
+}
+if (!['development', 'staging', 'production'].includes(EATALYFT_ENVIRONMENT)) {
+  throw new Error(`[firebase] Unsupported EataLyft environment: ${EATALYFT_ENVIRONMENT}`);
+}
+
 const firebaseConfig = {
   apiKey:            process.env.EXPO_PUBLIC_FIREBASE_API_KEY            || '',
   authDomain:        process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN        || '',

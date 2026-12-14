@@ -1,8 +1,8 @@
 /**
- * POST /api/integrations/boxo/order-payments
+ * POST /api/boxo/order-payments
  *
  * Boxo "Create order payment URL". The platform calls this when the miniapp
- * starts a checkout. We resolve the trusted EataLyft order intent, re-derive the
+ * starts a checkout. We validate the registered app and active user, reuse or create a trusted
  * amount/currency, persist an `in_process` order payment, and return its id.
  *
  * Registered in the Boxo dashboard as the host create-order-payment endpoint.
@@ -13,9 +13,10 @@ import { dbQuery } from '@/lib/db/mysql';
 import {
   boxoHostCreateOrderPaymentSchema,
   createOrderPayment,
-  FirestoreBoxoOrderStore,
+  MariaDbBoxoOrderStore,
 } from '@/lib/boxo';
 import { logger } from '@/lib/server-logger';
+import { loadServicePricingPolicy } from '@/lib/pricing/service-pricing-store';
 import { authenticatePlatform, boxoErrorResponse, readJsonBody } from '../_shared';
 
 export const runtime = 'nodejs';
@@ -34,9 +35,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const store = new FirestoreBoxoOrderStore();
+    const store = new MariaDbBoxoOrderStore();
+    const pricingPolicy = await loadServicePricingPolicy();
     const result = await createOrderPayment({
       store,
+      pricingPolicy,
       // Boxo's hostapp_user_id/X-User-ID must map to an active MariaDB
       // identity. Firebase claims or client-supplied profile data are not used.
       verifyUserId: async (uid: string) => {

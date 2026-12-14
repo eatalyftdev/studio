@@ -24,6 +24,13 @@ export default function FeesTab() {
           </Link>
         </div>
         <div className="rounded-2xl border p-5">
+          <p className="font-bold">Service pricing</p>
+          <p className="mt-1 text-sm">General Platform Fee and Boxo service markups.</p>
+          <Link href="/admin/payments/pricing" className="mt-3 inline-block font-semibold hover:underline">
+            Open Service Pricing →
+          </Link>
+        </div>
+        <div className="rounded-2xl border p-5">
           <p className="font-bold">Gateway secrets (vault)</p>
           <p className="mt-1 text-sm">Write-only, masked, password-gated.</p>
           <Link href="/admin/system/third-party" className="mt-3 inline-block font-semibold hover:underline">

@@ -4,7 +4,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import type { FirebaseApp } from '@firebase/app';
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { firebaseConfig } from '@/firebase/config';
-import { FIRESTORE_DATABASE_ID } from '@/lib/firebase/database-id';
+import { FIRESTORE_DATABASE_ID, assertFirestoreDatabaseForEnvironment, firebaseDeploymentEnvironment } from '@/lib/firebase/database-id';
 
 /**
  * Initializes the Firebase Firestore client (Auth is now Supabase).
@@ -33,6 +33,13 @@ export function initializeFirebase() {
 }
 
 export function getSdks(firebaseApp: FirebaseApp) {
+  const databaseId = process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID?.trim() || FIRESTORE_DATABASE_ID;
+  const environment = firebaseDeploymentEnvironment(
+    process.env.NEXT_PUBLIC_EATALYFT_ENVIRONMENT,
+    process.env.NODE_ENV,
+  );
+  assertFirestoreDatabaseForEnvironment(environment, databaseId);
+
   let firestore;
   try {
     firestore = initializeFirestore(firebaseApp, {
@@ -40,9 +47,9 @@ export function getSdks(firebaseApp: FirebaseApp) {
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
-    }, FIRESTORE_DATABASE_ID);
+    }, databaseId);
   } catch {
-    firestore = getFirestore(firebaseApp, FIRESTORE_DATABASE_ID);
+    firestore = getFirestore(firebaseApp, databaseId);
   }
 
   return { firebaseApp, firestore };

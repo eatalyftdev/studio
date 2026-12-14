@@ -146,7 +146,7 @@ export async function resolveCategoryIntent(
   if (!adapter) {
     // No adapter: trust the intent the host already created via createOrderIntent.
     const { intentDocId } = await import('../boxo.order.service');
-    const id = intentDocId(input.miniappOrderId);
+    const id = intentDocId(input.miniappOrderId, uid);
     const existing = await store.getIntent(id);
     if (!existing) return { ok: false, reason: 'No adapter and no intent', code: 'ORDER_NOT_FOUND' };
     if (existing.uid !== uid) return { ok: false, reason: 'User mismatch', code: 'USER_MISMATCH' };

@@ -21,7 +21,7 @@ export const billpayAdapter: MiniappAdapter = {
     input: BoxoOrderIntentInput,
     uid: string,
   ): Promise<MiniappIntentResolution> {
-    const id = intentDocId(input.miniappOrderId);
+    const id = intentDocId(input.miniappOrderId, uid);
     const existing = await store.getIntent(id);
     if (!existing) {
       return { ok: false, reason: 'No bill-payment intent found for this order', code: 'ORDER_NOT_FOUND' };
