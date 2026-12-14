@@ -200,7 +200,8 @@ const SocketContext = createContext<SocketContextValue>({
 
 export function SocketProvider({ children }: { children: ReactNode }) {
   const { user } = useUser();
-  const firestore = useFirestore();
+  let firestore: ReturnType<typeof useFirestore> | null = null;
+  try { firestore = useFirestore(); } catch { firestore = null; }
   const { toast } = useToast();
 
   // Persist online/offline presence to Firestore for all authenticated users
@@ -319,6 +320,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     const register = async () => {
       if (registeredRef.current) return;
+      if (!firestore) return;
+
       const role = await resolveRole(firestore, user.uid);
       setUserRole(role);
       userRoleRef.current = role;
