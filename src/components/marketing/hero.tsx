@@ -143,7 +143,9 @@ export function HeroSection() {
           </motion.div>
         </div>
 
-        <HeroDualPhoneMockup />\n      </div>\n    </section>
+        <HeroDualPhoneMockup />
+      </div>
+    </section>
   );
 }
 
