@@ -18,7 +18,7 @@ export default function HeroDualPhoneMockup() {
       aria-label="EataLyft mobile app preview showing a digital wallet and everyday services"
       className="relative mx-auto flex h-[470px] w-full max-w-[520px] items-center justify-center sm:h-[520px]"
     >
-      <div className="absolute left-[4%] top-8 z-10 w-[ min(66%, 270px)] -rotate-[8deg] rounded-[2.6rem] border-[7px] border-[#202525] bg-[#202525] p-1.5 shadow-[0_28px_70px_rgba(0,0,0,0.28)] sm:left-[8%] sm:top-7">
+      <div className="absolute left-[4%] top-8 z-10 w-[min(66%,270px)] -rotate-[8deg] rounded-[2.6rem] border-[7px] border-[#202525] bg-[#202525] p-1.5 shadow-[0_28px_70px_rgba(0,0,0,0.28)] sm:left-[8%] sm:top-7">
         <div className="overflow-hidden rounded-[2rem] bg-[#F7F8F7] text-[#181C1C]">
           <div className="flex items-center justify-between px-5 pb-3 pt-4 text-[9px] font-bold">
             <span>9:41</span>
