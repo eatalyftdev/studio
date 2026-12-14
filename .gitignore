@@ -157,3 +157,13 @@ verify-nav3.cjs
 # ── nested node_modules (root-level already covered above) ──────────
 mobile/customer/node_modules/
 tests/rules/node_modules/
+
+# Local env & temporary error/log dumps
+.env.local
+.env*.local
+mobile/customer/.env.local
+*.log
+*.tmp
+tsc-*.txt
+ts-errors*.txt
+build-output*.txt

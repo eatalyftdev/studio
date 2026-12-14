@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "eatalyft-d0038"
-  }
+    "default": "eatalyft-d0038",
+    "main": "eatalyft-d0038"
+  },
+  "targets": {},
+  "etags": {}
 }
