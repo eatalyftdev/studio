@@ -18,6 +18,9 @@ export interface ServicePricingPolicy {
   boxoMarkupPercent: Record<BoxoServiceCategory, number>;
   boxoCombinedFeeMinPercent: number;
   boxoCombinedFeeMaxPercent: number;
+  partnerCommissionPercent: number;
+  busBookingFeeMinor: number;
+  withdrawalFeeMinor: number;
 }
 
 export interface PriceSnapshot {
@@ -29,6 +32,7 @@ export interface PriceSnapshot {
   serviceMarkupAmount: number;
   platformFeePercent: number;
   platformFeeAmount: number;
+  fixedFeeAmount: number;
   totalFeeAmount: number;
   totalFeePercent: number;
   customerTotal: number;
@@ -48,6 +52,9 @@ export const DEFAULT_SERVICE_PRICING_POLICY: ServicePricingPolicy = {
   },
   boxoCombinedFeeMinPercent: 3,
   boxoCombinedFeeMaxPercent: 5,
+  partnerCommissionPercent: 0,
+  busBookingFeeMinor: 200,
+  withdrawalFeeMinor: 0,
 };
 
 export function mergeServicePricingPolicy(
@@ -66,11 +73,23 @@ export function mergeServicePricingPolicy(
     // control. Admins can adjust the components but cannot disable the guard.
     boxoCombinedFeeMinPercent: 3,
     boxoCombinedFeeMaxPercent: 5,
+    // Partner/agency commission, bus booking fee, and withdrawal fee are
+    // admin-configurable platform-wide constants.
+    partnerCommissionPercent: Number.isFinite(Number(p.partnerCommissionPercent)) && Number(p.partnerCommissionPercent) >= 0 && Number(p.partnerCommissionPercent) <= 100
+      ? Number(p.partnerCommissionPercent)
+      : DEFAULT_SERVICE_PRICING_POLICY.partnerCommissionPercent,
+    busBookingFeeMinor: Number.isFinite(Number(p.busBookingFeeMinor)) && Number(p.busBookingFeeMinor) >= 0
+      ? Math.floor(Number(p.busBookingFeeMinor))
+      : DEFAULT_SERVICE_PRICING_POLICY.busBookingFeeMinor,
+    withdrawalFeeMinor: Number.isFinite(Number(p.withdrawalFeeMinor)) && Number(p.withdrawalFeeMinor) >= 0
+      ? Math.floor(Number(p.withdrawalFeeMinor))
+      : DEFAULT_SERVICE_PRICING_POLICY.withdrawalFeeMinor,
   };
 }
 
 export function validateServicePricingPolicy(policy: ServicePricingPolicy): void {
   assertPercent(policy.platformFeePercent, 'platformFeePercent');
+  assertPercent(policy.partnerCommissionPercent, 'partnerCommissionPercent');
   for (const category of Object.keys(DEFAULT_SERVICE_PRICING_POLICY.boxoMarkupPercent) as BoxoServiceCategory[]) {
     const markup = policy.boxoMarkupPercent[category];
     assertPercent(markup, `boxoMarkupPercent.${category}`);
@@ -78,6 +97,12 @@ export function validateServicePricingPolicy(policy: ServicePricingPolicy): void
     if (combined < 3 || combined > 5) {
       throw new Error(`BOXO_COMBINED_FEE_OUT_OF_RANGE:${category}`);
     }
+  }
+  if (!Number.isFinite(policy.busBookingFeeMinor) || policy.busBookingFeeMinor < 0) {
+    throw new Error('INVALID_PRICING_POLICY:busBookingFeeMinor');
+  }
+  if (!Number.isFinite(policy.withdrawalFeeMinor) || policy.withdrawalFeeMinor < 0) {
+    throw new Error('INVALID_PRICING_POLICY:withdrawalFeeMinor');
   }
 }
 
@@ -101,7 +126,8 @@ function makeSnapshot(input: {
   serviceMarkupPercent: number;
   platformFeePercent: number;
   policy: ServicePricingPolicy;
-  now?: Date;
+  fixedFeeMinor?: number;
+  now?: Date,
 }): PriceSnapshot {
   const baseAmount = assertAmount(input.baseAmount);
   assertPercent(input.serviceMarkupPercent, 'serviceMarkupPercent');
@@ -109,7 +135,8 @@ function makeSnapshot(input: {
 
   const serviceMarkupAmount = Math.round(baseAmount * input.serviceMarkupPercent / 100);
   const platformFeeAmount = Math.round(baseAmount * input.platformFeePercent / 100);
-  const totalFeeAmount = serviceMarkupAmount + platformFeeAmount;
+  const fixedFeeAmount = input.fixedFeeMinor ?? 0;
+  const totalFeeAmount = serviceMarkupAmount + platformFeeAmount + fixedFeeAmount;
   const totalFeePercent = input.serviceMarkupPercent + input.platformFeePercent;
 
   return {
@@ -121,6 +148,7 @@ function makeSnapshot(input: {
     serviceMarkupAmount,
     platformFeePercent: input.platformFeePercent,
     platformFeeAmount,
+    fixedFeeAmount,
     totalFeeAmount,
     totalFeePercent,
     customerTotal: baseAmount + totalFeeAmount,
@@ -174,14 +202,34 @@ export function calculateBoxoOrderPrice(
   });
 }
 
-/** Explicit bus helper: no general platform fee is ever added to bus tickets. */
-export function calculateBusTicketPrice(baseAmount: number, now?: Date): PriceSnapshot {
+/** Explicit bus helper: no general platform fee on bus tickets; fixed 200 XAF booking fee per seat. */
+export function calculateBusTicketPrice(baseAmount: number, policy: ServicePricingPolicy = DEFAULT_SERVICE_PRICING_POLICY, now?: Date): PriceSnapshot {
   return makeSnapshot({
     service: 'bus_ticket',
     baseAmount,
     serviceMarkupPercent: 0,
     platformFeePercent: 0,
-    policy: DEFAULT_SERVICE_PRICING_POLICY,
+    fixedFeeMinor: policy.busBookingFeeMinor,
+    policy,
     now,
   });
+}
+
+/** Partner / agency commission on a gross amount (platform takes this cut). */
+export function calculatePartnerCommission(baseAmount: number, policy: ServicePricingPolicy = DEFAULT_SERVICE_PRICING_POLICY): { commissionAmount: number; partnerPayout: number; percentage: number } {
+  const base = assertAmount(baseAmount);
+  assertPercent(policy.partnerCommissionPercent, 'partnerCommissionPercent');
+  const commissionAmount = Math.round(base * policy.partnerCommissionPercent / 100);
+  return {
+    commissionAmount,
+    partnerPayout: base - commissionAmount,
+    percentage: policy.partnerCommissionPercent,
+  };
+}
+
+/** Withdrawal fee: 0 XAF for KYC-approved users, otherwise the configured fee. */
+export function calculateWithdrawalFee(amountMinor: number, isKycApproved: boolean, policy: ServicePricingPolicy = DEFAULT_SERVICE_PRICING_POLICY): number {
+  assertAmount(amountMinor);
+  if (isKycApproved) return 0;
+  return Math.min(policy.withdrawalFeeMinor, amountMinor);
 }

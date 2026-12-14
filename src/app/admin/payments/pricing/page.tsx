@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useAdminApi } from '@/components/admin/use-admin-api';
 import { AdminPageHeader } from '@/components/admin/admin-ui';
 import { Input } from '@/components/ui/input';
@@ -13,6 +14,9 @@ type PricingPolicy = {
   boxoMarkupPercent: Record<BoxoCategory, number>;
   boxoCombinedFeeMinPercent: number;
   boxoCombinedFeeMaxPercent: number;
+  partnerCommissionPercent: number;
+  busBookingFeeMinor: number;
+  withdrawalFeeMinor: number;
 };
 
 const CATEGORIES: Array<{ key: BoxoCategory; label: string }> = [
@@ -30,6 +34,9 @@ const DEFAULT_POLICY: PricingPolicy = {
   boxoMarkupPercent: { esim: 2, giftcards: 2, games: 2, billpay: 2, hotels: 2, other: 2 },
   boxoCombinedFeeMinPercent: 3,
   boxoCombinedFeeMaxPercent: 5,
+  partnerCommissionPercent: 0,
+  busBookingFeeMinor: 200,
+  withdrawalFeeMinor: 0,
 };
 
 export default function ServicePricingPage() {
@@ -82,6 +89,9 @@ export default function ServicePricingPage() {
           boxoMarkupPercent: Object.fromEntries(
             CATEGORIES.map(({ key }) => [key, Number(policy.boxoMarkupPercent[key])]),
           ),
+          partnerCommissionPercent: Number(policy.partnerCommissionPercent),
+          busBookingFeeMinor: Math.floor(Number(policy.busBookingFeeMinor)),
+          withdrawalFeeMinor: Math.floor(Number(policy.withdrawalFeeMinor)),
         }),
       });
       setPolicy(result.policy);
@@ -152,6 +162,74 @@ export default function ServicePricingPage() {
               <p className="text-xs text-muted-foreground">Platform {policy.platformFeePercent}% + markup {policy.boxoMarkupPercent[key]}%</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border p-5">
+        <div>
+          <h2 className="font-semibold">Partner / Agency Commission</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Platform commission taken from partner/agency gross earnings (rides, parcels, bus, handyman, nanny).</p>
+        </div>
+        <div className="mt-4 flex max-w-xs items-center gap-3">
+          <Input
+            aria-label="Partner commission percentage"
+            type="number"
+            min="0"
+            max="100"
+            step="0.1"
+            disabled={!canManage || loading || saving}
+            value={String(policy.partnerCommissionPercent)}
+            onChange={(e) => setPolicy((p) => ({ ...p, partnerCommissionPercent: Number(e.target.value) }))}
+          />
+          <span className="font-bold">%</span>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border p-5">
+        <div>
+          <h2 className="font-semibold">Bus Booking Fee</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Fixed customer fee per bus ticket seat, paid on top of the agency fare. Agencies receive 100% of the ticket fare.</p>
+        </div>
+        <div className="mt-4 flex max-w-xs items-center gap-3">
+          <Input
+            aria-label="Bus booking fee (XAF)"
+            type="number"
+            min="0"
+            step="1"
+            disabled={!canManage || loading || saving}
+            value={String(policy.busBookingFeeMinor)}
+            onChange={(e) => setPolicy((p) => ({ ...p, busBookingFeeMinor: Math.floor(Number(e.target.value)) }))}
+          />
+          <span className="font-bold">XAF</span>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border p-5">
+        <div>
+          <h2 className="font-semibold">Withdrawal Fee</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Fee charged on wallet withdrawals. Free (0 XAF) for KYC-approved users.</p>
+        </div>
+        <div className="mt-4 flex max-w-xs items-center gap-3">
+          <Input
+            aria-label="Withdrawal fee (XAF)"
+            type="number"
+            min="0"
+            step="1"
+            disabled={!canManage || loading || saving}
+            value={String(policy.withdrawalFeeMinor)}
+            onChange={(e) => setPolicy((p) => ({ ...p, withdrawalFeeMinor: Math.floor(Number(e.target.value)) }))}
+          />
+          <span className="font-bold">XAF</span>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border p-5">
+        <div>
+          <h2 className="font-semibold">FX Spread &amp; Volatility Buffer</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Buy/sell spread and volatility buffer for cross-currency wallet conversions, cross-border transfers, and USD/EUR gift card redemptions. Local XAF payments and Boxo standard prices are exempt.</p>
+          <Link href="/admin/fintech/fees" className="mt-3 inline-block font-semibold hover:underline">
+            Configure FX Margins →
+          </Link>
         </div>
       </section>
 

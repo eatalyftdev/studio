@@ -17,6 +17,9 @@ const PricingBody = z.object({
     hotels: z.number().min(0).max(100),
     other: z.number().min(0).max(100),
   }),
+  partnerCommissionPercent: z.number().min(0).max(100).optional(),
+  busBookingFeeMinor: z.number().min(0).optional(),
+  withdrawalFeeMinor: z.number().min(0).optional(),
 });
 
 export const GET = withAdminAuth(async (_request, auth) => {
@@ -54,6 +57,9 @@ export const POST = withAdminAuth(async (request: NextRequest, auth) => {
       boxoMarkupPercent: parsed.data.boxoMarkupPercent,
       boxoCombinedFeeMinPercent: 3,
       boxoCombinedFeeMaxPercent: 5,
+      partnerCommissionPercent: parsed.data.partnerCommissionPercent ?? 0,
+      busBookingFeeMinor: parsed.data.busBookingFeeMinor ?? 200,
+      withdrawalFeeMinor: parsed.data.withdrawalFeeMinor ?? 0,
     }, auth.uid);
     return NextResponse.json({ success: true, policy });
   } catch (error) {
