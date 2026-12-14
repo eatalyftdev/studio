@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Linking } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
 import { openBoxoServices } from '../../lib/boxo';
-import { useAuthStore } from '../../../shared/store';
-import { useLocaleStore } from '../../../shared/locale';
+import { useAuthStore } from '@shared/store';
+import { useLocaleStore } from '@shared/locale';
 
 const WEB_URL = `${process.env.EXPO_PUBLIC_API_URL || 'https://eatalyft.cm'}/services`;
 const MINIAPP_URL = 'https://eatalyft.cm/services/app';
@@ -92,8 +92,8 @@ const styles = StyleSheet.create({
   filterTextActive: { color: Colors.white },
   grid: { gap: Spacing.md },
   card: { minHeight: 190, borderRadius: 24, overflow: 'hidden', backgroundColor: '#232323', position: 'relative' },
-  cardImage: { ...StyleSheet.absoluteFillObject },
-  cardOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
+  cardImage: { ...StyleSheet.absoluteFill },
+  cardOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   cardContent: { padding: Spacing.md, minHeight: 190, justifyContent: 'flex-end', gap: 5 },
   cardLabel: { ...Fonts.bold, color: Colors.primary, fontSize: 9, letterSpacing: 1.8, textTransform: 'uppercase' },
   cardTitle: { ...Fonts.extrabold, color: Colors.white, fontSize: 22 },

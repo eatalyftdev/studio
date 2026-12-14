@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Banknote, CheckCircle2, Globe2, LockKeyhole, RefreshCw, Send, ShieldCheck, Smartphone, Wallet, Zap } from 'lucide-react';
-import Header from '@/components/header';
-import Footer from '@/components/footer';
+import SiteNav from '@/components/marketing/site-nav';
+import SiteFooter from '@/components/marketing/site-footer';
 import { buildMetadata } from '@/lib/seo-config';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,7 +32,7 @@ const SAFETY_POINTS = [
 export default function PaymentsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Header compact />
+      <SiteNav />
       <main>
         <section className="relative overflow-hidden bg-foreground px-4 pb-20 pt-28 text-background md:px-8 md:pb-28 md:pt-36">
           <div className="pointer-events-none absolute -right-28 -top-28 size-[30rem] rounded-full bg-primary/20 blur-3xl" />
@@ -72,7 +72,7 @@ export default function PaymentsPage() {
 
         <section className="px-4 py-20 text-center md:px-8 md:py-28"><div className="mx-auto max-w-3xl"><p className="text-xs font-black uppercase tracking-[0.28em] text-primary">Payment-ready services</p><h2 className="mt-3 text-4xl font-black uppercase leading-none tracking-[-0.06em] md:text-6xl">One account for the services you use.</h2><p className="mt-5 text-base leading-relaxed text-muted-foreground md:text-lg">Start with bus booking, hotel stays, handyman, nanny and care, Agent fulfillment, and EataPay wallet services in the focused EataLyft network.</p><div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"><Button asChild size="lg" className="h-14 rounded-2xl px-7 font-black uppercase tracking-widest"><Link href="/services">Explore services <ArrowRight className="ml-2 size-4" /></Link></Button><Button asChild size="lg" variant="outline" className="h-14 rounded-2xl px-7 font-black uppercase tracking-widest"><Link href="/contact">Talk to support</Link></Button></div></div></section>
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
   );
 }

@@ -2,8 +2,8 @@ import Image from 'next/image';
 import type { ComponentType } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, ChevronRight, ShieldCheck } from 'lucide-react';
-import Header from '@/components/header';
-import Footer from '@/components/footer';
+import SiteNav from '@/components/marketing/site-nav';
+import SiteFooter from '@/components/marketing/site-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -38,7 +38,7 @@ export function ServiceOverview({
 }: ServiceOverviewProps) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Header />
+      <SiteNav />
       <main>
         <section className="relative isolate overflow-hidden bg-foreground px-4 pb-20 pt-28 text-background md:px-8 md:pb-28 md:pt-36">
           {heroImage && (
@@ -73,7 +73,7 @@ export function ServiceOverview({
 
         <section className="border-t border-border/60 px-4 py-14 md:px-8"><div className="mx-auto flex max-w-7xl flex-col gap-4 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between"><span className="inline-flex items-center gap-2 font-semibold"><CheckCircle2 className="size-4 text-emerald-600" />Active focused-core service</span><Link href="/services" className="inline-flex items-center gap-2 font-black uppercase tracking-widest text-primary">All services <ArrowRight className="size-4" /></Link></div></section>
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
   );
 }

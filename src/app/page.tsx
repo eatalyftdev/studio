@@ -5,7 +5,7 @@ import TrustMarquee from '@/components/marketing/trust-marquee'
 import ServicesBento from '@/components/marketing/services-bento'
 import HowItWorks from '@/components/marketing/how-it-works'
 import RateCalculator from '@/components/marketing/rate-calculator'
-import GiftCardsCarousel from '@/components/marketing/gift-cards-carousel'
+import { GiftCardsSection } from '@/components/landing/GiftCardsSection'
 import TravelWidget from '@/components/marketing/travel-widget'
 import PromoCodesSection from '@/components/marketing/promo-codes'
 import SecurityCounters from '@/components/marketing/security-counters'
@@ -60,7 +60,7 @@ export default function Home() {
         <ServicesBento />
         <HowItWorks />
         <RateCalculator />
-        <GiftCardsCarousel />
+        <GiftCardsSection />
         <TravelWidget />
         <PromoCodesSection />
         <SecurityCounters />

@@ -41,7 +41,10 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     if (!manifestsAllowedForAgency(trip.agencyId)) {
       return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
     }
-    const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId);
+    const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId, {
+      stationId: trip.stationId,
+      stationName: trip.stationName,
+    });
     if (auth.role === 'none') {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
     }
@@ -49,6 +52,47 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     const built = scopeManifestForRole(buildManifest(tickets, trip.agencyId), auth);
     const occ = occupancy(built.sold, trip.capacity);
     const saved = await latestManifest(tripId).catch(() => null);
+
+    if (request.nextUrl.searchParams.get('format') === 'pdf') {
+      const agencyLogo = await loadAgencyLogoBytes(trip.agencyLogoUrl);
+      const version = saved?.version ?? 1;
+      const bytes = await buildManifestPdf({
+        build: built,
+        agencyName: trip.agencyName,
+        agencyLogo,
+        agencySlug: slug(trip.agencyName),
+        tripRef: tripId.slice(0, 10).toUpperCase(),
+        origin: trip.origin,
+        destination: trip.destination,
+        departure: formatDouala(trip.departureAtMs),
+        busId: trip.busId,
+        plate: trip.plate,
+        capacity: trip.capacity,
+        manifestId: saved?.id ?? `live-${tripId}`,
+        version,
+        hash: built.hash,
+        generatedBy: `${decoded.uid} (${auth.role})`,
+        generatedAt: new Date().toISOString(),
+        verifyUrl: `${appUrl()}/verify/manifest/${saved?.id ?? tripId}`,
+        excludedCount: built.excludedCount,
+      });
+      const filename = manifestFilename({
+        agencySlug: slug(trip.agencyName),
+        origin: trip.origin,
+        destination: trip.destination,
+        dateISO: dateISOof(trip.departureAtMs),
+        busId: trip.busId,
+        version,
+      });
+      return new NextResponse(bytes as unknown as BodyInit, {
+        headers: {
+          ...noStore,
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Content-Length': String(bytes.length),
+        },
+      });
+    }
     return NextResponse.json({
       trip: {
         tripId, agencyId: trip.agencyId, agencyName: trip.agencyName,
@@ -94,9 +138,12 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     if (!manifestsAllowedForAgency(trip.agencyId)) {
       return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
     }
-    const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId);
+    const authPost = await authorizeManifestAccess(decoded.uid, trip.agencyId, {
+      stationId: trip.stationId,
+      stationName: trip.stationName,
+    });
     // Only managers and admins mint snapshots; sub-agents preview/download.
-    if (auth.role !== 'manager' && auth.role !== 'admin') {
+    if (authPost.role !== 'manager' && authPost.role !== 'admin') {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
     }
     const tickets = await loadTripTickets(tripId);

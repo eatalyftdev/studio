@@ -18,10 +18,35 @@ export interface ManifestAuth {
   agencyId: string;
   subagentId: string | null;
   station: string | null;
+  stationId?: string | null;
+}
+
+export interface ManifestTripScope {
+  stationId?: string | null;
+  stationName?: string | null;
+}
+
+function stationAllowed(
+  userStationId: string | null | undefined,
+  userStationName: string | null | undefined,
+  tripScope?: ManifestTripScope,
+): boolean {
+  if (!tripScope) return true;
+  if (userStationId && tripScope.stationId) {
+    return userStationId === tripScope.stationId;
+  }
+  if (userStationName && tripScope.stationName) {
+    return userStationName.trim().toLowerCase() === tripScope.stationName.trim().toLowerCase();
+  }
+  return true;
 }
 
 /** Resolve the caller's role for an agency from Firestore (server truth). */
-export async function authorizeManifestAccess(uid: string, agencyId: string): Promise<ManifestAuth> {
+export async function authorizeManifestAccess(
+  uid: string,
+  agencyId: string,
+  tripScope?: ManifestTripScope,
+): Promise<ManifestAuth> {
   const db = getAdminFirestore();
   if (!db) throw new Error('MANIFEST_DB_OFFLINE');
 
@@ -29,7 +54,7 @@ export async function authorizeManifestAccess(uid: string, agencyId: string): Pr
   try {
     const adminSnap = await db.collection('admins').doc(uid).get();
     if (adminSnap.exists) {
-      return { role: 'admin', agencyId, subagentId: null, station: null };
+      return { role: 'admin', agencyId, subagentId: null, station: null, stationId: null };
     }
   } catch { /* fall through */ }
 
@@ -39,20 +64,44 @@ export async function authorizeManifestAccess(uid: string, agencyId: string): Pr
     if (agencySnap.exists) {
       const a = agencySnap.data()!;
       if (uid === agencyId || a.managerId === uid) {
-        return { role: 'manager', agencyId, subagentId: null, station: null };
+        return { role: 'manager', agencyId, subagentId: null, station: null, stationId: null };
       }
     }
   } catch { /* fall through */ }
 
-  // Sub-agent of this agency.
+  // Sub-agent / station manager of this agency (check sub_agents first, then users).
   try {
-    const subSnap = await db.collection('sub_agents').doc(uid).get();
-    if (subSnap.exists && subSnap.data()?.managedAgencyId === agencyId) {
-      return { role: 'subagent', agencyId, subagentId: uid, station: subSnap.data()?.stationName ?? null };
+    const [subSnap, userSnap] = await Promise.all([
+      db.collection('sub_agents').doc(uid).get().catch(() => null),
+      db.collection('users').doc(uid).get().catch(() => null),
+    ]);
+    const subData = subSnap?.exists ? subSnap.data() : null;
+    const userData = userSnap?.exists ? userSnap.data() : null;
+
+    if (userData?.role === 'admin' || userData?.role === 'super_admin') {
+      return { role: 'admin', agencyId, subagentId: null, station: null, stationId: null };
+    }
+
+    const record = subData?.managedAgencyId === agencyId
+      ? subData
+      : (userData?.managedAgencyId === agencyId && (userData?.role === 'sub_agent' || userData?.role === 'agency_manager'))
+        ? userData
+        : null;
+
+    if (record) {
+      if (record.role === 'agency_manager') {
+        return { role: 'manager', agencyId, subagentId: null, station: null, stationId: null };
+      }
+      const userStationId = record.stationId ? String(record.stationId) : (userData?.stationId ? String(userData.stationId) : null);
+      const userStationName = record.stationName ? String(record.stationName) : (userData?.stationName ? String(userData.stationName) : null);
+      if (!stationAllowed(userStationId, userStationName, tripScope)) {
+        return { role: 'none', agencyId, subagentId: null, station: userStationName, stationId: userStationId };
+      }
+      return { role: 'subagent', agencyId, subagentId: uid, station: userStationName, stationId: userStationId };
     }
   } catch { /* fall through */ }
 
-  return { role: 'none', agencyId, subagentId: null, station: null };
+  return { role: 'none', agencyId, subagentId: null, station: null, stationId: null };
 }
 
 /**

@@ -81,7 +81,7 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'FB_PROJECT_ID', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_PROJECT_ID', boot: false },
   { key: 'FB_CLIENT_EMAIL', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_CLIENT_EMAIL', boot: false },
   { key: 'FB_PRIVATE_KEY', usedBy: 'src/lib/firebase-admin.ts', purpose: 'Legacy alias of FIREBASE_PRIVATE_KEY', boot: false },
-  // Firestore database ID (NOT the RTDB URL). Project studio-5970129460-290fb
+  // Firestore database ID (NOT the RTDB URL). Project eatalyft-d0038
   // has exactly one database, `(default)` (STANDARD), which is also the SDK
   // default. The ID is still passed explicitly everywhere so that the target is
   // never inferred and cannot drift via an environment override.
@@ -89,10 +89,6 @@ export const FEATURE_ENV: EnvSpec[] = [
   { key: 'NEXT_PUBLIC_FIREBASE_DATABASE_ID', usedBy: 'NOT WIRED - browser code reads the FIRESTORE_DATABASE_ID constant instead', purpose: 'Reserved for browser-side overrides; currently unused', boot: false },
   { key: 'EXPO_PUBLIC_FIREBASE_DATABASE_ID', usedBy: 'mobile/shared/firebase.ts, apps/eatalyft-realtor', purpose: 'Mobile Firestore database id ((default))', boot: false },
   // Notch Pay (single gateway — MTN/Orange/cards/wallets)
-  { key: 'NOTCHPAY_PUBLIC_KEY', usedBy: 'src/lib/notchpay-service.ts', purpose: 'Notch Pay public key (Authorization header); sandbox vs live per env', boot: false },
-  { key: 'NOTCHPAY_PRIVATE_KEY', usedBy: 'src/lib/notchpay-service.ts (transfers only)', purpose: 'Notch Pay private key (X-Grant for payouts); needs whitelisted egress IP', boot: false },
-  { key: 'NOTCHPAY_WEBHOOK_HASH', usedBy: 'src/app/api/webhook/notchpay (x-notch-signature)', purpose: 'Notch webhook hash key (HMAC-SHA256 of raw body); sandbox vs live per env', boot: false },
-  { key: 'NOTCHPAY_API_BASE', usedBy: 'src/lib/notchpay-service.ts', purpose: 'Override Notch API base (default https://api.notchpay.co)', boot: false },
   { key: 'FX_QUOTE_SECRET', usedBy: 'src/lib/fx/quotes.ts', purpose: 'HMAC for FX quotes (falls back to ADMIN_SECRET)', boot: false, schema: minSecret(16) },
   // KYC / vault
   { key: 'KYC_MASTER_KEY', usedBy: 'src/lib/kyc/credentials.ts', purpose: 'AES-256-GCM vault master key — lose it = re-enter vault', boot: false, schema: minSecret(16) },
@@ -114,17 +110,7 @@ export const FEATURE_ENV: EnvSpec[] = [
   // src/api/whatsapp/twilio.ts, which sat outside src/app/ and was never
   // routed. Live WhatsApp delivery is Meta Cloud API via src/lib/meta-whatsapp.ts.
   // Payments
-  { key: 'MESOMB_APPLICATION_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb application key', boot: false },
-  { key: 'MESOMB_ACCESS_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb access key', boot: false },
-  { key: 'MESOMB_SECRET_KEY', usedBy: 'src/lib/mesomb-service.ts', purpose: 'MeSomb secret (HMAC)', boot: false },
-  { key: 'MESOMB_WEBHOOK_SECRET', usedBy: 'src/app/api/webhooks/mesomb', purpose: 'MeSomb webhook HMAC', boot: false },
   // Fapshi (replaces Notch Pay as primary provider)
-  { key: 'FAPSHI_ENV', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'sandbox | live', boot: false },
-  { key: 'FAPSHI_COLLECT_API_USER', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi Collections API user', boot: false },
-  { key: 'FAPSHI_COLLECT_API_KEY', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi Collections API key', boot: false },
-  { key: 'FAPSHI_PAYOUT_API_USER', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi Payouts/Disbursements API user', boot: false },
-  { key: 'FAPSHI_PAYOUT_API_KEY', usedBy: 'src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi Payouts/Disbursements API key', boot: false },
-  { key: 'FAPSHI_WEBHOOK_SECRET', usedBy: 'src/app/api/payments/webhooks/fapshi/*, src/lib/payments/providers/fapshi-provider.ts', purpose: 'Fapshi webhook secret (x-wh-secret header)', boot: false },
   { key: 'PAYMENT_PROVIDER', usedBy: 'src/lib/payments/router.ts', purpose: 'fapshi | notchpay | mesomb', boot: false },
   // Realtime / misc servers
   { key: 'WEBSOCKET_SECRET', usedBy: 'server/websocket.*', purpose: 'WS handshake HMAC', boot: false },

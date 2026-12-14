@@ -5,12 +5,12 @@ import {
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { useAuthStore, useNotificationStore } from '../../../shared/store';
-import { useRealtimeCollection } from '../../../shared/hooks';
-import { Hotel, HotelCategory } from '../../../shared/types';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { calculateDistance, formatCurrency, getInitials } from '../../../shared/utils';
-import { HapticButton, EmptyState } from '../../../shared/components';
+import { useAuthStore, useNotificationStore } from '@shared/store';
+import { useRealtimeCollection } from '@shared/hooks';
+import { Hotel, HotelCategory } from '@shared/types';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { calculateDistance, formatCurrency, getInitials } from '@shared/utils';
+import { HapticButton, EmptyState } from '@shared/components';
 
 const CATEGORIES: { id: HotelCategory | 'all'; label: string; icon: string }[] = [
   { id: 'all',        label: 'All',         icon: '🏠' },
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   townRow: { paddingHorizontal: Spacing.md, gap: 10, paddingBottom: 4 },
   townCard: { width: 120, height: 80, borderRadius: BorderRadius.md, overflow: 'hidden' },
   townImage: { width: '100%', height: '100%', position: 'absolute' },
-  townOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)' },
+  townOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
   townName: {
     ...Fonts.extrabold, color: Colors.white, fontSize: 14,
     position: 'absolute', bottom: 8, left: 10, right: 10,

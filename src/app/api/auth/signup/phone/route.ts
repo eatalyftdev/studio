@@ -62,6 +62,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const msg = (err as Error)?.message ?? '';
     if (msg.startsWith('INVALID_PHONE')) return NextResponse.json({ error: 'INVALID_PHONE' }, { status: 400 });
     if (msg.startsWith('PHONE_LIB_MISSING')) return NextResponse.json({ error: 'SERVER_ERROR' }, { status: 500 });
-    return NextResponse.json({ error: 'REQUEST_FAILED' }, { status: 500 });
+    console.error('[signup/phone] failed:', err);
+    return NextResponse.json({ error: 'REQUEST_FAILED', message: 'We could not send the WhatsApp verification code right now. Please verify your number or try again shortly.' }, { status: 503 });
   }
 }

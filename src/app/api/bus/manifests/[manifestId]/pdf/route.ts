@@ -31,7 +31,12 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     if (!manifest) {
       return NextResponse.json({ error: 'MANIFEST_NOT_FOUND' }, { status: 404, headers: noStore });
     }
-    const auth = await authorizeManifestAccess(decoded.uid, manifest.agency_id);
+    const { loadTripContext } = await import('@/lib/manifests/server');
+    const trip = await loadTripContext(manifest.trip_id).catch(() => null);
+    const auth = await authorizeManifestAccess(decoded.uid, manifest.agency_id, {
+      stationId: trip?.stationId ?? null,
+      stationName: trip?.stationName ?? null,
+    });
     if (auth.role === 'none') {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
     }

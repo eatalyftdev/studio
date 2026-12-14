@@ -310,7 +310,7 @@ export async function loginWithVerifiedPhone(input:{token:string;platform:'web'|
   const provisionalId=randomUUID();
   const provisionalRefresh=await signRefreshToken({uid:user.uid,role,sessionId:provisionalId});
   const sessionId=await createSession({
-    uid:user.uid,role,refreshToken:provisionalRefresh,ipAddress:null,deviceInfo:undefined,
+    uid:user.uid,role,refreshToken:provisionalRefresh,ipAddress:undefined,deviceInfo:undefined,
   });
   const refreshToken=await signRefreshToken({uid:user.uid,role,sessionId});
   await rotateRefreshToken(sessionId,refreshToken);
@@ -412,7 +412,7 @@ export async function activate(input: { token: string; platform: 'web' | 'mobile
     uid,
     role: 'customer',
     refreshToken: provisionalRefresh,
-    ipAddress: null,
+    ipAddress: undefined,
     deviceInfo: undefined,
   });
   const refreshToken = await signRefresh({ uid, role: 'customer', sessionId });

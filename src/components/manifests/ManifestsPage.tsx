@@ -93,14 +93,16 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
   const [tab, setTab] = React.useState<'trips' | 'saved'>('trips');
   const [agencyVersions, setAgencyVersions] = React.useState<SavedVersion[]>([]);
   const [agencyLoading, setAgencyLoading] = React.useState(false);
-  void scope;
 
   React.useEffect(() => {
     if (!user || !firestore) return;
-    getDoc(doc(firestore, 'sub_agents', user.uid)).then((snap) => {
-      setAgencyId(snap.exists() ? (snap.data().managedAgencyId || user.uid) : user.uid);
+    // Station sub-agents are provisioned in users; agency managers use sub_agents.
+    const profileCollection = scope === 'station' ? 'users' : 'sub_agents';
+    getDoc(doc(firestore, profileCollection, user.uid)).then((snap) => {
+      const profile = snap.exists() ? snap.data() : {};
+      setAgencyId(profile.managedAgencyId || profile.agencyId || user.uid);
     }).catch(() => setAgencyId(user.uid));
-  }, [user, firestore]);
+  }, [user, firestore, scope]);
 
   React.useEffect(() => {
     if (tab !== 'saved' || !agencyId) return;
@@ -154,9 +156,41 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
     }
   }
 
+  const requestedTripHandled = React.useRef(false);
+
+  React.useEffect(() => {
+    if (requestedTripHandled.current || !agencyId || typeof window === 'undefined') return;
+    const requestedTripId = new URLSearchParams(window.location.search).get('tripId');
+    if (!requestedTripId) return;
+    requestedTripHandled.current = true;
+    setTab('trips');
+    setOpenTrip(requestedTripId);
+    void loadPreview(requestedTripId);
+  }, [agencyId]);
+
   async function downloadPdf(tripId: string) {
     setBusy(tripId);
     try {
+      if (scope === 'station' || preview?.role === 'subagent') {
+        const res = await fetch(`/api/bus/trips/${encodeURIComponent(tripId)}/manifest?format=pdf`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody?.error || 'Download failed');
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `manifest-${tripId}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        return;
+      }
       const gen = await api(`/api/bus/trips/${encodeURIComponent(tripId)}/manifest`, { method: 'POST' });
       if (!gen.res.ok) throw new Error(gen.data?.error || 'generate failed');
       const pdf = await api(`/api/bus/manifests/${encodeURIComponent(gen.data.manifestId)}/pdf`);
@@ -324,6 +358,9 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
                   )}
                 </div>
                 <span className="flex flex-wrap gap-2 print:hidden">
+                  <Button type="button" size="sm" className="h-11 min-h-[44px] rounded-xl" disabled={busy === preview.trip.tripId} onClick={() => downloadPdf(preview.trip.tripId)}>
+                    <Download size={15} className="mr-1.5" aria-hidden /> {busy === preview.trip.tripId ? '…' : t('manifest_download')}
+                  </Button>
                   <Button type="button" size="sm" variant="outline" className="h-11 min-h-[44px] rounded-xl" onClick={() => window.print()}>
                     <Printer size={15} className="mr-1.5" aria-hidden /> {t('manifest_print')}
                   </Button>

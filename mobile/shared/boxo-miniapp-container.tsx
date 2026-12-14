@@ -113,7 +113,7 @@ export function BoxoMiniappContainer({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  loading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
+  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
   loadingText: { color: Colors.textSoft, ...Fonts.medium },
   webview: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, gap: Spacing.sm },
   webviewText: { ...Fonts.extrabold, fontSize: 20, color: Colors.white, textAlign: 'center' },

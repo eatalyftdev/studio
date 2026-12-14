@@ -64,12 +64,7 @@ function CheckoutFlow() {
 
   // Inline field validation errors shown before any API call
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [pricingQuote, setPricingQuote] = useState<{
-      platformFeeAmount: number;
-      platformFeePercent: number;
-      pricingVersion: number;
-      customerTotal: number;
-  } | null>(null);
+  const [pricingQuote, setPricingQuote] = useState<{ platformFeePercent: number; pricingVersion: number; customerTotal: number; platformFeeAmount?: number } | null>(null);
   const [pricingLoading, setPricingLoading] = useState(false);
   const [pricingError, setPricingError] = useState<string | null>(null);
 
@@ -241,7 +236,7 @@ function CheckoutFlow() {
       
       const commonData = {
           subtotal: subtotal,
-          platformFeeAmount,
+          ...(platformFeeAmount ? { platformFeeAmount } : {}),
           platformFeePercent,
           pricingVersion: pricingQuote?.pricingVersion ?? 1,
           // Legacy fields retained for existing mission readers; now represent the Platform Fee, not tax.
@@ -396,10 +391,7 @@ function CheckoutFlow() {
                       serviceType,
                       missionMetadata,
                       promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined,
-                      platformFeeAmount,
-                      platformFeePercent,
-                      baseAmount: pricingBaseAmount,
-                      pricingVersion: pricingQuote?.pricingVersion ?? 1,
+
                       agencyId: busAgencyId,
                   });
 

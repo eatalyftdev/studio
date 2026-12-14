@@ -6,10 +6,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { useLocaleStore } from '../../../shared/locale';
-import { api, ApiError } from '../../../shared/api';
-import { deviceId, useSignupStore } from '../../../shared/signup';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { useLocaleStore } from '@shared/locale';
+import { api, ApiError } from '@shared/api';
+import { deviceId, useSignupStore } from '@shared/signup';
 
 const LEN = 6;
 
@@ -26,7 +26,7 @@ export default function SignupOtpScreen() {
   const [digits, setDigits] = useState<string[]>(Array(LEN).fill(''));
   const [cooldown, setCooldown] = useState(cooldownSec);
   const [working, setWorking] = useState(false);
-  const refs = useRef<Array<TextInput | null>>([]);
+  const refs = useRef<Array<any>>([]);
 
   useEffect(() => {
     setCooldown(cooldownSec);

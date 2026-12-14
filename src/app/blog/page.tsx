@@ -3,9 +3,9 @@ import BlogClientPage from './blog-client';
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'EataLyft Blog — Ride, Food & Delivery Insights in Cameroon',
+    absolute: 'EataLyft Blog — Travel, EatPay & Super-App Insights in Cameroon',
   },
-  description: 'Explore guides, tips, and updates on ride booking in Bamenda, food delivery Cameroon, earn money driving Cameroon, and taxi app Cameroon from EataLyft.',
+  description: 'Explore guides, tips, and updates on intercity bus travel, EatPay digital wallet, hotel stays, real estate, and Boxo mini-apps across Cameroon.',
   keywords: [
     'ride booking in Bamenda',
     'delivery services Cameroon',
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     'logistics Africa',
   ],
   openGraph: {
-    title: 'EataLyft Blog — Ride, Food & Delivery Insights in Cameroon',
+    title: 'EataLyft Blog — Travel, EatPay & Super-App Insights in Cameroon',
     description: 'Tips, news, and guides from the #1 mobility super-app in Cameroon.',
     type: 'website',
     locale: 'en_CM',

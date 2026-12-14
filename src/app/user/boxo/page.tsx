@@ -153,7 +153,7 @@ export default function BoxoPage() {
                     key={app.key}
                     href={app.href}
                     prefetch={false}
-                    className="ey-card overflow-hidden rounded-[1.25rem] border border-border/60 bg-card shadow-sm group hover:shadow-md transition-shadow"
+                    className="relative overflow-hidden rounded-[1.25rem] border border-border/60 bg-card shadow-sm group hover:shadow-md transition-all"
                   >
                     <span className="relative block aspect-[4/3] overflow-hidden bg-gradient-to-br from-white/5 via-transparent to-white/2">
                       <app.Icon className="absolute inset-0 flex items-center justify-center size-4 text-white/60 group-hover:text-brand/90 transition-colors" aria-hidden />

@@ -19,6 +19,8 @@ export interface TripContext {
   busId: string;
   plate: string;
   capacity: number;
+  stationId?: string | null;
+  stationName?: string | null;
 }
 
 function msOf(v: unknown): number | null {
@@ -81,6 +83,8 @@ export async function loadTripContext(tripId: string): Promise<TripContext | nul
     busId: String(t.busNumber ?? '—'),
     plate: String(t.plateNumber ?? t.licensePlate ?? '—'),
     capacity: Number.isFinite(capacity) ? capacity : 0,
+    stationId: t.stationId ? String(t.stationId) : null,
+    stationName: t.stationName ? String(t.stationName) : null,
   };
 }
 

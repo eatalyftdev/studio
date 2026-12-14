@@ -156,7 +156,7 @@ export default function DashboardPage() {
 
         <PromoFeedCarousel />
 
-        <BoxoDashboardSection />
+        
 
         <StatTiles items={feedItems} />
 

@@ -9,6 +9,7 @@
  */
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { dockPath, tabCenter, type DockGeometry } from './dock-path';
 import { useIsRtl } from '@/components/nav/hooks';
@@ -42,8 +43,9 @@ interface Props {
 }
 
 const BAR_H = 72;
-const OVERSHOOT = 30;
-const PAD_X = 28;
+const OVERSHOOT = 32;
+const PAD_X_WIDE = 20;
+const PAD_X_NARROW = 12;
 const BUBBLE_R = 23;
 
 /** Hide the dock while the keyboard is open or a sheet/dialog is open. */
@@ -68,6 +70,7 @@ function useDockHidden() {
 }
 
 export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAction }: Props) {
+  const router = useRouter();
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(358);
   const reduce = useReducedMotion();
@@ -76,9 +79,12 @@ export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAc
   const geo: DockGeometry = React.useMemo(() => ({ width, height: BAR_H }), [width]);
 
   const n = items.length;
+  const padX = width < 360 ? PAD_X_NARROW : PAD_X_WIDE;
+  const centerGap = centerAction ? (width < 360 ? 58 : 70) : 0;
+  const leftCount = Math.floor(n / 2);
   const activeIndex = Math.max(0, items.findIndex((i) => i.key === activeKey));
   const visualIndex = (i: number) => (rtl ? n - 1 - i : i);
-  const targetCx = tabCenter(visualIndex(activeIndex), n, width, PAD_X);
+  const targetCx = tabCenter(visualIndex(activeIndex), n, width, padX, centerGap);
 
   React.useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -134,18 +140,27 @@ export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAc
           </AnimatePresence>
         </motion.div>
 
-        <ul className="ey-dock__tabs" style={{ top: OVERSHOOT, height: BAR_H, paddingInline: PAD_X }}>
+        <ul className="ey-dock__tabs" style={{ top: OVERSHOOT, height: BAR_H, paddingInline: padX }}>
           {items.map((item, i) => {
             const isActive = i === activeIndex;
+            const vIdx = visualIndex(i);
+            const order = centerAction && vIdx >= leftCount ? vIdx + 1 : vIdx;
             return (
-              <li key={item.key} className="ey-dock__tab" style={{ order: visualIndex(i) }}>
+              <li key={item.key} className="ey-dock__tab" style={{ order }}>
                 <Link
                   href={item.href}
                   prefetch={false}
                   className="ey-dock__link"
                   aria-current={isActive ? 'page' : undefined}
-                  onClick={() => {
-                    if (!isActive) navigator.vibrate?.(8);
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigator.vibrate?.(8);
+                    if (window.location.pathname !== item.href) {
+                      router.push(item.href);
+                      window.setTimeout(() => {
+                        if (window.location.pathname !== item.href) window.location.assign(item.href);
+                      }, 220);
+                    }
                   }}
                 >
                   <span className={`ey-dock__icon ${item.inactiveClassName ?? ''}`} data-hidden={isActive || undefined}>
@@ -157,6 +172,13 @@ export function FloatingDock({ items, activeKey, ariaLabel = 'Primary', centerAc
               </li>
             );
           })}
+          {centerAction ? (
+            <li
+              aria-hidden="true"
+              className="ey-dock__spacer"
+              style={{ order: leftCount, width: centerGap, flex: `0 0 ${centerGap}px` }}
+            />
+          ) : null}
         </ul>
 
         {centerAction ? <DockCenterActionButton action={centerAction} /> : null}

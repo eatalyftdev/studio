@@ -1,44 +1,70 @@
 {
-  "expo": {
-    "name": "EataLyft Realtor",
-    "slug": "eatalyft-realtor",
-    "version": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0F0F0F"
-    },
-    "assetBundlePatterns": ["**/*"],
-    "ios": {
-      "supportsTablet": false,
-      "bundleIdentifier": "cm.eatalyft.realtor",
-      "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "EataLyft Realtor uses your location to place listings and detect your market.",
-        "NSCameraUsageDescription": "EataLyft Realtor uses the camera for listing photos and your profile.",
-        "NSPhotoLibraryUsageDescription": "EataLyft Realtor needs photo access for listings."
-      }
-    },
-    "android": {
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#DC2626"
-      },
-      "package": "cm.eatalyft.realtor",
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA", "VIBRATE"],
-      "googleServicesFile": "./google-services.json"
-    },
-    "plugins": [
-      "expo-router",
-      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#DC2626" }],
-      ["expo-location", { "locationAlwaysAndWhenInUsePermission": "Location is used to place listings on the map." }],
-      ["expo-image-picker", { "photosPermission": "Photo access is used for listing photos." }]
-    ],
-    "scheme": "eatalyft-realtor",
-    "extra": {
-      "eas": { "projectId": "YOUR_EAS_PROJECT_ID" }
-    }
-  }
+    "expo":  {
+                 "name":  "EataLyft Realtor",
+                 "slug":  "eatalyft-realtor",
+                 "version":  "1.0.0",
+                 "orientation":  "portrait",
+                 "icon":  "./assets/icon.png",
+                 "userInterfaceStyle":  "dark",
+                 "splash":  {
+                                "image":  "./assets/splash.png",
+                                "resizeMode":  "contain",
+                                "backgroundColor":  "#0F0F0F"
+                            },
+                 "assetBundlePatterns":  [
+                                             "**/*"
+                                         ],
+                 "ios":  {
+                             "supportsTablet":  false,
+                             "bundleIdentifier":  "cm.eatalyft.realtor",
+                             "googleServicesFile":  "./GoogleService-Info.plist",
+                             "infoPlist":  {
+                                               "NSLocationWhenInUseUsageDescription":  "EataLyft Realtor uses your location to place listings and detect your market.",
+                                               "NSCameraUsageDescription":  "EataLyft Realtor uses the camera for listing photos and your profile.",
+                                               "NSPhotoLibraryUsageDescription":  "EataLyft Realtor needs photo access for listings."
+                                           }
+                         },
+                 "android":  {
+                                 "adaptiveIcon":  {
+                                                      "foregroundImage":  "./assets/adaptive-icon.png",
+                                                      "backgroundColor":  "#DC2626"
+                                                  },
+                                 "package":  "cm.eatalyft.realtor",
+                                 "permissions":  [
+                                                     "ACCESS_FINE_LOCATION",
+                                                     "ACCESS_COARSE_LOCATION",
+                                                     "CAMERA",
+                                                     "VIBRATE"
+                                                 ],
+                                 "googleServicesFile":  "./google-services.json"
+                             },
+                 "plugins":  [
+                                 "expo-router",
+                                 [
+                                     "expo-notifications",
+                                     {
+                                         "icon":  "./assets/notification-icon.png",
+                                         "color":  "#DC2626"
+                                     }
+                                 ],
+                                 [
+                                     "expo-location",
+                                     {
+                                         "locationAlwaysAndWhenInUsePermission":  "Location is used to place listings on the map."
+                                     }
+                                 ],
+                                 [
+                                     "expo-image-picker",
+                                     {
+                                         "photosPermission":  "Photo access is used for listing photos."
+                                     }
+                                 ]
+                             ],
+                 "scheme":  "eatalyft-realtor",
+                 "extra":  {
+                               "eas":  {
+                                           "projectId":  "YOUR_EAS_PROJECT_ID"
+                                       }
+                           }
+             }
 }

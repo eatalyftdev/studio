@@ -1,20 +1,11 @@
 'use client';
 
-/**
- * Customer mobile navigation.
- * - Below 768px: premium FloatingDock (notch + bubble, pack icons).
- * - 768–1023px: legacy pill (tablet rail lands in a follow-up).
- * Five IA destinations everywhere: Home, Services, Wallet, Activity, Profile.
- */
 import { usePathname } from 'next/navigation';
-import { Bus, Package } from 'lucide-react';
 import { BottomPillNav, bottomPillMatch } from '@/components/nav';
 import { FloatingDock } from '@/components/dock/FloatingDock';
 import {
   DockActivity,
   DockActivityActive,
-  DockBoxo,
-  DockBoxoActive,
   DockHome,
   DockHomeActive,
   DockProfile,
@@ -35,20 +26,12 @@ export const DOCK_ITEMS = [
     match: (p: string) => bottomPillMatch(p, '/user/dashboard'),
   },
   {
-    key: 'boxo',
-    label: 'Boxo',
-    href: '/user/boxo',
-    icon: <DockBoxo />,
-    iconActive: <DockBoxoActive />,
-    match: (p: string) => bottomPillMatch(p, '/user/boxo'),
-  },
-  {
     key: 'services',
     label: 'Services',
     href: '/user/services',
     icon: <DockServices />,
     iconActive: <DockServicesActive />,
-    match: (p: string) => bottomPillMatch(p, '/user/services'),
+    match: (p: string) => bottomPillMatch(p, '/user/services') || bottomPillMatch(p, '/user/boxo'),
   },
   {
     key: 'wallet',
@@ -78,17 +61,20 @@ export const DOCK_ITEMS = [
   },
 ];
 
-// Tablet pill keeps the legacy quick routes until the icon rail lands.
 const TABLET_ITEMS = [
   { href: '/user/dashboard', label: 'Home', Icon: DockHome, match: (p: string) => bottomPillMatch(p, '/user/dashboard') },
-  { href: '/bus', label: 'Travel', Icon: Bus, match: (p: string) => bottomPillMatch(p, '/bus') || bottomPillMatch(p, '/travel') },
-  { href: '/parcel', label: 'Parcel', Icon: Package, match: (p: string) => bottomPillMatch(p, '/parcel') },
+  { href: '/user/services', label: 'Services', Icon: DockServices, match: (p: string) => bottomPillMatch(p, '/user/services') },
   {
-    href: '/profile/wallet', label: 'Wallet', Icon: DockWallet,
+    href: '/profile/wallet',
+    label: 'Wallet',
+    Icon: DockWallet,
     match: (p: string) => bottomPillMatch(p, '/profile/wallet') || bottomPillMatch(p, '/wallet'),
   },
+  { href: '/user/activity', label: 'Activity', Icon: DockActivity, match: (p: string) => bottomPillMatch(p, '/user/activity') },
   {
-    href: '/profile', label: 'Profile', Icon: DockProfile,
+    href: '/profile',
+    label: 'Profile',
+    Icon: DockProfile,
     match: (p: string) => (bottomPillMatch(p, '/profile') || p === '/profile') && !bottomPillMatch(p, '/profile/wallet'),
   },
 ];
@@ -98,7 +84,7 @@ export function dockActiveKey(pathname: string): string {
 }
 
 export default function BottomNav() {
-  const pathname = usePathname();
+  const pathname = usePathname() || '/user/dashboard';
   const activeKey = dockActiveKey(pathname);
   return (
     <>

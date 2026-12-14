@@ -1,0 +1,385 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Convert — KoraPay Super App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#005C55',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F766E',
+        'light-on-primary-container': '#A3FAEF',
+        'light-secondary': '#466460',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#C5E6E1',
+        'light-on-secondary-container': '#4A6864',
+        'light-tertiary': '#913200',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#B94200',
+        'light-on-tertiary-container': '#FFE5DC',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7FAF8',
+        'light-on-background': '#181C1C',
+        'light-surface': '#F7FAF8',
+        'light-surface-dim': '#D7DBD9',
+        'light-surface-bright': '#F7FAF8',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F4F3',
+        'light-surface-container': '#EBEFED',
+        'light-surface-container-high': '#E5E9E7',
+        'light-surface-container-highest': '#E0E3E1',
+        'light-on-surface': '#181C1C',
+        'light-surface-variant': '#D9E5E2',
+        'light-on-surface-variant': '#3E4947',
+        'light-outline': '#6E7977',
+        'light-outline-variant': '#BDC9C6',
+        'light-inverse-surface': '#2D3130',
+        'light-inverse-on-surface': '#EEF1F0',
+        'light-inverse-primary': '#80D5CB',
+        'dark-primary': '#80D5CB',
+        'dark-on-primary': '#003733',
+        'dark-primary-container': '#0F766E',
+        'dark-on-primary-container': '#A3FAEF',
+        'dark-secondary': '#ACCDC8',
+        'dark-on-secondary': '#173532',
+        'dark-secondary-container': '#304E4B',
+        'dark-on-secondary-container': '#9EBFBA',
+        'dark-tertiary': '#FFB599',
+        'dark-on-tertiary': '#5A1C00',
+        'dark-tertiary-container': '#B94200',
+        'dark-on-tertiary-container': '#FFE5DC',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101414',
+        'dark-on-background': '#E0E3E1',
+        'dark-surface': '#101414',
+        'dark-surface-dim': '#101414',
+        'dark-surface-bright': '#363A39',
+        'dark-surface-container-lowest': '#0B0F0E',
+        'dark-surface-container-low': '#181C1C',
+        'dark-surface-container': '#1C2020',
+        'dark-surface-container-high': '#262B2A',
+        'dark-surface-container-highest': '#313635',
+        'dark-on-surface': '#E0E3E1',
+        'dark-surface-variant': '#3E4947',
+        'dark-on-surface-variant': '#BDC9C6',
+        'dark-outline': '#889391',
+        'dark-outline-variant': '#3E4947',
+        'dark-inverse-surface': '#E0E3E1',
+        'dark-inverse-on-surface': '#2D3130',
+        'dark-inverse-primary': '#006A63',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Display"', 'sans-serif'],
+        'headline': ['"Red Hat Display"', 'sans-serif'],
+        'title': ['"Red Hat Display"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="bg-light-surface-container-low text-light-on-surface font-body">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto bg-light-surface flex flex-col pb-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../wallet/Wallet.html" aria-label="Back to wallet" class="w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Convert</h1>
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Instant multi-currency FX</span>
+        </div>
+      </div>
+
+      <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">
+        <span class="material-symbols-outlined text-body-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified</span>
+        <span>Live Rate</span>
+      </span>
+    </header>
+
+    <main class="px-page-margin flex-1 flex flex-col gap-gutter-lg">
+
+      <!-- Currency Converter Stack -->
+      <section aria-label="Currency converter" class="flex flex-col">
+
+        <!-- Source Currency Card -->
+        <div class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">You Send</span>
+            <div class="flex items-center gap-gutter-xs">
+              <span id="source-balance" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Bal: $12,480.50</span>
+              <button type="button" onclick="setMaxAmount()" class="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change" data-design-text-token="label-sm">Max</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div class="relative inline-flex items-center gap-gutter-xs rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm shrink-0">
+              <span id="source-badge" class="w-6 h-6 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm inline-flex items-center justify-center" data-design-text-token="label-sm">$</span>
+              <select id="source-currency" aria-label="Source currency" onchange="recalculateFX()" class="bg-transparent border-0 p-0 pr-5 font-headline text-title-md text-light-on-surface focus:ring-0 cursor-pointer">
+                <option value="USD" selected>USD</option>
+                <option value="EUR">EUR</option>
+                <option value="GBP">GBP</option>
+                <option value="JPY">JPY</option>
+                <option value="NGN">NGN</option>
+                <option value="XAF">XAF</option>
+              </select>
+            </div>
+
+            <div class="flex-1 flex items-center justify-end">
+              <label for="source-amount" class="sr-only">Amount to convert</label>
+              <input id="source-amount" type="number" inputmode="decimal" min="1" step="0.01" value="500.00" oninput="recalculateFX()" class="w-full text-right bg-transparent border-0 p-0 font-mono text-headline-lg-mobile text-light-on-surface tabular-nums focus:ring-0">
+            </div>
+          </div>
+
+          <!-- Quick Amount Chips -->
+          <div class="flex items-center gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant/60">
+            <button type="button" onclick="setPresetAmount(100)" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface-variant font-mono text-label-sm hover:bg-light-secondary-container hover:text-light-on-secondary-container transition-colors duration-state-change tabular-nums">$100</button>
+            <button type="button" onclick="setPresetAmount(500)" class="px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-label-sm tabular-nums">$500</button>
+            <button type="button" onclick="setPresetAmount(1000)" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface-variant font-mono text-label-sm hover:bg-light-secondary-container hover:text-light-on-secondary-container transition-colors duration-state-change tabular-nums">$1,000</button>
+            <button type="button" onclick="setPresetAmount(2500)" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface-variant font-mono text-label-sm hover:bg-light-secondary-container hover:text-light-on-secondary-container transition-colors duration-state-change tabular-nums">$2,500</button>
+          </div>
+        </div>
+
+        <!-- Swap Currencies Button -->
+        <div class="flex justify-center -my-gutter-md z-10">
+          <button type="button" onclick="swapCurrencies()" aria-label="Swap source and target currencies" class="w-11 h-11 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface shadow-sm flex items-center justify-center hover:bg-light-primary-container active:scale-95 transition-transform duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">swap_vert</span>
+          </button>
+        </div>
+
+        <!-- Target Currency Card -->
+        <div class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">You Receive</span>
+            <span id="target-balance" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Bal: €3,240.00</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div class="relative inline-flex items-center gap-gutter-xs rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm shrink-0">
+              <span id="target-badge" class="w-6 h-6 rounded-full bg-light-inverse-surface text-light-inverse-on-surface font-label text-label-sm inline-flex items-center justify-center" data-design-text-token="label-sm">€</span>
+              <select id="target-currency" aria-label="Target currency" onchange="recalculateFX()" class="bg-transparent border-0 p-0 pr-5 font-headline text-title-md text-light-on-surface focus:ring-0 cursor-pointer">
+                <option value="USD">USD</option>
+                <option value="EUR" selected>EUR</option>
+                <option value="GBP">GBP</option>
+                <option value="JPY">JPY</option>
+                <option value="NGN">NGN</option>
+                <option value="XAF">XAF</option>
+              </select>
+            </div>
+
+            <div class="flex-1 text-right">
+              <span id="target-amount" class="font-mono text-headline-lg-mobile text-light-primary tabular-nums" data-design-text-token="headline-lg-mobile">€458.50</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Exchange Rate Display Strip -->
+      <section aria-label="Exchange rate" class="rounded-lg bg-light-surface-container-low border border-light-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">currency_exchange</span>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Exchange Rate</span>
+            <span id="fx-rate-display" class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">1 USD = 0.9216 EUR</span>
+          </div>
+        </div>
+        <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Rate Locked</span>
+      </section>
+
+      <!-- Service Fee Breakdown Card -->
+      <section aria-label="Service fee breakdown" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">Fee &amp; Settlement Breakdown</span>
+
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Amount to Convert</span>
+          <span id="breakdown-send" class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">$500.00</span>
+        </div>
+
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Service Fee (0.50%)</span>
+          <span id="breakdown-fee" class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">$2.50</span>
+        </div>
+
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Net Amount Converted</span>
+          <span id="breakdown-net" class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">$497.50</span>
+        </div>
+
+        <div class="pt-gutter-sm mt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col">
+            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Total You Receive</span>
+            <span id="breakdown-settlement" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Instant to EUR Wallet</span>
+          </div>
+          <span id="breakdown-receive" class="font-mono text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">€458.50</span>
+        </div>
+      </section>
+
+      <!-- Primary CTA -->
+      <div class="flex flex-col gap-gutter-sm mt-auto pt-gutter-sm">
+        <a href="../payment-confirmation/PaymentConfirmation.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-lg bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container active:scale-95 transition-transform duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <span data-design-text-token="label-lg">Convert Now</span>
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+        </a>
+        <p class="font-body text-body-sm text-light-on-surface-variant text-center flex items-center justify-center gap-gutter-xs" data-design-text-token="body-sm">
+          <span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">lock</span>
+          <span>Zero hidden markups · Protected by KoraPay FX</span>
+        </p>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var CURRENCIES = {
+        USD: { symbol: '$', rateToUSD: 1, balance: 12480.50, decimals: 2 },
+        EUR: { symbol: '€', rateToUSD: 1.085, balance: 3240.00, decimals: 2 },
+        GBP: { symbol: '£', rateToUSD: 1.27, balance: 2150.00, decimals: 2 },
+        JPY: { symbol: '¥', rateToUSD: 0.0065, balance: 1850000, decimals: 0 },
+        NGN: { symbol: '₦', rateToUSD: 0.00063, balance: 1840000, decimals: 0 },
+        XAF: { symbol: 'FCFA ', rateToUSD: 0.00165, balance: 485000, decimals: 0 }
+      };
+
+      function fmt(code, amount) {
+        var c = CURRENCIES[code];
+        return c.symbol + amount.toLocaleString('en-US', {
+          minimumFractionDigits: c.decimals,
+          maximumFractionDigits: c.decimals
+        });
+      }
+
+      window.recalculateFX = function () {
+        var src = document.getElementById('source-currency').value;
+        var tgt = document.getElementById('target-currency').value;
+        var raw = parseFloat(document.getElementById('source-amount').value);
+        var amount = isNaN(raw) || raw < 0 ? 0 : raw;
+
+        var srcInfo = CURRENCIES[src];
+        var tgtInfo = CURRENCIES[tgt];
+
+        var rate = srcInfo.rateToUSD / tgtInfo.rateToUSD;
+        var fee = amount * 0.005;
+        var net = Math.max(0, amount - fee);
+        var received = net * rate;
+
+        document.getElementById('source-badge').textContent = srcInfo.symbol.trim().slice(0, 2);
+        document.getElementById('target-badge').textContent = tgtInfo.symbol.trim().slice(0, 2);
+        document.getElementById('source-balance').textContent = 'Bal: ' + fmt(src, srcInfo.balance);
+        document.getElementById('target-balance').textContent = 'Bal: ' + fmt(tgt, tgtInfo.balance);
+
+        var rateStr = rate >= 10 ? rate.toFixed(2) : rate.toFixed(4);
+        document.getElementById('fx-rate-display').textContent = '1 ' + src + ' = ' + rateStr + ' ' + tgt;
+        document.getElementById('target-amount').textContent = fmt(tgt, received);
+        document.getElementById('breakdown-send').textContent = fmt(src, amount);
+        document.getElementById('breakdown-fee').textContent = fmt(src, fee);
+        document.getElementById('breakdown-net').textContent = fmt(src, net);
+        document.getElementById('breakdown-receive').textContent = fmt(tgt, received);
+        document.getElementById('breakdown-settlement').textContent = 'Instant to ' + tgt + ' Wallet';
+      };
+
+      window.swapCurrencies = function () {
+        var srcEl = document.getElementById('source-currency');
+        var tgtEl = document.getElementById('target-currency');
+        var tmp = srcEl.value;
+        srcEl.value = tgtEl.value;
+        tgtEl.value = tmp;
+        window.recalculateFX();
+      };
+
+      window.setPresetAmount = function (val) {
+        document.getElementById('source-amount').value = val.toFixed(2);
+        window.recalculateFX();
+      };
+
+      window.setMaxAmount = function () {
+        var src = document.getElementById('source-currency').value;
+        var bal = CURRENCIES[src].balance;
+        document.getElementById('source-amount').value = bal.toFixed(CURRENCIES[src].decimals);
+        window.recalculateFX();
+      };
+
+      window.recalculateFX();
+    })();
+  </script>
+
+
+</body></html>

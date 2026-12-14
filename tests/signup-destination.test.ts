@@ -70,5 +70,5 @@ test('direct signup pages establish a session before navigating', () => {
 
 test('API signup returns the canonical redirect and status', () => {
   const src = read('src/app/api/auth/signup/route.ts');
-  assert.match(src, /status,\s*\n\s*redirectTo: getPostSignupDestination\(role, status\)/);
+  assert.match(src, /status:\s*(?:status|effectiveStatus),\s*\n\s*redirectTo:\s*getPostSignupDestination\(role,\s*(?:status|effectiveStatus)\)/);
 });

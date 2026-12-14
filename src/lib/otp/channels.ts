@@ -39,6 +39,20 @@ export class WhatsAppChannel implements OtpChannel {
   id: OtpChannelId = 'whatsapp';
 
   async send({ to, code, lang }: { to: string; code: string; lang: 'en' | 'fr'; purpose: string }): Promise<ChannelResult> {
+    // 1. Primary: Reawap (reawap.com) WhatsApp OTP delivery
+    const { sendReawapMessage, isReawapConfigured } = await import('@/lib/messaging/reawap');
+    if (isReawapConfigured()) {
+      const msg =
+        lang === 'fr'
+          ? `Votre code de verification EataLyft est : ${code}. Ce code expire dans 10 minutes. Ne le partagez avec personne.`
+          : `Your EataLyft verification code is: ${code}. It expires in 10 minutes. Never share this code with anyone.`;
+      const rw = await sendReawapMessage({ to, text: msg });
+      if (rw.ok && rw.messageId) {
+        return { ok: true, providerMessageId: rw.messageId };
+      }
+      // Fall through to Meta Cloud API or SMSPro SMS failover
+    }
+
     const knobs = await loadOtpKnobs();
     const template = lang === 'fr' ? knobs.templateFr : knobs.templateEn;
     const { sendTemplateMessage, isWhatsAppConfigured } = await import('@/lib/whatsapp/sendMessage');
@@ -87,8 +101,26 @@ export class WhatsAppChannel implements OtpChannel {
 
 export class SmsChannel implements OtpChannel {
   id: OtpChannelId = 'sms';
-  async send(): Promise<ChannelResult> {
-    return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'SMS channel not wired yet.', fallbackOffered: false };
+  async send({ to, code, lang }: { to: string; code: string; lang: 'en' | 'fr'; purpose: string }): Promise<ChannelResult> {
+    const { sendSmsPro, isSmsProConfigured } = await import('@/lib/messaging/smspro');
+    if (!isSmsProConfigured()) {
+      return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'SMSPro not configured.', fallbackOffered: false };
+    }
+    const msg =
+      lang === 'fr'
+        ? `EataLyft: Votre code OTP est ${code}. Valide 10 min.`
+        : `EataLyft: Your verification code is ${code}. Valid for 10 min.`;
+    const res = await sendSmsPro({ to, message: msg });
+    if (res.ok && res.messageId) {
+      return { ok: true, providerMessageId: res.messageId };
+    }
+    return {
+      ok: false,
+      providerMessageId: null,
+      errorClass: 'TRANSIENT',
+      error: res.error ?? 'SMSPro send failed.',
+      fallbackOffered: false,
+    };
   }
 }
 
@@ -211,7 +243,7 @@ export async function sendOtpViaChannels(args: {
     // Only continue past channel-level failures (unconfigured/stub); a
     // provider-level send on WhatsApp is terminal for this code to avoid
     // multi-channel duplicate deliveries of different payloads.
-    if (id === 'whatsapp' && res.errorClass && res.errorClass !== 'FATAL') break;
+    // Continue to next channel (SMSPro SMS) when WhatsApp delivery fails
   }
   const err = new Error(lastError) as Error & { code: string; status: number; fallbackOffered: boolean };
   err.code = 'SEND_FAILED';

@@ -14,7 +14,6 @@ import { GIFT_CARD_PRODUCTS, type GiftCardProduct } from '@/lib/catalog/gift-car
  * for tests).
  */
 export interface GiftCard extends GiftCardProduct {
-  imageUrl?: string;
   currency: string;
 }
 

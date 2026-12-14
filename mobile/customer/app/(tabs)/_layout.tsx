@@ -1,80 +1,95 @@
-import { useEffect } from 'react';
-import { Tabs, useRouter } from 'expo-router';
-import { View, Text, StyleSheet } from 'react-native';
-import { Colors } from '../../../shared/theme';
-import { useAuthStore, useNotificationStore } from '../../../shared/store';
-import { registerFcmToken } from '../../../shared/hooks';
-
-function TabIcon({ icon, focused }: { icon: string; focused: boolean }) {
-  return (
-    <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>{icon}</Text>
-  );
-}
+import React from 'react';
+import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { EataTokens } from '@theme/tokens';
+import { useEataTheme } from '@theme/provider';
 
 export default function TabsLayout() {
-  const { user, isAuthenticated } = useAuthStore();
-  const { unreadCount } = useNotificationStore();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      router.replace('/(auth)');
-      return;
-    }
-    if (user?.uid) registerFcmToken(user.uid);
-  }, [isAuthenticated, user]);
-
+  const { colors } = useEataTheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textMuted,
-        tabBarLabelStyle: styles.tabLabel,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.outlineVariant,
+          borderTopWidth: 1,
+          height: 68,
+          paddingBottom: 10,
+          paddingTop: 8,
+        },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.onSurfaceVariant,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ focused }) => <TabIcon icon="🏠" focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'grid' : 'grid-outline'}
+              size={22}
+              color={focused ? colors.primary : colors.onSurfaceVariant}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="bus"
+        options={{
+          title: 'Bus',
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'bus' : 'bus-outline'}
+              size={22}
+              color={focused ? EataTokens.colors.primaryLight : EataTokens.colors.textMuted}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="services"
         options={{
-          title: 'Services',
-          tabBarIcon: ({ focused }) => <TabIcon icon="✦" focused={focused} />,
+          title: 'Boxo Apps',
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'apps' : 'apps-outline'}
+              size={22}
+              color={focused ? EataTokens.colors.primaryLight : EataTokens.colors.textMuted}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="wallet"
         options={{
           title: 'Wallet',
-          tabBarIcon: ({ focused }) => <TabIcon icon="💳" focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'wallet' : 'wallet-outline'}
+              size={22}
+              color={focused ? EataTokens.colors.primaryLight : EataTokens.colors.textMuted}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ focused }) => <TabIcon icon="👤" focused={focused} />,
-          tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'person' : 'person-outline'}
+              size={22}
+              color={focused ? EataTokens.colors.primaryLight : EataTokens.colors.textMuted}
+            />
+          ),
         }}
       />
+      <Tabs.Screen name="food" options={{ href: null }} />
+      <Tabs.Screen name="rides" options={{ href: null }} />
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  tabBar: {
-    backgroundColor: '#111111',
-    borderTopColor: '#2D2D2D',
-    borderTopWidth: 1,
-    height: 80,
-    paddingBottom: 16,
-    paddingTop: 8,
-  },
-  tabLabel: { fontSize: 10, fontWeight: '600' },
-});

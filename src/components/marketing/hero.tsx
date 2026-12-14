@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -11,16 +12,16 @@ import {
   Sparkles,
   TrendingUp,
   CheckCircle2,
-  Wallet,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
+import HeroDualPhoneMockup from '@/components/landing/HeroDualPhoneMockup';
 
 const quickActions = [
-  { icon: Send, label: '' },
-  { icon: Gift, label: '' },
-  { icon: Plane, label: '' },
-  { icon: Bus, label: '' },
+  { icon: Send, label: 'Send' },
+  { icon: Gift, label: 'Gifts' },
+  { icon: Plane, label: 'Travel' },
+  { icon: Bus, label: 'Bus' },
 ] as const;
 
 const activity = [
@@ -32,6 +33,17 @@ const activity = [
 export function HeroSection() {
   const { t } = useTranslation();
   const reduced = useReducedMotion();
+  const [heroAppImage, setHeroAppImage] = React.useState<string>('');
+
+  React.useEffect(() => {
+    fetch('/api/public/service-media', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const url = d?.media?.heroAppImage;
+        if (typeof url === 'string' && url.trim()) setHeroAppImage(url.trim());
+      })
+      .catch(() => {});
+  }, []);
 
   const stag = (i: number) => ({
     initial: reduced ? { opacity: 0 } : { opacity: 0, y: 24 },
@@ -44,9 +56,20 @@ export function HeroSection() {
       id="home"
       className="relative overflow-hidden pb-20 pt-10 sm:pb-28 sm:pt-16 lg:pb-32 lg:pt-20"
     >
-      <div
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <img
+          src="/images/hero-bus-drive.jpg"
+          alt=""
+          className="h-full w-full object-cover object-center opacity-[0.24] mix-blend-multiply dark:opacity-[0.19] dark:mix-blend-luminosity"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/85 via-background/70 to-background" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(236,19,19,0.14),transparent_60%)]" />
+      </div>
+      <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-brand-radial opacity-70 blur-2xl"
+        animate={reduced ? undefined : { scale: [1, 1.06, 1], opacity: [0.65, 0.85, 0.65] }}
+        transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute inset-0 bg-brand-radial blur-2xl"
       />
       <div
         aria-hidden="true"
@@ -57,7 +80,7 @@ export function HeroSection() {
         <div className="flex flex-col items-start gap-6">
           <motion.span
             {...stag(0)}
-            className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/70 px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
+            className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/80 px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
           >
             <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
             {t('hero_badge')}
@@ -82,7 +105,7 @@ export function HeroSection() {
           <motion.div {...stag(3)} className="flex flex-wrap items-center gap-3">
             <Button
               asChild
-              className="h-14 rounded-2xl bg-brand-gradient px-8 text-base font-bold shadow-glow-brand transition-transform hover:-translate-y-0.5 active:translate-y-0"
+              className="h-14 rounded-2xl bg-brand-gradient px-8 text-base font-bold text-white shadow-glow-brand transition-transform hover:-translate-y-0.5 active:translate-y-0"
             >
               <Link href="/user/signup">
                 {t('get_started')}
@@ -120,107 +143,7 @@ export function HeroSection() {
           </motion.div>
         </div>
 
-        <motion.div
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 40, rotateY: 8 }}
-          animate={{ opacity: 1, y: 0, rotateY: 0 }}
-          transition={{ duration: 0.6, ease: 'easeOut' }}
-          className="relative mx-auto w-full max-w-[400px]"
-        >
-          <div
-            aria-hidden="true"
-            className="absolute -inset-6 rounded-[3rem] bg-brand-glow opacity-40 blur-3xl"
-          />
-          <div className="relative rounded-[2.5rem] border border-border/80 bg-gradient-to-b from-surface to-surface-elevated p-3 shadow-pop">
-            <div className="rounded-[2rem] bg-background p-5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex size-9 items-center justify-center rounded-xl bg-brand-gradient text-sm font-extrabold text-white shadow-glow-brand">
-                    E
-                  </span>
-                  <div className="leading-tight">
-                    <p className="text-sm font-bold text-foreground">{t('hero_card_title')}</p>
-                    <p className="text-[11px] text-muted-foreground">{t('hero_card_sub')}</p>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-[10px] font-bold text-success">
-                  <span className="size-1.5 rounded-full bg-success animate-pulse" />
-                  {t('hero_card_live')}
-                </span>
-              </div>
-
-              <p className="mt-6 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-                {t('hero_card_balance')}
-              </p>
-              <p className="mt-1 flex items-baseline gap-1.5 text-3xl font-bold tracking-tight text-foreground">
-                245 000 <span className="text-base font-semibold text-muted-foreground">XAF</span>
-              </p>
-
-              <div className="mt-5 grid grid-cols-4 gap-2">
-                {quickActions.map(({ icon: Icon }, i) => (
-                  <div
-                    key={i}
-                    className="flex flex-col items-center gap-1.5 rounded-2xl border border-border/60 bg-muted/30 py-3"
-                  >
-                    <span className="inline-flex size-8 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                      <Icon className="size-4" aria-hidden="true" />
-                    </span>
-                    <span className="text-[10px] font-semibold text-muted-foreground">·</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 space-y-2">
-                {activity.map(({ icon: Icon, amount }, i) => (
-                  <div
-                    key={i}
-                    className="flex items-center justify-between rounded-2xl border border-border/50 bg-muted/20 px-3.5 py-2.5"
-                  >
-                    <span className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
-                      <span className="inline-flex size-6 items-center justify-center rounded-lg bg-brand-soft/70 text-brand">
-                        <Icon className="size-3.5" aria-hidden="true" />
-                      </span>
-                      {t(`hero_activity_${i}`)}
-                    </span>
-                    <span
-                      className={[
-                        'text-xs font-bold',
-                        amount.startsWith('+') ? 'text-success' : 'text-foreground',
-                      ].join(' ')}
-                    >
-                      {amount}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="absolute -left-10 top-16 hidden animate-float rounded-2xl border border-border/70 bg-background/95 p-3 shadow-card backdrop-blur sm:block [animation-delay:1.2s]">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex size-8 items-center justify-center rounded-xl bg-success-soft text-success">
-                <TrendingUp className="size-4" aria-hidden="true" />
-              </span>
-              <div className="leading-tight">
-                <p className="text-xs font-bold text-foreground">USD → XAF</p>
-                <p className="text-[11px] text-success">624.5</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="absolute -right-8 bottom-14 hidden animate-float rounded-2xl border border-border/70 bg-background/95 p-3 shadow-card backdrop-blur sm:block">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex size-8 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-              </span>
-              <div className="leading-tight">
-                <p className="text-xs font-bold text-foreground">{t('hero_transfer_ok')}</p>
-                <p className="text-[11px] text-muted-foreground">18 {t('hero_transfer_sec')}</p>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      </div>
-    </section>
+        <HeroDualPhoneMockup />\n      </div>\n    </section>
   );
 }
 

@@ -10,7 +10,6 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useNotifications } from '@/hooks/use-notifications';
 import { useFCM } from '@/hooks/use-fcm';
 import SplashScreen from '@/components/SplashScreen';
-import { supabase } from '@/lib/supabase/client';
 import { resolveUserRole } from '@/lib/resolve-user-role';
 
 const ROLE_ROUTE_MAP: Record<string, string[]> = {
@@ -22,7 +21,7 @@ const ROLE_ROUTE_MAP: Record<string, string[]> = {
   '/handyman/':   ['handyman'],
   '/nanny/':      ['nanny'],
   '/hotel/':      ['hotel', 'hotel_manager'],
-  '/agency/':     ['agency', 'agency_manager'],
+  '/agency/':     ['agency', 'agency_manager', 'sub_agent', 'station_agent'],
   '/station/':    ['sub_agent'],
   '/influencer/': ['influencer', 'creator'],
   '/creator/':    ['creator', 'influencer'],
@@ -59,17 +58,10 @@ function RoleGuard() {
         // ── All other portals: verify against Supabase profiles ─────────────
         let role = user.role ?? '';
         if (!role) {
-          const { data } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.uid)
-            .single();
-          if (!data) {
-            // No profile found — middleware handles auth redirects.
-            // Never call signOut() here; it would trigger an auth loop.
-            return;
-          }
-          role = (data as any)?.role ?? '';
+          const meRes = await fetch('/api/auth/me', { credentials: 'include' }).catch(() => null);
+          const meJson = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
+          role = meJson?.user?.role ?? '';
+          if (!role) return;
         }
 
         if (role && !requiredRoles.includes(role)) {
@@ -156,59 +148,12 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     setThemeLoaded(true);
   }, []);
 
-  // ── Maintenance + Launch settings from Supabase ────────────────────────────
+  // Maintenance + Launch defaults (Supabase removed)
   useEffect(() => {
-    let cancelled = false;
-
-    const fetchSettings = async () => {
-      try {
-        const { data } = await supabase
-          .from('app_settings')
-          .select('key, value')
-          .in('key', [
-            'maintenance.enabled', 'maintenance.message',
-            'launch.enabled', 'launch.targetDate',
-          ]);
-
-        if (cancelled) return;
-
-        const map = Object.fromEntries((data || []).map((r: any) => [r.key, r.value]));
-
-        setMaintenance({
-          enabled: map['maintenance.enabled'] === 'true' || map['maintenance.enabled'] === true,
-          message: map['maintenance.message'],
-        });
-        setLaunch({
-          enabled: map['launch.enabled'] === 'true' || map['launch.enabled'] === true,
-          targetDate: map['launch.targetDate'] ? new Date(map['launch.targetDate']) : null,
-        });
-      } catch {
-        setMaintenance({ enabled: false });
-        setLaunch({ enabled: false });
-      } finally {
-        if (!cancelled) {
-          setMainLoaded(true);
-          setLaunchLoaded(true);
-        }
-      }
-    };
-
-    fetchSettings();
-
-    // Realtime subscription on app_settings
-    const ch = supabase
-      .channel('app-settings-changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'app_settings' },
-        () => fetchSettings(),
-      )
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(ch);
-    };
+    setMaintenance({ enabled: false });
+    setLaunch({ enabled: false });
+    setMainLoaded(true);
+    setLaunchLoaded(true);
   }, []);
 
   // ── Launch redirect ────────────────────────────────────────────────────────

@@ -1,1093 +1,235 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ─── Server-only collections (Admin SDK bypasses rules) ──────────────────
-
-    match /whatsapp_bookings/{phone} {
-      allow read, write: if false;
-      match /{subcollection}/{docId} { allow read, write: if false; }
-    }
-
-    match /jarvis_users/{phone} {
-      allow read, write: if false;
-      match /chat_logs/{logId} { allow read, write: if false; }
-    }
-
-    match /wa_conversations/{waId} {
-      allow read, write: if false;
-      match /messages/{msgId} { allow read, write: if false; }
-    }
-
-    /* =====================================================
-       🔧 HELPERS
-       Role checks use Firebase Auth custom claims (request.auth.token.role)
-       set by setCustomUserClaims() on every account creation.
-       This is free (JWT payload — no document reads) and always consistent.
-    ===================================================== */
-
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function uid() {
-      return request.auth.uid;
-    }
-
-    function role() {
-      return request.auth.token.get('role', '');
-    }
-
-    function isOwner(id) {
-      return isSignedIn() && uid() == id;
-    }
-
-    function isSuperAdmin() {
-      return isSignedIn() && (
-        role() == 'super_admin' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('isSuperAdmin', false) == true
-      );
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
     }
 
     function isAdmin() {
       return isSignedIn() && (
-        role() == 'admin' ||
-        role() == 'super_admin' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        request.auth.token.role in ['superadmin', 'admin'] ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['superadmin', 'admin']
       );
     }
 
-    function isAccountant() {
-      return isSignedIn() && (
-        role() == 'accountant' ||
-        exists(/databases/$(database)/documents/accountants/$(request.auth.uid))
-      );
-    }
-
-    // Finance staff = admins + accountants. Used by the payments ledger rules
-    // (transactions / payments / payment_requests / provider webhook events).
-    function isFinance() {
-      return isAdmin() || isAccountant();
-    }
-
-    function isDispatch() {
-      return isSignedIn() && (
-        role() == 'dispatch' ||
-        exists(/databases/$(database)/documents/dispatch/$(request.auth.uid)) ||
-        isAdmin()
-      );
-    }
-
-    function isDriver() {
-      return isSignedIn() && (
-        role() == 'driver' ||
-        exists(/databases/$(database)/documents/drivers/$(request.auth.uid))
-      );
-    }
-
-    function isDeliveryAgent() {
-      return isSignedIn() && (
-        role() == 'delivery_agent' ||
-        role() == 'agent' ||
-        exists(/databases/$(database)/documents/delivery_agents/$(request.auth.uid))
-      );
-    }
-
-    function isVendor() {
-      return isSignedIn() && (
-        role() == 'vendor' ||
-        exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
-      );
-    }
-
-    function isShopOwner() {
-      return isSignedIn() && (
-        role() == 'shop' ||
-        exists(/databases/$(database)/documents/shops/$(request.auth.uid))
-      );
-    }
-
-    function isHotel() {
-      return isSignedIn() && (
-        role() == 'hotel' ||
-        exists(/databases/$(database)/documents/hotels/$(request.auth.uid))
-      );
-    }
-
-    function isHandyman() {
-      return isSignedIn() && (
-        role() == 'handyman' ||
-        exists(/databases/$(database)/documents/handymen/$(request.auth.uid))
-      );
-    }
-
-    function isNanny() {
-      return isSignedIn() && (
-        role() == 'nanny' || role() == 'cleaner' ||
-        exists(/databases/$(database)/documents/nannies/$(request.auth.uid))
-      );
-    }
-
-    function isCreator() {
-      return isSignedIn() && (
-        role() == 'creator' ||
-        role() == 'influencer' ||
-        exists(/databases/$(database)/documents/creators/$(request.auth.uid))
-      );
-    }
-
-    function isAgencyManager() {
-      return isSignedIn() && (
-        role() == 'agency_manager' ||
-        exists(/databases/$(database)/documents/agencies/$(request.auth.uid))
-      );
-    }
-
-    function isSubAgent() {
-      return isSignedIn() && (
-        role() == 'sub_agent' ||
-        exists(/databases/$(database)/documents/sub_agents/$(request.auth.uid))
-      );
-    }
-
-    // Agency owner: uid matches the agency doc id OR is the managerId on that doc
-    function isAgencyOwner(agencyId) {
-      return isSignedIn() && (
-        uid() == agencyId ||
-        (role() == 'agency_manager' &&
-         exists(/databases/$(database)/documents/agencies/$(agencyId)) &&
-         get(/databases/$(database)/documents/agencies/$(agencyId)).data.managerId == uid())
-      );
-    }
-
-    // Sub-agent assigned to this specific agency
-    function isSubAgentOf(agencyId) {
-      return isSignedIn() &&
-        role() == 'sub_agent' &&
-        exists(/databases/$(database)/documents/sub_agents/$(uid())) &&
-        get(/databases/$(database)/documents/sub_agents/$(uid())).data.managedAgencyId == agencyId;
-    }
-
-    // Agency owner OR any sub-agent of that agency
-    function isAgencyStaff(agencyId) {
-      return isAgencyOwner(agencyId) || isSubAgentOf(agencyId);
-    }
-
-    function adminHasPermission(permission) {
-      return isSuperAdmin() ||
-        (isAdmin() &&
-         exists(/databases/$(database)/documents/admins/$(uid())) &&
-         get(/databases/$(database)/documents/admins/$(uid())).data.get('permissions', []).hasAny(['*', permission]));
-}
-
-    /* =====================================================
-       💱 7.5 MULTI-CURRENCY (Phase 1)
-       Server/rate-engine writes bypass rules (Admin SDK) and are mirrored to
-       Supabase. Client writes are gated by RBAC permission (adminHasPermission).
-    ===================================================== */
-
-    match /system/currencies/{code} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin() && (adminHasPermission('currencies:manage') || isSuperAdmin());
-    }
-
-    match /system/rates/current/{pair} {
-      allow read: if true;                                        // public — drives calculator + selector
-      allow create, update, delete: if false;                     // rate engine / admin API (server-side)
-    }
-
-    match /system/rates/history/{rateHistoryId} {
-      allow read: if isAdmin() || isAccountant() ||
-                  (isSignedIn() && adminHasPermission('currencies:view'));
-      allow create, update, delete: if false;                     // append-only audit trail
-    }
-
-    match /system/fx_margins/{doc} {
-      allow read: if isAdmin() || isAccountant() ||
-                  (isSignedIn() && adminHasPermission('fx_margins:manage'));
-      allow create, update, delete: if isAdmin() && (adminHasPermission('fx_margins:manage') || isSuperAdmin());
-    }
-
-    match /system/countries/{countryCode} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin() && (adminHasPermission('currencies:manage') || isSuperAdmin());
-    }
-
-    // Per-user display/preference — mirrored to user_currency_preferences (Supabase).
-    // `currency` is a subcollection (e.g. users/{uid}/currency/settings).
-    match /users/{userId}/currency/{prefId} {
-      allow read: if isOwner(userId) || isAdmin();
-      allow create, update: if isOwner(userId) || isAdmin();
-      allow delete: if isAdmin();
-    }
-
-    // Per-currency balances — mirrored to wallet_balances (Supabase).
-    match /wallets/{walletId}/balances/{currencyCode} {
-      allow read: if isSignedIn() && (uid() == walletId || isAdmin() || isAccountant());
-      allow write: if isAdmin();
-    }
-
-    /* =====================================================
-                       8. FINANCIAL CORE
-    ===================================================== */
-
-    match /system/settings/{allSettings=**} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
-    match /aviators/{id}     { allow read: if true; allow write: if isAdmin(); }
-    match /flights/{id}      { allow read: if true; allow write: if isAdmin(); }
-    match /partners/{id}     { allow read: if true; allow write: if isAdmin(); }
-    match /faqs/{id}         { allow read: if true; allow write: if isAdmin(); }
-    match /blog_posts/{id}   { allow read: if true; allow write: if isAdmin(); }
-    match /travel_deals/{id} { allow read: if true; allow write: if isAdmin(); }
-
-    match /testimonials/{id} {
-      allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
-    }
-
-    match /reviews/{id} {
-      allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
-    }
-
-    match /supermarkets/{id} { allow read: if true; allow write: if isAdmin(); }
-
-    match /broadcast_notifications/{id} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-
-    match /promo_codes/{promoId} {
-      allow read: if true;
-      allow create: if isCreator() && request.resource.data.creatorId == uid();
-      allow update: if (isCreator() && resource.data.creatorId == uid()) ||
-                    (isSignedIn() && request.resource.data.usedCount == resource.data.usedCount + 1) ||
-                    isAdmin();
-      allow delete: if (isCreator() && resource.data.creatorId == uid()) || isAdmin();
-    }
-
-    // Dashboard ads: admin-only reads AND writes. Customers see ads solely
-    // through GET /api/promotions/feed (service role); the client must never
-    // read or mutate this collection directly.
-    match /promo_ads/{adId} {
-      allow read, create, update, delete: if isAdmin();
-    }
-
-    match /promo_track_dedupes/{markerId} {
-      // Impression-dedupe markers: created server-side only (Admin SDK
-      // bypasses rules). No client access at all.
-      allow read, create, update, delete: if false;
-    }
-
-    match /promo_usage/{usageId} {
-      allow read: if isAdmin() || isAccountant() ||
-                  (isCreator() && get(/databases/$(database)/documents/promo_codes/$(resource.data.promoId)).data.creatorId == uid()) ||
-                  (isSignedIn() && resource.data.userId == uid());
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
-    }
-
-    match /subscription_plans/{planId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /ride_subscriptions/{id} {
-      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
-      allow create: if isSignedIn() && request.resource.data.userId == uid();
-      allow update: if isAdmin();
-    }
-
-    /* =====================================================
-       👤 2. IDENTITY — ROLE-SPECIFIC COLLECTIONS
-       Each role writes ONLY to its own collection.
-       The `users` collection is for customers only.
-    ===================================================== */
-
-    // ── Customers ─────────────────────────────────────────────────────────────
-    // Role self-escalation lock (RUN C): nobody may grant themselves a role
-    // through their own users doc — role comes from role collections +
-    // server-set custom claims only. Clients legitimately write profile
-    // fields (photoURL); the `role` field is admin-only on write.
-    match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin() || isDispatch() || isAccountant();
-      allow create: if isSignedIn() && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny(['role']);
-      // Owner photo/profile edits still pass (merged doc keeps an unchanged
-      // role); only adding or changing `role` is admin-only.
-      allow update: if isAdmin()
-        || (isOwner(userId) && (
-          !request.resource.data.keys().hasAny(['role'])
-          || (resource.data.keys().hasAny(['role'])
-            && request.resource.data.role == resource.data.role)
-        ));
-      allow list: if isAdmin() || isAccountant() || isDispatch();
-
-      match /transactions/{id} {
-        // Per-user history mirror. NOTE: owner writes are still permitted
-        // because `src/app/profile/subscriptions` creates entries from the
-        // client — a pre-existing integrity gap (see the top-level
-        // `match /transactions` note). Gateway-settled rows are written
-        // server-side only and clients may read their own.
-        allow read: if isOwner(userId) || isFinance();
-        allow write: if isOwner(userId) || isAdmin();
-      }
-      match /addresses/{addressId} {
-        allow read, write: if isOwner(userId) || isAdmin();
-      }
-      match /payment_methods/{methodId} {
-        allow read, write: if isOwner(userId) || isAdmin();
-      }
-      match /{allSubcollections=**} {
-        allow read: if isOwner(userId) || isAdmin() || isAccountant() || isDispatch();
-        allow write: if isAdmin();
-      }
-    }
-
-    // ── Admins ────────────────────────────────────────────────────────────────
-    match /admins/{adminId} {
-      allow get: if isSignedIn() && (uid() == adminId || isAdmin());
-      allow list: if isAdmin();
-      allow create, update: if isSuperAdmin();
-      allow delete: if isSuperAdmin();
-    }
-
-    // ── Accountants ───────────────────────────────────────────────────────────
-    match /accountants/{accountId} {
-      allow get: if isSignedIn() && (uid() == accountId || isAdmin() || isAccountant());
-      allow list: if isAdmin() || isAccountant();
-      allow create, update, delete: if isAdmin();
-    }
-
-    // ── Dispatch operators ────────────────────────────────────────────────────
-    match /dispatch/{dispatchId} {
-      allow get: if isSignedIn() && (uid() == dispatchId || isAdmin() || isDispatch());
-      allow list: if isAdmin() || isDispatch();
-      allow create, update, delete: if isAdmin();
-    }
-
-    // ── Drivers ───────────────────────────────────────────────────────────────
-    match /drivers/{driverId} {
-      allow read: if true;
-      allow create: if isSignedIn() && uid() == driverId;
-      allow update: if isOwner(driverId) || isAdmin() || isDispatch();
-      allow delete: if isAdmin();
-      match /{allSubcollections=**} {
-        allow read: if isOwner(driverId) || isAdmin() || isAccountant() || isDispatch();
-        allow write: if isAdmin();
-      }
-    }
-
-    // ── Delivery / courier agents ─────────────────────────────────────────────
-    match /delivery_agents/{agentId} {
-      allow read: if true;
-      allow create: if isSignedIn() && uid() == agentId;
-      allow update: if isOwner(agentId) || isAdmin() || isDispatch();
-      allow delete: if isAdmin();
-      match /transactions/{txId} {
-        allow read: if isOwner(agentId) || isAdmin() || isAccountant();
-        allow write: if isAdmin();
-      }
-      match /{allSubcollections=**} {
-        allow read: if isOwner(agentId) || isAdmin() || isAccountant() || isDispatch();
-        allow write: if isAdmin();
-      }
-    }
-
-    match /agents/{agentId} {
-      allow read: if true;
-      allow create: if isSignedIn() && uid() == agentId;
-      allow update: if isOwner(agentId) || isAdmin() || isDispatch();
-      allow delete: if isAdmin();
-      match /{allSubcollections=**} {
-        allow read: if isOwner(agentId) || isAdmin() || isAccountant() || isDispatch();
-        allow write: if isAdmin();
-      }
-    }
-
-    // ── Food vendors ──────────────────────────────────────────────────────────
-    match /vendors/{vendorId} {
-      allow read: if true;
-      allow create: if isSignedIn() && (uid() == vendorId || request.resource.data.ownerId == uid());
-      allow update: if isOwner(vendorId) || isAdmin() || isDispatch();
-      allow delete: if isAdmin();
-      match /{subcollection}/{docId=**} {
-        allow read, write: if isOwner(vendorId) || isAdmin() || isAccountant() || isDispatch();
-      }
-    }
-
-    // ── Shop owners ───────────────────────────────────────────────────────────
-    match /shops/{shopId} {
-      allow read: if true;
-      allow create: if isSignedIn() && uid() == shopId;
-      allow update: if isOwner(shopId) || isAdmin();
-      allow delete: if isAdmin();
-      match /{allSubcollections=**} {
-        allow read: if isOwner(shopId) || isAdmin() || isAccountant();
-        allow write: if isAdmin();
-      }
-    }
-
-    // ── Handymen ──────────────────────────────────────────────────────────────
-    match /handymen/{id} {
-      allow read: if true;
-      allow create: if isSignedIn() && uid() == id;
-      allow update: if isOwner(id) || isAdmin();
-      allow delete: if isAdmin();
-      match /{allSubcollections=**} {
-        allow read: if isOwner(id) || isAdmin() || isAccountant();
-        allow write: if isAdmin();
-      }
-    }
-
-    // ── Nannies / cleaners ────────────────────────────────────────────────────
-    match /nannies/{id} {
-      allow read: if true;
-      allow create: if isSignedIn() && uid() == id;
-      allow update: if isOwner(id) || isAdmin();
-      allow delete: if isAdmin();
-      match /{allSubcollections=**} {
-        allow read: if isOwner(id) || isAdmin() || isAccountant();
-        allow write: if isAdmin();
-      }
-    }
-
-    match /maids/{id} {
-      allow read: if true;
-      allow create: if isSignedIn() && uid() == id;
-      allow update: if isOwner(id) || isAdmin();
-      allow delete: if isAdmin();
-      match /{allSubcollections=**} {
-        allow read: if isOwner(id) || isAdmin() || isAccountant();
-        allow write: if isAdmin();
-      }
-    }
-
-    // ── Hotels ────────────────────────────────────────────────────────────────
-    match /hotels/{id} {
-      allow read: if true;
-      allow create: if isSignedIn() && uid() == id;
-      allow update: if isOwner(id) || isAdmin();
-      allow delete: if isAdmin();
-    }
-
-    // ── Creators / influencers ────────────────────────────────────────────────
-    match /creators/{creatorId} {
-      allow read: if isSignedIn() && (uid() == creatorId || isAdmin() || isAccountant());
-      allow create: if isSignedIn() && uid() == creatorId;
-      allow update: if isOwner(creatorId) || isAdmin();
-      allow delete: if isAdmin();
-    }
-
-    // Legacy collection — kept for backward compatibility reads only
-    match /influencers/{influencerId} {
-      allow read: if isSignedIn() && (uid() == influencerId || isAdmin() || isAccountant());
-      allow write: if isOwner(influencerId) || isAdmin();
-    }
-
-    /* =====================================================
-       🏢 3. AGENCIES & SUB-AGENTS
-    ===================================================== */
-
-    match /agencies/{agencyId} {
-      allow read: if true;
-      allow create: if isSignedIn() && (uid() == agencyId || isAdmin());
-      allow update: if isAgencyOwner(agencyId) || isAdmin();
+    // 1. Core User Profile (additive schemaVersion >= 1, never breaks on new optional fields)
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid) || isAdmin();
       allow delete: if isAdmin();
 
-      match /stations/{stationId} {
-        allow read: if isAgencyStaff(agencyId) || isAdmin();
-        // Stations managed via Admin SDK only
-        allow create, update, delete: if false;
+      // 256-Bit Encrypted Safe PIN & Biometric Security Vault (Server Admin SDK writes/verifies; client cannot read raw ciphertext)
+      match /security/{secDoc} {
+        allow read: if false;
+        allow write: if false;
       }
 
-      match /transactions/{txId} {
-        allow read: if isAgencyOwner(agencyId) || isAdmin() || isAccountant();
-        allow write: if isAdmin();
+      // Multi-currency sub-wallets (XAF, USD, EUR, NGN)
+      match /subwallets/{currency} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid) && request.resource.data.balance == 0;
+        allow update, delete: if isAdmin();
       }
-    }
 
-    // Agency managers (owners). Reads are owner/admin-only; the stations
-    // page resolves ownership through this doc — without a get rule every
-    // owner read throws PERMISSION_DENIED and the page strands on splash.
-    // Writes stay server-side (Admin SDK bypasses rules).
-    match /agency_managers/{managerId} {
-      allow get: if isSignedIn() && (uid() == managerId || isAdmin());
-      allow list: if isAdmin();
-      allow create, update, delete: if isAdmin();
-    }
+      // Boxo Mini App sessions & Gift Card / Voucher Redemptions
+      match /boxo_sessions/{sessionId} {
+        allow read, create: if isOwner(uid) || isAdmin();
+        allow update, delete: if isAdmin();
+      }
 
-    // Sub-agents (station managers)
-    match /sub_agents/{subAgentId} {
-      allow get: if isSignedIn() && (
-        uid() == subAgentId || isAdmin() || isAccountant() ||
-        isAgencyOwner(resource.data.managedAgencyId)
-      );
-      allow list: if isAdmin() || isAccountant() ||
-                  (isSignedIn() && isAgencyManager());
-      allow create: if isAdmin();
-      // A sub-agent may edit their own doc but MUST NOT move themselves to
-      // another agency (membership) or set role-like fields — that would be a
-      // privilege escalation. An agency owner may reassign a sub-agent between
-      // agencies THEY manage (or suspend/reactivate via status), but can never
-      // hand a sub-agent to an agency they do not own.
-      allow update: if isAdmin() ||
-                    (isOwner(subAgentId) &&
-                     !request.resource.data.diff(resource.data).affectedKeys()
-                       .hasAny(['managedAgencyId', 'agencyId', 'role', 'uid'])) ||
-                    (isAgencyOwner(resource.data.managedAgencyId) &&
-                     request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['status', 'updatedAt', 'managedAgencyId', 'agencyId']) &&
-                     (!request.resource.data.diff(resource.data).affectedKeys()
-                        .hasAny(['managedAgencyId', 'agencyId']) ||
-                      isAgencyOwner(request.resource.data.get(
-                        'managedAgencyId',
-                        resource.data.get('managedAgencyId', '__none__')
-                      ))));
-      allow delete: if isAdmin();
-    }
+      match /redemptions/{redemptionId} {
+        allow read, create: if isOwner(uid) || isAdmin();
+        allow update, delete: if isAdmin();
+      }
 
-    match /agencyInvites/{inviteId} {
-      allow read: if isAdmin() ||
-                  (isSignedIn() && isAgencyStaff(resource.data.get('agencyId', '__none__')));
-      allow create: if isSignedIn() && (
-        isAdmin() ||
-        isAgencyOwner(request.resource.data.get('agencyId', '__none__'))
-      );
-      allow update: if isSignedIn() && (
-        isAdmin() ||
-        isAgencyOwner(resource.data.get('agencyId', '__none__')) ||
-        (
-          resource.data.get('status', '') == 'pending' &&
-          request.resource.data.get('status', '') == 'accepted' &&
-          request.resource.data.acceptedByUid == uid()
-        )
-      );
-      allow delete: if isAdmin() ||
-                    (isSignedIn() && isAgencyOwner(resource.data.get('agencyId', '__none__')));
-    }
+      // Boxo Service Orders (eSIM, Gift Cards, Games, Handyman, Nanny)
+      match /boxo_service_orders/{orderId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
 
-    /* =====================================================
-       🚌 4. BUS & FLEET
-    ===================================================== */
+      match /esims/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
 
-    match /bus/{bookingId} {
-      // A bus ticket is a sold seat: it carries passenger name, phone, seat and
-      // payment status. Never world-readable — an unauthenticated read here is
-      // a PII leak (the previous `allow get: if true` did exactly that).
-      // Public search/browse reads ride on `trips` (below), which has no PII.
-      allow get: if isSignedIn() && (
-        isAdmin() || isAccountant() || isDispatch() ||
-        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
-        resource.data.get('customerUid', '') == uid() ||
-        resource.data.get('userId', '') == uid() ||
-        resource.data.get('subAgentId', '') == uid()
-      );
-      allow list: if isSignedIn() && (
-        isAdmin() || isAccountant() || isDispatch() ||
-        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
-        resource.data.get('customerUid', '') == uid() ||
-        resource.data.get('userId', '') == uid()
-      );
-      allow create: if isSignedIn() && (
-        isAdmin() ||
-        isAgencyStaff(request.resource.data.get('agencyId', '__none__')) ||
-        (request.resource.data.get('userId', '') == uid() ||
-         request.resource.data.get('customerUid', '') == uid())
-      );
-      // Settlement/settlement-reversal is server-only: paymentStatus,
-      // paymentReference and price must never be client-writable.
-      allow update: if isAdmin() ||
-                    isAgencyStaff(resource.data.get('agencyId', '__none__'));
-      allow delete: if isAdmin();
-    }
+      match /giftcards/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
 
-    match /trips/{tripId} {
-      // A trip is the public browse/search surface (origin, destination,
-      // departure, fare, availability) and carries no passenger PII.
-      allow read: if true;
-      allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
-      allow update: if isSignedIn() && (
-        isAgencyStaff(resource.data.agencyId) || isAdmin() ||
-        request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
-      );
-      allow delete: if isAdmin();
-    }
+      match /game_topups/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
+      }
 
-    // busTrips — camelCase legacy flow (src/lib/services/busService.ts).
-    // Was previously UNRULE, i.e. fully denied, which broke the client-side
-    // seat-booking path. Mirror the `trips` posture: browse public, seats
-    // written server-side by the Admin SDK booking transaction.
-    match /busTrips/{tripId} {
-      allow read: if true;
-      allow create: if isSignedIn() && (
-        isAdmin() || isAgencyStaff(request.resource.data.get('agencyId', '__none__'))
-      );
-      // Seat inventory + availability move in a Firestore transaction that the
-      // Admin SDK performs; clients must never mutate them.
-      allow update, delete: if isAdmin();
-    }
+      // Handyman & Nanny Service Orders
+      match /handyman_orders/{docId} {
+        allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
 
-    // busBookings — legacy camelCase booking collection (busService.ts).
-    // Owner may create their own booking and cancel it; anything touching
-    // payment/ticket fields is server-only.
-    match /busBookings/{bookingId} {
-      allow get: if isSignedIn() && (
-        isAdmin() || isFinance() ||
-        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
-        resource.data.get('userId', '') == uid() ||
-        resource.data.get('bookedBy', '') == uid()
-      );
-      allow list: if isSignedIn() && (
-        isAdmin() || isFinance() ||
-        isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
-        resource.data.get('userId', '') == uid() ||
-        resource.data.get('bookedBy', '') == uid()
-      );
-      allow create: if isSignedIn() && (
-        isAdmin() ||
-        (resource == null && (
-          request.resource.data.get('userId', '') == uid() ||
-          request.resource.data.get('bookedBy', '') == uid()
-        ))
-      );
-      // A user may cancel only their own booking and only by flipping the
-      // status fields — the refund/debit is done by the Admin SDK webhook.
-      allow update: if isAdmin() ||
-                    isAgencyStaff(resource.data.get('agencyId', '__none__')) ||
-                    (isSignedIn() && resource.data.get('userId', '') == uid() &&
-                     request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['bookingStatus', 'paymentStatus', 'updatedAt']));
-      allow delete: if isAdmin();
-    }
+      match /nanny_orders/{docId} {
+        allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
 
-    match /fleet/{agencyId} {
-      allow read: if true;
-      allow write: if isAgencyStaff(agencyId) || isAdmin();
-      match /assets/{assetId} {
-        allow read: if true;
-        allow write: if isAgencyStaff(agencyId) || isAdmin();
+      // Maviance Transaction Records
+      match /maviance_transactions/{ptn} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+
+      // User Notifications
+      match /notifications/{notifId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid) || isAdmin();
+        allow update: if isOwner(uid) || isAdmin();
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      // Forward-Compatible Catch-All for Future User Subcollections
+      match /{futureSubcollection}/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid);
+        allow update, delete: if isAdmin();
       }
     }
 
-    match /stations/{stationId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    /* =====================================================
-       🛵 5. MISSIONS (Rides / Parcels / Food / Services)
-    ===================================================== */
-
-    match /rides/{rideId} {
-      allow get: if true;
-      allow list: if isSignedIn() && (
-        isAdmin() || isAccountant() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.get('driverId', '') == uid()
-      );
-      allow create: if isSignedIn()
-        && (!('routeDistanceMeters'  in request.resource.data) || request.resource.data.routeDistanceMeters  is number)
-        && (!('routeDurationSeconds' in request.resource.data) || request.resource.data.routeDurationSeconds is number)
-        && (!('routePolyline'        in request.resource.data) || request.resource.data.routePolyline        is string);
-      allow update: if isSignedIn() && (
-        isAdmin() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.get('driverId', '') == uid()
-      );
-    }
-
-    match /driver_requests/{requestId} {
-      allow read: if isSignedIn() && (
-        resource.data.driverId == uid() ||
-        isAdmin() || isAccountant() || isDispatch()
-      );
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && (
-        resource.data.driverId == uid() || isAdmin() || isDispatch()
-      );
-    }
-
-    match /parcels/{parcelId} {
-      allow create: if isSignedIn()
-        && request.resource.data.userId == uid()
-        && (!('routeDistanceMeters'  in request.resource.data) || request.resource.data.routeDistanceMeters  is number)
-        && (!('routeDurationSeconds' in request.resource.data) || request.resource.data.routeDurationSeconds is number)
-        && (!('routePolyline'        in request.resource.data) || request.resource.data.routePolyline        is string)
-        && (!('distanceFareXAF'      in request.resource.data) || request.resource.data.distanceFareXAF      is number)
-        && (!('baseFareXAF'          in request.resource.data) || request.resource.data.baseFareXAF          is number);
-      allow get: if true;
-      allow list: if isSignedIn() && (
-        isAdmin() || isAccountant() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.get('agentId', '') == uid()
-      );
-      allow update: if isSignedIn() && (
-        isAdmin() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.get('agentId', '') == uid()
-      );
-    }
-
-    match /food_orders/{orderId} {
-      allow create: if isSignedIn();
-      allow get: if true;
-      allow list: if isSignedIn() && (
-        isAdmin() || isAccountant() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.vendorId == uid() ||
-        resource.data.get('agentId', '') == uid()
-      );
-      allow update: if isSignedIn() && (
-        isAdmin() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.vendorId == uid() ||
-        resource.data.get('agentId', '') == uid()
-      );
-    }
-
-    match /handyman_jobs/{id} {
-      allow create: if isSignedIn() && request.resource.data.userId == uid();
-      allow read: if true;
-      allow update: if isSignedIn() && (
-        isAdmin() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.handymanId == uid()
-      );
-    }
-
-    match /nanny_jobs/{id} {
-      allow create: if isSignedIn() && request.resource.data.userId == uid();
-      allow read: if true;
-      allow update: if isSignedIn() && (
-        isAdmin() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.nannyId == uid()
-      );
-    }
-
-    /* =====================================================
-       🏨 6. HOTEL BOOKINGS
-    ===================================================== */
-
-    match /hotel_bookings/{bookingId} {
-      allow create: if isSignedIn()
-        && request.resource.data.userId == uid()
-        && request.resource.data.hotelId is string
-        && request.resource.data.totalAmount is number
-        && request.resource.data.status in ['pending', 'confirmed'];
-      allow get: if isSignedIn() && (
-        resource.data.userId == uid() ||
-        resource.data.hotelId == uid() ||
-        isAdmin() || isDispatch() || isAccountant()
-      );
-      allow list: if isSignedIn();
-      allow update: if isSignedIn() && (
-        isAdmin() || isDispatch() ||
-        resource.data.userId == uid() ||
-        resource.data.hotelId == uid()
-      );
-    }
-
-    match /rooms/{roomId} {
-      allow read: if true;
-      allow write: if isSignedIn() && (
-        (request.method == 'create' && request.resource.data.hotelId == uid()) ||
-        (resource.data.hotelId == uid()) ||
-        isAdmin()
-      );
-    }
-
-    /* =====================================================
-       💬 7. MESSAGING
-    ===================================================== */
-
-    match /chats/{chatId} {
-      allow create: if isSignedIn() && uid() in request.resource.data.participants;
-      allow read: if isSignedIn() && (
-        uid() in resource.data.participants || isAdmin() || isDispatch() || isAccountant()
-      );
-      allow update: if isSignedIn() && (
-        isAdmin() || isDispatch() ||
-        (uid() in resource.data.participants &&
-         request.resource.data.participants == resource.data.participants)
-      );
-      allow delete: if isSuperAdmin();
-
-      match /messages/{messageId} {
-        allow read: if isSignedIn() && (
-          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants ||
-          isAdmin() || isDispatch() || isAccountant()
-        );
-        allow create: if isSignedIn() &&
-          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
-          request.resource.data.senderId == uid();
-        allow update: if isAdmin() || (
-          isSignedIn() &&
-          uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
-          request.resource.data.senderId == resource.data.senderId &&
-          request.resource.data.text      == resource.data.text &&
-          request.resource.data.timestamp == resource.data.timestamp
-        );
-        allow delete: if isSuperAdmin();
-      }
-    }
-
-    /* =====================================================
-       💸 8. FINANCIAL CORE
-    ===================================================== */
-
-    match /wallets/{walletId} {
-      allow read: if isSignedIn() && (uid() == walletId || isAdmin() || isAccountant());
-      allow create: if isSignedIn() && uid() == walletId;
-      allow update, delete: if isAdmin();
-
-      match /transactions/{txId} {
-        allow read: if isSignedIn() && (uid() == walletId || isAdmin() || isAccountant());
-        allow write: if isAdmin();
-      }
-    }
-
-    match /payments/{id} {
-      // Payment mirrors are written only by the Admin SDK webhook and status
-      // reconciler. Clients may read their own mirror; finance staff may read
-      // the ledger for support and reconciliation.
-      allow read: if isFinance() ||
-                  (isSignedIn() && (
-                    resource.data.get('userId', '') == uid() ||
-                    resource.data.get('uid', '') == uid()
-                  ));
-      allow write: if false;
-    }
-
-    match /transactions/{id} {
-      // The Admin SDK/webhook is the only writer — client writes are denied
-      // outright. Client readers may access their own transaction, while
-      // finance staff can read the whole ledger for reconciliation.
-      allow read: if isFinance() ||
-                  (isSignedIn() && (
-                    resource.data.get('userId', '') == uid() ||
-                    resource.data.get('uid', '') == uid()
-                  ));
-      allow write: if false;
-    }
-
-    // Payment mirrors are written by Firebase Admin / webhook processors only.
-    // Clients may listen in realtime to their own payment state.
-    match /payments/{paymentId} {
-      allow get: if isSignedIn() && (
-        resource.data.get('userId', '') == uid() ||
-        resource.data.get('uid', '') == uid() ||
-        isAdmin() || isAccountant()
-      );
-      allow list: if isAdmin() || isAccountant();
-      allow create, update, delete: if false;
-    }
-
-    // Notification delivery claims are server-managed. A user can read only
-    // their own delivery state, which prevents duplicate client-side alerts.
-    // Realtor profiles (Phase: realtor panel). Owner reads/writes own doc
-    // (profile fields only — status/role are server-managed); admins manage.
-    match /realtors/{realtorId} {
-      allow get: if isSignedIn() && (realtorId == uid() || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isSignedIn() && realtorId == uid();
-      allow update: if isSignedIn() && realtorId == uid()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-          ['agencyName', 'phone', 'phoneNumber', 'bio', 'city', 'countryCode', 'contactVisibility', 'payoutDetails', 'photoUrl', 'updatedAt']
-        );
+    // 2. Primary EataPay Wallets (auto-provisioned with unique walletId on registration)
+    match /wallets/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.balance == 0;
       allow update: if isAdmin();
       allow delete: if isAdmin();
     }
 
-    match /payment_notifications/{notificationId} {
-      allow get: if isSignedIn() && (
-        resource.data.get('userId', '') == uid() || isAdmin() || isAccountant()
-      );
-      allow list: if isAdmin() || isAccountant();
-      allow create, update, delete: if false;
-    }
-
-    // Unified notification store (Phase: notifications). Server writes via
-    // Admin SDK (bypasses rules); clients read/update ONLY their own rows.
-    // Templates/sounds/routing: admin write, signed-in read. Dedupe +
-    // dead-letter: server-only.
-    match /notifications/{userId}/items/{itemId} {
-      allow get, list: if isSignedIn() && (userId == uid() || isAdmin());
-      allow create, delete: if false;
-      allow update: if isSignedIn() && userId == uid()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt', 'acknowledgedAt']);
-    }
-    match /notification_preferences/{userId} {
-      allow get: if isSignedIn() && (userId == uid() || isAdmin());
-      allow list: if isAdmin();
-      allow create, update: if isSignedIn() && userId == uid()
-        && request.resource.data.keys().hasOnly(['categories', 'channels', 'quiet', 'urgentBypass', 'locale', 'updatedAt']);
-      allow delete: if false;
-    }
-    match /device_tokens/{tokenId} {
-      allow get, list: if isAdmin();
-      allow create, update, delete: if false;
-    }
-    match /notification_templates/{templateId} {
+    // Public Wallet ID Directory (for in-app P2P recipient lookup without exposing sensitive balances)
+    match /wallet_directory/{walletId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-    match /notification_routing/{eventId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-    match /notification_sounds/{soundId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-    match /notification_deliveries/{deliveryId} {
-      allow get: if isSignedIn() && (resource.data.get('userId', '') == uid() || isAdmin());
-      allow list: if isAdmin();
-      allow create, update, delete: if false;
-    }
-    match /notification_dedupe/{dedupeId} {
-      allow read, write: if false;
-    }
-    match /notification_deadletter/{deadId} {
-      allow read: if isAdmin();
-      allow write: if false;
-    }
-
-    // Webhook audit and sync records contain provider payloads and are never
-    // writable from a client. Restricted operational reads are allowed.
-    match /mesomb_events/{eventId} {
-      // Provider webhook audit records: server-write only, finance-read only.
-      allow read: if isFinance();
-      allow write: if false;
-    }
-
-    match /notchpay_events/{eventId} {
-      // Provider webhook audit records (unique event id = replay protection).
-      allow read: if isFinance();
-      allow write: if false;
-    }
-
-    match /payment_sync_outbox/{syncId} {
-      allow read: if isAdmin() || isAccountant();
-      allow write: if false;
-    }
-
-    match /payout_requests/{requestId} {
-      allow create: if isSignedIn();
-      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
-      allow list: if isAdmin() || isAccountant();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if isAdmin();
     }
 
-    match /payment_requests/{id} {
-      // The client creates the request before dispatch; it may only create
-      // a request on behalf of the authenticated user. Terminal status
-      // updates come from the Firebase Admin SDK webhook/status reconciler —
-      // no client may update or delete a payment manifest.
-      allow create: if isSignedIn() && request.resource.data.userId == uid();
-      allow read: if isFinance() ||
-                  (isSignedIn() && resource.data.userId == uid());
-      allow list: if isFinance();
-      allow update, delete: if false;
-    }
-
-    match /webhook_logs/{id} {
-      allow read: if isAdmin() || isAccountant() || isCreator();
-      allow write: if false;
-    }
-
-    /* =====================================================
-       🛡️ 9. RBAC, AUDIT & GOVERNANCE
-    ===================================================== */
-
-    match /roles/{roleId} {
-      allow read: if isAdmin();
-      allow create: if isSuperAdmin();
-      allow update: if isSuperAdmin() && !resource.data.get('isSystem', false);
-      allow delete: if isSuperAdmin() && !resource.data.get('isSystem', false);
-    }
-
-    match /audit_logs/{logId} {
-      allow read: if isSuperAdmin() || (isAdmin() && adminHasPermission('settings'));
-      allow create: if isAdmin();
-      allow update, delete: if false;
-    }
-
-    match /audits/{auditId} {
-      allow get: if isAdmin() || isAccountant() ||
-                 (isSignedIn() && isAgencyStaff(resource.data.get('agencyId', '__none__')));
-      allow list: if isAdmin() || isAccountant();
-      allow create, update, delete: if false;
-    }
-
-    match /dispatch_logs/{logId} {
-      allow create: if isDispatch() || isAdmin();
-      allow read: if isDispatch() || isAdmin() || isAccountant();
-    }
-
-    /* =====================================================
-       🎫 10. SUPPORT & MISC
-    ===================================================== */
-
-    match /support_tickets/{ticketId} {
-      allow create: if isSignedIn() && request.resource.data.userId == uid();
+    // 3. Immutable Ledger: In-App P2P, External Payouts, Cross-Border FX, Boxo & Redemptions
+    match /transactions/{txId} {
       allow read: if isSignedIn() && (
-        isAdmin() || isAccountant() || resource.data.userId == uid()
-      );
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == uid());
-      match /replies/{replyId} {
-        allow read, create: if isSignedIn() && (
-          get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == uid() ||
-          isAdmin() || isAccountant()
-        );
-      }
-    }
-
-    match /system_assets/{assetId} {
-      allow read: if isSignedIn() && (resource.data.ownerId == uid() || isAdmin() || isAccountant());
-      allow write: if isAdmin();
-    }
-
-    match /analytics/{docId} {
-      allow read: if isAdmin();
-      allow write: if false;
-      match /events/{eventId} {
-        allow read: if isAdmin();
-        allow create: if isSignedIn();
-        allow update, delete: if false;
-      }
-    }
-
-    match /app_config/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /menu/{itemId} {
-      allow read: if true;
-      allow write: if isSignedIn() && (
-        (request.method == 'create' && request.resource.data.vendorId == uid()) ||
-        (resource.data.vendorId == uid()) ||
+        resource.data.uid == request.auth.uid ||
+        resource.data.recipientUid == request.auth.uid ||
         isAdmin()
       );
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
 
-    match /shop_products/{itemId} {
-      allow read: if true;
-      allow write: if isSignedIn() && (
-        (request.method == 'create' && request.resource.data.shopId == uid()) ||
-        (resource.data.shopId == uid()) ||
-        isAdmin()
-      );
+    // 4. Bookings, eSIMs, Bus Passes & Gift Cards
+    match /bookings/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
+
+    match /esims/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /giftcards/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // 5. Public Catalogs (Bus Routes, Agencies, eSIM Plans, Gift Card Brands, Boxo Mini Apps)
+    match /routes/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /agencies/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /esim_plans/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /gift_card_brands/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /boxo_apps/{docId} { allow read: if true; allow write: if isAdmin(); }
+
+    // 6. Bus Travel & Ticketing
+    match /bus/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /busBookings/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    // Hotel Booking (Coming Soon - rules ready)
+    match /hotel_bookings/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    // Handyman & Nanny Services
+    match /handyman_orders/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+    match /nanny_orders/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Maviance Transaction Records
+    match /maviance_transactions/{ptn} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // User Notifications
+    match /notifications/{notifId} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) || isAdmin();
+      allow update: if isOwner(uid) || isAdmin();
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // 6. Encrypted System & OAuth Vault Settings (Server Admin SDK only)
+    match /system/{document=**} {
+      allow read, write: if isAdmin();
+    }
+
+    // 7. Legacy Verticals Removed: food_orders, rides, parcels
+    // These collections have been deprecated and removed.
+    // Data may exist in legacy archives but no new writes allowed.
+    match /food_orders/{docId} { allow read: if isAdmin(); allow write: if false; }
+    match /rides/{docId} { allow read: if isAdmin(); allow write: if false; }
+    match /parcels/{docId} { allow read: if isAdmin(); allow write: if false; }
+    match /handyman_jobs/{docId} { allow read: if isAdmin(); allow write: if false; }
+    match /nanny_jobs/{docId} { allow read: if isAdmin(); allow write: if false; }
+
+    // Promo Codes
+    match /promo_codes/{docId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /promo_usage/{docId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /agents/{docId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /vendors/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /auth_index/{docId} { allow read, write: if isAdmin(); }
+    match /counters/{docId} { allow read, write: if isAdmin(); }
+    match /analytics/{docId} { allow read, write: if isAdmin(); }
+    match /server_logs/{docId} { allow read, write: if isAdmin(); }
   }
 }

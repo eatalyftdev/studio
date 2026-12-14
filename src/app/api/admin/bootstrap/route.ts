@@ -1,38 +1,115 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { bootstrapSuperAdminAction } from '@/app/admin/admin-actions';
-import { logger } from '@/lib/server-logger';
+import { adminAuth } from '@/lib/firebase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
+import { nextSequentialId } from '@/lib/firebase/counters';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const expectedSecret = process.env.ADMIN_BOOTSTRAP_SECRET || process.env.SESSION_JWT_SECRET || '';
+  const providedSecret =
+    req.headers.get('x-bootstrap-secret') ||
+    req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ||
+    '';
 
-/**
- * POST /api/admin/bootstrap
- * One-time super-admin provisioning. Protected by ADMIN_BOOTSTRAP_SECRET env var.
- * This endpoint is intentionally pre-auth (no admin user exists yet),
- * so it uses a shared secret instead of a JWT.
- */
-export async function POST(req: NextRequest) {
-  const secret = process.env.ADMIN_BOOTSTRAP_SECRET;
-  const provided = req.headers.get('x-bootstrap-secret') || (await req.json().catch(() => ({}))).secret;
+  if (!expectedSecret || providedSecret !== expectedSecret) {
+    return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
+  }
 
-  if (!secret || provided !== secret) {
-    logger.warn('[Bootstrap] Unauthorized bootstrap attempt', {
-      route: '/api/admin/bootstrap',
-      extra: { ip: req.headers.get('x-forwarded-for') ?? 'unknown' },
+  const body = await req.json().catch(() => ({}));
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const rawPhone = typeof body.phone === 'string' ? body.phone.replace(/\D/g, '') : '';
+  const phone = rawPhone ? (rawPhone.startsWith('237') ? `+${rawPhone}` : `+237${rawPhone}`) : '';
+  const password = typeof body.password === 'string' && body.password.length >= 8 ? body.password : undefined;
+  const fullName = typeof body.fullName === 'string' && body.fullName.trim() ? body.fullName.trim() : 'EataLyft Super Admin';
+
+  if (!email) {
+    return NextResponse.json({ error: 'Provide an email address to bootstrap Super Admin.' }, { status: 400 });
+  }
+
+  type AdminUserRecord = Awaited<ReturnType<typeof adminAuth.getUserByEmail>>;
+  let fbUser: AdminUserRecord | null = await adminAuth.getUserByEmail(email).catch(() => null);
+
+  if (!fbUser) {
+    fbUser = await adminAuth.createUser({
+      email,
+      ...(phone ? { phoneNumber: phone } : {}),
+      ...(password ? { password } : {}),
+      displayName: fullName,
     });
-    return NextResponse.json({ error: 'FORBIDDEN', message: 'Invalid bootstrap secret.' }, { status: 403 });
+  } else if (password) {
+    await adminAuth.updateUser(fbUser.uid, {
+      email,
+      ...(phone ? { phoneNumber: phone } : {}),
+      password,
+      displayName: fullName,
+    });
   }
 
-  const result = await bootstrapSuperAdminAction();
-  if (result.success) {
-    logger.info('[Bootstrap] Super admin provisioned successfully', { route: '/api/admin/bootstrap' });
-    return NextResponse.json({ success: true, message: 'Super admin bootstrapped successfully.' });
+  if (!fbUser) {
+    return NextResponse.json({ error: 'USER_CREATE_FAILED' }, { status: 500 });
   }
 
-  logger.error('[Bootstrap] Provisioning failed', {
-    route: '/api/admin/bootstrap',
-    extra: { error: (result as { error?: string }).error },
+  await adminAuth.setCustomUserClaims(fbUser.uid, {
+    role: 'super_admin',
+    superAdmin: true,
   });
-  return NextResponse.json({ success: false, error: (result as { error?: string }).error }, { status: 500 });
+
+  const db = getAdminFirestore();
+  let memberCode = 'SA001';
+  if (db) {
+    const existingDoc = await db.collection('users').doc(fbUser.uid).get();
+    memberCode = existingDoc.data()?.memberId || (await nextSequentialId('SA'));
+
+    await db.collection('users').doc(fbUser.uid).set(
+      {
+        uid: fbUser.uid,
+        memberId: memberCode,
+        email,
+        phone: phone || fbUser.phoneNumber || null,
+        displayName: fullName,
+        role: 'super_admin',
+        isSuperAdmin: true,
+        kycStatus: 'approved',
+        status: 'active',
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true },
+    );
+
+    await db.collection('admins').doc(fbUser.uid).set(
+      {
+        uid: fbUser.uid,
+        memberId: memberCode,
+        email,
+        displayName: fullName,
+        role: 'super_admin',
+        isSuperAdmin: true,
+        active: true,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true },
+    );
+
+    await db.collection('wallets').doc(fbUser.uid).set(
+      {
+        uid: fbUser.uid,
+        memberId: memberCode,
+        currency: 'XAF',
+        balance: 0,
+        points: 0,
+        status: 'active',
+      },
+      { merge: true },
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    uid: fbUser.uid,
+    memberId: memberCode,
+    email,
+    role: 'super_admin',
+  });
 }

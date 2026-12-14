@@ -20,6 +20,7 @@ export interface GiftCardProduct {
   denominations: number[];
   blurb: string;
   popular?: boolean;
+  imageUrl?: string;
 }
 
 export const GIFT_CARD_CATEGORIES = [
@@ -39,6 +40,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     denominations: [1000, 2000, 5000, 10000],
     blurb: 'Movies & series for every household',
     popular: true,
+    imageUrl: 'https://cdn.simpleicons.org/netflix/E50914/ffffff',
   },
   {
     id: 'spotify',
@@ -47,6 +49,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-success-soft to-success',
     denominations: [1000, 2000, 5000],
     blurb: 'Music streaming without limits',
+    imageUrl: 'https://cdn.simpleicons.org/spotify/1DB954/ffffff',
   },
   {
     id: 'steam',
@@ -56,6 +59,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     denominations: [5000, 10000, 20000, 50000],
     blurb: 'Thousands of PC games & top-ups',
     popular: true,
+    imageUrl: 'https://cdn.simpleicons.org/steam/1B2838/ffffff',
   },
   {
     id: 'playstation',
@@ -64,6 +68,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-brand-soft to-brand',
     denominations: [5000, 10000, 25000, 50000],
     blurb: 'Top up your PlayStation wallet',
+    imageUrl: 'https://cdn.simpleicons.org/playstation/0070D1/ffffff',
   },
   {
     id: 'xbox',
@@ -72,6 +77,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-success-soft to-success',
     denominations: [5000, 10000, 25000],
     blurb: 'Games and Game Pass credit',
+    imageUrl: '/logos/xbox.svg',
   },
   {
     id: 'apple',
@@ -80,6 +86,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-warning-soft to-warning',
     denominations: [5000, 10000, 25000],
     blurb: 'Apps, music and iCloud storage',
+    imageUrl: 'https://cdn.simpleicons.org/apple/000000/ffffff',
   },
   {
     id: 'googleplay',
@@ -89,6 +96,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     denominations: [1000, 2000, 5000, 10000],
     blurb: 'Apps, games and Android credit',
     popular: true,
+    imageUrl: 'https://cdn.simpleicons.org/googleplay/414141/ffffff',
   },
   {
     id: 'amazon',
@@ -97,6 +105,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-warning-soft to-warning',
     denominations: [10000, 25000, 50000, 100000],
     blurb: 'Shop everything under the sun',
+    imageUrl: '/logos/amazon.svg',
   },
   {
     id: 'uber',
@@ -105,6 +114,7 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-info-soft to-info',
     denominations: [10000, 25000, 50000],
     blurb: 'Rides and food, on the go',
+    imageUrl: 'https://cdn.simpleicons.org/uber/000000/ffffff',
   },
   {
     id: 'airbnb',
@@ -113,5 +123,6 @@ export const GIFT_CARD_PRODUCTS: GiftCardProduct[] = [
     gradient: 'from-error-soft to-error',
     denominations: [25000, 50000, 100000],
     blurb: 'Stays anywhere in the world',
+    imageUrl: 'https://cdn.simpleicons.org/airbnb/FF5A5F/ffffff',
   },
 ];

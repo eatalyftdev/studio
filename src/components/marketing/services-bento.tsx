@@ -8,7 +8,6 @@ import {
   Gamepad2,
   Gift,
   Home,
-  Package,
   Plane,
   Send,
   Wallet,
@@ -27,7 +26,6 @@ const services = [
   { href: '/bus', icon: Bus, title: 'svc_bus_title', desc: 'svc_bus_desc' },
   { href: '/realty', icon: Home, title: 'svc_home_title', desc: 'svc_home_desc' },
   { href: '/games', icon: Gamepad2, title: 'svc_game_title', desc: 'svc_game_desc' },
-  { href: '/parcel', icon: Package, title: 'svc_deliv_title', desc: 'svc_deliv_desc' },
 ] as const;
 
 export function ServicesBento() {
@@ -96,7 +94,7 @@ export function ServicesBento() {
                   <p
                     className={cn(
                       'mt-1 text-sm leading-relaxed text-muted-foreground',
-                      i >= 4 && 'hidden md:block',
+                      '',
                     )}
                   >
                     {t(desc)}

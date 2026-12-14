@@ -126,7 +126,7 @@ export function PanelTopbar({
         type="button"
         onClick={() => setLanguage(language === 'en' ? 'fr' : 'en')}
         aria-label={t('aria_lang_toggle')}
-        className="flex h-11 min-w-[44px] items-center justify-center rounded-full px-2 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="hidden h-11 min-w-[44px] items-center justify-center rounded-full px-2 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:flex"
       >
         {language === 'en' ? 'EN' : 'FR'}
       </button>
@@ -136,7 +136,7 @@ export function PanelTopbar({
         type="button"
         onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         aria-label={t('shell_toggle_theme')}
-        className={iconBtn}
+        className={iconBtn + ' hidden sm:flex'}
       >
         {theme === 'dark' ? <Sun className="size-5" aria-hidden="true" /> : <Moon className="size-5" aria-hidden="true" />}
       </button>
@@ -221,6 +221,13 @@ export function PanelTopbar({
                 </Link>
               </DropdownMenuItem>
             ))}
+            <DropdownMenuSeparator className="sm:hidden" />
+            <DropdownMenuItem onSelect={() => setLanguage(language === 'en' ? 'fr' : 'en')} className="cursor-pointer rounded-xl py-2.5 sm:hidden">
+              {language === 'en' ? 'Français (FR)' : 'English (EN)'}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="cursor-pointer rounded-xl py-2.5 sm:hidden">
+              {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={profile.onLogout} className="cursor-pointer rounded-xl py-2.5 text-error">
               {t('admin_logout')}

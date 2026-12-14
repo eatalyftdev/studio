@@ -4,8 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Mail, MessageSquare, Facebook, Instagram, Linkedin, Link as LinkIcon, Phone, MapPin } from 'lucide-react';
 import Link from 'next/link';
-import Header from '@/components/header';
-import Footer from '@/components/footer';
+import SiteNav from '@/components/marketing/site-nav';
+import SiteFooter from '@/components/marketing/site-footer';
 
 export default function ContactPage() {
     const phoneNumber = "237676998732";
@@ -35,7 +35,7 @@ export default function ContactPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-        <Header />
+        <SiteNav />
         <main className="flex-1 py-16 lg:py-24 bg-background">
             <div className="container mx-auto max-w-2xl">
             <Card>
@@ -111,7 +111,7 @@ export default function ContactPage() {
             </Card>
             </div>
         </main>
-        <Footer />
+        <SiteFooter />
     </div>
   );
 }

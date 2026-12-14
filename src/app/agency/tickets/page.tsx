@@ -9,9 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
     Ticket, Search, Edit3, Save, X, History, ChevronDown, ChevronUp,
-    LayoutDashboard, Activity, QrCode, Settings, MapPin, Trash2,
-    AlertTriangle, Loader2, DollarSign, User, Phone, Hash, CheckCircle2,
-    XCircle, Clock, Filter, BarChart3, Users, ArrowLeft
+    MapPin, ShieldCheck, Loader2, DollarSign, User, Phone, Hash, CheckCircle2,
+    XCircle, Clock, Filter, BarChart3, ArrowLeft, Bus, FileText
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -39,7 +38,7 @@ type AuditLog = {
 
 type StationDoc = { id: string; name: string; location?: string };
 
-type BusTrip = { id: string; origin: string; destination: string; departureAt: any; status: string };
+type BusTrip = { id: string; origin: string; destination: string; departureAt: any; status: string; busNumber?: string; totalSeats?: number };
 
 const PAYMENT_STATUSES = ['paid', 'pending', 'unpaid'] as const;
 const BOOKING_STATUSES = ['reserved', 'confirmed', 'cancelled'] as const;
@@ -104,9 +103,7 @@ export default function AgencyTicketsPage() {
     const [auditFilterFrom, setAuditFilterFrom] = useState('');
     const [auditFilterTo, setAuditFilterTo] = useState('');
 
-    // Delete
-    const [deleteId, setDeleteId] = useState<string | null>(null);
-    const [isDeleting, setIsDeleting] = useState(false);
+    // Permanent record policy: tickets cannot be deleted (cancel via bookingStatus instead).
 
     useEffect(() => {
         if (!user || !firestore) return;
@@ -239,29 +236,41 @@ export default function AgencyTicketsPage() {
         }
     }, [auth, editForm, toast]);
 
-    const handleDelete = useCallback(async (ticketId: string) => {
-        if (!auth?.currentUser) return;
-        setIsDeleting(true);
-        try {
-            const idToken = await auth.currentUser.getIdToken();
-            const res = await fetch('/api/station/update-ticket', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
-                body: JSON.stringify({ ticketId, deleted: true }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                toast({ variant: 'destructive', title: 'Delete Failed', description: data.message || data.error });
-                return;
-            }
-            toast({ title: 'Ticket Removed' });
-            setDeleteId(null);
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Error', description: err.message });
-        } finally {
-            setIsDeleting(false);
+    const tripsById = useMemo(() => {
+        const m = new Map<string, BusTrip>();
+        for (const tr of trips) m.set(tr.id, tr);
+        return m;
+    }, [trips]);
+
+    const tripGroups = useMemo(() => {
+        const grouped = new Map<string, BusTicket[]>();
+        for (const ticket of tickets) {
+            const key = ticket.tripId || '__unassigned__';
+            if (!grouped.has(key)) grouped.set(key, []);
+            grouped.get(key)!.push(ticket);
         }
-    }, [auth, toast]);
+        return Array.from(grouped.entries()).map(([key, items]) => {
+            const trip = key !== '__unassigned__' ? tripsById.get(key) : undefined;
+            const head = items[0];
+            const dep = trip?.departureAt?.toDate ? trip.departureAt.toDate() : null;
+            const paidTotal = items.filter(i => i.paymentStatus === 'paid').reduce((s, i) => s + Number(i.amount || i.price || 0), 0);
+            const checkedIn = items.filter(i => Boolean(i.checkedIn)).length;
+            return {
+                key,
+                tripId: key === '__unassigned__' ? null : key,
+                trip,
+                origin: trip?.origin || head.from || 'Origin',
+                destination: trip?.destination || head.to || 'Destination',
+                busNumber: trip?.busNumber || '—',
+                departureLabel: dep ? format(dep, 'MMM d, yyyy · HH:mm') : '—',
+                departureMs: dep ? dep.getTime() : 0,
+                tripStatus: trip?.status || 'scheduled',
+                paidTotal,
+                checkedIn,
+                items,
+            };
+        }).sort((a, b) => b.departureMs - a.departureMs);
+    }, [tickets, tripsById]);
 
     const loadAuditLogs = useCallback(async (ticketId: string) => {
         if (!firestore) return;
@@ -463,14 +472,39 @@ export default function AgencyTicketsPage() {
                         <div className="py-24 flex items-center justify-center">
                             <Loader2 size={32} className="animate-spin text-primary" />
                         </div>
-                    ) : tickets.length === 0 ? (
+                    ) : tripGroups.length === 0 ? (
                         <div className="py-32 text-center flex flex-col items-center gap-4 opacity-30 border-2 border-dashed border-border/50 rounded-[3rem]">
                             <Ticket size={48} />
                             <p className="font-black uppercase tracking-tighter">No tickets found</p>
                         </div>
                     ) : (
-                        <div className="space-y-4">
-                            {tickets.map(ticket => {
+                        <div className="space-y-6">
+                            {tripGroups.map((group) => (
+                                <section key={group.key} className="space-y-3 rounded-[2rem] border border-border/60 bg-card/40 p-4 sm:p-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[9px] font-black uppercase text-primary">
+                                                    <Bus size={11} /> Bus {group.busNumber}
+                                                </span>
+                                                <Badge variant="outline" className="text-[8px] font-black uppercase">{group.tripStatus}</Badge>
+                                                <span className="text-[10px] font-bold text-muted-foreground">{group.departureLabel}</span>
+                                            </div>
+                                            <p className="mt-1 font-black text-sm uppercase tracking-tight">{group.origin} → {group.destination}</p>
+                                            <p className="text-[9px] font-semibold text-muted-foreground">
+                                                {group.items.length} passenger{group.items.length === 1 ? '' : 's'} · {group.checkedIn} checked in · {group.paidTotal.toLocaleString()} XAF paid
+                                            </p>
+                                        </div>
+                                        {group.tripId && (
+                                            <Button asChild size="sm" variant="outline" className="h-8 rounded-xl text-[9px] font-black uppercase">
+                                                <Link href={`/agency/manifests?tripId=${encodeURIComponent(group.tripId)}`}>
+                                                    <FileText size={12} className="mr-1" /> Manifest
+                                                </Link>
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <div className="space-y-3">
+                                    {group.items.map(ticket => {
                                 const isEditing = editId === ticket.id;
                                 const bStatus = ticket.bookingStatus || ticket.status;
                                 return (
@@ -605,7 +639,7 @@ export default function AgencyTicketsPage() {
                                                 </div>
                                             )}
 
-                                            {/* Actions */}
+                                            {/* Actions (ticket deletion disabled; cancel via Edit) */}
                                             <div className="flex items-center gap-2 pt-3 border-t border-border/30 flex-wrap">
                                                 {!isEditing && (
                                                     <button onClick={() => openEdit(ticket)}
@@ -620,10 +654,9 @@ export default function AgencyTicketsPage() {
                                                     {auditTicketId === ticket.id ? 'Hide' : 'History'}
                                                     {auditTicketId === ticket.id ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
                                                 </button>
-                                                <button onClick={() => setDeleteId(ticket.id)}
-                                                    className="ml-auto flex items-center gap-1.5 h-8 px-3 rounded-xl bg-red-500/10 text-red-500 font-black text-[8px] uppercase tracking-widest hover:bg-red-500/20 transition-all">
-                                                    <Trash2 size={11} /> Delete
-                                                </button>
+                                                <span className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-muted/60 px-2.5 py-1.5 text-[8px] font-bold uppercase tracking-widest text-muted-foreground">
+                                                    <ShieldCheck size={11} /> Permanent record
+                                                </span>
                                             </div>
                                         </div>
 
@@ -680,6 +713,9 @@ export default function AgencyTicketsPage() {
                                     </div>
                                 );
                             })}
+                                    </div>
+                                </section>
+                            ))}
                         </div>
                     )}
                 </div>
@@ -781,32 +817,7 @@ export default function AgencyTicketsPage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Delete confirmation */}
-            <Dialog open={!!deleteId} onOpenChange={open => !open && setDeleteId(null)}>
-                <DialogContent className="rounded-[2rem] border-border/50 max-w-sm">
-                    <DialogHeader>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className="size-12 rounded-2xl bg-red-500/10 flex items-center justify-center">
-                                <AlertTriangle size={20} className="text-red-500" />
-                            </div>
-                            <div>
-                                <DialogTitle className="font-black uppercase tracking-tighter">Delete Ticket?</DialogTitle>
-                                <DialogDescription className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
-                                    Soft-delete — fully traceable in audit logs.
-                                </DialogDescription>
-                            </div>
-                        </div>
-                    </DialogHeader>
-                    <div className="flex gap-2 justify-end">
-                        <Button variant="ghost" className="rounded-xl font-black text-[9px] uppercase" onClick={() => setDeleteId(null)}>Cancel</Button>
-                        <Button variant="destructive" className="rounded-xl font-black text-[9px] uppercase"
-                            disabled={isDeleting} onClick={() => deleteId && handleDelete(deleteId)}>
-                            {isDeleting ? <Loader2 size={12} className="mr-1 animate-spin" /> : <Trash2 size={12} className="mr-1" />}
-                            Delete
-                        </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
+            {/* Permanent record policy: ticket deletion dialog intentionally removed */}
 
             
         </div>

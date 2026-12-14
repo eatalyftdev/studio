@@ -1,166 +1,91 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Switch } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, Switch } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { signOut } from 'firebase/auth';
-import { auth } from '../../../shared/firebase';
-import { useAuthStore, useNotificationStore } from '../../../shared/store';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { getInitials } from '../../../shared/utils';
-import { logoutBoxo } from '../../lib/boxo';
-import { useState } from 'react';
-
-const MENU_ITEMS = [
-  { icon: '👤', label: 'Edit Profile', route: null },
-  { icon: '🪪', label: 'Identity Verification', route: '/kyc/' },
-  { icon: '💱', label: 'Currency', route: '/account/currency' },
-  { icon: '📍', label: 'Saved Addresses', route: null },
-  { icon: '🗂', label: 'My Activity', route: '/history/' },
-  { icon: '🏠', label: 'Homes & Rentals', route: '/listings/' },
-  { icon: '🏨', label: 'Browse Hotels', route: '/hotel/' },
-  { icon: '🔔', label: 'Notifications', route: '/notifications' },
-  { icon: '🔐', label: 'Security', route: null },
-  { icon: '❓', label: 'Help & Support', route: null },
-  { icon: '⭐', label: 'Rate the App', route: null },
-  { icon: '📄', label: 'Terms & Privacy', route: null },
-  { icon: '🗑', label: 'Delete Account', route: '/account/delete' },
-];
+import { useEataTheme } from '@theme/provider';
+import { getRestSession, clearRestSession } from '@shared/restAuth';
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { user } = useAuthStore();
-  const { notifications } = useNotificationStore();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const { mode, colors, setMode } = useEataTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [email, setEmail] = useState('EataLyft Member');
+  const [name, setName] = useState('EataLyft Member');
+  const [biometrics, setBiometrics] = useState(false);
 
-  const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out', style: 'destructive',
-        onPress: async () => {
-          await logoutBoxo();
-          await signOut(auth);
-          router.replace('/(auth)');
-        },
-      },
-    ]);
+  useEffect(() => {
+    let active = true;
+    getRestSession().then((s) => {
+      if (!active) return;
+      if (s?.email) setEmail(s.email);
+      if (s?.displayName) setName(s.displayName);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const logout = async () => {
+    await clearRestSession();
+    router.replace('/(auth)/login');
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Profile</Text>
+    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+      <View style={styles.profileCard}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{name.slice(0, 1).toUpperCase()}</Text>
+        </View>
+        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.email}>{email}</Text>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.profileCard}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarText}>{getInitials(user?.displayName || 'U')}</Text>
-          </View>
-          <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{user?.displayName || 'Customer'}</Text>
-            <Text style={styles.profileEmail}>{user?.email}</Text>
-            <View style={styles.profileBadge}>
-              <Text style={styles.profileBadgeText}>⭐ Premium Member</Text>
-            </View>
-          </View>
+      <View style={styles.menuCard}>
+        <View style={styles.menuRow}>
+          <Ionicons name={mode === 'light' ? 'sunny' : 'moon'} size={20} color={colors.primary} />
+          <Text style={styles.menuText}>Appearance · {mode === 'light' ? 'Light theme' : 'Dark theme'}</Text>
+          <Switch value={mode === 'dark'} onValueChange={(enabled) => setMode(enabled ? 'dark' : 'light')} />
         </View>
-
-        <View style={styles.statsRow}>
-          {[
-            { label: 'Total Rides', value: '12' },
-            { label: 'Orders', value: '8' },
-            { label: 'Rating', value: '4.9' },
-          ].map((stat) => (
-            <View key={stat.label} style={styles.statCard}>
-              <Text style={styles.statValue}>{stat.value}</Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
-          ))}
+        <Pressable style={styles.menuRow} onPress={() => router.push('/signup/pin')}>
+          <Ionicons name="keypad" size={20} color={colors.primary} />
+          <Text style={styles.menuText}>Set / Reset Safe PIN</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
+        </Pressable>
+        <View style={styles.menuRow}>
+          <Ionicons name="finger-print" size={20} color={colors.primary} />
+          <Text style={styles.menuText}>Face ID / Biometric Unlock</Text>
+          <Switch value={biometrics} onValueChange={setBiometrics} trackColor={{ true: colors.primary, false: colors.outlineVariant }} />
         </View>
+        <Pressable style={styles.menuRow} onPress={() => router.push('/verification')}>
+          <Ionicons name="id-card" size={20} color={colors.primary} />
+          <Text style={styles.menuText}>KYC Identity Verification</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
+        </Pressable>
+        <Pressable style={styles.menuRow} onPress={() => router.push('/activity')}>
+          <Ionicons name="list" size={20} color={colors.primary} />
+          <Text style={styles.menuText}>Ledger Activity & Receipts</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
+        </Pressable>
+      </View>
 
-        <View style={styles.menuSection}>
-          {MENU_ITEMS.map((item, i) => (
-            <TouchableOpacity
-              key={item.label}
-              style={[styles.menuRow, i === MENU_ITEMS.length - 1 && styles.menuRowLast]}
-              onPress={() => item.route ? router.push(item.route as any) : null}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.menuIcon}>{item.icon}</Text>
-              <Text style={styles.menuLabel}>{item.label}</Text>
-              {item.label === 'Notifications' ? (
-                <Switch
-                  value={notificationsEnabled}
-                  onValueChange={setNotificationsEnabled}
-                  trackColor={{ false: Colors.border, true: Colors.primary }}
-                  thumbColor={Colors.white}
-                />
-              ) : (
-                <Text style={styles.menuArrow}>›</Text>
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.85}>
-          <Text style={styles.logoutText}>Sign Out</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.version}>EataLyft v2.0.4 — EATALYFT PROTOCOL</Text>
-        <View style={{ height: 100 }} />
-      </ScrollView>
-    </View>
+      <Pressable style={styles.logoutBtn} onPress={logout}>
+        <Text style={styles.logoutText}>Sign Out</Text>
+      </Pressable>
+    </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  header: { paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
-  title: { ...Fonts.extrabold, fontSize: 28, color: Colors.white },
-  profileCard: {
-    flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
-    paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg,
-  },
-  avatarCircle: {
-    width: 70, height: 70, borderRadius: 35,
-    backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center',
-    shadowColor: Colors.primary, shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4, shadowRadius: 8, elevation: 4,
-  },
-  avatarText: { ...Fonts.extrabold, fontSize: 26, color: Colors.white },
-  profileInfo: { flex: 1, gap: 4 },
-  profileName: { ...Fonts.bold, fontSize: 20, color: Colors.white },
-  profileEmail: { ...Fonts.regular, fontSize: 13, color: Colors.textSecondary },
-  profileBadge: {
-    backgroundColor: Colors.gold + '22', borderRadius: BorderRadius.full,
-    paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start',
-  },
-  profileBadgeText: { ...Fonts.semibold, fontSize: 11, color: Colors.gold },
-  statsRow: {
-    flexDirection: 'row', paddingHorizontal: Spacing.lg, gap: 10, marginBottom: Spacing.lg,
-  },
-  statCard: {
-    flex: 1, backgroundColor: Colors.surface, borderRadius: BorderRadius.md,
-    padding: Spacing.md, alignItems: 'center', borderWidth: 1, borderColor: Colors.border,
-  },
-  statValue: { ...Fonts.extrabold, fontSize: 22, color: Colors.primary },
-  statLabel: { ...Fonts.regular, fontSize: 11, color: Colors.textSecondary, marginTop: 2 },
-  menuSection: {
-    marginHorizontal: Spacing.lg, backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.md,
-  },
-  menuRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.border,
-  },
-  menuRowLast: { borderBottomWidth: 0 },
-  menuIcon: { fontSize: 20, width: 28 },
-  menuLabel: { ...Fonts.medium, fontSize: 14, color: Colors.white, flex: 1 },
-  menuArrow: { ...Fonts.regular, fontSize: 20, color: Colors.textMuted },
-  logoutBtn: {
-    marginHorizontal: Spacing.lg, backgroundColor: Colors.error + '22',
-    borderRadius: BorderRadius.lg, paddingVertical: 16, alignItems: 'center',
-    borderWidth: 1, borderColor: Colors.error + '44', marginBottom: Spacing.md,
-  },
-  logoutText: { ...Fonts.bold, fontSize: 15, color: Colors.error },
-  version: { ...Fonts.regular, fontSize: 11, color: Colors.textMuted, textAlign: 'center' },
-});
+function makeStyles(colors: ReturnType<typeof useEataTheme>['colors']) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.background },
+    content: { padding: 20, paddingTop: 52, paddingBottom: 40, gap: 18 },
+    profileCard: { backgroundColor: colors.surfaceContainerLowest, borderRadius: 24, padding: 22, alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.outlineVariant },
+    avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primaryContainer, alignItems: 'center', justifyContent: 'center' },
+    avatarText: { color: colors.onPrimaryContainer, fontSize: 26, fontWeight: '900' },
+    name: { color: colors.onSurface, fontSize: 20, fontWeight: '800' },
+    email: { color: colors.onSurfaceVariant, fontSize: 13 },
+    menuCard: { backgroundColor: colors.surfaceContainerLowest, borderRadius: 22, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.outlineVariant },
+    menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+    menuText: { color: colors.onSurface, fontSize: 14, fontWeight: '700', flex: 1 },
+    logoutBtn: { backgroundColor: colors.errorContainer, borderColor: colors.error, borderWidth: 1, borderRadius: 999, paddingVertical: 15, alignItems: 'center' },
+    logoutText: { color: colors.onErrorContainer, fontSize: 15, fontWeight: '800' },
+  });
+}

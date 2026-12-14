@@ -1,21 +1,13 @@
 /**
- * Supabase Storage utility — unified file management layer.
+ * Firebase Storage helper — drop-in replacement for legacy storage paths.
  *
- * Buckets managed here:
- *   avatars        — user profile photos (public)
- *   driver-docs    — driver KYC docs (authenticated-only)
- *   kyc-docs       — general user KYC (authenticated-only)
- *   agency-docs    — bus agency verification docs (authenticated-only)
- *   food-images    — restaurant/menu item images (public)
- *   product-images — general service product images (public)
- *
- * Convention: always store relative paths in Firestore/DB, never full URLs.
- * Call getFileUrl() to build the src from a stored path at render time.
- *
- * Authentication is handled by Firebase Auth — never call supabase.auth.* here.
+ * Convention: stores relative paths (`bucket/uid/filename`) in Firestore.
+ * Uses Firebase Storage (`eatalyft-d0038.firebasestorage.app`) with zero
+ * external Supabase dependencies.
  */
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { getStorage, ref, uploadBytes, deleteObject, getDownloadURL } from 'firebase/storage';
+import { getApps, initializeApp } from 'firebase/app';
 
 export type StorageBucket =
   | 'avatars'
@@ -25,84 +17,57 @@ export type StorageBucket =
   | 'food-images'
   | 'product-images';
 
-// Public buckets — getFileUrl returns a plain public URL (no signing needed)
-const PUBLIC_BUCKETS: StorageBucket[] = ['avatars', 'food-images', 'product-images'];
-
-let _client: SupabaseClient | null = null;
-
-function getClient(): SupabaseClient {
-  if (_client) return _client;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  // This module is imported by client pages. Never read the server-only service-role key here.
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) throw new Error('Supabase Storage not configured: NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY missing');
-  _client = createClient(url, key, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  return _client;
+function getFirebaseStorage() {
+  const app = getApps().length
+    ? getApps()[0]
+    : initializeApp({
+        apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '',
+        authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || '',
+        projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'eatalyft-d0038',
+        storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'eatalyft-d0038.firebasestorage.app',
+        messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '',
+        appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || '',
+      });
+  return getStorage(app);
 }
 
-/**
- * Upload a file to the specified bucket.
- * @returns The relative storage path (store this in Firestore, not the full URL).
- */
 export async function uploadFile(
   bucket: StorageBucket,
   path: string,
   file: File | Blob | ArrayBuffer,
   contentType?: string,
 ): Promise<string> {
-  const client = getClient();
-  const { error } = await client.storage
-    .from(bucket)
-    .upload(path, file, {
-      upsert: true,
-      contentType: contentType ?? (file instanceof File ? file.type : undefined),
-    });
-  if (error) throw new Error(`[storage] Upload failed (${bucket}/${path}): ${error.message}`);
+  const storage = getFirebaseStorage();
+  const storageRef = ref(storage, `${bucket}/${path}`);
+  const metadata = contentType || (file instanceof File ? file.type : undefined)
+    ? { contentType: contentType ?? (file instanceof File ? file.type : undefined) }
+    : undefined;
+  await uploadBytes(storageRef, file as Blob | Uint8Array | ArrayBuffer, metadata);
   return path;
 }
 
-/**
- * Delete a file from a bucket by its relative path.
- */
 export async function deleteFile(bucket: StorageBucket, path: string): Promise<void> {
-  const client = getClient();
-  const { error } = await client.storage.from(bucket).remove([path]);
-  if (error) throw new Error(`[storage] Delete failed (${bucket}/${path}): ${error.message}`);
+  const storage = getFirebaseStorage();
+  const storageRef = ref(storage, `${bucket}/${path}`);
+  await deleteObject(storageRef);
 }
 
-/**
- * Get the public URL for a file in a public bucket, or a signed URL for private buckets.
- * @param expiresIn — signed URL TTL in seconds (default 3600). Ignored for public buckets.
- */
 export async function getFileUrl(
   bucket: StorageBucket,
   path: string,
-  expiresIn = 3600,
+  _expiresIn = 3600,
 ): Promise<string> {
-  const client = getClient();
-
-  if (PUBLIC_BUCKETS.includes(bucket)) {
-    const { data } = client.storage.from(bucket).getPublicUrl(path);
-    return data.publicUrl;
-  }
-
-  const { data, error } = await client.storage
-    .from(bucket)
-    .createSignedUrl(path, expiresIn);
-  if (error || !data?.signedUrl) {
-    throw new Error(`[storage] Signed URL failed (${bucket}/${path}): ${error?.message}`);
-  }
-  return data.signedUrl;
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  const storage = getFirebaseStorage();
+  const storageRef = ref(storage, `${bucket}/${path}`);
+  return getDownloadURL(storageRef);
 }
 
-/**
- * Synchronous helper for public buckets only.
- * Use this in render/JSX where async is inconvenient (avatars, food images, product images).
- */
 export function getPublicUrl(bucket: StorageBucket, path: string): string {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!url) return '';
-  return `${url}/storage/v1/object/public/${bucket}/${path}`;
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'eatalyft-d0038.firebasestorage.app';
+  const encodedPath = encodeURIComponent(`${bucket}/${path}`);
+  return `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedPath}?alt=media`;
 }

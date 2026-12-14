@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
  * Allowed roles: sub_agent (own tickets only), agency_manager, admin, super_admin
  */
 
-type AuditAction = 'EDIT' | 'STATUS_CHANGE' | 'DELETE';
+type AuditAction = 'EDIT' | 'STATUS_CHANGE';
 
 interface ChangeEntry {
     field: string;
@@ -61,6 +61,14 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { ticketId, tripId, seatNumber, customerName, phone, paymentStatus, bookingStatus, deleted } = body;
+
+    // Ticket records are permanent financial/operational evidence. Never soft-delete them.
+    if (deleted !== undefined) {
+        return NextResponse.json({
+            error: 'TICKET_DELETION_DISABLED',
+            message: 'Tickets cannot be deleted. Change the booking status to cancelled; the full audit history will remain available.',
+        }, { status: 409 });
+    }
 
     if (!ticketId) {
         return NextResponse.json({ error: 'BAD_REQUEST', message: 'ticketId is required.' }, { status: 400 });
@@ -120,13 +128,7 @@ export async function PATCH(req: NextRequest) {
     const changes: ChangeEntry[] = [];
     let actionType: AuditAction = 'EDIT';
 
-    if (deleted === true) {
-        actionType = 'DELETE';
-        updates.deleted = true;
-        updates.deletedAt = FieldValue.serverTimestamp();
-        updates.deletedBy = uid;
-        changes.push({ field: 'deleted', from: false, to: true });
-    } else {
+    {
         if (seatNumber !== undefined && seatNumber !== ticket.seatNumber) {
             changes.push({ field: 'seatNumber', from: ticket.seatNumber, to: seatNumber });
             updates.seatNumber = seatNumber;
@@ -224,4 +226,11 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, ticketId, changes });
+}
+
+export async function DELETE() {
+    return NextResponse.json({
+        error: 'TICKET_DELETION_DISABLED',
+        message: 'Tickets are permanent operational and financial records and cannot be deleted.',
+    }, { status: 405 });
 }

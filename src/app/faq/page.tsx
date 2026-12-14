@@ -2,8 +2,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import Header from '@/components/header';
-import Footer from '@/components/footer';
+import SiteNav from '@/components/marketing/site-nav';
+import SiteFooter from '@/components/marketing/site-footer';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -45,7 +45,7 @@ export default function FAQPage() {
 
     return (
         <div className="flex min-h-screen flex-col bg-background">
-            <Header />
+            <SiteNav />
             <main className="flex-1 pt-32 pb-24">
                 <div className="container mx-auto px-4 md:px-6">
                     {/* Hero Header */}
@@ -117,7 +117,7 @@ export default function FAQPage() {
                     </div>
                 </div>
             </main>
-            <Footer />
+            <SiteFooter />
         </div>
     );
 }

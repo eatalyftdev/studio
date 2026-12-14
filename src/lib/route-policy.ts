@@ -244,7 +244,7 @@ const PANEL_ACCESS: Record<string, string[]> = {
   '/vendor':    ['vendor'],
   '/driver':    ['driver'],
   '/agent':     ['agent'],
-  '/agency':    ['agency'],
+  '/agency':    ['agency', 'agency_manager', 'sub_agent', 'station_agent'],
   '/station':   ['sub_agent'],
   '/dispatch':  ['dispatch'],
   '/ledger':    ['accountant'],
@@ -442,7 +442,7 @@ export function getLoginPathForRoute(pathname: string): string {
   if (pathname.startsWith('/hotel'))      return '/hotel/login';
   if (pathname.startsWith('/handyman'))   return '/handyman/login';
   if (pathname.startsWith('/nanny'))      return '/nanny/login';
-  if (pathname.startsWith('/station'))    return '/station/login';
+  if (pathname.startsWith('/station'))    return '/agency/login';
   if (pathname.startsWith('/ledger'))     return '/ledger/login';
   if (pathname.startsWith('/creator'))    return '/creator/login';
   if (pathname.startsWith('/bus'))        return '/agency/login';
@@ -471,7 +471,7 @@ export const LOGIN_ALLOWED_ROLES: Record<string, string[]> = {
   '/handyman/login':  ['handyman'],
   '/nanny/login':     ['nanny'],
   '/hotel/login':     ['hotel', 'hotel_manager'],
-  '/agency/login':    ['agency', 'agency_manager'],
+  '/agency/login':    ['agency', 'agency_manager', 'sub_agent', 'station_agent'],
   '/station/login':   ['sub_agent'],
   '/ledger/login':    ['ledger', 'accountant'],
   '/user/login':      ['customer', 'user'],

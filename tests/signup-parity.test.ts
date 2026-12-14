@@ -41,7 +41,7 @@ test('registration happens only after OTP verification (verified token required)
   const src = read('src/components/auth/WhatsAppSignupFlow.tsx');
   // Profile submission requires the verified token from onVerified; activation
   // requires the signupToken minted by /profile. Neither fires without the other.
-  assert.match(src, /onVerified=\{\(token, loginHint\)/, 'OTP step must gate on the verified token');
+  assert.match(src, /onVerified=\{(?:async\s*)?\(token, loginHint\)/, 'OTP step must gate on the verified token');
   assert.match(src, /body: JSON\.stringify\(\{ token, \.\.\.payload \}\)/, 'profile submit must carry the verified token');
   assert.match(src, /signupToken: j\.signupToken/, 'activation must carry the profile-minted signupToken');
 });

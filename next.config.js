@@ -2,6 +2,7 @@ const { withSentryConfig } = require('@sentry/nextjs');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'standalone',
   outputFileTracingRoot: __dirname,
   reactStrictMode: false,
   // Poppins WOFF files are read from disk at runtime by the manifest PDF route
@@ -347,13 +348,13 @@ const nextConfig = {
         {
           source: '/:path*',
           has: [{ type: 'host', value: 'vendor.eatalyft.cm' }],
-          destination: '/vendor/:path*',
+          destination: '/',
         },
         // restaurant.eatalyft.cm → /vendor/* (restaurant is an alias for the vendor panel)
         {
           source: '/:path*',
           has: [{ type: 'host', value: 'restaurant.eatalyft.cm' }],
-          destination: '/vendor/:path*',
+          destination: '/',
         },
         // driver.eatalyft.cm → /driver/*
         {
@@ -371,7 +372,7 @@ const nextConfig = {
         {
           source: '/:path*',
           has: [{ type: 'host', value: 'dispatch.eatalyft.cm' }],
-          destination: '/dispatch/:path*',
+          destination: '/agency/login',
         },
         // agency.eatalyft.cm → /agency/*
         {
@@ -398,6 +399,7 @@ const nextConfig = {
   },
   async redirects() {
     return [
+
       // Merged admin page: legacy modules toggle lives under System now.
       {
         source: '/admin/modules',
@@ -482,7 +484,7 @@ const nextConfig = {
        */
 
       // Wrong segment order — the pages exist, the URLs pointed past them.
-      { source: '/signup/vendor', destination: '/vendor/signup', permanent: true },
+      { source: '/signup/vendor', destination: '/', permanent: true },
       { source: '/creators/growth', destination: '/creator/growth', permanent: true },
       { source: '/creators/rewards', destination: '/creator/rewards', permanent: true },
       // Canonical customer auth routes. Keep legacy/root entry URLs explicit.
@@ -498,25 +500,25 @@ const nextConfig = {
       // the old URLs leave the index.
       { source: '/influencer/login', destination: '/creator/login', permanent: true },
       { source: '/bus/login', destination: '/agency/login', permanent: true },
-      { source: '/shop/login', destination: '/vendor/login', permanent: true },
-      { source: '/shop/signup', destination: '/vendor/signup', permanent: true },
-      { source: '/store/login', destination: '/vendor/login', permanent: true },
-      { source: '/store/signup', destination: '/vendor/signup', permanent: true },
-      { source: '/store/dashboard', destination: '/vendor/dashboard', permanent: true },
+      { source: '/shop/login', destination: '/', permanent: true },
+      { source: '/shop/signup', destination: '/', permanent: true },
+      { source: '/store/login', destination: '/', permanent: true },
+      { source: '/store/signup', destination: '/', permanent: true },
+      { source: '/store/dashboard', destination: '/', permanent: true },
       // Shop dashboard surfaces → closest vendor equivalent.
-      { source: '/shop/dashboard', destination: '/vendor/dashboard', permanent: true },
-      { source: '/shop/dashboard/orders', destination: '/vendor/orders', permanent: true },
-      { source: '/shop/dashboard/wallet', destination: '/vendor/wallet', permanent: true },
-      { source: '/shop/dashboard/profile', destination: '/vendor/profile', permanent: true },
-      { source: '/shop/dashboard/products', destination: '/vendor/menu', permanent: true },
+      { source: '/shop/dashboard', destination: '/', permanent: true },
+      { source: '/shop/dashboard/orders', destination: '/', permanent: true },
+      { source: '/shop/dashboard/wallet', destination: '/', permanent: true },
+      { source: '/shop/dashboard/profile', destination: '/', permanent: true },
+      { source: '/shop/dashboard/products', destination: '/', permanent: true },
       ...['/shop/dashboard/categories', '/shop/dashboard/preferences', '/shop/dashboard/support', '/shop/dashboard/upload'].map(
-        (source) => ({ source, destination: '/vendor/dashboard', permanent: true }),
+        (source) => ({ source, destination: '/', permanent: true }),
       ),
       // Admin is login-only; dispatch lives at /dispatch/*, not /admin/dispatch/*.
       { source: '/admin/signup', destination: '/admin/login', permanent: true },
-      { source: '/admin/dispatch/login', destination: '/dispatch/login', permanent: true },
-      { source: '/admin/dispatch/signup', destination: '/dispatch/login', permanent: true },
-      { source: '/admin/dispatch/dashboard', destination: '/dispatch/dashboard', permanent: true },
+      { source: '/admin/dispatch/login', destination: '/agency/login', permanent: true },
+      { source: '/admin/dispatch/signup', destination: '/agency/login', permanent: true },
+      { source: '/admin/dispatch/dashboard', destination: '/agency/login', permanent: true },
 
       // Policy documents not yet written. Canonical terms stands in for all of
       // them so a user who lands on a legal link reads actual obligations.
@@ -570,7 +572,7 @@ const nextConfig = {
       // No :path* catch-all here by design: the param-forwarding guard in
       // tests/redirects.test.ts rightly rejects drops, and per policy unknown
       // routes must 404 rather than soft-land somewhere unrelated.
-      { source: '/shop', destination: '/vendor', permanent: true },
+      { source: '/shop', destination: '/', permanent: true },
       // Redirect www → apex domain
       {
         source: '/:path*',
@@ -578,6 +580,14 @@ const nextConfig = {
         destination: 'https://eatalyft.cm/:path*',
         permanent: true,
       },
+      { source: '/station/login', destination: '/agency/login', permanent: true },
+      { source: '/station/signup', destination: '/agency/signup', permanent: true },
+      { source: '/station/:path*', destination: '/agency/:path*', permanent: true },
+      { source: '/influencer/:path*', destination: '/creator/:path*', permanent: true },
+      { source: '/driver', destination: '/', permanent: true },
+      { source: '/agent', destination: '/', permanent: true },
+      { source: '/dispatch', destination: '/', permanent: true },
+      { source: '/vendor', destination: '/', permanent: true },
     ];
   },
   // Type-check and lint run SEQUENTIALLY before `next build` in

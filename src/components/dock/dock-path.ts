@@ -64,8 +64,22 @@ export function dockPath(g: DockGeometry, cxRaw: number): { d: string; cx: numbe
   return { d, cx, bubbleCy: m.bubbleCy };
 }
 
-/** Centre x of tab i (0-based) for n equal tabs with horizontal padding padX. */
-export function tabCenter(i: number, n: number, width: number, padX = 28) {
-  const inner = width - padX * 2;
-  return padX + (inner / n) * (i + 0.5);
+/**
+ * Centre x of tab i (0-based) for n equal tabs with horizontal padding padX.
+ * When a raised center action is present (`centerGap > 0`), tabs are split
+ * into left and right halves around the center spacer so they never overlap.
+ */
+export function tabCenter(i: number, n: number, width: number, padX = 28, centerGap = 0) {
+  const inner = Math.max(120, width - padX * 2);
+  if (centerGap <= 0 || n < 2) {
+    return padX + (inner / Math.max(1, n)) * (i + 0.5);
+  }
+  const leftCount = Math.floor(n / 2);
+  const rightCount = n - leftCount;
+  const tabSlot = (inner - centerGap) / n;
+  if (i < leftCount) {
+    return padX + tabSlot * (i + 0.5);
+  }
+  const leftWidth = tabSlot * leftCount;
+  return padX + leftWidth + centerGap + tabSlot * (i - leftCount + 0.5);
 }

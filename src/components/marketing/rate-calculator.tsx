@@ -22,8 +22,6 @@ const FALLBACK_RATES: Record<string, { rate: number; symbol: string; decimals: n
   NGN: { rate: 2.4, symbol: '₦', decimals: 2 },
 };
 
-const FEE = 0.025;
-
 const bullets = [
   { icon: Zap, text: 'calc_bullet_1' },
   { icon: ShieldCheck, text: 'calc_bullet_2' },
@@ -44,6 +42,24 @@ export function RateCalculator() {
   const reduced = useReducedMotion();
   const [amount, setAmount] = React.useState(25000);
   const [currency, setCurrency] = React.useState<string>('USD');
+  const [feeRate, setFeeRate] = React.useState(0.025);
+  const [minimumFeeXaf, setMinimumFeeXaf] = React.useState(0);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch('/api/app-config?app=user&role=public', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => {
+        const pricing = payload?.configs?.fx_pricing;
+        if (!active || !pricing) return;
+        const configuredRate = Number(pricing.serviceFeeRate);
+        const configuredMinimum = Number(pricing.minimumFeeXaf);
+        if (Number.isFinite(configuredRate)) setFeeRate(Math.max(0, Math.min(0.25, configuredRate)));
+        if (Number.isFinite(configuredMinimum)) setMinimumFeeXaf(Math.max(0, configuredMinimum));
+      })
+      .catch(() => { /* Retain the fallback fee when configuration is unavailable. */ });
+    return () => { active = false; };
+  }, []);
 
   // Live options: every catalog currency with a current XAF→CODE rate.
   const options = React.useMemo(() => {
@@ -69,8 +85,8 @@ export function RateCalculator() {
   }, [options, currency]);
 
   const amountMinor = Math.max(0, Math.round(amount));
-  const feeMinor = Math.round(amountMinor * FEE);
-  const netMinor = amountMinor - feeMinor;
+  const feeMinor = Math.max(Math.round(amountMinor * feeRate), minimumFeeXaf);
+  const netMinor = Math.max(0, amountMinor - feeMinor);
   const receivedMajor = cur ? netMinor * cur.rate : 0;
 
   const display = (value: number, max: number, min: number) =>
@@ -186,9 +202,9 @@ export function RateCalculator() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{t('calc_fee')}</span>
+                  <span className="text-muted-foreground">EataLyft service fee</span>
                   <span className="font-semibold text-foreground">
-                    {display(feeMinor, 0, 0)} XAF (2.5%)
+                    {display(feeMinor, 0, 0)} XAF ({(feeRate * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%)
                   </span>
                 </div>
                 <div className="my-1 h-px bg-border" />

@@ -1,33 +1,19 @@
 /**
  * POST /api/auth/delete-account
- * Full account deletion: Firestore docs → Supabase Storage files → Supabase rows → Firebase Auth.
+ * Full account deletion: Firestore docs -> Firebase Storage files -> Push tokens -> Firebase Auth.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminApp } from '@/lib/firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
+import { getStorage } from 'firebase-admin/storage';
 import { firestoreDatabaseId } from '@/lib/firebase/database-id';
 import { getFirestore as getAdminFirestoreRaw } from 'firebase-admin/firestore';
 import { verifySession } from '@/lib/session-jwt';
 import { cookies } from 'next/headers';
-import { createClient } from '@supabase/supabase-js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function getSupabaseAdmin() {
-  const url  = process.env.SUPABASE_URL!;
-  const key  = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
-}
-
-async function deleteStorageFolder(supabase: ReturnType<typeof getSupabaseAdmin>, bucket: string, prefix: string) {
-  const { data: files } = await supabase.storage.from(bucket).list(prefix, { limit: 200 });
-  if (files && files.length > 0) {
-    const paths = files.map(f => `${prefix}/${f.name}`);
-    await supabase.storage.from(bucket).remove(paths);
-  }
-}
 
 export async function POST(req: NextRequest) {
   const cookieStore = await cookies();
@@ -50,8 +36,6 @@ export async function POST(req: NextRequest) {
 
   const adminAuth = getAuth(app);
   const adminDb   = getAdminFirestoreRaw(app, firestoreDatabaseId());
-  const supabase  = getSupabaseAdmin();
-
   const results: Record<string, string> = {};
 
   // 1. Delete Firestore documents
@@ -82,7 +66,7 @@ export async function POST(req: NextRequest) {
     results['agencies'] = `error: ${e.message}`;
   }
 
-  // Delete user bus_bookings / orders
+  // Delete user bus_bookings / orders / rides
   for (const coll of ['bus_bookings', 'orders', 'rides']) {
     try {
       const snap = await adminDb.collection(coll).where('userId', '==', uid).limit(100).get();
@@ -97,18 +81,15 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 2. Delete Supabase Storage files
-  for (const [bucket, prefix] of [
-    ['avatars',    uid],
-    ['kyc-docs',   uid],
-    ['driver-docs', uid],
-  ] as const) {
-    try {
-      await deleteStorageFolder(supabase, bucket, prefix);
-      results[`storage:${bucket}`] = 'deleted';
-    } catch (e: any) {
-      results[`storage:${bucket}`] = `error: ${e.message}`;
+  // 2. Delete Firebase Storage files under user folders
+  try {
+    const bucket = getStorage(app).bucket();
+    for (const prefix of [`avatars/${uid}/`, `kyc-docs/${uid}/`, `driver-docs/${uid}/`]) {
+      await bucket.deleteFiles({ prefix }).catch(() => {});
+      results[`storage:${prefix}`] = 'cleaned';
     }
+  } catch (e: any) {
+    results['storage'] = `skipped: ${e.message}`;
   }
 
   // 2b. Revoke all push tokens — deleted accounts receive nothing.

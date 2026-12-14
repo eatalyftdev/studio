@@ -285,6 +285,10 @@ export default function BusPage() {
     const [destinations, setDestinations] = useState<Destination[]>([]);
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');
+    const [passengers, setPassengers] = useState(1);
+    const [travelDate, setTravelDate] = useState(() => new Date().toISOString().split('T')[0]);
+
+    const today = new Date().toISOString().split('T')[0];
 
     // ── Load destinations for town picker ─────────────────────────────────
     useEffect(() => {
@@ -396,13 +400,19 @@ export default function BusPage() {
 
     // ── Filter by from/to when both selected ─────────────────────────────
     const filteredTrips = useMemo(() => {
-        if (!from && !to) return tripsWithNames;
-        return tripsWithNames.filter(t => {
-            const matchFrom = !from || t.from?.toLowerCase() === from.toLowerCase();
-            const matchTo = !to || t.to?.toLowerCase() === to.toLowerCase();
-            return matchFrom && matchTo;
-        });
-    }, [tripsWithNames, from, to]);
+        let result = tripsWithNames;
+        if (from || to) {
+            result = result.filter(t => {
+                const matchFrom = !from || t.from?.toLowerCase() === from.toLowerCase();
+                const matchTo = !to || t.to?.toLowerCase() === to.toLowerCase();
+                return matchFrom && matchTo;
+            });
+        }
+        if (travelDate) {
+            result = result.filter(t => t.departureDate === travelDate);
+        }
+        return result;
+    }, [tripsWithNames, from, to, travelDate]);
 
     // ── Group by date ─────────────────────────────────────────────────────
     const grouped = useMemo(() => {
@@ -498,6 +508,38 @@ export default function BusPage() {
                     >
                         <ArrowUpDown className="size-4" />
                     </button>
+                </div>
+
+                {/* ── Passenger & Date ────────────────────────────────────── */}
+                <div className="grid grid-cols-2 gap-3 mt-4 mb-2">
+                    <div>
+                        <label htmlFor="passengers" className="block text-xs font-bold uppercase tracking-widest text-muted-foreground mb-1">
+                            Passengers
+                        </label>
+                        <select
+                            id="passengers"
+                            value={passengers}
+                            onChange={e => setPassengers(Number(e.target.value))}
+                            className="w-full h-11 rounded-xl border border-border/50 bg-background px-3 text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none"
+                        >
+                            {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                                <option key={n} value={n}>{n} passenger{n > 1 ? 's' : ''}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="travelDate" className="block text-xs font-bold uppercase tracking-widest text-muted-foreground mb-1">
+                            Travel Date
+                        </label>
+                        <input
+                            id="travelDate"
+                            type="date"
+                            value={travelDate}
+                            onChange={e => setTravelDate(e.target.value)}
+                            min={today}
+                            className="w-full h-11 rounded-xl border border-border/50 bg-background px-3 text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                    </div>
                 </div>
 
                 {/* ── Quick actions ─────────────────────────────────────── */}

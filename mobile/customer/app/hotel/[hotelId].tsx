@@ -5,13 +5,13 @@ import {
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { doc, getDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../../shared/firebase';
-import { useAuthStore } from '../../../shared/store';
-import { useRealtimeCollection } from '../../../shared/hooks';
-import { Hotel, Room } from '../../../shared/types';
-import { Colors, Fonts, Spacing, BorderRadius } from '../../../shared/theme';
-import { formatCurrency } from '../../../shared/utils';
-import { HapticButton, EmptyState, Skeleton } from '../../../shared/components';
+import { db } from '@shared/firebase';
+import { useAuthStore } from '@shared/store';
+import { useRealtimeCollection } from '@shared/hooks';
+import { Hotel, Room } from '@shared/types';
+import { Colors, Fonts, Spacing, BorderRadius } from '@shared/theme';
+import { formatCurrency } from '@shared/utils';
+import { HapticButton, EmptyState, Skeleton } from '@shared/components';
 
 const AMENITY_ICON: Record<string, string> = {
   wifi: '📶', pool: '🏊', parking: '🅿️', restaurant: '🍽️',
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
 
   hero: { width: '100%', height: 280, position: 'relative' },
   heroImage: { width: '100%', height: '100%' },
-  heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.15)' },
+  heroOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.15)' },
   heroTopRow: { position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
   dotsRow: { position: 'absolute', bottom: 14, left: 0, right: 0, flexDirection: 'row', gap: 6, justifyContent: 'center' },
@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
   ctaBtn: { backgroundColor: Colors.primary, paddingHorizontal: 22, paddingVertical: 14, borderRadius: BorderRadius.full },
   ctaBtnText: { ...Fonts.bold, color: Colors.white, fontSize: 14 },
 
-  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
+  modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   modalSheet: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: Colors.background, borderTopLeftRadius: BorderRadius.xl, borderTopRightRadius: BorderRadius.xl, padding: Spacing.md, paddingBottom: Platform.OS === 'ios' ? 32 : 20, borderWidth: 1, borderBottomWidth: 0, borderColor: Colors.border, gap: 6 },
   sheetGrabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: Colors.border, marginBottom: 8 },
   sheetTitle: { ...Fonts.extrabold, fontSize: 18, color: Colors.white, marginBottom: 6 },
