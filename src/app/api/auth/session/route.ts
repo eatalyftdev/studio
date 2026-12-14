@@ -13,6 +13,8 @@ import {
   verifySession,
   SESSION_COOKIE,
 } from '@/lib/session-jwt';
+import { dbExecute } from '@/lib/db/mysql';
+import { getRedis } from '@/lib/redis/client';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -84,58 +86,66 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const platform = body.platform === 'mobile' ? 'mobile' : 'web';
   const db = getAdminFirestore();
-  let resolvedRole = canonicalRole(
-    typeof decoded.role === 'string' ? decoded.role : body.role || 'customer',
-  );
+
+  // Role resolution: Firebase Auth custom claims first, then Firestore users/{uid}
+  let resolvedRole = claimRole || canonicalRole(body.role || 'customer');
   let memberId = '';
   let isFirstTimeUser = Boolean(body.isNewRegistration);
 
+  // Firestore: resolve role + create/update user profile — non-fatal if unavailable
   if (db) {
-    const userRef = db.collection('users').doc(decoded.uid);
-    const snap = await userRef.get();
-    if (snap.exists) {
-      const data = snap.data() || {};
-      if (data.status === 'suspended' || data.status === 'banned') {
-        return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Please contact EataLyft support.' }, { status: 403 });
-      }
-      if (typeof data.role === 'string' && data.role) {
-        resolvedRole = canonicalRole(data.role);
-      }
-      memberId = data.memberId || (await nextSequentialId(prefixForRole(resolvedRole)));
-      await userRef.set(
-        {
-          memberId,
-          lastLoginAt: new Date().toISOString(),
-        },
-        { merge: true },
-      );
-    } else {
-      isFirstTimeUser = true;
-      memberId = await nextSequentialId(prefixForRole(resolvedRole));
-      await userRef.set({
-        uid: decoded.uid,
-        memberId,
-        email: decoded.email ?? null,
-        phone: typeof decoded.phone_number === 'string' ? decoded.phone_number : null,
-        displayName: decoded.name || decoded.email || 'EataLyft User',
-        role: resolvedRole,
-        kycStatus: 'unverified',
-        status: 'active',
-        createdAt: new Date().toISOString(),
-        lastLoginAt: new Date().toISOString(),
-      });
-      await db.collection('wallets').doc(decoded.uid).set(
-        {
+    try {
+      const userRef = db.collection('users').doc(decoded.uid);
+      const snap = await userRef.get();
+      if (snap.exists) {
+        const data = snap.data() || {};
+        if (data.status === 'suspended' || data.status === 'banned') {
+          return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Please contact EataLyft support.' }, { status: 403 });
+        }
+        if (typeof data.role === 'string' && data.role) {
+          resolvedRole = canonicalRole(data.role);
+        }
+        memberId = data.memberId || (await nextSequentialIdSafe(prefixForRole(resolvedRole)));
+        await userRef.set(
+          {
+            memberId,
+            lastLoginAt: new Date().toISOString(),
+          },
+          { merge: true },
+        );
+      } else {
+        isFirstTimeUser = true;
+        memberId = await nextSequentialIdSafe(prefixForRole(resolvedRole));
+        await userRef.set({
           uid: decoded.uid,
           memberId,
-          balance: 0,
-          points: 0,
-          currency: 'XAF',
+          email: decoded.email ?? null,
+          phone: typeof decoded.phone_number === 'string' ? decoded.phone_number : null,
+          displayName: decoded.name || decoded.email || 'EataLyft User',
+          role: resolvedRole,
+          kycStatus: 'unverified',
           status: 'active',
-        },
-        { merge: true },
-      );
+          createdAt: new Date().toISOString(),
+          lastLoginAt: new Date().toISOString(),
+        });
+        await db.collection('wallets').doc(decoded.uid).set(
+          {
+            uid: decoded.uid,
+            memberId,
+            balance: 0,
+            points: 0,
+            currency: 'XAF',
+            status: 'active',
+          },
+          { merge: true },
+        );
+      }
+    } catch (err) {
+      console.warn('[auth/session] Firestore lookup/write failed, proceeding with defaults:', err instanceof Error ? err.message : err);
+      memberId = memberId || await nextSequentialIdSafe(prefixForRole(resolvedRole));
     }
+  } else {
+    memberId = await nextSequentialIdSafe(prefixForRole(resolvedRole));
   }
 
   if (isFirstTimeUser && decoded.email) {
@@ -155,6 +165,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     sessionId,
   });
 
+  // Optional MariaDB sessions table insert — never fails login
+  try {
+    await dbExecute(
+      `INSERT INTO sessions (id, uid, role, email, platform, created_at) VALUES (?, ?, ?, ?, ?, NOW())`,
+      [sessionId, decoded.uid, resolvedRole, decoded.email ?? null, platform],
+    );
+  } catch (err) {
+    console.warn('[auth/session] MariaDB sessions insert skipped:', err instanceof Error ? err.message : err);
+  }
+
+  // Optional Redis cache write — never fails login
+  try {
+    const redis = getRedis();
+    if (redis) {
+      await redis.set(`session:${sessionId}`, JSON.stringify({ uid: decoded.uid, role: resolvedRole, platform }), 'EX', 3600);
+    }
+  } catch (err) {
+    console.warn('[auth/session] Redis cache write skipped:', err instanceof Error ? err.message : err);
+  }
+
   const cookie = buildCookieAttributes({ platform });
   const response = NextResponse.json({
     ok: true,
@@ -166,6 +196,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
   response.cookies.set({ ...cookie.options, name: SESSION_COOKIE, value: sessionCookie });
   return response;
+}
+
+async function nextSequentialIdSafe(prefix: Parameters<typeof nextSequentialId>[0]): Promise<string> {
+  try {
+    return await nextSequentialId(prefix);
+  } catch {
+    return `${prefix}${Date.now().toString().slice(-4)}`;
+  }
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {

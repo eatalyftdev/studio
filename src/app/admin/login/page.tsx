@@ -96,6 +96,10 @@ function AdminLoginForm() {
         await firebaseSignOut(firebaseAuth);
         const body = await res.json().catch(() => ({}));
       if (!res.ok) {
+        console.error('[admin/login] /api/auth/session failed:', res.status, body);
+        throw new Error(String(body?.message || body?.error || 'Session creation failed. Please try again.'));
+      }
+      if (!res.ok) {
         console.error('[admin/login] /api/auth/session error:', res.status, body);
         throw new Error(String(body?.message || body?.error || 'Session creation failed. Please try again.'));
       }
