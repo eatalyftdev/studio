@@ -1,8 +1,10 @@
 /**
  * POST /api/admin/giftcards/[id]/approve — wallet_operator/admin only.
- * Atomically marks the redemption approved and credits the customer's XAF
- * wallet via the idempotent ledger (key `gc_payout_{id}`), so retries can
- * never double-pay. Auditable via `reviewedBy` on the redemption record.
+ * Fallback for the automated Boxo webhook settlement: verifies the treasury,
+ * claims `gc_payout_{id}` and credits the customer's selected payout currency
+ * (XAF base wallet or `wallets/{uid}/balances/{currency}`), so retries can
+ * never double-pay. An expired 20s quote is refreshed and returned as
+ * `409 QUOTE_EXPIRED` + `newQuote` (platform margin preserved).
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { approveGiftCardRedemption, GiftcardError } from '@/lib/giftcards/service';
@@ -13,12 +15,17 @@ export const dynamic = 'force-dynamic';
 
 const ERROR_STATUS: Record<GiftcardError['code'], number> = {
   REDEMPTION_EXISTS: 409,
+  CARD_ALREADY_REDEEMED: 409,
   NOT_FOUND: 404,
   ALREADY_DECLINED: 409,
   ALREADY_APPROVED: 409,
+  ALREADY_USED: 409,
   RATE_UNAVAILABLE: 503,
   BELOW_MINIMUM: 422,
   UNKNOWN_CURRENCY: 400,
+  UNSUPPORTED_PAYOUT_CURRENCY: 400,
+  QUOTE_EXPIRED: 409,
+  INSUFFICIENT_TREASURY: 409,
   DB_OFFLINE: 503,
 };
 
@@ -44,6 +51,8 @@ export async function POST(
         idempotencyKey: redemption.idempotencyKey,
         txId: credit.txId,
         replayed: credit.replayed,
+        creditedMinor: redemption.netPayoutMinor,
+        payoutCurrency: redemption.payoutCurrency,
         creditedXafMinor: redemption.quotedXafMinor,
         balanceAfterMinor: credit.balanceAfterMinor,
       },
@@ -52,7 +61,12 @@ export async function POST(
   } catch (err) {
     if (err instanceof GiftcardError) {
       return NextResponse.json(
-        { success: false, error: err.code, message: err.message },
+        {
+          success: false,
+          error: err.code,
+          message: err.message,
+          ...(err.newQuote ? { newQuote: err.newQuote } : {}),
+        },
         { status: ERROR_STATUS[err.code] },
       );
     }

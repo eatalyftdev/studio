@@ -2,13 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { haversineDistance } from '@/lib/utils';
 import { verifyToken } from '@/lib/api-auth';
-import { logger } from '@/lib/server-logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
 const DEFAULT_RADIUS_KM = 30;
 
 export async function GET(request: NextRequest) {
@@ -39,27 +36,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'INVALID_COORDS' }, { status: 400 });
     }
 
-    // 1. Try WebSocket engine real-time registry first (most accurate)
-    try {
-      const wsResp = await fetch(
-        `${WS_URL}/internal/nearby-drivers?lat=${lat}&lng=${lng}&radius=${radius}&roles=${roles.join(',')}`,
-        {
-          headers: { 'x-ws-secret': WS_SECRET },
-          signal: AbortSignal.timeout(2000),
-        }
-      );
-      if (wsResp.ok) {
-        const wsData = await wsResp.json();
-        return NextResponse.json(
-          { ok: true, source: 'realtime', ...wsData },
-          { headers: { 'Cache-Control': 'no-store' } },
-        );
-      }
-    } catch {
-      logger.warn('[Drivers/Nearby] WS registry unavailable, falling back to Firestore', { route: '/api/drivers/nearby' });
-    }
-
-    // 2. Fallback: Firestore driver_locations collection (slightly stale — within 10s)
+    // Firestore driver_locations collection (live location writes land here)
     const now = Date.now();
     const STALE_THRESHOLD_MS = 60000; // 60 seconds
 

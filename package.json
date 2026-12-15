@@ -3,8 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node server/dev-server.js",
-    "websocket": "node server/websocket.js",
+    "dev": "next dev",
     "mobile:customer": "npm --prefix mobile/customer start",
     "mobile:driver": "npm --prefix mobile/driver start",
     "mobile:vendor": "npm --prefix mobile/vendor start",

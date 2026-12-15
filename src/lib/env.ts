@@ -112,9 +112,7 @@ export const FEATURE_ENV: EnvSpec[] = [
   // Payments
   // Fapshi (replaces Notch Pay as primary provider)
   { key: 'PAYMENT_PROVIDER', usedBy: 'src/lib/payments/router.ts', purpose: 'fapshi | notchpay | mesomb', boot: false },
-  // Realtime / misc servers
-  { key: 'WEBSOCKET_SECRET', usedBy: 'server/websocket.*', purpose: 'WS handshake HMAC', boot: false },
-  { key: 'NEXT_PUBLIC_WS_URL', usedBy: 'src/lib/socket.ts', purpose: 'WS origin', boot: false },
+  // Misc servers (legacy port-3001 WebSocket engine retired — realtime is Firestore + FCM)
   { key: 'INTERNAL_SERVICE_KEY', usedBy: 'internal API x-service-key', purpose: 'Service-to-service auth', boot: false },
   // Email / maps / captcha / AI / storage
   { key: 'MAILGUN_API_KEY', usedBy: 'src/lib/mail/mailgun.ts', purpose: 'Mailgun sending', boot: false },

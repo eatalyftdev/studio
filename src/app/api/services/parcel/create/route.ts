@@ -10,22 +10,6 @@ import { triggerParcelCreated } from '@/lib/mail/triggers';
 import { notifyUser, NotificationEvent, fetchUserForNotification } from '@/lib/notifications';
 import { notifyParcelConfirmed } from '@/lib/whatsapp/triggers/parcel';
 
-const WS_URL = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
-
-async function broadcastToNearbyAgents(event: string, data: any, lat: number, lng: number, radiusKm: number) {
-  try {
-    await fetch(`${WS_URL}/internal/emit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-ws-secret': WS_SECRET },
-      body: JSON.stringify({ event, data, targetLat: lat, targetLng: lng, radiusKm, roles: ['agent'] }),
-      signal: AbortSignal.timeout(3000),
-    });
-  } catch (e) {
-    logger.warn('[WS] Agent proximity broadcast failed', { route: '/api/services/parcel/create', extra: { error: (e as Error).message } });
-  }
-}
-
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
@@ -159,24 +143,6 @@ export async function POST(request: NextRequest) {
       }
     } catch (assignError) {
       logger.warn('[Parcel/Create] Auto-assign skipped', { route: '/api/services/parcel/create', extra: { error: (assignError as Error).message } });
-    }
-
-    // Read proximity radius from settings (default 20km for agents)
-    let agentRadiusKm = 20;
-    try {
-      const proximitySnap = await db.collection('system/settings/proximity').doc('config').get();
-      agentRadiusKm = proximitySnap.data()?.agentRadiusKm || 20;
-    } catch { /* use default */ }
-
-    // Broadcast parcel to all nearby agents within radius via WebSocket
-    if (pickupCoords?.lat && pickupCoords?.lng) {
-      await broadcastToNearbyAgents(
-        'parcel_assigned',
-        { ...parcelData, trackingId },
-        pickupCoords.lat,
-        pickupCoords.lng,
-        agentRadiusKm
-      );
     }
 
     // All post-response work (confirmation email, agent push, workflow notify).

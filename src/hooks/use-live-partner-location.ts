@@ -3,12 +3,11 @@
 /**
  * @fileOverview useLivePartnerLocation
  *
- * Subscribes to the EataLyft WebSocket Engine (`server/websocket.ts`) for the
- * live GPS broadcasts of a single partner (driver / agent / handyman / etc).
- *
- * The Socket.IO Engine emits `location:broadcast` to anyone in the
- * `tracking:{partnerId}` room. We join via `trackUser` and leave via
- * `untrackUser` on cleanup.
+ * Previously subscribed to the EataLyft WebSocket Engine (`server/websocket.ts`,
+ * retired) for live GPS broadcasts of a single partner. The socket singleton
+ * now always returns null, so this hook runs in Firestore-only mode: it
+ * reports `isLive: false` and consumers fall back to Firestore `onSnapshot`
+ * location updates (drivers/{id}.location etc).
  *
  * Resilient design — Firestore is the source of truth.
  *  - If the socket singleton returns null (connection failed / disabled), the

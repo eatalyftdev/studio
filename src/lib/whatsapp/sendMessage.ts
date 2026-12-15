@@ -229,8 +229,6 @@ export async function sendTemplateMessage(params: SendTemplateParams): Promise<W
 
   if (!wamid && error) {
     await writeDeadLetter({ type: 'template', params }, error);
-    // Emit socket alert for failed messages
-    emitAdminAlert('wa:send:failed', { to, templateName, error });
   }
 
   return { success: Boolean(wamid), wamid, error };
@@ -261,7 +259,6 @@ export async function sendTextMessage(params: SendTextParams): Promise<WaSendRes
 
   if (!wamid && error) {
     await writeDeadLetter({ type: 'text', params }, error);
-    emitAdminAlert('wa:send:failed', { to, body: body.slice(0, 100), error });
   }
 
   return { success: Boolean(wamid), wamid, error };
@@ -325,15 +322,3 @@ export async function markAsRead(wamid: string): Promise<void> {
   } catch {}
 }
 
-// ── Socket emitter (fire-and-forget) ──────────────────────────────────────────
-
-function emitAdminAlert(event: string, data: unknown): void {
-  const secret = process.env.WEBSOCKET_SECRET || '';
-  const wsUrl = process.env.WS_INTERNAL_URL || process.env.WEBSOCKET_URL || 'http://localhost:3001';
-  fetch(`${wsUrl}/internal/emit`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-ws-secret': secret },
-    body: JSON.stringify({ room: 'admin', event, data }),
-    signal: AbortSignal.timeout(3_000),
-  }).catch(() => {});
-}

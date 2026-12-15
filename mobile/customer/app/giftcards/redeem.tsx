@@ -1,26 +1,30 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen, Card, Input, Header } from '@components/stitch';
+import { Screen, Card, Input, Header, Chip } from '@components/stitch';
 import { HapticButton } from '@shared/components/HapticButton';
 import Badge from '@shared/components/Badge';
 import { EataTokens } from '@theme/tokens';
 import { api, ApiError } from '@shared/api';
 
+type PayoutCurrency = 'XAF' | 'USD' | 'EUR';
+
+const PAYOUT_OPTIONS: PayoutCurrency[] = ['XAF', 'USD', 'EUR'];
+
+interface PublicQuote {
+  id: string;
+  brand: string;
+  country: string;
+  payoutCurrency: PayoutCurrency;
+  netPayoutMinor: number;
+  netPayoutFormatted: string;
+  status: string;
+  expiresAt: string;
+}
+
 interface RedeemResponse {
   success: boolean;
-  redemption: {
-    id: string;
-    brand: string;
-    currency: string;
-    faceValueMinor: number;
-    quotedXafMinor: number;
-    rateUsed: number;
-    spreadPercent: number;
-    volatilityBufferPercent: number;
-    status: string;
-    expiresAt: string;
-  };
+  quote: PublicQuote;
 }
 
 function decimalsFor(currency: string): number {
@@ -33,12 +37,26 @@ export default function RedeemGiftCardScreen() {
   const [code, setCode] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [amount, setAmount] = useState('');
+  const [payoutCurrency, setPayoutCurrency] = useState<PayoutCurrency>('XAF');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<RedeemResponse['redemption'] | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [quote, setQuote] = useState<PublicQuote | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!quote) return;
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [quote]);
+
+  const secondsLeft = quote
+    ? Math.max(0, Math.ceil((new Date(quote.expiresAt).getTime() - now) / 1000))
+    : 0;
 
   const handleSubmit = async () => {
     setError(null);
+    setBlocked(false);
     const cur = currency.trim().toUpperCase();
     const faceMajor = Number(amount.replace(',', '.'));
     if (brand.trim().length < 2) {
@@ -66,10 +84,19 @@ export default function RedeemGiftCardScreen() {
         code: code.trim(),
         currency: cur,
         faceValueMinor,
+        payoutCurrency,
       });
-      setResult(res.redemption);
+      setQuote(res.quote);
+      setNow(Date.now());
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not submit this gift card. Please try again.');
+      if (e instanceof ApiError && e.code === 'CARD_ALREADY_REDEEMED') {
+        setBlocked(true);
+        setQuote(null);
+      } else if (e instanceof ApiError && e.code === 'QUOTE_EXPIRED') {
+        setError('That quote expired — tap Redeem again for a fresh quote.');
+      } else {
+        setError(e instanceof ApiError ? e.message : 'Could not submit this gift card. Please try again.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -77,7 +104,7 @@ export default function RedeemGiftCardScreen() {
 
   return (
     <Screen scroll>
-      <Header title="Redeem Gift Card" subtitle="Cash in a code to your XAF wallet" onBack={() => router.back()} />
+      <Header title="Redeem Gift Card" subtitle="Cash in a code to your wallet" onBack={() => router.back()} />
 
       <Card padding="lg" style={styles.card}>
         <Input
@@ -119,12 +146,24 @@ export default function RedeemGiftCardScreen() {
             containerStyle={styles.half}
           />
         </View>
+        <Text style={styles.fieldLabel}>Payout currency</Text>
+        <View style={styles.chipRow}>
+          {PAYOUT_OPTIONS.map((option) => (
+            <Chip
+              key={option}
+              selected={payoutCurrency === option}
+              onPress={() => setPayoutCurrency(option)}
+            >
+              {option}
+            </Chip>
+          ))}
+        </View>
         {error ? (
           <Text style={styles.errorText}>{error}</Text>
         ) : (
           <Text style={styles.helperText}>
-            The XAF quote locks for 20 seconds (market rate minus spread and volatility buffer), then awaits
-            operator review before credit.
+            Your net payout is locked for 20 seconds, then verified and credited automatically to your{' '}
+            {payoutCurrency} balance.
           </Text>
         )}
         <HapticButton onPress={() => void handleSubmit()} loading={submitting} disabled={submitting} style={styles.submitWrap}>
@@ -134,23 +173,36 @@ export default function RedeemGiftCardScreen() {
         </HapticButton>
       </Card>
 
-      {result ? (
+      {blocked ? (
         <Card padding="lg" style={styles.card}>
           <View style={styles.resultTop}>
-            <Text style={styles.resultTitle}>Quote locked</Text>
-            <Badge variant="success" size="sm">
-              Pending review
+            <Text style={styles.resultTitle}>Already redeemed</Text>
+            <Badge variant="error" size="sm">
+              Blocked
             </Badge>
           </View>
-          <Text style={styles.resultAmount}>
-            {(result.quotedXafMinor / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })} XAF
+          <Text style={[styles.resultDetail, styles.blockedText]}>
+            This gift card has already been used and cannot be redeemed again. Each code can only be cashed in once —
+            check the code and try a different card.
+          </Text>
+        </Card>
+      ) : quote ? (
+        <Card padding="lg" style={styles.card}>
+          <View style={styles.resultTop}>
+            <Text style={styles.resultTitle}>You&apos;ll receive</Text>
+            <Badge variant="success" size="sm">
+              Pending verification
+            </Badge>
+          </View>
+          <Text style={styles.resultAmount}>{quote.netPayoutFormatted}</Text>
+          <Text style={styles.resultDetail}>
+            {quote.brand} · paid to your {quote.payoutCurrency} balance
           </Text>
           <Text style={styles.resultDetail}>
-            {result.brand} · {result.currency} {(result.faceValueMinor / 10 ** decimalsFor(result.currency)).toFixed(2)} ·
-            rate {result.rateUsed.toFixed(2)} · spread {result.spreadPercent}% + buffer {result.volatilityBufferPercent}%
-          </Text>
-          <Text style={styles.resultDetail}>
-            20s FX lock expires {new Date(result.expiresAt).toLocaleTimeString()}. Credit lands after operator approval.
+            {secondsLeft > 0
+              ? `Quote locked — ${secondsLeft}s left.`
+              : 'Quote window passed — a fresh quote is issued automatically at settlement.'}{' '}
+            Credit lands in your wallet once verification completes.
           </Text>
         </Card>
       ) : null}
@@ -163,6 +215,8 @@ const styles = StyleSheet.create({
   field: { marginBottom: EataTokens.spacing.md },
   row: { flexDirection: 'row', gap: EataTokens.spacing.md, marginBottom: EataTokens.spacing.md },
   half: { flex: 1 },
+  fieldLabel: { color: EataTokens.colors.textSecondary, fontSize: 12, fontWeight: '700', marginBottom: EataTokens.spacing.xs },
+  chipRow: { flexDirection: 'row', gap: EataTokens.spacing.sm, marginBottom: EataTokens.spacing.md },
   helperText: { color: EataTokens.colors.textSecondary, fontSize: 12, lineHeight: 17, marginBottom: EataTokens.spacing.md },
   errorText: { color: '#FCA5A5', fontSize: 13, fontWeight: '600', marginBottom: EataTokens.spacing.md },
   submitWrap: { marginTop: EataTokens.spacing.xs },
@@ -178,4 +232,5 @@ const styles = StyleSheet.create({
   resultTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   resultAmount: { color: EataTokens.colors.primaryLight, fontSize: 28, fontWeight: '900', marginBottom: EataTokens.spacing.xs },
   resultDetail: { color: EataTokens.colors.textSecondary, fontSize: 12, lineHeight: 17 },
+  blockedText: { color: '#FCA5A5' },
 });

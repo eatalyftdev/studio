@@ -193,7 +193,7 @@ function legacyEventFor(input: NotifyInput): NotificationEvent | null {
 }
 
 async function fanOutRealtime(userId: string, payload: Record<string, unknown>): Promise<void> {
-  // Path 1: existing WS via redis pubsub (server/websocket.js relays to sockets).
+  // Path 1: Redis pubsub fan-out (legacy WS relay retired with server/websocket.js).
   try {
     const { notifications } = await import('@/lib/redis/pubsub');
     await notifications.publish(userId, payload as never);

@@ -8,27 +8,6 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const WS_URL    = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-const WS_SECRET = process.env.WEBSOCKET_SECRET ?? '';
-
-/** Notify WebSocket server of location update (non-critical) */
-async function notifyWsServer(userId: string, role: string, lat: number, lng: number) {
-  try {
-    await fetch(`${WS_URL}/internal/emit`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json', 'x-ws-secret': WS_SECRET },
-      body:    JSON.stringify({
-        event: 'location:broadcast',
-        room:  'admin',
-        data:  { userId, role, lat, lng, timestamp: Date.now() },
-      }),
-      signal: AbortSignal.timeout(2000),
-    });
-  } catch {
-    // Non-critical — WebSocket notify failure does not fail the request
-  }
-}
-
 /**
  * Upsert the live location into Supabase for real-time fleet tracking.
  * Uses the service-role key to bypass RLS (safe: server-only route).
@@ -178,9 +157,6 @@ export async function POST(request: NextRequest) {
       vehicleType,
       vehicleModel,
     });
-
-    // ── 5. Notify WebSocket engine ────────────────────────────────────────────
-    await notifyWsServer(userId, role, finalLat, finalLng);
 
     return NextResponse.json({ ok: true, userId, latitude: finalLat, longitude: finalLng });
   } catch {

@@ -45,19 +45,6 @@ export interface WaConversation {
   status: ConversationStatus;
 }
 
-/* ── Internal Socket Emitter ────────────────────────────────────────────────── */
-
-function emitSocket(event: string, data: unknown): void {
-  const secret = process.env.WEBSOCKET_SECRET || '';
-  const wsUrl = process.env.WEBSOCKET_INTERNAL_URL || 'http://localhost:3001';
-  fetch(`${wsUrl}/internal/emit`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-ws-secret': secret },
-    body: JSON.stringify({ room: 'admin', event, data }),
-    signal: AbortSignal.timeout(3000),
-  }).catch(() => {});
-}
-
 /* ── Helpers ────────────────────────────────────────────────────────────────── */
 
 const COL = 'wa_conversations';
@@ -137,7 +124,6 @@ export async function saveIncomingMessage({
     createdAt: now.toDate().toISOString(),
   };
 
-  emitSocket('wa:message:new', { conversation_id: wa_id, message: msg });
   return msg;
 }
 
@@ -197,7 +183,6 @@ export async function saveOutgoingMessage({
     createdAt: now.toDate().toISOString(),
   };
 
-  emitSocket('wa:message:new', { conversation_id: wa_id, message: msg });
   return msg;
 }
 
@@ -220,7 +205,6 @@ export async function updateMessageStatus({
     await ref.update({ status }).catch(() => {});
   }
 
-  emitSocket('wa:message:status', { wam_id, status });
 }
 
 /* ── Get Conversations ──────────────────────────────────────────────────────── */

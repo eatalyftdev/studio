@@ -31,6 +31,12 @@ export async function requireGiftcardOperator(
   try {
     const db = getAdminFirestore();
     if (db) {
+      // Staff identity lives in admins/{uid}; users/{uid} is the legacy fallback.
+      const adminSnap = await db.collection('admins').doc(decoded.uid).get();
+      const adminRole = adminSnap.data()?.role;
+      if (typeof adminRole === 'string' && OPERATOR_ROLES.has(adminRole)) {
+        return { uid: decoded.uid };
+      }
       const snap = await db.collection('users').doc(decoded.uid).get();
       const role = snap.data()?.role;
       if (typeof role === 'string' && OPERATOR_ROLES.has(role)) {

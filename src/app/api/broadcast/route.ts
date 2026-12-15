@@ -4,8 +4,8 @@ import { getDb, getMessaging } from '@/ai/firebase';
 /**
  * @fileOverview EataLyft Horizon — Broadcast Push API
  * Sends FCM push notifications to all FCM-registered devices for the
- * requested audience and simultaneously emits a WebSocket event to all
- * currently-online users through the WebSocket engine's internal endpoint.
+ * requested audience. (The legacy WebSocket room emit was retired with
+ * the port-3001 engine; `wsEmitted` is kept false for response compat.)
  *
  * POST /api/broadcast
  * Body: { title, body, targetAudience, deepLink?, data? }
@@ -87,22 +87,6 @@ async function sendFCMBatch(
   return { success, failure };
 }
 
-async function emitWebSocket(event: string, payload: any, room?: string | null): Promise<boolean> {
-  const wsUrl = process.env.NEXT_PUBLIC_WS_URL || process.env.WS_INTERNAL_URL || 'http://localhost:3001';
-  const secret = process.env.WEBSOCKET_SECRET || '';
-  try {
-    const res = await fetch(`${wsUrl}/internal/emit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-ws-secret': secret },
-      body: JSON.stringify({ event, data: payload, ...(room ? { room } : {}) }),
-      signal: AbortSignal.timeout(5000),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
 export async function POST(req: NextRequest) {
   // ── Auth guard: admins only ───────────────────────────────────────────────
   const { requireAdmin, serverRateLimit, getClientIp } = await import('@/lib/api-auth');
@@ -146,25 +130,8 @@ export async function POST(req: NextRequest) {
     // 3. Send FCM in batches
     const { success: fcmSuccess, failure: fcmFailure } = await sendFCMBatch(tokens, title, message, fcmData);
 
-    // 4. Emit WebSocket event so online users get it instantly without waiting for FCM
-    // Map broadcast audience to WebSocket room names (matching socket.join(role) in websocket.ts)
-    const AUDIENCE_TO_ROOM: Record<string, string | null> = {
-      all:      null,
-      riders:   'user',
-      drivers:  'driver',
-      agents:   'agent',
-      vendors:  'vendor',
-      handymen: 'handyman',
-      nannies:  'nanny',
-      agencies: 'agency',
-      admins:   'admin',
-    };
-    const wsPayload = { title, body: message, url: deepLink, data: fcmData, timestamp: Date.now() };
-    const wsRoom = AUDIENCE_TO_ROOM[targetAudience] ?? null;
-    let wsEmitted = false;
-    wsEmitted = await emitWebSocket('notification', wsPayload, wsRoom);
-
-    // 5. Persist result to Firestore
+    // 4. Persist result to Firestore (legacy WebSocket emit retired; FCM is the sole channel)
+    const wsEmitted = false;
     const db = getDb();
     if (db) {
       try {

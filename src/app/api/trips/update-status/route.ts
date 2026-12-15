@@ -93,32 +93,6 @@ export async function POST(request: NextRequest) {
             ...extraFields,
         });
 
-        // Broadcast via WebSocket engine
-        const wsSecret = process.env.WEBSOCKET_SECRET;
-        const wsUrl    = process.env.WEBSOCKET_URL || 'http://localhost:3001';
-        const wsLabel  = STATUS_LABELS[tripStatus];
-        if (wsSecret) {
-            fetch(`${wsUrl}/internal/emit`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-ws-secret': wsSecret,
-                },
-                body: JSON.stringify({
-                    event: 'trip_update',
-                    room: `trip_${tripId}`,
-                    data: {
-                        type:        WS_EVENT_TYPES[tripStatus],
-                        tripId,
-                        stationId:   stationId || trip.stationId || '',
-                        stationName,
-                        message:     wsLabel.body(stationName),
-                        timestamp:   Date.now(),
-                    },
-                }),
-            }).catch((e: Error) => logger.warn('update-status: ws emit failed', { extra: { err: e.message } }));
-        }
-
         // Fetch all booked passengers for FCM push notifications & cascade ticket status
         const bookingsSnap = await db.collection('bus')
             .where('tripId', '==', tripId)
@@ -159,8 +133,8 @@ export async function POST(request: NextRequest) {
               if (allTokens.length > 0) {
                   await sendToMultipleTokens({
                       tokens: allTokens,
-                      title:  wsLabel.title,
-                      body:   wsLabel.body(stationName),
+                      title:  STATUS_LABELS[tripStatus].title,
+                      body:   STATUS_LABELS[tripStatus].body(stationName),
                       data: {
                           tripId,
                           stationId:   stationId || trip.stationId || '',
