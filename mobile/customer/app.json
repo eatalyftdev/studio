@@ -3,6 +3,14 @@
                  "name":  "EataLyft",
                  "slug":  "eatalyft-customer",
                  "version":  "1.0.0",
+                 "runtimeVersion":  {
+                                        "policy":  "appVersion"
+                                    },
+                 "updates":  {
+                                 "enabled":  true,
+                                 "checkAutomatically":  "ON_LOAD",
+                                 "fallbackToCacheTimeout":  3000
+                             },
                  "orientation":  "portrait",
                  "icon":  "./assets/icon.png",
                  "userInterfaceStyle":  "light",
@@ -52,6 +60,7 @@
                  "plugins":  [
                                  "expo-router",
                                  "@appboxo/expo-boxo-sdk",
+                                 "expo-updates",
                                  [
                                      "expo-notifications",
                                      {

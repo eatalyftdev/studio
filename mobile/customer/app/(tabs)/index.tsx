@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,14 +6,22 @@ import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { EataTokens } from '@theme/tokens';
+import { useEataTheme } from '@theme/provider';
 import { SlideInBox } from '@components/ui/FintechMotion';
 import { getRestSession } from '@shared/restAuth';
+import { PaymentSheet } from '@shared/payment-sheet';
+import {
+  fetchBoxoServices,
+  launchBoxoMiniApp,
+  type BoxoCategory,
+  type BoxoPaymentRequestInfo,
+} from '@shared/boxo';
 
 const BOXO_SHORTCUTS = [
   { id: 'bus', label: 'Bus Tickets', icon: 'bus' as const, route: '/(tabs)/bus', badge: 'LIVE' },
-  { id: 'esim', label: 'Travel eSIM', icon: 'cellular' as const, route: '/(tabs)/services', badge: 'BOXO' },
-  { id: 'gift', label: 'Gift Cards', icon: 'gift' as const, route: '/(tabs)/services', badge: 'INSTANT' },
-  { id: 'games', label: 'Game Top-Up', icon: 'game-controller' as const, route: '/(tabs)/services', badge: '24/7' },
+  { id: 'esim', label: 'Travel eSIM', icon: 'cellular' as const, route: '/(tabs)/services', badge: 'BOXO', category: 'esim' as BoxoCategory },
+  { id: 'gift', label: 'Gift Cards', icon: 'gift' as const, route: '/(tabs)/services', badge: 'INSTANT', category: 'giftcards' as BoxoCategory },
+  { id: 'games', label: 'Game Top-Up', icon: 'game-controller' as const, route: '/(tabs)/services', badge: '24/7', category: 'games' as BoxoCategory },
   { id: 'handyman', label: 'Handyman', icon: 'construct' as const, route: '/(tabs)/services', badge: '' },
   { id: 'nanny', label: 'Nanny Care', icon: 'heart' as const, route: '/(tabs)/services', badge: '' },
   { id: 'hotel', label: 'Hotels', icon: 'bed' as const, route: '/(tabs)/services', badge: 'SOON' },
@@ -22,17 +30,65 @@ const BOXO_SHORTCUTS = [
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const { mode } = useEataTheme();
   const [name, setName] = useState('EataLyft Member');
   const [walletId, setWalletId] = useState('WLT-EL-849210');
   const [hideBalance, setHideBalance] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [boxoAppIds, setBoxoAppIds] = useState<Record<string, string>>({});
+  const [payment, setPayment] = useState<BoxoPaymentRequestInfo | null>(null);
+  const paymentResolver = useRef<((paid: boolean) => void) | null>(null);
 
   useEffect(() => {
     getRestSession().then((s) => {
       if (s?.displayName) setName(s.displayName);
       if (s?.uid) setWalletId('WLT-EL-' + s.uid.slice(0, 6).toUpperCase());
     });
+    fetchBoxoServices()
+      .then((services) => {
+        const map: Record<string, string> = {};
+        for (const s of services) map[s.category] = s.appId;
+        setBoxoAppIds(map);
+      })
+      .catch(() => setBoxoAppIds({}));
   }, []);
+
+  const handlePaymentRequest = (info: BoxoPaymentRequestInfo) =>
+    new Promise<boolean>((resolve) => {
+      paymentResolver.current = resolve;
+      setPayment(info);
+    });
+
+  const settlePayment = (paid: boolean) => {
+    paymentResolver.current?.(paid);
+    paymentResolver.current = null;
+    setPayment(null);
+  };
+
+  const openShortcut = async (item: (typeof BOXO_SHORTCUTS)[number]) => {
+    const category = 'category' in item ? item.category : undefined;
+    if (!category) {
+      router.push(item.route as never);
+      return;
+    }
+    const appId = boxoAppIds[category];
+    if (!appId) {
+      router.push(item.route as never);
+      return;
+    }
+    try {
+      const result = await launchBoxoMiniApp({
+        appId,
+        themeMode: mode,
+        onPaymentRequest: handlePaymentRequest,
+      });
+      if (result.mode === 'portal') {
+        router.push(result.route as never);
+      }
+    } catch {
+      router.push(item.route as never);
+    }
+  };
 
   const copyWalletId = async () => {
     await Clipboard.setStringAsync(walletId).catch(() => {});
@@ -114,7 +170,7 @@ export default function DashboardScreen() {
             <Pressable
               key={item.id}
               style={styles.gridCard}
-              onPress={() => router.push(item.route as never)}
+              onPress={() => void openShortcut(item)}
             >
               {item.badge ? (
                 <View style={[styles.miniBadge, item.badge === 'SOON' && styles.soonBadge]}>
@@ -142,6 +198,14 @@ export default function DashboardScreen() {
           </View>
         </Pressable>
       </SlideInBox>
+
+      <PaymentSheet
+        visible={payment !== null}
+        amount={payment?.amount ?? 0}
+        paymentRequestId={payment?.orderPaymentId ?? payment?.miniappOrderId ?? ''}
+        onClose={() => settlePayment(false)}
+        onSuccess={() => settlePayment(true)}
+      />
     </ScrollView>
   );
 }

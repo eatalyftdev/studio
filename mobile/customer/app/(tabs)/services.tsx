@@ -1,25 +1,87 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { EataTokens } from '@theme/tokens';
+import { useEataTheme } from '@theme/provider';
 import { SlideInBox } from '@components/ui/FintechMotion';
+import { PaymentSheet } from '@shared/payment-sheet';
+import {
+  fetchBoxoServices,
+  launchBoxoMiniApp,
+  type BoxoCategory,
+  type BoxoPaymentRequestInfo,
+} from '@shared/boxo';
 
 const SERVICES = [
-  { id: 'esim', title: 'Boxo Travel eSIMs', desc: 'Instant QR eSIM activation for 150+ destinations', tag: 'BOXO MINI-APP', icon: 'cellular' as const, active: true },
-  { id: 'gift', title: 'Digital Gift Cards', desc: 'Amazon, Apple, Steam, Netflix & PlayStation vouchers', tag: 'INSTANT CODE', icon: 'gift' as const, active: true },
-  { id: 'games', title: 'Game Direct Top-Ups', desc: 'PUBG UC, Free Fire Diamonds, Roblox & EA FC Points', tag: '24/7 AUTO', icon: 'game-controller' as const, active: true },
+  { id: 'esim', title: 'Boxo Travel eSIMs', desc: 'Instant QR eSIM activation for 150+ destinations', tag: 'BOXO MINI-APP', icon: 'cellular' as const, active: true, category: 'esim' as BoxoCategory },
+  { id: 'gift', title: 'Digital Gift Cards', desc: 'Amazon, Apple, Steam, Netflix & PlayStation vouchers', tag: 'INSTANT CODE', icon: 'gift' as const, active: true, category: 'giftcards' as BoxoCategory },
+  { id: 'games', title: 'Game Direct Top-Ups', desc: 'PUBG UC, Free Fire Diamonds, Roblox & EA FC Points', tag: '24/7 AUTO', icon: 'game-controller' as const, active: true, category: 'games' as BoxoCategory },
+  { id: 'billpay', title: 'Bill Payments', desc: 'Utilities, TV & telecom bills paid in XAF', tag: 'BOXO MINI-APP', icon: 'receipt-outline' as const, active: true, category: 'billpay' as BoxoCategory },
   { id: 'handyman', title: 'Verified Handyman', desc: 'Plumbing, electrical & AC repair dispatch', tag: 'ACTIVE', icon: 'construct' as const, active: true },
   { id: 'nanny', title: 'Nanny & Housekeeping', desc: 'Background-checked home care professionals', tag: 'ACTIVE', icon: 'heart' as const, active: true },
   { id: 'hotels', title: 'Hotels & Realtor Stays', desc: 'Pending standalone Realtor app architecture launch', tag: 'COMING SOON', icon: 'bed' as const, active: false },
 ];
 
 export default function ServicesTab() {
+  const router = useRouter();
+  const { mode } = useEataTheme();
   const [launched, setLaunched] = useState<string | null>(null);
+  const [boxoAppIds, setBoxoAppIds] = useState<Record<string, string>>({});
+  const [payment, setPayment] = useState<BoxoPaymentRequestInfo | null>(null);
+  const paymentResolver = useRef<((paid: boolean) => void) | null>(null);
 
-  const openService = (svc: typeof SERVICES[number]) => {
+  useEffect(() => {
+    fetchBoxoServices()
+      .then((services) => {
+        const map: Record<string, string> = {};
+        for (const s of services) map[s.category] = s.appId;
+        setBoxoAppIds(map);
+      })
+      .catch(() => setBoxoAppIds({}));
+  }, []);
+
+  const handlePaymentRequest = (info: BoxoPaymentRequestInfo) =>
+    new Promise<boolean>((resolve) => {
+      paymentResolver.current = resolve;
+      setPayment(info);
+    });
+
+  const settlePayment = (paid: boolean) => {
+    paymentResolver.current?.(paid);
+    paymentResolver.current = null;
+    setPayment(null);
+  };
+
+  const openService = async (svc: typeof SERVICES[number]) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setLaunched(svc.active ? `Connected to ${svc.title} via Firebase Boxo Vault` : `${svc.title} is scheduled for the upcoming Realtor release.`);
+    const category = 'category' in svc ? svc.category : undefined;
+    if (!svc.active) {
+      setLaunched(`${svc.title} is scheduled for the upcoming Realtor release.`);
+      return;
+    }
+    if (!category) {
+      setLaunched(`${svc.title} is available in the Services hub.`);
+      return;
+    }
+    const appId = boxoAppIds[category];
+    if (!appId) {
+      setLaunched(`${svc.title} is being configured — check back shortly.`);
+      return;
+    }
+    try {
+      const result = await launchBoxoMiniApp({
+        appId,
+        themeMode: mode,
+        onPaymentRequest: handlePaymentRequest,
+      });
+      if (result.mode === 'portal') {
+        router.push(result.route as never);
+      }
+    } catch {
+      setLaunched(`${svc.title} couldn't be opened right now. Please try again.`);
+    }
   };
 
   return (
@@ -36,7 +98,7 @@ export default function ServicesTab() {
 
       {SERVICES.map((svc, idx) => (
         <SlideInBox key={svc.id} delay={idx * 45}>
-          <Pressable style={styles.card} onPress={() => openService(svc)}>
+          <Pressable style={styles.card} onPress={() => void openService(svc)}>
             <View style={styles.iconBox}>
               <Ionicons name={svc.icon} size={24} color={svc.active ? EataTokens.colors.primaryLight : '#B94200'} />
             </View>
@@ -52,6 +114,14 @@ export default function ServicesTab() {
           </Pressable>
         </SlideInBox>
       ))}
+
+      <PaymentSheet
+        visible={payment !== null}
+        amount={payment?.amount ?? 0}
+        paymentRequestId={payment?.orderPaymentId ?? payment?.miniappOrderId ?? ''}
+        onClose={() => settlePayment(false)}
+        onSuccess={() => settlePayment(true)}
+      />
     </ScrollView>
   );
 }
