@@ -15,6 +15,12 @@
 import { getAdminFirestore } from './firebase-admin';
 import type { Transaction as FirestoreTransaction } from 'firebase-admin/firestore';
 import crypto from 'crypto';
+import {
+  applyWalletMutation,
+  readIdempotencyClaim,
+  writeIdempotencyClaim,
+  type LedgerIdempotencyClaim,
+} from './wallet/ledger';
 
 export type CurrencyCode = 'XAF' | 'USD' | 'EUR' | 'NGN';
 export type TransactionType = 
@@ -379,73 +385,24 @@ export async function creditWallet(
   amountMinor: number,
   transaction: Omit<LedgerTransaction, 'id' | 'createdAt' | 'updatedAt'> & { reference: string }
 ): Promise<{ wallet: WalletData; transaction: string }> {
-  const db = getDb();
-  const walletDocRef = walletRef(uid);
-  const txRef = userTransactionsRef(uid).doc();
-  const transactionId = txRef.id;
-  const now = nowTimestamp();
-  
-  const result = await db.runTransaction(async (txn) => {
-    // Read wallet
-    const walletDoc = await txn.get(walletDocRef);
-    if (!walletDoc.exists) {
-      throw new Error('Wallet not found');
-    }
-    
-    const walletData = walletDoc.data() as WalletData;
-    const newBalance = walletData.balanceMinor + amountMinor;
-    const newAvailable = walletData.availableBalanceMinor + amountMinor;
-    
-    // Update wallet
-    txn.update(walletDocRef, {
-      balanceMinor: newBalance,
-      availableBalanceMinor: newAvailable,
-      lastTransactionAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
-    });
-    
-    // Create transaction record
-    const txnData: LedgerTransaction = {
-      id: transactionId,
-      uid,
-      type: 'credit',
-      status: 'completed',
-      currency: 'XAF',
-      amountMinor: amountMinor,
-      feeMinor: 0,
-      netAmountMinor: amountMinor,
-      description: 'Wallet credit',
-      reference: `credit-${Date.now()}`,
-      entryType: 'credit',
-      metadata: {},
-      createdAt: nowTimestamp(),
-      completedAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
-    };
-    
-    txn.set(userTransactionsRef(uid).doc(transactionId), {
-      ...transaction,
-      id: transactionId,
-      uid,
-      type: 'credit',
-      status: 'completed',
-      currency: 'XAF',
-      amountMinor: amountMinor,
-      feeMinor: 0,
-      netAmountMinor: amountMinor,
-      description: 'Wallet credit',
-      reference: `credit-${Date.now()}`,
-      entryType: 'credit',
-      metadata: {},
-      createdAt: nowTimestamp(),
-      completedAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
-    });
-    
-    return { wallet: { ...walletData, balanceMinor: walletData.balanceMinor + amountMinor, availableBalanceMinor: walletData.availableBalanceMinor + amountMinor }, transaction: transactionId };
+  const key = typeof transaction.metadata?.idempotencyKey === 'string'
+    ? transaction.metadata.idempotencyKey
+    : `deposit_${transaction.reference}`;
+  const result = await applyWalletMutation({
+    idempotencyKey: key,
+    uid,
+    type: 'deposit',
+    direction: 'credit',
+    amountMinor,
+    feeMinor: transaction.feeMinor ?? 0,
+    currency: transaction.currency || 'XAF',
+    reference: transaction.reference,
+    description: transaction.description,
+    metadata: transaction.metadata,
   });
-  
-  return result;
+  const wallet = await getWallet(uid);
+  if (!wallet) throw new Error('Wallet not found');
+  return { wallet, transaction: result.txId };
 }
 
 /**
@@ -456,84 +413,24 @@ export async function debitWallet(
   amountMinor: number,
   transaction: Omit<LedgerTransaction, 'id' | 'createdAt' | 'updatedAt'> & { reference: string }
 ): Promise<{ wallet: WalletData; transaction: string }> {
-  const db = getDb();
-  const walletDocRef = walletRef(uid);
-  const txRef = userTransactionsRef(uid).doc();
-  const transactionId = txRef.id;
-  const now = nowTimestamp();
-  
-  const result = await db.runTransaction(async (txn) => {
-    // Read wallet
-    const walletDoc = await txn.get(walletDocRef);
-    if (!walletDoc.exists) {
-      throw new Error('Wallet not found');
-    }
-    
-    const walletData = walletDoc.data() as WalletData;
-    
-    // Check sufficient balance
-    if (walletData.availableBalanceMinor < amountMinor) {
-      throw new Error('Insufficient balance');
-    }
-    
-    // Check wallet status
-    if (walletData.status !== 'active') {
-      throw new Error('Wallet is not active');
-    }
-    
-    const newBalance = walletData.balanceMinor - amountMinor;
-    const newAvailable = walletData.availableBalanceMinor - amountMinor;
-    
-    // Update wallet
-    txn.update(walletDocRef, {
-      balanceMinor: newBalance,
-      availableBalanceMinor: newAvailable,
-      lastTransactionAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
-    });
-    
-    // Create transaction record
-    const txnData: LedgerTransaction = {
-      id: transactionId,
-      uid,
-      type: 'debit',
-      status: 'completed',
-      currency: 'XAF',
-      amountMinor: amountMinor,
-      feeMinor: 0,
-      netAmountMinor: amountMinor,
-      description: 'Wallet debit',
-      reference: `debit-${Date.now()}`,
-      entryType: 'debit',
-      metadata: {},
-      createdAt: nowTimestamp(),
-      completedAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
-    };
-    
-    txn.set(userTransactionsRef(uid).doc(transactionId), {
-      ...transaction,
-      id: transactionId,
-      uid,
-      type: 'debit',
-      status: 'completed',
-      currency: 'XAF',
-      amountMinor: amountMinor,
-      feeMinor: 0,
-      netAmountMinor: amountMinor,
-      description: 'Wallet debit',
-      reference: `debit-${Date.now()}`,
-      entryType: 'debit',
-      metadata: {},
-      createdAt: nowTimestamp(),
-      completedAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
-    });
-    
-    return { wallet: { ...walletData, balanceMinor: walletData.balanceMinor - amountMinor, availableBalanceMinor: walletData.availableBalanceMinor - amountMinor }, transaction: transactionId };
+  const key = typeof transaction.metadata?.idempotencyKey === 'string'
+    ? transaction.metadata.idempotencyKey
+    : `withdrawal_${transaction.reference}`;
+  const result = await applyWalletMutation({
+    idempotencyKey: key,
+    uid,
+    type: 'withdrawal',
+    direction: 'debit',
+    amountMinor,
+    feeMinor: transaction.feeMinor ?? 0,
+    currency: transaction.currency || 'XAF',
+    reference: transaction.reference,
+    description: transaction.description,
+    metadata: transaction.metadata,
   });
-  
-  return result;
+  const wallet = await getWallet(uid);
+  if (!wallet) throw new Error('Wallet not found');
+  return { wallet, transaction: result.txId };
 }
 
 /**
@@ -544,8 +441,10 @@ export async function p2pTransfer(
   toUid: string,
   amountMinor: number,
   feeAmount: number,
-  note: string
+  note: string,
+  idempotencyKey?: string
 ): Promise<{ fromTxn: LedgerTransaction; toTxn: LedgerTransaction }> {
+  const claimKey = idempotencyKey ?? `p2p_transfer_${fromUid}_${toUid}_${amountMinor}_${generateTransactionId()}`;
   const db = getDb();
   const fromWalletRef = walletRef(fromUid);
   const toWalletRef = walletRef(toUid);
@@ -558,6 +457,13 @@ export async function p2pTransfer(
   const netAmount = amountMinor - feeAmount;
   
   const result = await db.runTransaction(async (txn) => {
+    const priorClaim = await readIdempotencyClaim(txn, claimKey);
+    if (priorClaim) {
+      return {
+        fromTxn: priorClaim.fromTxn as LedgerTransaction,
+        toTxn: priorClaim.toTxn as LedgerTransaction,
+      };
+    }
     // Read both wallets
     const [fromWalletDoc, toWalletDoc] = await Promise.all([
       txn.get(fromWalletRef),
@@ -638,7 +544,23 @@ export async function p2pTransfer(
     // Write transactions
     txn.set(userTransactionsRef(fromUid).doc(fromTxnId), { ...fromTxnData, id: fromTxnId, uid: fromUid });
     txn.set(userTransactionsRef(toUid).doc(toTxnId), { ...toTxnData, id: toTxnId, uid: toUid });
-    
+
+    const claim: LedgerIdempotencyClaim = {
+      idempotencyKey: claimKey,
+      uid: fromUid,
+      type: 'p2p_transfer',
+      txId: fromTxnId,
+      status: 'completed',
+      amountMinor,
+      balanceAfterMinor: fromWallet.balanceMinor - amountMinor,
+      availableAfterMinor: fromWallet.availableBalanceMinor - amountMinor,
+      reference: `p2p-${fromTxnId}`,
+      createdAt: new Date().toISOString(),
+      fromTxn: fromTxnData,
+      toTxn: toTxnData,
+    };
+    writeIdempotencyClaim(txn, claim);
+
     return { fromTxn: fromTxnData, toTxn: toTxnData };
   });
   
@@ -654,8 +576,10 @@ export async function fxConversion(
   toCurrency: string,
   fromAmountMinor: number,
   rate: number,
-  feeAmount: number
+  feeAmount: number,
+  idempotencyKey?: string
 ): Promise<{ fromTxn: LedgerTransaction; toTxn: LedgerTransaction }> {
+  const claimKey = idempotencyKey ?? `fx_convert_${uid}_${fromCurrency}_${toCurrency}_${fromAmountMinor}_${generateTransactionId()}`;
   const db = getDb();
   const fromSubRef = userSubwalletsRef(uid).doc(fromCurrency);
   const toSubRef = userSubwalletsRef(uid).doc(toCurrency);
@@ -670,6 +594,13 @@ export async function fxConversion(
   const netToAmount = toAmountMinor - feeMinor;
   
   const result = await db.runTransaction(async (txn) => {
+    const priorClaim = await readIdempotencyClaim(txn, claimKey);
+    if (priorClaim) {
+      return {
+        fromTxn: priorClaim.fromTxn as LedgerTransaction,
+        toTxn: priorClaim.toTxn as LedgerTransaction,
+      };
+    }
     // Read sub-wallets
     const [fromDoc, toDoc] = await Promise.all([
       txn.get(userSubwalletsRef(uid).doc(fromCurrency)),
@@ -741,7 +672,23 @@ export async function fxConversion(
     
     txn.set(userTransactionsRef(uid).doc(fromTxnId), { ...fromTxn, id: fromTxnId, uid });
     txn.set(userTransactionsRef(uid).doc(toTxnId), { ...toTxn, id: toTxnId, uid });
-    
+
+    const claim: LedgerIdempotencyClaim = {
+      idempotencyKey: claimKey,
+      uid,
+      type: 'fx_convert',
+      txId: fromTxnId,
+      status: 'completed',
+      amountMinor: fromAmountMinor,
+      balanceAfterMinor: 0,
+      availableAfterMinor: 0,
+      reference: `fx-${fromTxnId}`,
+      createdAt: new Date().toISOString(),
+      fromTxn,
+      toTxn,
+    };
+    writeIdempotencyClaim(txn, claim);
+
     return { fromTxn, toTxn };
   });
   
@@ -785,7 +732,12 @@ export async function processMavianceDeposit(
   const transactionId = txRef.id;
   const now = nowTimestamp();
   
+  const claimKey = `deposit_maviance_${mavianceRecord.ptn}`;
   const result = await db.runTransaction(async (txn) => {
+    const priorClaim = await readIdempotencyClaim(txn, claimKey);
+    if (priorClaim) {
+      return { transactionId: priorClaim.txId, ptn: mavianceRecord.ptn };
+    }
     const walletDoc = await txn.get(walletRef(uid));
     if (!walletDoc.exists) {
       throw new Error('Wallet not found');
@@ -825,9 +777,22 @@ export async function processMavianceDeposit(
       id: transactionId,
       uid,
     });
-  return result;
-    
-    return { transactionId, ptn: `maviance-${Date.now()}` };
+
+    const claim: LedgerIdempotencyClaim = {
+      idempotencyKey: claimKey,
+      uid,
+      type: 'deposit',
+      txId: transactionId,
+      status: 'completed',
+      amountMinor: mavianceRecord.amountMinor,
+      balanceAfterMinor: walletData.balanceMinor + mavianceRecord.amountMinor,
+      availableAfterMinor: walletData.availableBalanceMinor + mavianceRecord.amountMinor,
+      reference: mavianceRecord.ptn,
+      createdAt: new Date().toISOString(),
+    };
+    writeIdempotencyClaim(txn, claim);
+
+    return { transactionId, ptn: mavianceRecord.ptn };
   });
   return result;
 }
@@ -849,7 +814,10 @@ export async function processMavianceWithdrawal(
   const txRef = userTransactionsRef(uid).doc();
   const transactionId = txRef.id;
 
+  const claimKey = `withdrawal_maviance_${ptn}`;
   const result = await db.runTransaction(async (txn) => {
+    const priorClaim = await readIdempotencyClaim(txn, claimKey);
+    if (priorClaim) return priorClaim.txId;
     const walletDoc = await txn.get(walletDocRef);
     if (!walletDoc.exists) {
       throw new Error('Wallet not found');
@@ -885,6 +853,20 @@ export async function processMavianceWithdrawal(
     };
 
     txn.set(userTransactionsRef(uid).doc(transactionId), txnData);
+
+    const claim: LedgerIdempotencyClaim = {
+      idempotencyKey: claimKey,
+      uid,
+      type: 'withdrawal',
+      txId: transactionId,
+      status: 'completed',
+      amountMinor,
+      balanceAfterMinor: walletData.balanceMinor - amountMinor,
+      availableAfterMinor: walletData.availableBalanceMinor - amountMinor,
+      reference: ptn,
+      createdAt: new Date().toISOString(),
+    };
+    writeIdempotencyClaim(txn, claim);
 
     return transactionId;
   });

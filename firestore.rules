@@ -16,6 +16,16 @@ service cloud.firestore {
       );
     }
 
+    // Wallet operators may only perform auditable approve/decline actions
+    // via server endpoints (reviewedBy + idempotencyKey required server-side).
+    // Clients can never write ledger collections directly.
+    function isWalletOperator() {
+      return isSignedIn() && (
+        request.auth.token.role in ['wallet_operator', 'admin', 'superadmin'] ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['wallet_operator', 'admin', 'superadmin']
+      );
+    }
+
     // 1. Core User Profile (additive schemaVersion >= 1, never breaks on new optional fields)
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
@@ -100,6 +110,12 @@ service cloud.firestore {
         allow delete: if isOwner(uid) || isAdmin();
       }
 
+      // Immutable per-user transaction history (server-only writes).
+      match /transactions/{txId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow write: if false;
+      }
+
       // Forward-Compatible Catch-All for Future User Subcollections
       match /{futureSubcollection}/{docId} {
         allow read: if isOwner(uid) || isAdmin();
@@ -109,13 +125,26 @@ service cloud.firestore {
     }
 
     // 2. Primary EataPay Wallets (auto-provisioned with unique walletId on registration)
+    // Balance mutations are server-only (Admin SDK via src/lib/wallet/ledger.ts):
+    // clients may only provision a zero-balance wallet document at signup.
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid)
         && request.resource.data.uid == uid
-        && request.resource.data.balance == 0;
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+        && request.resource.data.balance == 0
+        && request.resource.data.balanceMinor == 0;
+      allow update, delete: if false;
+    }
+
+    // Idempotent wallet ledger (server-only writes via Admin SDK).
+    match /ledger_idempotency/{key} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isWalletOperator());
+      allow write: if false;
+    }
+
+    match /wallet_ledger/{txId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isWalletOperator());
+      allow write: if false;
     }
 
     // Public Wallet ID Directory (for in-app P2P recipient lookup without exposing sensitive balances)
@@ -220,6 +249,21 @@ service cloud.firestore {
 
     // Promo Codes
     match /promo_codes/{docId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+
+    // Gift-card redemptions + Boxo order intents (server-only writes via Admin SDK;
+    // wallet_operator/admin approve/decline goes through auditable API endpoints).
+    match /giftcard_redemptions/{id} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isWalletOperator());
+      allow write: if false;
+    }
+    match /boxo_order_intents/{id} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isWalletOperator());
+      allow write: if false;
+    }
+    match /boxo_services/{appId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     match /promo_usage/{docId} {
       allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow create: if isSignedIn();

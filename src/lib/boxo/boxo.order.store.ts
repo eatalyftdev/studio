@@ -20,6 +20,12 @@ export interface BoxoOrderIntentRecord {
   miniappOrderId: string;
   status: BoxoIntentStatus;
   metadata: Record<string, unknown>;
+  /** Wholesale amount (whole XAF) recorded at settlement. */
+  wholesaleAmount?: number | null;
+  /** EataLyft markup amount (whole XAF) recorded at settlement. */
+  markupAmount?: number | null;
+  /** Customer total incl. fees (whole XAF) recorded at settlement. */
+  customerTotalAmount?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -53,6 +59,11 @@ export interface BoxoOrderStore {
   getIntent(id: string): Promise<BoxoOrderIntentRecord | null>;
   createIntent(record: BoxoOrderIntentRecord): Promise<void>;
   markIntentConsumed(id: string): Promise<void>;
+  /** Record wholesale/markup/customer-total amounts once an intent settles. */
+  recordIntentSettlement?(
+    id: string,
+    amounts: { wholesaleAmount: number | null; markupAmount: number; customerTotalAmount: number },
+  ): Promise<void>;
   getOrderPayment(id: string): Promise<BoxoOrderPaymentRecord | null>;
   /** Insert once; if the id already exists the identical record is returned. */
   createOrderPayment(record: BoxoOrderPaymentRecord): Promise<BoxoOrderPaymentRecord>;
@@ -64,6 +75,9 @@ export interface BoxoOrderStore {
 
 type IntentRow = RowDataPacket & {
   id: string; uid: string; kind: string; amount_minor: string | number;
+  wholesale_amount_minor?: string | number | null;
+  markup_amount_minor?: string | number | null;
+  customer_total_amount_minor?: string | number | null;
   currency: string; miniapp_order_id: string; status: BoxoIntentStatus;
   metadata: string | Record<string, unknown> | null; created_at: Date | string; updated_at: Date | string;
 };
@@ -105,6 +119,9 @@ function iso(value: Date | string): string {
 function mapIntent(row: IntentRow): BoxoOrderIntentRecord {
   return {
     id: row.id, uid: row.uid, kind: row.kind, amount: fromMinor(row.amount_minor),
+    wholesaleAmount: row.wholesale_amount_minor == null ? null : fromMinor(row.wholesale_amount_minor),
+    markupAmount: row.markup_amount_minor == null ? null : fromMinor(row.markup_amount_minor),
+    customerTotalAmount: row.customer_total_amount_minor == null ? null : fromMinor(row.customer_total_amount_minor),
     currency: row.currency, miniappOrderId: row.miniapp_order_id, status: row.status,
     metadata: jsonValue(row.metadata, {}), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at),
   };
@@ -160,6 +177,23 @@ export class MariaDbBoxoOrderStore implements BoxoOrderStore {
     const current = await this.getIntent(id);
     if (!current) throw new Error('BOXO_INTENT_NOT_FOUND');
     if (current.status !== 'consumed') throw new Error('BOXO_INTENT_NOT_CONSUMABLE');
+  }
+
+  async recordIntentSettlement(
+    id: string,
+    amounts: { wholesaleAmount: number | null; markupAmount: number; customerTotalAmount: number },
+  ): Promise<void> {
+    await dbExecute(
+      `UPDATE boxo_order_intents
+          SET wholesale_amount_minor=?, markup_amount_minor=?, customer_total_amount_minor=?, updated_at=UTC_TIMESTAMP(3)
+        WHERE id=?`,
+      [
+        amounts.wholesaleAmount == null ? null : minorUnits(amounts.wholesaleAmount, 'boxo_wholesale_amount'),
+        minorUnits(amounts.markupAmount, 'boxo_markup_amount'),
+        minorUnits(amounts.customerTotalAmount, 'boxo_customer_total'),
+        id,
+      ],
+    );
   }
 
   async getOrderPayment(id: string): Promise<BoxoOrderPaymentRecord | null> {
@@ -239,6 +273,22 @@ export class MemoryBoxoOrderStore implements BoxoOrderStore {
   async markIntentConsumed(id: string) {
     const current = this.intents.get(id);
     if (current) this.intents.set(id, { ...current, status: 'consumed', updatedAt: new Date().toISOString() });
+  }
+
+  async recordIntentSettlement(
+    id: string,
+    amounts: { wholesaleAmount: number | null; markupAmount: number; customerTotalAmount: number },
+  ) {
+    const current = this.intents.get(id);
+    if (current) {
+      this.intents.set(id, {
+        ...current,
+        wholesaleAmount: amounts.wholesaleAmount,
+        markupAmount: amounts.markupAmount,
+        customerTotalAmount: amounts.customerTotalAmount,
+        updatedAt: new Date().toISOString(),
+      });
+    }
   }
 
   async getOrderPayment(id: string) { return this.payments.get(id) ?? null; }

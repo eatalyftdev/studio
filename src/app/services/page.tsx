@@ -3,6 +3,7 @@ import SiteFooter from '@/components/marketing/site-footer';
 import { Badge } from '@/components/ui/badge';
 import { ACTIVE_SERVICES } from '@/lib/services-config';
 import { AnimatedServicesGrid } from '@/components/services/AnimatedServicesGrid';
+import { BoxoServicesSection } from '@/components/boxo/BoxoServicesSection';
 
 export default function ServicesHubPage() {
   return (
@@ -31,6 +32,8 @@ export default function ServicesHubPage() {
             <AnimatedServicesGrid services={ACTIVE_SERVICES} />
           </div>
         </section>
+
+        <BoxoServicesSection />
       </main>
 
       <SiteFooter />

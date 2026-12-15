@@ -56,6 +56,9 @@ export function signQuotePayload(q: Omit<SignedFxQuote, 'signature'>, secret: st
 
 const CODE_RE = /^[A-Z]{3}$/;
 
+/** Hard cap: every signed quote lives at most 20 seconds (strict). */
+export const FX_QUOTE_TTL_SECONDS = 20;
+
 export async function getSignedQuote(req: QuoteRequest): Promise<SignedFxQuote> {
   const from = req.from?.toUpperCase().trim();
   const to = req.to?.toUpperCase().trim();
@@ -110,7 +113,8 @@ export async function getSignedQuote(req: QuoteRequest): Promise<SignedFxQuote> 
   }
 
   const quoteId = randomUUID();
-  const expiresAt = new Date(Date.now() + config.quoteTtlSeconds * 1000).toISOString();
+  const ttlSeconds = Math.min(config.quoteTtlSeconds, FX_QUOTE_TTL_SECONDS);
+  const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
   const unsigned = {
     quoteId,
     from,
@@ -126,8 +130,8 @@ export async function getSignedQuote(req: QuoteRequest): Promise<SignedFxQuote> 
   const signature = signQuotePayload(unsigned, quoteSecret());
   const quote: SignedFxQuote = { ...unsigned, signature };
 
-  await cacheQuote(quote, config.quoteTtlSeconds);
-  if (req.idempotencyKey) await cacheQuoteAs(`idem:${req.idempotencyKey}`, quote, config.quoteTtlSeconds);
+  await cacheQuote(quote, ttlSeconds);
+  if (req.idempotencyKey) await cacheQuoteAs(`idem:${req.idempotencyKey}`, quote, ttlSeconds);
   return quote;
 }
 

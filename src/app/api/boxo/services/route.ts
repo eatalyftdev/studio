@@ -1,15 +1,15 @@
 /**
  * GET /api/boxo/services[?sandbox=true]
  *
- * Lists the Boxo miniapp services the mobile host may launch. App ids come
- * from the server-side Showroom registry (`BOXO_MINIAPP_APP_IDS`) — never
- * invented client-side — and labels come from the per-category adapters.
+ * Lists the Boxo miniapp services the host may launch. App ids come from the
+ * merged server registry (env `BOXO_MINIAPP_APP_IDS` / `BOXO_APP_ID_*` plus
+ * Firestore `boxo_services/{appId}` overrides) — never invented client-side.
  * Authenticated with the EataLyft user's Firebase ID token.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken, getClientIp, serverRateLimit, rateLimitResponse } from '@/lib/api-auth';
 import { getAdapter } from '@/lib/boxo';
-import { registryCategories } from '@/lib/boxo/registry';
+import { getBoxoRegistry } from '@/lib/boxo/registry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,15 +30,22 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!limit.allowed) return rateLimitResponse(limit.resetAt);
 
   const sandbox = request.nextUrl.searchParams.get('sandbox') === 'true';
-  const categories = registryCategories();
+  const entries = (await getBoxoRegistry()).filter((e) => e.active && e.appId);
+  // Sandbox builds prefer sandbox-flagged entries when any exist; production
+  // builds never surface sandbox-only entries.
+  const scoped = sandbox
+    ? entries.some((e) => e.sandbox)
+      ? entries.filter((e) => e.sandbox)
+      : entries
+    : entries.filter((e) => !e.sandbox);
 
-  const services = Object.entries(categories)
-    .filter(([, appId]) => typeof appId === 'string' && appId.length > 0)
-    .map(([category, appId]) => ({
-      category,
-      appId,
-      label: getAdapter(category)?.label ?? CATEGORY_LABELS[category] ?? category,
-    }));
+  const services = scoped.map((entry) => ({
+    category: entry.category,
+    appId: entry.appId,
+    label: entry.label ?? getAdapter(entry.category)?.label ?? CATEGORY_LABELS[entry.category] ?? entry.category,
+    sandbox: entry.sandbox,
+    markupPercent: entry.markupPercent,
+  }));
 
   return NextResponse.json(
     {

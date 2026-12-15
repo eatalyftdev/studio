@@ -16,6 +16,7 @@
  */
 import { createHash } from 'node:crypto';
 import { logger } from '@/lib/server-logger';
+import { claimIdempotency, getIdempotencyClaim } from '@/lib/wallet/ledger';
 import { loadBoxoConfig } from './boxo.config';
 import {
   calculateBoxoOrderPrice,
@@ -373,10 +374,56 @@ export async function confirmOrderPayment(
   if (input.status === 'paid') {
     const intent = await deps.store.getIntent(payment.intentId);
     if (!intent) throw new BoxoError('Order intent not found.', 'ORDER_NOT_FOUND', 404);
-    const settled = await deps.settlement.settle(payment, intent);
-    result = { status: settled.status, failReason: settled.failReason };
-    if (settled.status === 'paid') {
-      await deps.store.markIntentConsumed(intent.id);
+    // Firestore idempotency guard/audit claim (MariaDB settlement key
+    // `boxo-order-payment:{id}` remains the authoritative money guard).
+    const claimKey = `boxo_order_${payment.id}`;
+    let alreadySettled = false;
+    try {
+      const prior = await getIdempotencyClaim(claimKey);
+      alreadySettled = prior?.status === 'completed';
+    } catch {
+      // Firestore unavailable — MariaDB idempotency still protects settlement.
+    }
+    if (alreadySettled) {
+      result = { status: 'paid' };
+      await deps.store.markIntentConsumed(intent.id).catch(() => undefined);
+    } else {
+      const settled = await deps.settlement.settle(payment, intent);
+      result = { status: settled.status, failReason: settled.failReason };
+      if (settled.status === 'paid') {
+        await deps.store.markIntentConsumed(intent.id);
+        await deps.store.recordIntentSettlement?.(intent.id, {
+          wholesaleAmount: payment.boxoWholesaleAmount ?? payment.amount,
+          markupAmount: payment.pricingSnapshot?.serviceMarkupAmount ?? 0,
+          customerTotalAmount: payment.customerAmount ?? payment.amount,
+        }).catch((err) => {
+          logger.warn('[boxo] intent settlement amounts not recorded', {
+            extra: { intentId: intent.id, error: err instanceof Error ? err.message : String(err) },
+          });
+        });
+        try {
+          await claimIdempotency({
+            idempotencyKey: claimKey,
+            uid: payment.hostappUserId,
+            type: 'boxo_order',
+            txId: payment.id,
+            status: 'completed',
+            amountMinor: Math.round((payment.customerAmount ?? payment.amount) * 100),
+            balanceAfterMinor: 0,
+            availableAfterMinor: 0,
+            reference: payment.miniappOrderId ?? payment.id,
+            intentId: intent.id,
+            appId: payment.appId,
+            wholesaleAmount: payment.boxoWholesaleAmount ?? payment.amount,
+            markupAmount: payment.pricingSnapshot?.serviceMarkupAmount ?? 0,
+            customerTotalAmount: payment.customerAmount ?? payment.amount,
+          });
+        } catch (err) {
+          logger.warn('[boxo] firestore idempotency claim not recorded', {
+            extra: { orderPaymentId: payment.id, error: err instanceof Error ? err.message : String(err) },
+          });
+        }
+      }
     }
   }
 

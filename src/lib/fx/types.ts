@@ -116,4 +116,5 @@ export type FxQuoteErrorCode =
   | 'RATE_UNAVAILABLE'
   | 'BELOW_MINIMUM'
   | 'LIMIT_EXCEEDED'
+  | 'QUOTE_EXPIRED'
   | 'QUOTE_NOT_CONFIGURED';

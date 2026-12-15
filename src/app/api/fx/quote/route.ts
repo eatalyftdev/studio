@@ -1,14 +1,17 @@
 /**
  * POST /api/fx/quote — Public signed conversion quote.
  *
- * Body: { from: "USD", to: "XAF", amountMinor: 10000, idempotencyKey?: string }
- * Returns a short-lived HMAC-signed quote (see src/lib/fx/quotes.ts).
- * No auth, IP rate-limited. Amounts are integer minor units.
+ * Body: { from: "USD", to: "XAF", amountMinor: 10000, idempotencyKey?, quoteId? }
+ * Returns a strict-20s HMAC-signed quote (see src/lib/fx/quotes.ts).
+ * When a `quoteId` is supplied and that quote is missing or expired, the route
+ * responds `409 QUOTE_EXPIRED` with a freshly priced `newQuote` so clients can
+ * retry once with current rates. No auth, IP rate-limited. Amounts are
+ * integer minor units.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
-import { FxQuoteError, getSignedQuote } from '@/lib/fx/quotes';
+import { FxQuoteError, getSignedQuote, loadQuoteById } from '@/lib/fx/quotes';
 import type { FxQuoteErrorCode } from '@/lib/fx/types';
 
 export const runtime = 'nodejs';
@@ -19,6 +22,7 @@ const QuoteBody = z.object({
   to: z.string().min(3).max(3),
   amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   idempotencyKey: z.string().min(8).max(128).optional(),
+  quoteId: z.string().min(8).max(128).optional(),
 });
 
 const ERROR_STATUS: Record<FxQuoteErrorCode, number> = {
@@ -28,6 +32,7 @@ const ERROR_STATUS: Record<FxQuoteErrorCode, number> = {
   RATE_UNAVAILABLE: 503,
   BELOW_MINIMUM: 422,
   LIMIT_EXCEEDED: 422,
+  QUOTE_EXPIRED: 409,
   QUOTE_NOT_CONFIGURED: 500,
 };
 
@@ -43,10 +48,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     body = QuoteBody.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: 'INVALID_BODY', message: 'Expected { from, to, amountMinor, idempotencyKey? }.' }, { status: 400 });
+    return NextResponse.json({ error: 'INVALID_BODY', message: 'Expected { from, to, amountMinor, idempotencyKey?, quoteId? }.' }, { status: 400 });
   }
 
   try {
+    if (body.quoteId) {
+      const prior = await loadQuoteById(body.quoteId);
+      if (prior && new Date(prior.expiresAt).getTime() > Date.now()) {
+        return NextResponse.json({ quote: prior });
+      }
+      const newQuote = await getSignedQuote(body);
+      return NextResponse.json(
+        { error: 'QUOTE_EXPIRED', message: 'Quote expired; retry with newQuote.', newQuote },
+        { status: 409 },
+      );
+    }
     const quote = await getSignedQuote(body);
     return NextResponse.json({ quote });
   } catch (err) {

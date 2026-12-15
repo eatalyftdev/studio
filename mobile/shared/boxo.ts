@@ -116,7 +116,10 @@ export async function confirmBoxoOrderPayment(
 /** Minimal structural view of the native SDK (loaded lazily, may be absent). */
 interface BoxoNativeModule {
   setConfig?: (config: Record<string, unknown>) => void;
-  setAuthTokens?: (tokens: { token: string; refresh_token: string }) => void;
+  setAuthTokens?: (appId: string, tokens: { token: string; refresh_token: string }) => void;
+  setAuthCode?: (appId: string, authCode: string) => void;
+  addAuthListener?: (listener: (event: { appId: string }) => void) => { remove?: () => void };
+  logout?: () => void;
   openMiniapp?: (options: Record<string, unknown>) => void;
   paymentEvents?: {
     subscribe?: (cb: (event: Record<string, unknown>) => void) => void;
@@ -168,6 +171,54 @@ export interface LaunchBoxoOptions {
 export type BoxoLaunchResult = { mode: 'native' } | { mode: 'portal'; route: string };
 
 let paymentListenerRegistered = false;
+let authListenerRegistered = false;
+let signOutHookRegistered = false;
+let hadSignedInUser = false;
+
+/**
+ * Register the native Boxo auth listener once. When a miniapp requests auth,
+ * exchange a fresh Direct-Connect token server-side and return it via
+ * `Boxo.setAuthCode(appId, token)`. Also clears miniapp storage
+ * (`Boxo.logout()`) whenever the Firebase session signs out.
+ */
+export function registerBoxoAuthListener(): void {
+  const boxo = loadBoxoNative();
+  if (!boxo) return;
+
+  if (!authListenerRegistered && typeof boxo.addAuthListener === 'function') {
+    boxo.addAuthListener((event) => {
+      const appId = event?.appId;
+      if (!appId) return;
+      void connectBoxo(appId)
+        .then((tokens) => boxo.setAuthCode?.(appId, tokens.token))
+        .catch((e) => {
+          logger.warn('boxo', 'auth listener token exchange failed', { appId, error: (e as Error).message });
+        });
+    });
+    authListenerRegistered = true;
+  }
+
+  if (!signOutHookRegistered) {
+    signOutHookRegistered = true;
+    auth.onAuthStateChanged((user: { uid: string } | null) => {
+      if (user) {
+        hadSignedInUser = true;
+      } else if (hadSignedInUser) {
+        hadSignedInUser = false;
+        logoutBoxo();
+      }
+    });
+  }
+}
+
+/** Clear all Boxo miniapp storage/session data. Call on sign-out. */
+export function logoutBoxo(): void {
+  try {
+    loadBoxoNative()?.logout?.();
+  } catch (e) {
+    logger.warn('boxo', 'logout failed', { error: (e as Error).message });
+  }
+}
 
 /**
  * Launch a Boxo miniapp.
@@ -212,8 +263,9 @@ export async function launchBoxoMiniApp(options: LaunchBoxoOptions): Promise<Box
   });
 
   // Direct Connect: mint miniapp-scoped tokens server-side, then hand them to the SDK.
+  registerBoxoAuthListener();
   const tokens = await connectBoxo(appId);
-  boxo.setAuthTokens?.({ token: tokens.token, refresh_token: tokens.refreshToken });
+  boxo.setAuthTokens?.(appId, { token: tokens.token, refresh_token: tokens.refreshToken });
 
   if (options.onPaymentRequest && !paymentListenerRegistered && typeof boxo.paymentEvents?.subscribe === 'function') {
     const handler = options.onPaymentRequest;

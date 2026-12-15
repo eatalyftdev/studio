@@ -17,6 +17,7 @@ import { getAdminFirestore } from '@/lib/firebase-admin';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { safeGetJSON, safeSetJSON } from '@/lib/redis/helpers';
 import { verifySignedQuote } from './quotes';
+import { readIdempotencyClaim, writeIdempotencyClaim, type LedgerIdempotencyClaim } from '@/lib/wallet/ledger';
 import type { SignedFxQuote } from './types';
 
 export interface CurrencyBalanceView {
@@ -284,6 +285,11 @@ export async function convertWithQuote(uid: string, quote: SignedFxQuote): Promi
   let newFrom = 0;
   let newTo = 0;
   await db.runTransaction(async (tx) => {
+    // Firestore idempotency guard (in addition to the Redis replay flag):
+    // the claim is written atomically with the debit+credit.
+    const claimKey = `fx_convert_${quote.quoteId}`;
+    const priorClaim = await readIdempotencyClaim(tx, claimKey);
+    if (priorClaim) throw new Error('QUOTE_ALREADY_USED');
     const [fromSnap, toSnap] = await Promise.all([tx.get(fromRef), tx.get(toRef)]);
     if (fromSnap.exists && fromSnap.data()?.isFrozen === true) throw new Error('BALANCE_FROZEN');
     if (toSnap.exists && toSnap.data()?.isFrozen === true) throw new Error('BALANCE_FROZEN');
@@ -331,6 +337,23 @@ export async function convertWithQuote(uid: string, quote: SignedFxQuote): Promi
       status: 'completed',
       createdAt: FieldValue.serverTimestamp(),
     });
+    const claim: LedgerIdempotencyClaim = {
+      idempotencyKey: claimKey,
+      uid,
+      type: 'fx_convert',
+      txId: txRef.id,
+      status: 'completed',
+      amountMinor: quote.amountMinor,
+      balanceAfterMinor: newTo,
+      availableAfterMinor: newTo,
+      reference: `FXC-${quote.quoteId.slice(0, 8)}`,
+      createdAt: new Date().toISOString(),
+      quoteId: quote.quoteId,
+      from,
+      to,
+      quotedMinor: quote.quotedMinor,
+    };
+    writeIdempotencyClaim(tx, claim);
   });
 
   // Mark quote used (24h replay window — quotes themselves expire in ~60s).

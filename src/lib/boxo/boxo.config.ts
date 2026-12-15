@@ -14,6 +14,8 @@
  *   BOXO_WEBHOOK_SECRET         Shared secret Boxo signs webhook payloads with.
  *   BOXO_EVENT_BRIDGE_URL       EataLyft endpoint Boxo delivers miniapp→host events to.
  *   BOXO_MINIAPP_APP_IDS        JSON map { esim, giftcards, games, billpay, hotels } of miniapp app_ids.
+ *   BOXO_APP_ID_ESIM/_GIFTCARDS/_GAMES/_BILLPAY/_HOTELS
+ *                               Per-category app ids; when set they override the JSON map.
  *
  * BLOCKERS (spec §13): these do not exist in this environment. Until they are
  * provisioned and an integration is accepted in the Boxo dashboard, the adapter
@@ -44,7 +46,7 @@ export function loadBoxoConfig(): BoxoConfig | null {
     clientSecret: process.env.BOXO_CLIENT_SECRET!,
     webhookSecret: process.env.BOXO_WEBHOOK_SECRET || undefined,
     eventBridgeUrl: process.env.BOXO_EVENT_BRIDGE_URL || undefined,
-    miniappAppIds: parseAppIds(process.env.BOXO_MINIAPP_APP_IDS),
+    miniappAppIds: mergedAppIds(process.env.BOXO_MINIAPP_APP_IDS),
   };
 }
 
@@ -56,6 +58,24 @@ function parseAppIds(raw: string | undefined): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+const CATEGORY_APP_ID_ENV: Record<string, string> = {
+  esim: 'BOXO_APP_ID_ESIM',
+  giftcards: 'BOXO_APP_ID_GIFTCARDS',
+  games: 'BOXO_APP_ID_GAMES',
+  billpay: 'BOXO_APP_ID_BILLPAY',
+  hotels: 'BOXO_APP_ID_HOTELS',
+};
+
+/** JSON map merged with per-category env overrides (explicit env wins). */
+function mergedAppIds(raw: string | undefined): Record<string, string> {
+  const merged = parseAppIds(raw);
+  for (const [category, envKey] of Object.entries(CATEGORY_APP_ID_ENV)) {
+    const value = process.env[envKey]?.trim();
+    if (value) merged[category] = value;
+  }
+  return merged;
 }
 
 /** True only when the host-app credentials are present. */
