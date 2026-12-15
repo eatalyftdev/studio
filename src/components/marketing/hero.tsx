@@ -34,6 +34,7 @@ export function HeroSection() {
   const { t } = useTranslation();
   const reduced = useReducedMotion();
   const [heroAppImage, setHeroAppImage] = React.useState<string>('');
+  const [heroScreens, setHeroScreens] = React.useState<Array<{ url: string; label?: string }>>([]);
 
   React.useEffect(() => {
     fetch('/api/public/service-media', { cache: 'no-store' })
@@ -41,6 +42,14 @@ export function HeroSection() {
       .then((d) => {
         const url = d?.media?.heroAppImage;
         if (typeof url === 'string' && url.trim()) setHeroAppImage(url.trim());
+        const screens = d?.heroMedia?.screens;
+        if (Array.isArray(screens)) {
+          setHeroScreens(
+            screens
+              .filter((s: { url?: unknown }) => typeof s?.url === 'string' && s.url.trim())
+              .slice(0, 4),
+          );
+        }
       })
       .catch(() => {});
   }, []);
@@ -145,7 +154,142 @@ export function HeroSection() {
 
         <HeroDualPhoneMockup />
       </div>
+
+      <HeroShowcase screens={heroScreens} reduced={reduced} title={t('hero_card_title')} live={t('hero_card_live')} />
     </section>
+  );
+}
+
+// ── 4-screen showcase (recovered from the pre-dualphone hero; frames are
+// backed by Firestore settings/hero_media when an admin uploads screens) ──
+
+interface ShowcaseScreen {
+  label: string;
+  heading: string;
+  amount: string;
+  rows: Array<{ icon: typeof Send; text: string; amount: string; positive?: boolean }>;
+}
+
+const SHOWCASE_SCREENS: ShowcaseScreen[] = [
+  {
+    label: 'Wallet',
+    heading: '245 000',
+    amount: 'XAF',
+    rows: [
+      { icon: Send, text: 'Send money', amount: '-18 500 XAF' },
+      { icon: Gift, text: 'Gift received', amount: '+25 000 XAF', positive: true },
+      { icon: Bus, text: 'Bus ticket', amount: '-4 200 XAF' },
+    ],
+  },
+  {
+    label: 'FX Convert',
+    heading: '624.5',
+    amount: 'USD → XAF',
+    rows: [
+      { icon: TrendingUp, text: 'Converted $100', amount: '+62 450 XAF', positive: true },
+      { icon: Send, text: 'Sent to Douala', amount: '-30 000 XAF' },
+      { icon: Gift, text: 'Gift received', amount: '+25 000 XAF', positive: true },
+    ],
+  },
+  {
+    label: 'Bill Payments',
+    heading: '3 bills',
+    amount: 'paid this month',
+    rows: [
+      { icon: CheckCircle2, text: 'ENEO electricity', amount: 'Paid', positive: true },
+      { icon: CheckCircle2, text: 'CAMWATER', amount: 'Paid', positive: true },
+      { icon: CheckCircle2, text: 'Canal+ subscription', amount: 'Paid', positive: true },
+    ],
+  },
+  {
+    label: 'Gift Cards',
+    heading: '+25 000',
+    amount: 'XAF credited',
+    rows: [
+      { icon: Gift, text: 'Amazon USD 25', amount: 'Redeemed', positive: true },
+      { icon: Gift, text: 'Steam USD 10', amount: 'Redeemed', positive: true },
+      { icon: Sparkles, text: 'Apple USD 15', amount: 'Pending review' },
+    ],
+  },
+];
+
+function HeroShowcase({
+  screens,
+  reduced,
+  title,
+  live,
+}: {
+  screens: Array<{ url: string; label?: string }>;
+  reduced: boolean | null;
+  title: string;
+  live: string;
+}) {
+  return (
+    <div className="relative mx-auto mt-16 grid max-w-7xl grid-cols-2 gap-4 px-4 sm:px-6 lg:grid-cols-4 lg:gap-6 lg:px-8">
+      {SHOWCASE_SCREENS.map((screen, i) => {
+        const uploaded = screens[i];
+        return (
+          <motion.figure
+            key={screen.label}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-64px' }}
+            transition={{ duration: 0.55, delay: 0.08 * i, ease: 'easeOut' }}
+          >
+            <div className="relative overflow-hidden rounded-[2rem] border border-border/80 bg-surface p-2 shadow-pop">
+              {uploaded ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={uploaded.url}
+                  alt={uploaded.label || screen.label}
+                  className="aspect-[9/16] h-auto w-full rounded-[1.6rem] object-cover"
+                  loading="lazy"
+                />
+              ) : (
+                <div className="rounded-[1.6rem] bg-background p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex size-7 items-center justify-center rounded-lg bg-brand-gradient text-xs font-extrabold text-white shadow-glow-brand">
+                        E
+                      </span>
+                      <span className="text-[11px] font-bold text-foreground">{title}</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[9px] font-bold text-success">
+                      <span className="size-1.5 animate-pulse rounded-full bg-success" />
+                      {live}
+                    </span>
+                  </div>
+                  <p className="mt-4 text-xl font-bold tracking-tight text-foreground">
+                    {screen.heading} <span className="text-xs font-semibold text-muted-foreground">{screen.amount}</span>
+                  </p>
+                  <div className="mt-3 space-y-1.5">
+                    {screen.rows.map(({ icon: Icon, text, amount, positive }) => (
+                      <div
+                        key={text}
+                        className="flex items-center justify-between rounded-xl border border-border/50 bg-muted/20 px-2.5 py-2"
+                      >
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-foreground">
+                          <span className="inline-flex size-5 items-center justify-center rounded-md bg-brand-soft/70 text-brand">
+                            <Icon className="size-3" aria-hidden="true" />
+                          </span>
+                          {text}
+                        </span>
+                        <span className={['text-[10px] font-bold', positive ? 'text-success' : 'text-foreground'].join(' ')}>
+                          {amount}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <figcaption className="mt-3 text-center text-sm font-semibold text-foreground">
+              {uploaded?.label || screen.label}
+            </figcaption>
+          </motion.figure>
+        );
+      })}
+    </div>
   );
 }
 

@@ -16,6 +16,10 @@
  *   BOXO_MINIAPP_APP_IDS        JSON map { esim, giftcards, games, billpay, hotels } of miniapp app_ids.
  *   BOXO_APP_ID_ESIM/_GIFTCARDS/_GAMES/_BILLPAY/_HOTELS
  *                               Per-category app ids; when set they override the JSON map.
+ *   BOXO_MINIAPP_ID             Single shared miniapp id. Any category without an
+ *                               explicit id falls back to it (with `{ category }`
+ *                               metadata at launch). `EXPO_PUBLIC_BOXO_MINIAPP_ID`
+ *                               is honoured as the same fallback when set server-side.
  *
  * BLOCKERS (spec §13): these do not exist in this environment. Until they are
  * provisioned and an integration is accepted in the Boxo dashboard, the adapter
@@ -68,12 +72,30 @@ const CATEGORY_APP_ID_ENV: Record<string, string> = {
   hotels: 'BOXO_APP_ID_HOTELS',
 };
 
-/** JSON map merged with per-category env overrides (explicit env wins). */
+/** Every Boxo service category the host may launch. */
+export const BOXO_CATEGORIES = ['esim', 'giftcards', 'games', 'billpay', 'hotels'] as const;
+
+/** The single shared miniapp id used as the per-category fallback ('' when unset). */
+export function sharedBoxoMiniappId(): string {
+  return process.env.BOXO_MINIAPP_ID?.trim() || process.env.EXPO_PUBLIC_BOXO_MINIAPP_ID?.trim() || '';
+}
+
+/**
+ * JSON map merged with per-category env overrides (explicit env wins), then
+ * any category still unset falls back to the single shared miniapp id.
+ * Explicit per-category ids are never overwritten by the fallback.
+ */
 function mergedAppIds(raw: string | undefined): Record<string, string> {
   const merged = parseAppIds(raw);
   for (const [category, envKey] of Object.entries(CATEGORY_APP_ID_ENV)) {
     const value = process.env[envKey]?.trim();
     if (value) merged[category] = value;
+  }
+  const sharedId = sharedBoxoMiniappId();
+  if (sharedId) {
+    for (const category of BOXO_CATEGORIES) {
+      if (!merged[category]) merged[category] = sharedId;
+    }
   }
   return merged;
 }

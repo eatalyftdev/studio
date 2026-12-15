@@ -807,14 +807,17 @@ export async function processMavianceWithdrawal(
   netAmountMinor: number,
   ptn: string,
   operator: string,
-  operatorName: string
+  operatorName: string,
+  requestId?: string
 ): Promise<string> {
   const db = getDb();
   const walletDocRef = walletRef(uid);
   const txRef = userTransactionsRef(uid).doc();
   const transactionId = txRef.id;
 
-  const claimKey = `withdrawal_maviance_${ptn}`;
+  // Canonical withdrawal guard key: withdraw_{requestId} (falls back to the
+  // provider transaction ref when the caller has no client request id).
+  const claimKey = `withdraw_${requestId?.trim() || ptn}`;
   const result = await db.runTransaction(async (txn) => {
     const priorClaim = await readIdempotencyClaim(txn, claimKey);
     if (priorClaim) return priorClaim.txId;

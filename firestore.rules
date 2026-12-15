@@ -9,10 +9,22 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    // Staff identity lives in admins/{uid} (super_admin/admin/wallet_operator/
+    // finance_reviewer) — staff never get users/{uid} docs or personal wallets.
+    // The legacy users/{uid}.role lookup remains as a read-only fallback for
+    // pre-migration docs; no new staff docs are ever written there.
     function isAdmin() {
       return isSignedIn() && (
-        request.auth.token.role in ['superadmin', 'admin'] ||
+        request.auth.token.role in ['superadmin', 'admin', 'super_admin'] ||
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['superadmin', 'admin', 'super_admin'] ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['superadmin', 'admin']
+      );
+    }
+
+    function isStaff() {
+      return isSignedIn() && (
+        request.auth.token.role in ['superadmin', 'admin', 'super_admin', 'wallet_operator', 'finance_reviewer'] ||
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['superadmin', 'admin', 'super_admin', 'wallet_operator', 'finance_reviewer']
       );
     }
 
@@ -21,7 +33,8 @@ service cloud.firestore {
     // Clients can never write ledger collections directly.
     function isWalletOperator() {
       return isSignedIn() && (
-        request.auth.token.role in ['wallet_operator', 'admin', 'superadmin'] ||
+        request.auth.token.role in ['wallet_operator', 'admin', 'superadmin', 'super_admin'] ||
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['wallet_operator', 'admin', 'superadmin', 'super_admin'] ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['wallet_operator', 'admin', 'superadmin']
       );
     }
@@ -244,8 +257,105 @@ service cloud.firestore {
     match /food_orders/{docId} { allow read: if isAdmin(); allow write: if false; }
     match /rides/{docId} { allow read: if isAdmin(); allow write: if false; }
     match /parcels/{docId} { allow read: if isAdmin(); allow write: if false; }
-    match /handyman_jobs/{docId} { allow read: if isAdmin(); allow write: if false; }
-    match /nanny_jobs/{docId} { allow read: if isAdmin(); allow write: if false; }
+
+    // ── Domain isolation (staff, treasury, verticals, KYC & money movement) ──
+    // Staff profiles: server-only writes (Admin SDK); clients may only read
+    // their own staff doc or staff may read any staff doc.
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isStaff();
+      allow write: if false;
+    }
+
+    // Platform treasury (fees/settlement pool) — never a personal wallet.
+    match /platform_treasury/{docId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
+    // Immutable admin/operator audit trail — server-only writes, staff reads.
+    match /admin_audit_logs/{logId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
+    // Global settings (hero media, provider flags) — hero_media is public-read;
+    // all writes go through admin API endpoints (Admin SDK).
+    match /settings/{docId} {
+      allow read: if docId == 'hero_media' || isStaff();
+      allow write: if isAdmin();
+    }
+
+    // Handyman vertical: profile scoped to owner/admin; jobs scoped to the
+    // assigned handyman, the customer, or staff.
+    match /handymen/{uid} {
+      allow read: if isOwner(uid) || isStaff();
+      allow create: if isOwner(uid) && request.resource.data.uid == uid;
+      allow update: if isOwner(uid) || isStaff();
+      allow delete: if isStaff();
+    }
+    match /handyman_jobs/{jobId} {
+      allow read: if isSignedIn() && (
+        resource.data.handymanUid == request.auth.uid ||
+        resource.data.customerUid == request.auth.uid ||
+        isStaff()
+      );
+      allow create: if isSignedIn() && request.resource.data.customerUid == request.auth.uid;
+      allow update: if isSignedIn() && (
+        resource.data.handymanUid == request.auth.uid ||
+        resource.data.customerUid == request.auth.uid ||
+        isStaff()
+      );
+      allow delete: if isStaff();
+    }
+
+    // Nanny vertical: profile scoped to owner/admin; jobs scoped to the
+    // assigned nanny, the customer, or staff.
+    match /nannies/{uid} {
+      allow read: if isOwner(uid) || isStaff();
+      allow create: if isOwner(uid) && request.resource.data.uid == uid;
+      allow update: if isOwner(uid) || isStaff();
+      allow delete: if isStaff();
+    }
+    match /nanny_jobs/{jobId} {
+      allow read: if isSignedIn() && (
+        resource.data.nannyUid == request.auth.uid ||
+        resource.data.customerUid == request.auth.uid ||
+        isStaff()
+      );
+      allow create: if isSignedIn() && request.resource.data.customerUid == request.auth.uid;
+      allow update: if isSignedIn() && (
+        resource.data.nannyUid == request.auth.uid ||
+        resource.data.customerUid == request.auth.uid ||
+        isStaff()
+      );
+      allow delete: if isStaff();
+    }
+
+    // KYC sessions + money movement: server-only writes (Admin SDK), guarded
+    // server-side by ledger_idempotency keys
+    // (deposit_{provider}_{ref} / withdraw_{requestId}).
+    match /kyc_sessions/{sessionId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isStaff());
+      allow write: if false;
+    }
+    match /deposits/{depositId} {
+      allow read: if isSignedIn() && (
+        resource.data.uid == request.auth.uid || isWalletOperator() || isStaff()
+      );
+      allow write: if false;
+    }
+    match /withdrawals/{withdrawalId} {
+      allow read: if isSignedIn() && (
+        resource.data.uid == request.auth.uid || isWalletOperator() || isStaff()
+      );
+      allow write: if false;
+    }
+
+    // Failed Boxo orders awaiting reconciliation — staff-only, server writes.
+    match /boxo_failed_orders/{id} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
 
     // Promo Codes
     match /promo_codes/{docId} { allow read: if isSignedIn(); allow write: if isAdmin(); }

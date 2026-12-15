@@ -20,7 +20,22 @@ export type {
   BoxoPaymentStatus,
 } from './boxo.types';
 export { BoxoError, BoxoAuthError, BoxoSignatureError, BOXO_NOT_CONFIGURED } from './boxo.errors';
-export { loadBoxoConfig, isBoxoConfigured } from './boxo.config';
+export { loadBoxoConfig, isBoxoConfigured, sharedBoxoMiniappId, BOXO_CATEGORIES } from './boxo.config';
+export {
+  boxoAppIds,
+  isAllowedAppId,
+  registryCategories,
+  getBoxoRegistry,
+  getBoxoAppForCategory,
+  DEFAULT_BOXO_MARKUP_PERCENT,
+} from './registry';
+export type { BoxoRegistryEntry } from './registry';
+export {
+  routeBillPayment,
+  CAMEROON_LOCAL_BILLERS,
+  INTERNATIONAL_BILL_FX_LOCK_SECONDS,
+} from './bill-routing';
+export type { BillRoute, BillRouteInput, BillProvider } from './bill-routing';
 export { BoxoPlatformClient, boxoClient } from './boxo.client';
 export { parseBoxoAuthorization, timingSafeEqualString, verifyBoxoPlatformAuth } from './boxo.auth';
 export {

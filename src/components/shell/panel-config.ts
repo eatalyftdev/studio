@@ -251,6 +251,7 @@ export const adminPanel: PanelConfig = {
       label: 'Content & Growth', labelKey: 'pg_content',
       items: [
         { href: '/admin/content/homepage', label: 'Homepage CMS', labelKey: 'pg_homepage', icon: LayoutDashboard, permission: 'content' },
+        { href: '/admin/content/hero-media', label: 'Hero Media', icon: Sparkles, permission: 'content' },
         { href: '/admin/management/campaigns', label: 'Campaigns', icon: Megaphone, permission: 'campaigns' },
         { href: '/admin/management/broadcasts', label: 'Notifications', icon: Bell, permission: 'broadcasts' },
         { href: '/admin/notify/settings', label: 'Notify Settings', icon: Settings, permission: 'notifications:manage' },

@@ -9,7 +9,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken, getClientIp, serverRateLimit, rateLimitResponse } from '@/lib/api-auth';
 import { getAdapter } from '@/lib/boxo';
-import { getBoxoRegistry } from '@/lib/boxo/registry';
+import { getBoxoRegistry, DEFAULT_BOXO_MARKUP_PERCENT } from '@/lib/boxo/registry';
+import {
+  CAMEROON_LOCAL_BILLERS,
+  INTERNATIONAL_BILL_FX_LOCK_SECONDS,
+  routeBillPayment,
+} from '@/lib/boxo/bill-routing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,7 +50,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     label: entry.label ?? getAdapter(entry.category)?.label ?? CATEGORY_LABELS[entry.category] ?? entry.category,
     sandbox: entry.sandbox,
     markupPercent: entry.markupPercent,
+    // True when the category resolved through the single shared miniapp id.
+    fallback: entry.fallback,
+    metadata: entry.metadata,
   }));
+
+  // Bill routing: Cameroon local bills/airtime settle via Smobilpay/Maviance
+  // in XAF at zero FX spread; international bills go through Boxo (2% markup,
+  // strict 20s FX lock).
+  const billing = {
+    local: CAMEROON_LOCAL_BILLERS.map((biller) => routeBillPayment({ biller, country: 'CM', currency: 'XAF' })),
+    international: routeBillPayment({ country: 'INTL' }),
+    internationalMarkupPercent: DEFAULT_BOXO_MARKUP_PERCENT,
+    internationalFxLockSeconds: INTERNATIONAL_BILL_FX_LOCK_SECONDS,
+  };
 
   return NextResponse.json(
     {
@@ -53,6 +71,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       sandbox,
       configured: services.length > 0,
       services,
+      billing,
     },
     { headers: { 'Cache-Control': 'no-store, private' } },
   );

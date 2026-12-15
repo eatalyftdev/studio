@@ -73,6 +73,7 @@ export default function ServicesTab() {
     try {
       const result = await launchBoxoMiniApp({
         appId,
+        category,
         themeMode: mode,
         onPaymentRequest: handlePaymentRequest,
       });
@@ -114,6 +115,29 @@ export default function ServicesTab() {
           </Pressable>
         </SlideInBox>
       ))}
+
+      <SlideInBox delay={SERVICES.length * 45}>
+        <Pressable
+          style={styles.card}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            router.push('/giftcards/redeem' as never);
+          }}
+        >
+          <View style={styles.iconBox}>
+            <Ionicons name="card-outline" size={24} color={EataTokens.colors.primaryLight} />
+          </View>
+          <View style={styles.cardBody}>
+            <View style={styles.cardTop}>
+              <Text style={styles.cardTitle}>Redeem Gift Card</Text>
+              <View style={styles.tag}>
+                <Text style={styles.tagText}>20S FX LOCK</Text>
+              </View>
+            </View>
+            <Text style={styles.cardDesc}>Cash in Amazon, Apple, Steam & PlayStation codes to your XAF wallet</Text>
+          </View>
+        </Pressable>
+      </SlideInBox>
 
       <PaymentSheet
         visible={payment !== null}

@@ -50,6 +50,10 @@ export interface BoxoService {
   category: string;
   appId: string;
   label: string;
+  /** True when resolved through the single shared miniapp id fallback. */
+  fallback?: boolean;
+  /** Launch metadata (`{ category }`) forwarded to the miniapp. */
+  metadata?: { category: string };
 }
 
 /** Load launchable Boxo services from `GET /api/boxo/services[?sandbox=true]`. */
@@ -160,6 +164,8 @@ export type BoxoPaymentRequestHandler = (info: BoxoPaymentRequestInfo) => Promis
 
 export interface LaunchBoxoOptions {
   appId: string;
+  /** Service category forwarded as `{ category }` launch metadata (single-ID fallback). */
+  category?: string;
   /** Stitch theme mode mapped to the SDK theme (`light`/`dark`). */
   themeMode?: 'light' | 'dark';
   language?: string;
@@ -277,6 +283,7 @@ export async function launchBoxoMiniApp(options: LaunchBoxoOptions): Promise<Box
 
   boxo.openMiniapp?.({
     appId,
+    ...(options.category ? { data: { category: options.category } } : {}),
     theme,
     enableSplash: true,
     saveState: true,

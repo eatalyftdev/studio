@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { nextSequentialId } from '@/lib/firebase/counters';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -59,10 +60,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const db = getAdminFirestore();
   let memberCode = 'SA001';
   if (db) {
-    const existingDoc = await db.collection('users').doc(fbUser.uid).get();
+    // Staff identity lives in admins/{uid} only — bootstrap never creates a
+    // users/{uid} customer profile or a personal wallet for a super admin.
+    const existingDoc = await db.collection('admins').doc(fbUser.uid).get();
     memberCode = existingDoc.data()?.memberId || (await nextSequentialId('SA'));
 
-    await db.collection('users').doc(fbUser.uid).set(
+    await db.collection('admins').doc(fbUser.uid).set(
       {
         uid: fbUser.uid,
         memberId: memberCode,
@@ -71,39 +74,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         displayName: fullName,
         role: 'super_admin',
         isSuperAdmin: true,
-        kycStatus: 'approved',
-        status: 'active',
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true },
-    );
-
-    await db.collection('admins').doc(fbUser.uid).set(
-      {
-        uid: fbUser.uid,
-        memberId: memberCode,
-        email,
-        displayName: fullName,
-        role: 'super_admin',
-        isSuperAdmin: true,
         active: true,
         updatedAt: new Date().toISOString(),
       },
       { merge: true },
     );
-
-    await db.collection('wallets').doc(fbUser.uid).set(
-      {
-        uid: fbUser.uid,
-        memberId: memberCode,
-        currency: 'XAF',
-        balance: 0,
-        points: 0,
-        status: 'active',
-      },
-      { merge: true },
-    );
   }
+
+  await writeAdminAuditLog({
+    actorUid: fbUser.uid,
+    actorEmail: email,
+    actorRole: 'super_admin',
+    action: 'admin_bootstrapped',
+    targetType: 'admin',
+    targetId: fbUser.uid,
+    details: { memberId: memberCode },
+  });
 
   return NextResponse.json({
     ok: true,

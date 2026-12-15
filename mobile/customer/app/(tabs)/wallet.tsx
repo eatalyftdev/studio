@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { EataTokens } from '@theme/tokens';
 import { getRestSession } from '@shared/restAuth';
+import { useRouter } from 'expo-router';
 
 const SUBWALLETS = [
   { currency: 'XAF', label: 'Central African CFA', balance: '0' },
@@ -14,6 +15,7 @@ const SUBWALLETS = [
 ];
 
 export default function WalletScreen() {
+  const router = useRouter();
   const [walletId, setWalletId] = useState('WLT-EL-000000');
   const [recipientWallet, setRecipientWallet] = useState('');
   const [amount, setAmount] = useState('');
@@ -40,6 +42,17 @@ export default function WalletScreen() {
         <Text style={styles.heroAmount}>0 XAF</Text>
         <Text style={styles.heroId}>Wallet ID: {walletId}</Text>
       </LinearGradient>
+
+      <Pressable
+        style={styles.redeemBtn}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          router.push('/giftcards/redeem' as never);
+        }}
+      >
+        <Ionicons name="gift-outline" size={18} color="#FFFFFF" />
+        <Text style={styles.redeemBtnText}>Redeem Gift Card</Text>
+      </Pressable>
 
       <Text style={styles.sectionTitle}>Sub-Wallets (Cross-Border FX)</Text>
       <View style={styles.subGrid}>
@@ -87,6 +100,8 @@ const styles = StyleSheet.create({
   heroAmount: { color: '#FFFFFF', fontSize: 34, fontWeight: '900' },
   heroId: { color: '#BDC9C6', fontSize: 12, fontWeight: '600' },
   sectionTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  redeemBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: EataTokens.colors.primary, borderRadius: 999, paddingVertical: 14 },
+  redeemBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   subGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   subCard: { width: '48%', backgroundColor: EataTokens.colors.surface, borderRadius: 18, padding: 14, gap: 4, borderWidth: 1, borderColor: EataTokens.colors.border },
   subCurr: { color: EataTokens.colors.primaryLight, fontSize: 12, fontWeight: '900' },

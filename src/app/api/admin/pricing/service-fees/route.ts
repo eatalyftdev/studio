@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAdminAuth } from '@/lib/api-auth';
 import { loadServicePricingPolicy, saveServicePricingPolicy } from '@/lib/pricing/service-pricing-store';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
+import { getClientIp } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -61,6 +63,22 @@ export const POST = withAdminAuth(async (request: NextRequest, auth) => {
       busBookingFeeMinor: parsed.data.busBookingFeeMinor ?? 200,
       withdrawalFeeMinor: parsed.data.withdrawalFeeMinor ?? 0,
     }, auth.uid);
+    await writeAdminAuditLog({
+      actorUid: auth.uid,
+      actorEmail: auth.email ?? null,
+      actorRole: auth.role ?? null,
+      action: 'pricing_updated',
+      targetType: 'platform_config',
+      targetId: 'pricing',
+      details: {
+        platformFeePercent: policy.platformFeePercent,
+        boxoMarkupPercent: policy.boxoMarkupPercent,
+        partnerCommissionPercent: policy.partnerCommissionPercent,
+        busBookingFeeMinor: policy.busBookingFeeMinor,
+        withdrawalFeeMinor: policy.withdrawalFeeMinor,
+      },
+      ipAddress: getClientIp(request),
+    });
     return NextResponse.json({ success: true, policy });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not save pricing policy.';

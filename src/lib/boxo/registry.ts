@@ -12,9 +12,14 @@
  *      `BOXO_APP_ID_ESIM|GIFTCARDS|GAMES|BILLPAY|HOTELS`.
  *   2. Firestore `boxo_services/{appId}` docs:
  *      { category, label?, active, sandbox, markupPercent (default 2) }.
+ *
+ * Single-ID fallback: categories without an explicit id in either source
+ * resolve to the shared `BOXO_MINIAPP_ID` (see boxo.config) and are flagged
+ * `fallback: true`; the launch metadata still carries `{ category }` so the
+ * miniapp knows which surface opened it.
  */
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { loadBoxoConfig } from './boxo.config';
+import { loadBoxoConfig, sharedBoxoMiniappId } from './boxo.config';
 
 const raw = loadBoxoConfig()?.miniappAppIds ?? {};
 
@@ -37,6 +42,10 @@ export interface BoxoRegistryEntry {
   active: boolean;
   sandbox: boolean;
   markupPercent: number;
+  /** True when this category resolved through the single shared miniapp id. */
+  fallback: boolean;
+  /** Launch metadata handed to the miniapp (`{ category }`). */
+  metadata: { category: string };
 }
 
 /** Env registry merged with Firestore `boxo_services` overrides. */
@@ -50,6 +59,8 @@ export async function getBoxoRegistry(): Promise<BoxoRegistryEntry[]> {
         active: true,
         sandbox: false,
         markupPercent: DEFAULT_BOXO_MARKUP_PERCENT,
+        fallback: false,
+        metadata: { category },
       });
     }
   }
@@ -76,6 +87,8 @@ export async function getBoxoRegistry(): Promise<BoxoRegistryEntry[]> {
             typeof d.markupPercent === 'number' && Number.isFinite(d.markupPercent)
               ? d.markupPercent
               : DEFAULT_BOXO_MARKUP_PERCENT,
+          fallback: false,
+          metadata: { category },
         });
       }
     }
@@ -83,5 +96,27 @@ export async function getBoxoRegistry(): Promise<BoxoRegistryEntry[]> {
     // Firestore unavailable — env registry remains authoritative.
   }
 
+  // Single-ID fallback flag: the shared id serving multiple categories.
+  const sharedId = sharedBoxoMiniappId();
+  if (sharedId) {
+    const usage = new Map<string, number>();
+    for (const entry of byCategory.values()) {
+      usage.set(entry.appId, (usage.get(entry.appId) ?? 0) + 1);
+    }
+    for (const entry of byCategory.values()) {
+      if (entry.appId === sharedId && (usage.get(entry.appId) ?? 0) > 1) {
+        entry.fallback = true;
+      }
+    }
+  }
+
   return [...byCategory.values()];
+}
+
+/** Resolves one category to its registry entry (explicit id or shared fallback). */
+export async function getBoxoAppForCategory(category: string): Promise<BoxoRegistryEntry | null> {
+  const key = category.trim().toLowerCase();
+  if (!key) return null;
+  const entries = await getBoxoRegistry();
+  return entries.find((e) => e.category.toLowerCase() === key && e.active && e.appId) ?? null;
 }

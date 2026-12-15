@@ -13,6 +13,13 @@
 /** Canonical admin-family roles — the only roles allowed in `/admin/*`. */
 export const ADMIN_ROLES = new Set(['superadmin', 'admin', 'support', 'accountant']);
 
+/**
+ * Staff roles persisted in `admins/{uid}` (never `users/{uid}`).
+ * Super admins and operators have no customer profile and no personal
+ * wallet; the platform treasury lives in `platform_treasury/main`.
+ */
+export const STAFF_ROLES = new Set(['superadmin', 'admin', 'wallet_operator', 'finance_reviewer']);
+
 /** Map every known alias to its canonical form. */
 const CANONICAL: Record<string, string> = {
   super_admin: 'superadmin',
@@ -22,6 +29,12 @@ const CANONICAL: Record<string, string> = {
   admin: 'admin',
   accountant: 'accountant',
   ledger: 'accountant',
+  wallet_operator: 'wallet_operator',
+  walletoperator: 'wallet_operator',
+  wallet_operator_admin: 'wallet_operator',
+  finance_reviewer: 'finance_reviewer',
+  financereviewer: 'finance_reviewer',
+  finance: 'finance_reviewer',
   dispatch: 'dispatch',
   dispatcher: 'dispatch',
   vendor: 'vendor',
@@ -58,6 +71,11 @@ export function canonicalRole(role: string | null | undefined): string {
 
 export function isAdminRole(role: string | null | undefined): boolean {
   return ADMIN_ROLES.has(canonicalRole(role));
+}
+
+/** True for platform staff roles stored in `admins/{uid}` (super_admin/admin/wallet_operator/finance_reviewer). */
+export function isStaffRole(role: string | null | undefined): boolean {
+  return STAFF_ROLES.has(canonicalRole(role));
 }
 
 /** Dev-only trace log — silent in production so secrets never leak. */

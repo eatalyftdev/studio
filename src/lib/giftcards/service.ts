@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { decimalsFor, loadCurrentRates, loadFxCatalog, loadMargin } from '@/lib/fx/store';
 import { applyWalletMutation, type ApplyWalletMutationResult } from '@/lib/wallet/ledger';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export type GiftcardRedemptionStatus = 'pending' | 'approved' | 'declined';
 
@@ -199,6 +200,21 @@ export async function approveGiftCardRedemption(
     await ref.update({ txId: credit.txId });
   }
 
+  await writeAdminAuditLog({
+    actorUid: reviewedBy,
+    actorRole: 'wallet_operator',
+    action: 'giftcard_approved',
+    targetType: 'giftcard_redemption',
+    targetId: id,
+    details: {
+      customerUid: redemption.uid,
+      brand: redemption.brand,
+      creditedXafMinor: redemption.quotedXafMinor,
+      txId: credit.txId,
+      idempotencyKey: redemption.idempotencyKey,
+    },
+  });
+
   return { redemption: { ...redemption, txId: credit.txId }, credit };
 }
 
@@ -208,7 +224,7 @@ export async function declineGiftCardRedemption(
 ): Promise<GiftcardRedemption> {
   const db = getDb();
   const ref = db.collection('giftcard_redemptions').doc(id);
-  return db.runTransaction(async (tx) => {
+  const updated = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new GiftcardError('NOT_FOUND', 'Gift card redemption not found.');
     const current = snap.data() as GiftcardRedemption;
@@ -225,4 +241,17 @@ export async function declineGiftCardRedemption(
     tx.set(ref, updated);
     return updated;
   });
+
+  if (updated.status === 'declined' && updated.reviewedBy === reviewedBy) {
+    await writeAdminAuditLog({
+      actorUid: reviewedBy,
+      actorRole: 'wallet_operator',
+      action: 'giftcard_declined',
+      targetType: 'giftcard_redemption',
+      targetId: id,
+      details: { customerUid: updated.uid, brand: updated.brand },
+    });
+  }
+
+  return updated;
 }

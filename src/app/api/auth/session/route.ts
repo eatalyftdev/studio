@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { nextSequentialId, prefixForRole } from '@/lib/firebase/counters';
-import { canonicalRole } from '@/lib/auth/role-canonical';
+import { canonicalRole, isStaffRole } from '@/lib/auth/role-canonical';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
 import { triggerWelcomeEmailWithPromo } from '@/lib/email/welcome-trigger';
 import {
@@ -87,58 +87,116 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const platform = body.platform === 'mobile' ? 'mobile' : 'web';
   const db = getAdminFirestore();
 
-  // Role resolution: Firebase Auth custom claims first, then Firestore users/{uid}
+  // Role resolution: Firebase Auth custom claims first, then Firestore.
+  // Staff (super_admin/admin/wallet_operator/finance_reviewer) resolve against
+  // `admins/{uid}` ONLY — they never receive a `users/{uid}` profile or a
+  // personal wallet. Customers resolve against `users/{uid}` + `wallets/{uid}`.
   let resolvedRole = claimRole || canonicalRole(body.role || 'customer');
   let memberId = '';
   let isFirstTimeUser = Boolean(body.isNewRegistration);
 
-  // Firestore: resolve role + create/update user profile — non-fatal if unavailable
+  // Firestore: resolve role + create/update profile — non-fatal if unavailable
   if (db) {
     try {
-      const userRef = db.collection('users').doc(decoded.uid);
-      const snap = await userRef.get();
-      if (snap.exists) {
-        const data = snap.data() || {};
-        if (data.status === 'suspended' || data.status === 'banned') {
-          return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Please contact EataLyft support.' }, { status: 403 });
+      const nowIso = new Date().toISOString();
+      const adminRef = db.collection('admins').doc(decoded.uid);
+      const adminSnap = await adminRef.get();
+      const adminData = adminSnap.exists ? adminSnap.data() || {} : null;
+      const adminRole =
+        adminData && typeof adminData.role === 'string' ? canonicalRole(adminData.role) : '';
+      const staffRole = isBootstrapAdmin
+        ? 'superadmin'
+        : isStaffRole(adminRole)
+          ? adminRole
+          : isStaffRole(resolvedRole)
+            ? resolvedRole
+            : '';
+
+      if (staffRole) {
+        if (adminData && (adminData.status === 'suspended' || adminData.active === false)) {
+          return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your staff account has been suspended. Please contact EataLyft support.' }, { status: 403 });
         }
-        if (typeof data.role === 'string' && data.role) {
-          resolvedRole = canonicalRole(data.role);
-        }
-        memberId = data.memberId || (await nextSequentialIdSafe(prefixForRole(resolvedRole)));
-        await userRef.set(
+        resolvedRole = staffRole;
+        isFirstTimeUser = false;
+        memberId =
+          (typeof adminData?.memberId === 'string' && adminData.memberId) ||
+          (await nextSequentialIdSafe(prefixForRole(resolvedRole)));
+        await adminRef.set(
           {
+            uid: decoded.uid,
             memberId,
-            lastLoginAt: new Date().toISOString(),
+            email: decoded.email ?? adminData?.email ?? null,
+            role: resolvedRole,
+            active: true,
+            lastLoginAt: nowIso,
+            updatedAt: nowIso,
           },
           { merge: true },
         );
       } else {
-        isFirstTimeUser = true;
-        memberId = await nextSequentialIdSafe(prefixForRole(resolvedRole));
-        await userRef.set({
-          uid: decoded.uid,
-          memberId,
-          email: decoded.email ?? null,
-          phone: typeof decoded.phone_number === 'string' ? decoded.phone_number : null,
-          displayName: decoded.name || decoded.email || 'EataLyft User',
-          role: resolvedRole,
-          kycStatus: 'unverified',
-          status: 'active',
-          createdAt: new Date().toISOString(),
-          lastLoginAt: new Date().toISOString(),
-        });
-        await db.collection('wallets').doc(decoded.uid).set(
-          {
+        const userRef = db.collection('users').doc(decoded.uid);
+        const snap = await userRef.get();
+        if (snap.exists) {
+          const data = snap.data() || {};
+          if (data.status === 'suspended' || data.status === 'banned') {
+            return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Please contact EataLyft support.' }, { status: 403 });
+          }
+          if (typeof data.role === 'string' && data.role) {
+            resolvedRole = canonicalRole(data.role);
+          }
+          memberId = data.memberId || (await nextSequentialIdSafe(prefixForRole(resolvedRole)));
+          await userRef.set(
+            {
+              memberId,
+              lastLoginAt: nowIso,
+            },
+            { merge: true },
+          );
+          // Legacy migration: a staff role recorded only on users/{uid} is
+          // mirrored into admins/{uid}; no wallet is provisioned for staff.
+          if (isStaffRole(resolvedRole)) {
+            await adminRef.set(
+              {
+                uid: decoded.uid,
+                memberId,
+                email: decoded.email ?? data.email ?? null,
+                role: resolvedRole,
+                active: true,
+                lastLoginAt: nowIso,
+                updatedAt: nowIso,
+              },
+              { merge: true },
+            );
+          }
+        } else {
+          isFirstTimeUser = true;
+          memberId = await nextSequentialIdSafe(prefixForRole(resolvedRole));
+          await userRef.set({
             uid: decoded.uid,
             memberId,
-            balance: 0,
-            points: 0,
-            currency: 'XAF',
+            email: decoded.email ?? null,
+            phone: typeof decoded.phone_number === 'string' ? decoded.phone_number : null,
+            displayName: decoded.name || decoded.email || 'EataLyft User',
+            role: resolvedRole,
+            kycStatus: 'unverified',
             status: 'active',
-          },
-          { merge: true },
-        );
+            createdAt: nowIso,
+            lastLoginAt: nowIso,
+          });
+          await db.collection('wallets').doc(decoded.uid).set(
+            {
+              uid: decoded.uid,
+              memberId,
+              balance: 0,
+              balanceMinor: 0,
+              availableBalanceMinor: 0,
+              points: 0,
+              currency: 'XAF',
+              status: 'active',
+            },
+            { merge: true },
+          );
+        }
       }
     } catch (err) {
       console.warn('[auth/session] Firestore lookup/write failed, proceeding with defaults:', err instanceof Error ? err.message : err);
@@ -148,7 +206,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     memberId = await nextSequentialIdSafe(prefixForRole(resolvedRole));
   }
 
-  if (isFirstTimeUser && decoded.email) {
+  if (isFirstTimeUser && decoded.email && !isStaffRole(resolvedRole)) {
     triggerWelcomeEmailWithPromo({
       uid: decoded.uid,
       email: decoded.email,
