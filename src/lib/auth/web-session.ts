@@ -50,7 +50,7 @@ export async function getWebAuthContext(request:NextRequest):Promise<WebAuthCont
     const storedRole = canonicalRole(data.role);
     if (
       !isStaffRole(storedRole) || storedRole !== role || data.active === false ||
-      ['suspended', 'inactive', 'disabled'].includes(String(data.status || '').toLowerCase())
+      String(data.status || 'active').toLowerCase() !== 'active'
     ) return null;
     const permissions: string[] = Array.isArray(data.permissions)
       ? data.permissions.filter((p: unknown): p is string => typeof p === 'string')
