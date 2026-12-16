@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * @fileOverview EataLyft — useRedirectIfAuth Hook (Supabase)
+ * @fileOverview EataLyft — useRedirectIfAuth Hook (Firebase)
  *
  * Drop into any login page to instantly bounce an already-authenticated
  * user to their role-based dashboard.
