@@ -1,7 +1,7 @@
 /**
  * Centralized auth service for all 15 EataLyft user roles.
- * All auth operations use Firebase Auth — Supabase is data-only.
- * Handles stale-session detection, role extraction, profile fallback,
+ * All authentication and profile/role resolution use Firebase Auth + Firestore.
+ * Handles stale-session detection, role extraction, session validation,
  * and PWA resume validation.
  */
 
@@ -13,7 +13,7 @@ import {
   type User as FBUser,
 } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
-import { supabase } from '@/lib/supabase/client';
+import { setSessionFromIdToken } from '@/lib/session-client';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -106,7 +106,7 @@ export function clearLocalAuth(): void {
  * Resolve role/status for a Firebase user.
  * Fast path: Firebase custom claims (set by /api/auth/set-role).
  * Fallback: /api/auth/me endpoint (reads session cookie).
- * Last resort: Supabase profiles table (legacy data during migration).
+ * Session fallback: mint a Firebase-backed web session, then read /api/auth/me.
  */
 async function resolveProfile(fbUser: FBUser): Promise<{
   role: UserRole | null;
@@ -119,46 +119,34 @@ async function resolveProfile(fbUser: FBUser): Promise<{
   const claimRole   = claims?.role as UserRole | undefined;
   const claimStatus = claims?.status as AccountStatus | undefined;
 
-  if (claimRole && claimStatus) {
+  if (claimRole) {
     return {
       role:               claimRole,
-      status:             claimStatus,
+      status:             claimStatus ?? 'active',
       mustChangePassword: (claims?.must_change_password as boolean) ?? false,
     };
   }
 
-  // Fallback: session endpoint
+  // Mint the Firebase-backed session before asking the server for the
+  // Firestore profile. This also resolves staff accounts without a users/{uid}
+  // customer document.
   try {
-    const res = await fetch('/api/auth/me');
-    if (res.ok) {
-      const { user: p } = await res.json();
-      if (p?.role) {
-        return {
-          role:               p.role as UserRole,
-          status:             (p.status ?? 'active') as AccountStatus,
-          mustChangePassword: p.mustChangePassword ?? false,
-        };
+    const idToken = await fbUser.getIdToken();
+    const minted = await setSessionFromIdToken(idToken);
+    if (minted) {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      if (res.ok) {
+        const { user: profile } = await res.json();
+        if (profile?.role) {
+          return {
+            role:               profile.role as UserRole,
+            status:             (profile.status ?? 'active') as AccountStatus,
+            mustChangePassword: profile.mustChangePassword ?? false,
+          };
+        }
       }
     }
-  } catch { /* network error */ }
-
-  // Last resort: Supabase profiles table (legacy migration path)
-  try {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role, status, must_change_password')
-      .or(`id.eq.${fbUser.uid},firebase_uid.eq.${fbUser.uid}`)
-      .single();
-
-    if (profile) {
-      const p = profile as any;
-      return {
-        role:               p.role as UserRole,
-        status:             (p.status ?? 'pending') as AccountStatus,
-        mustChangePassword: p.must_change_password ?? false,
-      };
-    }
-  } catch { /* Supabase not available */ }
+  } catch { /* Firebase session/profile endpoint unavailable */ }
 
   return { role: null, status: 'pending', mustChangePassword: false };
 }
