@@ -4,6 +4,7 @@ import { adminAuth } from '@/lib/firebase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { nextSequentialId, prefixForRole } from '@/lib/firebase/counters';
 import { canonicalRole, isStaffRole } from '@/lib/auth/role-canonical';
+import { resolveSessionRole } from '@/lib/auth/session-claims';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
 import { triggerWelcomeEmailWithPromo } from '@/lib/email/welcome-trigger';
 import {
@@ -68,9 +69,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Enforce email verification for standard email/password sign-ins (exempt super_admin / admin bootstrap)
   const signInProvider = decoded.firebase?.sign_in_provider;
   const bootstrapEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
-  const isBootstrapAdmin = Boolean(bootstrapEmail && decoded.email && decoded.email.toLowerCase() === bootstrapEmail);
+  const bootstrapUid = (process.env.ADMIN_UID || '').trim();
+  const isBootstrapAdmin = Boolean(
+    (bootstrapEmail && decoded.email && decoded.email.toLowerCase() === bootstrapEmail) ||
+    (bootstrapUid && decoded.uid === bootstrapUid)
+  );
   const claimRole = typeof decoded.role === 'string' ? canonicalRole(decoded.role) : '';
-  const isPrivilegedRole = isBootstrapAdmin || claimRole === 'admin' || claimRole === 'super_admin';
+  const isPrivilegedRole = isBootstrapAdmin || isStaffRole(claimRole);
 
   if (signInProvider === 'password' && decoded.email && !decoded.email_verified && !isPrivilegedRole) {
     console.warn('[auth/session] Blocked unverified email login:', decoded.email);
@@ -91,7 +96,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Staff (super_admin/admin/wallet_operator/finance_reviewer) resolve against
   // `admins/{uid}` ONLY — they never receive a `users/{uid}` profile or a
   // personal wallet. Customers resolve against `users/{uid}` + `wallets/{uid}`.
-  let resolvedRole = claimRole || canonicalRole(body.role || 'customer');
+  let resolvedRole = resolveSessionRole({
+    claimRole,
+    requestedRole: body.role,
+    isBootstrapAdmin,
+  });
   let memberId = '';
   let isFirstTimeUser = Boolean(body.isNewRegistration);
 
@@ -104,13 +113,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const adminData = adminSnap.exists ? adminSnap.data() || {} : null;
       const adminRole =
         adminData && typeof adminData.role === 'string' ? canonicalRole(adminData.role) : '';
-      const staffRole = isBootstrapAdmin
-        ? 'superadmin'
-        : isStaffRole(adminRole)
-          ? adminRole
-          : isStaffRole(resolvedRole)
-            ? resolvedRole
-            : '';
+      const staffRole = resolveSessionRole({
+        claimRole,
+        adminRole,
+        requestedRole: body.role,
+        isBootstrapAdmin,
+      });
 
       if (staffRole) {
         if (adminData && (adminData.status === 'suspended' || adminData.active === false)) {
@@ -141,7 +149,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           if (data.status === 'suspended' || data.status === 'banned') {
             return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended. Please contact EataLyft support.' }, { status: 403 });
           }
-          if (typeof data.role === 'string' && data.role) {
+          if (typeof data.role === 'string' && data.role && !isStaffRole(data.role)) {
             resolvedRole = canonicalRole(data.role);
           }
           memberId = data.memberId || (await nextSequentialIdSafe(prefixForRole(resolvedRole)));
@@ -152,22 +160,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             },
             { merge: true },
           );
-          // Legacy migration: a staff role recorded only on users/{uid} is
-          // mirrored into admins/{uid}; no wallet is provisioned for staff.
-          if (isStaffRole(resolvedRole)) {
-            await adminRef.set(
-              {
-                uid: decoded.uid,
-                memberId,
-                email: decoded.email ?? data.email ?? null,
-                role: resolvedRole,
-                active: true,
-                lastLoginAt: nowIso,
-                updatedAt: nowIso,
-              },
-              { merge: true },
-            );
-          }
         } else {
           isFirstTimeUser = true;
           memberId = await nextSequentialIdSafe(prefixForRole(resolvedRole));
@@ -199,10 +191,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         }
       }
     } catch (err) {
-      console.warn('[auth/session] Firestore lookup/write failed, proceeding with defaults:', err instanceof Error ? err.message : err);
+      console.warn('[auth/session] Firestore lookup/write failed:', err instanceof Error ? err.message : err);
+      if (isStaffRole(resolvedRole)) {
+        return NextResponse.json(
+          { error: 'AUTH_PROFILE_UNAVAILABLE', code: 'AUTH_PROFILE_UNAVAILABLE', message: 'Administrator profile verification is temporarily unavailable. Please try again.' },
+          { status: 503 },
+        );
+      }
       memberId = memberId || await nextSequentialIdSafe(prefixForRole(resolvedRole));
     }
   } else {
+    if (isStaffRole(resolvedRole)) {
+      return NextResponse.json(
+        { error: 'AUTH_PROFILE_UNAVAILABLE', code: 'AUTH_PROFILE_UNAVAILABLE', message: 'Administrator profile verification is not configured.' },
+        { status: 503 },
+      );
+    }
     memberId = await nextSequentialIdSafe(prefixForRole(resolvedRole));
   }
 
