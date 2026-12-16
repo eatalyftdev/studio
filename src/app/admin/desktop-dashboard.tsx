@@ -38,7 +38,6 @@ import {
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from '@/components/admin/activity-feed';
 import { Button } from '@/components/ui/button';
-import { format, subDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
 import { getAdminDashboardStats, getServiceUsageStatsAction, getLocationUsageStatsAction } from './admin-actions';
@@ -165,27 +164,10 @@ export default function DesktopAdminDashboard() {
       }
   }, [isAdmin]);
 
-  const [analyticsChartData, setAnalyticsChartData] = useState<{ day: string; sales: number }[]>([]);
-  const [installChartData, setInstallChartData] = useState<{ day: string; installs: number; clicks: number }[]>([]);
-
-  useEffect(() => {
-    setAnalyticsChartData(
-      Array.from({ length: 7 }, (_, i) => {
-        const date = subDays(new Date(), 6 - i);
-        return { day: format(date, 'eee'), sales: Math.floor(Math.random() * 500000) + 100000 };
-      })
-    );
-    setInstallChartData(
-      Array.from({ length: 7 }, (_, i) => {
-        const date = subDays(new Date(), 6 - i);
-        return {
-          day: format(date, 'eee'),
-          installs: Math.floor(Math.random() * 20) + 2,
-          clicks: Math.floor(Math.random() * 50) + 10,
-        };
-      })
-    );
-  }, []);
+  // Time-series feeds are not exposed by the current dashboard actions.
+  // Keep these panels honest until a verified server-side feed is available.
+  const analyticsChartData: { day: string; sales: number }[] = [];
+  const installChartData: { day: string; installs: number; clicks: number }[] = [];
 
   if (isAdminLoading || isStatsLoading) return <LoadingSpinner />;
 
@@ -289,7 +271,11 @@ export default function DesktopAdminDashboard() {
                 </div>
             </CardHeader>
             <CardContent className="flex-1 w-full p-2 min-h-[300px] lg:min-h-[350px]">
-                <ChartContainer config={chartConfig} className="w-full h-full">
+              {analyticsChartData.length === 0 ? (
+                <div role="status" className="flex min-h-[280px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
+                  Transaction time-series data will appear when a verified analytics feed is available.
+                </div>
+              ) : <ChartContainer config={chartConfig} className="w-full h-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={analyticsChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                             <defs>
@@ -304,7 +290,7 @@ export default function DesktopAdminDashboard() {
                             <Area dataKey="sales" type="monotone" fill="url(#fillSales)" stroke="hsl(var(--primary))" strokeWidth={3} />
                         </AreaChart>
                     </ResponsiveContainer>
-                </ChartContainer>
+                </ChartContainer>}
             </CardContent>
         </Card>
         
@@ -452,7 +438,11 @@ export default function DesktopAdminDashboard() {
             </div>
         </CardHeader>
         <CardContent className="p-4 min-h-[260px]">
-            <ChartContainer config={chartConfig} className="w-full h-[220px]">
+            {installChartData.length === 0 ? (
+              <div role="status" className="flex h-[220px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
+                No verified PWA trend data is available for this period.
+              </div>
+            ) : <ChartContainer config={chartConfig} className="w-full h-[220px]">
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={installChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} barGap={4}>
                         <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/30" />
@@ -462,7 +452,7 @@ export default function DesktopAdminDashboard() {
                         <Bar dataKey="installs" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Installs" />
                     </BarChart>
                 </ResponsiveContainer>
-            </ChartContainer>
+            </ChartContainer>}
             <div className="flex items-center gap-6 mt-2 px-2">
               <div className="flex items-center gap-2">
                 <div className="size-3 rounded-sm bg-primary/30"></div>

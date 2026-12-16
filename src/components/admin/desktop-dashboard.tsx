@@ -42,7 +42,7 @@ const ROLE_COLORS = [
 const StatCard = ({
   title, value, detail, trend, icon: Icon, color,
 }: { title: string; value: string; detail: string; trend: 'up' | 'down'; icon: React.ElementType; color: string }) => (
-  <Card className="rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-200 group hover:-translate-y-0.5 hover:shadow-lg h-full">
+  <Card className="admin-glass-shell rounded-2xl border transition-all duration-200 group hover:-translate-y-0.5 hover:shadow-lg h-full">
     <CardContent className="p-5 flex flex-col h-full justify-between">
       <div className="flex justify-between items-start mb-4">
         <div className={cn('size-11 rounded-2xl flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-105', color)}>
@@ -157,7 +157,7 @@ export default function DesktopAdminDashboard() {
 
       {/* ── Revenue chart + Activity ────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <Card className="lg:col-span-8 border-none shadow-sm flex flex-col bg-card overflow-hidden">
+        <Card className="admin-glass-shell lg:col-span-8 flex flex-col overflow-hidden">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
             <div>
               <CardTitle className="text-xl font-black">Revenue Analytics</CardTitle>
