@@ -5,6 +5,7 @@ import { getAdminFirestore } from '@/lib/firebase-admin';
 import { nextSequentialId, prefixForRole } from '@/lib/firebase/counters';
 import { canonicalRole, isStaffRole } from '@/lib/auth/role-canonical';
 import { resolveSessionRole } from '@/lib/auth/session-claims';
+import { createSessionRecord } from '@/lib/auth/session-store';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
 import { triggerWelcomeEmailWithPromo } from '@/lib/email/welcome-trigger';
 import {
@@ -123,7 +124,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       if (staffRole) {
         if (adminData && (
           adminData.active === false ||
-          ['suspended', 'inactive', 'disabled'].includes(String(adminData.status || '').toLowerCase())
+          String(adminData.status || 'active').toLowerCase() !== 'active'
         )) {
           return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your staff account has been suspended. Please contact EataLyft support.' }, { status: 403 });
         }
@@ -222,6 +223,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const sessionId = randomUUID();
+  try {
+    await createSessionRecord(sessionId, decoded.uid, resolvedRole);
+  } catch (err) {
+    console.warn('[auth/session] Firestore session record write failed:', err instanceof Error ? err.message : err);
+    if (isStaffRole(resolvedRole)) {
+      return NextResponse.json(
+        { error: 'AUTH_SESSION_STORE_UNAVAILABLE', code: 'AUTH_SESSION_STORE_UNAVAILABLE', message: 'Administrator session storage is temporarily unavailable. Please try again.' },
+        { status: 503 },
+      );
+    }
+  }
+
   const sessionCookie = await signSession({
     uid: decoded.uid,
     role: resolvedRole,

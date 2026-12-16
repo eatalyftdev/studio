@@ -242,8 +242,10 @@ The following verticals are **retained** as legacy/active services with full cus
 
 ### 8.1 Auth Flow (Role-Aware)
 - **Provider:** Firebase Auth (email/password, phone/WhatsApp OTP)
-- **Session:** HttpOnly cookie `__eatalyft_session` (minted by `POST /api/auth/session`)
-- **Role Resolution:** Custom claims + Firestore fallback (`src/lib/auth/session-role-fallback.ts`)
+- **Session:** HttpOnly cookie `__eatalyft_session` (minted by `POST /api/auth/session`); each new session is registered in Firestore `user_sessions/{sessionId}` with uid, canonical role and active/revoked status.
+- **Role Resolution:** Firebase custom claims + Firestore `admins/{uid}` for staff and `users/{uid}` for non-staff; client-supplied role values cannot grant staff access.
+- **Session Verification:** `GET /api/auth/me` and web RBAC validate the signed session against Firestore profile status/role. Missing optional metadata on legacy session records does not invalidate a verified JWT; explicit revocation or identity mismatch does.
+- **Runtime Authority:** Authentication, session verification and role resolution do not depend on Supabase or MariaDB.
 - **Signup → Login Fix:** Shared `RoleAuthShell` + `getPostSignupDestination` prevents redirect loops
 
 ### 8.2 Role Matrix
