@@ -1,7 +1,7 @@
 /**
  * OTP channels (Phase 2).
- * OtpChannel seam: WhatsApp adapter (Meta auth template) ships live;
- * SMS and email are honest stubs (throw CHANNEL_UNAVAILABLE) until wired.
+ * OtpChannel seam: WhatsApp adapter (Reawap primary → Meta fallback →
+ * SMSPro SMS failover on +237) ships live; SMS and email channels are wired.
  * sendOtpViaChannels() walks the admin-configured priority, classifies Meta
  * errors, retries TRANSIENT only (same code — never a duplicate send),
  * and enforces the daily spend cap + anomaly auto-pause per country.
@@ -12,18 +12,38 @@ import { countSendsByCountryToday, countSendsToday } from './store';
 import { recordStrike } from './store';
 import { classifyMetaError } from './errors';
 import type { MetaErrorClass } from './errors';
+import { getAdminFirestore, isAdminConfigured } from '@/lib/firebase-admin';
 
 export type OtpChannelId = 'whatsapp' | 'sms' | 'email';
 
 export type { MetaErrorClass };
 export { classifyMetaError } from './errors';
 
+export type OtpProvider = 'reawap' | 'meta' | 'smspro';
+
 export interface ChannelResult {
   ok: boolean;
   providerMessageId: string | null;
+  providerUsed?: OtpProvider;
   errorClass?: MetaErrorClass;
   error?: string;
   fallbackOffered?: boolean;
+}
+
+const MESSAGING_SETTINGS_DOC = 'messaging';
+
+async function isMessagingActive(): Promise<boolean> {
+  if (!isAdminConfigured()) return true;
+  try {
+    const db = getAdminFirestore();
+    if (!db) return true;
+    const doc = await db.collection('settings').doc(MESSAGING_SETTINGS_DOC).get();
+    if (!doc.exists) return true;
+    const data = doc.data() ?? {};
+    return data.active !== false;
+  } catch {
+    return true;
+  }
 }
 
 export interface OtpChannel {
@@ -39,6 +59,11 @@ export class WhatsAppChannel implements OtpChannel {
   id: OtpChannelId = 'whatsapp';
 
   async send({ to, code, lang }: { to: string; code: string; lang: 'en' | 'fr'; purpose: string }): Promise<ChannelResult> {
+    // Messaging kill-switch from Firestore settings/messaging (active/inactive).
+    if (!(await isMessagingActive())) {
+      return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'Messaging is disabled by admin.' };
+    }
+
     // 1. Primary: Reawap (reawap.com) WhatsApp OTP delivery
     const { sendReawapMessage, isReawapConfigured } = await import('@/lib/messaging/reawap');
     if (isReawapConfigured()) {
@@ -48,54 +73,81 @@ export class WhatsAppChannel implements OtpChannel {
           : `Your EataLyft verification code is: ${code}. It expires in 10 minutes. Never share this code with anyone.`;
       const rw = await sendReawapMessage({ to, text: msg });
       if (rw.ok && rw.messageId) {
-        return { ok: true, providerMessageId: rw.messageId };
+        return { ok: true, providerMessageId: rw.messageId, providerUsed: 'reawap' };
       }
-      // Fall through to Meta Cloud API or SMSPro SMS failover
+      // Fall through to Meta Cloud API
     }
 
+    // 2. Fallback: Meta WhatsApp Cloud API (auth template)
     const knobs = await loadOtpKnobs();
     const template = lang === 'fr' ? knobs.templateFr : knobs.templateEn;
     const { sendTemplateMessage, isWhatsAppConfigured } = await import('@/lib/whatsapp/sendMessage');
-    if (!isWhatsAppConfigured()) {
-      return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'WhatsApp sender not configured.', fallbackOffered: true };
+    if (isWhatsAppConfigured()) {
+      // Auth-template binding: code in the body text param AND the copy-code
+      // button URL param, per Meta's OTP spec (see WHATSAPP-OTP.md §2).
+      const components: Array<{ type: 'body' | 'button'; parameters: Array<{ type: 'text'; text: string }>; sub_type?: 'url' | 'quick_reply'; index?: number }> = [
+        { type: 'body', parameters: [{ type: 'text', text: code }] },
+        { type: 'button', sub_type: 'url', index: 0, parameters: [{ type: 'text', text: code }] },
+      ];
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await sendTemplateMessage({
+            to,
+            templateName: template,
+            languageCode: lang === 'fr' ? 'fr' : 'en_US',
+            components,
+          });
+          if (res.success && res.wamid) return { ok: true, providerMessageId: res.wamid, providerUsed: 'meta' };
+          const cls = classifyMetaError(0, res.error ?? '');
+          // Retry TRANSIENT only, same code — a retry never mints a new code.
+          if (cls === 'TRANSIENT' && attempt < 2) {
+            await sleep(500 * 2 ** attempt);
+            continue;
+          }
+          return {
+            ok: false,
+            providerMessageId: null,
+            errorClass: cls,
+            error: res.error ?? 'Send failed.',
+            fallbackOffered: cls === 'NOT_ON_WHATSAPP' || cls === 'TEMPLATE_PAUSED' || cls === 'QUOTA',
+          };
+        } catch (err) {
+          if (attempt < 2) {
+            await sleep(500 * 2 ** attempt);
+            continue;
+          }
+          return { ok: false, providerMessageId: null, errorClass: 'TRANSIENT', error: (err as Error)?.message };
+        }
+      }
     }
-    // Auth-template binding: code in the body text param AND the copy-code
-    // button URL param, per Meta's OTP spec (see WHATSAPP-OTP.md §2).
-    const components: Array<{ type: 'body' | 'button'; parameters: Array<{ type: 'text'; text: string }>; sub_type?: 'url' | 'quick_reply'; index?: number }> = [
-      { type: 'body', parameters: [{ type: 'text', text: code }] },
-      { type: 'button', sub_type: 'url', index: 0, parameters: [{ type: 'text', text: code }] },
-    ];
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const res = await sendTemplateMessage({
-          to,
-          templateName: template,
-          languageCode: lang === 'fr' ? 'fr' : 'en_US',
-          components,
-        });
-        if (res.success && res.wamid) return { ok: true, providerMessageId: res.wamid };
-        const cls = classifyMetaError(0, res.error ?? '');
-        // Retry TRANSIENT only, same code — a retry never mints a new code.
-        if (cls === 'TRANSIENT' && attempt < 2) {
-          await sleep(500 * 2 ** attempt);
-          continue;
+
+    // 3. SMS failover: SMSPro on +237 (Cameroon) when both WhatsApp providers fail
+    const e164 = to.startsWith('+') ? to : `+${to}`;
+    if (e164.startsWith('+237')) {
+      const { sendSmsPro, isSmsProConfigured } = await import('@/lib/messaging/smspro');
+      if (isSmsProConfigured()) {
+        const smsMsg =
+          lang === 'fr'
+            ? `EataLyft: Votre code OTP est ${code}. Valide 10 min.`
+            : `EataLyft: Your verification code is ${code}. Valid for 10 min.`;
+        const sms = await sendSmsPro({ to: e164, message: smsMsg });
+        if (sms.ok && sms.messageId) {
+          return { ok: true, providerMessageId: sms.messageId, providerUsed: 'smspro' };
         }
         return {
           ok: false,
           providerMessageId: null,
-          errorClass: cls,
-          error: res.error ?? 'Send failed.',
-          fallbackOffered: cls === 'NOT_ON_WHATSAPP' || cls === 'TEMPLATE_PAUSED' || cls === 'QUOTA',
+          errorClass: 'TRANSIENT',
+          error: sms.error ?? 'SMSPro failover failed.',
+          fallbackOffered: false,
         };
-      } catch (err) {
-        if (attempt < 2) {
-          await sleep(500 * 2 ** attempt);
-          continue;
-        }
-        return { ok: false, providerMessageId: null, errorClass: 'TRANSIENT', error: (err as Error)?.message };
       }
     }
-    return { ok: false, providerMessageId: null, errorClass: 'TRANSIENT', error: 'Retries exhausted.' };
+
+    if (!isWhatsAppConfigured()) {
+      return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'WhatsApp sender not configured.', fallbackOffered: true };
+    }
+    return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'All WhatsApp providers failed.', fallbackOffered: true };
   }
 }
 
@@ -194,21 +246,24 @@ export async function spendGuard(country: string): Promise<{ blocked: boolean; r
 export interface SendOutcome {
   providerMessageId: string | null;
   channel: OtpChannelId;
+  providerUsed?: OtpProvider;
   fallbackOffered: boolean;
 }
 
 /** Adapter matching the flow's OtpSender (country-aware spend guard). */
 export const otpChannelSender: {
-  send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string }) => Promise<{ providerMessageId: string | null; error?: string }>;
+  send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string }) => Promise<{ providerMessageId: string | null; channel?: string; providerUsed?: OtpProvider; error?: string }>;
 } = {
   send: async ({ to, code, lang, country }) => {
     try {
       const out = await sendOtpViaChannels({ to, code, lang, purpose: 'signup', country });
-      return { providerMessageId: out.providerMessageId };
+      return { providerMessageId: out.providerMessageId, channel: out.channel, providerUsed: out.providerUsed };
     } catch (err) {
       const e = err as Error & { fallbackOffered?: boolean };
       return {
         providerMessageId: null,
+        providerUsed: undefined,
+        channel: undefined,
         error: e.fallbackOffered ? `${e.message} Another channel may work.` : e.message,
       };
     }
@@ -233,13 +288,17 @@ export async function sendOtpViaChannels(args: {
   }
   let lastError = 'No channel available.';
   let fallbackOffered = false;
+  let chosenProvider: OtpProvider | undefined;
   for (const id of knobs.channelPriority) {
     const channel = CHANNELS[id];
     if (!channel) continue;
     const res = await channel.send(args);
-    if (res.ok && res.providerMessageId) return { providerMessageId: res.providerMessageId, channel: id, fallbackOffered: false };
+    if (res.ok && res.providerMessageId) {
+      return { providerMessageId: res.providerMessageId, channel: id, providerUsed: res.providerUsed, fallbackOffered: false };
+    }
     lastError = res.error ?? lastError;
     fallbackOffered = fallbackOffered || !!res.fallbackOffered;
+    if (res.providerUsed) chosenProvider = res.providerUsed;
     // Only continue past channel-level failures (unconfigured/stub); a
     // provider-level send on WhatsApp is terminal for this code to avoid
     // multi-channel duplicate deliveries of different payloads.

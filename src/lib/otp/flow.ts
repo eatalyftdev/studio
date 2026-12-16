@@ -53,7 +53,7 @@ export class OtpFlowError extends Error {
 
 /** Channel sender, injected (Meta adapter lands in Phase 2, fakes in tests). */
 export interface OtpSender {
-  send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string }) => Promise<{ providerMessageId: string | null; error?: string }>;
+  send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string }) => Promise<{ providerMessageId: string | null; channel?: string; providerUsed?: string; error?: string }>;
 }
 
 export interface RequestInput {
@@ -152,13 +152,14 @@ export async function requestCode(sender: OtpSender, input: RequestInput): Promi
     phone_hash: pHash,
     phone_masked: maskPhone(`+${phoneDigits}`, input.callingCode ?? ''),
     country_code: country,
-    channel: 'whatsapp',
+    channel: sent.channel ?? 'whatsapp',
     code_hash: hashCode(phoneDigits, code),
     purpose,
     expires_at: new Date(Date.now() + knobs.expiryMinutes * 60_000).toISOString(),
     max_attempts: knobs.maxAttempts,
     ip,
     device_id: deviceId,
+    provider_used: sent.providerUsed ?? null,
   });
   await expireOlderPending(pHash, row.id);
   return { masked: row.phone_masked, retryAfterSec: knobs.resendCooldownSec, loginHint: registered };

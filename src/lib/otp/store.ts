@@ -23,6 +23,7 @@ export interface OtpRow {
   status: string;
   provider_message_id: string | null;
   delivery_status: string | null;
+  provider_used: string | null;
   ip: string | null;
   device_id: string | null;
   created_at: string;
@@ -37,7 +38,7 @@ function mapOtp(row: OtpDbRow): OtpRow {
 export async function latestPendingRequest(phoneHash: string): Promise<OtpRow | null> {
   const rows = await dbQuery<OtpDbRow[]>(
     `SELECT id,phone_hash,phone_masked,channel,code_hash,purpose,expires_at,attempts,max_attempts,
-            status,provider_message_id,delivery_status,ip,device_id,created_at
+            status,provider_message_id,delivery_status,provider_used,ip,device_id,created_at
      FROM otp_requests WHERE phone_hash=? AND status='pending'
      ORDER BY created_at DESC LIMIT 1`,
     [phoneHash],
@@ -48,19 +49,19 @@ export async function latestPendingRequest(phoneHash: string): Promise<OtpRow | 
 export async function insertRequest(row: {
   phone_hash: string; phone_masked: string; country_code: string | null; channel: string;
   code_hash: string; purpose: string; expires_at: string; max_attempts: number;
-  ip: string | null; device_id: string | null;
+  ip: string | null; device_id: string | null; provider_used?: string | null;
 }): Promise<OtpRow> {
   const id = randomUUID();
   await dbExecute(
     `INSERT INTO otp_requests
-      (id,phone_hash,phone_masked,country_code,channel,code_hash,purpose,expires_at,max_attempts,ip,device_id)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      (id,phone_hash,phone_masked,country_code,channel,code_hash,purpose,expires_at,max_attempts,ip,device_id,provider_used)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     [id,row.phone_hash,row.phone_masked,row.country_code,row.channel,row.code_hash,row.purpose,
-     new Date(row.expires_at),row.max_attempts,row.ip,row.device_id],
+     new Date(row.expires_at),row.max_attempts,row.ip,row.device_id,row.provider_used ?? null],
   );
   const rows = await dbQuery<OtpDbRow[]>(
     `SELECT id,phone_hash,phone_masked,channel,code_hash,purpose,expires_at,attempts,max_attempts,
-            status,provider_message_id,delivery_status,ip,device_id,created_at
+            status,provider_message_id,delivery_status,provider_used,ip,device_id,created_at
      FROM otp_requests WHERE id=? LIMIT 1`,[id],
   );
   if (!rows[0]) throw new Error('OTP_STORE_FAILED');

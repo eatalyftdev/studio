@@ -1,59 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { saveIncomingMessage, updateMessageStatus } from '@/lib/whatsapp-crm';
-import { optOut, isOptOutMessage, upsertContact } from '@/lib/whatsapp/contacts';
-import { sendReawapMessage } from '@/lib/messaging/reawap';
+import { updateDelivery } from '@/lib/otp/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest): Promise<NextResponse> {
-  const secret = process.env.REAWAP_WEBHOOK_SECRET;
-  if (secret) {
-    const provided =
-      req.headers.get('x-reawap-secret') ||
-      req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-    if (provided !== secret) {
-      return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-    }
+// In-memory dedupe cache (per instance) for webhook event/message IDs.
+const processedIds = new Map<string, number>();
+const DEDUPE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+function isDuplicate(msgId: string): boolean {
+  const now = Date.now();
+  // Sweep expired entries
+  for (const [key, ts] of processedIds.entries()) {
+    if (now - ts > DEDUPE_TTL_MS) processedIds.delete(key);
   }
+  if (processedIds.has(msgId)) return true;
+  processedIds.set(msgId, now);
+  return false;
+}
 
-  const payload = await req.json().catch(() => ({}));
-  const eventType = String(payload?.event || payload?.type || 'message');
-
-  // Delivery / read status update
-  if (eventType.includes('status') || payload?.status) {
-    const msgId = String(payload?.message_id || payload?.messageId || payload?.id || '');
-    const rawStatus = String(payload?.status || '').toLowerCase();
-    if (msgId && (rawStatus === 'sent' || rawStatus === 'delivered' || rawStatus === 'read' || rawStatus === 'failed')) {
-      await updateMessageStatus({ wam_id: msgId, status: rawStatus }).catch(() => {});
-    }
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  // No webhook secret for Reawap — accept all POSTs, return 200 immediately.
+  let payload: unknown;
+  try {
+    payload = await req.json();
+  } catch {
     return NextResponse.json({ ok: true });
   }
 
-  // Inbound customer reply
-  const from = String(payload?.from || payload?.phone || payload?.sender || '').replace(/\D/g, '');
-  const text = String(payload?.text || payload?.message || payload?.body || '').trim();
-  const senderName = String(payload?.pushName || payload?.sender_name || from);
-  const msgId = String(payload?.message_id || payload?.id || `rw_in_${Date.now()}`);
+  const p = payload as Record<string, unknown>;
+  const eventId = String(p?.event_id || p?.eventId || p?.id || '');
+  const messageId = String(p?.message_id || p?.messageId || p?.id || '');
+  const dedupeKey = eventId || messageId;
+  if (dedupeKey && isDuplicate(dedupeKey)) {
+    return NextResponse.json({ ok: true });
+  }
 
-  if (from && text) {
-    await upsertContact({ phoneNumber: from, displayName: senderName }).catch(() => {});
-    if (isOptOutMessage(text)) {
-      await optOut(from).catch(() => {});
-      await sendReawapMessage({
-        to: from,
-        text: 'You have been unsubscribed from EataLyft promotional alerts. Reply START to re-subscribe.',
-      }).catch(() => {});
-    } else {
-      await saveIncomingMessage({
-        wa_id: from,
-        wam_id: msgId,
-        type: 'text',
-        text,
-        contact_name: senderName,
-        timestamp: new Date().toISOString(),
-      }).catch(() => {});
+  const eventType = String(p?.event || p?.type || 'message');
+
+  // Delivery / read status update
+  if (eventType.includes('status') || p?.status) {
+    const msgId = String(p?.message_id || p?.messageId || p?.id || '');
+    const rawStatus = String(p?.status || '').toLowerCase();
+    if (msgId && (rawStatus === 'sent' || rawStatus === 'delivered' || rawStatus === 'read' || rawStatus === 'failed')) {
+      await updateDelivery(msgId, { delivery_status: rawStatus }).catch(() => {});
     }
+    return NextResponse.json({ ok: true });
   }
 
   return NextResponse.json({ ok: true });
