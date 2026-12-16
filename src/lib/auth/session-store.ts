@@ -29,6 +29,30 @@ export async function createSession(params: {
   return sessionId;
 }
 
+/**
+ * Persist the identity carried by a newly issued signed session JWT.
+ * Keeping this record in Firestore enables explicit session revocation and
+ * ensures subsequent verification sees the same uid and canonical role.
+ */
+export async function createSessionRecord(
+  sessionId: string,
+  uid: string,
+  role: string,
+): Promise<void> {
+  if (!sessionId || !uid || !role) {
+    throw new Error('SESSION_IDENTITY_REQUIRED');
+  }
+  const db = getAdminFirestore();
+  if (!db) throw new Error('FIRESTORE_UNAVAILABLE');
+  await db.collection('user_sessions').doc(sessionId).set({
+    sessionId,
+    uid,
+    role,
+    status: 'active',
+    createdAt: new Date().toISOString(),
+  });
+}
+
 export async function rotateRefreshToken(sessionId: string, newToken: string): Promise<void> {
   const db = getAdminFirestore();
   if (db && sessionId) {
