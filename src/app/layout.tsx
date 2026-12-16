@@ -18,6 +18,7 @@ import { LayoutMonitorProvider } from '@/context/layout-monitor-context';
 import { AuthListener } from '@/components/auth/AuthListener';
 import SiteEnhancements from '@/components/SiteEnhancements';
 import { Analytics } from '@vercel/analytics/next';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 const poppins = localFont({
   src: [
@@ -43,6 +44,18 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   let seoData: any = {};
+
+  try {
+    const db = getAdminFirestore();
+    if (db) {
+      const docSnap = await db.collection('system/settings/seo').doc('config').get();
+      if (docSnap.exists) {
+        seoData = docSnap.data() ?? {};
+      }
+    }
+  } catch {
+    /* fall through to canonical defaults */
+  }
 
   // Metadata uses canonical EataLyft defaults (Supabase removed).
 

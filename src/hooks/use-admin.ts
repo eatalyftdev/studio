@@ -3,7 +3,7 @@
 import { useUser } from '@/firebase';
 import { useEffect, useState, useCallback } from 'react';
 import { checkPermission } from '@/lib/permissions';
-import { canonicalRole, isAdminRole as hasAdminRole, devAuthLog } from '@/lib/auth/role-canonical';
+import { canonicalRole, isStaffRole, devAuthLog } from '@/lib/auth/role-canonical';
 
 // Superadmin identity is determined server-side by the is_superadmin() DB function.
 // Never hardcode UIDs — use profile.role === 'superadmin' for client-side checks.
@@ -130,7 +130,7 @@ export function useAdmin() {
       // The server resolves the primary role and effective permissions from
       // MariaDB. Never infer wildcard permissions from a client-side role name.
       const role = canonicalRole(sessionUser.role);
-      if (!hasAdminRole(role)) {
+      if (!isStaffRole(role)) {
         clearAdmin();
         setSessionState('not-admin');
         return;

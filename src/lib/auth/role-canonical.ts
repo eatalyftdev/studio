@@ -11,7 +11,7 @@
  */
 
 /** Canonical admin-family roles — the only roles allowed in `/admin/*`. */
-export const ADMIN_ROLES = new Set(['superadmin', 'admin', 'support', 'accountant']);
+export const ADMIN_ROLES = new Set(['superadmin', 'admin', 'support', 'accountant', 'wallet_operator', 'finance_reviewer']);
 
 /**
  * Staff roles persisted in `admins/{uid}` (never `users/{uid}`).

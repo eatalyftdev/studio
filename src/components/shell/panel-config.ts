@@ -115,7 +115,7 @@ export interface PanelConfig {
 export type CanAccess = (permission?: string) => boolean;
 export const allowAll: CanAccess = () => true;
 
-/* ── ADMIN — regrouped per Section 3 (URLs unchanged) ─────────────────────── */
+/* ── ADMIN — regrouped per Section 3 verticals ─────────────────────────────── */
 
 export const adminPanel: PanelConfig = {
   id: 'admin',
@@ -124,11 +124,108 @@ export const adminPanel: PanelConfig = {
   homeHref: '/admin/dashboard',
   groups: [
     {
-      label: 'Overview', labelKey: 'pg_overview',
+      label: 'Wallets & Treasury', labelKey: 'pg_wallets_treasury',
       items: [
         { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { href: '/admin/tracking', label: 'Live Activity', labelKey: 'pg_live_activity', icon: Activity },
-        { href: '/admin/analytics/bus', label: 'Reports & Analytics', labelKey: 'pg_reports', icon: BarChart3 },
+        { href: '/admin/management/transactions', label: 'Transactions', icon: ReceiptText, permission: 'transactions' },
+        { href: '/admin/fintech/wallets', label: 'Wallets', icon: Wallet, permission: 'transactions' },
+        { href: '/admin/fintech/transfers', label: 'Transfers', icon: Send, permission: 'transactions' },
+        { href: '/admin/management/payouts', label: 'Withdrawals / Payouts', labelKey: 'pg_payouts', icon: CreditCard, permission: 'payouts' },
+        { href: '/admin/fintech/refunds', label: 'Refunds & Disputes', labelKey: 'pg_refunds', icon: Flag, permission: 'transactions' },
+        { href: '/admin/fintech/reconciliation', label: 'Reconciliation', labelKey: 'pg_recon', icon: Calculator, permission: 'transactions' },
+        { href: '/admin/management/commissions', label: 'Commission Engine', icon: Briefcase, permission: 'commissions' },
+        { href: '/admin/fintech/fees', label: 'Fees & Limits', labelKey: 'pg_fees', icon: ListOrdered, permission: 'fx_margins:manage' },
+      ],
+    },
+    {
+      label: 'Boxo Mini-Apps & Reconciliation', labelKey: 'pg_boxo',
+      items: [
+        { href: '/admin/content/boxo-miniapps', label: 'Boxo Mini-Apps', icon: Smartphone, permission: 'content' },
+        { href: '/admin/management/boxo-orders', label: 'Boxo Orders', icon: ShoppingCart, permission: 'content' },
+        { href: '/admin/management/giftcards', label: 'Gift Card Inventory', icon: Gift, permission: 'content' },
+      ],
+    },
+    {
+      label: 'Local Bill Payments & Airtime (XAF)', labelKey: 'pg_billpay',
+      items: [
+        { href: '/admin/billpay/transactions', label: 'Bill Payment Transactions', icon: ReceiptText, permission: 'transactions' },
+        { href: '/admin/billpay/airtime', label: 'Airtime Top-Ups', icon: Smartphone, permission: 'transactions' },
+        { href: '/admin/billpay/providers', label: 'Payment Providers', icon: Plug2, permission: 'settings' },
+      ],
+    },
+    {
+      label: 'Gift Card Redemptions', labelKey: 'pg_giftcards',
+      items: [
+        { href: '/admin/content/gift-cards', label: 'Gift Cards', icon: Gift, permission: 'content' },
+        { href: '/admin/management/redemptions', label: 'Redemptions', icon: Ticket, permission: 'content' },
+        { href: '/admin/management/giftcard-brands', label: 'Brands', icon: ShoppingBag, permission: 'content' },
+      ],
+    },
+    {
+      label: 'Bus Bookings & Agencies', labelKey: 'pg_bus',
+      items: [
+        { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket, permission: 'bus_tickets' },
+        { href: '/admin/management/agencies', label: 'Agencies', icon: Building, permission: 'agencies' },
+        { href: '/admin/management/stations', label: 'Stations', icon: MapPin, permission: 'agencies' },
+        { href: '/admin/management/sub-agents', label: 'Sub-Agents', icon: Users, permission: 'agencies' },
+        { href: '/admin/management/destinations', label: 'Top Cities', icon: MapPin, permission: 'content' },
+        { href: '/admin/management/travel-deals', label: 'Travel Deals', icon: Plane, permission: 'content' },
+      ],
+    },
+    {
+      label: 'Handyman & Nanny Services', labelKey: 'pg_services',
+      items: [
+        { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench, permission: 'handymen' },
+        { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby, permission: 'nannies' },
+        { href: '/admin/management/handyman-jobs', label: 'FixHub Log', icon: Wrench, permission: 'handyman_jobs' },
+        { href: '/admin/management/nanny-jobs', label: 'LyftCare Log', icon: Baby, permission: 'nanny_jobs' },
+      ],
+    },
+    {
+      label: 'Hotels & Stays', labelKey: 'pg_hotels',
+      items: [
+        { href: '/admin/hotels/properties', label: 'Hotel Properties', icon: BedDouble, permission: 'content' },
+        { href: '/admin/hotels/bookings', label: 'Hotel Bookings', icon: CalendarCheck, permission: 'content' },
+        { href: '/admin/hotels/payouts', label: 'Hotel Payouts', icon: CreditCard, permission: 'payouts' },
+        { href: '/admin/hotels/reviews', label: 'Hotel Reviews', icon: Star, permission: 'content' },
+        { href: '/admin/management/rooms', label: 'Room Registry', icon: LayoutGrid, permission: 'rooms' },
+        { href: '/admin/management/hotel-bookings', label: 'Stay Manifests', icon: Calendar, permission: 'hotel_bookings' },
+      ],
+    },
+    {
+      label: 'Didit KYC Verifications', labelKey: 'pg_kyc',
+      items: [
+        { href: '/admin/kyc', label: 'KYC Verification', labelKey: 'pg_kyc', icon: UserCheck },
+        { href: '/admin/kyc/queue', label: 'KYC Queue', labelKey: 'pg_kyc_queue', icon: UserCheck, permission: 'kyc:view' },
+        { href: '/admin/kyc/settings', label: 'KYC Settings', labelKey: 'pg_kyc_settings', icon: Settings, permission: 'kyc:configure' },
+      ],
+    },
+    {
+      label: 'Messaging & OTP Providers', labelKey: 'pg_messaging',
+      items: [
+        { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare, permission: 'messages' },
+        { href: '/admin/management/chat-monitor', label: 'Chat Monitor', icon: MessageSquare, permission: 'chat_monitor' },
+        { href: '/admin/notify/broadcast', label: 'Notify Broadcast', icon: Megaphone, permission: 'notifications:broadcast' },
+        { href: '/admin/notify/settings', label: 'Notify Settings', icon: Settings, permission: 'notifications:manage' },
+        { href: '/admin/notify/templates', label: 'Notify Templates', icon: FileText, permission: 'notifications:manage' },
+        { href: '/admin/notify/sounds', label: 'Sound Library', icon: Volume2, permission: 'notifications:manage' },
+        { href: '/admin/notifications', label: 'Delivery Logs', icon: Activity, permission: 'notifications:view' },
+        { href: '/admin/otp/analytics', label: 'OTP Analytics', labelKey: 'pg_otp_analytics', icon: BarChart3, permission: 'otp:view' },
+        { href: '/admin/otp/logs', label: 'OTP Logs', labelKey: 'pg_otp_logs', icon: ClipboardList, permission: 'otp:view' },
+        { href: '/admin/otp/blocks', label: 'Blocked Numbers & IPs', labelKey: 'pg_otp_blocks', icon: ShieldX, permission: 'otp:view' },
+        { href: '/admin/otp/settings', label: 'OTP Settings', labelKey: 'pg_otp_settings', icon: Settings, permission: 'otp:manage' },
+      ],
+    },
+    {
+      label: 'Audit Logs', labelKey: 'pg_audit',
+      items: [
+        { href: '/admin/security/audit-logs', label: 'Audit Logs', labelKey: 'pg_audit', icon: ClipboardList, permission: 'settings' },
+        { href: '/admin/security/login-attempts', label: 'Login Attempts', labelKey: 'pg_logins', icon: KeyRound, permission: 'settings' },
+        { href: '/admin/security/fraud-alerts', label: 'Fraud & AML Alerts', labelKey: 'pg_fraud', icon: ShieldAlert, permission: 'settings' },
+        { href: '/admin/security/ip-blocklist', label: 'IP Blocklist', labelKey: 'pg_ipblock', icon: ShieldX, permission: 'settings' },
+        { href: '/admin/security/sessions', label: 'Sessions & Devices', labelKey: 'pg_sessions', icon: Smartphone },
+        { href: '/admin/security/deleted-accounts', label: 'Deleted Accounts', labelKey: 'pg_deleted', icon: UserCog, permission: 'deleted_accounts:view' },
+        { href: '/admin/security/rate-limits', label: 'Rate-Limit Settings', labelKey: 'pg_ratelimits', icon: Timer, permission: 'settings' },
       ],
     },
     {
@@ -137,134 +234,6 @@ export const adminPanel: PanelConfig = {
         { href: '/admin/management/users', label: 'Users', icon: Users, permission: 'users' },
         { href: '/admin/management/roles', label: 'Roles & Permissions', labelKey: 'pg_roles', icon: Lock },
         { href: '/admin/management/admins', label: 'Admin Team', labelKey: 'pg_admin_team', icon: ShieldCheck },
-        { href: '/admin/kyc', label: 'KYC Verification', labelKey: 'pg_kyc', icon: UserCheck },
-        { href: '/admin/security/sessions', label: 'Sessions & Devices', labelKey: 'pg_sessions', icon: Smartphone },
-        { href: '/admin/security/deleted-accounts', label: 'Deleted Accounts', labelKey: 'pg_deleted', icon: UserCog, permission: 'deleted_accounts:view' },
-      ],
-    },
-    {
-      label: 'Money & Fintech', labelKey: 'pg_money',
-      items: [
-        { href: '/admin/management/transactions', label: 'Transactions', icon: ReceiptText, permission: 'transactions' },
-        { href: '/admin/management/payouts', label: 'Withdrawals / Payouts', labelKey: 'pg_payouts', icon: CreditCard, permission: 'payouts' },
-        { href: '/admin/fintech/wallets', label: 'Wallets', labelKey: 'pg_wallets', icon: Wallet, permission: 'transactions' },
-        { href: '/admin/fintech/transfers', label: 'Transfers', labelKey: 'pg_transfers', icon: Send, permission: 'transactions' },
-        { href: '/admin/fintech/refunds', label: 'Refunds & Disputes', labelKey: 'pg_refunds', icon: Flag, permission: 'transactions' },
-        { href: '/admin/fintech/reconciliation', label: 'Reconciliation', labelKey: 'pg_recon', icon: Calculator, permission: 'transactions' },
-        { href: '/admin/fintech/fees', label: 'Fees & Limits', labelKey: 'pg_fees', icon: ListOrdered, permission: 'fx_margins:manage' },
-        { href: '/admin/management/commissions', label: 'Commission Engine', icon: Briefcase, permission: 'commissions' },
-      ],
-    },
-    {
-      label: 'Payments & Cards', labelKey: 'pg_payments',
-      items: [
-        // ONE gateway console: /admin/payments?tab=. Old per-tab URLs redirect
-        // permanently (see next.config.js) so bookmarks keep working.
-        { href: '/admin/payments', label: 'Payments', labelKey: 'pg_payments_all', icon: Zap, permission: 'settings' },
-      ],
-    },
-    {
-      label: 'Currencies & FX', labelKey: 'pg_fx',
-      items: [
-        { href: '/admin/currencies', label: 'FX & Currencies', icon: Coins, permission: 'currencies:view' },
-        { href: '/admin/currencies/rates', label: 'Exchange Rates', labelKey: 'pg_rates', icon: BarChart3, permission: 'currencies:view' },
-        { href: '/admin/currencies/margins', label: 'FX Margins', labelKey: 'pg_margins', icon: ListOrdered, permission: 'fx_margins:manage' },
-        { href: '/admin/currencies/providers', label: 'Rate Providers', labelKey: 'pg_rate_providers', icon: Plug2, permission: 'currencies:view' },
-        { href: '/admin/currencies/countries', label: 'Country-Currency Map', labelKey: 'pg_countries', icon: Globe, permission: 'currencies:view' },
-      ],
-    },
-    {
-      label: 'Products & Services', labelKey: 'pg_products',
-      items: [
-        { href: '/admin/management/menu', label: 'Global Menu', icon: LayoutGrid, permission: 'menu' },
-        { href: '/admin/content/gift-cards', label: 'Gift Cards', icon: Gift, permission: 'content' },
-        { href: '/admin/content/boxo-miniapps', label: 'Boxo Mini-Apps', icon: Smartphone, permission: 'content' },
-        { href: '/admin/management/promotions', label: 'Promos', icon: BadgePercent, permission: 'promotions' },
-        { href: '/admin/management/properties', label: 'House Listings', labelKey: 'pg_listings', icon: Home, permission: 'content' },
-        { href: '/admin/locations', label: 'Locations', labelKey: 'pg_locations', icon: MapPin, permission: 'content' },
-        { href: '/admin/listings/moderation', label: 'Listing Moderation', labelKey: 'pg_moderation', icon: ShieldCheck, permission: 'content' },
-        { href: '/admin/realtors', label: 'Realtors', labelKey: 'pg_realtors', icon: Handshake, permission: 'users' },
-        { href: '/admin/listings/reports', label: 'Reports & Abuse', labelKey: 'pg_reports_abuse', icon: Flag, permission: 'content' },
-        { href: '/admin/management/travel-deals', label: 'Flights', icon: Plane, permission: 'content' },
-        { href: '/admin/hotels/properties', label: 'Hotels', labelKey: 'pg_hotels', icon: BedDouble, permission: 'content' },
-        { href: '/admin/hotels/bookings', label: 'Hotel Bookings', labelKey: 'pg_hotel_bookings', icon: CalendarCheck, permission: 'content' },
-        { href: '/admin/hotels/payouts', label: 'Hotel Payouts', labelKey: 'pg_hotel_payouts', icon: CreditCard, permission: 'payouts' },
-        { href: '/admin/hotels/reviews', label: 'Hotel Reviews', labelKey: 'pg_hotel_reviews', icon: Star, permission: 'content' },
-        { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket, permission: 'bus_tickets' },
-        { href: '/admin/management/destinations', label: 'Top Cities', icon: MapPin, permission: 'content' },
-      ],
-    },
-    {
-      label: 'Partners & Operations', labelKey: 'pg_partners',
-      items: [
-        { href: '/admin/management/agencies', label: 'Agencies', icon: Building, permission: 'agencies' },
-        { href: '/admin/management/stations', label: 'Stations', icon: MapPin, permission: 'agencies' },
-        { href: '/admin/management/sub-agents', label: 'Sub-Agents', icon: Users, permission: 'agencies' },
-        { href: '/admin/management/delivery-agents', label: 'Delivery Agents', icon: Truck, permission: 'agents' },
-        { href: '/admin/management/shops', label: 'Esse Shops', icon: ShoppingBag, permission: 'shops' },
-        { href: '/admin/management/tickets', label: 'Support Tickets', icon: LifeBuoy, permission: 'tickets', countKey: 'openTickets' },
-      ],
-    },
-    {
-      label: 'Security & Compliance', labelKey: 'pg_security',
-      items: [
-        { href: '/admin/security/ip-blocklist', label: 'IP Blocklist', labelKey: 'pg_ipblock', icon: ShieldX, permission: 'settings' },
-        { href: '/admin/security/rate-limits', label: 'Rate-Limit Settings', labelKey: 'pg_ratelimits', icon: Timer, permission: 'settings' },
-        { href: '/admin/security/fraud-alerts', label: 'Fraud & AML Alerts', labelKey: 'pg_fraud', icon: ShieldAlert, permission: 'settings', countKey: 'fraudAlerts' },
-        { href: '/admin/kyc/queue', label: 'KYC Queue', labelKey: 'pg_kyc_queue', icon: UserCheck, permission: 'kyc:view' },
-        { href: '/admin/kyc/settings', label: 'KYC Settings', labelKey: 'pg_kyc_settings', icon: Settings, permission: 'kyc:configure' },
-        { href: '/admin/security/audit-logs', label: 'Audit Logs', labelKey: 'pg_audit', icon: ClipboardList, permission: 'settings' },
-        { href: '/admin/security/login-attempts', label: 'Login Attempts', labelKey: 'pg_logins', icon: KeyRound, permission: 'settings' },
-        { href: '/admin/otp/analytics', label: 'OTP Analytics', labelKey: 'pg_otp_analytics', icon: BarChart3, permission: 'otp:view' },
-        { href: '/admin/otp/analytics', label: 'OTP Logs', labelKey: 'pg_otp_logs', icon: ClipboardList, permission: 'otp:view' },
-        { href: '/admin/otp/blocks', label: 'Blocked Numbers & IPs', labelKey: 'pg_otp_blocks', icon: ShieldX, permission: 'otp:view' },
-        { href: '/admin/otp/settings', label: 'OTP Settings', labelKey: 'pg_otp_settings', icon: Settings, permission: 'otp:manage' },
-      ],
-    },
-    {
-      label: 'Fleet & Commerce', labelKey: 'pg_fleet',
-      items: [
-        { href: '/admin/management/accountants', label: 'Ledger Personnel', icon: Calculator, permission: 'accountants' },
-        { href: '/admin/management/influencers', label: 'Influencers', icon: Star, permission: 'influencers' },
-        { href: '/admin/management/hotel-bookings', label: 'Stay Manifests', icon: Calendar, permission: 'hotel_bookings' },
-        { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus, permission: 'trips' },
-        { href: '/admin/management/subscriptions', label: 'Ride Subscriptions', icon: CreditCard, permission: 'rides' },
-        { href: '/admin/management/hotels', label: 'Hotels', icon: BedDouble, permission: 'hotels' },
-        { href: '/admin/management/rooms', label: 'Room Registry', icon: LayoutGrid, permission: 'rooms' },
-        { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench, permission: 'handymen' },
-        { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby, permission: 'nannies' },
-        { href: '/admin/management/customers', label: 'Customers Registry', icon: UserCheck, permission: 'users' },
-        { href: '/admin/management/dispatchers', label: 'Dispatchers', icon: Radio, permission: 'dispatch' },
-        { href: '/admin/management/orders', label: 'EL Orders', icon: ShoppingCart, permission: 'food_orders' },
-        { href: '/admin/management/el-registry', label: 'EL-Registry & Counters', icon: Hash, permission: 'settings' },
-      ],
-    },
-    {
-      label: 'Mission History', labelKey: 'pg_missions',
-      items: [
-        { href: '/admin/management/handyman-jobs', label: 'FixHub Log', icon: Wrench, permission: 'handyman_jobs' },
-        { href: '/admin/management/nanny-jobs', label: 'LyftCare Log', icon: Baby, permission: 'nanny_jobs' },
-        { href: '/admin/management/travel', label: 'Travel', icon: Plane, permission: 'content' },
-      ],
-    },
-    {
-      label: 'Content & Growth', labelKey: 'pg_content',
-      items: [
-        { href: '/admin/content/homepage', label: 'Homepage CMS', labelKey: 'pg_homepage', icon: LayoutDashboard, permission: 'content' },
-        { href: '/admin/content/hero-media', label: 'Hero Media', icon: Sparkles, permission: 'content' },
-        { href: '/admin/management/campaigns', label: 'Campaigns', icon: Megaphone, permission: 'campaigns' },
-        { href: '/admin/management/broadcasts', label: 'Notifications', icon: Bell, permission: 'broadcasts' },
-        { href: '/admin/notify/settings', label: 'Notify Settings', icon: Settings, permission: 'notifications:manage' },
-        { href: '/admin/notify/templates', label: 'Notify Templates', icon: FileText, permission: 'notifications:manage' },
-        { href: '/admin/notify/sounds', label: 'Sound Library', icon: Volume2, permission: 'notifications:manage' },
-        { href: '/admin/notify/broadcast', label: 'Notify Broadcast', icon: Megaphone, permission: 'notifications:broadcast' },
-        { href: '/admin/notifications', label: 'Delivery Logs', icon: Activity, permission: 'notifications:view' },
-        { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare, permission: 'messages' },
-        { href: '/admin/management/chat-monitor', label: 'Chat Monitor', icon: MessageSquare, permission: 'chat_monitor' },
-        { href: '/admin/settings/seo', label: 'SEO Settings', icon: Globe, permission: 'settings' },
-        { href: '/admin/management/blog', label: 'Blog', icon: FileText, permission: 'content' },
-        { href: '/admin/management/faqs', label: 'FAQ Hub', icon: FileQuestion, permission: 'content' },
-        { href: '/admin/management/testimonials', label: 'Testimonials', icon: Quote, permission: 'content' },
       ],
     },
     {

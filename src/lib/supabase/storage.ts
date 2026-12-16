@@ -15,7 +15,8 @@ export type StorageBucket =
   | 'kyc-docs'
   | 'agency-docs'
   | 'food-images'
-  | 'product-images';
+  | 'product-images'
+  | 'branding';
 
 function getFirebaseStorage() {
   const app = getApps().length

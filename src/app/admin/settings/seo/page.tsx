@@ -15,12 +15,12 @@ import { useDoc, useFirestore, setDocumentNonBlocking, useMemoFirebase } from '@
 import { doc, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Globe, Search, Image as ImageIcon, Twitter, Camera, Loader2, Rocket, ShieldCheck, ChevronRight, ShieldAlert, TrendingUp, FileText, Map, Code2, CheckCircle2, XCircle, AlertCircle, ExternalLink, Tag, BarChart3 } from 'lucide-react';
-import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
 import { PAGE_SEO } from '@/lib/seo-config';
+import { revalidateTag } from 'next/cache';
 
 const seoSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -108,7 +108,8 @@ export default function SeoSettingsPage() {
   const { toast } = useToast();
   const { isAdmin } = useAdmin();
   const firestore = useFirestore();
-  const { uploadFile, isUploading } = useS3Upload();
+
+  const [isUploading, setIsUploading] = useState(false);
 
   const settingsRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -169,16 +170,34 @@ export default function SeoSettingsPage() {
   const handleAssetUpload = async (field: 'logoUrl' | 'faviconUrl' | 'ogImage', e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const result = await uploadFile(file, 'system');
-      if (result) {
-          form.setValue(field, result.publicUrl, { shouldDirty: true });
-          toast({ title: "Asset Synchronized", description: `${field.replace('Url', '')} node updated.` });
+      setIsUploading(true);
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('assetType', field);
+        const res = await fetch('/api/admin/seo-branding', {
+          method: 'POST',
+          body: formData,
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || 'Upload failed');
+        }
+        const { publicUrl } = await res.json();
+        form.setValue(field, publicUrl, { shouldDirty: true });
+        toast({ title: "Asset Uploaded", description: `${field.replace('Url', '')} uploaded to Firebase Storage.` });
+      } catch (err: any) {
+        toast({ variant: 'destructive', title: 'Upload Failed', description: err.message || 'Could not upload asset.' });
+      } finally {
+        setIsUploading(false);
+        e.target.value = '';
       }
   };
 
   const onSubmit = async (data: SeoFormValue) => {
     if (!settingsRef || !isAdmin) return;
-    setDocumentNonBlocking(settingsRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+    await setDocumentNonBlocking(settingsRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+    revalidateTag('seo-config');
     toast({ title: "SEO Manifest Synchronized", description: "Metadata synchronized across all ecosystem nodes." });
   };
 
