@@ -113,12 +113,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const adminData = adminSnap.exists ? adminSnap.data() || {} : null;
       const adminRole =
         adminData && typeof adminData.role === 'string' ? canonicalRole(adminData.role) : '';
-      const staffRole = resolveSessionRole({
+      const staffRoleCandidate = resolveSessionRole({
         claimRole,
         adminRole,
         requestedRole: body.role,
         isBootstrapAdmin,
       });
+      const staffRole = isStaffRole(staffRoleCandidate) ? staffRoleCandidate : '';
 
       if (staffRole) {
         if (adminData && (adminData.status === 'suspended' || adminData.active === false)) {
