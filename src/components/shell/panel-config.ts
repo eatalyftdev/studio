@@ -179,6 +179,7 @@ export const adminPanel: PanelConfig = {
         { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby, permission: 'nannies' },
         { href: '/admin/management/handyman-jobs', label: 'FixHub Log', icon: Wrench, permission: 'handyman_jobs' },
         { href: '/admin/management/nanny-jobs', label: 'LyftCare Log', icon: Baby, permission: 'nanny_jobs' },
+        { href: '/admin/management/job-queues', label: 'Job Queues', icon: Activity, permission: 'handyman_jobs' },
       ],
     },
     {
@@ -196,6 +197,7 @@ export const adminPanel: PanelConfig = {
       label: 'Didit KYC Verifications', labelKey: 'pg_kyc',
       items: [
         { href: '/admin/kyc', label: 'KYC Verification', labelKey: 'pg_kyc', icon: UserCheck },
+        { href: '/admin/kyc/sessions', label: 'KYC Sessions', labelKey: 'pg_kyc_sessions', icon: UserCheck },
         { href: '/admin/kyc/queue', label: 'KYC Queue', labelKey: 'pg_kyc_queue', icon: UserCheck, permission: 'kyc:view' },
         { href: '/admin/kyc/settings', label: 'KYC Settings', labelKey: 'pg_kyc_settings', icon: Settings, permission: 'kyc:configure' },
       ],
