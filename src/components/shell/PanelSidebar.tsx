@@ -238,7 +238,7 @@ export function PanelSidebar({
     <aside
       aria-label={`${config.title} navigation`}
       className={cn(
-        'sticky top-0 h-screen self-start shrink-0 flex-col border-r border-border/50 bg-surface transition-[width] duration-200 ease-out supports-[height:100dvh]:h-dvh',
+        'admin-glass-shell sticky top-0 h-screen self-start shrink-0 flex-col border-r transition-[width] duration-200 ease-out supports-[height:100dvh]:h-dvh',
         alwaysVisible ? 'flex w-[280px]' : 'hidden md:flex',
         !alwaysVisible && (collapsed ? 'w-[76px]' : 'w-[264px]'),
       )}

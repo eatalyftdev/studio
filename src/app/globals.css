@@ -415,6 +415,23 @@ img, video { max-width: 100%; display: block; }
 }
 
 @layer utilities {
+  /* ── Admin glass surfaces: restrained blur, readable contrast ── */
+  .admin-glass-shell {
+    --admin-glass-bg: rgba(255, 255, 255, 0.78);
+    --admin-glass-border: rgba(10, 10, 10, 0.08);
+    --admin-glass-shadow: 0 18px 48px rgba(10, 10, 10, 0.08);
+    background: var(--admin-glass-bg);
+    border-color: var(--admin-glass-border);
+    box-shadow: var(--admin-glass-shadow);
+    backdrop-filter: blur(14px) saturate(135%);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+  }
+  .dark .admin-glass-shell {
+    --admin-glass-bg: rgba(19, 19, 22, 0.84);
+    --admin-glass-border: rgba(255, 255, 255, 0.09);
+    --admin-glass-shadow: 0 18px 48px rgba(0, 0, 0, 0.24);
+  }
+
   /* ── Glass Morphism ── */
   .glass {
     background: rgba(255,255,255,0.75);

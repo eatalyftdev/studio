@@ -210,7 +210,7 @@ export function PanelShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div
-          className="sticky top-0 z-40 border-b border-border/50 bg-background/95 backdrop-blur-md"
+          className="admin-glass-shell sticky top-0 z-40 border-b"
           style={{
             paddingTop: 'var(--safe-top)',
             paddingLeft: 'var(--safe-left)',

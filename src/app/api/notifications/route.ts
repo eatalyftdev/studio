@@ -18,7 +18,7 @@ const PatchSchema = z.object({
 });
 
 /** Warn at most once per minute per instance. */
-export function logNotifGetFailureThrottled(message: unknown): boolean {
+function logNotifGetFailureThrottled(message: unknown): boolean {
   return logThrottled('api/notifications GET', 60_000, () => {
     console.warn('[api/notifications GET] query failed:', message);
   });

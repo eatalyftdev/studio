@@ -20,6 +20,7 @@ interface TopCity {
 export function TopCities() {
   const [cities, setCities] = React.useState<TopCity[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -27,9 +28,14 @@ export function TopCities() {
       try {
         const res = await fetch('/api/public/top-cities', { cache: 'no-store' });
         const j = await res.json().catch(() => ({}));
-        if (!cancelled && Array.isArray(j.cities)) setCities(j.cities);
+        if (!cancelled && res.ok && j.source !== 'unavailable' && j.source !== 'error' && Array.isArray(j.cities)) {
+          setCities(j.cities);
+          setError(false);
+        } else if (!cancelled) {
+          setError(true);
+        }
       } catch {
-        // silent
+        if (!cancelled) setError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -62,6 +68,15 @@ export function TopCities() {
           className="mb-12"
         />
 
+        {error ? (
+          <p role="status" className="rounded-2xl border border-border bg-muted/30 px-5 py-10 text-center text-sm text-muted-foreground">
+            City destinations are temporarily unavailable. Please check back shortly.
+          </p>
+        ) : cities.length === 0 ? (
+          <p role="status" className="rounded-2xl border border-dashed border-border bg-muted/20 px-5 py-10 text-center text-sm text-muted-foreground">
+            No published city destinations are available right now.
+          </p>
+        ) : (
         <div className="grid gap-8 md:grid-cols-3">
           {cities.map((city) => (
             <div
@@ -108,6 +123,7 @@ export function TopCities() {
             </div>
           ))}
         </div>
+        )}
       </div>
     </section>
   );
