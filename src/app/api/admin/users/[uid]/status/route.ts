@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { dbExecute, dbQuery } from '@/lib/db/mysql';
 import { adminAuth } from '@/lib/firebase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { revokeAllSessions } from '@/lib/auth/session-store';
 import { requireWebPermission } from '@/lib/auth/web-session';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -21,24 +22,32 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
   const parsed=BodySchema.safeParse(raw);
   if(!parsed.success)return NextResponse.json({error:'VALIDATION_ERROR'},{status:400});
   try{
-    const roleRows=await dbQuery<(import('mysql2/promise').RowDataPacket & {slug:string})[]>(
-      `SELECT r.slug FROM user_roles ur JOIN roles r ON r.id=ur.role_id
-       WHERE ur.uid=? AND ur.status='active'`,[uid],
-    );
-    if(roleRows.some(row=>row.slug==='super_admin'))
+    const db = getAdminFirestore();
+    const userDoc = db ? await db.collection('users').doc(uid).get().catch(() => null) : null;
+    if (!userDoc || !userDoc.exists) return NextResponse.json({error:'USER_NOT_FOUND'},{status:404});
+    const v = userDoc.data() ?? {};
+    const roles: string[] = Array.isArray(v.roles) ? v.roles : (v.role ? [v.role] : []);
+    if (roles.includes('super_admin'))
       return NextResponse.json({error:'SUPER_ADMIN_PROTECTED'},{status:403});
-    if(roleRows.some(row=>['admin','super_admin','accountant'].includes(row.slug))){
+    if (roles.some(r=>['admin','super_admin','accountant'].includes(r))){
       const adminGate=await requireWebPermission(request,'admins.manage');
       if(adminGate.error)return adminGate.error;
     }
-    const result=await dbExecute("UPDATE users SET status=?,updated_at=UTC_TIMESTAMP(3) WHERE uid=? AND status<>'deleted'",[parsed.data.status,uid]);
-    if(result.affectedRows!==1)return NextResponse.json({error:'USER_NOT_FOUND'},{status:404});
+    await (db ? db.collection('users').doc(uid).update({ status: parsed.data.status, updatedAt: new Date().toISOString() }) : Promise.resolve());
     await adminAuth.updateUser(uid,{disabled:parsed.data.status==='suspended'}).catch(()=>undefined);
     if(parsed.data.status==='suspended')await revokeAllSessions(uid);
-    await dbExecute(
-      'INSERT INTO audit_logs (actor_uid,action,entity_type,entity_id,metadata) VALUES (?,?,?,?,?)',
-      [gate.auth.uid,'user_status_changed','user',uid,JSON.stringify({status:parsed.data.status})],
-    );
+    try{
+      await writeAdminAuditLog({
+        actorUid: gate.auth.uid,
+        actorRole: gate.auth.role,
+        action: 'user.status_changed',
+        targetType: 'user',
+        targetId: uid,
+        details: { status: parsed.data.status },
+      });
+    }catch{
+      // audit failures never break the primary mutation
+    }
     return NextResponse.json({success:true,uid,status:parsed.data.status});
   }catch(error){
     console.error('[/api/admin/users/:uid/status] failed:',error instanceof Error?error.message:'unknown');

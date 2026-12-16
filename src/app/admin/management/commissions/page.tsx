@@ -25,7 +25,7 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import LoadingSpinner from '@/components/loading-spinner';
 import {
-  Car, Utensils, Package, Wrench, Baby, Bus, BedDouble,
+  Wrench, Baby, Bus, BedDouble,
   Percent, DollarSign, Save, RefreshCw, Info, TrendingUp,
   ShieldCheck, Zap,
 } from 'lucide-react';
@@ -57,10 +57,7 @@ type FormValues = z.infer<typeof formSchema>;
 
 // ─── Service Icons ───────────────────────────────────────────────────────────
 
-const SERVICE_ICONS: Record<ServiceType, { icon: React.ElementType; color: string; bg: string }> = {
-  ride:     { icon: Car,      color: 'text-blue-600',    bg: 'bg-blue-500/10' },
-  food:     { icon: Utensils, color: 'text-emerald-600', bg: 'bg-emerald-500/10' },
-  parcel:   { icon: Package,  color: 'text-orange-600',  bg: 'bg-orange-500/10' },
+const SERVICE_ICONS: Partial<Record<ServiceType, { icon: React.ElementType; color: string; bg: string }>> = {
   handyman: { icon: Wrench,   color: 'text-purple-600',  bg: 'bg-purple-500/10' },
   nanny:    { icon: Baby,     color: 'text-pink-600',    bg: 'bg-pink-500/10' },
   bus:      { icon: Bus,      color: 'text-amber-600',   bg: 'bg-amber-500/10' },
@@ -72,7 +69,7 @@ const SERVICE_ICONS: Record<ServiceType, { icon: React.ElementType; color: strin
 const EXAMPLE_AMOUNT = 5000;
 
 function CommissionPreview({ percentage, fixedFee, active }: { percentage: number; fixedFee: number; active: boolean }) {
-  const result = calculateCommission('ride', EXAMPLE_AMOUNT, { percentage, fixedFee, active });
+  const result = calculateCommission('handyman', EXAMPLE_AMOUNT, { percentage, fixedFee, active });
   return (
     <div className="mt-4 p-3 rounded-xl bg-secondary/50 border border-border/30">
       <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground mb-2">
@@ -109,7 +106,7 @@ function RateCard({
   isAdmin: boolean;
 }) {
   const service = field.service as ServiceType;
-  const { icon: Icon, color, bg } = SERVICE_ICONS[service] || SERVICE_ICONS.ride;
+  const { icon: Icon, color, bg } = (SERVICE_ICONS[service] ?? SERVICE_ICONS.handyman)!;
   const percentage = watch(`rates.${index}.percentage`) as number;
   const fixedFee   = watch(`rates.${index}.fixedFee`) as number;
   const active     = watch(`rates.${index}.active`) as boolean;
@@ -218,7 +215,7 @@ function RateCard({
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
-const SERVICE_ORDER: ServiceType[] = ['ride', 'food', 'parcel', 'handyman', 'nanny', 'bus', 'hotel'];
+const SERVICE_ORDER: ServiceType[] = ['handyman', 'nanny', 'bus', 'hotel'];
 
 export default function CommissionsPage() {
   const { isAdmin, hasPermission } = useAdmin();
@@ -400,12 +397,11 @@ export default function CommissionsPage() {
           </div>
           <div className="space-y-1">
             <p className="text-sm font-black uppercase tracking-tight">How Commission Rates Apply</p>
-            <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-              Rates are applied at order completion time. <strong>Ride & Parcel</strong>: commission is deducted from the total fare — the partner (pilot/agent) receives the remainder.
-              <strong> Food</strong>: commission is only on the delivery fee — vendors always receive 100% of the food subtotal.
-              <strong> Handyman & Nanny</strong>: commission is deducted from the service fee — the professional receives the remainder.
-              A 3% payment protocol fee is separately applied at the time of mobile money collection.
-            </p>
+              <p className="text-xs text-muted-foreground leading-relaxed font-medium">
+                Rates are applied at order completion time. <strong>Handyman & Nanny</strong>: commission is deducted from the service fee — the professional receives the remainder.
+                <strong>Bus & Hotels</strong>: commission is disabled by default — partners receive 100% of revenue.
+                A 3% payment protocol fee is separately applied at the time of mobile money collection.
+              </p>
           </div>
         </CardContent>
       </Card>

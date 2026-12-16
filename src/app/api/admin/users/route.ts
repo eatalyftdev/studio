@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import type { RowDataPacket } from 'mysql2/promise';
-import { dbQuery } from '@/lib/db/mysql';
 import { adminAuth } from '@/lib/firebase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { ensureFirebaseUserProfile } from '@/lib/auth/mariadb-users';
 import { ROLE_META, type Role } from '@/lib/auth/roles';
 import { requireWebPermission } from '@/lib/auth/web-session';
 import { isAdminRole } from '@/lib/auth/role-canonical';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -20,38 +20,44 @@ const CreateSchema=z.object({
   profile:z.record(z.string(),z.unknown()).optional(),
 });
 
+async function listUsers(): Promise<{
+  id:string;uid:string;email:string;phoneNumber:string;firstName:string;lastName:string;
+  fullName:string;role:string;roles:string[];status:string;kycStatus:string;kycTier:number;
+  walletBalance:number;points:number;
+}[]> {
+  const db = getAdminFirestore();
+  if (!db) return [];
+  const snap = await db.collection('users').orderBy('createdAt','desc').limit(500).get()
+    .catch(() => null);
+  if (!snap) return [];
+  return snap.docs.map(d => {
+    const v = d.data();
+    const roles: string[] = Array.isArray(v.roles) ? v.roles : (v.role ? [v.role] : []);
+    const names = String(v.fullName || '').trim().split(/\s+/);
+    return {
+      id: d.id, uid: d.id,
+      email: String(v.email || ''),
+      phoneNumber: String(v.phoneNumber || v.phone || ''),
+      firstName: names[0] || '',
+      lastName: names.slice(1).join(''),
+      fullName: String(v.fullName || ''),
+      role: roles[0] || '',
+      roles,
+      status: String(v.status || 'active'),
+      kycStatus: String(v.kycStatus || 'unverified'),
+      kycTier: Number(v.kycTier || 0),
+      walletBalance: Number(v.walletBalance || 0),
+      points: Number(v.points || 0),
+    };
+  });
+}
+
 export async function GET(request:NextRequest){
   const gate=await requireWebPermission(request,'users.read');
   if(gate.error)return gate.error;
   try{
-    const rows=await dbQuery<(RowDataPacket & {
-      uid:string;email:string|null;phone:string|null;full_name:string;status:string;
-      profile_json:unknown;roles:string|null;wallet_balance_minor:number|string|null;
-    })[]>(
-      `SELECT u.uid,u.email,u.phone,u.full_name,u.status,u.profile_json,
-              GROUP_CONCAT(DISTINCT r.slug ORDER BY ur.is_primary DESC,r.slug SEPARATOR ',') AS roles,
-              w.available_balance_minor AS wallet_balance_minor
-       FROM users u
-       LEFT JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
-       LEFT JOIN roles r ON r.id=ur.role_id
-       LEFT JOIN wallets w ON w.uid=u.uid
-       GROUP BY u.uid,u.email,u.phone,u.full_name,u.status,u.profile_json,w.available_balance_minor
-       ORDER BY u.created_at DESC LIMIT 500`,
-    );
-    return NextResponse.json({users:rows.map(row=>{
-      let profile:Record<string,unknown>={};
-      if(typeof row.profile_json==='string'){try{profile=JSON.parse(row.profile_json);}catch{}}
-      else if(row.profile_json && typeof row.profile_json==='object')profile=row.profile_json as Record<string,unknown>;
-      const names=row.full_name.trim().split(/\s+/);
-      const roles=(row.roles||'').split(',').filter(Boolean);
-      return {
-        id:row.uid,uid:row.uid,email:row.email||'',phoneNumber:row.phone||'',
-        firstName:names[0]||'',lastName:names.slice(1).join(''),
-        fullName:row.full_name,role:roles[0]||'',roles,status:row.status,
-        kycStatus:profile.kycStatus||'unverified',kycTier:profile.kycTier||0,
-        walletBalance:Number(row.wallet_balance_minor||0),points:Number(profile.points||0),
-      };
-    })},{headers:{'Cache-Control':'no-store, private'}});
+    const users = await listUsers();
+    return NextResponse.json({users},{headers:{'Cache-Control':'no-store, private'}});
   }catch(error){
     console.error('[/api/admin/users] list failed:',error instanceof Error?error.message:'unknown');
     return NextResponse.json({error:'USER_LIST_FAILED'},{status:503});
@@ -66,24 +72,17 @@ export async function POST(request:NextRequest){
   const parsed=CreateSchema.safeParse(raw);
   if(!parsed.success)return NextResponse.json({error:'VALIDATION_ERROR',issues:parsed.error.issues},{status:400});
   const data=parsed.data;
-  const roleRows=await dbQuery<(RowDataPacket & {
-    id:number;slug:string;is_system:number;permission_slug:string|null;
-  })[]>(
-    `SELECT r.id,r.slug,r.is_system,p.slug AS permission_slug
-       FROM roles r
-       LEFT JOIN role_permissions rp ON rp.role_id=r.id
-       LEFT JOIN permissions p ON p.id=rp.permission_id
-      WHERE r.slug=?
-      ORDER BY p.slug`,
-    [data.role],
-  );
-  if(!roleRows.length)return NextResponse.json({error:'INVALID_ROLE'},{status:400});
-  const rolePermissions=new Set(roleRows.map(row=>row.permission_slug).filter((value):value is string=>Boolean(value)));
+
+  const db = getAdminFirestore();
+  const roleDoc = db ? await db.collection('roles').doc(data.role).get().catch(() => null) : null;
+  if (!roleDoc || !roleDoc.exists) return NextResponse.json({error:'INVALID_ROLE'},{status:400});
+  const roleData = roleDoc.data() ?? {};
+  const rolePermissions: string[] = Array.isArray(roleData.permissions) ? roleData.permissions : [];
   const privilegedPermissions=new Set([
     'admins.manage','roles.manage','permissions.manage','roles.assign','users.manage',
     'settings.manage','finance.manage','fees.manage','pricing.manage',
   ]);
-  const requiresSuperAdmin=isAdminRole(data.role)||[...rolePermissions].some(permission=>privilegedPermissions.has(permission));
+  const requiresSuperAdmin=isAdminRole(data.role)||rolePermissions.some(p=>privilegedPermissions.has(p));
   if(requiresSuperAdmin){
     if(gate.auth.role!=='superadmin')return NextResponse.json({error:'FORBIDDEN'},{status:403});
     const adminGate=await requireWebPermission(request,'admins.manage');
@@ -108,6 +107,18 @@ export async function POST(request:NextRequest){
       fullName:data.fullName,role:data.role,emailVerified:false,phoneVerified:false,
       profile:{...(data.profile||{}),provisionedBy:gate.auth.uid,provisionedAt:new Date().toISOString()},
     });
+    try{
+      await writeAdminAuditLog({
+        actorUid: gate.auth.uid,
+        actorRole: gate.auth.role,
+        action: 'user.create',
+        targetType: 'user',
+        targetId: user.uid,
+        details: { email: data.email, role: data.role },
+      });
+    }catch{
+      // audit failures never break the primary mutation
+    }
     return NextResponse.json({success:true,uid:user.uid},{status:201});
   }catch(error){
     if(createdUid)await adminAuth.deleteUser(createdUid).catch(()=>undefined);

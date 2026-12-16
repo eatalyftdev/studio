@@ -1,54 +1,52 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAuth } from '@/lib/api-auth';
-import { dbQuery } from '@/lib/db/mysql';
-import type { RowDataPacket } from 'mysql2/promise';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const TABLES = [
-  'users', 'roles', 'permissions', 'user_roles', 'role_permissions', 'user_sessions',
-  'wallets', 'ledger_accounts', 'ledger_transactions', 'ledger_entries',
+const COLLECTIONS = [
+  'users', 'roles', 'permissions', 'wallets', 'transactions', 'ledger_entries',
   'payment_intents', 'service_payment_links', 'outbox_events', 'boxo_webhook_events',
-  'bus_ticket_settlements', 'audit_logs', 'schema_migrations',
+  'bus_ticket_settlements', 'admin_audit_logs', 'kyc_sessions', 'settings',
 ];
 
 export const GET = withAdminAuth(async (_request: NextRequest) => {
   // This diagnostic endpoint is for protected staging verification only.
   const configuredHost = (() => {
     try {
-      return new URL(process.env.NEXT_PUBLIC_APP_URL || '').hostname.toLowerCase().replace(/^www\\./, '');
+      return new URL(process.env.NEXT_PUBLIC_APP_URL || '').hostname.toLowerCase().replace(/^www\./, '');
     } catch {
       return '';
     }
   })();
-  // Next.js uses NODE_ENV=production for staging builds too. Hide this
-  // diagnostic only on the real production hostname, not staging.eatalyft.cm.
   if (process.env.NODE_ENV === 'production' && configuredHost === 'eatalyft.cm') {
     return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   }
 
   try {
-    const present = await dbQuery<(RowDataPacket & { table_name: string })[]>(
-      `SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'`,
-    );
-    const available = new Set(present.map((row) => row.table_name));
-    const tables = await Promise.all(TABLES.map(async (name) => {
-      if (!available.has(name)) return { name, count: -1, status: 'missing' };
-      const rows = await dbQuery<(RowDataPacket & { n: string | number })[]>(
-        `SELECT COUNT(*) AS n FROM \`${name}\``,
-      );
-      const count = Number(rows[0]?.n || 0);
-      return { name, count, status: count === 0 ? 'empty' : 'populated' };
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
+    const tables = await Promise.all(COLLECTIONS.map(async (name) => {
+      try {
+        const snap = await db.collection(name).limit(1).get().catch(() => null);
+        const countSnap = await db.collection(name).count().get().catch(() => null);
+        const count = countSnap?.data()?.count ?? 0;
+        const present = snap ? 'populated' : 'empty';
+        return { name, count, status: count === 0 ? 'empty' : present };
+      } catch {
+        return { name, count: -1, status: 'missing' };
+      }
     }));
+
     const totalRows = tables.reduce((sum, table) => sum + (table.count > 0 ? table.count : 0), 0);
 
     return NextResponse.json({
-      database: 'MariaDB',
+      database: 'Firestore',
       tables,
       summary: {
-        totalTables: TABLES.length,
+        totalTables: COLLECTIONS.length,
         present: tables.filter((table) => table.status !== 'missing').length,
         missing: tables.filter((table) => table.status === 'missing').length,
         populated: tables.filter((table) => table.status === 'populated').length,

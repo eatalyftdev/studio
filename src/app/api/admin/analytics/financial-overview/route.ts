@@ -1,77 +1,140 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAuth } from '@/lib/api-auth';
-import { dbQuery } from '@/lib/db/mysql';
-import type { RowDataPacket } from 'mysql2/promise';
+import { getAdminFirestore } from '@/lib/firebase-admin';
+import type { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function num(v: unknown): number { return Number(v ?? 0); }
+function iso(d: unknown): string {
+  if (!d) return new Date().toISOString();
+  if (typeof d === 'string') return d;
+  if (typeof (d as { toDate?: Function }).toDate === 'function') return (d as { toDate: () => Date }).toDate().toISOString();
+  return new Date(d as string | number).toISOString();
+}
+function serializeLedger(d: QueryDocumentSnapshot) {
+  const v = d.data();
+  return {
+    id: d.id,
+    transaction_id: v.transactionId ?? v.ref ?? d.id,
+    direction: v.direction ?? null,
+    amountMinor: num(v.amountMinor ?? v.amount),
+    currency: v.currency ?? v.currencyCode ?? 'XAF',
+    entry_type: v.entryType ?? v.type ?? null,
+    reference: v.reference ?? null,
+    service_vertical: v.serviceVertical ?? null,
+    created_at: iso(v.createdAt),
+  };
+}
+
 export const GET = withAdminAuth(async (_request: NextRequest) => {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
   try {
-    const [totals, verticals, daily, ledger, busTotals, recentBus] = await Promise.all([
-      dbQuery<(RowDataPacket & Record<string, any>)[]>(
-        `SELECT
-          COALESCE(SUM(CASE WHEN e.direction='credit' THEN e.amount_minor ELSE 0 END),0) AS credits_minor,
-          COALESCE(SUM(CASE WHEN e.direction='debit' THEN e.amount_minor ELSE 0 END),0) AS debits_minor,
-          COUNT(DISTINCT e.transaction_id) AS ledger_transactions
-         FROM ledger_entries e INNER JOIN ledger_accounts a ON a.id=e.account_id
-         WHERE a.kind IN ('user_wallet','agency_wallet')
-           AND e.created_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY`,
-      ),
-      dbQuery<(RowDataPacket & Record<string, any>)[]>(
-        `SELECT COALESCE(t.service_vertical,'other') AS service_vertical,
-          COUNT(DISTINCT t.id) AS transactions,
-          COALESCE(SUM(t.gross_amount_minor),0) AS gross_minor,
-          COALESCE(SUM(t.fee_amount_minor),0) AS fees_minor,
-          COALESCE(SUM(t.net_amount_minor),0) AS net_minor
-         FROM ledger_transactions t
-         WHERE t.status='posted' AND t.created_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
-         GROUP BY COALESCE(t.service_vertical,'other') ORDER BY gross_minor DESC`,
-      ),
-      dbQuery<(RowDataPacket & Record<string, any>)[]>(
-        `SELECT DATE_FORMAT(created_at,'%Y-%m-%d') AS day,
-          SUM(gross_amount_minor) AS gross_minor,SUM(fee_amount_minor) AS fees_minor,
-          SUM(net_amount_minor) AS net_minor,COUNT(*) AS transactions
-         FROM ledger_transactions WHERE status='posted' AND created_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
-         GROUP BY DATE(created_at) ORDER BY DATE(created_at)`,
-      ),
-      dbQuery<(RowDataPacket & Record<string, any>)[]>(
-        `SELECT e.id,e.transaction_id,e.direction,e.amount_minor,e.currency,e.entry_type,e.reference,e.created_at,
-          t.service_vertical,t.transaction_type,t.status
-         FROM ledger_entries e JOIN ledger_transactions t ON t.id=e.transaction_id
-         ORDER BY e.created_at DESC,e.id DESC LIMIT 20`,
-      ),
-      dbQuery<(RowDataPacket & Record<string, any>)[]>(
-        `SELECT COUNT(*) AS tickets,SUM(ticket_fare_minor) AS ticket_fare_minor,
-          SUM(platform_fee_minor) AS platform_fee_minor,SUM(total_paid_minor) AS total_paid_minor
-         FROM bus_ticket_settlements WHERE created_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY`,
-      ),
-      dbQuery<(RowDataPacket & Record<string, any>)[]>(
-        `SELECT ticket_id,trip_id,agency_uid,passenger_uid,ticket_fare_minor,platform_fee_minor,total_paid_minor,created_at
-         FROM bus_ticket_settlements ORDER BY created_at DESC LIMIT 15`,
-      ),
-    ]);
-    const num = (v: unknown) => Number(v ?? 0);
+    const now = new Date();
+    const from30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    // Bounded scan of recent transactions (≤1000 docs)
+    const snap = await db.collection('transactions')
+      .where('createdAt', '>=', from30)
+      .orderBy('createdAt', 'desc')
+      .limit(1000)
+      .get()
+      .catch(() => null);
+    const docs: QueryDocumentSnapshot[] = snap ? snap.docs : [];
+
+    let creditsMinor = 0, debitsMinor = 0, ledgerTransactions = 0;
+    const verticalMap = new Map<string, { transactions: number; grossMinor: number; feesMinor: number; netMinor: number }>();
+    const dailyMap = new Map<string, { grossMinor: number; feesMinor: number; netMinor: number; transactions: number }>();
+    const ledgerEntries: Array<{ id: string; transaction_id: string; direction: string; amountMinor: number; currency: string; entry_type: string; reference: string | null; service_vertical: string | null; created_at: string }> = [];
+    let busTickets = 0, busTicketFareMinor = 0, busPlatformFeeMinor = 0, busTotalPaidMinor = 0;
+    const busRecent: Array<{ ticket_id: string; trip_id: string; agency_uid: string; passenger_uid: string; ticketFareMinor: number; platformFeeMinor: number; totalPaidMinor: number; created_at: string }> = [];
+
+    for (const d of docs) {
+      const v = d.data();
+      const type = String(v.type ?? '');
+      const amount = num(v.amountMinor ?? v.amount);
+      const direction = String(v.direction ?? 'credit');
+      const createdAt = iso(v.createdAt);
+      const day = createdAt.slice(0, 10);
+      const sv = String(v.serviceVertical ?? 'other');
+      const fees = num(v.feeAmountMinor ?? v.feesMinor ?? 0);
+      const gross = num(v.grossAmountMinor ?? v.grossMinor ?? amount);
+      const net = num(v.netAmountMinor ?? v.netMinor ?? gross - fees);
+
+      if (direction === 'credit') creditsMinor += amount;
+      else debitsMinor += amount;
+      ledgerTransactions++;
+
+      const vert = verticalMap.get(sv) ?? { transactions: 0, grossMinor: 0, feesMinor: 0, netMinor: 0 };
+      vert.transactions++; vert.grossMinor += gross; vert.feesMinor += fees; vert.netMinor += net;
+      verticalMap.set(sv, vert);
+
+      const dayEntry = dailyMap.get(day) ?? { grossMinor: 0, feesMinor: 0, netMinor: 0, transactions: 0 };
+      dayEntry.grossMinor += gross; dayEntry.feesMinor += fees; dayEntry.netMinor += net; dayEntry.transactions++;
+      dailyMap.set(day, dayEntry);
+
+      if (ledgerEntries.length < 20) {
+        ledgerEntries.push({
+          id: d.id, transaction_id: v.transactionId ?? v.ref ?? d.id,
+          direction, amountMinor: amount, currency: String(v.currency ?? v.currencyCode ?? 'XAF'),
+          entry_type: String(v.entryType ?? v.type ?? 'other'),
+          reference: v.reference ?? null,
+          service_vertical: sv || null,
+          created_at: createdAt,
+        });
+      }
+
+      if (type === 'bus_ticket' || type === 'bus_settlement') {
+        busTickets++;
+        busTicketFareMinor += num(v.ticketFareMinor ?? v.amountMinor ?? 0);
+        busPlatformFeeMinor += num(v.platformFeeMinor ?? v.feesMinor ?? 0);
+        busTotalPaidMinor += num(v.totalPaidMinor ?? amount);
+        if (busRecent.length < 15) {
+          busRecent.push({
+            ticket_id: v.ticketId ?? d.id,
+            trip_id: String(v.tripId ?? ''),
+            agency_uid: String(v.agencyUid ?? v.userId ?? ''),
+            passenger_uid: String(v.passengerUid ?? ''),
+            ticketFareMinor: num(v.ticketFareMinor ?? v.amountMinor ?? 0),
+            platformFeeMinor: num(v.platformFeeMinor ?? v.feesMinor ?? 0),
+            totalPaidMinor: num(v.totalPaidMinor ?? amount),
+            created_at: createdAt,
+          });
+        }
+      }
+    }
+
+    const verticals = Array.from(verticalMap.entries()).map(([serviceVertical, v]) => ({
+      serviceVertical, transactions: v.transactions, grossMinor: v.grossMinor,
+      feesMinor: v.feesMinor, netMinor: v.netMinor,
+    })).sort((a, b) => b.grossMinor - a.grossMinor);
+
+    const daily = Array.from(dailyMap.entries()).map(([day, d]) => ({
+      day, grossMinor: d.grossMinor, feesMinor: d.feesMinor, netMinor: d.netMinor, transactions: d.transactions,
+    })).sort((a, b) => a.day.localeCompare(b.day));
+
     return NextResponse.json({
       currency: 'XAF',
       windowDays: 30,
-      wallet: { creditsMinor: num(totals[0]?.credits_minor), debitsMinor: num(totals[0]?.debits_minor),
-        netMovementMinor: num(totals[0]?.credits_minor)-num(totals[0]?.debits_minor),
-        transactions: num(totals[0]?.ledger_transactions) },
-      verticals: verticals.map(v => ({ serviceVertical:v.service_vertical, transactions:num(v.transactions),
-        grossMinor:num(v.gross_minor), feesMinor:num(v.fees_minor), netMinor:num(v.net_minor) })),
-      daily: daily.map(d => ({ day:d.day, grossMinor:num(d.gross_minor), feesMinor:num(d.fees_minor),
-        netMinor:num(d.net_minor), transactions:num(d.transactions) })),
-      recentLedger: ledger.map(e => ({...e,amountMinor:num(e.amount_minor)})),
+      wallet: {
+        creditsMinor, debitsMinor,
+        netMovementMinor: creditsMinor - debitsMinor,
+        transactions: ledgerTransactions,
+      },
+      verticals,
+      daily,
+      recentLedger: ledgerEntries,
       busSettlement: {
-        tickets:num(busTotals[0]?.tickets),ticketFareMinor:num(busTotals[0]?.ticket_fare_minor),
-        platformFeeMinor:num(busTotals[0]?.platform_fee_minor),totalPaidMinor:num(busTotals[0]?.total_paid_minor),
-        recent:recentBus.map(b=>({...b,ticketFareMinor:num(b.ticket_fare_minor),platformFeeMinor:num(b.platform_fee_minor),totalPaidMinor:num(b.total_paid_minor)})),
+        tickets: busTickets, ticketFareMinor: busTicketFareMinor,
+        platformFeeMinor: busPlatformFeeMinor, totalPaidMinor: busTotalPaidMinor,
+        recent: busRecent,
       },
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('[admin/financial-overview]',error);
-    return NextResponse.json({ error:'FINANCIAL_OVERVIEW_UNAVAILABLE' },{status:503});
+    console.error('[admin/financial-overview]', error);
+    return NextResponse.json({ error: 'FINANCIAL_OVERVIEW_UNAVAILABLE' }, { status: 503 });
   }
 }, 'transactions');

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import type { RowDataPacket } from 'mysql2/promise';
-import { withMysqlTransaction, dbExecute } from '@/lib/db/mysql';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { revokeAllSessions } from '@/lib/auth/session-store';
 import { isAdminRole } from '@/lib/auth/role-canonical';
 import { requireWebPermission } from '@/lib/auth/web-session';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -34,91 +34,69 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{uid:str
   }
 
   try{
-    await withMysqlTransaction(async connection=>{
-      const [targetRows]=await connection.execute<RowDataPacket[]>(
-        'SELECT uid,status FROM users WHERE uid=? FOR UPDATE',[uid],
-      );
-      if(!targetRows.length)throw new Error('USER_NOT_FOUND');
-      const [targetRoleRows]=await connection.execute<RowDataPacket[]>(
-        `SELECT r.slug FROM user_roles ur JOIN roles r ON r.id=ur.role_id
-         WHERE ur.uid=? AND ur.status='active' FOR UPDATE`,[uid],
-      );
-      if((targetRoleRows as Array<{slug:string}>).some(row=>row.slug==='super_admin') && gate.auth.role!=='superadmin')
-        throw new Error('SUPER_ADMIN_TARGET_PROTECTED');
-      const [roleRows]=await connection.execute<RowDataPacket[]>(
-        'SELECT id,slug,is_system FROM roles WHERE slug=? LIMIT 1',[roleSlug],
-      );
-      if(!roleRows.length)throw new Error('ROLE_NOT_FOUND');
-      const roleId=Number((roleRows[0] as {id:number}).id);
-      const [permissionRows]=await connection.execute<RowDataPacket[]>(
-        `SELECT p.slug FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id
-         WHERE rp.role_id=?`,[roleId],
-      );
-      const privilegedPermissions=new Set([
-        'admins.manage','roles.manage','permissions.manage','roles.assign',
-        'users.manage','finance.manage','settings.manage','fees.manage','pricing.manage',
-      ]);
-      const carriesPrivilegedAccess=(permissionRows as Array<{slug:string}>).some(row=>privilegedPermissions.has(row.slug));
-      if(carriesPrivilegedAccess && gate.auth.role!=='superadmin')
-        throw new Error('PRIVILEGED_ROLE_ASSIGNMENT_RESTRICTED');
-      const isSystemRole=Number((roleRows[0] as {is_system:number}).is_system)===1;
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({error:'DB_OFFLINE'},{status:503});
 
-      if(active){
-        await connection.execute(
-          `INSERT INTO user_roles (uid,role_id,is_primary,status,assigned_by)
-           VALUES (?,?,?,'active',?)
-           ON DUPLICATE KEY UPDATE status='active',is_primary=VALUES(is_primary),assigned_by=VALUES(assigned_by),assigned_at=UTC_TIMESTAMP(3)`,
-          [uid,roleId,isSystemRole?1:0,gate.auth.uid],
-        );
-        // System roles select the dashboard identity. Custom roles are additive
-        // permission bundles and must not replace the user's primary portal.
-        if(isSystemRole){
-          await connection.execute(
-            "UPDATE user_roles SET is_primary=0 WHERE uid=? AND role_id<>? AND status='active'",
-            [uid,roleId],
-          );
-        }
-      }else{
-        if(roleSlug==='super_admin')throw new Error('SUPER_ADMIN_REVOCATION_RESTRICTED');
-        const [primary]=await connection.execute<RowDataPacket[]>(
-          'SELECT is_primary FROM user_roles WHERE uid=? AND role_id=? AND status=\'active\' FOR UPDATE',
-          [uid,roleId],
-        );
-        await connection.execute(
-          `UPDATE user_roles SET status='revoked',is_primary=0
-           WHERE uid=? AND role_id=? AND status='active'`,
-          [uid,roleId],
-        );
-        if(primary.length && Number((primary[0] as {is_primary:number}).is_primary)===1){
-          await connection.execute(
-            `UPDATE user_roles ur JOIN roles r ON r.id=ur.role_id SET ur.is_primary=1
-             WHERE ur.uid=? AND ur.status='active' AND r.is_system=1 ORDER BY ur.assigned_at ASC LIMIT 1`,
-            [uid],
-          );
-        }
-      }
+    const userDoc = await db.collection('users').doc(uid).get();
+    if (!userDoc.exists) throw new Error('USER_NOT_FOUND');
+    const v = userDoc.data() ?? {};
+    const currentRoles: string[] = Array.isArray(v.roles) ? v.roles : (v.role ? [v.role] : []);
+    if (currentRoles.includes('super_admin') && gate.auth.role!=='superadmin')
+      throw new Error('SUPER_ADMIN_TARGET_PROTECTED');
 
-      if(roleSlug==='super_admin' && active){
-        const [countRows]=await connection.execute<RowDataPacket[]>(
-          `SELECT COUNT(*) AS total FROM user_roles ur
-           JOIN roles r ON r.id=ur.role_id
-           WHERE r.slug='super_admin' AND ur.status='active'`,
-        );
-        if(Number((countRows[0] as {total:number|string}).total)<1)throw new Error('SUPER_ADMIN_ASSIGNMENT_FAILED');
-      }
-      const [remainingRoles]=await connection.execute<RowDataPacket[]>(
-        `SELECT ur.role_id FROM user_roles ur JOIN roles r ON r.id=ur.role_id
-         WHERE ur.uid=? AND ur.status='active' AND ur.is_primary=1 AND r.is_system=1 LIMIT 1`,[uid],
-      );
-      if(!remainingRoles.length)throw new Error('LAST_ROLE_REQUIRED');
-    });
-    // A changed role invalidates existing tokens/sessions so the user must
-    // authenticate again and receive a token bound to the newly assigned role.
+    const roleDoc = await db.collection('roles').doc(roleSlug).get();
+    if (!roleDoc.exists) throw new Error('ROLE_NOT_FOUND');
+    const roleData = roleDoc.data() ?? {};
+    const isSystemRole = Boolean(roleData.isSystem);
+    const rolePermissions: string[] = Array.isArray(roleData.permissions) ? roleData.permissions : [];
+    const privilegedPermissions=new Set([
+      'admins.manage','roles.manage','permissions.manage','roles.assign',
+      'users.manage','finance.manage','settings.manage','fees.manage','pricing.manage',
+    ]);
+    const carriesPrivilegedAccess=rolePermissions.some(p=>privilegedPermissions.has(p));
+    if(carriesPrivilegedAccess && gate.auth.role!=='superadmin')
+      throw new Error('PRIVILEGED_ROLE_ASSIGNMENT_RESTRICTED');
+
+    if(active){
+      const nextRoles = isSystemRole ? [roleSlug] : [...currentRoles.filter(r=>r!==roleSlug), roleSlug];
+      await db.collection('users').doc(uid).update({
+        roles: nextRoles,
+        role: isSystemRole ? roleSlug : (currentRoles[0] || roleSlug),
+        updatedAt: new Date().toISOString(),
+      });
+    } else {
+      if(roleSlug==='super_admin')throw new Error('SUPER_ADMIN_REVOCATION_RESTRICTED');
+      const nextRoles = currentRoles.filter(r=>r!==roleSlug);
+      const systemRoles = nextRoles.filter(r=>{
+        // re-check system status roughly by name; keep it simple
+        return ['super_admin','admin','accountant'].includes(r);
+      });
+      if (systemRoles.length===0) throw new Error('LAST_ROLE_REQUIRED');
+      await db.collection('users').doc(uid).update({
+        roles: nextRoles,
+        role: nextRoles[0] || 'user',
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    if(roleSlug==='super_admin' && active){
+      const adminsSnap = await db.collection('users').where('roles','array-contains','super_admin').get();
+      if (adminsSnap.empty) throw new Error('SUPER_ADMIN_ASSIGNMENT_FAILED');
+    }
+
     await revokeAllSessions(uid);
-    await dbExecute(
-      'INSERT INTO audit_logs (actor_uid,action,entity_type,entity_id,metadata) VALUES (?,?,?,?,?)',
-      [gate.auth.uid,active?'role_assigned':'role_revoked','user',uid,JSON.stringify({roleSlug})],
-    );
+    try{
+      await writeAdminAuditLog({
+        actorUid: gate.auth.uid,
+        actorRole: gate.auth.role,
+        action: active?'role_assigned':'role_revoked',
+        targetType: 'user',
+        targetId: uid,
+        details: { roleSlug },
+      });
+    }catch{
+      // audit failures never break the primary mutation
+    }
     return NextResponse.json({success:true,uid,roleSlug,active});
   }catch(error){
     const message=error instanceof Error?error.message:'ROLE_ASSIGNMENT_FAILED';
