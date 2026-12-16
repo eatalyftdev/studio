@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
         !isStaffRole(firestoreRole) ||
         firestoreRole !== role ||
         adminData.active === false ||
-        ['suspended', 'inactive', 'disabled'].includes(String(adminData.status || '').toLowerCase())
+        String(adminData.status || 'active').toLowerCase() !== 'active'
       ) {
         return NextResponse.json({ user: null }, { status: 200 });
       }
