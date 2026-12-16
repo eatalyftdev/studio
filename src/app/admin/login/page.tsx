@@ -84,6 +84,11 @@ function AdminLoginForm() {
     try {
       const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim().toLowerCase(), password);
       const idToken = await getIdToken(credential.user, true);
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken, role: 'admin', platform: 'web' }),
+      });
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -95,6 +100,7 @@ function AdminLoginForm() {
 
       const session = await res.json();
       const role = canonicalRole(session?.role);
+      const mustChangePassword = session?.mustChangePassword === true;
 
       if (!isStaffRole(role)) {
         await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
