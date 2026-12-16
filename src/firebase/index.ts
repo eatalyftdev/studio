@@ -7,7 +7,7 @@ import { firebaseConfig } from '@/firebase/config';
 import { FIRESTORE_DATABASE_ID, assertFirestoreDatabaseForEnvironment, firebaseDeploymentEnvironment } from '@/lib/firebase/database-id';
 
 /**
- * Initializes the Firebase Firestore client (Auth is now Supabase).
+ * Initializes the Firebase client SDKs used by the application.
  */
 export function initializeFirebase() {
   if (getApps().length > 0) {
@@ -55,7 +55,7 @@ export function getSdks(firebaseApp: FirebaseApp) {
   return { firebaseApp, firestore };
 }
 
-/** Stub — analytics not used in Supabase era */
+/** Analytics is currently disabled for the Firebase client. */
 export async function initializeAnalytics(_app: FirebaseApp) {
   return null;
 }
