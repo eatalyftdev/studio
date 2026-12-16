@@ -19,7 +19,6 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
-import { supabase } from '@/lib/supabase/client';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { setSessionFromIdToken, clearSessionCookie } from '@/lib/session-client';
 
@@ -117,25 +116,6 @@ async function buildCompatUser(fbUser: FirebaseUser): Promise<CompatUser> {
           phoneNumber = phoneNumber ?? p.phoneNumber;
           photoURL    = photoURL ?? p.photoURL;
         }
-      }
-    } catch {}
-  }
-
-  // Last resort: Supabase profiles table (legacy migration data)
-  if (!role) {
-    try {
-      const { data } = await supabase
-        .from('profiles')
-        .select('role, status, display_name, phone, photo_url')
-        .or(`id.eq.${fbUser.uid},firebase_uid.eq.${fbUser.uid}`)
-        .single();
-      if (data) {
-        const p = data as any;
-        role        = p.role;
-        status      = p.status ?? 'active';
-        displayName = displayName ?? p.display_name;
-        phoneNumber = phoneNumber ?? p.phone;
-        photoURL    = photoURL ?? p.photo_url;
       }
     } catch {}
   }
