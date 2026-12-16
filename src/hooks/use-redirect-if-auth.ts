@@ -10,7 +10,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
-import { supabase } from '@/lib/supabase/client';
+import { canonicalRole } from '@/lib/auth/role-canonical';
 import { setSessionFromIdToken } from '@/lib/session-client';
 
 export interface RedirectIfAuthResult {
@@ -42,23 +42,21 @@ export function useRedirectIfAuth(): RedirectIfAuthResult {
         await setSessionFromIdToken(token);
       } catch {}
 
-      // Use cached role first; fall back to a fresh Supabase query
-      let role = user.role ?? 'user';
-      if (!user.role) {
+      // Resolve the canonical role from the Firebase-backed session endpoint.
+      let role = user.role ?? '';
+      if (!role) {
         try {
-          const { data } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.uid)
-            .single();
-          role = (data as any)?.role ?? 'user';
+          const response = await fetch('/api/auth/me', { cache: 'no-store' });
+          if (response.ok) {
+            const payload = await response.json();
+            role = payload?.user?.role ?? '';
+          }
         } catch {}
       }
 
-      switch (role) {
+      switch (canonicalRole(role)) {
         case 'admin':
-        case 'super_admin':
-        case 'superAdmin':     go(subUrl('admin',    '/dashboard')); break;
+        case 'superadmin':     go(subUrl('admin',    '/dashboard')); break;
         case 'dispatch':
         case 'dispatcher':     go(subUrl('dispatch', '/dashboard')); break;
         case 'vendor':         go(subUrl('vendor',   '/dashboard')); break;
