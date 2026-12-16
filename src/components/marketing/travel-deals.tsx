@@ -24,6 +24,7 @@ interface TravelDeal {
 export function TravelDeals() {
   const [deals, setDeals] = React.useState<TravelDeal[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -31,9 +32,14 @@ export function TravelDeals() {
       try {
         const res = await fetch('/api/public/travel-deals', { cache: 'no-store' });
         const j = await res.json().catch(() => ({}));
-        if (!cancelled && Array.isArray(j.deals)) setDeals(j.deals);
+        if (!cancelled && res.ok && j.source !== 'unavailable' && j.source !== 'error' && Array.isArray(j.deals)) {
+          setDeals(j.deals);
+          setError(false);
+        } else if (!cancelled) {
+          setError(true);
+        }
       } catch {
-        // silent — empty state handles it
+        if (!cancelled) setError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -66,6 +72,15 @@ export function TravelDeals() {
           className="mb-12"
         />
 
+        {error ? (
+          <p role="status" className="rounded-2xl border border-border bg-muted/30 px-5 py-10 text-center text-sm text-muted-foreground">
+            Travel deals are temporarily unavailable. Please check back shortly.
+          </p>
+        ) : deals.length === 0 ? (
+          <p role="status" className="rounded-2xl border border-dashed border-border bg-muted/20 px-5 py-10 text-center text-sm text-muted-foreground">
+            No published travel deals are available right now.
+          </p>
+        ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {deals.map((deal) => (
             <div
@@ -120,6 +135,7 @@ export function TravelDeals() {
             </div>
           ))}
         </div>
+        )}
       </div>
     </section>
   );

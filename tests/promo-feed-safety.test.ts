@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { audienceOk } from '../src/app/api/promotions/feed/route';
+import { audienceOk } from '../src/lib/promos/audience';
 
 const ROOT = process.cwd();
 const FEED = path.join(ROOT, 'src/app/api/promotions/feed/route.ts');

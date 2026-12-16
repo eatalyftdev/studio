@@ -182,16 +182,6 @@ const SHOWCASE_SCREENS: ShowcaseScreen[] = [
     ],
   },
   {
-    label: 'FX Convert',
-    heading: '624.5',
-    amount: 'USD → XAF',
-    rows: [
-      { icon: TrendingUp, text: 'Converted $100', amount: '+62 450 XAF', positive: true },
-      { icon: Send, text: 'Sent to Douala', amount: '-30 000 XAF' },
-      { icon: Gift, text: 'Gift received', amount: '+25 000 XAF', positive: true },
-    ],
-  },
-  {
     label: 'Bill Payments',
     heading: '3 bills',
     amount: 'paid this month',
