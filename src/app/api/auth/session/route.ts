@@ -124,7 +124,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       if (staffRole) {
         if (adminData && (
           adminData.active === false ||
-          ['suspended', 'inactive', 'disabled'].includes(String(adminData.status || '').toLowerCase())
+          String(adminData.status || 'active').toLowerCase() !== 'active'
         )) {
           return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your staff account has been suspended. Please contact EataLyft support.' }, { status: 403 });
         }
