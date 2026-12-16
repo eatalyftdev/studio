@@ -16,7 +16,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Lock, ShieldCheck, Users, Trash2, Edit3, Save, Loader2, Activity } from 'lucide-react';
-import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 const PERMISSION_GROUPS = [
   { id: 'fleet_personnel', label: 'Fleet & Personnel', permissions: ['users', 'dispatch', 'accountants', 'drivers', 'agents', 'vendors', 'influencers'] },
@@ -76,18 +75,6 @@ export default function RolesPage() {
   const hasRolesRead = hasPermission('roles.read');
   const hasRolesManage = hasPermission('roles.manage');
 
-  const audit = useCallback(async (action: string, targetType: string, targetId: string, details?: Record<string, unknown>) => {
-    await writeAdminAuditLog({
-      actorUid: user?.uid || '',
-      actorEmail: user?.email || null,
-      actorRole: user?.role || null,
-      action,
-      targetType,
-      targetId,
-      details,
-    });
-  }, [user]);
-
   const groupedPermissions = useMemo(() => {
     const set = new Set(allPermissions);
     return PERMISSION_GROUPS.map(g => ({
@@ -119,7 +106,6 @@ export default function RolesPage() {
       const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || 'ROLE_CREATE_FAILED');
       toast({ title: 'Role Created', description: `${data.name} provisioned.` });
-      await audit('role.create', 'role', result.id || data.slug, { slug: data.slug, permissions: data.permissions });
       setCreateOpen(false);
       createForm.reset();
       await loadRoles();
@@ -142,7 +128,6 @@ export default function RolesPage() {
       const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || 'ROLE_UPDATE_FAILED');
       toast({ title: 'Role Updated', description: `${editRole.name} saved.` });
-      await audit('role.update', 'role', String(editRole.id), { slug: editRole.slug, ...data });
       setEditRole(null);
       editForm.reset();
       await loadRoles();
@@ -161,7 +146,6 @@ export default function RolesPage() {
       const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || 'ROLE_DELETE_FAILED');
       toast({ title: 'Role Deleted', description: `${deleteTarget.name} removed.` });
-      await audit('role.delete', 'role', String(deleteTarget.id), { slug: deleteTarget.slug });
       setDeleteTarget(null);
       await loadRoles();
     } catch (err) {

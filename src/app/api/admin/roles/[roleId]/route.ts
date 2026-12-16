@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2/promise';
 import { withMysqlTransaction } from '@/lib/db/mysql';
 import { requireWebPermission } from '@/lib/auth/web-session';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -16,6 +17,7 @@ const UpdateSchema=z.object({
 export async function PATCH(request:NextRequest,context:{params:Promise<{roleId:string}>}){
   const gate=await requireWebPermission(request,'roles.manage');
   if(gate.error)return gate.error;
+  const auth=gate.auth;
   const {roleId}=await context.params;
   if(!/^\d+$/.test(roleId))return NextResponse.json({error:'INVALID_ROLE_ID'},{status:400});
   let raw:unknown;
@@ -51,6 +53,18 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{roleId:
         }
       }
     });
+    try{
+      await writeAdminAuditLog({
+        actorUid: auth.uid,
+        actorRole: auth.role,
+        action: 'role.update',
+        targetType: 'role',
+        targetId: roleId,
+        details: { ...parsed.data },
+      });
+    }catch{
+      // audit failures never break the primary mutation
+    }
     return NextResponse.json({success:true,roleId:Number(roleId)});
   }catch(error){
     const message=error instanceof Error?error.message:'ROLE_UPDATE_FAILED';
@@ -62,6 +76,7 @@ export async function PATCH(request:NextRequest,context:{params:Promise<{roleId:
 export async function DELETE(request:NextRequest,context:{params:Promise<{roleId:string}>}){
   const gate=await requireWebPermission(request,'roles.manage');
   if(gate.error)return gate.error;
+  const auth=gate.auth;
   const {roleId}=await context.params;
   if(!/^\d+$/.test(roleId))return NextResponse.json({error:'INVALID_ROLE_ID'},{status:400});
   try{
@@ -77,6 +92,18 @@ export async function DELETE(request:NextRequest,context:{params:Promise<{roleId
       if(assigned.length)throw new Error('ROLE_IN_USE');
       await connection.execute('DELETE FROM roles WHERE id=?',[Number(roleId)]);
     });
+    try{
+      await writeAdminAuditLog({
+        actorUid: auth.uid,
+        actorRole: auth.role,
+        action: 'role.delete',
+        targetType: 'role',
+        targetId: roleId,
+        details: {},
+      });
+    }catch{
+      // audit failures never break the primary mutation
+    }
     return NextResponse.json({success:true});
   }catch(error){
     const message=error instanceof Error?error.message:'ROLE_DELETE_FAILED';

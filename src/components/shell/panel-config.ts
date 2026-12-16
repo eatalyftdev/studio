@@ -141,6 +141,7 @@ export const adminPanel: PanelConfig = {
       label: 'Boxo Mini-Apps & Reconciliation', labelKey: 'pg_boxo',
       items: [
         { href: '/admin/content/boxo-miniapps', label: 'Boxo Mini-Apps', icon: Smartphone, permission: 'content' },
+        { href: '/admin/content/boxo-reconciliation', label: 'Boxo Reconciliation', icon: Calculator, permission: 'content' },
         { href: '/admin/management/boxo-orders', label: 'Boxo Orders', icon: ShoppingCart, permission: 'content' },
         { href: '/admin/management/giftcards', label: 'Gift Card Inventory', icon: Gift, permission: 'content' },
       ],

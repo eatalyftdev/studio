@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2/promise';
 import { dbQuery, withMysqlTransaction } from '@/lib/db/mysql';
 import { requireWebPermission } from '@/lib/auth/web-session';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -50,6 +51,7 @@ export async function GET(request:NextRequest){
 export async function POST(request:NextRequest){
   const gate=await requireWebPermission(request,'roles.manage');
   if(gate.error)return gate.error;
+  const auth=gate.auth;
   let raw:unknown;
   try{raw=await request.json();}catch{return NextResponse.json({error:'INVALID_JSON'},{status:400});}
   const parsed=CreateSchema.safeParse(raw);
@@ -76,6 +78,18 @@ export async function POST(request:NextRequest){
       }
       return roleId;
     });
+    try{
+      await writeAdminAuditLog({
+        actorUid: auth.uid,
+        actorRole: auth.role,
+        action: 'role.create',
+        targetType: 'role',
+        targetId: String(id),
+        details: { slug: parsed.data.slug, permissions: parsed.data.permissions },
+      });
+    }catch{
+      // audit failures never break the primary mutation
+    }
     return NextResponse.json({success:true,id},{status:201});
   }catch(error){
     const message=error instanceof Error?error.message:'ROLE_CREATE_FAILED';
