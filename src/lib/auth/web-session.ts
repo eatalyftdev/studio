@@ -1,17 +1,16 @@
 /**
  * Server-side authorization for cookie-authenticated web/admin routes.
- * The signed cookie identifies the session; MariaDB revalidates session,
- * account status, assigned role and permission on every request.
+ * The signed cookie identifies the session; Firebase Firestore revalidates
+ * account status, assigned role and permissions on every request.
  *
  * Staff roles (super_admin/admin/wallet_operator/finance_reviewer/support/accountant)
- * are resolved via Firestore `admins/{uid}` when they are not present in the
- * MariaDB `users` table — staff never require a `users/{uid}` customer doc.
+ * are resolved exclusively via Firestore `admins/{uid}`; staff never require
+ * a `users/{uid}` customer document.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import type { RowDataPacket } from 'mysql2/promise';
-import { dbQuery } from '@/lib/db/mysql';
 import { validateSession } from '@/lib/auth/session-store';
-import { canonicalRole, isAdminRole } from '@/lib/auth/role-canonical';
+import { canonicalRole, isAdminRole, isStaffRole } from '@/lib/auth/role-canonical';
+import { isSessionRecordValid } from '@/lib/auth/session-claims';
 import { SESSION_COOKIE, verifySession } from '@/lib/session-jwt';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 
@@ -22,12 +21,6 @@ export interface WebAuthContext {
   sessionId:string;
   permissions:Set<string>;
 }
-
-type AuthRow = RowDataPacket & {
-  status:string;
-  role_slug:string;
-  permission_slug:string|null;
-};
 
 const STAFF_PERMISSION_DEFAULTS: Record<string, string[]> = {
   superadmin: ['*'],
@@ -42,31 +35,28 @@ export async function getWebAuthContext(request:NextRequest):Promise<WebAuthCont
   const token=request.cookies.get(SESSION_COOKIE)?.value;
   const claims=await verifySession(token);
   if(!claims?.uid || !claims.jti || !claims.role)return null;
-  const session=await validateSession(claims.jti);
-  if(!session || session.uid!==claims.uid || canonicalRole(session.role)!==canonicalRole(claims.role))return null;
+  const session=await validateSession(claims.jti, claims.uid);
+  if(!isSessionRecordValid(session, { uid: claims.uid, role: claims.role }))return null;
 
+  const db = getAdminFirestore();
+  if (!db) return null;
   const role = canonicalRole(claims.role);
 
   // ── Staff roles resolve via Firestore admins/{uid}, never requiring users/{uid} ──
   if (isAdminRole(role)) {
-    let permissions: string[] = STAFF_PERMISSION_DEFAULTS[role] ?? [];
-
-    const db = getAdminFirestore();
-    if (db) {
-      try {
-        const doc = await db.collection('admins').doc(claims.uid).get();
-        if (doc.exists) {
-          const data = doc.data() || {};
-          if (Array.isArray(data.permissions)) {
-            permissions = data.permissions.filter((p: unknown): p is string => typeof p === 'string');
-          } else if (role === 'superadmin' || role === 'admin') {
-            permissions = ['*'];
-          }
-        }
-      } catch {
-        /* fall through to session-claims defaults */
-      }
-    }
+    const adminDoc = await db.collection('admins').doc(claims.uid).get();
+    if (!adminDoc.exists) return null;
+    const data = adminDoc.data() || {};
+    const storedRole = canonicalRole(data.role);
+    if (
+      !isStaffRole(storedRole) || storedRole !== role || data.active === false ||
+      ['suspended', 'inactive', 'disabled'].includes(String(data.status || '').toLowerCase())
+    ) return null;
+    const permissions: string[] = Array.isArray(data.permissions)
+      ? data.permissions.filter((p: unknown): p is string => typeof p === 'string')
+      : (role === 'superadmin' || role === 'admin')
+        ? ['*']
+        : (STAFF_PERMISSION_DEFAULTS[role] ?? []);
 
     return {
       uid:claims.uid,
@@ -77,27 +67,21 @@ export async function getWebAuthContext(request:NextRequest):Promise<WebAuthCont
     };
   }
 
-  // ── Non-staff (customer, vendor, driver, etc.) resolve via MariaDB users table ──
-  const rows=await dbQuery<AuthRow[]>(
-    `SELECT u.status,r.slug AS role_slug,p.slug AS permission_slug
-     FROM users u
-     INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
-     INNER JOIN roles r ON r.id=ur.role_id
-     LEFT JOIN role_permissions rp ON rp.role_id=r.id
-     LEFT JOIN permissions p ON p.id=rp.permission_id
-     WHERE u.uid=? AND u.status='active'`,
-    [claims.uid],
-  );
-  const roleRow=rows.find(row=>canonicalRole(row.role_slug)===canonicalRole(claims.role));
-  if(!roleRow)return null;
+  // Non-staff users are resolved from Firebase, not MariaDB.
+  const userDoc = await db.collection('users').doc(claims.uid).get();
+  if (!userDoc.exists) return null;
+  const userData = userDoc.data() || {};
+  const storedRole = canonicalRole(userData.role || role);
+  if (isStaffRole(storedRole) || storedRole !== role || String(userData.status || 'active').toLowerCase() !== 'active') return null;
+  const permissions = Array.isArray(userData.permissions)
+    ? userData.permissions.filter((p: unknown): p is string => typeof p === 'string')
+    : [];
   return {
-    uid:claims.uid,
-    role:canonicalRole(roleRow.role_slug),
-    roleSlug:roleRow.role_slug,
-    sessionId:claims.jti,
-    permissions:new Set(rows
-      .filter(row=>row.permission_slug)
-      .map(row=>String(row.permission_slug))),
+    uid: claims.uid,
+    role: storedRole,
+    roleSlug: storedRole,
+    sessionId: claims.jti,
+    permissions: new Set(permissions),
   };
 }
 
