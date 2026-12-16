@@ -18,7 +18,7 @@ export const ADMIN_ROLES = new Set(['superadmin', 'admin', 'support', 'accountan
  * Super admins and operators have no customer profile and no personal
  * wallet; the platform treasury lives in `platform_treasury/main`.
  */
-export const STAFF_ROLES = new Set(['superadmin', 'admin', 'wallet_operator', 'finance_reviewer']);
+export const STAFF_ROLES = new Set(['superadmin', 'admin', 'support', 'accountant', 'wallet_operator', 'finance_reviewer']);
 
 /** Map every known alias to its canonical form. */
 const CANONICAL: Record<string, string> = {
@@ -73,7 +73,7 @@ export function isAdminRole(role: string | null | undefined): boolean {
   return ADMIN_ROLES.has(canonicalRole(role));
 }
 
-/** True for platform staff roles stored in `admins/{uid}` (super_admin/admin/wallet_operator/finance_reviewer). */
+/** True for platform staff roles stored in `admins/{uid}`. */
 export function isStaffRole(role: string | null | undefined): boolean {
   return STAFF_ROLES.has(canonicalRole(role));
 }
