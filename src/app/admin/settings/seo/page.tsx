@@ -19,8 +19,8 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { PAGE_SEO } from '@/lib/seo-config';
-import { revalidateTag } from 'next/cache';
 
 const seoSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -107,6 +107,7 @@ function ScoreRing({ score }: { score: number }) {
 export default function SeoSettingsPage() {
   const { toast } = useToast();
   const { isAdmin } = useAdmin();
+  const router = useRouter();
   const firestore = useFirestore();
 
   const [isUploading, setIsUploading] = useState(false);
@@ -185,6 +186,7 @@ export default function SeoSettingsPage() {
         }
         const { publicUrl } = await res.json();
         form.setValue(field, publicUrl, { shouldDirty: true });
+        router.refresh();
         toast({ title: "Asset Uploaded", description: `${field.replace('Url', '')} uploaded to Firebase Storage.` });
       } catch (err: any) {
         toast({ variant: 'destructive', title: 'Upload Failed', description: err.message || 'Could not upload asset.' });
@@ -197,7 +199,7 @@ export default function SeoSettingsPage() {
   const onSubmit = async (data: SeoFormValue) => {
     if (!settingsRef || !isAdmin) return;
     await setDocumentNonBlocking(settingsRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
-    revalidateTag('seo-config');
+    router.refresh();
     toast({ title: "SEO Manifest Synchronized", description: "Metadata synchronized across all ecosystem nodes." });
   };
 
