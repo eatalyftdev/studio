@@ -8,14 +8,14 @@ import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { RoleAuthShell, AuthInput, AuthButton } from '@/components/auth/RoleAuthShell';
 import { useTranslation } from '@/lib/i18n';
+import { canonicalRole, isStaffRole } from '@/lib/auth/role-canonical';
 
-const ADMIN_ROLES = new Set(['admin', 'superadmin', 'super_admin', 'superAdmin', 'accountant', 'support']);
 const ADMIN_DASHBOARD = '/admin/dashboard';
 
 function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirect') ?? ADMIN_DASHBOARD;
+  const redirectTo = searchParams.get('next') ?? searchParams.get('redirect') ?? ADMIN_DASHBOARD;
   const { language } = useTranslation();
   const isFr = language === 'fr';
   const copy = isFr
@@ -85,35 +85,20 @@ function AdminLoginForm() {
       const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim().toLowerCase(), password);
       const idToken = await getIdToken(credential.user, true);
 
-      let sessionErrorMsg = '';
-      const res = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken, role: 'admin' }),
-      });
-
       if (!res.ok) {
-        await firebaseSignOut(firebaseAuth);
         const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
+        await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
+        await firebaseSignOut(firebaseAuth).catch(() => {});
         console.error('[admin/login] /api/auth/session failed:', res.status, body);
-        throw new Error(String(body?.message || body?.error || 'Session creation failed. Please try again.'));
-      }
-      if (!res.ok) {
-        console.error('[admin/login] /api/auth/session error:', res.status, body);
-        throw new Error(String(body?.message || body?.error || 'Session creation failed. Please try again.'));
-      }
-        sessionErrorMsg = String(body?.message || body?.error || '');
-        if (!res.ok) console.error('[admin/login] /api/auth/session failed:', res.status, body);
-        setError(body.detail || copy.session);
-        return;
+        throw new Error(String(body?.message || body?.error || copy.session));
       }
 
-      const { role, mustChangePassword } = await res.json();
+      const session = await res.json();
+      const role = canonicalRole(session?.role);
 
-      if (!ADMIN_ROLES.has(role)) {
-        await firebaseSignOut(firebaseAuth);
-        await fetch('/api/auth/session', { method: 'DELETE' });
+      if (!isStaffRole(role)) {
+        await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
+        await firebaseSignOut(firebaseAuth).catch(() => {});
         setError(copy.denied);
         return;
       }
@@ -123,7 +108,7 @@ function AdminLoginForm() {
         return;
       }
 
-      const destination = redirectTo.startsWith('/admin') && !redirectTo.startsWith('//') ? redirectTo : ADMIN_DASHBOARD;
+      const destination = redirectTo.startsWith('/admin/') && !redirectTo.startsWith('//') ? redirectTo : ADMIN_DASHBOARD;
       router.replace(destination);
     } catch (err: any) {
       const code = err?.code as string | undefined;
