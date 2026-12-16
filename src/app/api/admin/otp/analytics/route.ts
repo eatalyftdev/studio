@@ -5,7 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAuth } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { loadOtpKnobs } from '@/lib/otp/config';
 
 export const runtime = 'nodejs';
@@ -15,13 +15,15 @@ export const GET = withAdminAuth(async (request: NextRequest) => {
   const days = Math.min(Math.max(Number(request.nextUrl.searchParams.get('days') ?? 7), 1), 90);
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   const knobs = await loadOtpKnobs();
-  const { data, error } = await supabaseAdmin
-    .from('otp_requests')
-    .select('status, channel, country_code, delivery_status, created_at')
-    .gte('created_at', since)
-    .limit(2000);
-  if (error) return NextResponse.json({ error: 'ANALYTICS_FAILED', message: error.message }, { status: 500 });
-  const rows = (data ?? []) as Array<{ status: string; channel: string; country_code: string | null; delivery_status: string | null }>;
+  const db = getAdminFirestore();
+  let rows: Array<{ status: string; channel: string; country_code: string | null; delivery_status: string | null }> = [];
+  if (db) {
+    const snap = await db.collection('otp_requests')
+      .where('created_at', '>=', since)
+      .limit(2000)
+      .get();
+    rows = snap.docs.map((d) => d.data() as { status: string; channel: string; country_code: string | null; delivery_status: string | null });
+  }
 
   const by = (key: (r: (typeof rows)[number]) => string) => {
     const m = new Map<string, number>();

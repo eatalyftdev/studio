@@ -7,8 +7,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 import { bustOtpKnobs, loadOtpKnobs } from '@/lib/otp/config';
 
 export const runtime = 'nodejs';
@@ -69,29 +69,23 @@ export const POST = withAdminAuth(async (request: NextRequest, auth: AuthContext
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
   for (const [k, v] of Object.entries(parsed.data.knobs)) {
     const appKey = KEY_MAP[k];
     if (!appKey) continue;
     const value = typeof v === 'boolean' ? String(v) : Array.isArray(v) ? JSON.stringify(v) : String(v);
-    const { error } = await supabaseAdmin.from('app_settings').upsert(
-      { key: appKey, value, description: 'OTP knob (admin console)' },
-      { onConflict: 'key' },
-    );
-    if (error) return NextResponse.json({ error: 'SAVE_FAILED', message: error.message }, { status: 500 });
+    await db.collection('app_settings').doc(appKey).set({ key: appKey, value, description: 'OTP knob (admin console)' }, { merge: true });
   }
   bustOtpKnobs();
   try {
-    const db = getAdminFirestore();
-    if (db) {
-      await db.collection('audit_logs').add({
-        action: 'otp:settings:update',
-        actor_id: auth.uid,
-        target_id: null,
-        target_type: 'otp_settings',
-        details: { keys: Object.keys(parsed.data.knobs) },
-        created_at: new Date(),
-      });
-    }
+    await writeAdminAuditLog({
+      actorUid: auth.uid,
+      action: 'otp:settings:update',
+      targetType: 'otp_settings',
+      details: { keys: Object.keys(parsed.data.knobs) },
+    });
   } catch {
     // best-effort
   }

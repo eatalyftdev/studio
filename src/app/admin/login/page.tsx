@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { signInWithEmailAndPassword, signOut as firebaseSignOut, getIdToken } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
@@ -63,14 +63,6 @@ function AdminLoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    const keys = ['supabase.auth.token', 'sb-access-token', 'sb-refresh-token'];
-    keys.forEach((key) => {
-      try { localStorage.removeItem(key); } catch {}
-      try { sessionStorage.removeItem(key); } catch {}
-    });
-  }, []);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

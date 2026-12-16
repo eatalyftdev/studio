@@ -10,19 +10,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 async function audit(actor: string, action: string, id: string, details: unknown) {
   try {
-    const db = getAdminFirestore();
-    if (!db) return;
-    await db.collection('audit_logs').add({
-      action: `listings:${action}`, actor_id: actor, target_id: id, target_type: 'listing',
-      details: details ?? {}, created_at: new Date(),
+    await writeAdminAuditLog({
+      actorUid: actor,
+      action: `listings:${action}`,
+      targetType: 'listing',
+      targetId: id,
+      details: (details ?? {}) as Record<string, unknown>,
     });
   } catch {
     // best-effort
@@ -36,12 +37,18 @@ const GET_QUEUE = withAdminAuth(async (request: NextRequest, auth: AuthContext) 
   if (!['pending_review', 'flagged', 'rejected', 'live'].includes(status)) {
     return NextResponse.json({ error: 'INVALID_STATUS' }, { status: 400 });
   }
-  const { data, error } = await supabaseAdmin.from('listings').select('*').eq('status', status).order('created_at', { ascending: true }).limit(limit);
-  if (error) return NextResponse.json({ error: 'QUEUE_FAILED', message: error.message }, { status: 500 });
-  const items = ((data ?? []) as Array<Record<string, unknown>>).map((r) => {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ items: [] });
+  const snap = await db.collection('listings')
+    .where('status', '==', status)
+    .orderBy('created_at', 'asc')
+    .limit(limit)
+    .get();
+  const items = snap.docs.map((d) => {
+    const r = d.data() as Record<string, unknown>;
     const { geog: _g, ...rest } = r;
     void _g;
-    return rest;
+    return { id: d.id, ...rest };
   });
   await audit(auth.uid, 'queue:view', status, { count: items.length });
   return NextResponse.json({ items });
@@ -69,11 +76,14 @@ const REVIEW = withAdminAuth(async (request: NextRequest, auth: AuthContext) => 
     return NextResponse.json({ error: 'REASON_REQUIRED', message: 'Rejecting requires a reason.' }, { status: 400 });
   }
   const status = decision === 'approve' ? 'live' : decision === 'reject' ? 'rejected' : 'flagged';
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
   if (decision === 'approve') {
-    // KYC required before publishing: re-check at approval time (the owner
-    // may have lost VERIFIED status between submit and review).
-    const { data: target } = await supabaseAdmin.from('listings').select('owner_uid').eq('id', id).maybeSingle();
-    const ownerUid = (target as { owner_uid?: string } | null)?.owner_uid;
+    // KYC required before publishing: re-check at approval time.
+    const listingDoc = await db.collection('listings').doc(id).get();
+    if (!listingDoc.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+    const ownerUid = (listingDoc.data() as Record<string, unknown>).owner_uid as string | undefined;
     if (!ownerUid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
     const { kycTierOf } = await import('@/lib/listings');
     const { status: kyc } = await kycTierOf(ownerUid);
@@ -85,12 +95,12 @@ const REVIEW = withAdminAuth(async (request: NextRequest, auth: AuthContext) => 
       );
     }
   }
-  const { error } = await supabaseAdmin.from('listings').update({
+
+  await db.collection('listings').doc(id).update({
     status,
     rejection_reason: decision === 'approve' ? null : (reason?.trim() || 'flagged by moderation'),
     updated_at: new Date().toISOString(),
-  }).eq('id', id);
-  if (error) return NextResponse.json({ error: 'REVIEW_FAILED', message: error.message }, { status: 500 });
+  });
   await audit(auth.uid, `review:${decision}`, id, { reason: reason ?? null });
   // Unified notify (Phase 4): realtor gets approve/reject (+reason); a newly
   // live listing pings savers + matching saved searches. Fire-and-forget.

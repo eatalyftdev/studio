@@ -1,7 +1,7 @@
 /**
  * KYC settings (Phase 5) — tiers, limits, retention, attempts, cooldown.
  *
- *   GET  — knobs (app_settings kyc_*) + full kyc_tier_limits table.
+ *   GET  — knobs (app_settings kyc_*) + full kyc_tier_limits collection.
  *   POST — { knobs?: {maxAttempts, cooldownHours, retentionDays, serviceMinTier?},
  *            limits?: [{tier, currency, service, dailyMax, monthlyMax, singleMax}] }
  *          upserts both stores. Workflow IDs/keys live in Third-Party
@@ -12,8 +12,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,13 +27,21 @@ const KNOB_KEYS = [
 ] as const;
 
 export const GET = withAdminAuth(async () => {
-  const [{ data: settings }, { data: limits }] = await Promise.all([
-    supabaseAdmin.from('app_settings').select('key, value').in('key', [...KNOB_KEYS]),
-    supabaseAdmin.from('kyc_tier_limits').select('*').order('tier', { ascending: true }),
-  ]);
-  const knobs: Record<string, unknown> = {};
-  for (const r of ((settings ?? []) as Array<{ key: string; value: unknown }>)) knobs[r.key] = r.value;
-  return NextResponse.json({ knobs, limits: limits ?? [] });
+  const db = getAdminFirestore();
+  let knobs: Record<string, unknown> = {};
+  let limits: Array<Record<string, unknown>> = [];
+  if (db) {
+    const [settingsSnap, limitsSnap] = await Promise.all([
+      db.collection('app_settings').where('key', 'in', [...KNOB_KEYS]).get(),
+      db.collection('kyc_tier_limits').orderBy('tier', 'asc').get(),
+    ]);
+    for (const r of settingsSnap.docs) {
+      const row = r.data() as { key: string; value: unknown };
+      knobs[row.key] = row.value;
+    }
+    limits = limitsSnap.docs.map((d) => d.data() as Record<string, unknown>);
+  }
+  return NextResponse.json({ knobs, limits });
 }, 'kyc:view');
 
 const LimitSchema = z.object({
@@ -72,56 +80,51 @@ export const POST = withAdminAuth(async (request: NextRequest, auth: AuthContext
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
   const { knobs, limits } = parsed.data;
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
   if (knobs) {
     for (const [k, appKey] of Object.entries(KNOB_MAP)) {
       const v = (knobs as Record<string, unknown>)[k];
       if (v !== undefined) {
-        const { error } = await supabaseAdmin.from('app_settings').upsert(
+        await db.collection('app_settings').doc(appKey).set(
           { key: appKey, value: String(v), description: 'KYC knob (admin console)' },
-          { onConflict: 'key' },
+          { merge: true },
         );
-        if (error) return NextResponse.json({ error: 'KNOB_SAVE_FAILED', message: error.message }, { status: 500 });
       }
     }
     if (knobs.serviceMinTier) {
-      const { error } = await supabaseAdmin.from('app_settings').upsert(
+      await db.collection('app_settings').doc('kyc_service_min_tier').set(
         { key: 'kyc_service_min_tier', value: knobs.serviceMinTier, description: 'Per-service KYC min tiers' },
-        { onConflict: 'key' },
+        { merge: true },
       );
-      if (error) return NextResponse.json({ error: 'KNOB_SAVE_FAILED', message: error.message }, { status: 500 });
     }
   }
   if (limits) {
+    const batch = db.batch();
     for (const l of limits) {
-      const { error } = await supabaseAdmin.from('kyc_tier_limits').upsert(
-        {
-          tier: l.tier,
-          currency_code: l.currency.toUpperCase(),
-          service: l.service,
-          daily_max_minor: l.dailyMax,
-          monthly_max_minor: l.monthlyMax,
-          max_single_minor: l.singleMax,
-          updated_by: auth.uid,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'tier,currency_code,service' },
-      );
-      if (error) return NextResponse.json({ error: 'LIMIT_SAVE_FAILED', message: error.message }, { status: 500 });
+      const docId = `${l.tier}_${l.currency}_${l.service}`;
+      batch.set(db.collection('kyc_tier_limits').doc(docId), {
+        tier: l.tier,
+        currency_code: l.currency.toUpperCase(),
+        service: l.service,
+        daily_max_minor: l.dailyMax,
+        monthly_max_minor: l.monthlyMax,
+        max_single_minor: l.singleMax,
+        updated_by: auth.uid,
+        updated_at: new Date().toISOString(),
+      }, { merge: true });
     }
+    await batch.commit();
   }
 
   try {
-    const db = getAdminFirestore();
-    if (db) {
-      await db.collection('audit_logs').add({
-        action: 'kyc:settings:update',
-        actor_id: auth.uid,
-        target_id: null,
-        target_type: 'kyc_settings',
-        details: { knobs: !!knobs, limitRows: limits?.length ?? 0 },
-        created_at: new Date(),
-      });
-    }
+    await writeAdminAuditLog({
+      actorUid: auth.uid,
+      action: 'kyc:settings:update',
+      targetType: 'kyc_settings',
+      details: { knobs: !!knobs, limitRows: limits?.length ?? 0 },
+    });
   } catch {
     // best-effort
   }

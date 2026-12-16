@@ -8,19 +8,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 async function audit(actor: string, action: string, id: string | null, details: unknown) {
   try {
-    const db = getAdminFirestore();
-    if (!db) return;
-    await db.collection('audit_logs').add({
-      action: `listing_reports:${action}`, actor_id: actor, target_id: id, target_type: 'listing_report',
-      details: details ?? {}, created_at: new Date(),
+    await writeAdminAuditLog({
+      actorUid: actor,
+      action: `listing_reports:${action}`,
+      targetType: 'listing_report',
+      targetId: id ?? '',
+      details: (details ?? {}) as Record<string, unknown>,
     });
   } catch {
     // best-effort
@@ -33,10 +34,16 @@ export const GET = withAdminAuth(async (request: NextRequest, auth: AuthContext)
   if (!['open', 'reviewing', 'resolved', 'dismissed'].includes(status)) {
     return NextResponse.json({ error: 'INVALID_STATUS' }, { status: 400 });
   }
-  const { data, error } = await supabaseAdmin.from('listing_reports').select('*').eq('status', status).order('created_at', { ascending: false }).limit(limit);
-  if (error) return NextResponse.json({ error: 'QUEUE_FAILED', message: error.message }, { status: 500 });
-  await audit(auth.uid, 'view', status, { count: (data ?? []).length });
-  return NextResponse.json({ items: data ?? [] });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ items: [] });
+  const snap = await db.collection('listing_reports')
+    .where('status', '==', status)
+    .orderBy('created_at', 'desc')
+    .limit(limit)
+    .get();
+  const items = snap.docs.map((d) => d.data());
+  await audit(auth.uid, 'view', status, { count: items.length });
+  return NextResponse.json({ items });
 }, 'content');
 
 const ResolveSchema = z.object({
@@ -54,12 +61,19 @@ export const POST = withAdminAuth(async (request: NextRequest, auth: AuthContext
   }
   const parsed = ResolveSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
-  const { data: report } = await supabaseAdmin.from('listing_reports').select('listing_id').eq('id', parsed.data.id).maybeSingle();
-  if (!report) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-  const { error } = await supabaseAdmin.from('listing_reports').update({ status: parsed.data.status }).eq('id', parsed.data.id);
-  if (error) return NextResponse.json({ error: 'RESOLVE_FAILED', message: error.message }, { status: 500 });
+
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
+  const reportRef = db.collection('listing_reports').doc(parsed.data.id);
+  const reportSnap = await reportRef.get();
+  if (!reportSnap.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const report = reportSnap.data() as Record<string, unknown>;
+
+  await reportRef.update({ status: parsed.data.status });
   if (parsed.data.retireListing && parsed.data.status === 'resolved') {
-    await supabaseAdmin.from('listings').update({ status: 'expired', updated_at: new Date().toISOString() }).eq('id', (report as { listing_id: string }).listing_id);
+    const listingId = report.listing_id as string;
+    await db.collection('listings').doc(listingId).update({ status: 'expired', updated_at: new Date().toISOString() });
   }
   await audit(auth.uid, `resolve:${parsed.data.status}`, parsed.data.id, { retire: !!parsed.data.retireListing });
   return NextResponse.json({ success: true });

@@ -1,28 +1,37 @@
-const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
+const { getDefaultConfig } = require('expo/metro-config');
 
-const projectRoot = __dirname;
-const workspaceRoot = path.resolve(projectRoot, '../..');
+const config = getDefaultConfig(__dirname);
 
-const config = getDefaultConfig(projectRoot);
+const root = path.resolve(__dirname, '..');
+const shared = path.resolve(__dirname, '../shared');
 
-// Watch mobile/customer and mobile/shared without scanning the entire Next.js root tree
 config.watchFolders = [
-  projectRoot,
-  path.resolve(workspaceRoot, 'mobile/shared'),
+  ...config.watchFolders,
+  root,
+  shared,
 ];
 
-// Resolve packages from mobile/customer/node_modules first, then root node_modules
 config.resolver.nodeModulesPaths = [
-  path.resolve(projectRoot, 'node_modules'),
-  path.resolve(workspaceRoot, 'node_modules'),
+  path.resolve(__dirname, 'node_modules'),
+  path.resolve(root, 'node_modules'),
 ];
 
-config.resolver.extraNodeModules = {
-  react: path.resolve(projectRoot, 'node_modules/react'),
-  'react-native': path.resolve(projectRoot, 'node_modules/react-native'),
-};
-
-config.resolver.disableHierarchicalLookup = false;
+config.resolver.extraNodeModules = new Proxy({}, {
+  get: (target, name) => {
+    if (name in target) return target[name];
+    const paths = [
+      path.resolve(__dirname, 'node_modules', name),
+      path.resolve(root, 'node_modules', name),
+    ];
+    for (const p of paths) {
+      try {
+        require.resolve(p);
+        return p;
+      } catch { /* continue */ }
+    }
+    return null;
+  },
+});
 
 module.exports = config;

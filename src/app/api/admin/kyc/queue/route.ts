@@ -10,8 +10,8 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,15 +20,11 @@ const STATUSES = ['NOT_STARTED', 'PENDING', 'IN_REVIEW', 'VERIFIED', 'REJECTED',
 
 async function auditView(actor: string, filters: Record<string, string>, count: number): Promise<void> {
   try {
-    const db = getAdminFirestore();
-    if (!db) return;
-    await db.collection('audit_logs').add({
+    await writeAdminAuditLog({
+      actorUid: actor,
       action: 'kyc:queue:view',
-      actor_id: actor,
-      target_id: null,
-      target_type: 'kyc_queue',
+      targetType: 'kyc_queue',
       details: { ...filters, count },
-      created_at: new Date(),
     });
   } catch {
     // best-effort
@@ -47,41 +43,46 @@ export const GET = withAdminAuth(async (request: NextRequest, auth: AuthContext)
     return NextResponse.json({ error: 'INVALID_STATUS' }, { status: 400 });
   }
 
-  let query = supabaseAdmin.from('kyc_profiles').select('*').order('updated_at', { ascending: false }).limit(limit * 2);
-  if (status) query = query.eq('status', status);
-  if (tier !== null && tier !== '' && [0, 1, 2].includes(Number(tier))) query = query.eq('tier', Number(tier));
-  if (from) query = query.gte('updated_at', from);
-  if (to) query = query.lte('updated_at', to);
-  const { data: profiles, error } = await query;
-  if (error) return NextResponse.json({ error: 'QUEUE_FAILED', message: error.message }, { status: 500 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ items: [] });
 
-  const rows = (profiles ?? []) as Array<Record<string, unknown>>;
+  let q = db.collection('kyc_profiles').orderBy('updated_at', 'desc').limit(limit * 2);
+  if (status) q = q.where('status', '==', status);
+  if (tier !== null && tier !== '' && [0, 1, 2].includes(Number(tier))) q = q.where('tier', '==', Number(tier));
+  if (from) q = q.where('updated_at', '>=', from);
+  if (to) q = q.where('updated_at', '<=', to);
+  const snap = await q.get();
+  const rows = snap.docs.map((d) => d.data() as Record<string, unknown>);
   const uids = rows.map((r) => r.user_id as string);
 
   // Latest session per user.
   const sessionByUser = new Map<string, Record<string, unknown>>();
   if (uids.length > 0) {
-    const { data: sessions } = await supabaseAdmin
-      .from('kyc_sessions')
-      .select('id, user_id, provider_session_id, workflow_id, environment, provider_status, internal_status, tier_target, created_at, completed_at')
-      .in('user_id', uids)
-      .order('created_at', { ascending: false });
-    for (const s of ((sessions ?? []) as Array<Record<string, unknown>>)) {
-      if (!sessionByUser.has(s.user_id as string)) sessionByUser.set(s.user_id as string, s);
+    const sessionsSnap = await db.collection('kyc_sessions')
+      .where('user_id', 'in', uids.slice(0, 30))
+      .orderBy('created_at', 'desc')
+      .get();
+    const seen = new Set<string>();
+    for (const s of sessionsSnap.docs) {
+      const uid = s.data().user_id as string;
+      if (!seen.has(uid)) {
+        seen.add(uid);
+        sessionByUser.set(uid, s.data() as Record<string, unknown>);
+      }
     }
   }
 
   // Current result flags per user (country filter lives here).
   const resultByUser = new Map<string, Record<string, unknown>>();
   if (uids.length > 0) {
-    let rq = supabaseAdmin
-      .from('kyc_results')
-      .select('user_id, document_type, issuing_country, liveness_pass, face_match_pass, ip_check_pass, aml_pass, address_pass, created_at')
-      .in('user_id', uids)
-      .eq('is_current', true);
-    if (country) rq = rq.eq('issuing_country', country);
-    const { data: results } = await rq;
-    for (const r of ((results ?? []) as Array<Record<string, unknown>>)) resultByUser.set(r.user_id as string, r);
+    let rq = db.collection('kyc_results')
+      .where('user_id', 'in', uids.slice(0, 30))
+      .where('is_current', '==', true);
+    if (country) rq = rq.where('issuing_country', '==', country);
+    const resultsSnap = await rq.get();
+    for (const r of resultsSnap.docs) {
+      resultByUser.set(r.data().user_id as string, r.data() as Record<string, unknown>);
+    }
   }
 
   let items = rows.map((r) => ({

@@ -10,8 +10,9 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { NOTIFY_COLLECTIONS } from '@/lib/notify/types';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { handleCors, withAdminAuth, type AuthContext } from '@/lib/api-auth';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
+import { uploadFile, getPublicUrl, type StorageBucket } from '@/lib/supabase/storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,25 +57,39 @@ export const POST = withAdminAuth(async (request: NextRequest, _auth: AuthContex
   if (buf.length > MAX_BYTES) return NextResponse.json({ error: 'TOO_LARGE', message: 'Max 500KB.' }, { status: 413 });
 
   const ext = parsed.data.contentType === 'audio/wav' ? 'wav' : parsed.data.contentType === 'audio/ogg' ? 'ogg' : 'mp3';
-  const path = `${randomUUID()}.${ext}`;
-  const { error } = await supabaseAdmin.storage.from('notification-sounds').upload(path, buf, {
-    contentType: parsed.data.contentType,
-    upsert: false,
-  });
-  if (error) return NextResponse.json({ error: 'UPLOAD_FAILED', message: error.message }, { status: 500 });
-  const { data } = supabaseAdmin.storage.from('notification-sounds').getPublicUrl(path);
+  const path = `notification-sounds/${randomUUID()}.${ext}`;
 
   const db = getAdminFirestore();
+  let url = '';
+  if (db) {
+    const file = new File([buf], `sound.${ext}`, { type: parsed.data.contentType });
+    await uploadFile('avatars' as StorageBucket, path, file, parsed.data.contentType);
+    url = getPublicUrl('avatars' as StorageBucket, path);
+  } else {
+    return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+  }
+
   const doc = {
     name: parsed.data.name,
-    url: data.publicUrl,
+    url,
     contentType: parsed.data.contentType,
     sizeBytes: buf.length,
     durationSec: parsed.data.durationSec ?? null,
     createdAt: new Date().toISOString(),
   };
-  const ref = await db?.collection(NOTIFY_COLLECTIONS.SOUNDS).add({ ...doc });
-  return NextResponse.json({ success: true, id: ref?.id ?? null, ...doc });
+  const ref = await db.collection(NOTIFY_COLLECTIONS.SOUNDS).add(doc);
+  try {
+    await writeAdminAuditLog({
+      actorUid: _auth.uid,
+      action: 'notifications:sound:upload',
+      targetType: 'notification_sound',
+      targetId: ref.id,
+      details: { name: parsed.data.name, sizeBytes: buf.length },
+    });
+  } catch {
+    // best-effort
+  }
+  return NextResponse.json({ success: true, id: ref.id, ...doc });
 }, 'notifications:manage');
 
 export const DELETE = withAdminAuth(async (request: NextRequest, _auth: AuthContext) => {

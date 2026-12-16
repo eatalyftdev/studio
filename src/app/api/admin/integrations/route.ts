@@ -7,7 +7,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { PROVIDER_CATALOG } from '@/lib/integrations/catalog';
 import { requireVaultAdmin } from '@/lib/integrations/guard';
 
@@ -25,36 +25,32 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const caller = await requireVaultAdmin(request);
   if (caller instanceof NextResponse) return caller;
 
-  try {
-    const { data, error } = await supabaseAdmin
-      .from('integration_credentials')
-      .select('id, provider, environment, key_name, hint_last4, key_version, status, is_active, rotated_at, last_tested_at, last_test_ok, updated_at')
-      .order('provider', { ascending: true });
-    if (error) throw new Error(error.message);
-    const rows = (data ?? []) as Array<Record<string, unknown>>;
-    const byProviderEnv = new Map<string, Array<Record<string, unknown>>>();
-    for (const r of rows) {
-      const k = `${r.provider}:${r.environment}`;
-      const list = byProviderEnv.get(k) ?? [];
-      list.push(r);
-      byProviderEnv.set(k, list);
-    }
-    return NextResponse.json({
-      providers: PROVIDER_CATALOG.map((p) => ({
-        id: p.id,
-        label: p.label,
-        description: p.description,
-        fields: p.fields,
-        webhookPath: p.webhookPath ?? null,
-        testable: p.testable,
-        instructions: p.instructions,
-        envs: (['sandbox', 'production'] as const).map((env) => ({
-          environment: env,
-          keys: byProviderEnv.get(`${p.id}:${env}`) ?? [],
-        })),
-      })),
-    });
-  } catch (err) {
-    return NextResponse.json({ error: 'VAULT_READ_FAILED', message: (err as Error)?.message }, { status: 500 });
+  const db = getAdminFirestore();
+  let rows: Array<Record<string, unknown>> = [];
+  if (db) {
+    const snap = await db.collection('integration_credentials').get();
+    rows = snap.docs.map((d) => d.data());
   }
+  const byProviderEnv = new Map<string, Array<Record<string, unknown>>>();
+  for (const r of rows) {
+    const k = `${r.provider}:${r.environment}`;
+    const list = byProviderEnv.get(k) ?? [];
+    list.push(r);
+    byProviderEnv.set(k, list);
+  }
+  return NextResponse.json({
+    providers: PROVIDER_CATALOG.map((p) => ({
+      id: p.id,
+      label: p.label,
+      description: p.description,
+      fields: p.fields,
+      webhookPath: p.webhookPath ?? null,
+      testable: p.testable,
+      instructions: p.instructions,
+      envs: (['sandbox', 'production'] as const).map((env) => ({
+        environment: env,
+        keys: byProviderEnv.get(`${p.id}:${env}`) ?? [],
+      })),
+    })),
+  });
 }

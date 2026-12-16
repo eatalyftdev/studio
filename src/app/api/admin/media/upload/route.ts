@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
 import { getDb } from '@/ai/firebase';
+import { uploadFile, getPublicUrl, type StorageBucket } from '@/lib/supabase/storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,20 +32,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid Firestore synchronization target' }, { status: 400 });
   }
 
-  const supabase = getAdminClient();
-  if (!supabase) return NextResponse.json({ error: 'Supabase storage is not configured' }, { status: 503 });
-
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const objectKey = `${folder}/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const upload = await supabase.storage.from('media').upload(objectKey, buffer, {
-    contentType: file.type,
-    cacheControl: '3600',
-    upsert: false,
-  });
-  if (upload.error) return NextResponse.json({ error: upload.error.message }, { status: 502 });
-
-  const publicUrl = supabase.storage.from('media').getPublicUrl(objectKey).data.publicUrl;
+  const objectKey = `media/${Date.now()}-${crypto.randomUUID()}`;
+  const { uploadFile, getPublicUrl } = await import('@/lib/supabase/storage');
+  await uploadFile('media' as StorageBucket, objectKey, file, file.type);
+  const publicUrl = getPublicUrl('media' as StorageBucket, objectKey);
+  if (!publicUrl) return NextResponse.json({ error: 'Storage upload failed' }, { status: 502 });
   const metadata = {
     bucket_id: 'media', object_key: objectKey, public_url: publicUrl,
     original_name: file.name, mime_type: file.type, size_bytes: file.size,
@@ -53,16 +44,15 @@ export async function POST(request: NextRequest) {
     firestore_collection: firestoreCollection || null,
     firestore_doc_id: firestoreDocId || null,
     firestore_field: firestoreField || null,
+    created_at: new Date().toISOString(),
   };
-  const metadataInsert = await supabase.from('media_assets').insert(metadata);
-  if (metadataInsert.error) {
-    await supabase.storage.from('media').remove([objectKey]);
-    return NextResponse.json({ error: metadataInsert.error.message }, { status: 502 });
+
+  const db = getDb();
+  if (db) {
+    await db.collection('media_assets').doc(objectKey).set(metadata);
   }
 
-  if (firestoreCollection) {
-    const db = getDb();
-    if (!db) return NextResponse.json({ error: 'Firestore Admin is not configured', publicUrl, objectKey }, { status: 503 });
+  if (firestoreCollection && db) {
     await db.collection(firestoreCollection).doc(firestoreDocId).set({ [firestoreField]: publicUrl, mediaObjectKey: objectKey, updatedAt: new Date() }, { merge: true });
   }
 

@@ -3,7 +3,7 @@
  *
  * GET  — list sessions joined with users/{uid} profile (Firestore).
  *        Filters: ?status=PENDING|IN_REVIEW|VERIFIED|REJECTED|EXPIRED&userId=&limit=100
- * POST — approve/reject a session. Updates kyc_sessions (Supabase) +
+ * POST — approve/reject a session. Updates kyc_sessions (Firestore) +
  *        users/{uid} (Firestore) + admin_audit_log.
  *
  * Auth: `kyc:review` for POST; `kyc:view` for GET.
@@ -11,7 +11,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 import { emitKycTransition } from '@/lib/kyc/service';
@@ -50,22 +49,20 @@ export const GET = withAdminAuth(async (request: NextRequest, auth: AuthContext)
     return NextResponse.json({ error: 'INVALID_STATUS' }, { status: 400 });
   }
 
-  let query = supabaseAdmin
-    .from('kyc_sessions')
-    .select('id, user_id, provider_session_id, workflow_id, environment, provider_status, internal_status, tier_target, created_at, completed_at')
-    .order('created_at', { ascending: false })
-    .limit(limit * 2);
-  if (status) query = query.eq('internal_status', status);
-  if (userId) query = query.eq('user_id', userId);
-  const { data: sessions, error } = await query;
-  if (error) return NextResponse.json({ error: 'QUEUE_FAILED', message: error.message }, { status: 500 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ items: [] });
 
-  const rows = (sessions ?? []) as Array<Record<string, unknown>>;
+  let q = db.collection('kyc_sessions')
+    .orderBy('created_at', 'desc')
+    .limit(limit * 2);
+  if (status) q = q.where('internal_status', '==', status);
+  if (userId) q = q.where('user_id', '==', userId);
+  const snap = await q.get();
+  const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Record<string, unknown>);
   const uids = [...new Set(rows.map((r) => r.user_id as string).filter((v): v is string => !!v))];
 
   // Join with Firestore users/{uid} for display fields.
   const userById = new Map<string, Record<string, unknown>>();
-  const db = getAdminFirestore();
   if (db && uids.length > 0) {
     await Promise.all(uids.map(async (uid) => {
       try {
@@ -104,31 +101,30 @@ export const POST = withAdminAuth(async (request: NextRequest, auth: AuthContext
   }
   const { sessionId, decision, reason } = parsed.data;
 
-  const { data: session } = await supabaseAdmin.from('kyc_sessions').select('id, user_id, internal_status, tier_target').eq('id', sessionId).maybeSingle();
-  if (!session) return NextResponse.json({ error: 'NO_SESSION' }, { status: 404 });
-  const s = session as { user_id: string; internal_status: string; tier_target: number };
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
+  const sessionSnap = await db.collection('kyc_sessions').doc(sessionId).get();
+  if (!sessionSnap.exists) return NextResponse.json({ error: 'NO_SESSION' }, { status: 404 });
+  const s = sessionSnap.data() as { user_id: string; internal_status: string; tier_target: number };
 
   const to = decision === 'APPROVED' ? 'VERIFIED' : 'REJECTED';
   const now = new Date().toISOString();
 
-  const { error: updErr } = await supabaseAdmin.from('kyc_sessions').update({
+  await sessionSnap.ref.update({
     internal_status: to,
     completed_at: now,
-  }).eq('id', sessionId);
-  if (updErr) return NextResponse.json({ error: 'UPDATE_FAILED', message: updErr.message }, { status: 500 });
+  });
 
   // Mirror to Firestore users/{uid}.
   try {
-    const db = getAdminFirestore();
-    if (db) {
-      const legacy = to === 'VERIFIED' ? 'approved' : 'rejected';
-      await db.collection('users').doc(s.user_id).set({
-        kycStatus: legacy,
-        kycTier: decision === 'APPROVED' ? Math.max(1, s.tier_target ?? 1) : null,
-        rejectionReason: decision === 'REJECTED' ? reason : null,
-        kycUpdatedAt: new Date(),
-      }, { merge: true });
-    }
+    const legacy = to === 'VERIFIED' ? 'approved' : 'rejected';
+    await db.collection('users').doc(s.user_id).set({
+      kycStatus: legacy,
+      kycTier: decision === 'APPROVED' ? Math.max(1, s.tier_target ?? 1) : null,
+      rejectionReason: decision === 'REJECTED' ? reason : null,
+      kycUpdatedAt: new Date(),
+    }, { merge: true });
   } catch {
     // best-effort mirror
   }

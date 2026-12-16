@@ -11,7 +11,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 import { PROVIDER_CATALOG } from '@/lib/integrations/catalog';
 import { requireVaultAdmin, auditVault } from '@/lib/integrations/guard';
 import { verifyUnlockToken } from '@/lib/integrations/unlock';
@@ -62,15 +63,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'UNKNOWN_KEY', message: 'Provider or key is not in the catalog.' }, { status: 400 });
   }
 
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
   try {
-    const { data: existing } = await supabaseAdmin
-      .from('integration_credentials')
-      .select('id, key_version')
-      .eq('provider', provider)
-      .eq('environment', environment)
-      .eq('key_name', key_name)
-      .maybeSingle();
-    const prev = existing as { id: string; key_version: number } | null;
+    const docId = `${provider}:${environment}:${key_name}`;
+    const existingSnap = await db.collection('integration_credentials').doc(docId).get();
+    const prev = existingSnap.exists ? existingSnap.data() as { id: string; key_version: number } : null;
     const row = {
       provider,
       environment,
@@ -84,12 +83,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       is_active: true,
       updated_at: new Date().toISOString(),
     };
-    const { error } = prev
-      ? await supabaseAdmin.from('integration_credentials').update(row).eq('id', prev.id)
-      : await supabaseAdmin.from('integration_credentials').insert(row);
-    if (error) throw new Error(error.message);
+    await db.collection('integration_credentials').doc(docId).set(row, { merge: true });
     clearCredentialCache();
     await auditVault(caller.uid, prev ? 'rotate' : 'create', { provider, environment, key_name, version: row.key_version });
+    try {
+      await writeAdminAuditLog({
+        actorUid: caller.uid,
+        action: prev ? 'integrations:rotate' : 'integrations:create',
+        targetType: 'integration_credential',
+        targetId: docId,
+        details: { provider, environment, key_name, version: row.key_version },
+      });
+    } catch {
+      // best-effort
+    }
     return NextResponse.json({ success: true, hint: row.hint_last4, version: row.key_version });
   } catch (err) {
     return NextResponse.json({ error: 'VAULT_WRITE_FAILED', message: (err as Error)?.message }, { status: 500 });

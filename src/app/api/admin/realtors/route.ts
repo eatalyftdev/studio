@@ -6,10 +6,9 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import type { Query } from 'firebase-admin/firestore';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,15 +18,22 @@ export const GET = withAdminAuth(async (request: NextRequest, auth: AuthContext)
   const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get('limit') ?? 100), 1), 300);
   const db = getAdminFirestore();
   if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
-  let q = db.collection('realtors').orderBy('createdAt', 'desc').limit(limit) as Query;
-  if (status) q = db.collection('realtors').where('status', '==', status).limit(limit) as unknown as Query;
+  let q = db.collection('realtors').orderBy('createdAt', 'desc').limit(limit);
+  if (status) q = db.collection('realtors').where('status', '==', status).limit(limit);
   const snap = await q.get().catch(() => null);
   const docs = (snap?.docs ?? []).map((d) => ({ uid: d.id, ...(d.data() as Record<string, unknown>) }));
   // Live-listing counts per realtor (bounded).
   const counts = new Map<string, number>();
   try {
-    const { data } = await supabaseAdmin.from('listings').select('owner_uid').eq('status', 'live').in('owner_uid', docs.map((d) => d.uid)).limit(2000);
-    for (const r of ((data ?? []) as Array<{ owner_uid: string }>)) counts.set(r.owner_uid, (counts.get(r.owner_uid) ?? 0) + 1);
+    const listingsSnap = await db.collection('listings')
+      .where('status', '==', 'live')
+      .limit(2000)
+      .get();
+    for (const d of listingsSnap.docs) {
+      const r = d.data() as Record<string, unknown>;
+      const owner = r.owner_uid as string;
+      counts.set(owner, (counts.get(owner) ?? 0) + 1);
+    }
   } catch {
     // best-effort
   }
@@ -36,9 +42,11 @@ export const GET = withAdminAuth(async (request: NextRequest, auth: AuthContext)
     return { ...rest, liveCount: counts.get(d.uid) ?? 0 };
   });
   try {
-    await db.collection('audit_logs').add({
-      action: 'realtors:view', actor_id: auth.uid, target_id: null, target_type: 'realtors',
-      details: { status, count: items.length }, created_at: new Date(),
+    await writeAdminAuditLog({
+      actorUid: auth.uid,
+      action: 'realtors:view',
+      targetType: 'realtors',
+      details: { status, count: items.length },
     });
   } catch {
     // best-effort
@@ -64,9 +72,12 @@ export const POST = withAdminAuth(async (request: NextRequest, auth: AuthContext
   if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
   await db.collection('realtors').doc(parsed.data.uid).set({ status: parsed.data.status, updatedAt: new Date().toISOString() }, { merge: true });
   try {
-    await db.collection('audit_logs').add({
-      action: 'realtors:status', actor_id: auth.uid, target_id: parsed.data.uid, target_type: 'realtor',
-      details: { status: parsed.data.status }, created_at: new Date(),
+    await writeAdminAuditLog({
+      actorUid: auth.uid,
+      action: 'realtors:status',
+      targetType: 'realtor',
+      targetId: parsed.data.uid,
+      details: { status: parsed.data.status },
     });
   } catch {
     // best-effort

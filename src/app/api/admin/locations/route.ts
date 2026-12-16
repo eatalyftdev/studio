@@ -9,19 +9,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 async function audit(actor: string, action: string, details: unknown) {
   try {
-    const db = getAdminFirestore();
-    if (!db) return;
-    await db.collection('audit_logs').add({
-      action: `locations:${action}`, actor_id: actor, target_id: null, target_type: 'locations',
-      details: details ?? {}, created_at: new Date(),
+    await writeAdminAuditLog({
+      actorUid: actor,
+      action: `locations:${action}`,
+      targetType: 'locations',
+      details: (details ?? {}) as Record<string, unknown>,
     });
   } catch {
     // best-effort
@@ -32,30 +32,29 @@ export const GET = withAdminAuth(async (request: NextRequest, auth: AuthContext)
   const p = request.nextUrl.searchParams;
   const domain = p.get('domain') || 'countries';
   const limit = Math.min(Math.max(Number(p.get('limit') ?? 200), 1), 500);
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ items: [] });
   try {
     if (domain === 'countries') {
-      const { data, error } = await supabaseAdmin.from('countries').select('*').order('name').limit(limit);
-      if (error) throw new Error(error.message);
-      await audit(auth.uid, 'view', { domain, count: (data ?? []).length });
-      return NextResponse.json({ items: data ?? [] });
+      const snap = await db.collection('countries').orderBy('name').limit(limit).get();
+      await audit(auth.uid, 'view', { domain, count: snap.size });
+      return NextResponse.json({ items: snap.docs.map((d) => d.data()) });
     }
     if (domain === 'cities') {
-      let q = supabaseAdmin.from('cities').select('*').order('name').limit(limit);
+      let q = db.collection('cities').orderBy('name').limit(limit);
       const country = (p.get('country') || '').toUpperCase();
-      if (country) q = q.eq('country_code', country);
-      const { data, error } = await q;
-      if (error) throw new Error(error.message);
-      await audit(auth.uid, 'view', { domain, count: (data ?? []).length });
-      return NextResponse.json({ items: data ?? [] });
+      if (country) q = q.where('country_code', '==', country);
+      const snap = await q.get();
+      await audit(auth.uid, 'view', { domain, count: snap.size });
+      return NextResponse.json({ items: snap.docs.map((d) => d.data()) });
     }
     if (domain === 'neighborhoods') {
-      let q = supabaseAdmin.from('neighborhoods').select('*').order('name').limit(limit);
+      let q = db.collection('neighborhoods').orderBy('name').limit(limit);
       const city = p.get('city') || '';
-      if (city) q = q.eq('city_id', city);
-      const { data, error } = await q;
-      if (error) throw new Error(error.message);
-      await audit(auth.uid, 'view', { domain, count: (data ?? []).length });
-      return NextResponse.json({ items: data ?? [] });
+      if (city) q = q.where('city_id', '==', city);
+      const snap = await q.get();
+      await audit(auth.uid, 'view', { domain, count: snap.size });
+      return NextResponse.json({ items: snap.docs.map((d) => d.data()) });
     }
     return NextResponse.json({ error: 'UNKNOWN_DOMAIN' }, { status: 400 });
   } catch (err) {
@@ -102,46 +101,44 @@ export const POST = withAdminAuth(async (request: NextRequest, auth: AuthContext
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
   const b = parsed.data;
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
 
   try {
     if (b.domain === 'countries') {
       if (b.action === 'toggle') {
         if (!b.code) return NextResponse.json({ error: 'MISSING_CODE' }, { status: 400 });
-        const { error } = await supabaseAdmin.from('countries').update({ is_enabled: b.is_enabled ?? true, updated_at: new Date().toISOString() }).eq('code', b.code.toUpperCase());
-        if (error) throw new Error(error.message);
+        await db.collection('countries').doc(b.code.toUpperCase()).update({ is_enabled: b.is_enabled ?? true, updated_at: new Date().toISOString() });
       } else {
         if (!b.code || !b.name) return NextResponse.json({ error: 'MISSING_FIELDS' }, { status: 400 });
-        const { error } = await supabaseAdmin.from('countries').upsert({
+        await db.collection('countries').doc(b.code.toUpperCase()).set({
           code: b.code.toUpperCase(), name: b.name, currency_code: (b.currency_code ?? 'XAF').toUpperCase(),
           is_enabled: b.is_enabled ?? true, updated_at: new Date().toISOString(),
-        }, { onConflict: 'code' });
-        if (error) throw new Error(error.message);
+        }, { merge: true });
       }
     } else if (b.domain === 'cities') {
       if (b.action === 'toggle') {
         if (!b.id) return NextResponse.json({ error: 'MISSING_ID' }, { status: 400 });
-        const { error } = await supabaseAdmin.from('cities').update({ is_enabled: b.is_enabled ?? true, updated_at: new Date().toISOString() }).eq('id', b.id);
-        if (error) throw new Error(error.message);
+        await db.collection('cities').doc(b.id).update({ is_enabled: b.is_enabled ?? true, updated_at: new Date().toISOString() });
       } else {
         if (!b.country_code || !b.name) return NextResponse.json({ error: 'MISSING_FIELDS' }, { status: 400 });
-        const { error } = await supabaseAdmin.from('cities').upsert({
+        const docId = `${b.country_code.toUpperCase()}_${b.name.replace(/\s+/g, '_').toLowerCase()}`;
+        await db.collection('cities').doc(docId).set({
           country_code: b.country_code.toUpperCase(), name: b.name, lat: b.lat ?? null, lng: b.lng ?? null,
           is_enabled: b.is_enabled ?? true, updated_at: new Date().toISOString(),
-        }, { onConflict: 'country_code,name' });
-        if (error) throw new Error(error.message);
+        }, { merge: true });
       }
     } else {
       if (b.action === 'toggle') {
         if (!b.id) return NextResponse.json({ error: 'MISSING_ID' }, { status: 400 });
-        const { error } = await supabaseAdmin.from('neighborhoods').update({ is_enabled: b.is_enabled ?? true }).eq('id', b.id);
-        if (error) throw new Error(error.message);
+        await db.collection('neighborhoods').doc(b.id).update({ is_enabled: b.is_enabled ?? true });
       } else {
         if (!b.city_id || !b.name) return NextResponse.json({ error: 'MISSING_FIELDS' }, { status: 400 });
-        const { error } = await supabaseAdmin.from('neighborhoods').upsert(
+        const docId = `${b.city_id}_${b.name.replace(/\s+/g, '_').toLowerCase()}`;
+        await db.collection('neighborhoods').doc(docId).set(
           { city_id: b.city_id, name: b.name, is_enabled: b.is_enabled ?? true },
-          { onConflict: 'city_id,name' },
+          { merge: true },
         );
-        if (error) throw new Error(error.message);
       }
     }
     await audit(auth.uid, `${b.domain}:${b.action}`, b);

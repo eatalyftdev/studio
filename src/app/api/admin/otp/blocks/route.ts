@@ -7,8 +7,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAdminAuth, type AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 import { unblock } from '@/lib/otp/abuse';
 
 export const runtime = 'nodejs';
@@ -16,11 +16,11 @@ export const dynamic = 'force-dynamic';
 
 async function audit(actor: string, action: string, details: unknown) {
   try {
-    const db = getAdminFirestore();
-    if (!db) return;
-    await db.collection('audit_logs').add({
-      action: `otp:blocks:${action}`, actor_id: actor, target_id: null, target_type: 'otp_blocks',
-      details: details ?? {}, created_at: new Date(),
+    await writeAdminAuditLog({
+      actorUid: actor,
+      action: `otp:blocks:${action}`,
+      targetType: 'otp_blocks',
+      details: (details ?? {}) as Record<string, unknown>,
     });
   } catch {
     // best-effort
@@ -29,15 +29,19 @@ async function audit(actor: string, action: string, details: unknown) {
 
 export const GET = withAdminAuth(async (request: NextRequest, auth: AuthContext) => {
   const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get('limit') ?? 200), 1), 500);
-  const { data, error } = await supabaseAdmin.from('otp_blocks').select('*').order('updated_at', { ascending: false }).limit(limit);
-  if (error) return NextResponse.json({ error: 'BLOCKS_FAILED', message: error.message }, { status: 500 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ items: [] });
+  const snap = await db.collection('otp_blocks').orderBy('updatedAt', 'desc').limit(limit).get();
   const now = Date.now();
-  const items = ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-    ...r,
-    // Phones stay hashed at rest; admins see type + strike metadata + countdown.
-    active: new Date(r.blocked_until as string).getTime() > now,
-    retryAfterSec: Math.max(0, Math.ceil((new Date(r.blocked_until as string).getTime() - now) / 1000)),
-  }));
+  const items = snap.docs.map((d) => {
+    const r = d.data() as Record<string, unknown>;
+    return {
+      id: d.id,
+      ...r,
+      active: new Date(r.blocked_until as string).getTime() > now,
+      retryAfterSec: Math.max(0, Math.ceil((new Date(r.blocked_until as string).getTime() - now) / 1000)),
+    };
+  });
   await audit(auth.uid, 'view', { count: items.length });
   return NextResponse.json({ items });
 }, 'otp:view');

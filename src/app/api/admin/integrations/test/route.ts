@@ -10,7 +10,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
+import { writeAdminAuditLog } from '@/lib/admin/audit-log';
 import { requireVaultAdmin, auditVault } from '@/lib/integrations/guard';
 import { verifyUnlockToken } from '@/lib/integrations/unlock';
 import { getCredential } from '@/lib/kyc/credentials';
@@ -81,15 +82,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       : { ok: false, message: 'No API key stored for this environment.' };
   }
 
-  try {
-    await supabaseAdmin.from('integration_credentials').update({
+  const db = getAdminFirestore();
+  if (db) {
+    const docId = `${provider}:${environment}:api_key`;
+    await db.collection('integration_credentials').doc(docId).update({
       last_tested_at: new Date().toISOString(),
       last_test_ok: result.ok,
       updated_at: new Date().toISOString(),
-    }).eq('provider', provider).eq('environment', environment).eq('key_name', 'api_key');
-  } catch {
-    // best-effort stamp
+    }).catch(() => {});
   }
   await auditVault(caller.uid, 'test', { provider, environment, ok: result.ok });
+  try {
+    await writeAdminAuditLog({
+      actorUid: caller.uid,
+      action: 'integrations:test',
+      targetType: 'integration_credential',
+      details: { provider, environment, ok: result.ok },
+    });
+  } catch {
+    // best-effort
+  }
   return NextResponse.json({ success: result.ok, ...result });
 }

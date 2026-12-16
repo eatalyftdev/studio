@@ -7,14 +7,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
 import { apiClient } from '@/lib/api-client';
-import { isSupabaseConfigured } from '@/lib/supabase-client';
-import { useSupabaseSettings } from '@/hooks/use-supabase-settings';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import {
   AlertTriangle, Power, Settings, Globe, Sparkles, Database,
   Percent, ShieldCheck, DollarSign, Rocket, Clock, FileText,
@@ -44,7 +43,49 @@ export default function SystemSettingsPage() {
   const { toast } = useToast();
   const { user }  = useUser();
   const { uploadFile, isUploading } = useS3Upload();
-  const { settings, isLoading, error, getSetting, updateSetting, updateMany } = useSupabaseSettings();
+
+  const firestore = useFirestore();
+  const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'system_settings', 'config') : null, [firestore]);
+  const { data: settingsDoc, isLoading: settingsDocLoading } = useDoc(settingsRef);
+  const [settings, setSettings] = useState<Record<string, unknown>>({});
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setIsLoading(settingsDocLoading);
+    if (settingsDoc) {
+      const vals: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(settingsDoc)) {
+        if (k !== 'createdAt' && k !== 'updatedAt' && k !== 'values') vals[k] = v;
+      }
+      if (settingsDoc.values && typeof settingsDoc.values === 'object') {
+        Object.assign(vals, settingsDoc.values);
+      }
+      setSettings(vals);
+      setError(null);
+    } else if (!settingsDocLoading) {
+      setError(null);
+    }
+  }, [settingsDoc, settingsDocLoading]);
+
+  const getSetting = useCallback(<T = unknown>(key: string, defaultVal?: T): T =>
+    key in settings ? (settings[key] as T) : (defaultVal as T),
+  [settings]);
+
+  const updateSetting = useCallback(async (key: string, value: unknown, description?: string) => {
+    if (!firestore) throw new Error('Firestore not available');
+    const payload: Record<string, unknown> = { [key]: value, updatedAt: serverTimestamp() };
+    if (description) payload.description = description;
+    await updateDoc(doc(firestore, 'system_settings', 'config'), payload);
+    setSettings(prev => ({ ...prev, [key]: value }));
+  }, [firestore]);
+
+  const updateMany = useCallback(async (entries: Record<string, unknown>) => {
+    if (!firestore) throw new Error('Firestore not available');
+    const payload: Record<string, unknown> = { ...entries, updatedAt: serverTimestamp() };
+    await updateDoc(doc(firestore, 'system_settings', 'config'), payload);
+    setSettings(prev => ({ ...prev, ...entries }));
+  }, [firestore]);
 
   // ── Local state mirrors ───────────────────────────────────────────────
   const [localHero,     setLocalHero]     = useState<Record<string, string>>({});
@@ -274,26 +315,6 @@ export default function SystemSettingsPage() {
   }, [user, flushNote, toast]);
 
   // ── Render guards ─────────────────────────────────────────────────────
-  if (!isSupabaseConfigured) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8 text-center">
-        <div className="size-16 rounded-3xl bg-amber-500/10 flex items-center justify-center">
-          <AlertCircle className="size-8 text-amber-500" />
-        </div>
-        <div className="space-y-2">
-          <h3 className="text-xl font-black uppercase tracking-tighter">Supabase Not Configured</h3>
-          <p className="text-sm text-muted-foreground max-w-md">
-            Add <code className="text-xs bg-secondary px-2 py-0.5 rounded font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-            <code className="text-xs bg-secondary px-2 py-0.5 rounded font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to your environment variables, then restart the server.
-          </p>
-          <p className="text-xs text-muted-foreground mt-4 opacity-60">
-            See <strong>SUPABASE_SETUP.md</strong> for the full setup guide.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   if (isLoading) return <LoadingSpinner />;
 
   if (error) {
@@ -305,7 +326,7 @@ export default function SystemSettingsPage() {
         <div className="space-y-2">
           <h3 className="text-xl font-black uppercase tracking-tighter">Settings Load Failed</h3>
           <p className="text-sm text-muted-foreground">{error}</p>
-          <p className="text-xs text-muted-foreground opacity-60 mt-2">Check that migrations have been applied and RLS policies allow authenticated access.</p>
+          <p className="text-xs text-muted-foreground opacity-60 mt-2">Check that Firestore is configured and the system_settings document exists.</p>
         </div>
       </div>
     );
@@ -323,10 +344,10 @@ export default function SystemSettingsPage() {
           <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground">Core Infrastructure</h2>
           <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Manage ecosystem availability and feature sets</p>
         </div>
-        {/* Supabase source badge */}
-        <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0">
+        {/* Firebase source badge */}
+        <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 shrink-0">
           <Wifi size={13} className="animate-pulse" />
-          <span className="text-[10px] font-black uppercase tracking-widest">Supabase Live</span>
+          <span className="text-[10px] font-black uppercase tracking-widest">Firebase Live</span>
         </div>
       </div>
 
@@ -821,7 +842,7 @@ export default function SystemSettingsPage() {
                 {[
                   { icon: RefreshCw,  label: 'Routes Revalidated', desc: 'All public + admin pages purged from ISR cache', color: 'text-blue-500 bg-blue-500/10' },
                   { icon: Activity,   label: 'Version Broadcast',  desc: 'App version incremented and pushed via WebSocket to every connected client', color: 'text-primary bg-primary/10' },
-                  { icon: Database,   label: 'Audit Logged',       desc: 'Every flush is recorded in Supabase audit_logs for accountability', color: 'text-green-500 bg-green-500/10' },
+                  { icon: Database,   label: 'Audit Logged',       desc: 'Every flush is recorded in admin_audit_logs for accountability', color: 'text-green-500 bg-green-500/10' },
                 ].map(({ icon: Icon, label, desc, color }) => (
                   <div key={label} className="flex flex-col gap-3 p-5 rounded-2xl bg-secondary/40 border border-border/50">
                     <div className={`size-10 rounded-xl flex items-center justify-center ${color}`}>

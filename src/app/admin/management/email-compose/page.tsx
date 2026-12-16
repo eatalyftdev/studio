@@ -33,7 +33,6 @@ import {
 import { cn } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
 import { DEFAULT_SENDERS, type EmailSender, type CustomSenderEntry } from '@/lib/mail/types';
-import { supabase } from '@/lib/supabase/client';
 import { firebaseAuth } from '@/lib/firebase/client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
