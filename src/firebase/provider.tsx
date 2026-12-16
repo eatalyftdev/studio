@@ -19,7 +19,6 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { firebaseAuth } from '@/lib/firebase/client';
-import { supabase } from '@/lib/supabase/client';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { setSessionFromIdToken, clearSessionCookie } from '@/lib/session-client';
 
@@ -121,25 +120,6 @@ async function buildCompatUser(fbUser: FirebaseUser): Promise<CompatUser> {
     } catch {}
   }
 
-  // Last resort: Supabase profiles table (legacy migration data)
-  if (!role) {
-    try {
-      const { data } = await supabase
-        .from('profiles')
-        .select('role, status, display_name, phone, photo_url')
-        .or(`id.eq.${fbUser.uid},firebase_uid.eq.${fbUser.uid}`)
-        .single();
-      if (data) {
-        const p = data as any;
-        role        = p.role;
-        status      = p.status ?? 'active';
-        displayName = displayName ?? p.display_name;
-        phoneNumber = phoneNumber ?? p.phone;
-        photoURL    = photoURL ?? p.photo_url;
-      }
-    } catch {}
-  }
-
   return {
     uid:           fbUser.uid,
     id:            fbUser.uid,
@@ -208,7 +188,29 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
             hasMintedCookie = true;
             try {
               const idToken = await fbUser.getIdToken();
-              await setSessionFromIdToken(idToken, compat.role);
+              const sessionMinted = await setSessionFromIdToken(idToken, compat.role);
+              if (sessionMinted) {
+                try {
+                  const response = await fetch('/api/auth/me', { cache: 'no-store' });
+                  if (response.ok) {
+                    const payload = await response.json();
+                    const profile = payload?.user;
+                    if (profile?.role) {
+                      setUser((current) => current?.uid === fbUser.uid
+                        ? {
+                            ...current,
+                            role: profile.role,
+                            status: profile.status ?? current.status,
+                            displayName: current.displayName ?? profile.name ?? null,
+                            phoneNumber: current.phoneNumber ?? profile.phone ?? null,
+                          }
+                        : current);
+                    }
+                  }
+                } catch {
+                  // The Firebase session remains valid; profile hydration can retry on the next auth event.
+                }
+              }
             } catch {}
           }
         } else {
