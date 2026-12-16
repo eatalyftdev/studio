@@ -14,7 +14,6 @@ import {
   verifySession,
   SESSION_COOKIE,
 } from '@/lib/session-jwt';
-import { dbExecute } from '@/lib/db/mysql';
 import { getRedis } from '@/lib/redis/client';
 
 export const runtime = 'nodejs';
@@ -122,7 +121,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const staffRole = isStaffRole(staffRoleCandidate) ? staffRoleCandidate : '';
 
       if (staffRole) {
-        if (adminData && (adminData.status === 'suspended' || adminData.active === false)) {
+        if (adminData && (
+          adminData.active === false ||
+          ['suspended', 'inactive', 'disabled'].includes(String(adminData.status || '').toLowerCase())
+        )) {
           return NextResponse.json({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED', message: 'Your staff account has been suspended. Please contact EataLyft support.' }, { status: 403 });
         }
         resolvedRole = staffRole;
@@ -227,16 +229,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     platform,
     sessionId,
   });
-
-  // Optional MariaDB sessions table insert — never fails login
-  try {
-    await dbExecute(
-      `INSERT INTO sessions (id, uid, role, email, platform, created_at) VALUES (?, ?, ?, ?, ?, NOW())`,
-      [sessionId, decoded.uid, resolvedRole, decoded.email ?? null, platform],
-    );
-  } catch (err) {
-    console.warn('[auth/session] MariaDB sessions insert skipped:', err instanceof Error ? err.message : err);
-  }
 
   // Optional Redis cache write — never fails login
   try {
