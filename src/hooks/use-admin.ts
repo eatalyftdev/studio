@@ -128,7 +128,7 @@ export function useAdmin() {
       }
 
       // The server resolves the primary role and effective permissions from
-      // MariaDB. Never infer wildcard permissions from a client-side role name.
+      // Firebase Firestore. Never infer wildcard permissions from a client-side role name.
       const role = canonicalRole(sessionUser.role);
       if (!isStaffRole(role)) {
         clearAdmin();
