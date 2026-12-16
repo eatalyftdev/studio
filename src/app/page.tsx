@@ -7,6 +7,8 @@ import HowItWorks from '@/components/marketing/how-it-works'
 import RateCalculator from '@/components/marketing/rate-calculator'
 import { GiftCardsSection } from '@/components/landing/GiftCardsSection'
 import TravelWidget from '@/components/marketing/travel-widget'
+import { TravelDeals } from '@/components/marketing/travel-deals'
+import { TopCities } from '@/components/marketing/top-cities'
 import PromoCodesSection from '@/components/marketing/promo-codes'
 import SecurityCounters from '@/components/marketing/security-counters'
 import Testimonials from '@/components/marketing/testimonials'
@@ -62,6 +64,8 @@ export default function Home() {
         <RateCalculator />
         <GiftCardsSection />
         <TravelWidget />
+        <TravelDeals />
+        <TopCities />
         <PromoCodesSection />
         <SecurityCounters />
         <Testimonials />

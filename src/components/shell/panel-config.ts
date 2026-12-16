@@ -63,7 +63,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldX,
-  ShoppingBag,
   ShoppingCart,
   Smartphone,
   Sparkles,
@@ -149,9 +148,7 @@ export const adminPanel: PanelConfig = {
     {
       label: 'Local Bill Payments & Airtime (XAF)', labelKey: 'pg_billpay',
       items: [
-        { href: '/admin/billpay/transactions', label: 'Bill Payment Transactions', icon: ReceiptText, permission: 'transactions' },
-        { href: '/admin/billpay/airtime', label: 'Airtime Top-Ups', icon: Smartphone, permission: 'transactions' },
-        { href: '/admin/billpay/providers', label: 'Payment Providers', icon: Plug2, permission: 'settings' },
+        { href: '/admin/payments/providers', label: 'Payment Providers', icon: Plug2, permission: 'settings' },
       ],
     },
     {
@@ -159,7 +156,6 @@ export const adminPanel: PanelConfig = {
       items: [
         { href: '/admin/content/gift-cards', label: 'Gift Cards', icon: Gift, permission: 'content' },
         { href: '/admin/management/redemptions', label: 'Redemptions', icon: Ticket, permission: 'content' },
-        { href: '/admin/management/giftcard-brands', label: 'Brands', icon: ShoppingBag, permission: 'content' },
       ],
     },
     {
