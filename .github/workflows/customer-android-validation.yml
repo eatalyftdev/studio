@@ -1,0 +1,51 @@
+name: customer-android-validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/customer/**'
+      - 'mobile/shared/**'
+      - '.github/workflows/customer-android-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-android-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile/customer
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/customer/package-lock.json
+
+      - name: Install customer app dependencies
+        run: npm ci
+
+      - name: Verify Expo dependency compatibility
+        run: npx expo install --check
+
+      - name: Run Expo Doctor
+        run: npx expo-doctor
+
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+
+      - name: Export Android JavaScript bundle
+        run: npx expo export --platform android --output-dir dist-android
