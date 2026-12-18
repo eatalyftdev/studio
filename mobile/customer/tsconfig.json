@@ -62,9 +62,6 @@
       "@react-native-async-storage/async-storage": [
         "./node_modules/@react-native-async-storage/async-storage"
       ],
-      "react": [
-        "./node_modules/@types/react"
-      ]
     },
     "incremental": true,
     "isolatedModules": true,
