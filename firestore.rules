@@ -9,33 +9,61 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Staff identity lives in admins/{uid} (super_admin/admin/wallet_operator/
-    // finance_reviewer) — staff never get users/{uid} docs or personal wallets.
-    // The legacy users/{uid}.role lookup remains as a read-only fallback for
-    // pre-migration docs; no new staff docs are ever written there.
+    // Staff identity lives in admins/{uid}. Only staff with a doc in admins/
+    // can authorize. Roles: superadmin / admin / super_admin / wallet_operator /
+    // finance_reviewer.
+    function isStaff() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        request.auth.token.role in ['superadmin', 'super_admin'] ||
+        (isStaff() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['superadmin', 'super_admin'])
+      );
+    }
+
     function isAdmin() {
       return isSignedIn() && (
         request.auth.token.role in ['superadmin', 'admin', 'super_admin'] ||
-        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['superadmin', 'admin', 'super_admin'] ||
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['superadmin', 'admin']
+        (isStaff() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['superadmin', 'admin', 'super_admin'])
       );
     }
 
-    function isStaff() {
-      return isSignedIn() && (
-        request.auth.token.role in ['superadmin', 'admin', 'super_admin', 'wallet_operator', 'finance_reviewer'] ||
-        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['superadmin', 'admin', 'super_admin', 'wallet_operator', 'finance_reviewer']
-      );
-    }
-
-    // Wallet operators may only perform auditable approve/decline actions
-    // via server endpoints (reviewedBy + idempotencyKey required server-side).
-    // Clients can never write ledger collections directly.
     function isWalletOperator() {
       return isSignedIn() && (
         request.auth.token.role in ['wallet_operator', 'admin', 'superadmin', 'super_admin'] ||
-        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['wallet_operator', 'admin', 'superadmin', 'super_admin'] ||
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['wallet_operator', 'admin', 'superadmin']
+        (isStaff() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['wallet_operator', 'admin', 'superadmin', 'super_admin'])
+      );
+    }
+
+    // Idempotent wallet ledger (server-only writes via Admin SDK).
+    match /ledger_idempotency/{key} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /wallet_ledger/{txId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isWalletOperator());
+      allow write: if false;
+    }
+
+    // Deposits — read from client, server-only writes
+    match /deposits/{depositId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isWalletOperator() || isStaff() || isFinanceReviewer());
+      allow write: if false;
+    }
+
+    // Withdrawals — read from client, server-only writes
+    match /withdrawals/{withdrawalId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isWalletOperator() || isStaff() || isFinanceReviewer());
+      allow write: if false;
+    }
+
+    function isFinanceReviewer() {
+      return isSignedIn() && (
+        request.auth.token.role in ['finance_reviewer', 'admin', 'superadmin', 'super_admin'] ||
+        (isStaff() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['finance_reviewer', 'admin', 'superadmin', 'super_admin'])
       );
     }
 
@@ -43,7 +71,13 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid);
-      allow update: if isOwner(uid) || isAdmin();
+      // Clients may only read safe profile fields; privileged fields (role, kycStatus,
+      // balanceMinor) are blocked from client writes and must be updated server-side.
+      allow update: if isOwner(uid) && (
+        request.resource.data.keys().hasOnly([
+          'displayName', 'email', 'phoneNumber', 'address', 'locale', 'timezone'
+        ])
+      ) || isAdmin();
       allow delete: if isAdmin();
 
       // 256-Bit Encrypted Safe PIN & Biometric Security Vault (Server Admin SDK writes/verifies; client cannot read raw ciphertext)
@@ -52,10 +86,10 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Multi-currency sub-wallets (XAF, USD, EUR, NGN)
+      // Multi-currency sub-wallets (XAF, USD, EUR, NGN) — provisioned server-side only
       match /subwallets/{currency} {
         allow read: if isOwner(uid) || isAdmin();
-        allow create: if isOwner(uid) && request.resource.data.balance == 0;
+        allow create: if false;
         allow update, delete: if isAdmin();
       }
 
@@ -135,6 +169,18 @@ service cloud.firestore {
         allow create: if isOwner(uid);
         allow update, delete: if isAdmin();
       }
+    }
+
+    // User sessions — clients can only read their own sessions
+    match /user_sessions/{id} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // Deleted users — admin only
+    match /deleted_users/{uid} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // 2. Primary EataPay Wallets (auto-provisioned with unique walletId on registration)
@@ -355,6 +401,18 @@ service cloud.firestore {
     match /boxo_failed_orders/{id} {
       allow read: if isStaff();
       allow write: if false;
+    }
+
+    // Roles — only super_admin can create/manage
+    match /roles/{roleId} {
+      allow read: if isStaff();
+      allow write: if isSuperAdmin();
+    }
+
+    // Permissions — only super_admin can create/manage
+    match /permissions/{permId} {
+      allow read: if isStaff();
+      allow write: if isSuperAdmin();
     }
 
     // Promo Codes

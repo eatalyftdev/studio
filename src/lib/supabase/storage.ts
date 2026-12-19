@@ -16,9 +16,11 @@ export type StorageBucket =
   | 'agency-docs'
   | 'food-images'
   | 'product-images'
-  | 'branding';
+  | 'branding'
+  | 'listing-photos'
+  | 'agency-logos';
 
-function getFirebaseStorage() {
+export function getFirebaseStorage() {
   const app = getApps().length
     ? getApps()[0]
     : initializeApp({
