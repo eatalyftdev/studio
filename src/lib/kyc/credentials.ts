@@ -8,7 +8,7 @@
  * only maskSecret() output (last 4) is UI-safe.
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 const ALG = 'aes-256-gcm';
 const CACHE_TTL_MS = 60_000;
@@ -76,19 +76,24 @@ export async function getCredential(provider: string, env: string, keyName: stri
   if (hit && hit.expires > Date.now()) return hit.value;
 
   try {
-    const { data } = await supabaseAdmin
-      .from('integration_credentials')
-      .select('value_enc')
-      .eq('provider', provider)
-      .eq('environment', env)
-      .eq('key_name', keyName)
-      .eq('is_active', true)
-      .maybeSingle();
-    const enc = (data as { value_enc?: string } | null)?.value_enc;
-    if (enc) {
-      const value = decryptSecret(enc);
-      cache.set(cacheKey, { value, expires: Date.now() + CACHE_TTL_MS });
-      return value;
+    const db = getAdminFirestore();
+    if (db) {
+      const snap = await db.collection('integration_credentials')
+        .where('provider', '==', provider)
+        .where('environment', '==', env)
+        .where('key_name', '==', keyName)
+        .where('is_active', '==', true)
+        .limit(1)
+        .get();
+      if (!snap.empty) {
+        const doc = snap.docs[0].data() as { value_enc?: string };
+        const enc = doc.value_enc;
+        if (enc) {
+          const value = decryptSecret(enc);
+          cache.set(cacheKey, { value, expires: Date.now() + CACHE_TTL_MS });
+          return value;
+        }
+      }
     }
   } catch {
     // fall through to env fallback

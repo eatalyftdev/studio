@@ -1,4 +1,4 @@
-import { getAdminClient } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,10 +25,17 @@ export type IdempotencyDecision = 'fresh' | 'sent' | 'in_flight';
 
 const IN_FLIGHT_TIMEOUT_MS = 2 * 60 * 1000; // 2 minutes lock
 
-// In-memory fallback for local unit tests or when Supabase table isn't reachable
+// In-memory fallback for local unit tests or when Firestore isn't reachable
 const memoryStore = new Map<string, EmailDeliveryRecord>();
 
 // ── Store Operations ─────────────────────────────────────────────────────────
+
+const COLLECTION = 'email_deliveries';
+
+async function dbRef() {
+  const db = getAdminFirestore();
+  return db ? db.collection(COLLECTION) : null;
+}
 
 /**
  * Checks whether an idempotency key has already been processed or is currently in flight.
@@ -40,16 +47,11 @@ export async function checkIdempotency(key: string): Promise<{
   if (!key) return { decision: 'fresh' };
 
   try {
-    const admin = getAdminClient();
-    if (admin) {
-      const { data, error } = await admin
-        .from('email_deliveries')
-        .select('*')
-        .eq('idempotency_key', key)
-        .maybeSingle();
-
-      if (!error && data) {
-        const record = data as EmailDeliveryRecord;
+    const col = await dbRef();
+    if (col) {
+      const doc = await col.doc(key).get();
+      if (doc.exists) {
+        const record = doc.data() as EmailDeliveryRecord;
         if (record.status === 'SENT') {
           return { decision: 'sent', record };
         }
@@ -95,50 +97,21 @@ export async function recordPendingDelivery(entry: {
   let deliveryId: string | null = null;
 
   try {
-    const admin = getAdminClient();
-    if (admin) {
-      if (entry.idempotencyKey) {
-        const { data, error } = await admin
-          .from('email_deliveries')
-          .upsert(
-            {
-              event_type: entry.eventType,
-              recipient: entry.recipient,
-              template: entry.template,
-              provider: entry.provider,
-              idempotency_key: entry.idempotencyKey,
-              status: 'PENDING',
-              metadata: entry.metadata || {},
-              updated_at: now,
-            },
-            { onConflict: 'idempotency_key' }
-          )
-          .select('id')
-          .single();
-
-        if (!error && data) {
-          deliveryId = data.id;
-        }
-      } else {
-        const { data, error } = await admin
-          .from('email_deliveries')
-          .insert({
-            event_type: entry.eventType,
-            recipient: entry.recipient,
-            template: entry.template,
-            provider: entry.provider,
-            status: 'PENDING',
-            metadata: entry.metadata || {},
-            created_at: now,
-            updated_at: now,
-          })
-          .select('id')
-          .single();
-
-        if (!error && data) {
-          deliveryId = data.id;
-        }
-      }
+    const col = await dbRef();
+    if (col) {
+      const docId = entry.idempotencyKey || `dlv_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      await col.doc(docId).set({
+        event_type: entry.eventType,
+        recipient: entry.recipient,
+        template: entry.template,
+        provider: entry.provider,
+        idempotency_key: entry.idempotencyKey ?? null,
+        status: 'PENDING',
+        metadata: entry.metadata || {},
+        created_at: now,
+        updated_at: now,
+      }, { merge: true });
+      deliveryId = docId;
     }
   } catch {
     // best-effort
@@ -175,18 +148,15 @@ export async function markDeliverySent(
   const now = new Date().toISOString();
 
   try {
-    const admin = getAdminClient();
-    if (admin && idempotencyKey) {
-      await admin
-        .from('email_deliveries')
-        .update({
-          status: 'SENT',
-          provider,
-          provider_message_id: providerMessageId || null,
-          sent_at: now,
-          updated_at: now,
-        })
-        .eq('idempotency_key', idempotencyKey);
+    const col = await dbRef();
+    if (col && idempotencyKey) {
+      await col.doc(idempotencyKey).update({
+        status: 'SENT',
+        provider,
+        provider_message_id: providerMessageId || null,
+        sent_at: now,
+        updated_at: now,
+      });
     }
   } catch {
     // best-effort
@@ -214,16 +184,13 @@ export async function markDeliveryFailed(
   const status: DeliveryStatus = isDeadLetter ? 'DEAD_LETTER' : 'FAILED';
 
   try {
-    const admin = getAdminClient();
-    if (admin && idempotencyKey) {
-      await admin
-        .from('email_deliveries')
-        .update({
-          status,
-          last_error: errorMsg,
-          updated_at: now,
-        })
-        .eq('idempotency_key', idempotencyKey);
+    const col = await dbRef();
+    if (col && idempotencyKey) {
+      await col.doc(idempotencyKey).update({
+        status,
+        last_error: errorMsg,
+        updated_at: now,
+      });
     }
   } catch {
     // best-effort

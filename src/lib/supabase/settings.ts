@@ -1,8 +1,8 @@
 /**
- * Loads app_settings from Supabase once at boot and caches in-memory.
+ * Loads app_settings from Firestore once at boot and caches in-memory.
  * Works in both server and client environments.
  */
-import { supabase } from '@/lib/supabase/client';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 let _cache: Record<string, any> | null = null;
 let _fetchPromise: Promise<Record<string, any>> | null = null;
@@ -13,14 +13,20 @@ export async function getSettings(): Promise<Record<string, any>> {
 
   _fetchPromise = (async () => {
     try {
-      const { data, error } = await supabase
-        .from('app_settings')
-        .select('key, value');
-      if (error) throw error;
-      _cache = Object.fromEntries((data || []).map((r: any) => [r.key, r.value]));
-      return _cache!;
+      const db = getAdminFirestore();
+      if (!db) {
+        _cache = {};
+        return _cache;
+      }
+      const snap = await db.collection('system').doc('app_settings').get();
+      if (!snap.exists) {
+        _cache = {};
+        return _cache;
+      }
+      _cache = snap.data() ?? {};
+      return _cache;
     } catch (e) {
-      console.warn('[Supabase Settings] Failed to load app_settings:', e);
+      console.warn('[Settings] Failed to load app_settings:', e);
       _cache = {};
       return _cache;
     } finally {

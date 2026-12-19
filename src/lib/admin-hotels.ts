@@ -5,7 +5,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { AuthContext } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export async function audit(actor: string, action: string, id: string | null, details: unknown): Promise<void> {
@@ -26,48 +25,63 @@ export function limitOf(request: NextRequest): number {
 }
 
 export async function listProperties(request: NextRequest, auth: AuthContext): Promise<NextResponse> {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
   const status = request.nextUrl.searchParams.get('status') || '';
-  let q = supabaseAdmin.from('hotel_properties').select('*').order('updated_at', { ascending: false }).limit(limitOf(request));
-  if (status) q = q.eq('status', status);
-  const { data, error } = await q;
-  if (error) return NextResponse.json({ error: 'ADMIN_HOTELS_FAILED', message: error.message }, { status: 500 });
-  await audit(auth.uid, 'properties:view', null, { count: (data ?? []).length });
-  return NextResponse.json({ items: data ?? [] });
+  let q: FirebaseFirestore.Query = db.collection('hotel_properties').orderBy('updated_at', 'desc').limit(limitOf(request));
+  if (status) q = q.where('status', '==', status);
+  const snap = await q.get();
+  await audit(auth.uid, 'properties:view', null, { count: snap.size });
+  return NextResponse.json({ items: snap.docs.map((d) => d.data()) });
 }
 
 export async function listBookings(request: NextRequest, auth: AuthContext): Promise<NextResponse> {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
   const p = request.nextUrl.searchParams;
   const status = p.get('status') || '';
   const property = p.get('property') || '';
-  let q = supabaseAdmin.from('hotel_bookings').select('*').order('created_at', { ascending: false }).limit(limitOf(request));
-  if (status) q = q.eq('status', status);
-  if (property) q = q.eq('property_id', property);
-  const { data, error } = await q;
-  if (error) return NextResponse.json({ error: 'ADMIN_HOTELS_FAILED', message: error.message }, { status: 500 });
-  await audit(auth.uid, 'bookings:view', null, { count: (data ?? []).length });
-  return NextResponse.json({ items: data ?? [] });
+  let q: FirebaseFirestore.Query = db.collection('hotel_bookings').orderBy('created_at', 'desc').limit(limitOf(request));
+  if (status) q = q.where('status', '==', status);
+  if (property) q = q.where('property_id', '==', property);
+  const snap = await q.get();
+  await audit(auth.uid, 'bookings:view', null, { count: snap.size });
+  return NextResponse.json({ items: snap.docs.map((d) => d.data()) });
 }
 
 export async function listPayouts(request: NextRequest, auth: AuthContext): Promise<NextResponse> {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
   const status = request.nextUrl.searchParams.get('status') || '';
-  let q = supabaseAdmin.from('manager_payouts').select('*').order('created_at', { ascending: false }).limit(limitOf(request));
-  if (status) q = q.eq('status', status);
-  const { data, error } = await q;
-  if (error) return NextResponse.json({ error: 'ADMIN_HOTELS_FAILED', message: error.message }, { status: 500 });
-  const { data: settings } = await supabaseAdmin.from('app_settings').select('value').eq('key', 'hotel_commission_pct').maybeSingle();
-  await audit(auth.uid, 'payouts:view', null, { count: (data ?? []).length });
-  return NextResponse.json({ items: data ?? [], commissionPct: Number((settings as { value?: unknown } | null)?.value ?? 10) });
+  let q: FirebaseFirestore.Query = db.collection('manager_payouts').orderBy('created_at', 'desc').limit(limitOf(request));
+  if (status) q = q.where('status', '==', status);
+  const snap = await q.get();
+  let commissionPct = 10;
+  try {
+    const settingsDoc = await db.collection('system').doc('app_settings').get();
+    if (settingsDoc.exists) {
+      const d = settingsDoc.data() as Record<string, unknown>;
+      const v = Number(d['hotel_commission_pct']);
+      if (Number.isFinite(v)) commissionPct = v;
+    }
+  } catch { /* default 10 */ }
+  await audit(auth.uid, 'payouts:view', null, { count: snap.size });
+  return NextResponse.json({ items: snap.docs.map((d) => d.data()), commissionPct });
 }
 
 export async function listReviews(request: NextRequest, auth: AuthContext): Promise<NextResponse> {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
   const status = request.nextUrl.searchParams.get('status') || '';
-  let q = supabaseAdmin.from('hotel_reviews').select('*, hotel_properties(name)').order('created_at', { ascending: false }).limit(limitOf(request));
-  if (status) q = q.eq('status', status);
-  const { data, error } = await q;
-  if (error) return NextResponse.json({ error: 'ADMIN_HOTELS_FAILED', message: error.message }, { status: 500 });
-  const { data: disputes } = await supabaseAdmin.from('hotel_bookings').select('id, code, status, dispute_note').eq('status', 'disputed').limit(100);
-  await audit(auth.uid, 'reviews:view', null, { count: (data ?? []).length });
-  return NextResponse.json({ items: data ?? [], disputes: disputes ?? [] });
+  let q: FirebaseFirestore.Query = db.collection('hotel_reviews').orderBy('created_at', 'desc').limit(limitOf(request));
+  if (status) q = q.where('status', '==', status);
+  const snap = await q.get();
+  const disputesSnap = await db.collection('hotel_bookings').where('status', '==', 'disputed').limit(100).get();
+  await audit(auth.uid, 'reviews:view', null, { count: snap.size });
+  return NextResponse.json({
+    items: snap.docs.map((d) => d.data()),
+    disputes: disputesSnap.docs.map((d) => d.data()),
+  });
 }
 
 const BodySchema = z.object({
@@ -99,10 +113,13 @@ export async function mutateProperties(auth: AuthContext, b: AdminBody): Promise
   if (!b.id || !['live', 'paused', 'rejected', 'pending_review'].includes(b.status ?? '')) {
     return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
   }
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
   if (b.status === 'live') {
     // KYC required before publishing: the owning manager must be VERIFIED.
-    const { data: target } = await supabaseAdmin.from('hotel_properties').select('manager_uid').eq('id', b.id).maybeSingle();
-    const managerUid = (target as { manager_uid?: string } | null)?.manager_uid;
+    const propDoc = await db.collection('hotel_properties').doc(b.id).get();
+    if (!propDoc.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+    const managerUid = (propDoc.data() as { manager_uid?: string }).manager_uid;
     if (!managerUid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
     const { kycTierOf } = await import('@/lib/listings');
     const { status: kyc } = await kycTierOf(managerUid);
@@ -114,31 +131,38 @@ export async function mutateProperties(auth: AuthContext, b: AdminBody): Promise
       );
     }
   }
-  const { error } = await supabaseAdmin.from('hotel_properties').update({
-    status: b.status, rejection_reason: b.status === 'rejected' ? (b.rejection_reason ?? null) : null,
+  await db.collection('hotel_properties').doc(b.id).update({
+    status: b.status,
+    rejection_reason: b.status === 'rejected' ? (b.rejection_reason ?? null) : null,
     updated_at: new Date().toISOString(),
-  }).eq('id', b.id);
-  if (error) return NextResponse.json({ error: 'ADMIN_ACTION_FAILED', message: error.message }, { status: 500 });
+  });
   await audit(auth.uid, `properties:${b.status}`, b.id, { reason: b.rejection_reason ?? null });
   return NextResponse.json({ success: true });
 }
 
 export async function mutateBookings(auth: AuthContext, b: AdminBody): Promise<NextResponse> {
   if (!b.id || !b.action) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
   if (b.action === 'cancel') {
-    await supabaseAdmin.from('hotel_bookings').update({ status: 'cancelled', cancel_reason: b.detail ?? 'admin-cancelled' }).eq('id', b.id);
-    await supabaseAdmin.from('manager_payouts').update({ status: 'cancelled' }).eq('booking_id', b.id);
+    await db.collection('hotel_bookings').doc(b.id).update({ status: 'cancelled', cancel_reason: b.detail ?? 'admin-cancelled' });
+    await db.collection('manager_payouts').where('booking_id', '==', b.id).where('status', '==', 'pending').limit(1).get()
+      .then((snap) => snap.forEach((d) => d.ref.update({ status: 'cancelled' })));
   } else if (b.action === 'dispute') {
-    await supabaseAdmin.from('hotel_bookings').update({ status: 'disputed', dispute_note: b.detail ?? '' }).eq('id', b.id);
+    await db.collection('hotel_bookings').doc(b.id).update({ status: 'disputed', dispute_note: b.detail ?? '' });
   } else if (b.action === 'resolve') {
-    await supabaseAdmin.from('hotel_bookings').update({ status: 'confirmed', dispute_note: null }).eq('id', b.id);
+    await db.collection('hotel_bookings').doc(b.id).update({ status: 'confirmed', dispute_note: null });
   } else if (b.action === 'refund') {
-    const { data: booking } = await supabaseAdmin.from('hotel_bookings').select('total_minor, currency, code').eq('id', b.id).maybeSingle();
-    const bk = booking as { total_minor: number; currency: string; code: string } | null;
+    const bookingDoc = await db.collection('hotel_bookings').doc(b.id).get();
+    const bk = bookingDoc.exists ? (bookingDoc.data() as { total_minor: number; currency: string; code: string }) : null;
     if (!bk) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-    await supabaseAdmin.from('hotel_bookings').update({ status: 'refunded' }).eq('id', b.id);
-    await supabaseAdmin.from('booking_payments').insert({ booking_id: b.id, kind: 'refund', amount_minor: bk.total_minor, currency: bk.currency, reference: bk.code });
-    await supabaseAdmin.from('manager_payouts').update({ status: 'cancelled' }).eq('booking_id', b.id);
+    await db.collection('hotel_bookings').doc(b.id).update({ status: 'refunded' });
+    await db.collection('booking_payments').add({
+      booking_id: b.id, kind: 'refund', amount_minor: bk.total_minor, currency: bk.currency, reference: bk.code,
+      created_at: new Date().toISOString(),
+    });
+    await db.collection('manager_payouts').where('booking_id', '==', b.id).where('status', '==', 'pending').limit(1).get()
+      .then((snap) => snap.forEach((d) => d.ref.update({ status: 'cancelled' })));
   } else {
     return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
   }
@@ -147,26 +171,27 @@ export async function mutateBookings(auth: AuthContext, b: AdminBody): Promise<N
 }
 
 export async function mutatePayouts(auth: AuthContext, b: AdminBody): Promise<NextResponse> {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
   if (b.commissionPct !== undefined) {
-    const { error } = await supabaseAdmin.from('app_settings').upsert(
+    await db.collection('system').doc('app_settings').set(
       { key: 'hotel_commission_pct', value: String(b.commissionPct), description: 'Platform commission % on hotel bookings' },
-      { onConflict: 'key' },
+      { merge: true },
     );
-    if (error) return NextResponse.json({ error: 'ADMIN_ACTION_FAILED', message: error.message }, { status: 500 });
     await audit(auth.uid, 'commission:set', null, { pct: b.commissionPct });
     return NextResponse.json({ success: true });
   }
   if (!b.id || b.action !== 'pay') return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
-  const { error } = await supabaseAdmin.from('manager_payouts').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', b.id).in('status', ['payable', 'pending']);
-  if (error) return NextResponse.json({ error: 'ADMIN_ACTION_FAILED', message: error.message }, { status: 500 });
+  await db.collection('manager_payouts').doc(b.id).update({ status: 'paid', paid_at: new Date().toISOString() });
   await audit(auth.uid, 'payout:pay', b.id, {});
   return NextResponse.json({ success: true });
 }
 
 export async function mutateReviews(auth: AuthContext, b: AdminBody): Promise<NextResponse> {
   if (!b.id || !['live', 'hidden'].includes(b.status ?? '')) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
-  const { error } = await supabaseAdmin.from('hotel_reviews').update({ status: b.status }).eq('id', b.id);
-  if (error) return NextResponse.json({ error: 'ADMIN_ACTION_FAILED', message: error.message }, { status: 500 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
+  await db.collection('hotel_reviews').doc(b.id).update({ status: b.status });
   await audit(auth.uid, `reviews:${b.status}`, b.id, {});
   return NextResponse.json({ success: true });
 }

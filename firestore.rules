@@ -173,7 +173,7 @@ service cloud.firestore {
 
     // User sessions — clients can only read their own sessions
     match /user_sessions/{id} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(id);
       allow write: if false;
     }
 
@@ -279,17 +279,17 @@ service cloud.firestore {
 
     // Maviance Transaction Records
     match /maviance_transactions/{ptn} {
-      allow read: if isOwner(uid) || isAdmin();
+      allow read: if resource.data.uid == request.auth.uid || isAdmin();
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if isAdmin();
     }
 
     // User Notifications
     match /notifications/{notifId} {
-      allow read: if isOwner(uid) || isAdmin();
-      allow create: if isOwner(uid) || isAdmin();
-      allow update: if isOwner(uid) || isAdmin();
-      allow delete: if isOwner(uid) || isAdmin();
+      allow read: if isOwner(notifId) || isAdmin();
+      allow create: if isOwner(notifId) || isAdmin();
+      allow update: if isOwner(notifId) || isAdmin();
+      allow delete: if isOwner(notifId) || isAdmin();
     }
 
     // 6. Encrypted System & OAuth Vault Settings (Server Admin SDK only)

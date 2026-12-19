@@ -197,30 +197,7 @@ async function fanOutRealtime(userId: string, payload: Record<string, unknown>):
   try {
     const { notifications } = await import('@/lib/redis/pubsub');
     await notifications.publish(userId, payload as never);
-  } catch { /* redis down — broadcast path below still tries */ }
-  // Path 2: Supabase broadcast for PWA tabs (service-role, private topic).
-  try {
-    const { supabaseAdmin } = await import('@/lib/supabase/admin');
-    await supabaseAdmin
-      .channel(`notify:${userId}`, { config: { private: true } })
-      .send({ type: 'broadcast', event: 'notification', payload });
-  } catch { /* best-effort */ }
-}
-
-async function mirrorToSupabase(doc: Record<string, unknown>): Promise<void> {
-  try {
-    const { supabaseAdmin } = await import('@/lib/supabase/admin');
-    await supabaseAdmin.from('notifications_mirror').insert({
-      user_id: doc.userId,
-      event: doc.event,
-      category: doc.category,
-      priority: doc.priority,
-      title: doc.title,
-      body: doc.body,
-      deep_link: doc.deepLink,
-      read_at: null,
-    });
-  } catch { /* analytics mirror is best-effort */ }
+  } catch { /* redis down — no fallback */ }
 }
 
 export async function notifyEvent(input: NotifyInput): Promise<TargetReport[]> {
@@ -346,7 +323,7 @@ export async function notifyEvent(input: NotifyInput): Promise<TargetReport[]> {
       }
     }
 
-    // Delivery receipts (per channel) + mirror (best-effort).
+    // Delivery receipts (per channel).
     for (const row of deliveryRows) {
       await db.collection(NOTIFY_COLLECTIONS.DELIVERIES).add({
         userId: target.userId, notificationId: ref.id, event: input.event,
@@ -354,7 +331,6 @@ export async function notifyEvent(input: NotifyInput): Promise<TargetReport[]> {
         createdAt: FieldValue.serverTimestamp(),
       }).catch(() => {});
     }
-    await mirrorToSupabase({ ...doc, createdAt: new Date().toISOString() });
 
     reports.push(report);
   }

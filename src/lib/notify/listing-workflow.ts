@@ -6,7 +6,7 @@
  * fans out. Audience helpers (savers, saved-search matchers) power the
  * listing.live / listing.price_drop fan-out on approve / price change.
  */
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { notifyEvent } from './service';
 import type { NotifyChannel, NotifyEvent, NotifyTarget } from './types';
 
@@ -23,12 +23,22 @@ export interface ListingRow {
 }
 
 export async function loadListing(id: string): Promise<ListingRow | null> {
-  const { data } = await supabaseAdmin
-    .from('listings')
-    .select('id, owner_uid, title, city_name, country_code, kind, price_minor, currency, status')
-    .eq('id', id)
-    .maybeSingle();
-  return (data as ListingRow | null) ?? null;
+  const db = getAdminFirestore();
+  if (!db) return null;
+  const doc = await db.collection('listings').doc(id).get();
+  if (!doc.exists) return null;
+  const d = doc.data() as Record<string, unknown>;
+  return {
+    id: doc.id,
+    owner_uid: String(d.owner_uid),
+    title: String(d.title),
+    city_name: String(d.city_name),
+    country_code: String(d.country_code),
+    kind: String(d.kind),
+    price_minor: Number(d.price_minor),
+    currency: String(d.currency),
+    status: String(d.status),
+  };
 }
 
 function money(l: ListingRow): string {
@@ -67,8 +77,11 @@ export async function emitListingEvent(args: {
 /** Users who saved a listing (price-drop + live pings). */
 export async function listingSavers(listingId: string, excludeUid?: string): Promise<NotifyTarget[]> {
   try {
-    const { data } = await supabaseAdmin.from('listing_saves').select('user_uid').eq('listing_id', listingId).limit(500);
-    return ((data ?? []) as Array<{ user_uid: string }>)
+    const db = getAdminFirestore();
+    if (!db) return [];
+    const snap = await db.collection('listing_saves').where('listing_id', '==', listingId).limit(500).get();
+    return snap.docs
+      .map((d) => d.data() as { user_uid: string })
       .map((r) => r.user_uid)
       .filter((u) => u && u !== excludeUid)
       .map((userId) => ({ userId }));
@@ -80,9 +93,14 @@ export async function listingSavers(listingId: string, excludeUid?: string): Pro
 /** Users whose saved search matches a newly-live listing. */
 export async function savedSearchAudience(l: ListingRow): Promise<NotifyTarget[]> {
   try {
-    let q = supabaseAdmin.from('saved_searches').select('user_uid, city_name, kind, max_price_minor').eq('country_code', l.country_code).limit(500);
-    const { data } = await q;
-    return ((data ?? []) as Array<{ user_uid: string; city_name: string; kind: string; max_price_minor: number | null }>)
+    const db = getAdminFirestore();
+    if (!db) return [];
+    const snap = await db.collection('saved_searches')
+      .where('country_code', '==', l.country_code)
+      .limit(500)
+      .get();
+    return snap.docs
+      .map((d) => d.data() as { user_uid: string; city_name: string; kind: string; max_price_minor: number | null })
       .filter((s) => {
         if (s.user_uid === l.owner_uid) return false;
         if (s.city_name && s.city_name.toLowerCase() !== l.city_name.toLowerCase()) return false;

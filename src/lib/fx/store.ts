@@ -1,16 +1,13 @@
 /**
  * EataLyft FX — Store Layer (Phase 2)
  *
- * Read/write seam for all FX data. Firestore is authoritative (per
- * ARCHITECTURE.md §3 — Supabase is the payments-sync mirror); Supabase
- * `exchange_rates` / `fx_margins` / `currencies` / `app_settings` are the
- * SQL analytics mirror. Every helper degrades gracefully when a backend
- * is unconfigured: Firestore → Supabase → Redis cache → hardcoded default.
+ * Read/write seam for all FX data. Firestore is authoritative. Every helper
+ * degrades gracefully when a backend is unconfigured: Firestore → Redis cache
+ * → hardcoded default.
  *
- * Server-only — imports firebase-admin and the service-role client.
+ * Server-only — imports firebase-admin.
  */
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { safeGetJSON, safeSetJSON } from '@/lib/redis/helpers';
 import type {
   FxCurrencyInfo,
@@ -28,7 +25,7 @@ export const FX_KEYS = {
   /**
    * Last-known-good rate snapshot. Kept far longer than `rates` (7 days vs 5
    * minutes) so a provider outage, an expired 300s cache, or an unreachable
-   * Firestore/Supabase still serves the last board we successfully fetched
+   * Firestore still serves the last board we successfully fetched
    * instead of an empty rate list.
    */
   ratesLastKnown: 'fx:rates:lastKnown',
@@ -45,7 +42,7 @@ const RATES_LAST_KNOWN_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const PAIR = (base: string, quote: string) => `${base}_${quote}`;
 
-// ── Engine config (Supabase app_settings fx_* → defaults) ────────────────────
+// ── Engine config (Firestore app_settings → defaults) ──────────────────────
 
 function toNumber(value: unknown, fallback: number): number {
   const n = typeof value === 'string' ? Number(value) : (value as number);
@@ -57,15 +54,23 @@ export async function loadFxConfig(): Promise<FxEngineConfig> {
   if (cached) return { ...DEFAULT_FX_CONFIG, ...cached };
   let raw: Record<string, unknown> = {};
   try {
-    const { data } = await supabaseAdmin.from('app_settings').select('key, value').in('key', [
-      'fx_pivot_currency',
-      'fx_refresh_interval_seconds',
-      'fx_stale_after_seconds',
-      'fx_deviation_threshold_percent',
-      'fx_quote_ttl_seconds',
-      'fx_major_pairs',
-    ]);
-    for (const row of (data ?? []) as Array<{ key: string; value: unknown }>) raw[row.key] = row.value;
+    const db = getAdminFirestore();
+    if (db) {
+      const doc = await db.collection('system').doc('app_settings').get();
+      if (doc.exists) {
+        const d = doc.data() as Record<string, unknown>;
+        for (const key of [
+          'fx_pivot_currency',
+          'fx_refresh_interval_seconds',
+          'fx_stale_after_seconds',
+          'fx_deviation_threshold_percent',
+          'fx_quote_ttl_seconds',
+          'fx_major_pairs',
+        ]) {
+          if (d[key] !== undefined) raw[key] = d[key];
+        }
+      }
+    }
   } catch {
     // mirror unreachable — defaults apply
   }
@@ -94,46 +99,30 @@ export async function loadFxCatalog(): Promise<Map<string, FxCurrencyInfo>> {
 
   let list: FxCurrencyInfo[] = [];
   try {
-    const { data } = await supabaseAdmin
-      .from('currencies')
-      .select('code, decimal_places, is_active')
-      .eq('is_active', true);
-    list = ((data ?? []) as Array<{ code: string; decimal_places: number; is_active: boolean }>).map((r) => ({
-      code: r.code,
-      decimalPlaces: r.decimal_places ?? 2,
-      isActive: r.is_active !== false,
-    }));
-  } catch {
-    // fall through to Firestore
-  }
-
-  if (list.length === 0) {
-    try {
-      const db = getAdminFirestore();
-      if (db) {
-        const snap = await db.collection('system').doc('currencies').collection('list').get();
-        // Canonical shape is system/currencies/{code}; also accept a grouped list.
-        if (!snap.empty) {
-          list = snap.docs.map((d) => ({
-            code: d.id,
-            decimalPlaces: Number(d.data()?.decimalPlaces ?? d.data()?.decimal_places ?? 2),
-            isActive: d.data()?.isActive !== false && d.data()?.is_active !== false,
+    const db = getAdminFirestore();
+    if (db) {
+      const snap = await db.collection('system').doc('currencies').collection('list').get();
+      // Canonical shape is system/currencies/{code}; also accept a grouped list.
+      if (!snap.empty) {
+        list = snap.docs.map((d) => ({
+          code: d.id,
+          decimalPlaces: Number(d.data()?.decimalPlaces ?? d.data()?.decimal_places ?? 2),
+          isActive: d.data()?.isActive !== false && d.data()?.is_active !== false,
+        }));
+      } else {
+        const direct = await db.collection('system').doc('currencies').get();
+        const obj = direct.data() ?? {};
+        list = Object.entries(obj)
+          .filter(([, v]) => v && typeof v === 'object')
+          .map(([code, v]: [string, any]) => ({
+            code,
+            decimalPlaces: Number(v.decimalPlaces ?? v.decimal_places ?? 2),
+            isActive: v.isActive !== false && v.is_active !== false,
           }));
-        } else {
-          const direct = await db.collection('system').doc('currencies').get();
-          const obj = direct.data() ?? {};
-          list = Object.entries(obj)
-            .filter(([, v]) => v && typeof v === 'object')
-            .map(([code, v]: [string, any]) => ({
-              code,
-              decimalPlaces: Number(v.decimalPlaces ?? v.decimal_places ?? 2),
-              isActive: v.isActive !== false && v.is_active !== false,
-            }));
-        }
       }
-    } catch {
-      // fall through to hardcoded fallback
     }
+  } catch {
+    // fall through to hardcoded fallback
   }
 
   if (list.length > 0) await safeSetJSON(FX_KEYS.catalog, list, 600);
@@ -167,24 +156,25 @@ export async function loadCurrencyCatalog(): Promise<FxCurrencyDisplay[]> {
   const cached = await safeGetJSON<FxCurrencyDisplay[]>(`${FX_KEYS.catalog}:display`);
   if (cached && cached.length > 0) return cached;
   try {
-    const { data } = await supabaseAdmin
-      .from('currencies')
-      .select('code, name, symbol, icon, decimal_places, is_active, is_selectable_by_users, display_order')
-      .eq('is_active', true)
-      .order('display_order', { ascending: true });
-    const rows = (data ?? []) as any[];
-    if (rows.length > 0) {
-      const list: FxCurrencyDisplay[] = rows.map((r) => ({
-        code: r.code,
-        name: r.name ?? r.code,
-        symbol: r.symbol ?? r.code,
-        icon: r.icon ?? '💱',
-        decimalPlaces: r.decimal_places ?? 2,
-        isActive: true,
-        isSelectable: r.is_selectable_by_users !== false,
-      }));
-      await safeSetJSON(`${FX_KEYS.catalog}:display`, list, 600);
-      return list;
+    const db = getAdminFirestore();
+    if (db) {
+      const snap = await db.collection('system').doc('currencies').collection('list').get();
+      if (!snap.empty) {
+        const list: FxCurrencyDisplay[] = snap.docs.map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            code: d.id,
+            name: String(data.name ?? d.id),
+            symbol: String(data.symbol ?? d.id),
+            icon: String(data.icon ?? '💱'),
+            decimalPlaces: Number(data.decimalPlaces ?? data.decimal_places ?? 2),
+            isActive: true,
+            isSelectable: data.is_selectable_by_users !== false && data.is_selectable !== false,
+          };
+        });
+        await safeSetJSON(`${FX_KEYS.catalog}:display`, list, 600);
+        return list;
+      }
     }
   } catch {
     // fall through to seeded fallback
@@ -192,7 +182,7 @@ export async function loadCurrencyCatalog(): Promise<FxCurrencyDisplay[]> {
   return FALLBACK_DISPLAY;
 }
 
-// ── Current rates ─────────────────────────────────────────────────────────────
+// ── Current rates ────────────────────────────────────────────────────────────
 
 function toRatePoint(base: string, quote: string, v: any): FxRatePoint {
   return {
@@ -210,8 +200,7 @@ function toRatePoint(base: string, quote: string, v: any): FxRatePoint {
  * Rate resolution order (first non-empty wins):
  *   1. Redis short cache (5 min)
  *   2. Firestore `system/rates/current` (authoritative)
- *   3. Supabase `exchange_rates` mirror
- *   4. Redis last-known-good snapshot (7 days)
+ *   3. Redis last-known-good snapshot (7 days)
  *
  * Never throws. Returns [] only when every tier is empty, so the public FX
  * endpoints can answer with a degraded payload instead of a 5xx.
@@ -238,28 +227,6 @@ export async function loadCurrentRates(): Promise<FxRatePoint[]> {
       }
     }
   } catch {
-    // fall through to Supabase mirror
-  }
-
-  try {
-    const { data } = await supabaseAdmin
-      .from('exchange_rates')
-      .select('base_code, quote_code, rate, source, fetched_at, expires_at, is_manual_override');
-    const points = ((data ?? []) as any[]).map((r) =>
-      toRatePoint(r.base_code, r.quote_code, {
-        rate: Number(r.rate),
-        source: r.source,
-        fetchedAt: r.fetched_at,
-        expiresAt: r.expires_at,
-        isManualOverride: r.is_manual_override,
-      }),
-    ).filter((p) => p.rate > 0);
-    if (points.length > 0) {
-      await safeSetJSON(FX_KEYS.rates, points, RATES_CACHE_TTL_SECONDS);
-      await safeSetJSON(FX_KEYS.ratesLastKnown, points, RATES_LAST_KNOWN_TTL_SECONDS);
-    }
-    return points;
-  } catch {
     // fall through to the last-known-good snapshot
   }
 
@@ -275,7 +242,7 @@ export async function loadCurrentRates(): Promise<FxRatePoint[]> {
   return [];
 }
 
-/** Persist engine output: Firestore first, Supabase mirror, then Redis cache. */
+/** Persist engine output: Firestore first, then Redis cache. */
 export async function writeRatePoints(points: FxRatePoint[]): Promise<void> {
   const nowIso = new Date().toISOString();
 
@@ -307,37 +274,16 @@ export async function writeRatePoints(points: FxRatePoint[]): Promise<void> {
       await batch.commit();
     }
   } catch (err) {
-    // Firestore is authoritative — log loudly but still mirror to Supabase.
+    // Firestore is authoritative — log loudly.
     // eslint-disable-next-line no-console
-    console.warn('[fx] Firestore rate write failed (continuing to Supabase mirror):', (err as Error)?.message);
+    console.warn('[fx] Firestore rate write failed:', (err as Error)?.message);
   }
 
-  try {
-    const rows = points.map((p) => ({
-      base_code: p.base,
-      quote_code: p.quote,
-      rate: p.rate,
-      source: p.source,
-      fetched_at: p.fetchedAt,
-      is_manual_override: p.isManualOverride,
-      override_by: null,
-      expires_at: p.expiresAt,
-      updated_at: nowIso,
-    }));
-    const { error } = await supabaseAdmin
-      .from('exchange_rates')
-      .upsert(rows, { onConflict: 'base_code,quote_code' });
-    if (error) throw new Error(error.message);
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.warn('[fx] Supabase rate mirror failed:', (err as Error)?.message);
-  }
-
-await safeSetJSON(FX_KEYS.rates, points, RATES_CACHE_TTL_SECONDS);
-    // Refresh the last-known-good snapshot so the outage fallback tracks the
-    // newest successful engine run, not whatever it first ever cached.
-    await safeSetJSON(FX_KEYS.ratesLastKnown, points, RATES_LAST_KNOWN_TTL_SECONDS);
-    await safeSetJSON(FX_KEYS.lastRefresh, { at: nowIso, pairs: points.length }, 3600);
+  await safeSetJSON(FX_KEYS.rates, points, RATES_CACHE_TTL_SECONDS);
+  // Refresh the last-known-good snapshot so the outage fallback tracks the
+  // newest successful engine run, not whatever it first ever cached.
+  await safeSetJSON(FX_KEYS.ratesLastKnown, points, RATES_LAST_KNOWN_TTL_SECONDS);
+  await safeSetJSON(FX_KEYS.lastRefresh, { at: nowIso, pairs: points.length }, 3600);
 }
 
 export async function loadLastRefresh(): Promise<{ at: string; pairs: number } | null> {
@@ -358,7 +304,7 @@ export async function loadLastRefresh(): Promise<{ at: string; pairs: number } |
   return null;
 }
 
-// ── Margins ───────────────────────────────────────────────────────────────────
+// ── Margins ──────────────────────────────────────────────────────────────────
 
 function toMargin(v: any): FxMargin {
   return {
@@ -373,22 +319,6 @@ export async function loadMargin(base: string, quote: string): Promise<FxMargin>
   const key = FX_KEYS.margin(base, quote);
   const cached = await safeGetJSON<FxMargin>(key);
   if (cached) return cached;
-
-  // Pair-specific → global default (Supabase mirror first, cheap indexed read).
-  try {
-    const { data } = await supabaseAdmin
-      .from('fx_margins')
-      .select('base_code, quote_code, spread_percent, fixed_fee_minor, min_quote_minor, max_quote_minor')
-      .eq('is_active', true)
-      .or(`and(base_code.eq.${base},quote_code.eq.${quote}),and(base_code.is.null,quote_code.is.null)`);
-    const rows = (data ?? []) as any[];
-    const pair = rows.find((r: any) => r.base_code === base && r.quote_code === quote);
-    const margin = toMargin(pair ?? rows[0] ?? ZERO_MARGIN);
-    await safeSetJSON(key, margin, 300);
-    return margin;
-  } catch {
-    // fall through
-  }
 
   try {
     const db = getAdminFirestore();
@@ -412,7 +342,7 @@ export async function loadMargin(base: string, quote: string): Promise<FxMargin>
   return { ...ZERO_MARGIN };
 }
 
-// ── Quote cache (idempotency) ─────────────────────────────────────────────────
+// ── Quote cache (idempotency) ────────────────────────────────────────────────
 
 export async function cacheQuote(quote: SignedFxQuote, ttlSeconds: number): Promise<void> {
   await safeSetJSON(FX_KEYS.quote(quote.quoteId), quote, ttlSeconds);
@@ -439,10 +369,7 @@ export interface ManualOverrideInput {
 
 /**
  * Publish a manual rate override. Overrides are immune to engine refreshes
- * (deviation guard + override skip) until replaced or cleared. The audit
- * trigger records actor/reason via row fields (service-role writes cannot
- * carry per-request set_config through supabase-js, so attribution travels
- * in `source`/`override_by`).
+ * (deviation guard + override skip) until replaced or cleared.
  */
 export async function writeManualOverride(input: ManualOverrideInput): Promise<FxRatePoint> {
   const base = input.base.toUpperCase();
@@ -480,26 +407,6 @@ export async function writeManualOverride(input: ManualOverrideInput): Promise<F
       { merge: true },
     );
   }
-  try {
-    const { error } = await supabaseAdmin.from('exchange_rates').upsert(
-      {
-        base_code: base,
-        quote_code: quote,
-        rate: input.rate,
-        source: point.source,
-        fetched_at: nowIso,
-        is_manual_override: true,
-        override_by: input.actor,
-        expires_at: null,
-        updated_at: nowIso,
-      },
-      { onConflict: 'base_code,quote_code' },
-    );
-    if (error) throw new Error(error.message);
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.warn('[fx] Override Supabase mirror failed:', (err as Error)?.message);
-  }
   // Bust the rates cache so the board + quotes pick the override up instantly.
   await safeSetJSON(FX_KEYS.rates, null as unknown as FxRatePoint[], 1);
   return point;
@@ -533,35 +440,6 @@ export async function saveMargin(input: MarginInput): Promise<void> {
   if (db) {
     await db.collection('system').doc('fx_margins').collection('pairs').doc(pairLabel).set(doc, { merge: true });
   }
-  try {
-    // NOTE: no ON CONFLICT here — uq_fx_margins_pair is an expression index on
-    // COALESCE(base,''), COALESCE(quote,'') which cannot serve as a plain
-    // (base_code, quote_code) conflict arbiter. Select-then-write instead.
-    let query = supabaseAdmin.from('fx_margins').select('id').eq('is_active', true).limit(1);
-    query = input.base && input.quote
-      ? query.eq('base_code', input.base).eq('quote_code', input.quote)
-      : query.is('base_code', null).is('quote_code', null);
-    const { data: existing } = await query.maybeSingle();
-    const row = {
-      base_code: input.base,
-      quote_code: input.quote,
-      spread_percent: input.spreadPercent,
-      fixed_fee_minor: input.fixedFeeMinor,
-      min_quote_minor: input.minQuoteMinor,
-      max_quote_minor: input.maxQuoteMinor,
-      is_active: true,
-      updated_by: input.actor,
-      updated_at: nowIso,
-    };
-    const existingId = (existing as { id: string } | null)?.id;
-    const { error } = existingId
-      ? await supabaseAdmin.from('fx_margins').update(row).eq('id', existingId)
-      : await supabaseAdmin.from('fx_margins').insert(row);
-    if (error) throw new Error(error.message);
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.warn('[fx] Margin Supabase mirror failed:', (err as Error)?.message);
-  }
   await safeSetJSON(
     input.base && input.quote ? FX_KEYS.margin(input.base, input.quote) : 'fx:margin:global',
     toMargin(doc),
@@ -578,24 +456,6 @@ export interface FxMarginView extends FxMargin {
 }
 
 export async function loadMargins(): Promise<FxMarginView[]> {
-  try {
-    const { data } = await supabaseAdmin
-      .from('fx_margins')
-      .select('base_code, quote_code, spread_percent, fixed_fee_minor, min_quote_minor, max_quote_minor, is_active, updated_by')
-      .eq('is_active', true)
-      .order('base_code', { ascending: true });
-    const rows = (data ?? []) as any[];
-    if (rows.length > 0) {
-      return rows.map((r) => ({
-        ...toMargin(r),
-        base: r.base_code ?? null,
-        quote: r.quote_code ?? null,
-        updatedBy: r.updated_by ?? null,
-      }));
-    }
-  } catch {
-    // fall through to Firestore
-  }
   try {
     const db = getAdminFirestore();
     if (db) {
@@ -623,23 +483,6 @@ export interface FxHistoryView {
 }
 
 export async function loadRateHistory(limit = 50): Promise<FxHistoryView[]> {
-  try {
-    const { data } = await supabaseAdmin
-      .from('exchange_rate_history')
-      .select('base_code, quote_code, old_rate, new_rate, source, reason, changed_by, created_at')
-      .order('created_at', { ascending: false })
-      .limit(Math.min(Math.max(limit, 1), 200));
-    return ((data ?? []) as any[]).map((r) => ({
-      base: r.base_code,
-      quote: r.quote_code,
-      oldRate: r.old_rate === null ? null : Number(r.old_rate),
-      newRate: Number(r.new_rate),
-      source: r.source,
-      reason: r.reason,
-      changedBy: r.changed_by,
-      createdAt: r.created_at,
-    }));
-  } catch {
-    return [];
-  }
+  // Rate history requires an audit log collection; return empty until populated.
+  return [];
 }

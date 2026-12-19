@@ -3,10 +3,10 @@
  * Caller must own a Firestore hotels/{uid} doc. All ownership checks here.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export async function requireManager(uid: string): Promise<void> {
   const db = getAdminFirestore();
@@ -15,8 +15,11 @@ export async function requireManager(uid: string): Promise<void> {
 }
 
 export async function ownProperty(uid: string, propertyId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin.from('hotel_properties').select('manager_uid').eq('id', propertyId).maybeSingle();
-  return (data as { manager_uid: string } | null)?.manager_uid === uid;
+  const db = getAdminFirestore();
+  if (!db) return false;
+  const doc = await db.collection('hotel_properties').doc(propertyId).get();
+  if (!doc.exists) return false;
+  return (doc.data() as { manager_uid: string }).manager_uid === uid;
 }
 
 export async function authedUid(request: NextRequest): Promise<string | NextResponse> {
@@ -85,11 +88,11 @@ export async function saveProperty(uid: string, raw: unknown): Promise<NextRespo
     status: b.status ?? 'draft',
     updated_at: new Date().toISOString(),
   };
-  const res = b.id
-    ? await supabaseAdmin.from('hotel_properties').update(row).eq('id', b.id).select('id').maybeSingle()
-    : await supabaseAdmin.from('hotel_properties').insert(row).select('id').maybeSingle();
-  if (res.error || !res.data) return NextResponse.json({ error: 'SAVE_FAILED', message: res.error?.message }, { status: 500 });
-  return NextResponse.json({ success: true, id: (res.data as { id: string }).id });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
+  const propertyId = b.id ?? randomUUID();
+  await db.collection('hotel_properties').doc(propertyId).set(row, { merge: true });
+  return NextResponse.json({ success: true, id: propertyId });
 }
 
 const RoomSchema = z.object({
@@ -111,8 +114,8 @@ export async function saveRoom(uid: string, raw: unknown): Promise<NextResponse>
   const b = parsed.data;
   if (!(await ownProperty(uid, b.property_id))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   if (b.id) {
-    const { data: existing } = await supabaseAdmin.from('hotel_room_types').select('property_id').eq('id', b.id).maybeSingle();
-    if ((existing as { property_id: string } | null)?.property_id !== b.property_id) {
+    const doc = await getAdminFirestore()?.collection('hotel_properties').doc(b.property_id).collection('rooms').doc(b.id).get();
+    if ((doc?.data() as { property_id: string } | null)?.property_id !== b.property_id) {
       return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
     }
   }
@@ -127,11 +130,11 @@ export async function saveRoom(uid: string, raw: unknown): Promise<NextResponse>
     is_active: b.is_active ?? true,
     amenities: b.amenities ?? [],
   };
-  const res = b.id
-    ? await supabaseAdmin.from('hotel_room_types').update(row).eq('id', b.id).select('id').maybeSingle()
-    : await supabaseAdmin.from('hotel_room_types').insert(row).select('id').maybeSingle();
-  if (res.error || !res.data) return NextResponse.json({ error: 'SAVE_FAILED', message: res.error?.message }, { status: 500 });
-  return NextResponse.json({ success: true, id: (res.data as { id: string }).id });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
+  const roomId = b.id ?? randomUUID();
+  await db.collection('hotel_properties').doc(b.property_id).collection('rooms').doc(roomId).set(row, { merge: true });
+  return NextResponse.json({ success: true, id: roomId });
 }
 
 const RateSchema = z.object({
@@ -147,16 +150,20 @@ export async function saveRate(uid: string, raw: unknown): Promise<NextResponse>
   const parsed = RateSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
   const b = parsed.data;
-  const { data: room } = await supabaseAdmin.from('hotel_room_types').select('property_id').eq('id', b.room_type_id).maybeSingle();
-  if (!room || !(await ownProperty(uid, (room as { property_id: string }).property_id))) {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
+  const roomDoc = await db.collection('hotel_properties').doc(b.property_id).collection('rooms').doc(b.room_type_id).get();
+  if (!roomDoc.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const room = roomDoc.data() as { property_id: string };
+  if (!(await ownProperty(uid, room.property_id))) {
     return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   }
-  const { error } = await supabaseAdmin.from('hotel_rate_plans').insert({
+  await db.collection('hotel_properties').doc(room.property_id).collection('rooms').doc(b.room_type_id).collection('rates').add({
     room_type_id: b.room_type_id, name: b.name ?? 'Seasonal',
     start_date: b.start_date, end_date: b.end_date,
     price_minor: b.price_minor, min_stay: b.min_stay ?? 1,
+    created_at: new Date().toISOString(),
   });
-  if (error) return NextResponse.json({ error: 'SAVE_FAILED', message: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }
 
@@ -171,33 +178,41 @@ export async function saveAvailability(uid: string, raw: unknown): Promise<NextR
   const parsed = AvailSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
   const b = parsed.data;
-  const { data: room } = await supabaseAdmin.from('hotel_room_types').select('property_id, total_rooms').eq('id', b.room_type_id).maybeSingle();
-  const r = room as { property_id: string; total_rooms: number } | null;
-  if (!r || !(await ownProperty(uid, r.property_id))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
+  const roomDoc = await db.collection('hotel_properties').doc(b.property_id).collection('rooms').doc(b.room_type_id).get();
+  if (!roomDoc.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const r = roomDoc.data() as { property_id: string; total_rooms: number };
+  if (!(await ownProperty(uid, r.property_id))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const batch = db.batch();
   for (const night of b.nights) {
-    const { data: existing } = await supabaseAdmin.from('hotel_availability').select('booked').eq('room_type_id', b.room_type_id).eq('night', night).maybeSingle();
-    if (existing) {
-      await supabaseAdmin.from('hotel_availability').update({ allotted: b.allotted ?? r.total_rooms, closed: b.closed ?? false }).eq('room_type_id', b.room_type_id).eq('night', night);
-    } else {
-      await supabaseAdmin.from('hotel_availability').insert({ room_type_id: b.room_type_id, night, allotted: b.allotted ?? r.total_rooms, booked: 0, closed: b.closed ?? false });
-    }
+    const availRef = db.collection('hotel_properties').doc(r.property_id).collection('rooms').doc(b.room_type_id).collection('availability').doc(night);
+    batch.set(availRef, {
+      room_type_id: b.room_type_id, night,
+      allotted: b.allotted ?? r.total_rooms,
+      booked: 0,
+      closed: b.closed ?? false,
+      updated_at: new Date().toISOString(),
+    }, { merge: true });
   }
+  await batch.commit();
   return NextResponse.json({ success: true, nights: b.nights.length });
 }
 
 export async function managerBookings(uid: string, propertyId: string | null): Promise<NextResponse> {
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
   let propIds: string[];
   if (propertyId) {
     if (!(await ownProperty(uid, propertyId))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
     propIds = [propertyId];
   } else {
-    const { data } = await supabaseAdmin.from('hotel_properties').select('id').eq('manager_uid', uid).limit(200);
-    propIds = ((data ?? []) as Array<{ id: string }>).map((p) => p.id);
+    const snap = await db.collection('hotel_properties').where('manager_uid', '==', uid).limit(200).get();
+    propIds = snap.docs.map((d) => d.id);
   }
   if (propIds.length === 0) return NextResponse.json({ items: [] });
-  const { data, error } = await supabaseAdmin.from('hotel_bookings').select('*').in('property_id', propIds).order('check_in', { ascending: true }).limit(200);
-  if (error) return NextResponse.json({ error: 'BOOKINGS_FAILED', message: error.message }, { status: 500 });
-  return NextResponse.json({ items: data ?? [] });
+  const snap = await db.collection('hotel_bookings').where('property_id', 'in', propIds.length > 0 ? propIds : ['__none__']).orderBy('check_in', 'asc').limit(200).get();
+  return NextResponse.json({ items: snap.docs.map((d) => d.data()) });
 }
 
 const StaySchema = z.object({
@@ -208,8 +223,10 @@ const StaySchema = z.object({
 export async function stayAction(uid: string, raw: unknown): Promise<NextResponse> {
   const parsed = StaySchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
-  const { data: booking } = await supabaseAdmin.from('hotel_bookings').select('id, property_id, status, total_minor').eq('id', parsed.data.bookingId).maybeSingle();
-  const b = booking as { id: string; property_id: string; status: string; total_minor: number } | null;
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
+  const bookingDoc = await db.collection('hotel_bookings').doc(parsed.data.bookingId).get();
+  const b = bookingDoc.exists ? (bookingDoc.data() as { id: string; property_id: string; status: string; total_minor: number }) : null;
   if (!b || !(await ownProperty(uid, b.property_id))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
   const map: Record<string, { status: string; extra: Record<string, unknown> }> = {
@@ -219,26 +236,34 @@ export async function stayAction(uid: string, raw: unknown): Promise<NextRespons
     cancel: { status: 'cancelled', extra: { cancel_reason: 'manager-cancelled' } },
   };
   const next = map[parsed.data.action];
-  const { error } = await supabaseAdmin.from('hotel_bookings').update({ status: next.status, ...next.extra }).eq('id', b.id);
-  if (error) return NextResponse.json({ error: 'STAY_FAILED', message: error.message }, { status: 500 });
+  await db.collection('hotel_bookings').doc(b.id).update({ status: next.status, ...next.extra });
   // Check-in flips this booking's payout to payable.
   if (parsed.data.action === 'check_in') {
-    await supabaseAdmin.from('manager_payouts').update({ status: 'payable' }).eq('booking_id', b.id).eq('status', 'pending');
+    const payoutSnap = await db.collection('manager_payouts').where('booking_id', '==', b.id).where('status', '==', 'pending').limit(1).get();
+    for (const d of payoutSnap.docs) await d.ref.update({ status: 'payable' });
   }
   if (parsed.data.action === 'cancel') {
-    await supabaseAdmin.from('manager_payouts').update({ status: 'cancelled' }).eq('booking_id', b.id);
+    const payoutSnap = await db.collection('manager_payouts').where('booking_id', '==', b.id).get();
+    for (const d of payoutSnap.docs) await d.ref.update({ status: 'cancelled' });
   }
   return NextResponse.json({ success: true, status: next.status });
 }
 
 export async function earnings(uid: string): Promise<NextResponse> {
-  const { data: props } = await supabaseAdmin.from('hotel_properties').select('id').eq('manager_uid', uid);
-  const ids = ((props ?? []) as Array<{ id: string }>).map((p) => p.id);
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 500 });
+  const propSnap = await db.collection('hotel_properties').where('manager_uid', '==', uid).get();
+  const ids = propSnap.docs.map((d) => d.id);
   if (ids.length === 0) return NextResponse.json({ paid: 0, payable: 0, pending: 0, payouts: [] });
-  const { data } = await supabaseAdmin.from('manager_payouts').select('amount_minor, currency, status, booking_id, paid_at').in('booking_id',
-    (await supabaseAdmin.from('hotel_bookings').select('id').in('property_id', ids).limit(2000)).data?.map((b: { id: string }) => b.id) ?? [],
-  );
-  const rows = (data ?? []) as Array<{ amount_minor: number; status: string }>;
+  const bookingSnap = await db.collection('hotel_bookings').where('property_id', 'in', ids.length > 0 ? ids : ['__none__']).limit(2000).get();
+  const bookingIds = bookingSnap.docs.map((d) => d.id);
+  let payoutSnap;
+  if (bookingIds.length > 0) {
+    payoutSnap = await db.collection('manager_payouts').where('booking_id', 'in', bookingIds.length > 0 ? bookingIds : ['__none__']).get();
+  } else {
+    payoutSnap = { docs: [] } as any;
+  }
+  const rows = payoutSnap.docs.map((d) => d.data() as { amount_minor: number; status: string });
   const sum = (s: string) => rows.filter((r) => r.status === s).reduce((a, r) => a + r.amount_minor, 0);
-  return NextResponse.json({ paid: sum('paid'), payable: sum('payable'), pending: sum('pending'), payouts: data ?? [] });
+  return NextResponse.json({ paid: sum('paid'), payable: sum('payable'), pending: sum('pending'), payouts: rows });
 }

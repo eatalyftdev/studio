@@ -14,7 +14,6 @@
  */
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { safeGetJSON, safeSetJSON } from '@/lib/redis/helpers';
 import { verifySignedQuote } from './quotes';
 import { readIdempotencyClaim, writeIdempotencyClaim, type LedgerIdempotencyClaim } from '@/lib/wallet/ledger';
@@ -82,40 +81,6 @@ export async function listCurrencyBalances(uid: string): Promise<CurrencyBalance
   }));
 }
 
-// ── Supabase mirror (best-effort) ────────────────────────────────────────────
-
-async function mirrorBalance(uid: string, view: CurrencyBalanceView): Promise<void> {
-  try {
-    const { error } = await supabaseAdmin.from('wallet_balances').upsert(
-      {
-        wallet_ref: uid,
-        user_id: uid,
-        currency_code: view.currencyCode,
-        balance_minor: view.balanceMinor,
-        total_credited_minor: view.totalCreditedMinor,
-        total_debited_minor: view.totalDebitedMinor,
-        is_frozen: view.isFrozen,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'wallet_ref,currency_code' },
-    );
-    if (error) throw new Error(error.message);
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.warn('[fx-wallet] wallet_balances mirror failed:', (err as Error)?.message);
-  }
-}
-
-async function mirrorTransaction(entry: Record<string, unknown>): Promise<void> {
-  try {
-    const { error } = await supabaseAdmin.from('wallet_transactions').insert(entry);
-    if (error) throw new Error(error.message);
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.warn('[fx-wallet] wallet_transactions mirror failed:', (err as Error)?.message);
-  }
-}
-
 // ── Credit / debit ───────────────────────────────────────────────────────────
 
 export interface FxMutationResult {
@@ -178,16 +143,6 @@ export async function creditCurrencyBalance(
   };
   // Re-read totals for an accurate mirror (cheap, non-transactional).
   const fresh = await getCurrencyBalance(uid, c);
-  await mirrorBalance(uid, fresh);
-  await mirrorTransaction({
-    user_id: uid,
-    amount: amountMinor,
-    type: 'credit',
-    description: description ?? `FX credit ${c}`,
-    reference: ref,
-    service: 'fx',
-    currency_code: c,
-  });
   return { currencyCode: c, newBalanceMinor: view.balanceMinor, ref };
 }
 
@@ -235,16 +190,6 @@ export async function debitCurrencyBalance(
   });
 
   const fresh = await getCurrencyBalance(uid, c);
-  await mirrorBalance(uid, fresh);
-  await mirrorTransaction({
-    user_id: uid,
-    amount: amountMinor,
-    type: 'debit',
-    description: description ?? `FX debit ${c}`,
-    reference: ref,
-    service: 'fx',
-    currency_code: c,
-  });
   return { currencyCode: c, newBalanceMinor: next, ref };
 }
 
@@ -360,17 +305,6 @@ export async function convertWithQuote(uid: string, quote: SignedFxQuote): Promi
   await safeSetJSON(usedQuoteKey(quote.quoteId), { uid }, 86_400);
 
   const [freshFrom, freshTo] = await Promise.all([getCurrencyBalance(uid, from), getCurrencyBalance(uid, to)]);
-  await mirrorBalance(uid, freshFrom);
-  await mirrorBalance(uid, freshTo);
-  await mirrorTransaction({
-    user_id: uid,
-    amount: quote.amountMinor,
-    type: 'debit',
-    description: `FX convert ${from}→${to}`,
-    reference: `FXC-${quote.quoteId.slice(0, 8)}`,
-    service: 'fx',
-    currency_code: from,
-  });
 
   return {
     from,

@@ -13,7 +13,7 @@
  */
 import { NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { ensureProfile } from './service';
 
 export type KycGateService =
@@ -69,9 +69,15 @@ const limitsCache = new Map<string, { limits: ResolvedLimits; expires: number }>
 
 async function serviceMinTiers(): Promise<Record<string, number>> {
   try {
-    const { data } = await supabaseAdmin.from('app_settings').select('value').eq('key', 'kyc_service_min_tier').maybeSingle();
-    const v = (data as { value?: unknown } | null)?.value;
-    if (v && typeof v === 'object') return v as Record<string, number>;
+    const db = getAdminFirestore();
+    if (db) {
+      const doc = await db.collection('system').doc('app_settings').get();
+      if (doc.exists) {
+        const d = doc.data() as Record<string, unknown>;
+        const v = d['kyc_service_min_tier'];
+        if (v && typeof v === 'object') return v as Record<string, number>;
+      }
+    }
   } catch {
     // defaults
   }
@@ -90,24 +96,27 @@ export async function limitsFor(tier: number, currency: string, service: KycGate
   if (hit && hit.expires > Date.now()) return hit.limits;
   const empty: ResolvedLimits = { dailyMax: null, monthlyMax: null, singleMax: null };
   try {
-    const { data } = await supabaseAdmin
-      .from('kyc_tier_limits')
-      .select('service, daily_max_minor, monthly_max_minor, max_single_minor')
-      .eq('tier', tier)
-      .eq('currency_code', currency);
-    const rows = (data ?? []) as Array<{ service: string; daily_max_minor: number | null; monthly_max_minor: number | null; max_single_minor: number | null }>;
-    const pick = (field: 'daily_max_minor' | 'monthly_max_minor' | 'max_single_minor'): number | null => {
-      const exact = rows.find((r) => r.service === service)?.[field];
-      if (exact !== null && exact !== undefined) return Number(exact);
-      const wild = rows.find((r) => r.service === '*')?.[field];
-      return wild === null || wild === undefined ? null : Number(wild);
-    };
-    const limits: ResolvedLimits = { dailyMax: pick('daily_max_minor'), monthlyMax: pick('monthly_max_minor'), singleMax: pick('max_single_minor') };
-    limitsCache.set(key, { limits, expires: Date.now() + 60_000 });
-    return limits;
+    const db = getAdminFirestore();
+    if (db) {
+      const snap = await db.collection('system').doc('kyc_tier_limits').collection('rows')
+        .where('tier', '==', tier)
+        .where('currency_code', '==', currency)
+        .get();
+      const rows = snap.docs.map((d) => d.data() as { service: string; daily_max_minor: number | null; monthly_max_minor: number | null; max_single_minor: number | null });
+      const pick = (field: 'daily_max_minor' | 'monthly_max_minor' | 'max_single_minor'): number | null => {
+        const exact = rows.find((r) => r.service === service)?.[field];
+        if (exact !== null && exact !== undefined) return Number(exact);
+        const wild = rows.find((r) => r.service === '*')?.[field];
+        return wild === null || wild === undefined ? null : Number(wild);
+      };
+      const limits: ResolvedLimits = { dailyMax: pick('daily_max_minor'), monthlyMax: pick('monthly_max_minor'), singleMax: pick('max_single_minor') };
+      limitsCache.set(key, { limits, expires: Date.now() + 60_000 });
+      return limits;
+    }
   } catch {
     return empty;
   }
+  return empty;
 }
 
 const DEBIT_HINTS = ['debit', 'transfer_sent', 'transfer', 'payout', 'withdraw', 'purchase', 'payment', 'spend', 'convert', 'fx_'];

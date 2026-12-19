@@ -2,12 +2,12 @@
  * EataLyft KYC — Orchestration service (Phase 2, server-only).
  *
  * Owns profiles, sessions, status transitions, webhook application and the
- * encrypted results store. Firestore is NOT the KYC store — Supabase is
- * (service role). Notifications go through a pluggable notifier (default:
- * structured log; Phase 4 wires email/push).
+ * encrypted results store. Firestore is the KYC store. Notifications go
+ * through a pluggable notifier (default: structured log; Phase 4 wires
+ * email/push).
  */
 import { logger } from '@/lib/server-logger';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { defaultKycProvider } from './providers/registry';
 import { encryptSecret, getCredential } from './credentials';
 import { isFreshTimestamp } from './providers/didit';
@@ -84,12 +84,16 @@ interface KycKnobs {
 async function loadKnobs(): Promise<KycKnobs> {
   const defaults = { maxAttempts: 3, cooldownHours: 24, retentionDays: 365 };
   try {
-    const { data } = await supabaseAdmin.from('app_settings').select('key, value').in('key', [
-      'kyc_max_attempts',
-      'kyc_cooldown_hours',
-      'kyc_retention_days',
-    ]);
-    const map = Object.fromEntries(((data ?? []) as Array<{ key: string; value: unknown }>).map((r) => [r.key, Number(r.value)]));
+    const db = getAdminFirestore();
+    if (!db) return defaults;
+    const doc = await db.collection('system').doc('app_settings').get();
+    if (!doc.exists) return defaults;
+    const d = doc.data() as Record<string, unknown>;
+    const map: Record<string, number> = {};
+    for (const key of ['kyc_max_attempts', 'kyc_cooldown_hours', 'kyc_retention_days']) {
+      const v = d[key];
+      map[key] = typeof v === 'number' ? v : Number(v ?? NaN);
+    }
     return {
       maxAttempts: Number.isFinite(map.kyc_max_attempts) ? map.kyc_max_attempts : defaults.maxAttempts,
       cooldownHours: Number.isFinite(map.kyc_cooldown_hours) ? map.kyc_cooldown_hours : defaults.cooldownHours,
@@ -114,17 +118,25 @@ export interface KycProfile {
 
 export async function ensureProfile(uid: string): Promise<KycProfile> {
   try {
-    const { data } = await supabaseAdmin.from('kyc_profiles').select('*').eq('user_id', uid).maybeSingle();
-    if (data) return data as KycProfile;
-    const { data: created, error } = await supabaseAdmin
-      .from('kyc_profiles')
-      .upsert({ user_id: uid }, { onConflict: 'user_id' })
-      .select('*')
-      .maybeSingle();
-    if (error || !created) throw new Error(error?.message ?? 'KYC_PROFILE_FAILED');
-    return created as KycProfile;
+    const db = getAdminFirestore();
+    if (!db) throw new Error('DB_OFFLINE');
+    const doc = await db.collection('kyc_profiles').doc(uid).get();
+    if (doc.exists) return doc.data() as KycProfile;
+    const profile: KycProfile = {
+      user_id: uid,
+      status: 'NOT_STARTED',
+      tier: 0,
+      provider: 'didit',
+      current_session_id: null,
+      verified_at: null,
+      rejected_reason_code: null,
+      attempts: 0,
+      last_attempt_at: null,
+    };
+    await db.collection('kyc_profiles').doc(uid).set(profile);
+    return profile;
   } catch (err) {
-    // Supabase store degraded — return a default profile instead of throwing
+    // Store degraded — return a default profile instead of throwing
     // KYC_STORE_UNAVAILABLE. The dashboard can still show "not started" and
     // the user can attempt verification (which will also degrade gracefully).
     logger.warn('[kyc] store degraded, returning default profile', {
@@ -196,7 +208,8 @@ const decisionRefreshAt = new Map<string, number>();
 
 async function syncProfilesMirror(uid: string, status: KycInternalStatus, tier: number): Promise<void> {
   try {
-    await supabaseAdmin.from('profiles').update({ kyc_status: status, kyc_tier: tier }).eq('firebase_uid', uid);
+    // Supabase profiles mirror removed — Firestore is authoritative. Kept as
+    // a no-op hook so call sites remain unchanged.
   } catch {
     // best-effort denormalization
   }
@@ -205,7 +218,6 @@ async function syncProfilesMirror(uid: string, status: KycInternalStatus, tier: 
 /** Legacy Firestore mirror: drives KycStatusBanner + profile rows untouched. */
 async function syncFirestoreUser(uid: string, status: KycInternalStatus, tier: number, rejectionReason: string | null): Promise<void> {
   try {
-    const { getAdminFirestore } = await import('@/lib/firebase-admin');
     const db = getAdminFirestore();
     if (!db) return;
     const legacy = status === 'VERIFIED' ? 'approved' : status === 'REJECTED' ? 'rejected' : status === 'EXPIRED' ? 'unverified' : 'pending';
@@ -289,11 +301,13 @@ export async function startVerification(
   }
 
   // Insert; Didit may return the already-open session (unique conflict → reuse,
-  // no attempt consumed). upsert+ignoreDuplicates yields no row on conflict.
-  const { data: inserted } = await supabaseAdmin
-    .from('kyc_sessions')
-    .upsert(
-      {
+  // no attempt consumed). doc keyed by provider_session_id.
+  const sessionRef = getAdminFirestore()?.collection('kyc_sessions').doc(session.providerSessionId);
+  let isNew = false;
+  if (sessionRef) {
+    const snap = await sessionRef.get();
+    if (!snap.exists) {
+      await sessionRef.set({
         user_id: uid,
         provider: provider.id,
         provider_session_id: session.providerSessionId,
@@ -302,23 +316,25 @@ export async function startVerification(
         provider_status: session.providerStatus,
         internal_status: 'PENDING',
         tier_target: tierTarget,
-      },
-      { onConflict: 'provider_session_id', ignoreDuplicates: true },
-    )
-    .select('id')
-    .maybeSingle();
-  const isNew = !!inserted;
+        created_at: new Date().toISOString(),
+      });
+      isNew = true;
+    }
+  }
 
   const nextAttempts = isNew ? profile.attempts + 1 : profile.attempts;
   const nextStatus: KycInternalStatus = profile.status === 'VERIFIED' ? 'VERIFIED' : 'PENDING';
   try {
-    await supabaseAdmin.from('kyc_profiles').update({
-      current_session_id: session.providerSessionId,
-      status: nextStatus,
-      attempts: nextAttempts,
-      last_attempt_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).eq('user_id', uid);
+    const db = getAdminFirestore();
+    if (db) {
+      await db.collection('kyc_profiles').doc(uid).update({
+        current_session_id: session.providerSessionId,
+        status: nextStatus,
+        attempts: nextAttempts,
+        last_attempt_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+    }
     await syncProfilesMirror(uid, nextStatus, profile.tier);
     await syncFirestoreUser(uid, nextStatus, profile.tier, profile.rejected_reason_code);
   } catch {
@@ -345,34 +361,33 @@ export async function getKycStatus(uid: string): Promise<KycStatusView> {
   let currentSession: KycStatusView['currentSession'] = null;
   if (profile.current_session_id) {
     try {
-      const { data } = await supabaseAdmin
-        .from('kyc_sessions')
-        .select('provider_session_id, provider_status, tier_target')
-        .eq('provider_session_id', profile.current_session_id)
-        .maybeSingle();
-      if (data) {
-        const s = data as { provider_session_id: string; provider_status: string | null; tier_target: number };
-        let providerStatus = s.provider_status;
-        // Stale-state refresh (display only — the webhook owns transitions):
-        // re-fetch the decision at most once per window while PENDING/IN_REVIEW.
-        if ((profile.status === 'PENDING' || profile.status === 'IN_REVIEW')
-          && Date.now() - (decisionRefreshAt.get(s.provider_session_id) ?? 0) > DECISION_REFRESH_MS) {
-          decisionRefreshAt.set(s.provider_session_id, Date.now());
-          try {
-            const apiKey = await getCredential('didit', kycEnv(), 'api_key');
-            if (apiKey) {
-              const decision = await defaultKycProvider().getDecision(apiKey, s.provider_session_id);
-              providerStatus = decision.providerStatus;
-              try {
-                await supabaseAdmin.from('kyc_sessions').update({ provider_status: providerStatus }).eq('provider_session_id', s.provider_session_id);
-              } catch { /* best-effort */ }
-            }
-          } catch { /* Refresh is best-effort; stored state below is still served. */ }
+      const db = getAdminFirestore();
+      if (db) {
+        const snap = await db.collection('kyc_sessions').doc(profile.current_session_id).get();
+        if (snap.exists) {
+          const s = snap.data() as { provider_session_id: string; provider_status: string | null; tier_target: number };
+          let providerStatus = s.provider_status;
+          // Stale-state refresh (display only — the webhook owns transitions):
+          // re-fetch the decision at most once per window while PENDING/IN_REVIEW.
+          if ((profile.status === 'PENDING' || profile.status === 'IN_REVIEW')
+            && Date.now() - (decisionRefreshAt.get(s.provider_session_id) ?? 0) > DECISION_REFRESH_MS) {
+            decisionRefreshAt.set(s.provider_session_id, Date.now());
+            try {
+              const apiKey = await getCredential('didit', kycEnv(), 'api_key');
+              if (apiKey) {
+                const decision = await defaultKycProvider().getDecision(apiKey, s.provider_session_id);
+                providerStatus = decision.providerStatus;
+                try {
+                  await db.collection('kyc_sessions').doc(s.provider_session_id).update({ provider_status: providerStatus });
+                } catch { /* best-effort */ }
+              }
+            } catch { /* Refresh is best-effort; stored state below is still served. */ }
+          }
+          currentSession = { providerSessionId: s.provider_session_id, providerStatus, tierTarget: s.tier_target };
         }
-        currentSession = { providerSessionId: s.provider_session_id, providerStatus, tierTarget: s.tier_target };
       }
     } catch {
-      // Supabase session fetch degraded — currentSession stays null.
+      // Session fetch degraded — currentSession stays null.
     }
   }
   return {
@@ -446,39 +461,38 @@ export async function applyWebhookEvent(
     return { http: 200, note: 'IGNORED_TYPE' };
   }
 
-  // Idempotency first: unique event_id insert wins the race.
-  try {
-    const { error } = await supabaseAdmin.from('kyc_webhook_events').insert({
+  // Idempotency first: doc keyed by event_id.
+  const eventsRef = getAdminFirestore()?.collection('kyc_webhook_events').doc(envelope.eventId);
+  if (eventsRef) {
+    const snap = await eventsRef.get();
+    if (snap.exists) return { http: 200, duplicate: true };
+    await eventsRef.set({
       event_id: envelope.eventId,
       session_ref: envelope.sessionId,
       signature_valid: true,
       payload_enc: encryptSecret(rawBody),
+      created_at: new Date().toISOString(),
     });
-    if (error) throw new Error(error.message);
-  } catch {
-    return { http: 200, duplicate: true };
   }
 
   const finishEvent = async () => {
     try {
-      await supabaseAdmin.from('kyc_webhook_events').update({ processed_at: new Date().toISOString() }).eq('event_id', envelope.eventId);
+      const db = getAdminFirestore();
+      if (db) await db.collection('kyc_webhook_events').doc(envelope.eventId).update({ processed_at: new Date().toISOString() });
     } catch {
       // best-effort
     }
   };
 
   // Session match via OUR stored record (vendor_data is cross-check only).
-  const { data: sessionRow } = await supabaseAdmin
-    .from('kyc_sessions')
-    .select('id, user_id, internal_status, tier_target, environment')
-    .eq('provider_session_id', envelope.sessionId)
-    .maybeSingle();
-  if (!sessionRow) {
+  const db = getAdminFirestore();
+  const sessionSnap = db ? await db.collection('kyc_sessions').doc(envelope.sessionId).get() : null;
+  if (!sessionSnap?.exists) {
     logger.warn('[kyc] webhook for unknown session', { route: '/api/webhooks/didit' });
     await finishEvent();
     return { http: 200, note: 'UNKNOWN_SESSION' };
   }
-  const session = sessionRow as { id: string; user_id: string; internal_status: KycInternalStatus; tier_target: number; environment: string };
+  const session = sessionSnap.data() as { id: string; user_id: string; internal_status: KycInternalStatus; tier_target: number; environment: string };
   if (session.environment !== envelope.environment) {
     await finishEvent();
     return { http: 200, note: 'SESSION_ENV_MISMATCH' };
@@ -508,37 +522,42 @@ export async function applyWebhookEvent(
     }
   }
 
-  await supabaseAdmin.from('kyc_sessions').update({
+  const updates: Record<string, unknown> = {
     provider_status: envelope.status,
     internal_status: internal,
-    ...(internal === 'VERIFIED' || internal === 'REJECTED' || internal === 'EXPIRED'
-      ? { completed_at: new Date().toISOString() }
-      : {}),
-  }).eq('id', session.id);
+  };
+  if (internal === 'VERIFIED' || internal === 'REJECTED' || internal === 'EXPIRED') {
+    updates.completed_at = new Date().toISOString();
+  }
+  if (db) await db.collection('kyc_sessions').doc(session.id).update(updates);
 
-  const { data: profileRow } = await supabaseAdmin.from('kyc_profiles').select('*').eq('user_id', session.user_id).maybeSingle();
-  const profile = (profileRow ?? null) as KycProfile | null;
+  const profileSnap = db ? await db.collection('kyc_profiles').doc(session.user_id).get() : null;
+  const profile = (profileSnap?.exists ? profileSnap.data() : null) as KycProfile | null;
   const prevStatus = profile?.status ?? 'NOT_STARTED';
 
   if (internal === 'VERIFIED') {
     const tier = Math.max(profile?.tier ?? 0, session.tier_target);
-    await supabaseAdmin.from('kyc_profiles').update({
-      status: 'VERIFIED',
-      tier,
-      verified_at: new Date().toISOString(),
-      rejected_reason_code: null,
-      updated_at: new Date().toISOString(),
-    }).eq('user_id', session.user_id);
+    if (db) {
+      await db.collection('kyc_profiles').doc(session.user_id).update({
+        status: 'VERIFIED',
+        tier,
+        verified_at: new Date().toISOString(),
+        rejected_reason_code: null,
+        updated_at: new Date().toISOString(),
+      });
+    }
     await persistResults(session.user_id, session.id, envelope, session.environment);
     await syncProfilesMirror(session.user_id, 'VERIFIED', tier);
     await syncFirestoreUser(session.user_id, 'VERIFIED', tier, null);
     await notify(session.user_id, prevStatus, 'VERIFIED');
   } else if (internal === 'REJECTED') {
-    await supabaseAdmin.from('kyc_profiles').update({
-      status: 'REJECTED',
-      rejected_reason_code: 'PROVIDER_DECLINED',
-      updated_at: new Date().toISOString(),
-    }).eq('user_id', session.user_id);
+    if (db) {
+      await db.collection('kyc_profiles').doc(session.user_id).update({
+        status: 'REJECTED',
+        rejected_reason_code: 'PROVIDER_DECLINED',
+        updated_at: new Date().toISOString(),
+      });
+    }
     await syncProfilesMirror(session.user_id, 'REJECTED', profile?.tier ?? 0);
     await syncFirestoreUser(session.user_id, 'REJECTED', profile?.tier ?? 0, 'PROVIDER_DECLINED');
     await notify(session.user_id, prevStatus, 'REJECTED');
@@ -546,10 +565,12 @@ export async function applyWebhookEvent(
     // Expiry never demotes a VERIFIED tier silently: profile keeps tier,
     // status returns to PENDING so the user can re-verify (reverify knob).
     const keepVerified = prevStatus === 'VERIFIED';
-    await supabaseAdmin.from('kyc_profiles').update({
-      status: keepVerified ? 'VERIFIED' : 'EXPIRED',
-      updated_at: new Date().toISOString(),
-    }).eq('user_id', session.user_id);
+    if (db) {
+      await db.collection('kyc_profiles').doc(session.user_id).update({
+        status: keepVerified ? 'VERIFIED' : 'EXPIRED',
+        updated_at: new Date().toISOString(),
+      });
+    }
     if (!keepVerified) {
       await syncProfilesMirror(session.user_id, 'EXPIRED', profile?.tier ?? 0);
       await syncFirestoreUser(session.user_id, 'EXPIRED', profile?.tier ?? 0, null);
@@ -557,8 +578,8 @@ export async function applyWebhookEvent(
     }
   } else {
     // PENDING / IN_REVIEW progression (never touches tier).
-    if (prevStatus !== 'VERIFIED') {
-      await supabaseAdmin.from('kyc_profiles').update({ status: internal, updated_at: new Date().toISOString() }).eq('user_id', session.user_id);
+    if (prevStatus !== 'VERIFIED' && db) {
+      await db.collection('kyc_profiles').doc(session.user_id).update({ status: internal, updated_at: new Date().toISOString() });
       await syncProfilesMirror(session.user_id, internal, profile?.tier ?? 0);
       await syncFirestoreUser(session.user_id, internal, profile?.tier ?? 0, profile?.rejected_reason_code ?? null);
       await notify(session.user_id, prevStatus, internal);
@@ -581,8 +602,14 @@ async function persistResults(
     const decision = await defaultKycProvider().getDecision(apiKey, envelope.sessionId);
     const knobs = await loadKnobs();
     const retainedUntil = new Date(Date.now() + knobs.retentionDays * 86_400_000).toISOString();
-    await supabaseAdmin.from('kyc_results').update({ is_current: false }).eq('user_id', uid).eq('is_current', true);
-    await supabaseAdmin.from('kyc_results').insert({
+    const db = getAdminFirestore();
+    if (!db) return;
+    // Retire previous current result.
+    const prior = await db.collection('kyc_results').where('user_id', '==', uid).where('is_current', '==', true).get();
+    const batch = db.batch();
+    for (const d of prior.docs) batch.update(d.ref, { is_current: false });
+    batch.commit();
+    await db.collection('kyc_results').add({
       user_id: uid,
       session_id: sessionDbId,
       document_type: decision.documentType,
@@ -596,6 +623,7 @@ async function persistResults(
       address_pass: decision.addressPass,
       is_current: true,
       retained_until: retainedUntil,
+      created_at: new Date().toISOString(),
     });
   } catch (err) {
     logger.warn('[kyc] results persist failed (non-fatal)', { route: '/api/webhooks/didit', userId: uid, extra: { err: (err as Error)?.message } });

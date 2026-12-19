@@ -7,7 +7,6 @@
  * is computed client-side. Contact details never leave in list payloads.
  */
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export class ListingError extends Error {
   code: string;
@@ -40,20 +39,34 @@ export async function requireRealtor(uid: string): Promise<RealtorRecord> {
 
 export async function kycTierOf(uid: string): Promise<{ status: string; tier: number }> {
   try {
-    const { data } = await supabaseAdmin.from('kyc_profiles').select('status, tier').eq('user_id', uid).maybeSingle();
-    const r = data as { status: string; tier: number } | null;
-    return { status: r?.status ?? 'NOT_STARTED', tier: r?.tier ?? 0 };
+    const db = getAdminFirestore();
+    if (db) {
+      const doc = await db.collection('kyc_profiles').doc(uid).get();
+      if (doc.exists) {
+        const d = doc.data() as { status: string; tier: number };
+        return { status: d.status ?? 'NOT_STARTED', tier: d.tier ?? 0 };
+      }
+    }
   } catch {
-    return { status: 'NOT_STARTED', tier: 0 };
+    // fall through
   }
+  return { status: 'NOT_STARTED', tier: 0 };
 }
 
 async function liveCapFor(tier: number): Promise<number> {
   try {
-    const { data } = await supabaseAdmin.from('app_settings').select('value').eq('key', 'realtor_live_limits').maybeSingle();
-    const v = (data as { value?: unknown } | null)?.value as Record<string, number> | undefined;
-    const cap = v?.[String(tier)];
-    if (Number.isInteger(cap)) return cap as number;
+    const db = getAdminFirestore();
+    if (db) {
+      const doc = await db.collection('system').doc('app_settings').get();
+      if (doc.exists) {
+        const d = doc.data() as Record<string, unknown>;
+        const v = d['realtor_live_limits'];
+        if (v && typeof v === 'object') {
+          const cap = (v as Record<string, number>)[String(tier)];
+          if (Number.isInteger(cap)) return cap as number;
+        }
+      }
+    }
   } catch {
     // fall through
   }
@@ -61,13 +74,16 @@ async function liveCapFor(tier: number): Promise<number> {
 }
 
 async function locationEnabled(country: string, cityId: string | null): Promise<void> {
-  const { data: c } = await supabaseAdmin.from('countries').select('is_enabled').eq('code', country).maybeSingle();
-  if (!c || (c as { is_enabled: boolean }).is_enabled !== true) {
+  const db = getAdminFirestore();
+  if (!db) return;
+  const cDoc = await db.collection('countries').doc(country).get();
+  const c = cDoc.exists ? (cDoc.data() as { is_enabled: boolean }) : null;
+  if (!c || c.is_enabled !== true) {
     throw new ListingError('COUNTRY_DISABLED', 'Listing in this country is not enabled.', 422);
   }
   if (cityId) {
-    const { data: city } = await supabaseAdmin.from('cities').select('is_enabled, country_code').eq('id', cityId).maybeSingle();
-    const row = city as { is_enabled: boolean; country_code: string } | null;
+    const cityDoc = await db.collection('cities').doc(cityId).get();
+    const row = cityDoc.exists ? (cityDoc.data() as { is_enabled: boolean; country_code: string }) : null;
     if (!row || row.is_enabled !== true || row.country_code !== country) {
       throw new ListingError('CITY_DISABLED', 'Listing in this city is not enabled.', 422);
     }
@@ -83,9 +99,21 @@ export async function checkPublish(uid: string, country: string, cityId: string 
   }
   await locationEnabled(country, cityId);
   const cap = await liveCapFor(tier);
-  const { count } = await supabaseAdmin.from('listings').select('id', { count: 'exact', head: true }).eq('owner_uid', uid).eq('status', 'live');
-  if ((count ?? 0) >= cap) {
-    throw new ListingError('LISTING_CAP', `Tier ${tier} allows ${cap} live listings.`, 422);
+  const db = getAdminFirestore();
+  if (db) {
+    const snap = await db.collection('listings')
+      .where('owner_uid', '==', uid)
+      .where('status', '==', 'live')
+      .count()
+      .get();
+    const count = snap.data().count;
+    if (count >= cap) {
+      throw new ListingError('LISTING_CAP', `Tier ${tier} allows ${cap} live listings.`, 422);
+    }
+  } else {
+    if (0 >= cap) {
+      throw new ListingError('LISTING_CAP', `Tier ${tier} allows ${cap} live listings.`, 422);
+    }
   }
   return { tier };
 }
@@ -93,14 +121,15 @@ export async function checkPublish(uid: string, country: string, cityId: string 
 /** Duplicate heuristic: same owner + city + price ±5% + similar title. */
 export async function suspectedDuplicate(ownerUid: string, cityName: string, priceMinor: number, title: string): Promise<boolean> {
   try {
-    const { data } = await supabaseAdmin
-      .from('listings')
-      .select('price_minor, title')
-      .eq('owner_uid', ownerUid)
-      .eq('city_name', cityName)
-      .in('status', ['live', 'pending_review', 'flagged'])
-      .limit(50);
-    const rows = (data ?? []) as Array<{ price_minor: number; title: string }>;
+    const db = getAdminFirestore();
+    if (!db) return false;
+    const snap = await db.collection('listings')
+      .where('owner_uid', '==', ownerUid)
+      .where('city_name', '==', cityName)
+      .where('status', 'in', ['live', 'pending_review', 'flagged'])
+      .limit(50)
+      .get();
+    const rows = snap.docs.map((d) => d.data() as { price_minor: number; title: string });
     const lo = priceMinor * 0.95;
     const hi = priceMinor * 1.05;
     const words = new Set(title.toLowerCase().split(/\s+/).filter((w) => w.length > 3));

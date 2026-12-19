@@ -79,17 +79,11 @@ async function checkFirebase(): Promise<ServiceResult> {
 
 async function checkSupabaseTable(table: string, label: string): Promise<ServiceResult> {
   const t0 = Date.now();
-  const supabaseUrl  = process.env.SUPABASE_URL;
-  const serviceRole  = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceRole) {
-    return { status: 'degraded', latencyMs: 0, message: 'Supabase credentials not configured' };
-  }
   try {
-    const { getAdminClient } = await import('@/lib/supabase/admin');
-    const admin = getAdminClient();
-    if (!admin) return { status: 'down', latencyMs: Date.now() - t0, message: 'Supabase admin client failed to init' };
-    const { error } = await admin.from(table).select('id').limit(1);
-    if (error) throw error;
+    const { getAdminFirestore } = await import('@/lib/firebase-admin');
+    const db = getAdminFirestore();
+    if (!db) return { status: 'degraded', latencyMs: 0, message: 'Firestore not configured' };
+    await db.collection(table).limit(1).get();
     return { status: 'up', latencyMs: Date.now() - t0, message: `${label} OK` };
   } catch (err: any) {
     const msg = err?.message || `${table} unreachable`;
@@ -279,22 +273,15 @@ async function checkGateway(): Promise<ServiceResult> {
 async function checkLedger(): Promise<ServiceResult> {
   const t0 = Date.now();
   try {
-    const { getAdminClient } = await import('@/lib/supabase/admin');
-    const admin = getAdminClient();
-    if (!admin) return { status: 'degraded', latencyMs: 0, message: 'Supabase not configured' };
+    const { getAdminFirestore } = await import('@/lib/firebase-admin');
+    const db = getAdminFirestore();
+    if (!db) return { status: 'degraded', latencyMs: 0, message: 'Firestore not configured' };
     const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-    const { data, error } = await admin
-      .from('ledger_reconciliation_flags')
-      .select('id')
-      .gte('created_at', since)
-      .limit(10);
-    if (error) {
-      if (/does not exist|relation/i.test(error.message || '')) {
-        return { status: 'degraded', latencyMs: Date.now() - t0, message: 'Ledger migration 20261008 not applied yet' };
-      }
-      throw error;
-    }
-    const n = (data ?? []).length;
+    const snap = await db.collection('ledger_reconciliation_flags')
+      .where('created_at', '>=', since)
+      .limit(10)
+      .get();
+    const n = snap.size;
     return n === 0
       ? { status: 'up', latencyMs: Date.now() - t0, message: 'Ledger reconciles (0 flags/24h)' }
       : { status: 'degraded', latencyMs: Date.now() - t0, message: `${n} reconciliation flag(s) in 24h — review` };
@@ -307,21 +294,14 @@ async function checkLedger(): Promise<ServiceResult> {
 async function checkWithdrawals(): Promise<ServiceResult> {
   const t0 = Date.now();
   try {
-    const { getAdminClient } = await import('@/lib/supabase/admin');
-    const admin = getAdminClient();
-    if (!admin) return { status: 'degraded', latencyMs: 0, message: 'Supabase not configured' };
-    const { data, error } = await admin
-      .from('withdrawals')
-      .select('id')
-      .in('status', ['requested', 'pending_approval', 'processing'])
-      .limit(100);
-    if (error) {
-      if (/does not exist|relation/i.test(error.message || '')) {
-        return { status: 'degraded', latencyMs: Date.now() - t0, message: 'Withdrawals migration 20261008 not applied yet' };
-      }
-      throw error;
-    }
-    const n = (data ?? []).length;
+    const { getAdminFirestore } = await import('@/lib/firebase-admin');
+    const db = getAdminFirestore();
+    if (!db) return { status: 'degraded', latencyMs: 0, message: 'Firestore not configured' };
+    const snap = await db.collection('withdrawals')
+      .where('status', 'in', ['requested', 'pending_approval', 'processing'])
+      .limit(100)
+      .get();
+    const n = snap.size;
     return { status: 'up', latencyMs: Date.now() - t0, message: `${n} open withdrawal(s)` };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Withdrawals unreachable';
@@ -330,18 +310,23 @@ async function checkWithdrawals(): Promise<ServiceResult> {
 }
 
 async function checkHotelsListings(): Promise<ServiceResult> {
-  const [hotels, listings] = await Promise.all([
-    checkSupabaseTable('hotel_properties', 'hotels'),
-    checkSupabaseTable('listings', 'listings'),
-  ]);
-  if (hotels.status === 'up' && listings.status === 'up') {
-    return { status: 'up', latencyMs: Math.max(hotels.latencyMs, listings.latencyMs), message: 'Hotels + listings OK' };
+  const t0 = Date.now();
+  try {
+    const { getAdminFirestore } = await import('@/lib/firebase-admin');
+    const db = getAdminFirestore();
+    if (!db) return { status: 'degraded', latencyMs: 0, message: 'Firestore not configured' };
+    const [hotelsSnap, listingsSnap] = await Promise.all([
+      db.collection('hotel_properties').limit(1).get(),
+      db.collection('listings').limit(1).get(),
+    ]);
+    if (hotelsSnap.size === 0 || listingsSnap.size === 0) {
+      return { status: 'degraded', latencyMs: Date.now() - t0, message: 'Collections empty or missing' };
+    }
+    return { status: 'up', latencyMs: Date.now() - t0, message: 'Hotels + listings OK' };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Hotels/listings unreachable';
+    return { status: 'down', latencyMs: Date.now() - t0, message: msg };
   }
-  return {
-    status: 'degraded',
-    latencyMs: Math.max(hotels.latencyMs, listings.latencyMs),
-    message: [hotels.message, listings.message].filter(Boolean).join('; '),
-  };
 }
 
 export async function runFullHealthCheck(): Promise<HealthReport> {
@@ -422,20 +407,20 @@ export async function checkDispatch(): Promise<ServiceResult> {
 }
 
 export async function checkDatabase(): Promise<ServiceResult> {
-  return checkSupabaseTable('profiles', 'supabase_db');
+  return checkSupabaseTable('profiles', 'database');
 }
 
-/** In-app rides health (monolith): Supabase rides table. */
+/** In-app rides health (monolith): Firestore rides collection. */
 export async function checkRides(): Promise<ServiceResult> {
   return checkSupabaseTable('rides', 'rides_db');
 }
 
-/** In-app food health (monolith): Supabase food_orders table. */
+/** In-app food health (monolith): Firestore food_orders collection. */
 export async function checkFood(): Promise<ServiceResult> {
   return checkSupabaseTable('food_orders', 'food_db');
 }
 
-/** In-app parcel health (monolith): Supabase parcels table. */
+/** In-app parcel health (monolith): Firestore parcels collection. */
 export async function checkParcels(): Promise<ServiceResult> {
   return checkSupabaseTable('parcels', 'parcel_db');
 }

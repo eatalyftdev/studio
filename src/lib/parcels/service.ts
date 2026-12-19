@@ -32,32 +32,7 @@ export interface TransitionInput {
   note?: string | null;
 }
 
-function mirrorEvent(firebaseId: string, row: Record<string, unknown>): void {
-  (async () => {
-    try {
-      const { getAdminClient } = await import('@/lib/supabase/admin');
-      const sb = getAdminClient();
-      if (!sb) return;
-      const { data } = await sb.from('parcels').select('id').eq('payment_ref', firebaseId).maybeSingle();
-      const parcelId = (data as { id?: string } | null)?.id;
-      if (!parcelId) return; // No SQL mirror row (legacy parcel) — Firestore audits remain the trail.
-      await sb.from('parcel_events').insert({ parcel_id: parcelId, ...row });
-    } catch { /* best-effort */ }
-  })();
-}
-
-function mirrorParcelStatus(firebaseId: string, patch: Record<string, unknown>): void {
-  (async () => {
-    try {
-      const { getAdminClient } = await import('@/lib/supabase/admin');
-      const sb = getAdminClient();
-      if (!sb) return;
-      // Supabase parcels rows are keyed by uuid; the Firestore doc id rides
-      // in payment_ref when the mirror created it — match defensively.
-      await sb.from('parcels').update(patch).eq('payment_ref', firebaseId);
-    } catch { /* best-effort */ }
-  })();
-}
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
 export async function transitionParcel(input: TransitionInput) {
   const db = getDb();
@@ -125,10 +100,6 @@ export async function transitionParcel(input: TransitionInput) {
     proof,
     timestamp: FieldValue.serverTimestamp(),
   });
-
-  // Supabase timeline mirror (parcel_id resolution is best-effort).
-  mirrorEvent(snap.id, eventRow);
-  mirrorParcelStatus(input.parcelId, { status: input.to, updated_at: new Date().toISOString() });
 
   // Delivery confirmation → agent earnings (ledger input, Phase 7 reads this).
   let earnings: { agentUid: string; gross: number; agent: number; platform: number } | null = null;
@@ -206,7 +177,6 @@ async function creditAgentEarnings(
       settledAt: now,
     });
   });
-  mirrorParcelStatus(parcelId, { earnings_minor: agent, settled_at: new Date().toISOString() });
   return { agentUid, gross, agent, platform };
 }
 
@@ -221,6 +191,5 @@ export async function issueDeliveryOtp(parcelId: string, actorUid: string) {
     deliveryOtpIssuedBy: actorUid,
     updatedAt: FieldValue.serverTimestamp(),
   });
-  mirrorParcelStatus(parcelId, { delivery_otp_hash: hash });
   return { code };
 }

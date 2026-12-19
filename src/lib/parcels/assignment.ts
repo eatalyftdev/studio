@@ -53,29 +53,6 @@ export async function suggestAgents(
   return ranked.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, limit);
 }
 
-async function supabaseParcelId(firebaseId: string): Promise<string | null> {
-  try {
-    const { getAdminClient } = await import('@/lib/supabase/admin');
-    const sb = getAdminClient();
-    if (!sb) return null;
-    const { data } = await sb.from('parcels').select('id').eq('payment_ref', firebaseId).maybeSingle();
-    return (data as { id?: string } | null)?.id ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function mirrorOffer(row: Record<string, unknown>): void {
-  (async () => {
-    try {
-      const { getAdminClient } = await import('@/lib/supabase/admin');
-      const sb = getAdminClient();
-      if (!sb) return;
-      await sb.from('parcel_assignments').insert(row);
-    } catch { /* best-effort */ }
-  })();
-}
-
 export interface OfferInput {
   parcelId: string;
   agentUid?: string | null;
@@ -139,16 +116,6 @@ export async function offerParcel(input: OfferInput) {
     auto: !input.agentUid,
     timestamp: FieldValue.serverTimestamp(),
   });
-
-  const sqlId = await supabaseParcelId(input.parcelId);
-  if (sqlId) {
-    mirrorOffer({
-      parcel_id: sqlId,
-      agent_uid: agentUid,
-      status: 'offered',
-      expires_at: expiresAt.toISOString(),
-    });
-  }
 
   try {
     const { fetchUserForNotification, notifyUser, NotificationEvent } = await import('@/lib/notifications');

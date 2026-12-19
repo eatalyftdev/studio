@@ -1,9 +1,8 @@
 /**
  * Location registry loaders (shared by the three public routes + admin).
- * Service-role reads (RLS is enabled-only public, but the mirror-friendly
- * service path keeps behavior identical with/without anon keys).
+ * Firestore-backed reads for countries, cities, neighborhoods.
  */
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { safeGetJSON, safeSetJSON } from '@/lib/redis/helpers';
 
 async function cached<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T> {
@@ -16,24 +15,44 @@ async function cached<T>(key: string, ttl: number, load: () => Promise<T>): Prom
 
 export function listCountries(): Promise<Array<{ code: string; name: string; currency: string }>> {
   return cached('loc:countries', 3600, async () => {
-    const { data, error } = await supabaseAdmin.from('countries').select('code, name, currency_code').eq('is_enabled', true).order('name');
-    if (error) throw new Error(error.message);
-    return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({ code: r.code as string, name: r.name as string, currency: r.currency_code as string }));
+    const db = getAdminFirestore();
+    if (!db) return [];
+    const snap = await db.collection('countries').where('is_enabled', '==', true).orderBy('name').get();
+    return snap.docs.map((d) => {
+      const r = d.data() as Record<string, unknown>;
+      return { code: String(r.code), name: String(r.name), currency: String(r.currency_code) };
+    });
   });
 }
 
 export function listCities(country: string): Promise<Array<{ id: string; name: string; lat: number | null; lng: number | null }>> {
   return cached(`loc:cities:${country}`, 3600, async () => {
-    const { data, error } = await supabaseAdmin.from('cities').select('id, name, lat, lng').eq('country_code', country).eq('is_enabled', true).order('name');
-    if (error) throw new Error(error.message);
-    return (data ?? []) as Array<{ id: string; name: string; lat: number | null; lng: number | null }>;
+    const db = getAdminFirestore();
+    if (!db) return [];
+    const snap = await db.collection('cities')
+      .where('country_code', '==', country)
+      .where('is_enabled', '==', true)
+      .orderBy('name')
+      .get();
+    return snap.docs.map((d) => {
+      const r = d.data() as Record<string, unknown>;
+      return { id: d.id, name: String(r.name), lat: r.lat ?? null, lng: r.lng ?? null };
+    });
   });
 }
 
 export function listNeighborhoods(cityId: string): Promise<Array<{ id: string; name: string }>> {
   return cached(`loc:hoods:${cityId}`, 3600, async () => {
-    const { data, error } = await supabaseAdmin.from('neighborhoods').select('id, name').eq('city_id', cityId).eq('is_enabled', true).order('name');
-    if (error) throw new Error(error.message);
-    return (data ?? []) as Array<{ id: string; name: string }>;
+    const db = getAdminFirestore();
+    if (!db) return [];
+    const snap = await db.collection('neighborhoods')
+      .where('city_id', '==', cityId)
+      .where('is_enabled', '==', true)
+      .orderBy('name')
+      .get();
+    return snap.docs.map((d) => {
+      const r = d.data() as Record<string, unknown>;
+      return { id: d.id, name: String(r.name) };
+    });
   });
 }

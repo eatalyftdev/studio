@@ -5,7 +5,7 @@
  * hold RPC). Money in integer minor units; XAF-only charging in v1.
  */
 import { randomBytes } from 'node:crypto';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export class HotelError extends Error {
   code: string;
@@ -46,11 +46,20 @@ export async function priceRoom(
 ): Promise<PricedRoom> {
   const roomId = room.id as string;
   const base = Number(room.base_price_minor ?? 0);
-  const [{ data: plans }, { data: avail }] = await Promise.all([
-    supabaseAdmin.from('hotel_rate_plans').select('start_date, end_date, price_minor, min_stay').eq('room_type_id', roomId),
-    supabaseAdmin.from('hotel_availability').select('night, allotted, booked, closed').eq('room_type_id', roomId).in('night', nights),
-  ]);
-  const availMap = new Map(((avail ?? []) as Array<{ night: string; allotted: number; booked: number; closed: boolean }>).map((a) => [a.night, a]));
+  const db = getAdminFirestore();
+  let plans: Array<{ start_date: string; end_date: string; price_minor: number; min_stay: number }> = [];
+  let avail: Array<{ night: string; allotted: number; booked: number; closed: boolean }> = [];
+  if (db) {
+    const [plansSnap, availSnap] = await Promise.all([
+      db.collection('hotel_rate_plans').where('room_type_id', '==', roomId).get(),
+      db.collection('hotel_availability').where('room_type_id', '==', roomId).get(),
+    ]);
+    plans = plansSnap.docs.map((d) => d.data() as { start_date: string; end_date: string; price_minor: number; min_stay: number });
+    avail = availSnap.docs
+      .map((d) => d.data() as { night: string; allotted: number; booked: number; closed: boolean })
+      .filter((a) => nights.includes(a.night));
+  }
+  const availMap = new Map(avail.map((a) => [a.night, a]));
   const totalRooms = Number(room.total_rooms ?? 1);
   let available = true;
   let minStay = 1;
@@ -82,9 +91,15 @@ export function voucherCode(): string {
 
 export async function commissionPct(): Promise<number> {
   try {
-    const { data } = await supabaseAdmin.from('app_settings').select('value').eq('key', 'hotel_commission_pct').maybeSingle();
-    const v = Number((data as { value?: unknown } | null)?.value);
-    if (Number.isFinite(v) && v >= 0 && v <= 90) return v;
+    const db = getAdminFirestore();
+    if (db) {
+      const doc = await db.collection('system').doc('app_settings').get();
+      if (doc.exists) {
+        const d = doc.data() as Record<string, unknown>;
+        const v = Number(d['hotel_commission_pct']);
+        if (Number.isFinite(v) && v >= 0 && v <= 90) return v;
+      }
+    }
   } catch {
     // default
   }
@@ -95,12 +110,18 @@ export async function commissionPct(): Promise<number> {
 export async function refundPctFor(propertyId: string, checkIn: string): Promise<number> {
   const hoursLeft = (new Date(`${checkIn}T00:00:00Z`).getTime() - Date.now()) / 3_600_000;
   try {
-    const { data } = await supabaseAdmin.from('hotel_cancellation_policies').select('hours_before, refund_pct').eq('property_id', propertyId).order('hours_before', { ascending: false });
-    const rows = (data ?? []) as Array<{ hours_before: number; refund_pct: number }>;
-    for (const r of rows) {
-      if (hoursLeft >= r.hours_before) return r.refund_pct;
+    const db = getAdminFirestore();
+    if (db) {
+      const snap = await db.collection('hotel_cancellation_policies')
+        .where('property_id', '==', propertyId)
+        .orderBy('hours_before', 'desc')
+        .get();
+      const rows = snap.docs.map((d) => d.data() as { hours_before: number; refund_pct: number });
+      for (const r of rows) {
+        if (hoursLeft >= r.hours_before) return r.refund_pct;
+      }
+      if (rows.length > 0) return 0;
     }
-    if (rows.length > 0) return 0;
   } catch {
     // default curve below
   }
