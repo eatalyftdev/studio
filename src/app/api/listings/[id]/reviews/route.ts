@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,15 +18,17 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   const preflight = handleCors(request);
   if (preflight) return preflight;
   const { id } = await ctx.params;
-  const { data, error } = await supabaseAdmin
-    .from('listing_reviews')
-    .select('id, user_uid, stars, comment, created_at')
-    .eq('listing_id', id)
-    .eq('status', 'approved')
-    .order('created_at', { ascending: false })
-    .limit(50);
-  if (error) return NextResponse.json({ error: 'REVIEWS_FAILED', message: error.message }, { status: 500 });
-  const items = (data ?? []) as Array<{ id: string; user_uid: string; stars: number; comment: string; created_at: string }>;
+
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const snap = await db.collection('listing_reviews')
+    .where('listing_id', '==', id)
+    .where('status', '==', 'approved')
+    .orderBy('created_at', 'desc')
+    .limit(50)
+    .get();
+  const items = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as Array<{ id: string; user_uid: string; stars: number; comment: string; created_at: string }>;
   if (items.length === 0) return NextResponse.json({ rated: false, items: [] });
   const breakdown: Record<string, number> = { '5': 0, '4': 0, '3': 0, '2': 0, '1': 0 };
   let sum = 0;
@@ -69,62 +71,68 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   const parsed = PostSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
-  const { data: listing } = await supabaseAdmin.from('listings').select('id, owner_uid, status').eq('id', id).maybeSingle();
-  const l = listing as { owner_uid: string; status: string } | null;
-  if (!l) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const listingSnap = await db.collection('listings').doc(id).get();
+  const l = listingSnap.data() as { owner_uid: string; status: string } | undefined;
+  if (!listingSnap.exists || !l || l.status !== 'live') return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   if (l.owner_uid === uid) return NextResponse.json({ error: 'OWN_LISTING' }, { status: 400 });
 
   // Eligibility: a COMPLETED viewing for this (listing, user). No interaction → no review.
   let viewingOk = false;
   let viewingId: string | null = null;
   if (parsed.data.viewingId) {
-    const { data: v } = await supabaseAdmin
-      .from('listing_viewings')
-      .select('id')
-      .eq('id', parsed.data.viewingId)
-      .eq('listing_id', id)
-      .eq('user_uid', uid)
-      .eq('status', 'done')
-      .maybeSingle();
-    if (v) {
+    const vSnap = await db.collection('listing_viewings')
+      .where('id', '==', parsed.data.viewingId)
+      .where('listing_id', '==', id)
+      .where('user_uid', '==', uid)
+      .where('status', '==', 'done')
+      .limit(1)
+      .get();
+    if (!vSnap.empty) {
       viewingOk = true;
-      viewingId = (v as { id: string }).id;
+      viewingId = vSnap.docs[0].id;
     }
   } else {
-    const { data: v } = await supabaseAdmin
-      .from('listing_viewings')
-      .select('id')
-      .eq('listing_id', id)
-      .eq('user_uid', uid)
-      .eq('status', 'done')
+    const vSnap = await db.collection('listing_viewings')
+      .where('listing_id', '==', id)
+      .where('user_uid', '==', uid)
+      .where('status', '==', 'done')
       .limit(1)
-      .maybeSingle();
-    if (v) {
+      .get();
+    if (!vSnap.empty) {
       viewingOk = true;
-      viewingId = (v as { id: string }).id;
+      viewingId = vSnap.docs[0].id;
     }
   }
   if (!viewingOk) {
     return NextResponse.json({ error: 'NO_INTERACTION', message: 'Reviews require a completed viewing.' }, { status: 403 });
   }
 
-  const { data, error } = await supabaseAdmin.from('listing_reviews').insert({
+  // Prevent duplicate review by same user on same listing.
+  const existing = await db.collection('listing_reviews')
+    .where('listing_id', '==', id)
+    .where('user_uid', '==', uid)
+    .limit(1)
+    .get();
+  if (!existing.empty) {
+    return NextResponse.json({ error: 'ALREADY_REVIEWED' }, { status: 409 });
+  }
+
+  const ref = await db.collection('listing_reviews').add({
     listing_id: id,
     user_uid: uid,
     stars: parsed.data.stars,
     comment: parsed.data.comment ?? '',
     viewing_id: viewingId,
     status: 'pending',
-  }).select('id').maybeSingle();
-  if (error) {
-    if (error.code === '23505') return NextResponse.json({ error: 'ALREADY_REVIEWED' }, { status: 409 });
-    return NextResponse.json({ error: 'REVIEW_FAILED', message: error.message }, { status: 500 });
-  }
+    created_at: new Date().toISOString(),
+  });
 
-  // Notify the realtor (moderation pending — no public display yet).
   runInBackground(async () => {
     const m = await import('@/lib/notify/listing-workflow');
     await m.emitListingEvent({ listingId: id, event: 'review.created', params: { stars: parsed.data.stars, preview: (parsed.data.comment ?? '').slice(0, 120) } });
   }, 'listings/reviews:notify');
-  return NextResponse.json({ success: true, id: (data as { id: string }).id, status: 'pending' });
+  return NextResponse.json({ success: true, id: ref.id, status: 'pending' });
 }

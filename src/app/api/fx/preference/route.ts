@@ -13,7 +13,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
 import { getAdminFirestore } from '@/lib/firebase-admin';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { loadCurrencyCatalog } from '@/lib/fx/store';
 
 export const runtime = 'nodejs';
@@ -26,7 +25,7 @@ const PreferenceBody = z.object({
 });
 
 async function readPreference(uid: string) {
-  // Firestore first (authoritative).
+  // Firestore (authoritative).
   try {
     const db = getAdminFirestore();
     if (db) {
@@ -40,24 +39,6 @@ async function readPreference(uid: string) {
           source: 'firestore',
         };
       }
-    }
-  } catch {
-    // fall through to mirror
-  }
-  try {
-    const { data } = await supabaseAdmin
-      .from('user_currency_preferences')
-      .select('display_currency, detected_country, selected_manually')
-      .eq('user_id', uid)
-      .maybeSingle();
-    const row = data as { display_currency: string; detected_country: string | null; selected_manually: boolean } | null;
-    if (row) {
-      return {
-        displayCurrency: row.display_currency,
-        detectedCountry: row.detected_country,
-        selectedManually: row.selected_manually,
-        source: 'supabase',
-      };
     }
   } catch {
     // no preference stored
@@ -130,23 +111,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   } catch (err) {
     return NextResponse.json({ error: 'STORE_FAILED', message: (err as Error)?.message ?? 'Could not save preference.' }, { status: 500 });
-  }
-
-  try {
-    await supabaseAdmin.from('user_currency_preferences').upsert(
-      {
-        user_id: uid,
-        display_currency: code,
-        detected_country: doc.detectedCountry,
-        selected_manually: doc.selectedManually,
-        updated_at: nowIso,
-      },
-      { onConflict: 'user_id' },
-    );
-  } catch (err) {
-    // Mirror failure is non-fatal — Firestore is authoritative.
-    // eslint-disable-next-line no-console
-    console.warn('[fx] Preference Supabase mirror failed:', (err as Error)?.message);
   }
 
   return NextResponse.json({ saved: true, preference: { ...doc, source: 'firestore' } });

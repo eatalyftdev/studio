@@ -5,7 +5,6 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
@@ -22,23 +21,27 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   const uid = tokenResult.decoded.uid;
   const { id } = await ctx.params;
 
-  const { data: listing } = await supabaseAdmin.from('listings').select('owner_uid').eq('id', id).maybeSingle();
-  const owner = (listing as { owner_uid: string } | null)?.owner_uid;
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const listingSnap = await db.collection('listings').doc(id).get();
+  const owner = (listingSnap.data() as { owner_uid: string } | undefined)?.owner_uid;
   if (!owner) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   const isOwner = owner === uid;
 
-  let query = supabaseAdmin.from('listing_inquiries').select('*').eq('listing_id', id).order('created_at', { ascending: true }).limit(200);
-  if (!isOwner) query = query.eq('user_uid', uid);
-  const { data, error } = await query;
-  if (error) return NextResponse.json({ error: 'THREAD_FAILED', message: error.message }, { status: 500 });
+  let q = db.collection('listing_inquiries').where('listing_id', '==', id).orderBy('created_at', 'asc').limit(200);
+  if (!isOwner) q = q.where('user_uid', '==', uid);
+  const threadsSnap = await q.get();
+  const threads = threadsSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as Array<Record<string, unknown>>;
 
   let contact: { phone: string | null; agencyName: string | null } = { phone: null, agencyName: null };
-  const threads = (data ?? []) as Array<Record<string, unknown>>;
   if (threads.length > 0) {
     try {
-      const db = getAdminFirestore();
-      const snap = await db?.collection('realtors').doc(owner).get();
-      contact = { phone: (snap?.data()?.phone as string) ?? null, agencyName: (snap?.data()?.agencyName as string) ?? null };
+      const realtorSnap = await db.collection('realtors').doc(owner).get();
+      contact = {
+        phone: (realtorSnap.data()?.phone as string) ?? null,
+        agencyName: (realtorSnap.data()?.agencyName as string) ?? null,
+      };
     } catch {
       // masked
     }

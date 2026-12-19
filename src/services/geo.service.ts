@@ -1,6 +1,7 @@
 'use client';
 
-import { supabase } from '@/lib/supabase/client';
+import { collection, doc, getDoc, query, setDoc, updateDoc, where, onSnapshot } from 'firebase/firestore';
+import { firestore } from '@/lib/firebase/client';
 import { firebaseAuth } from '@/lib/firebase/client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -35,9 +36,16 @@ export interface RequestRideParams {
   fareXaf: number;
 }
 
-// Cast to `any` for tables/RPCs not yet reflected in database.types.ts.
-// Remove casts once the generated types are regenerated from Supabase.
-const db = supabase as any;
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6_371_000;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * (2 * Math.asin(Math.sqrt(a)));
+}
 
 // ─── Location Tracking ────────────────────────────────────────────────────────
 
@@ -51,13 +59,24 @@ export async function updateMyLocation(
   heading?: number,
   speedKmh?: number,
 ): Promise<void> {
-  const { error } = await db.rpc('update_my_location', {
-    lat,
-    lng,
-    heading: heading ?? null,
-    speed_kmh: speedKmh ?? null,
-  });
-  if (error) throw error;
+  const user = firebaseAuth.currentUser;
+  if (!user) throw new Error('Not authenticated');
+
+  const ref = doc(firestore!, 'live_locations', user.uid);
+  await setDoc(
+    ref,
+    {
+      user_id: user.uid,
+      latitude: lat,
+      longitude: lng,
+      heading: heading ?? null,
+      speed_kmh: speedKmh ?? null,
+      is_online: true,
+      updated_at: new Date().toISOString(),
+      role: user.uid.includes('driver') ? 'driver' : 'delivery_agent',
+    },
+    { merge: true },
+  );
 }
 
 /**
@@ -67,11 +86,8 @@ export async function setAvailability(isAvailable: boolean): Promise<void> {
   const user = firebaseAuth.currentUser;
   if (!user) throw new Error('Not authenticated');
 
-  const { error } = await db
-    .from('live_locations')
-    .update({ is_available: isAvailable })
-    .eq('user_id', user.uid);
-  if (error) throw error;
+  const ref = doc(firestore!, 'live_locations', user.uid);
+  await updateDoc(ref, { is_available: isAvailable });
 }
 
 /**
@@ -81,10 +97,8 @@ export async function goOffline(): Promise<void> {
   const user = firebaseAuth.currentUser;
   if (!user) return;
 
-  await db
-    .from('live_locations')
-    .update({ is_online: false })
-    .eq('user_id', user.uid);
+  const ref = doc(firestore!, 'live_locations', user.uid);
+  await updateDoc(ref, { is_online: false });
 }
 
 // ─── Ride Search ──────────────────────────────────────────────────────────────
@@ -98,14 +112,33 @@ export async function findNearestDrivers(
   vehicleType = 'car',
   radiusKm = 10,
 ): Promise<NearestDriver[]> {
-  const { data, error } = await db.rpc('find_nearest_driver', {
-    customer_lat:     lat,
-    customer_lng:     lng,
-    vehicle_type:     vehicleType,
-    search_radius_km: radiusKm,
+  if (!firestore) return [];
+
+  const { getDocs } = await import('firebase/firestore');
+  const q = query(
+    collection(firestore, 'live_locations'),
+    where('is_online', '==', true),
+    where('role', '==', 'driver'),
+  );
+  const snap = await getDocs(q);
+  const results: NearestDriver[] = [];
+  snap.forEach((d: any) => {
+    const row = d.data();
+    const dist = haversineMeters(lat, lng, row.latitude, row.longitude);
+    if (dist > radiusKm * 1000) return;
+    results.push({
+      user_id: d.id,
+      distance_meters: dist,
+      latitude: row.latitude,
+      longitude: row.longitude,
+      heading: row.heading ?? null,
+      speed_kmh: row.speed_kmh ?? null,
+      vehicle_type: row.vehicle_type ?? null,
+      last_seen_at: row.updated_at ?? row.last_seen_at ?? new Date().toISOString(),
+    });
   });
-  if (error) throw error;
-  return (data ?? []) as NearestDriver[];
+  results.sort((a, b) => a.distance_meters - b.distance_meters);
+  return results.slice(0, 10);
 }
 
 /**
@@ -115,22 +148,21 @@ export async function requestRide(params: RequestRideParams): Promise<{ id: stri
   const user = firebaseAuth.currentUser;
   if (!user) throw new Error('Not authenticated');
 
-  const { data, error } = await db
-    .from('rides')
-    .insert({
-      customer_id:      user.uid,
-      pickup_location:  `POINT(${params.pickupLng} ${params.pickupLat})`,
-      pickup_address:   params.pickupAddress,
-      dropoff_location: `POINT(${params.dropoffLng} ${params.dropoffLat})`,
-      dropoff_address:  params.dropoffAddress,
-      vehicle_type:     params.vehicleType ?? 'car',
-      fare_xaf:         params.fareXaf,
-      status:           'searching',
-    })
-    .select('id')
-    .single();
-  if (error) throw error;
-  return data as { id: string };
+  const newRef = doc(collection(firestore!, 'rides'));
+  await setDoc(newRef, {
+    customer_id: user.uid,
+    pickup_lat: params.pickupLat,
+    pickup_lng: params.pickupLng,
+    pickup_address: params.pickupAddress,
+    dropoff_lat: params.dropoffLat,
+    dropoff_lng: params.dropoffLng,
+    dropoff_address: params.dropoffAddress,
+    vehicle_type: params.vehicleType ?? 'car',
+    fare_xaf: params.fareXaf,
+    status: 'searching',
+    created_at: new Date().toISOString(),
+  });
+  return { id: newRef.id };
 }
 
 /**
@@ -141,15 +173,16 @@ export async function assignRideToDriver(
   rideId: string,
   driverId: string,
 ): Promise<boolean> {
-  const { data, error } = await db.rpc('assign_ride_to_driver', {
-    ride_id:   rideId,
-    driver_id: driverId,
-  });
-  if (error) throw error;
-  return data as boolean;
+  const ref = doc(firestore!, 'rides', rideId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return false;
+  const data = snap.data();
+  if ((data as any).status !== 'searching') return false;
+  await updateDoc(ref, { driver_id: driverId, status: 'accepted', accepted_at: new Date().toISOString() });
+  return true;
 }
 
-// ─── Food / Parcel Delivery Search ───────────────────────────────────────────
+// ─── Food / Parcel Delivery Search ────────────────────────────────────────────
 
 /**
  * Returns up to 5 available delivery agents near the delivery address.
@@ -159,13 +192,28 @@ export async function findNearestDeliveryAgent(
   lng: number,
   radiusKm = 8,
 ): Promise<NearestAgent[]> {
-  const { data, error } = await db.rpc('find_nearest_delivery_agent', {
-    delivery_lat:     lat,
-    delivery_lng:     lng,
-    search_radius_km: radiusKm,
+  const { getDocs } = await import('firebase/firestore');
+  const q = query(
+    collection(firestore!, 'live_locations'),
+    where('is_online', '==', true),
+    where('role', '==', 'delivery_agent'),
+  );
+  const snap = await getDocs(q);
+  const results: NearestAgent[] = [];
+  snap.forEach((d: any) => {
+    const row = d.data();
+    const dist = haversineMeters(lat, lng, row.latitude, row.longitude);
+    if (dist > radiusKm * 1000) return;
+    results.push({
+      user_id: d.id,
+      distance_meters: dist,
+      latitude: row.latitude,
+      longitude: row.longitude,
+      last_seen_at: row.updated_at,
+    });
   });
-  if (error) throw error;
-  return (data ?? []) as NearestAgent[];
+  results.sort((a, b) => a.distance_meters - b.distance_meters);
+  return results.slice(0, 5);
 }
 
 /**
@@ -176,13 +224,28 @@ export async function findNearestAgent(
   lng: number,
   radiusKm = 15,
 ): Promise<NearestAgent[]> {
-  const { data, error } = await db.rpc('find_nearest_agent', {
-    pickup_lat:       lat,
-    pickup_lng:       lng,
-    search_radius_km: radiusKm,
+  const { getDocs } = await import('firebase/firestore');
+  const q = query(
+    collection(firestore!, 'live_locations'),
+    where('is_online', '==', true),
+    where('role', '==', 'agent'),
+  );
+  const snap = await getDocs(q);
+  const results: NearestAgent[] = [];
+  snap.forEach((d: any) => {
+    const row = d.data();
+    const dist = haversineMeters(lat, lng, row.latitude, row.longitude);
+    if (dist > radiusKm * 1000) return;
+    results.push({
+      user_id: d.id,
+      distance_meters: dist,
+      latitude: row.latitude,
+      longitude: row.longitude,
+      last_seen_at: row.updated_at,
+    });
   });
-  if (error) throw error;
-  return (data ?? []) as NearestAgent[];
+  results.sort((a, b) => a.distance_meters - b.distance_meters);
+  return results.slice(0, 5);
 }
 
 /**
@@ -193,12 +256,13 @@ export async function assignFoodOrder(
   orderId: string,
   deliveryAgentId: string,
 ): Promise<boolean> {
-  const { data, error } = await db.rpc('assign_food_order', {
-    order_id:          orderId,
-    delivery_agent_id: deliveryAgentId,
-  });
-  if (error) throw error;
-  return data as boolean;
+  const ref = doc(firestore!, 'food_orders', orderId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return false;
+  const data = snap.data();
+  if ((data as any).status !== 'searching') return false;
+  await updateDoc(ref, { delivery_agent_id: deliveryAgentId, status: 'accepted', accepted_at: new Date().toISOString() });
+  return true;
 }
 
 // ─── Dispatcher / God's Eye fleet query (server-side safe) ───────────────────
@@ -229,107 +293,82 @@ export async function getOnlineFleet(bounds?: {
   lngMin: number;
   lngMax: number;
 }): Promise<FleetSnapshot[]> {
-  const { data, error } = await db.rpc('find_all_online_fleet', {
-    bounding_lat_min: bounds?.latMin ?? -90,
-    bounding_lat_max: bounds?.latMax ??  90,
-    bounding_lng_min: bounds?.lngMin ?? -180,
-    bounding_lng_max: bounds?.lngMax ??  180,
+  const { getDocs } = await import('firebase/firestore');
+  const q = query(
+    collection(firestore!, 'live_locations'),
+    where('is_online', '==', true),
+  );
+  const snap = await getDocs(q);
+  const results: FleetSnapshot[] = [];
+  snap.forEach((d: any) => {
+    const row = d.data();
+    results.push({
+      user_id: d.id,
+      role: row.role ?? 'driver',
+      latitude: row.latitude,
+      longitude: row.longitude,
+      heading: row.heading ?? null,
+      speed_kmh: row.speed_kmh ?? null,
+      is_available: row.is_available ?? true,
+      display_name: row.display_name ?? null,
+      photo_url: row.photo_url ?? null,
+      vehicle_type: row.vehicle_type ?? null,
+      vehicle_model: row.vehicle_model ?? null,
+      updated_at: row.updated_at ?? new Date().toISOString(),
+    });
   });
-  if (error) throw error;
-  return (data ?? []) as FleetSnapshot[];
+  return results;
 }
 
-// ─── Realtime Subscriptions ───────────────────────────────────────────────────
+// ─── Realtime Subscriptions (Firestore onSnapshot) ────────────────────────────
 
-/**
- * Subscribes to status changes for a specific ride (customer's tracking view).
- * Returns a channel the caller must unsubscribe from on cleanup.
- */
 export function subscribeToRide(
   rideId: string,
   onUpdate: (ride: Record<string, unknown>) => void,
 ) {
-  return supabase
-    .channel(`ride:${rideId}`)
-    .on(
-      'postgres_changes',
-      {
-        event:  'UPDATE',
-        schema: 'public',
-        table:  'rides',
-        filter: `id=eq.${rideId}`,
-      },
-      (payload) => onUpdate(payload.new as Record<string, unknown>),
-    )
-    .subscribe();
+  const ref = doc(firestore!, 'rides', rideId);
+  return onSnapshot(ref, (snap) => {
+    if (snap.exists()) onUpdate({ id: snap.id, ...snap.data() } as Record<string, unknown>);
+  });
 }
 
-/**
- * Subscribes to live_locations changes for all online drivers.
- * Useful for the customer's map view showing nearby cars.
- */
 export function subscribeToNearbyDrivers(
   onUpdate: (location: Record<string, unknown>) => void,
 ) {
-  return supabase
-    .channel('nearby-drivers')
-    .on(
-      'postgres_changes',
-      {
-        event:  '*',
-        schema: 'public',
-        table:  'live_locations',
-        filter: `role=eq.driver`,
-      },
-      (payload) => onUpdate(payload.new as Record<string, unknown>),
-    )
-    .subscribe();
+  const q = query(
+    collection(firestore!, 'live_locations'),
+    where('is_online', '==', true),
+    where('role', '==', 'driver'),
+  );
+  return onSnapshot(q, (snap) => {
+    snap.forEach((d: any) => onUpdate({ id: d.id, ...d.data() }));
+  });
 }
 
-/**
- * Driver watches for new ride assignments (status flips to 'accepted').
- */
 export function subscribeToRideAssignments(
   driverId: string,
   onAssigned: (ride: Record<string, unknown>) => void,
 ) {
-  return supabase
-    .channel(`driver-rides:${driverId}`)
-    .on(
-      'postgres_changes',
-      {
-        event:  'UPDATE',
-        schema: 'public',
-        table:  'rides',
-        filter: `driver_id=eq.${driverId}`,
-      },
-      (payload) => {
-        if ((payload.new as Record<string, unknown>).status === 'accepted') {
-          onAssigned(payload.new as Record<string, unknown>);
-        }
-      },
-    )
-    .subscribe();
+  const q = query(
+    collection(firestore!, 'rides'),
+    where('driver_id', '==', driverId),
+    where('status', '==', 'accepted'),
+  );
+  return onSnapshot(q, (snap) => {
+    snap.forEach((d: any) => onAssigned({ id: d.id, ...d.data() }));
+  });
 }
 
-/**
- * Delivery agent watches for food order assignments.
- */
 export function subscribeToFoodOrderAssignments(
   agentId: string,
   onAssigned: (order: Record<string, unknown>) => void,
 ) {
-  return supabase
-    .channel(`agent-food:${agentId}`)
-    .on(
-      'postgres_changes',
-      {
-        event:  'UPDATE',
-        schema: 'public',
-        table:  'food_orders',
-        filter: `delivery_agent_id=eq.${agentId}`,
-      },
-      (payload) => onAssigned(payload.new as Record<string, unknown>),
-    )
-    .subscribe();
+  const q = query(
+    collection(firestore!, 'food_orders'),
+    where('delivery_agent_id', '==', agentId),
+    where('status', '==', 'accepted'),
+  );
+  return onSnapshot(q, (snap) => {
+    snap.forEach((d: any) => onAssigned({ id: d.id, ...d.data() }));
+  });
 }

@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,33 +36,40 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
-  const { data: booking } = await supabaseAdmin.from('hotel_bookings').select('user_uid, property_id, status, completed_at, check_out').eq('id', id).maybeSingle();
-  const b = booking as { user_uid: string; property_id: string; status: string; completed_at: string | null; check_out: string } | null;
-  if (!b || b.user_uid !== uid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-  const done = b.status === 'completed' || (b.check_out < new Date().toISOString().slice(0, 10) && b.status === 'checked_out');
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const bookingSnap = await db.collection('hotel_bookings').doc(id).get();
+  const b = bookingSnap.data() as { user_uid: string; property_id: string; status: string; completed_at: string | null; check_out: string } | undefined;
+  if (!bookingSnap.exists || !b || b.user_uid !== uid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const today = new Date().toISOString().slice(0, 10);
+  const done = b.status === 'completed' || (b.check_out < today && b.status === 'checked_out');
   if (!done) return NextResponse.json({ error: 'STAY_INCOMPLETE', message: 'Reviews open after checkout.' }, { status: 422 });
 
-  const { error } = await supabaseAdmin.from('hotel_reviews').insert({
+  // One review per booking (unique).
+  const existing = await db.collection('hotel_reviews').where('booking_id', '==', id).limit(1).get();
+  if (!existing.empty) {
+    return NextResponse.json({ error: 'ALREADY_REVIEWED' }, { status: 409 });
+  }
+
+  await db.collection('hotel_reviews').add({
     booking_id: id,
     property_id: b.property_id,
     user_uid: uid,
     rating: parsed.data.rating,
     title: parsed.data.title ?? '',
     body: parsed.data.body ?? '',
+    status: 'live',
+    created_at: new Date().toISOString(),
   });
-  if (error) {
-    if (error.message.includes('duplicate') || error.message.includes('unique')) {
-      return NextResponse.json({ error: 'ALREADY_REVIEWED' }, { status: 409 });
-    }
-    return NextResponse.json({ error: 'REVIEW_FAILED', message: error.message }, { status: 500 });
-  }
+
   // Recompute property rating (bounded).
   try {
-    const { data: all } = await supabaseAdmin.from('hotel_reviews').select('rating').eq('property_id', b.property_id).eq('status', 'live').limit(500);
-    const ratings = ((all ?? []) as Array<{ rating: number }>).map((r) => r.rating);
+    const allSnap = await db.collection('hotel_reviews').where('property_id', '==', b.property_id).where('status', '==', 'live').limit(500).get();
+    const ratings = allSnap.docs.map((d) => (d.data() as { rating: number }).rating);
     if (ratings.length > 0) {
       const avg = ratings.reduce((s, r) => s + r, 0) / ratings.length;
-      await supabaseAdmin.from('hotel_properties').update({ rating: Math.round(avg * 100) / 100, review_count: ratings.length }).eq('id', b.property_id);
+      await db.collection('hotel_properties').doc(b.property_id).update({ rating: Math.round(avg * 100) / 100, review_count: ratings.length });
     }
   } catch {
     // best-effort aggregates

@@ -1,27 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/mail/mailgun';
 import type { EmailSender } from '@/lib/mail/mailgun';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/**
- * Generic email send endpoint.
- *
- * Sends an email using a stored Supabase template or raw HTML,
- * with full {{variable}} substitution and multi-sender support.
- *
- * Body:
- * {
- *   to: string              — recipient
- *   templateId?: string     — Supabase email_templates UUID
- *   subject?: string        — override or use template subject
- *   html?: string           — raw HTML (used if no templateId)
- *   from?: EmailSender | string  — sender key or full email
- *   variables?: Record<string, string>
- * }
- */
 export async function POST(request: NextRequest) {
   const { requireAdmin, serverRateLimit, getClientIp } = await import('@/lib/api-auth');
   const ip = getClientIp(request);
@@ -41,20 +25,13 @@ export async function POST(request: NextRequest) {
     let resolvedSubject = subject || '(No Subject)';
     let templateName    = templateId || 'custom';
 
-    if (templateId) {
-      const admin = getAdminClient();
-      if (!admin) {
-        return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
-      }
-      const { data: tpl, error: tplErr } = await admin
-        .from('email_templates')
-        .select('name, subject, html_content')
-        .eq('id', templateId)
-        .single();
-
-      if (tplErr || !tpl) {
+    const db = getAdminFirestore();
+    if (templateId && db) {
+      const snap = await db.collection('email_templates').doc(templateId).get();
+      if (!snap.exists) {
         return NextResponse.json({ error: `Template "${templateId}" not found.` }, { status: 404 });
       }
+      const tpl = snap.data() as { name: string; subject: string; html_content: string };
       resolvedHtml    = tpl.html_content || '';
       resolvedSubject = subject || tpl.subject || '(No Subject)';
       templateName    = tpl.name || templateId;

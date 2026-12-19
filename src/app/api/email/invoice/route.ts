@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/mail/mailgun';
 import { templates } from '@/lib/mail/templates';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { logger } from '@/lib/server-logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/**
- * Mission Invoice Dispatch.
- * Triggered upon mission completion to send a financial summary email.
- * Reads mission data from Supabase (rides, parcel_bookings, food_orders tables)
- * then sends via Mailgun with a styled invoice template.
- */
 export async function POST(request: NextRequest) {
   try {
     const { missionId, missionType, email } = await request.json();
@@ -21,12 +15,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing parameters.' }, { status: 400 });
     }
 
-    const admin = getAdminClient();
-    if (!admin) {
-      return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
+    const db = getAdminFirestore();
+    if (!db) {
+      return NextResponse.json({ error: 'Firestore not configured' }, { status: 503 });
     }
 
-    // Map mission type to Supabase table
     const tableMap: Record<string, string> = {
       Ride:    'rides',
       Parcel:  'parcel_bookings',
@@ -38,20 +31,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Unknown mission type: ${missionType}` }, { status: 400 });
     }
 
-    const { data, error } = await admin
-      .from(table)
-      .select('*')
-      .eq('id', missionId)
-      .single();
-
-    if (error || !data) {
+    const snap = await db.collection(table).doc(missionId).get();
+    if (!snap.exists) {
       return NextResponse.json({ error: 'Mission not found.' }, { status: 404 });
     }
+    const data = snap.data();
 
-    const totalAmount = Number(data.total_amount || data.fare || data.price || 0);
-    const tax         = Number(data.tax_amount   || data.taxAmount  || 0);
-    const fees        = Number(data.delivery_fee || data.deliveryFee || 0);
-    const date        = data.completed_at ? new Date(data.completed_at) : new Date();
+    const totalAmount = Number(data?.total_amount || data?.fare || data?.price || 0);
+    const tax         = Number(data?.tax_amount   || data?.taxAmount  || 0);
+    const fees        = Number(data?.delivery_fee || data?.deliveryFee || 0);
+    const date        = data?.completed_at ? new Date(data.completed_at) : new Date();
 
     const result = await sendEmail({
       to:           email,
@@ -63,7 +52,7 @@ export async function POST(request: NextRequest) {
         tax,
         fees,
         date:   date.toLocaleDateString(),
-        route:  data.dropoff_address || data.dropoff_location || data.address || '',
+        route:  data?.dropoff_address || data?.dropoff_location || data?.address || '',
       }),
       templateName: 'invoice',
       metadata:     { missionId, missionType },

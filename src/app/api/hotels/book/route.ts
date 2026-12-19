@@ -10,8 +10,8 @@ import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { getDb } from '@/ai/firebase';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { HotelError, commissionPct, nightsBetween, priceRoom, voucherCode } from '@/lib/hotels';
 import { KycGateError, gateResponse, requireKycTier } from '@/lib/kyc/gating';
 
@@ -50,19 +50,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const b = parsed.data;
 
   // Idempotency first: same key → same booking, no double charge.
-  const { data: prior } = await supabaseAdmin.from('hotel_bookings').select('id, code, status, total_minor, currency').eq('idempotency_key', b.idempotencyKey).maybeSingle();
-  if (prior) return NextResponse.json({ success: true, booking: prior, duplicate: true });
+  const db = getAdminFirestore();
+  if (!db) throw new HotelError('DB_OFFLINE', 'Server not configured.', 503);
+
+  const priorSnap = await db.collection('hotel_bookings').where('idempotency_key', '==', b.idempotencyKey).limit(1).get();
+  if (!priorSnap.empty) {
+    const prior = priorSnap.docs[0].data() as Record<string, unknown>;
+    return NextResponse.json({ success: true, booking: prior, duplicate: true });
+  }
 
   try {
-    const { data: hold } = await supabaseAdmin.from('booking_holds').select('*').eq('id', b.holdId).maybeSingle();
-    const h = hold as { user_uid: string; room_type_id: string; check_in: string; check_out: string; guests: number; expires_at: string; consumed: boolean } | null;
-    if (!h || h.user_uid !== uid) throw new HotelError('NO_HOLD', 'Hold not found.', 404);
+    const holdSnap = await db.collection('booking_holds').doc(b.holdId).get();
+    const h = holdSnap.data() as { user_uid: string; room_type_id: string; check_in: string; check_out: string; guests: number; expires_at: string; consumed: boolean } | undefined;
+    if (!holdSnap.exists || !h || h.user_uid !== uid) throw new HotelError('NO_HOLD', 'Hold not found.', 404);
     if (h.consumed) throw new HotelError('HOLD_USED', 'Hold already consumed.', 409);
     if (new Date(h.expires_at).getTime() <= Date.now()) throw new HotelError('HOLD_EXPIRED', 'Hold expired — start a new search.', 410);
 
-    const { data: room } = await supabaseAdmin.from('hotel_room_types').select('*').eq('id', h.room_type_id).maybeSingle();
-    const r = room as Record<string, unknown> | null;
-    if (!r) throw new HotelError('NO_ROOM', 'Room gone.', 404);
+    const roomSnap = await db.collection('hotel_room_types').doc(h.room_type_id).get();
+    const r = roomSnap.data() as Record<string, unknown> | undefined;
+    if (!roomSnap.exists || !r) throw new HotelError('NO_ROOM', 'Room gone.', 404);
     const currency = String(r.currency ?? 'XAF');
     if (currency !== 'XAF') throw new HotelError('CURRENCY_UNSUPPORTED', 'V1 charges XAF only.', 422);
 
@@ -81,20 +87,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       throw err;
     }
 
-    const db = getDb();
-    if (!db) throw new HotelError('DB_OFFLINE', 'Server not configured.', 503);
+    const fdb = getDb();
+    if (!fdb) throw new HotelError('DB_OFFLINE', 'Server not configured.', 503);
     const code = voucherCode();
-    const walletRef = db.collection('wallets').doc(uid);
+    const walletRef = fdb.collection('wallets').doc(uid);
 
-    // Charge wallet + create booking atomically in FirestoreTx? Booking lives
-    // in Supabase — order: debit first (throws on insufficient), then insert.
-    // A failed insert after debit is compensated by instant refund credit.
-    await db.runTransaction(async (tx) => {
+    await fdb.runTransaction(async (tx) => {
       const snap = await tx.get(walletRef);
       const current = Number(snap.data()?.balance ?? 0);
       if (current < total) throw new HotelError('INSUFFICIENT_FUNDS', 'Top up your EataPay wallet.', 422);
       tx.set(walletRef, { balance: FieldValue.increment(-total), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      const txRef = db.collection('transactions').doc();
+      const txRef = fdb.collection('transactions').doc();
       tx.set(txRef, {
         userId: uid, type: 'hotel_booking', amount: total, currency: 'XAF',
         ref: code, description: `Hotel stay ${h.check_in}→${h.check_out}`, status: 'completed',
@@ -102,13 +105,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       });
     });
 
+    const propId = String(r.property_id ?? '');
     let bookingId: string | null = null;
     try {
-      const { data: inserted, error } = await supabaseAdmin.from('hotel_bookings').insert({
+      const bookingRef = await db.collection('hotel_bookings').add({
         code,
         idempotency_key: b.idempotencyKey,
         user_uid: uid,
-        property_id: (r as { property_id?: string }).property_id ?? (r as Record<string, unknown>).property_id,
+        property_id: propId,
         room_type_id: h.room_type_id,
         check_in: h.check_in,
         check_out: h.check_out,
@@ -124,57 +128,58 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         currency: 'XAF',
         commission_minor: commission,
         status: 'confirmed',
-      }).select('id').maybeSingle();
-      if (error || !inserted) throw new Error(error?.message ?? 'Insert failed');
-      bookingId = (inserted as { id: string }).id;
-      const propId = String((r as Record<string, unknown>).property_id ?? '');
-      const { data: propRow } = await supabaseAdmin.from('hotel_properties').select('manager_uid').eq('id', propId).maybeSingle();
+        created_at: new Date().toISOString(),
+      });
+      bookingId = bookingRef.id;
+
+      const propSnap = await db.collection('hotel_properties').doc(propId).get();
+      const managerUid = (propSnap.data() as { manager_uid?: string } | undefined)?.manager_uid ?? '';
+
       await Promise.all([
-        supabaseAdmin.from('booking_payments').insert([
-          { booking_id: bookingId, kind: 'charge', amount_minor: total, currency: 'XAF', reference: code },
-          { booking_id: bookingId, kind: 'commission', amount_minor: commission, currency: 'XAF', reference: code },
-        ]),
-        supabaseAdmin.from('manager_payouts').insert({
-          manager_uid: (propRow as { manager_uid: string } | null)?.manager_uid ?? '',
+        db.collection('booking_payments').add({
+          booking_id: bookingId, kind: 'charge', amount_minor: total, currency: 'XAF', reference: code,
+          created_at: new Date().toISOString(),
+        }),
+        db.collection('booking_payments').add({
+          booking_id: bookingId, kind: 'commission', amount_minor: commission, currency: 'XAF', reference: code,
+          created_at: new Date().toISOString(),
+        }),
+        db.collection('manager_payouts').add({
+          manager_uid: managerUid,
           booking_id: bookingId,
           amount_minor: total - commission,
           currency: 'XAF',
           status: 'pending',
+          created_at: new Date().toISOString(),
         }),
-        supabaseAdmin.from('booking_holds').update({ consumed: true }).eq('id', b.holdId),
+        db.collection('booking_holds').doc(b.holdId).update({ consumed: true }),
       ]);
     } catch (err) {
-      // Compensate the debit — guest is never charged for a failed booking.
-      await db.collection('wallets').doc(uid).set(
+      await fdb.collection('wallets').doc(uid).set(
         { balance: FieldValue.increment(total), updatedAt: FieldValue.serverTimestamp() },
         { merge: true },
       ).catch(() => {});
       throw err;
     }
 
-    // Unified notify: manager gets booking.created instantly (+ guest inapp for multi-device sync).
     if (bookingId) {
       const bid = bookingId as string;
       runInBackground(async () => {
         try {
           const m = await import('@/lib/notify/service');
-          const { data: prop } = await supabaseAdmin.from('hotel_bookings').select('property_id').eq('id', bid).maybeSingle();
-          const pid = String((prop as { property_id?: string } | null)?.property_id ?? '');
-          const { data: prow } = pid
-            ? await supabaseAdmin.from('hotel_properties').select('manager_uid').eq('id', pid).maybeSingle()
-            : { data: null };
-          const managerUid = String((prow as { manager_uid?: string } | null)?.manager_uid ?? '');
+          const propSnap2 = await db.collection('hotel_properties').doc(propId).get();
+          const managerUid2 = (propSnap2.data() as { manager_uid?: string } | undefined)?.manager_uid ?? '';
           await m.notifyEvent({
             event: 'booking.created', entityId: bid,
-            targets: [...(managerUid ? [{ userId: managerUid }] : []), { userId: uid }],
+            targets: [...(managerUid2 ? [{ userId: managerUid2 }] : []), { userId: uid }],
             params: { hotel: code, dates: `${h.check_in}→${h.check_out}`, guests: h.guests },
           });
         } catch { /* best-effort */ }
       }, 'hotels/book:notify');
     }
 
-    const { data: booking } = await supabaseAdmin.from('hotel_bookings').select('*').eq('id', bookingId).maybeSingle();
-    return NextResponse.json({ success: true, booking });
+    const bookingSnap = await db.collection('hotel_bookings').doc(bookingId as string).get();
+    return NextResponse.json({ success: true, booking: { id: bookingSnap.id, ...bookingSnap.data() } });
   } catch (err) {
     if (err instanceof HotelError) return NextResponse.json({ error: err.code, message: err.message }, { status: err.status });
     return NextResponse.json({ error: 'BOOK_FAILED', message: (err as Error)?.message }, { status: 500 });

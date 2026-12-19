@@ -3,7 +3,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,16 +17,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const tokenResult = await verifyToken(request);
   if ('error' in tokenResult) return tokenResult.error;
 
-  const { data, error } = await supabaseAdmin
-    .from('hotel_bookings')
-    .select('*, hotel_properties(name, city_name)')
-    .eq('user_uid', tokenResult.decoded.uid)
-    .order('check_in', { ascending: false })
-    .limit(100);
-  if (error) return NextResponse.json({ error: 'TRIPS_FAILED', message: error.message }, { status: 500 });
-  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const uid = tokenResult.decoded.uid;
+  const snap = await db.collection('hotel_bookings').where('user_uid', '==', uid).orderBy('check_in', 'desc').limit(100).get();
+  const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as Array<Record<string, unknown>>;
+  const today = new Date().toISOString().slice(0, 10);
   const cancelled = rows.filter((b) => ['cancelled', 'refunded'].includes(b.status as string));
-  const past = rows.filter((b) => !['cancelled', 'refunded'].includes(b.status as string) && String(b.check_out) < new Date().toISOString().slice(0, 10));
-  const upcoming = rows.filter((b) => !['cancelled', 'refunded'].includes(b.status as string) && String(b.check_out) >= new Date().toISOString().slice(0, 10));
+  const past = rows.filter((b) => !['cancelled', 'refunded'].includes(b.status as string) && String(b.check_out) < today);
+  const upcoming = rows.filter((b) => !['cancelled', 'refunded'].includes(b.status as string) && String(b.check_out) >= today);
   return NextResponse.json({ upcoming, past, cancelled });
 }

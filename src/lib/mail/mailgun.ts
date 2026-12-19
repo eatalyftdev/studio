@@ -59,44 +59,16 @@ type ResolvedConfig = {
   customSenders: CustomSenderEntry[];
 };
 
-// ─── Config resolution (Supabase-first, env-var fallback) ─────────────────────
+// ─── Config resolution (env-var only) ─────────────────────────────────────────
 
 async function resolveConfig(): Promise<ResolvedConfig> {
-  let supabaseCfg: Record<string, string> = {};
-  let supabaseSenders: Partial<SendersMap> = {};
-  let customSenders: CustomSenderEntry[] = [];
-
-  try {
-    const { getAdminClient } = await import('@/lib/supabase/admin');
-    const admin = getAdminClient();
-    if (admin) {
-      const { data: rows } = await admin
-        .from('email_config')
-        .select('key, value');
-      if (rows) {
-        for (const row of rows) {
-          supabaseCfg[row.key] = row.value;
-        }
-        // Parse senders JSON blobs if present
-        if (supabaseCfg['mailgun_senders_json']) {
-          try { supabaseSenders = JSON.parse(supabaseCfg['mailgun_senders_json']); } catch {}
-        }
-        if (supabaseCfg['mailgun_custom_senders_json']) {
-          try { customSenders = JSON.parse(supabaseCfg['mailgun_custom_senders_json']); } catch {}
-        }
-      }
-    }
-  } catch (err: any) {
-    console.warn('[Mailgun] Could not read Supabase email_config, using env vars:', err.message);
-  }
-
-  const apiKey = supabaseCfg['mailgun_api_key'] || process.env.MAILGUN_API_KEY || '';
-  const domain = supabaseCfg['mailgun_domain']  || process.env.MAILGUN_DOMAIN  || '';
-  const region = supabaseCfg['mailgun_region']  || process.env.MAILGUN_REGION  || 'us';
+  const apiKey = process.env.MAILGUN_API_KEY || '';
+  const domain = process.env.MAILGUN_DOMAIN || '';
+  const region = process.env.MAILGUN_REGION || 'us';
 
   let url: string;
-  if (supabaseCfg['mailgun_base_url']) {
-    url = supabaseCfg['mailgun_base_url'];
+  if (process.env.MAILGUN_BASE_URL) {
+    url = process.env.MAILGUN_BASE_URL;
   } else if (region.toLowerCase() === 'eu') {
     url = 'https://api.eu.mailgun.net';
   } else {
@@ -104,18 +76,15 @@ async function resolveConfig(): Promise<ResolvedConfig> {
   }
 
   const defaultFrom =
-    supabaseCfg['mailgun_from_email'] ||
     process.env.MAILGUN_FROM_EMAIL ||
     `EataLyft <noreply@${domain}>`;
 
   const senders: SendersMap = { ...DEFAULT_SENDERS };
-  (Object.keys(DEFAULT_SENDERS) as EmailSender[]).forEach(key => {
-    if (supabaseSenders[key]) {
-      senders[key] = { ...DEFAULT_SENDERS[key], ...supabaseSenders[key] };
-    }
+  (Object.keys(DEFAULT_SENDERS) as EmailSender[]).forEach((key) => {
+    senders[key] = { ...DEFAULT_SENDERS[key] };
   });
 
-  return { apiKey, domain, url, defaultFrom, senders, customSenders };
+  return { apiKey, domain, url, defaultFrom, senders, customSenders: [] };
 }
 
 // ─── Sender address resolution ────────────────────────────────────────────────
@@ -166,7 +135,9 @@ export function extractVariables(html: string): string[] {
   return [...new Set(matches.map(m => m.replace(/[{}]/g, '')))];
 }
 
-// ─── Log to Supabase ──────────────────────────────────────────────────────────
+// ─── Log to Firestore ─────────────────────────────────────────────────────────
+
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 async function logEmail(entry: {
   recipient: string;
@@ -181,10 +152,9 @@ async function logEmail(entry: {
   http_status?: number | null;
 }) {
   try {
-    const { getAdminClient } = await import('@/lib/supabase/admin');
-    const admin = getAdminClient();
-    if (!admin) return;
-    await admin.from('email_logs').insert({
+    const db = getAdminFirestore();
+    if (!db) return;
+    await db.collection('email_logs').add({
       recipient:   entry.recipient,
       subject:     entry.subject,
       template:    entry.template,
@@ -195,10 +165,10 @@ async function logEmail(entry: {
       metadata:    entry.metadata ?? {},
       error:       entry.error ?? null,
       http_status: entry.http_status ?? null,
-      created_at:  new Date().toISOString(),
+      created_at:  new Date(),
     });
   } catch (logErr: any) {
-    console.warn('[Mailgun] Failed to write email log to Supabase:', logErr.message);
+    console.warn('[Mailgun] Failed to write email log:', logErr.message);
   }
 }
 

@@ -7,7 +7,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
@@ -38,34 +37,38 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
-  const { data: listing } = await supabaseAdmin.from('listings').select('id, owner_uid, status, inquiries').eq('id', id).maybeSingle();
-  const l = listing as { id: string; owner_uid: string; status: string; inquiries: number } | null;
-  if (!l || l.status !== 'live') return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const listingSnap = await db.collection('listings').doc(id).get();
+  const l = listingSnap.data() as { id: string; owner_uid: string; status: string; inquiries: number } | undefined;
+  if (!listingSnap.exists || !l || l.status !== 'live') return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   if (l.owner_uid === uid) return NextResponse.json({ error: 'OWN_LISTING' }, { status: 400 });
 
-  const { data: row, error } = await supabaseAdmin.from('listing_inquiries').insert({
+  const rowRef = await db.collection('listing_inquiries').add({
     listing_id: id,
     user_uid: uid,
     message: parsed.data.message,
     attachments: parsed.data.attachments ?? [],
-  }).select('id').maybeSingle();
-  if (error || !row) return NextResponse.json({ error: 'INQUIRY_FAILED', message: error?.message }, { status: 500 });
-  await supabaseAdmin.from('listings').update({ inquiries: (l.inquiries ?? 0) + 1 }).eq('id', id);
+    status: 'open',
+    created_at: new Date().toISOString(),
+  });
+  await db.collection('listings').doc(id).update({ inquiries: (l.inquiries ?? 0) + 1 });
 
-  // Unified notify: realtor gets inquiry.created instantly. Fire-and-forget.
   runInBackground(async () => {
     const m = await import('@/lib/notify/listing-workflow');
     await m.emitListingEvent({ listingId: id, event: 'inquiry.created', params: { name: 'A buyer' } });
   }, 'listings/inquire:notify');
 
-  // Contact reveal: participants only (this thread now qualifies the caller).
   let contact: { phone: string | null; agencyName: string | null } = { phone: null, agencyName: null };
   try {
-    const db = getAdminFirestore();
-    const snap = await db?.collection('realtors').doc(l.owner_uid).get();
-    contact = { phone: (snap?.data()?.phone as string) ?? null, agencyName: (snap?.data()?.agencyName as string) ?? null };
+    const realtorSnap = await db.collection('realtors').doc(l.owner_uid).get();
+    contact = {
+      phone: (realtorSnap.data()?.phone as string) ?? null,
+      agencyName: (realtorSnap.data()?.agencyName as string) ?? null,
+    };
   } catch {
     // masked
   }
-  return NextResponse.json({ success: true, id: (row as { id: string }).id, contact });
+  return NextResponse.json({ success: true, id: rowRef.id, contact });
 }

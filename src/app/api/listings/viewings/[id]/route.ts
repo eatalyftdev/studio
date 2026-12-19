@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -60,13 +60,17 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
     return NextResponse.json({ error: 'PAST_DATE' }, { status: 400 });
   }
 
-  const { data: viewing } = await supabaseAdmin.from('listing_viewings').select('id, listing_id, user_uid, status, scheduled_at').eq('id', id).maybeSingle();
-  const v = viewing as { id: string; listing_id: string; user_uid: string; status: string; scheduled_at: string } | null;
-  if (!v) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const viewingSnap = await db.collection('listing_viewings').doc(id).get();
+  if (!viewingSnap.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const v = viewingSnap.data() as { id: string; listing_id: string; user_uid: string; status: string; scheduled_at: string };
   if (v.status !== 'scheduled') return NextResponse.json({ error: 'TERMINAL_STATE' }, { status: 409 });
 
-  const { data: listing } = await supabaseAdmin.from('listings').select('owner_uid').eq('id', v.listing_id).maybeSingle();
-  const owner = (listing as { owner_uid: string } | null)?.owner_uid;
+  const listingSnap = await db.collection('listings').doc(v.listing_id).get();
+  if (!listingSnap.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const owner = (listingSnap.data() as { owner_uid: string })?.owner_uid;
   if (!owner) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
   const isOwner = owner === uid;
@@ -80,10 +84,8 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
 
   const patch: Record<string, unknown> = { status: TO_STATUS[action] };
   if (scheduled_at) patch.scheduled_at = scheduled_at;
-  const { error } = await supabaseAdmin.from('listing_viewings').update(patch).eq('id', id);
-  if (error) return NextResponse.json({ error: 'UPDATE_FAILED', message: error.message }, { status: 500 });
+  await db.collection('listing_viewings').doc(id).update(patch);
 
-  // Notify the other side in realtime (complete is silent — it unlocks reviews).
   if (action !== 'complete') {
     const otherSide = isOwner ? v.user_uid : owner;
     const slot = String(scheduled_at ?? v.scheduled_at);

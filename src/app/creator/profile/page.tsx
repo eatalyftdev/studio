@@ -3,8 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth } from '@/firebase';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
-import { supabase } from '@/lib/supabase/client';
+import { doc, setDoc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { performLogout } from '@/lib/logout';
 import LoadingSpinner from '@/components/loading-spinner';
 import {
@@ -87,8 +86,8 @@ export default function CreatorProfilePage() {
         const file = e.target.files?.[0];
         if (!file || !user || !profileRef) return;
         const result = await uploadFile(file, 'system');
-        if (result) {
-            await (supabase as any).from('profiles').update({ photo_url: result.publicUrl }).eq('id', user.uid);
+            if (result) {
+            await updateDoc(doc(firestore!, 'profiles', user.uid), { photo_url: result.publicUrl });
             await setDoc(profileRef, { photoUrl: result.publicUrl, updatedAt: serverTimestamp() }, { merge: true });
             toast({ title: 'Photo updated ✓' });
         }
@@ -97,9 +96,9 @@ export default function CreatorProfilePage() {
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!profileRef || !user) return;
-        setIsSaving(true);
-        try {
-            await (supabase as any).from('profiles').update({ display_name: form.name }).eq('id', user.uid);
+            setIsSaving(true);
+            try {
+            await updateDoc(doc(firestore!, 'profiles', user.uid), { display_name: form.name });
             
             // Generate promo code if missing
             let currentPromo = profile?.promoCode;

@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,19 +39,25 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
     return NextResponse.json({ error: 'PAST_DATE' }, { status: 400 });
   }
 
-  const { data: live } = await supabaseAdmin.from('listings').select('id').eq('id', id).eq('status', 'live').maybeSingle();
-  if (!live) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
 
-  const { data, error } = await supabaseAdmin.from('listing_viewings').insert({
+  const liveSnap = await db.collection('listings').doc(id).get();
+  if (!liveSnap.exists || liveSnap.data()?.status !== 'live') {
+    return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  }
+
+  const newRef = db.collection('listing_viewings').doc();
+  await newRef.set({
     listing_id: id,
     user_uid: uid,
     scheduled_at: parsed.data.scheduled_at,
-  }).select('id').maybeSingle();
-  if (error || !data) return NextResponse.json({ error: 'VIEWING_FAILED', message: error?.message }, { status: 500 });
+    created_at: new Date().toISOString(),
+  });
   // Unified notify: realtor gets viewing.requested instantly. Fire-and-forget.
   runInBackground(async () => {
     const m = await import('@/lib/notify/listing-workflow');
     await m.emitListingEvent({ listingId: id, event: 'viewing.requested', params: { slot: parsed.data.scheduled_at } });
   }, 'listings/viewings:notify');
-  return NextResponse.json({ success: true, id: (data as { id: string }).id });
+  return NextResponse.json({ success: true, id: newRef.id });
 }

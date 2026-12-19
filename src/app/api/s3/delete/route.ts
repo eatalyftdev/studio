@@ -1,8 +1,8 @@
 /**
  * POST /api/s3/delete
  *
- * Securely deletes a file from Supabase Storage after verifying ownership.
- * Also removes the corresponding rows from system_assets and user_documents.
+ * Securely deletes a file from Firebase Storage after verifying ownership.
+ * Also removes the corresponding rows from system_assets and listing_contact_events.
  *
  * Body:    { assetId }
  * Auth:    Firebase ID token (Bearer)
@@ -10,9 +10,10 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
 import { verifyToken } from '@/lib/api-auth';
 import { FOLDER_BUCKET } from '@/lib/s3-client';
+import { deleteFile, getPublicUrl } from '@/lib/supabase/storage';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,44 +34,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    const admin = getAdminClient();
-    if (!admin) {
+    const db = getAdminFirestore();
+    if (!db) {
       return NextResponse.json({ error: 'STORAGE_UNAVAILABLE' }, { status: 503 });
     }
 
-    // ── Fetch and verify ownership ────────────────────────────────────────────
-    const { data: asset, error } = await admin
-      .from('system_assets')
-      .select('id, owner_id, object_key, bucket')
-      .eq('id', assetId)
-      .single();
-
-    if (error || !asset) {
+    const assetSnap = await db.collection('system_assets').doc(assetId).get();
+    if (!assetSnap.exists) {
       return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
     }
+    const asset = assetSnap.data() as { id: string; owner_id: string; object_key: string; bucket: string };
 
     if (asset.owner_id !== userId) {
       return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
     }
 
-    // ── Delete file from Supabase Storage ─────────────────────────────────────
     if (asset.object_key) {
       const folder = asset.object_key.split('/')[0];
       const bucket = asset.bucket ?? FOLDER_BUCKET[folder]?.bucket ?? 'documents';
-
-      const { error: storageErr } = await admin.storage
-        .from(bucket)
-        .remove([asset.object_key]);
-
-      if (storageErr) {
-        console.warn('[delete] Storage remove warning:', storageErr.message);
+      try {
+        await deleteFile(bucket as any, asset.object_key);
+      } catch {
+        // file may already be gone
       }
     }
 
-    // ── Remove DB records ─────────────────────────────────────────────────────
     await Promise.all([
-      admin.from('system_assets').delete().eq('id', assetId),
-      admin.from('user_documents').delete().eq('asset_id', assetId),
+      db.collection('system_assets').doc(assetId).delete(),
+      db.collection('listing_contact_events').where('asset_id', '==', assetId).limit(1).get().then((snap) => {
+        snap.docs.forEach((d) => db.collection('listing_contact_events').doc(d.id).delete());
+      }),
     ]);
 
     return NextResponse.json({ success: true });

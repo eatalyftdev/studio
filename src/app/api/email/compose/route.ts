@@ -1,19 +1,19 @@
 /**
- * Email Compose API — Supabase-backed personalised send
+ * Email Compose API — Firebase Firestore-backed personalised send
  *
- * Looks up recipient(s) from Supabase profiles table, extracts name/email/role,
+ * Looks up recipient(s) from Firestore profiles collection, extracts name/email/role,
  * injects it as {{variables}} into the chosen template, then dispatches via Mailgun.
  * Supports:
- *   • single user by UID
- *   • multiple UIDs
- *   • audience segment (all | users | drivers | vendors | agents | handymen | nannies)
- *   • raw recipient (manual email + name, no UID required)
- *   • invoice mode (extra structured fields merged into variables)
+   • single user by UID
+   • multiple UIDs
+   • audience segment (all | users | drivers | vendors | agents | handymen | nannies)
+   • raw recipient (manual email + name, no UID required)
+   • invoice mode (extra structured fields merged into variables)
  *
  * Requires: session cookie or Authorization: Bearer <token>
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { sendEmail } from '@/lib/mail/mailgun';
 import type { EmailSender } from '@/lib/mail/types';
 import { requireAdmin } from '@/lib/api-auth';
@@ -21,7 +21,6 @@ import { requireAdmin } from '@/lib/api-auth';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// ─── Audience → profile role mapping ─────────────────────────────────────────
 const AUDIENCE_ROLES: Record<string, string[]> = {
   all:       ['user', 'rider'],
   users:     ['user', 'rider'],
@@ -32,7 +31,6 @@ const AUDIENCE_ROLES: Record<string, string[]> = {
   nannies:   ['nanny'],
 };
 
-// ─── Extract display name from profile row ────────────────────────────────────
 function extractName(p: any): string {
   if (p.full_name)  return p.full_name;
   if (p.first_name || p.last_name) return `${p.first_name || ''} ${p.last_name || ''}`.trim();
@@ -40,7 +38,6 @@ function extractName(p: any): string {
   return 'Valued Customer';
 }
 
-// ─── Build variable map from profile row ─────────────────────────────────────
 function buildVarsFromProfile(p: any, extra: Record<string, string> = {}): Record<string, string> {
   const name = extractName(p);
   const now  = new Date();
@@ -77,27 +74,22 @@ export async function POST(request: NextRequest) {
       invoice,        // { reference, service, amount, items, address, dueDate, notes }
     } = body;
 
-    const admin = getAdminClient();
-    if (!admin) {
-      return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
+    const db = getAdminFirestore();
+    if (!db) {
+      return NextResponse.json({ error: 'Firestore not configured' }, { status: 503 });
     }
 
-    // ── Load template ──────────────────────────────────────────────────────────
     let templateHtml    = html || '';
     let templateSubject = subject || '';
     let templateName    = templateId || 'custom';
     let resolvedFrom    = from || 'noreply';
 
     if (templateId) {
-      const { data: tpl, error: tplErr } = await admin
-        .from('email_templates')
-        .select('name, subject, html_content, from_sender')
-        .eq('id', templateId)
-        .single();
-
-      if (tplErr || !tpl) {
+      const snap = await db.collection('email_templates').doc(templateId).get();
+      if (!snap.exists) {
         return NextResponse.json({ error: `Template "${templateId}" not found` }, { status: 404 });
       }
+      const tpl = snap.data() as { name: string; subject: string; html_content: string; from_sender?: string };
       templateHtml    = tpl.html_content || '';
       templateSubject = subject || tpl.subject || '(No Subject)';
       templateName    = tpl.name || templateId;
@@ -108,7 +100,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No HTML content. Provide templateId or html.' }, { status: 400 });
     }
 
-    // ── Invoice variable fragment ───────────────────────────────────────────────
     const invoiceVars: Record<string, string> = {};
     if (invoice) {
       const now = new Date();
@@ -126,11 +117,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // ── Collect recipients ─────────────────────────────────────────────────────
     type Recipient = { email: string; vars: Record<string, string> };
     const recipients: Recipient[] = [];
 
-    // 1) Raw / manually specified recipients
     if (Array.isArray(rawRecipients)) {
       for (const r of rawRecipients) {
         if (!r.email) continue;
@@ -151,41 +140,32 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2) Specific UIDs — batch-fetch from profiles
     if (Array.isArray(uids) && uids.length > 0) {
-      const chunks: string[][] = [];
-      for (let i = 0; i < uids.length; i += 50) chunks.push(uids.slice(i, i + 50));
-      for (const chunk of chunks) {
-        const { data: profiles } = await admin
-          .from('profiles')
-          .select('id, full_name, first_name, last_name, email, phone, role, city')
-          .in('id', chunk);
-        for (const p of profiles || []) {
-          if (!p.email) continue;
-          recipients.push({
-            email: p.email,
-            vars: buildVarsFromProfile(p, { ...invoiceVars, ...(extraVars || {}) }),
-          });
-        }
+      for (const uid of uids) {
+        const snap = await db.collection('profiles').doc(uid).get();
+        if (!snap.exists) continue;
+        const p = snap.data();
+        if (!p?.email) continue;
+        recipients.push({
+          email: p.email,
+          vars: buildVarsFromProfile(p, { ...invoiceVars, ...(extraVars || {}) }),
+        });
       }
     }
 
-    // 3) Audience segment — query profiles by role
     if (audience && AUDIENCE_ROLES[audience]) {
       const roles = AUDIENCE_ROLES[audience];
-      const { data: profiles } = await admin
-        .from('profiles')
-        .select('id, full_name, first_name, last_name, email, phone, role, city')
-        .in('role', roles)
-        .eq('status', 'active')
-        .limit(500);
-      for (const p of profiles || []) {
-        if (!p.email) continue;
-        if (!recipients.find(r => r.email === p.email)) {
-          recipients.push({
-            email: p.email,
-            vars: buildVarsFromProfile(p, { ...invoiceVars, ...(extraVars || {}) }),
-          });
+      for (const role of roles) {
+        const snap = await db.collection('profiles').where('role', '==', role).where('status', '==', 'active').limit(500).get();
+        for (const doc of snap.docs) {
+          const p = doc.data();
+          if (!p?.email) continue;
+          if (!recipients.find(r => r.email === p.email)) {
+            recipients.push({
+              email: p.email,
+              vars: buildVarsFromProfile(p, { ...invoiceVars, ...(extraVars || {}) }),
+            });
+          }
         }
       }
     }
@@ -194,7 +174,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No valid recipients found.' }, { status: 400 });
     }
 
-    // ── Send loop ──────────────────────────────────────────────────────────────
     let sent   = 0;
     let failed = 0;
     const errors: string[] = [];

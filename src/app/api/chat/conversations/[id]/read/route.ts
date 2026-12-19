@@ -8,6 +8,7 @@ import {
 } from '@/lib/api-auth';
 import { profileIdFor } from '@/lib/chat/profiles';
 import { z } from 'zod';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,23 +34,22 @@ export async function POST(request: NextRequest, ctx: Ctx) {
   const parsed = ReadSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 });
 
-  const { getAdminClient } = await import('@/lib/supabase/admin');
-  const sb = getAdminClient();
-  if (!sb) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
   const mine = await profileIdFor(auth.decoded.uid);
   if (!mine) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-  const { data: member } = await sb
-    .from('conversation_members').select('id').eq('conversation_id', id).eq('profile_id', mine).maybeSingle();
-  if (!member) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const memberSnap = await db.collection('conversation_members').where('conversation_id', '==', id).where('profile_id', '==', mine).limit(1).get();
+  if (memberSnap.empty) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const memberId = memberSnap.docs[0].id;
 
   if (parsed.data.messageId) {
-    await sb.from('message_receipts').upsert(
-      { message_id: parsed.data.messageId, profile_id: mine },
-      { onConflict: 'message_id,profile_id' }
-    );
+    await db.collection('message_receipts').doc(`${parsed.data.messageId}_${mine}`).set({
+      message_id: parsed.data.messageId,
+      profile_id: mine,
+      created_at: new Date().toISOString(),
+    }, { merge: true });
   }
-  await sb.from('conversation_members')
-    .update({ last_read_at: new Date().toISOString() })
-    .eq('conversation_id', id).eq('profile_id', mine);
+  await db.collection('conversation_members').doc(memberId).update({ last_read_at: new Date().toISOString() });
   return NextResponse.json({ success: true });
 }

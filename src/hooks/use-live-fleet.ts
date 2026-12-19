@@ -1,11 +1,10 @@
 'use client';
 
 /**
- * @fileOverview useLiveFleet — Supabase Realtime fleet tracker.
+ * @fileOverview useLiveFleet — Firestore polling fleet tracker.
  *
- * Subscribes to the `live_locations` table via Supabase Realtime (postgres_changes).
- * Provides a live Map<userId, FleetMember> that updates in real time as drivers
- * and agents move, without polling Firestore.
+ * Polls the `live_locations` collection in Firestore to provide a live
+ * Map<userId, FleetMember> that updates as drivers and agents move.
  *
  * Used by:
  *  • /dispatch/radar  — god's eye map (merges with Firestore profiles)
@@ -14,7 +13,8 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { supabase } from '@/lib/supabase/client';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { firestore } from '@/lib/firebase/client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,24 +37,19 @@ export interface FleetMember {
 }
 
 export interface LiveFleetState {
-  /** Keyed Map for O(1) lookups by userId */
   fleet:        Map<string, FleetMember>;
-  /** Array form — ready to render */
   members:      FleetMember[];
-  /** Only online members */
   online:       FleetMember[];
   onlineCount:  number;
-  /** Supabase Realtime channel status */
   isConnected:  boolean;
-  /** Whether the initial snapshot has loaded */
   isReady:      boolean;
 }
 
 // ─── Row → FleetMember ────────────────────────────────────────────────────────
 
-function rowToMember(row: Record<string, unknown>): FleetMember {
+function rowToMember(docId: string, row: Record<string, unknown>): FleetMember {
   return {
-    userId:       String(row.user_id ?? ''),
+    userId:       docId,
     role:         (row.role as FleetRole) ?? 'driver',
     lat:          Number(row.latitude  ?? 0),
     lng:          Number(row.longitude ?? 0),
@@ -83,101 +78,40 @@ export function useLiveFleet(
   const [fleet, setFleet]           = useState<Map<string, FleetMember>>(new Map());
   const [isConnected, setConnected] = useState(false);
   const [isReady,     setReady]     = useState(false);
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-
-  const upsertMember = useCallback(
-    (row: Record<string, unknown>) => {
-      if (!row.user_id) return;
-      const member = rowToMember(row);
-      if (roles && !roles.includes(member.role)) return;
-
-      setFleet((prev) => {
-        const next = new Map(prev);
-        if (!member.isOnline) {
-          const existing = next.get(member.userId);
-          if (existing) next.set(member.userId, { ...existing, isOnline: false });
-          else next.set(member.userId, member);
-        } else {
-          next.set(member.userId, member);
-        }
-        return next;
-      });
-    },
-    [roles],
-  );
-
-  const removeMember = useCallback((row: Record<string, unknown>) => {
-    if (!row.user_id) return;
-    setFleet((prev) => {
-      const next = new Map(prev);
-      next.delete(String(row.user_id));
-      return next;
-    });
-  }, []);
 
   useEffect(() => {
-    const db = supabase as any;
+    if (!firestore) {
+      setReady(true);
+      return;
+    }
 
-    // ── 1. Initial snapshot ──────────────────────────────────────────────────
-    (async () => {
-      try {
-        const cutoff = new Date(Date.now() - staleThresholdMinutes * 60 * 1000).toISOString();
-        let q = db.from('live_locations').select('*').eq('is_online', true).gte('updated_at', cutoff);
-        const { data } = await q;
-        if (data) {
-          setFleet(() => {
-            const next = new Map<string, FleetMember>();
-            for (const row of data) {
-              if (!row.latitude || !row.longitude) continue;
-              const member = rowToMember(row);
-              if (roles && !roles.includes(member.role)) continue;
-              next.set(member.userId, member);
-            }
-            return next;
-          });
-        }
-      } catch (err) {
-        console.warn('[useLiveFleet] Initial snapshot failed:', err);
-      } finally {
-        setReady(true);
+    setConnected(true);
+
+    const q = query(
+      collection(firestore, 'live_locations'),
+      where('is_online', '==', true),
+    );
+
+    const unsub = onSnapshot(q, (snap) => {
+      const next = new Map<string, FleetMember>();
+      const cutoff = Date.now() - staleThresholdMinutes * 60 * 1000;
+      for (const d of snap.docs) {
+        const row = d.data() as Record<string, unknown>;
+        const updatedAt = row.updated_at ? new Date(row.updated_at as string).getTime() : 0;
+        if (updatedAt < cutoff) continue;
+        const member = rowToMember(d.id, row);
+        if (roles && !roles.includes(member.role)) continue;
+        next.set(member.userId, member);
       }
-    })();
+      setFleet(next);
+      setReady(true);
+    }, (err) => {
+      console.warn('[useLiveFleet] Snapshot failed:', err);
+      setReady(true);
+    });
 
-    // ── 2. Realtime subscription ─────────────────────────────────────────────
-    const channelName = roles ? `fleet-${roles.join('-')}` : 'fleet-all';
-
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'live_locations' },
-        (payload) => upsertMember(payload.new as Record<string, unknown>),
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'live_locations' },
-        (payload) => upsertMember(payload.new as Record<string, unknown>),
-      )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'live_locations' },
-        (payload) => removeMember(payload.old as Record<string, unknown>),
-      )
-      .subscribe((status) => {
-        setConnected(status === 'SUBSCRIBED');
-        if (status === 'CHANNEL_ERROR') {
-          console.warn('[useLiveFleet] Realtime channel error — will retry');
-        }
-      });
-
-    channelRef.current = channel;
-
-    return () => {
-      supabase.removeChannel(channel);
-      channelRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => unsub();
+  }, [roles, staleThresholdMinutes]);
 
   const members      = Array.from(fleet.values());
   const online       = members.filter((m) => m.isOnline);

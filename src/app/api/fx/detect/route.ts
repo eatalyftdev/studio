@@ -12,7 +12,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { safeGetJSON, safeSetJSON } from '@/lib/redis/helpers';
 import { detectCountry, fallbackCurrencyFor, HOME_COUNTRY, HOME_CURRENCY } from '@/lib/fx/geo';
 
@@ -24,16 +24,17 @@ async function currencyForCountry(country: string): Promise<{ currency: string; 
   const cached = await safeGetJSON<{ currency: string; isSupported: boolean }>(key);
   if (cached) return cached;
   try {
-    const { data } = await supabaseAdmin
-      .from('country_currency_map')
-      .select('default_currency, is_supported')
-      .eq('country_code', country)
-      .maybeSingle();
-    const row = data as { default_currency: string; is_supported: boolean } | null;
-    if (row?.default_currency) {
-      const result = { currency: row.default_currency, isSupported: row.is_supported === true };
-      await safeSetJSON(key, result, 3600);
-      return result;
+    const db = getAdminFirestore();
+    if (db) {
+      const snap = await db.collection('country_currency_map').doc(country).get();
+      if (snap.exists) {
+        const row = snap.data() as { default_currency: string; is_supported: boolean } | undefined;
+        if (row?.default_currency) {
+          const result = { currency: row.default_currency, isSupported: row.is_supported === true };
+          await safeSetJSON(key, result, 3600);
+          return result;
+        }
+      }
     }
   } catch {
     // fall through to static map

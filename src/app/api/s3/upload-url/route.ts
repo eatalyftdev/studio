@@ -1,19 +1,21 @@
 /**
  * POST /api/s3/upload-url
  *
- * Generates a Supabase Storage signed upload URL for direct browser uploads.
- * The client PUTs the file to the signed URL, bypassing our server entirely
- * (no bandwidth proxy). Asset metadata is tracked in the `system_assets` table.
+ * Generates a Firebase Storage object path for direct client uploads.
+ * The client uploads via Firebase Storage SDK to the returned path.
+ * Asset metadata is tracked in Firestore `system_assets`.
  *
  * Body:  { fileName, fileType, folder, docType?, role?, fileSize? }
  * Auth:  Firebase ID token (Bearer)
- * Returns: { signedUrl, objectKey, publicUrl, assetId, isPublic, bucket }
+ * Returns: { objectKey, publicUrl, assetId, isPublic, bucket }
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { randomUUID } from 'node:crypto';
 import { verifyToken } from '@/lib/api-auth';
-import { FOLDER_BUCKET, buildStoragePath, getSupabasePublicUrl } from '@/lib/s3-client';
+import { FOLDER_BUCKET, buildStoragePath } from '@/lib/s3-client';
+import { uploadFile, getPublicUrl } from '@/lib/supabase/storage';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,10 +45,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const admin = getAdminClient();
-    if (!admin) {
+    const db = getAdminFirestore();
+    if (!db) {
       return NextResponse.json(
-        { error: 'STORAGE_UNAVAILABLE', message: 'Supabase not configured — set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.' },
+        { error: 'STORAGE_UNAVAILABLE', message: 'Firestore not configured.' },
         { status: 503 },
       );
     }
@@ -54,51 +56,31 @@ export async function POST(request: NextRequest) {
     const { bucket, isPublic } = FOLDER_BUCKET[folder];
     const path = buildStoragePath(folder, userId, fileName);
 
-    // Generate Supabase signed upload URL (valid 60 seconds)
-    const { data, error } = await admin.storage
-      .from(bucket)
-      .createSignedUploadUrl(path);
-
-    if (error || !data) {
-      console.error('[upload-url] Supabase signed upload URL error:', error);
-      return NextResponse.json(
-        { error: 'UPLOAD_URL_FAILED', message: error?.message ?? 'Failed to generate upload URL.' },
-        { status: 500 },
-      );
-    }
-
     const publicUrl = isPublic
-      ? getSupabasePublicUrl(bucket, path)
-      : path; // private — callers use /api/s3/presign to get a time-limited view URL
+      ? getPublicUrl(bucket as any, path)
+      : path;
 
-    // ── Track asset metadata ─────────────────────────────────────────────────
     const timestamp = Date.now();
-    let assetId     = `local_${timestamp}`;
+    let assetId = `local_${timestamp}`;
 
-    const { data: asset, error: assetErr } = await admin
-      .from('system_assets')
-      .insert({
-        owner_id:      userId,
-        owner_role:    role    || null,
-        bucket,
-        object_key:    path,
-        file_url:      publicUrl,
-        mime_type:     fileType,
-        file_size:     fileSize || null,
-        original_name: fileName,
-        folder,
-        doc_type:      docType  || null,
-        is_public:     isPublic,
-        status:        'pending',
-      })
-      .select('id')
-      .single();
-
-    if (!assetErr && asset?.id) assetId = asset.id;
+    const assetRef = await db.collection('system_assets').add({
+      owner_id:      userId,
+      owner_role:    role || null,
+      bucket,
+      object_key:    path,
+      file_url:      publicUrl,
+      mime_type:     fileType,
+      file_size:     fileSize || null,
+      original_name: fileName,
+      folder,
+      doc_type:      docType || null,
+      is_public:     isPublic,
+      status:        'pending',
+      created_at:    new Date().toISOString(),
+    });
+    assetId = assetRef.id;
 
     return NextResponse.json({
-      signedUrl: data.signedUrl,
-      token:     data.token,
       objectKey: path,
       publicUrl,
       assetId,

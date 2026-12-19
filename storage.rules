@@ -8,7 +8,7 @@ service firebase.storage {
     match /image/{fileName} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.token.role in ['superadmin', 'admin', 'super_admin', 'wallet_operator', 'finance_reviewer'];
-      allow write: if content.type in ['image/png', 'image/jpeg', 'image/webp', 'image/x-icon', 'image/svg+xml']
+      allow write: if request.resource.contentType in ['image/png', 'image/jpeg', 'image/webp', 'image/x-icon', 'image/svg+xml']
         && request.resource.size < 5 * 1024 * 1024;
     }
   }
@@ -18,11 +18,11 @@ service firebase.storage {
     allow read: if request.auth != null && (request.auth.uid == uid || request.auth.token.role in ['superadmin', 'admin', 'super_admin']);
     allow write: if request.auth != null && request.auth.uid == uid;
     match /image/{fileName} {
-      allow write: if content.type in ['image/png', 'image/jpeg', 'image/webp', 'image/x-icon', 'image/svg+xml']
+      allow write: if request.resource.contentType in ['image/png', 'image/jpeg', 'image/webp', 'image/x-icon', 'image/svg+xml']
         && request.resource.size < 5 * 1024 * 1024;
     }
     match /pdf/{fileName} {
-      allow write: if content.type == 'application/pdf' && request.resource.size < 10 * 1024 * 1024;
+      allow write: if request.resource.contentType == 'application/pdf' && request.resource.size < 10 * 1024 * 1024;
     }
   }
 
@@ -31,10 +31,10 @@ service firebase.storage {
     allow read: if request.auth != null && (request.auth.uid == uid || request.auth.token.role in ['superadmin', 'admin', 'super_admin', 'wallet_operator', 'finance_reviewer']);
     allow write: if request.auth != null && request.auth.uid == uid;
     match /image/{fileName} {
-      allow write: if content.type in ['image/png', 'image/jpeg', 'image/webp'] && request.resource.size < 10 * 1024 * 1024;
+      allow write: if request.resource.contentType in ['image/png', 'image/jpeg', 'image/webp'] && request.resource.size < 10 * 1024 * 1024;
     }
     match /pdf/{fileName} {
-      allow write: if content.type == 'application/pdf' && request.resource.size < 10 * 1024 * 1024;
+      allow write: if request.resource.contentType == 'application/pdf' && request.resource.size < 10 * 1024 * 1024;
     }
   }
 
@@ -43,10 +43,10 @@ service firebase.storage {
     allow read: if request.auth != null && (request.auth.uid == uid || request.auth.token.role in ['superadmin', 'admin', 'super_admin', 'wallet_operator', 'finance_reviewer']);
     allow write: if request.auth != null && request.auth.uid == uid;
     match /image/{fileName} {
-      allow write: if content.type in ['image/png', 'image/jpeg', 'image/webp'] && request.resource.size < 10 * 1024 * 1024;
+      allow write: if request.resource.contentType in ['image/png', 'image/jpeg', 'image/webp'] && request.resource.size < 10 * 1024 * 1024;
     }
     match /pdf/{fileName} {
-      allow write: if content.type == 'application/pdf' && request.resource.size < 10 * 1024 * 1024;
+      allow write: if request.resource.contentType == 'application/pdf' && request.resource.size < 10 * 1024 * 1024;
     }
   }
 
@@ -54,10 +54,10 @@ service firebase.storage {
     allow read: if request.auth != null && (request.auth.uid == uid || request.auth.token.role in ['superadmin', 'admin', 'super_admin', 'wallet_operator', 'finance_reviewer']);
     allow write: if request.auth != null && request.auth.uid == uid;
     match /image/{fileName} {
-      allow write: if content.type in ['image/png', 'image/jpeg', 'image/webp'] && request.resource.size < 10 * 1024 * 1024;
+      allow write: if request.resource.contentType in ['image/png', 'image/jpeg', 'image/webp'] && request.resource.size < 10 * 1024 * 1024;
     }
     match /pdf/{fileName} {
-      allow write: if content.type == 'application/pdf' && request.resource.size < 10 * 1024 * 1024;
+      allow write: if request.resource.contentType == 'application/pdf' && request.resource.size < 10 * 1024 * 1024;
     }
   }
 }

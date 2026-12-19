@@ -30,7 +30,7 @@ type ScannerInfo = {
   agencyIds: string[] | 'all';
 };
 
-/** Fire-and-forget mirror into the immutable Supabase activity log. */
+/** Fire-and-forget mirror into Firestore `audits` (primary trail, immutable). */
 function mirrorActivityLog(entry: {
   actorId: string;
   actorRole: string;
@@ -43,10 +43,9 @@ function mirrorActivityLog(entry: {
 }): void {
   (async () => {
     try {
-      const { getAdminClient } = await import('@/lib/supabase/admin');
-      const sb = getAdminClient();
-      if (!sb) return;
-      await sb.from('activity_logs').insert({
+      const db = getDb();
+      if (!db) return;
+      await db.collection('activity_logs').add({
         actor_id: entry.actorId,
         actor_role: entry.actorRole,
         action: entry.action,
@@ -56,6 +55,7 @@ function mirrorActivityLog(entry: {
         before: entry.before,
         after: entry.after,
         ip: entry.ip,
+        created_at: FieldValue.serverTimestamp(),
       });
     } catch {
       // Non-blocking: Firestore `audits` remains the primary trail.
@@ -63,20 +63,6 @@ function mirrorActivityLog(entry: {
   })();
 }
 
-/**
- * POST /api/agency/validate-ticket
- *
- * Station-locked ticket validation with anti-fraud protection.
- * Reads from the `bus` collection.
- *
- * Body: { ticketId } OR { qrPayload: string (JSON) } [+ tripId to pin the departure]
- *   qrPayload format v2: { bookingId, agencyId, stationId, tripId, ... }
- *
- * Caller must be authenticated (any agency_manager, sub_agent, station staff).
- * The scanner's stationId is loaded from their Firestore user profile.
- * Rate limited: 60 scans/min/IP. Every outcome is audit-logged (Firestore
- * `audits` + immutable Supabase `activity_logs`) with the scanner IP.
- */
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
   const rl = serverRateLimit(ip, '/api/agency/validate-ticket', 60, 60_000);
@@ -100,8 +86,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: msg }, { status: 400 });
   }
 
-  // Signed QR tokens (ITEM 11): `eyt1.<payload>.<sig>` carry only the
-  // bookingId (opaque, no PII). Verify, then treat as the ticket id.
   let qrPayloadValue = body.qrPayload;
   let ticketIdValue = body.ticketId;
   if (qrPayloadValue && qrPayloadValue.startsWith('eyt1.')) {
@@ -113,7 +97,6 @@ export async function POST(request: NextRequest) {
     qrPayloadValue = undefined;
   }
 
-  // Parse QR payload (v2 structured) or fall back to raw ticketId (v1 legacy).
   let qr;
   try {
     qr = parseQrPayload({ ticketId: ticketIdValue, qrPayload: qrPayloadValue });
@@ -123,7 +106,6 @@ export async function POST(request: NextRequest) {
   }
   const { ticketId } = qr;
 
-  // Load the scanner's station, role and agency scope from their profile.
   const scanner: ScannerInfo = { stationId: null, role: 'station_staff', agencyIds: [] };
   try {
     const scannerSnap = await db.collection('users').doc(scannerUid).get();
@@ -159,7 +141,6 @@ export async function POST(request: NextRequest) {
       });
 
       if (decision.ok) {
-        // Mark as boarded inside the transaction (atomic duplicate-boarding guard).
         tx.update(ticketRef, {
           checkedIn: true,
           checkedInAt: FieldValue.serverTimestamp(),
@@ -191,7 +172,6 @@ export async function POST(request: NextRequest) {
     const stationId = (ticket.stationId as string) || qr.stationId || '';
 
     if (!decision.ok) {
-      // PII (name/seat) is NEVER returned on a rejection.
       mirrorActivityLog({
         actorId: scannerUid,
         actorRole: scanner.role,
@@ -208,10 +188,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Authorized scanner only: the passenger view travels back here.
     const { passenger } = decision;
 
-    // Write audit log outside the transaction (non-blocking; server-side trail).
     db.collection('audits').add({
       action: 'ticket_validated',
       ticketId,

@@ -14,7 +14,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { buildCallUrl, buildWhatsAppUrl, toE164 } from '@/lib/contact-links';
 
@@ -43,39 +42,39 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
-  const { data: listing } = await supabaseAdmin
-    .from('listings')
-    .select('id, owner_uid, title, country_code, status')
-    .eq('id', id)
-    .maybeSingle();
-  const l = listing as { id: string; owner_uid: string; title: string; country_code: string; status: string } | null;
-  if (!l || l.status !== 'live') return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const listingSnap = await db.collection('listings').doc(id).get();
+  const l = listingSnap.data() as { id: string; owner_uid: string; title: string; country_code: string; status: string } | undefined;
+  if (!listingSnap.exists || !l || l.status !== 'live') return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   if (l.owner_uid === uid) return NextResponse.json({ error: 'OWN_LISTING' }, { status: 400 });
 
   // Country kill-switch.
-  const { data: setting } = await supabaseAdmin.from('app_settings').select('value').eq('key', 'contact_countries_disabled').maybeSingle();
+  const settingSnap = await db.collection('system').doc('app_settings').get();
   let disabled: string[] = [];
-  try {
-    disabled = JSON.parse(String((setting as { value: string } | null)?.value ?? '[]')) as string[];
-  } catch { /* open */ }
+  if (settingSnap.exists) {
+    try {
+      disabled = JSON.parse(String((settingSnap.data() as Record<string, unknown>)?.['contact_countries_disabled'] ?? '[]')) as string[];
+    } catch { /* open */ }
+  }
   if (disabled.map((c) => c.toUpperCase()).includes(l.country_code.toUpperCase())) {
     return NextResponse.json({ error: 'CONTACT_DISABLED', message: 'Direct contact is disabled in this country.' }, { status: 403 });
   }
 
-  const db = getAdminFirestore();
-  const realtor = await db?.collection('realtors').doc(l.owner_uid).get().catch(() => null);
-  const rdata = (realtor?.data() ?? {}) as Record<string, unknown>;
+  const realtorSnap = await db.collection('realtors').doc(l.owner_uid).get();
+  const rdata = (realtorSnap.data() ?? {}) as Record<string, unknown>;
   const visibility = (rdata.contactVisibility as string) === 'everyone' ? 'everyone' : (rdata.contactVisibility as string) === 'hidden' ? 'hidden' : 'inquiries';
   if (visibility === 'hidden') {
     return NextResponse.json({ error: 'CONTACT_HIDDEN', message: 'This realtor accepts inquiries only.' }, { status: 403 });
   }
   if (visibility === 'inquiries') {
-    const { count } = await supabaseAdmin
-      .from('listing_inquiries')
-      .select('id', { count: 'exact', head: true })
-      .eq('listing_id', id)
-      .eq('user_uid', uid);
-    if (!count) {
+    const inquirySnap = await db.collection('listing_inquiries')
+      .where('listing_id', '==', id)
+      .where('user_uid', '==', uid)
+      .limit(1)
+      .get();
+    if (inquirySnap.empty) {
       return NextResponse.json({ error: 'INQUIRY_REQUIRED', message: 'Send an inquiry first to reveal contact.' }, { status: 403 });
     }
   }
@@ -83,16 +82,15 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   const phone = toE164(rdata.phone ?? rdata.phoneNumber);
   if (!phone) return NextResponse.json({ error: 'NO_CONTACT', message: 'Realtor has no verified phone.' }, { status: 404 });
 
-  // Verified only for KYC-VERIFIED realtors.
-  const { data: kyc } = await supabaseAdmin.from('kyc_profiles').select('status').eq('user_uid', l.owner_uid).maybeSingle();
-  const verified = String((kyc as { status?: string } | null)?.status ?? '').toUpperCase() === 'VERIFIED';
+  const kycSnap = await db.collection('kyc_profiles').where('user_uid', '==', l.owner_uid).limit(1).get();
+  const verified = !kycSnap.empty && String((kycSnap.docs[0].data() as { status?: string })?.status ?? '').toUpperCase() === 'VERIFIED';
 
-  // Log the reveal (analytics for the realtor; ip hashed).
-  await supabaseAdmin.from('listing_contact_events').insert({
+  await db.collection('listing_contact_events').add({
     listing_id: id,
     user_uid: uid,
     ip_hash: createHash('sha256').update(ip ?? 'unknown').digest('hex'),
     channel: parsed.data.channel,
+    created_at: new Date().toISOString(),
   }).catch(() => {});
 
   return NextResponse.json({

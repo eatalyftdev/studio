@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { query } from '@/lib/supabase-server';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export async function GET(_req: NextRequest) {
   try {
-    const rows = await query<{ key: string; value: unknown }>(
-      'SELECT key, value FROM public.app_settings ORDER BY key'
-    );
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ success: false, error: 'Firestore not configured' }, { status: 503 });
+    const snap = await db.collection('system').doc('app_settings').get();
     const flat: Record<string, unknown> = {};
-    for (const row of rows) {
-      flat[row.key] = row.value;
+    if (snap.exists) {
+      const data = snap.data() as Record<string, unknown> | undefined;
+      for (const [key, value] of Object.entries(data ?? {})) {
+        flat[key] = value;
+      }
     }
     return NextResponse.json({ success: true, settings: flat });
   } catch (err: any) {
@@ -18,15 +21,12 @@ export async function GET(_req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ success: false, error: 'Firestore not configured' }, { status: 503 });
     const body = await req.json();
     const { key, value, description } = body;
     if (!key) return NextResponse.json({ error: 'key is required' }, { status: 400 });
-    await query(
-      `INSERT INTO public.app_settings (key, value, description)
-       VALUES ($1, $2::jsonb, $3)
-       ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, description = COALESCE($3, app_settings.description), updated_at = NOW()`,
-      [key, JSON.stringify(value), description ?? null]
-    );
+    await db.collection('system').doc('app_settings').set({ [key]: value, ...(description ? { [`description_${key}`]: description } : {}) }, { merge: true });
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

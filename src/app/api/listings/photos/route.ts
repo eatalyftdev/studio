@@ -2,16 +2,16 @@
  * POST /api/listings/photos — owner photo upload (Phase 4).
  * Body: { listingId?, filename, contentType, dataBase64, order?, caption?, alt? }.
  * Realtor-only, ≤5MB, jpeg/png/webp, cap from app_settings listing_photo_cap
- * (default 20). Uploads via the service role into the public `listing-photos`
- * bucket; returns the URL for the wizard to attach. No direct client bucket
- * writes, ever.
+ * (default 20). Uploads via Firebase Storage; returns the URL for the wizard
+ * to attach. No direct client bucket writes, ever.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { requireRealtor, ListingError } from '@/lib/listings';
+import { uploadFile, getPublicUrl } from '@/lib/supabase/storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,8 +31,12 @@ const BodySchema = z.object({
 
 async function photoCap(): Promise<number> {
   try {
-    const { data } = await supabaseAdmin.from('app_settings').select('value').eq('key', 'listing_photo_cap').maybeSingle();
-    const n = Number((data as { value: string } | null)?.value ?? 20);
+    const db = getAdminFirestore();
+    if (!db) return 20;
+    const snap = await db.collection('system').doc('app_settings').get();
+    if (!snap.exists) return 20;
+    const data = snap.data() as Record<string, unknown> | undefined;
+    const n = Number(data?.['listing_photo_cap'] ?? 20);
     return Number.isFinite(n) ? Math.min(Math.max(Math.floor(n), 1), 40) : 20;
   } catch {
     return 20;
@@ -64,22 +68,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     await requireRealtor(uid);
     const cap = await photoCap();
     if (b.listingId) {
-      const { data: listing } = await supabaseAdmin.from('listings').select('owner_uid, photos').eq('id', b.listingId).maybeSingle();
-      const l = listing as { owner_uid: string; photos: unknown[] } | null;
-      if (!l || l.owner_uid !== uid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-      if (l.photos.length >= cap) return NextResponse.json({ error: 'PHOTO_CAP', message: `Max ${cap} photos per listing.` }, { status: 422 });
+      const db = getAdminFirestore();
+      if (db) {
+        const listingSnap = await db.collection('listings').doc(b.listingId).get();
+        if (!listingSnap.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+        const l = listingSnap.data() as { owner_uid: string; photos: unknown[] } | undefined;
+        if (!l || l.owner_uid !== uid) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+        if (l.photos.length >= cap) return NextResponse.json({ error: 'PHOTO_CAP', message: `Max ${cap} photos per listing.` }, { status: 422 });
+      }
     }
 
     const buf = Buffer.from(b.dataBase64, 'base64');
     if (buf.length > MAX_BYTES) return NextResponse.json({ error: 'TOO_LARGE' }, { status: 413 });
     const ext = b.contentType === 'image/png' ? 'png' : b.contentType === 'image/webp' ? 'webp' : 'jpg';
     const path = `${uid}/${b.listingId ?? 'drafts'}/${randomUUID()}.${ext}`;
-    const { error } = await supabaseAdmin.storage.from('listing-photos').upload(path, buf, { contentType: b.contentType, upsert: false });
-    if (error) throw new Error(error.message);
-    const { data } = supabaseAdmin.storage.from('listing-photos').getPublicUrl(path);
+    await uploadFile('listing-photos', path, buf as unknown as ArrayBuffer, b.contentType);
+    const url = getPublicUrl('listing-photos', path);
     return NextResponse.json({
       success: true,
-      url: data.publicUrl,
+      url,
       order: b.order ?? 0,
       caption: b.caption ?? '',
       alt: b.alt ?? '',

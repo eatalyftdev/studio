@@ -5,8 +5,8 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { handleCors } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { authedUid, fail, limited, ownProperty, readJson, requireManager, saveRoom } from '@/lib/hotel-manage';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,15 +22,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (!propertyId || !(await ownProperty(uid, propertyId))) {
       return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
     }
-    const [{ data: rooms }, { data: roomIds }] = await Promise.all([
-      supabaseAdmin.from('hotel_room_types').select('*').eq('property_id', propertyId).order('created_at'),
-      supabaseAdmin.from('hotel_room_types').select('id').eq('property_id', propertyId),
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+    const [roomsSnap, ratePlansSnap] = await Promise.all([
+      db.collection('hotel_room_types').where('property_id', '==', propertyId).orderBy('created_at', 'asc').get(),
+      db.collection('hotel_rate_plans').where('property_id', '==', propertyId).orderBy('start_date', 'asc').get(),
     ]);
-    const ids = ((roomIds ?? []) as Array<{ id: string }>).map((r) => r.id);
-    const { data: plans } = ids.length > 0
-      ? await supabaseAdmin.from('hotel_rate_plans').select('*').in('room_type_id', ids).order('start_date')
-      : { data: [] };
-    return NextResponse.json({ rooms: rooms ?? [], ratePlans: plans ?? [] });
+    const rooms = roomsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const ratePlans = ratePlansSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return NextResponse.json({ rooms, ratePlans });
   } catch (err) {
     return fail(err);
   }

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { resolveAgencyScope, canAccessAgency, isAgencyManager } from '@/lib/bus/agency-scope';
 import { manifestsAllowedForAgency } from '@/lib/manifests/flag';
 import { validateLogoUpload, LOGO_MAX_BYTES, LOGO_MAX_DIMENSION } from '@/lib/manifests/logo';
 import { manifestRef } from '@/lib/manifests/server';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { uploadFile, getPublicUrl } from '@/lib/supabase/storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,13 +29,6 @@ async function reencodePng(bytes: Uint8Array): Promise<Uint8Array | null> {
   }
 }
 
-/**
- * POST /api/agency/logo — manager-only agency logo upload (ITEM 2).
- * multipart/form-data with `agencyId` + `file`. The file is validated by
- * magic bytes (PNG/JPEG only, ≤1 MB, SVG rejected), re-encoded to a bounded
- * PNG, stored in the public `agency-logos` bucket, and the Firestore agency
- * doc's `logoUrl` is updated (single source of truth for the manifest header).
- */
 export const POST = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
   try {
     const form = await request.formData().catch(() => null);
@@ -71,14 +64,8 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     }
 
     const path = `${agencyId}/logo.png`;
-    const { error: upErr } = await supabaseAdmin.storage
-      .from(BUCKET)
-      .upload(path, png, { contentType: 'image/png', upsert: true, cacheControl: '300' });
-    if (upErr) {
-      return NextResponse.json({ error: 'LOGO_UPLOAD_FAILED', referenceId: manifestRef() }, { status: 502, headers: noStore });
-    }
-    const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
-    const url = `${pub.publicUrl}?v=${Date.now()}`;
+    await uploadFile('agency-logos', path, png as unknown as ArrayBuffer, 'image/png');
+    const url = `${getPublicUrl('agency-logos', path)}?v=${Date.now()}`;
 
     const db = getAdminFirestore();
     if (!db) return NextResponse.json({ error: 'MANIFEST_DB_OFFLINE' }, { status: 503, headers: noStore });
@@ -86,11 +73,6 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
       { logoUrl: url, updatedAt: FieldValue.serverTimestamp() },
       { merge: true },
     );
-
-    // Best-effort mirror to the SQL agencies table when it exists (logs only).
-    try {
-      await supabaseAdmin.from('agencies').update({ logo_url: url }).eq('id', agencyId);
-    } catch { /* table may not exist yet (Firestore-only agencies) */ }
 
     return NextResponse.json({ url, agencyId }, { status: 201, headers: noStore });
   } catch (err) {

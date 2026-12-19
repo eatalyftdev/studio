@@ -403,7 +403,26 @@
         { "fieldPath": "__name__", "order": "DESCENDING" }
       ],
       "savings": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "travel_deals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isActive", "order": "ASCENDING" },
+        { "fieldPath": "sortOrder", "order": "ASCENDING" },
+        { "fieldPath": "__name__", "order": "ASCENDING" }
+      ],
+      "savings": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "top_cities",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isActive", "order": "ASCENDING" },
+        { "fieldPath": "sortOrder", "order": "ASCENDING" },
+        { "fieldPath": "__name__", "order": "ASCENDING" }
+      ],
+      "savings": "SPARSE_ALL"
     }
   ]
-} 
- 
+}

@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,16 +39,21 @@ export async function POST(
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
 
-  const { data: review } = await supabaseAdmin.from('listing_reviews').select('id').eq('id', reviewId).eq('listing_id', id).maybeSingle();
-  if (!review) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
 
-  const { error } = await supabaseAdmin.from('listing_reports').insert({
+  const reviewSnap = await db.collection('listing_reviews').doc(reviewId).get();
+  if (!reviewSnap.exists || reviewSnap.data()?.listing_id !== id) {
+    return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  }
+
+  await db.collection('listing_reports').add({
     listing_id: id,
     review_id: reviewId,
     reporter_uid: uid,
     reason: parsed.data.reason,
     detail: parsed.data.detail ?? '',
+    created_at: new Date().toISOString(),
   });
-  if (error) return NextResponse.json({ error: 'REPORT_FAILED', message: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }

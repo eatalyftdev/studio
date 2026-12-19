@@ -1,7 +1,7 @@
 /**
  * POST /api/s3/presign
  *
- * Returns a time-limited signed URL for viewing a private Supabase Storage file.
+ * Returns a time-limited signed URL for viewing a Firebase Storage file.
  * For public files the permanent public URL is returned immediately (no expiry).
  *
  * Body:    { objectKey, expiresIn? }   (expiresIn in seconds, max 86 400)
@@ -10,9 +10,10 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminClient } from '@/lib/supabase/admin';
 import { verifyToken } from '@/lib/api-auth';
 import { FOLDER_BUCKET, getSupabasePublicUrl } from '@/lib/s3-client';
+import { getFileUrl, getPublicUrl } from '@/lib/supabase/storage';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,26 +32,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'objectKey required' }, { status: 400 });
     }
 
-    // Already a full URL — return as-is
     if (objectKey.startsWith('http')) {
       return NextResponse.json({ url: objectKey, expiresIn: 0, objectKey });
     }
 
-    const admin = getAdminClient();
-    if (!admin) {
-      return NextResponse.json({ error: 'STORAGE_UNAVAILABLE' }, { status: 503 });
-    }
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'STORAGE_UNAVAILABLE' }, { status: 503 });
 
-    // ── Look up asset for ownership + bucket info ─────────────────────────────
-    const { data: asset } = await admin
-      .from('system_assets')
-      .select('owner_id, bucket, is_public')
-      .eq('object_key', objectKey)
-      .maybeSingle();
+    const assetSnap = await db.collection('system_assets').where('object_key', '==', objectKey).limit(1).get();
+    let asset: { owner_id: string; bucket: string; is_public: boolean } | null = null;
+    if (!assetSnap.empty) {
+      asset = assetSnap.docs[0].data() as { owner_id: string; bucket: string; is_public: boolean };
+    }
 
     if (asset) {
       if (asset.is_public) {
-        const url = getSupabasePublicUrl(asset.bucket, objectKey);
+        const url = getPublicUrl(asset.bucket as any, objectKey);
         return NextResponse.json({ url, expiresIn: 0, objectKey });
       }
       if (!isAdminRole && asset.owner_id !== userId) {
@@ -58,30 +55,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // ── Resolve bucket from path prefix when not in DB ────────────────────────
-    const folder            = objectKey.split('/')[0];
+    const folder = objectKey.split('/')[0];
     const { bucket, isPublic } = FOLDER_BUCKET[folder] ?? { bucket: 'documents', isPublic: false };
 
     if (isPublic) {
-      const url = getSupabasePublicUrl(asset?.bucket ?? bucket, objectKey);
+      const url = getPublicUrl((asset?.bucket ?? bucket) as any, objectKey as any);
       return NextResponse.json({ url, expiresIn: 0, objectKey });
     }
 
-    // ── Generate Supabase signed GET URL ──────────────────────────────────────
     const ttl = Math.min(Number(expiresIn) || 3600, 86400);
-    const { data, error } = await admin.storage
-      .from(asset?.bucket ?? bucket)
-      .createSignedUrl(objectKey, ttl);
-
-    if (error || !data?.signedUrl) {
-      console.error('[presign] Supabase error:', error);
-      return NextResponse.json(
-        { error: 'PRESIGN_FAILED', message: error?.message ?? 'Failed to generate signed URL.' },
-        { status: 500 },
-      );
-    }
-
-    return NextResponse.json({ url: data.signedUrl, expiresIn: ttl, objectKey });
+    const url = await getFileUrl((asset?.bucket ?? bucket) as any, objectKey, ttl);
+    return NextResponse.json({ url, expiresIn: ttl, objectKey });
 
   } catch (err: any) {
     console.error('[presign] unexpected error:', err?.message);

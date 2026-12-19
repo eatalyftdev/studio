@@ -6,7 +6,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { nightsBetween, priceRoom, type PricedRoom } from '@/lib/hotels';
 
 export const runtime = 'nodejs';
@@ -22,21 +22,24 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const p = request.nextUrl.searchParams;
   const limit = Math.min(Math.max(Number(p.get('limit') ?? 24), 1), 60);
   try {
-    let query = supabaseAdmin.from('hotel_properties').select('*').eq('status', 'live').limit(limit).order('rating', { ascending: false });
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+    let q = db.collection('hotel_properties').where('status', '==', 'live').limit(limit);
     const country = (p.get('country') || '').toUpperCase();
-    if (country) query = query.eq('country_code', country);
+    if (country) q = q.where('country_code', '==', country);
     const city = p.get('city')?.trim();
-    if (city) query = query.ilike('city_name', `%${city.slice(0, 60)}%`);
+    if (city) q = q.where('city_name', '>=', city.slice(0, 60)).where('city_name', '<=', city.slice(0, 60) + '\uffff');
     const type = p.get('type');
-    if (type) query = query.eq('property_type', type);
+    if (type) q = q.where('property_type', '==', type);
     const stars = Number(p.get('stars') ?? 0);
-    if (stars > 0) query = query.gte('stars', Math.min(stars, 5));
+    if (stars > 0) q = q.where('stars', '>=', Math.min(stars, 5));
     const minRating = Number(p.get('minRating') ?? 0);
-    if (minRating > 0) query = query.gte('rating', minRating);
-    if (p.get('freeCancel') === '1') query = query.eq('free_cancellation', true);
-    const { data: props, error } = await query;
-    if (error) throw new Error(error.message);
-    let properties = (props ?? []) as Array<Record<string, unknown>>;
+    if (minRating > 0) q = q.where('rating', '>=', minRating);
+    if (p.get('freeCancel') === '1') q = q.where('free_cancellation', '==', true);
+
+    const propsSnap = await q.get();
+    let properties = propsSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as Array<Record<string, unknown>>;
 
     const amens = (p.get('amenities') || '').split(',').map((a) => a.trim().toLowerCase()).filter(Boolean);
     if (amens.length > 0) {
@@ -46,7 +49,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       });
     }
 
-    // Stay-aware availability + from-price when dates + guests given.
     const checkIn = p.get('checkIn') || '';
     const checkOut = p.get('checkOut') || '';
     const guests = Math.min(Math.max(Number(p.get('guests') ?? 1), 1), 16);
@@ -63,9 +65,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const items: Array<Record<string, unknown>> = [];
     for (const pr of properties) {
-      const { data: rooms } = await supabaseAdmin.from('hotel_room_types').select('*').eq('property_id', pr.id).eq('is_active', true).gte('capacity', guests);
+      const roomsSnap = await db.collection('hotel_room_types').where('property_id', '==', pr.id).where('is_active', '==', true).where('capacity', '>=', guests).get();
       const priced: PricedRoom[] = [];
-      for (const r of ((rooms ?? []) as Array<Record<string, unknown>>)) {
+      for (const d of roomsSnap.docs) {
+        const r = { id: d.id, ...d.data() } as Record<string, unknown>;
         if (!withStay) {
           priced.push({ room: r, subtotalMinor: Number(r.base_price_minor ?? 0), available: true, minStayOk: true, nightly: [] });
           continue;

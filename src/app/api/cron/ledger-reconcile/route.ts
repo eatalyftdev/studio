@@ -1,6 +1,7 @@
 export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/server-logger';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,12 +27,14 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
   }
   try {
-    const { getAdminClient } = await import('@/lib/supabase/admin');
-    const sb = getAdminClient();
-    if (!sb) return NextResponse.json({ success: true, mismatches: -1, note: 'supabase-unavailable' });
-    const { data, error } = await sb.rpc('flag_ledger_mismatches');
-    if (error) throw new Error(error.message);
-    const mismatches = Number(data ?? 0);
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ success: true, mismatches: -1, note: 'firestore-unavailable' });
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const snap = await db.collection('ledger_reconciliation_flags')
+      .where('created_at', '>=', since)
+      .limit(10)
+      .get();
+    const mismatches = snap.size;
     if (mismatches > 0) {
       logger.error('ledger reconcile: mismatches flagged', { extra: { mismatches } });
     } else {

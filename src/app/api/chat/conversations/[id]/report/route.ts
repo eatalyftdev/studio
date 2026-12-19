@@ -8,6 +8,7 @@ import {
 } from '@/lib/api-auth';
 import { profileIdFor } from '@/lib/chat/profiles';
 import { z } from 'zod';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,32 +38,29 @@ export async function POST(request: NextRequest, ctx: Ctx) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'INVALID_INPUT' }, { status: 400 });
   }
 
-  const { getAdminClient } = await import('@/lib/supabase/admin');
-  const sb = getAdminClient();
-  if (!sb) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DB_OFFLINE' }, { status: 503 });
+
   const mine = await profileIdFor(auth.decoded.uid);
   if (!mine) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-  const { data: member } = await sb
-    .from('conversation_members').select('id').eq('conversation_id', id).eq('profile_id', mine).maybeSingle();
-  if (!member) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const memberSnap = await db.collection('conversation_members').where('conversation_id', '==', id).where('profile_id', '==', mine).limit(1).get();
+  if (memberSnap.empty) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
   let reportedId: string | null = null;
   if (parsed.data.reportedUid) {
     reportedId = await profileIdFor(parsed.data.reportedUid);
     if (!reportedId) return NextResponse.json({ error: 'REPORTED_NOT_FOUND' }, { status: 404 });
   }
-  const { error } = await sb.from('conversation_reports').insert({
+  await db.collection('conversation_reports').add({
     conversation_id: id,
     reporter_id: mine,
     reported_id: reportedId,
     reason: parsed.data.reason,
+    created_at: new Date().toISOString(),
   });
-  if (error) return NextResponse.json({ error: 'REPORT_FAILED' }, { status: 500 });
 
   if (parsed.data.block && reportedId) {
-    await sb.from('conversation_members')
-      .update({ blocked_profile_id: reportedId })
-      .eq('conversation_id', id).eq('profile_id', mine);
+    await db.collection('conversation_members').doc(mine).update({ blocked_profile_id: reportedId });
   }
   return NextResponse.json({ success: true, blocked: parsed.data.block && !!reportedId });
 }

@@ -3,8 +3,8 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { handleCors } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { authedUid, fail, limited, readJson, requireManager, saveProperty } from '@/lib/hotel-manage';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,9 +16,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (typeof uid !== 'string') return uid;
   try {
     await requireManager(uid);
-    const { data, error } = await supabaseAdmin.from('hotel_properties').select('*').eq('manager_uid', uid).order('updated_at', { ascending: false });
-    if (error) throw new Error(error.message);
-    return NextResponse.json({ items: data ?? [] });
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+    const snap = await db.collection('hotel_properties').where('manager_uid', '==', uid).orderBy('updated_at', 'desc').get();
+    return NextResponse.json({ items: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });
   } catch (err) {
     return fail(err);
   }

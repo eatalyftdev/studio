@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/mail/mailgun';
 import type { EmailSender } from '@/lib/mail/mailgun';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { requireAdmin } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
@@ -32,21 +32,17 @@ export async function POST(request: NextRequest) {
     if (!testEmail)   return NextResponse.json({ error: 'testEmail is required.' },   { status: 400 });
     if (!templateId)  return NextResponse.json({ error: 'templateId is required.' },  { status: 400 });
 
-    const admin = getAdminClient();
-    if (!admin) return NextResponse.json({ error: 'Supabase not configured' }, { status: 503 });
+    const db = getAdminFirestore();
+    if (!db) return NextResponse.json({ error: 'Firestore not configured' }, { status: 503 });
 
-    const { data: tpl, error: tplErr } = await admin
-      .from('email_templates')
-      .select('name, subject, html_content, from_sender')
-      .eq('id', templateId)
-      .single();
-
-    if (tplErr || !tpl) {
+    const snap = await db.collection('email_templates').doc(templateId).get();
+    if (!snap.exists) {
       return NextResponse.json({ error: `Template "${templateId}" not found.` }, { status: 404 });
     }
+    const tpl = snap.data()! as Record<string, unknown>;
 
-    const resolvedFrom    = from || tpl.from_sender || 'noreply';
-    const resolvedSubject = `[TEST] ${subject || tpl.subject}`;
+    const resolvedFrom    = from || tpl?.from_sender || 'noreply';
+    const resolvedSubject = `[TEST] ${subject || tpl?.subject}`;
 
     const result = await sendEmail({
       to:           testEmail,

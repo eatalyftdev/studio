@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runInBackground } from '@/lib/background';
 import { z } from 'zod';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { ListingError, publicListing } from '@/lib/listings';
 
 export const runtime = 'nodejs';
@@ -18,10 +18,12 @@ export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ id: string }> };
 
-async function load(id: string) {
-  const { data, error } = await supabaseAdmin.from('listings').select('*').eq('id', id).maybeSingle();
-  if (error || !data) return null;
-  return data as Record<string, unknown>;
+async function load(id: string): Promise<Record<string, unknown> | null> {
+  const db = getAdminFirestore();
+  if (!db) return null;
+  const snap = await db.collection('listings').doc(id).get();
+  if (!snap.exists) return null;
+  return { id: snap.id, ...snap.data() } as Record<string, unknown>;
 }
 
 async function ownerUid(request: NextRequest): Promise<string | null> {
@@ -52,7 +54,10 @@ export async function GET(request: NextRequest, ctx: Ctx): Promise<NextResponse>
     return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   }
   try {
-    await supabaseAdmin.from('listings').update({ views: Number(row.views ?? 0) + 1 }).eq('id', id);
+    const db = getAdminFirestore();
+    if (db) {
+      await db.collection('listings').doc(id).update({ views: Number(row.views ?? 0) + 1 });
+    }
   } catch {
     // best-effort counter
   }
@@ -97,14 +102,13 @@ export async function PATCH(request: NextRequest, ctx: Ctx): Promise<NextRespons
   const parsed = PatchSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_BODY' }, { status: 400 });
   const patch = parsed.data as Record<string, unknown>;
-  // Any content edit on a live listing re-queues moderation (owner path).
-  // Admin edits apply directly (moderation override, audit-logged below).
-  // Any content edit on a live listing re-queues moderation.
   const touchesContent = ['title', 'description', 'priceMinor', 'photos', 'amenities'].some((k) => patch[k] !== undefined);
   const update: Record<string, unknown> = { ...patch, updated_at: new Date().toISOString() };
   if (touchesContent && row.status === 'live' && !patch.status && !adminOverride) update.status = 'pending_review';
-  const { error } = await supabaseAdmin.from('listings').update(update).eq('id', id);
-  if (error) return NextResponse.json({ error: 'UPDATE_FAILED', message: error.message }, { status: 500 });
+  const db = getAdminFirestore();
+  if (db) {
+    await db.collection('listings').doc(id).update(update as Record<string, unknown>);
+  }
   // Price drop on a live listing → ping savers. Fire-and-forget.
   const oldPrice = Number(row.price_minor ?? 0);
   const newPrice = patch.priceMinor !== undefined ? Number(patch.priceMinor) : oldPrice;
@@ -130,7 +134,10 @@ export async function DELETE(request: NextRequest, ctx: Ctx): Promise<NextRespon
   const { id } = await ctx.params;
   const row = await load(id);
   if (!row || (row.owner_uid !== uid && !(await isPlatformAdmin(uid)))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-  await supabaseAdmin.from('listings').update({ status: 'expired', updated_at: new Date().toISOString() }).eq('id', id);
+  const db = getAdminFirestore();
+  if (db) {
+    await db.collection('listings').doc(id).update({ status: 'expired', updated_at: new Date().toISOString() });
+  }
   return NextResponse.json({ success: true, status: 'expired' });
 }
 
@@ -152,14 +159,11 @@ export async function POST(request: NextRequest, ctx: Ctx): Promise<NextResponse
   if (!row || (row.owner_uid !== uid && !(await isPlatformAdmin(uid)))) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
   const { id: _i, created_at: _c, updated_at: _u, views: _v, saves: _s, inquiries: _q, ...copy } = row;
   void _i; void _c; void _u; void _v; void _s; void _q;
-  const { data, error } = await supabaseAdmin
-    .from('listings')
-    .insert({ ...copy, title: `${String(row.title)} (copy)`, status: 'draft', views: 0, saves: 0, inquiries: 0, rejection_reason: null })
-    .select('id')
-    .maybeSingle();
-  if (error || !data) {
-    const err = new ListingError('DUPLICATE_FAILED', error?.message ?? 'Copy failed.', 500);
-    return NextResponse.json({ error: err.code, message: err.message }, { status: err.status });
+  const db = getAdminFirestore();
+  if (!db) {
+    return NextResponse.json({ error: 'DUPLICATE_FAILED', message: 'Copy failed.', status: 500 });
   }
-  return NextResponse.json({ success: true, id: (data as { id: string }).id, status: 'draft' });
+  const newRef = db.collection('listings').doc();
+  await newRef.set({ ...copy, title: `${String(row.title)} (copy)`, status: 'draft', views: 0, saves: 0, inquiries: 0, rejection_reason: null });
+  return NextResponse.json({ success: true, id: newRef.id, status: 'draft' });
 }

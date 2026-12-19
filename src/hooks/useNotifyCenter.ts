@@ -92,6 +92,8 @@ export function useNotifyCenter(pollMs = 15000) {
     if (!authorized.current) return;
 
     let timeout: ReturnType<typeof setTimeout>;
+    let cancelled = false;
+    const onStorage = () => {};
     const tick = async () => {
       // Stop the loop entirely once we've learned we're unauthenticated —
       // never re-arm after a 401 (a fresh login remounts the hook and resumes).
@@ -121,38 +123,11 @@ export function useNotifyCenter(pollMs = 15000) {
       }
     };
     document.addEventListener('visibilitychange', onVisible);
-
-    // Supabase broadcast (private topic; RLS enforced server-side on join).
-    let channel: { unsubscribe: () => void } | null = null;
-    let cancelled = false;
-    (async () => {
-      try {
-        const { supabase } = await import('@/lib/supabase/client');
-        // Topic needs our uid — ask the server (never trust client claims).
-        const me = await fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-        const uid = me?.uid as string | undefined;
-        if (cancelled || !uid || !supabase) return;
-        channel = supabase
-          .channel(`notify:${uid}`, { config: { private: true } })
-          .on('broadcast', { event: 'notification' }, () => refresh())
-          .subscribe((status: string) => setConnected(status === 'SUBSCRIBED')) as unknown as { unsubscribe: () => void };
-      } catch {
-        setConnected(false);
-      }
-    })();
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === 'eatalyft_notify_read') refresh();
-    };
-    window.addEventListener('storage', onStorage);
     return () => {
       cancelled = true;
       clearTimeout(timeout);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('storage', onStorage);
-      try {
-        channel?.unsubscribe();
-      } catch { /* noop */ }
     };
   }, [refresh, pollMs]);
 

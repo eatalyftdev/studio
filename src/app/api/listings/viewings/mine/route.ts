@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,16 +19,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if ('error' in tokenResult) return tokenResult.error;
   const uid = tokenResult.decoded.uid;
 
-  const { data: mine } = await supabaseAdmin.from('listings').select('id').eq('owner_uid', uid).limit(200);
-  const ids = ((mine ?? []) as Array<{ id: string }>).map((l) => l.id);
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
+
+  const mineSnap = await db.collection('listings').where('owner_uid', '==', uid).limit(200).get();
+  const ids = mineSnap.docs.map((d) => d.id);
   if (ids.length === 0) return NextResponse.json({ items: [] });
-  const { data, error } = await supabaseAdmin
-    .from('listing_viewings')
-    .select('id, listing_id, user_uid, scheduled_at, status, reminder_sent')
-    .in('listing_id', ids)
-    .gte('scheduled_at', new Date().toISOString())
-    .order('scheduled_at', { ascending: true })
-    .limit(100);
-  if (error) return NextResponse.json({ error: 'VIEWINGS_FAILED', message: error.message }, { status: 500 });
-  return NextResponse.json({ items: data ?? [] });
+
+  const now = new Date().toISOString();
+  const viewingsSnap = await db.collection('listing_viewings')
+    .where('listing_id', 'in', ids.slice(0, 10))
+    .where('scheduled_at', '>=', now)
+    .orderBy('scheduled_at', 'asc')
+    .limit(100)
+    .get();
+  const items = viewingsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return NextResponse.json({ items });
 }

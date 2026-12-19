@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, handleCors, rateLimitResponse, serverRateLimit, verifyToken } from '@/lib/api-auth';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,13 +20,15 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   const uid = tokenResult.decoded.uid;
   const { id } = await ctx.params;
 
-  const { data: live } = await supabaseAdmin.from('listings').select('id, owner_uid').eq('id', id).eq('status', 'live').maybeSingle();
-  const l = live as { owner_uid: string } | null;
-  if (!live) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-  if (l?.owner_uid === uid) return NextResponse.json({ error: 'OWN_LISTING' }, { status: 400 });
+  const db = getAdminFirestore();
+  if (!db) return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
 
-  const { error } = await supabaseAdmin.from('listing_saves').upsert({ user_uid: uid, listing_id: id }, { onConflict: 'user_uid,listing_id' });
-  if (error) return NextResponse.json({ error: 'SAVE_FAILED', message: error.message }, { status: 500 });
+  const liveSnap = await db.collection('listings').doc(id).get();
+  if (!liveSnap.exists) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const live = liveSnap.data() as { owner_uid: string } | undefined;
+  if (live?.owner_uid === uid) return NextResponse.json({ error: 'OWN_LISTING' }, { status: 400 });
+
+  await db.collection('listing_saves').doc(`${uid}_${id}`).set({ user_uid: uid, listing_id: id }, { merge: true });
   return NextResponse.json({ success: true, saved: true });
 }
 
@@ -37,6 +39,9 @@ export async function DELETE(request: NextRequest, ctx: { params: Promise<{ id: 
   if ('error' in tokenResult) return tokenResult.error;
   const uid = tokenResult.decoded.uid;
   const { id } = await ctx.params;
-  await supabaseAdmin.from('listing_saves').delete().eq('user_uid', uid).eq('listing_id', id);
+  const db = getAdminFirestore();
+  if (db) {
+    await db.collection('listing_saves').doc(`${uid}_${id}`).delete();
+  }
   return NextResponse.json({ success: true, saved: false });
 }

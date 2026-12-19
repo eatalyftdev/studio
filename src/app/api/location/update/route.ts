@@ -3,17 +3,15 @@ import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyToken } from '@/lib/api-auth';
 import { logger } from '@/lib/server-logger';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * Upsert the live location into Supabase for real-time fleet tracking.
- * Uses the service-role key to bypass RLS (safe: server-only route).
- * Fire-and-forget — never throws.
+ * Upsert the live location into Firestore for real-time fleet tracking.
+ * Server-only route. Fire-and-forget — never throws.
  */
-async function syncToSupabase(params: {
+async function syncToFirestore(params: {
   userId:       string;
   role:         string;
   lat:          number;
@@ -28,35 +26,26 @@ async function syncToSupabase(params: {
   vehicleModel: string | null;
 }) {
   try {
-    const { error } = await (supabaseAdmin as any)
-      .from('live_locations')
-      .upsert(
-        {
-          user_id:       params.userId,
-          role:          params.role,
-          // PostGIS geometry — stored as WKT string; Supabase parses it
-          location:      `SRID=4326;POINT(${params.lng} ${params.lat})`,
-          latitude:      params.lat,
-          longitude:     params.lng,
-          heading:       params.heading,
-          speed_kmh:     params.speedKmh,
-          is_online:     params.isOnline,
-          is_available:  params.isAvailable,
-          display_name:  params.displayName,
-          photo_url:     params.photoUrl,
-          vehicle_type:  params.vehicleType,
-          vehicle_model: params.vehicleModel,
-          last_seen_at:  new Date().toISOString(),
-          updated_at:    new Date().toISOString(),
-        },
-        { onConflict: 'user_id' },
-      );
-
-    if (error) {
-      logger.warn(`[Location/Update] Supabase sync failed: ${error.message}`, { userId: params.userId });
-    }
+    const db = getDb();
+    if (!db) return;
+    await db.collection('live_locations').doc(params.userId).set({
+      user_id:       params.userId,
+      role:          params.role,
+      latitude:      params.lat,
+      longitude:     params.lng,
+      heading:       params.heading,
+      speed_kmh:     params.speedKmh,
+      is_online:     params.isOnline,
+      is_available:  params.isAvailable,
+      display_name:  params.displayName,
+      photo_url:     params.photoUrl,
+      vehicle_type:  params.vehicleType,
+      vehicle_model: params.vehicleModel,
+      last_seen_at:  new Date().toISOString(),
+      updated_at:    new Date().toISOString(),
+    }, { merge: true });
   } catch (err: any) {
-    logger.warn(`[Location/Update] Supabase sync unexpected error: ${err?.message ?? String(err)}`);
+    logger.warn(`[Location/Update] Firestore sync unexpected error: ${err?.message ?? String(err)}`);
   }
 }
 
@@ -141,9 +130,8 @@ export async function POST(request: NextRequest) {
       }, { merge: true })
       .catch(() => {}); // Non-critical
 
-    // ── 4. Sync to Supabase live_locations (Realtime dispatcher / god's eye) ──
-    // Fire-and-forget — never awaited so it doesn't slow down the mobile client
-    syncToSupabase({
+    // ── 4. Sync to Firestore live_locations (Realtime dispatcher / god's eye) ──
+    syncToFirestore({
       userId,
       role,
       lat:          finalLat,
