@@ -36,7 +36,7 @@ export function listCities(country: string): Promise<Array<{ id: string; name: s
       .get();
     return snap.docs.map((d) => {
       const r = d.data() as Record<string, unknown>;
-      return { id: d.id, name: String(r.name), lat: r.lat ?? null, lng: r.lng ?? null };
+      return { id: d.id, name: String(r.name), lat: (r.lat as number | null) ?? null, lng: (r.lng as number | null) ?? null };
     });
   });
 }

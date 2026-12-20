@@ -41,14 +41,14 @@ export async function POST(request: NextRequest) {
     }
     const tpl = snap.data()! as Record<string, unknown>;
 
-    const resolvedFrom    = from || tpl?.from_sender || 'noreply';
-    const resolvedSubject = `[TEST] ${subject || tpl?.subject}`;
+    const resolvedFrom    = from || String(tpl?.from_sender || 'noreply');
+    const resolvedSubject = `[TEST] ${subject || String(tpl?.subject)}`;
 
     const result = await sendEmail({
       to:           testEmail,
       subject:      resolvedSubject,
-      html:         tpl.html_content || '',
-      templateName: tpl.name || templateId,
+      html:         String(tpl.html_content || ''),
+      templateName: String(tpl.name || templateId),
       from:         resolvedFrom as EmailSender | string,
       variables:    variables || {},
       metadata:     { testSend: true, sentBy: decoded.email },

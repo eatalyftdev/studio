@@ -9,7 +9,7 @@
  */
 
 import { ref, uploadBytes, deleteObject, getDownloadURL } from 'firebase/storage';
-import { getFirebaseStorage, getFileUrl, getPublicUrl } from '@/lib/supabase/storage';
+import { getFirebaseStorage, getFileUrl, getPublicUrl, type StorageBucket } from '@/lib/supabase/storage';
 
 // ── Bucket map ────────────────────────────────────────────────────────────────
 // Each folder maps to a Firebase Storage bucket.
@@ -76,7 +76,7 @@ export async function uploadToStorage({
 
   await uploadBytes(ref(storage, path), body as Blob | Uint8Array | ArrayBuffer, { contentType });
 
-  const publicUrl = isPublic ? getPublicUrl(bucket, path) : path;
+  const publicUrl = isPublic ? getPublicUrl(bucket as StorageBucket, path) : path;
   return { path, publicUrl, isPublic };
 }
 
@@ -93,7 +93,7 @@ export async function getSignedUrl(path: string, expiresIn = 3600): Promise<stri
   const folder = path.split('/')[0];
   const { bucket } = bucketForFolder(folder);
 
-  return getFileUrl(bucket, path, expiresIn);
+  return getFileUrl(bucket as StorageBucket, path, expiresIn);
 }
 
 // ── Delete ────────────────────────────────────────────────────────────────────

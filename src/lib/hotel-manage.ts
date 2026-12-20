@@ -138,6 +138,7 @@ export async function saveRoom(uid: string, raw: unknown): Promise<NextResponse>
 }
 
 const RateSchema = z.object({
+  property_id: z.string().uuid(),
   room_type_id: z.string().uuid(),
   name: z.string().max(80).optional(),
   start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -168,6 +169,7 @@ export async function saveRate(uid: string, raw: unknown): Promise<NextResponse>
 }
 
 const AvailSchema = z.object({
+  property_id: z.string().uuid(),
   room_type_id: z.string().uuid(),
   nights: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).max(90),
   allotted: z.number().int().min(0).max(1000).optional(),
