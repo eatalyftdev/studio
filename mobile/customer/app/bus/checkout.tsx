@@ -80,7 +80,7 @@ export default function BusCheckout() {
     }
     const method = PAYMENT_METHODS.find(m => m.id === payment);
     if (!method || method.api !== 'wallet') return;
-    if (!/^\\d{4,6}$/.test(pin)) {
+    if (!/^\d{4,6}$/.test(pin)) {
       Alert.alert('Safe PIN required', 'Enter your 4–6 digit Safe PIN to authorize this booking.');
       return;
     }
@@ -126,7 +126,7 @@ export default function BusCheckout() {
           <TextInput
             style={styles.input}
             value={pin}
-            onChangeText={(value) => setPin(value.replace(/\\D/g, '').slice(0, 6))}
+            onChangeText={(value) => setPin(value.replace(/\D/g, '').slice(0, 6))}
             placeholder="Enter your Safe PIN"
             placeholderTextColor={Colors.textMuted}
             keyboardType="number-pad"
