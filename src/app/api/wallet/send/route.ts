@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   if (preflight) return preflight;
   const auth = await verifyToken(request);
   if ('error' in auth) return auth.error;
-  const uid = auth.uid;
+  const uid = auth.decoded.uid;
 
   let body: unknown;
   try { body = await request.json(); } catch {
