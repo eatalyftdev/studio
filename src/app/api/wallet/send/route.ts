@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 const BodySchema = z.object({
   recipientWalletId: z.string().trim().min(8).max(40),
   amountMinor: z.number().int().positive().max(100_000_000),
-  pin: z.string().regex(/^\\d{4,6}$/),
+  pin: z.string().regex(/^\d{4,6}$/),
   note: z.string().trim().max(140).optional(),
   idempotencyKey: z.string().min(12).max(128),
 });
