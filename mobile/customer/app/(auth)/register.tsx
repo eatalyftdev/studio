@@ -12,6 +12,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '@shared/firebase';
 import { firebaseRestSignUp, firestoreRestUpsertDoc } from '@shared/restAuth';
 
 import { EataTokens } from '@theme/tokens';
@@ -119,6 +121,13 @@ export default function FintechRegisterScreen() {
       const cleanName = fullName.trim() || cleanEmail.split('@')[0];
 
       const session = await firebaseRestSignUp(cleanEmail, password, cleanName);
+      // Establish the same account in the Firebase JS SDK. This is required
+      // for persisted auth state, Firestore listeners and authenticated APIs.
+      const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      if (credential.user.uid !== session.uid) {
+        await auth.signOut();
+        throw new Error('Firebase authentication identity mismatch. Please restart registration.');
+      }
 
       const randNum = Math.floor(100000 + Math.random() * 900000);
       const memberId = `EL-${randNum}`;
@@ -146,6 +155,7 @@ export default function FintechRegisterScreen() {
         memberId,
         walletId,
         balance: 0,
+        balanceMinor: 0,
         points: 0,
         currency: 'XAF',
         status: 'active',
