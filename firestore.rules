@@ -467,7 +467,7 @@ service cloud.firestore {
       return isSignedIn() && (
         request.auth.uid == agencyId ||
         (exists(/databases/$(database)/documents/agencies/$(agencyId))
-          && get(/databases/$(database)/documents/agencies/$(agencyId)).data.ownerId == request.auth.uid) ||
+          && (get(/databases/$(database)/documents/agencies/$(agencyId)).data.ownerId == request.auth.uid || get(/databases/$(database)/documents/agencies/$(agencyId)).data.managerId == request.auth.uid)) ||
         agencyMemberRole(agencyId, ['agency_owner'])
       );
     }
@@ -478,9 +478,6 @@ service cloud.firestore {
     }
     function agencyTerminalAccess(agencyId, terminalId) {
       return agencyOwner(agencyId) ||
-        (agencyMembership(agencyId)
-          && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.role == 'branch_manager'
-          && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.branchId != null) ||
         (agencyMemberRole(agencyId, ['terminal_agent'])
           && terminalId in get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.terminalIds);
     }
