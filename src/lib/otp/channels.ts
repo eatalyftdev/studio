@@ -208,7 +208,7 @@ export interface SendOutcome {
 
 /** Adapter matching the flow's OtpSender (country-aware spend guard). */
 export const otpChannelSender: {
-  send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string }) => Promise<{ providerMessageId: string | null; channel?: string; providerUsed?: OtpProvider; error?: string }>;
+  send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string; channel?: 'whatsapp' | 'sms' }) => Promise<{ providerMessageId: string | null; channel?: string; providerUsed?: OtpProvider; error?: string }>;
 } = {
   send: async ({ to, code, lang, country }) => {
     try {
@@ -233,6 +233,7 @@ export async function sendOtpViaChannels(args: {
   lang: 'en' | 'fr';
   purpose: string;
   country: string;
+  channel?: 'whatsapp' | 'sms';
 }): Promise<SendOutcome> {
   const knobs = await loadOtpKnobs();
   const guard = await spendGuard(args.country);
@@ -245,7 +246,8 @@ export async function sendOtpViaChannels(args: {
   let lastError = 'No channel available.';
   let fallbackOffered = false;
   let chosenProvider: OtpProvider | undefined;
-  for (const id of knobs.channelPriority) {
+  const priority: OtpChannelId[] = args.channel === 'sms' ? ['sms'] : args.channel === 'whatsapp' ? ['whatsapp'] : knobs.channelPriority;
+  for (const id of priority) {
     const channel = CHANNELS[id];
     if (!channel) continue;
     const res = await channel.send(args);
