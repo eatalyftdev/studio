@@ -2,8 +2,7 @@
  * OTP knobs (Phase 1) — admin-editable app_settings with safe defaults.
  * Short in-memory cache; the admin console busts it by waiting ≤60s.
  */
-import type { RowDataPacket } from 'mysql2/promise';
-import { dbQuery } from '@/lib/db/mysql';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 
 export interface OtpKnobs {
   length: number;
@@ -65,10 +64,9 @@ export async function loadOtpKnobs(): Promise<OtpKnobs> {
   if (cache && cache.expires > Date.now()) return cache.knobs;
   const knobs = { ...DEFAULTS };
   try {
-    const rows = await dbQuery<(RowDataPacket & { key: string; value: unknown })[]>(
-      "SELECT \`key\`,\`value\` FROM app_settings WHERE LEFT(\`key\`,4)='otp_'",
-    );
-    const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const db = getAdminFirestore();
+    const snapshot = db ? await db.collection('settings').doc('otp').get() : null;
+    const map = snapshot?.exists ? (snapshot.data() ?? {}) : {};
     if (map.otp_length !== undefined) knobs.length = Math.min(Math.max(num(map.otp_length, 6), 4), 8);
     if (map.otp_expiry_minutes !== undefined) knobs.expiryMinutes = num(map.otp_expiry_minutes, 5);
     if (map.otp_resend_cooldown_sec !== undefined) knobs.resendCooldownSec = num(map.otp_resend_cooldown_sec, 60);
