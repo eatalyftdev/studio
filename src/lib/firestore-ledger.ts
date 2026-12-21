@@ -477,14 +477,18 @@ export async function p2pTransfer(
       };
     }
 
-    const [fromWalletDoc, toWalletDoc] = await Promise.all([
+    const treasuryRef = db.collection('platform_treasury').doc('XAF');
+    const [fromWalletDoc, toWalletDoc, treasuryDoc] = await Promise.all([
       txn.get(fromWalletRef),
       txn.get(toWalletRef),
+      feeAmount > 0 ? txn.get(treasuryRef) : Promise.resolve(null),
     ]);
     if (!fromWalletDoc.exists || !toWalletDoc.exists) throw new Error('WALLET_NOT_FOUND');
+    if (feeAmount > 0 && !treasuryDoc?.exists) throw new Error('PLATFORM_TREASURY_NOT_PROVISIONED');
 
     const fromWallet = fromWalletDoc.data() as WalletData;
     const toWallet = toWalletDoc.data() as WalletData;
+    const treasury = treasuryDoc?.data() as Record<string, unknown> | undefined;
     const fromBalance = Number(fromWallet.balanceMinor ?? 0);
     const fromAvailable = Number(fromWallet.availableBalanceMinor ?? fromBalance);
     const toBalance = Number(toWallet.balanceMinor ?? 0);
@@ -506,6 +510,16 @@ export async function p2pTransfer(
       lastTransactionAt: at,
       updatedAt: at,
     });
+    if (feeAmount > 0 && treasuryRef && treasury) {
+      const treasuryBalance = Number(treasury.balanceMinor ?? 0);
+      if (!Number.isSafeInteger(treasuryBalance)) throw new Error('INVALID_TREASURY_BALANCE');
+      txn.update(treasuryRef, { balanceMinor: treasuryBalance + feeAmount, updatedAt: at });
+      txn.set(db.collection('wallet_ledger').doc(`fee_${fromTxnId}`), {
+        id: `fee_${fromTxnId}`, uid: fromUid, type: 'p2p_transfer_fee', status: 'completed',
+        currency: 'XAF', amountMinor: feeAmount, feeMinor: 0, netAmountMinor: feeAmount,
+        reference, description: 'Wallet transfer service fee', createdAt: at, completedAt: at,
+      });
+    }
 
     const fromTxnData: LedgerTransaction = {
       id: fromTxnId,
