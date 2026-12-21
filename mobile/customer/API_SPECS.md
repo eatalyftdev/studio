@@ -123,11 +123,14 @@ Authorization: Bearer <firebase-id-token>
 - Zero client-side balance calculations or fake/simulated success states.
 - Every financial mutation (wallet transfer, deposit, withdrawal, bus booking, Boxo payment, gift card redeem) must send an **idempotency key** header or body field.
 
-### PIN / Biometric (Client-Side)
-- 4-digit PIN, max 3 attempts, 30-second lockout (`useSecureAuth.ts`).
-- PIN hashed client-side (SHA-256), stored in `expo-secure-store` key `eatalyft.tx_pin_sha`.
-- Biometric enabled flag: `eatalyft.biometric_enabled`.
-- Auth timestamp: `eatalyft_last_auth`.
+### PIN / Biometric (Server-Verified)
+- Safe PIN is set and verified through `POST /api/user/security/pin`.
+- Firestore stores only a per-user salted PBKDF2-SHA256 verifier at `users/{uid}/security/credentials`; plaintext PIN is never persisted.
+- Firestore client rules must deny all direct reads/writes to the credentials document.
+- The server enforces three failed attempts followed by a 30-second lockout.
+- Withdrawals and P2P transfers verify the PIN on the server before the financial mutation.
+- Device biometrics are a local device-unlock convenience only; they are not a server authorization credential.
+- Auth timestamp: `eatalyft_last_auth` in SecureStore.
 
 ---
 
@@ -145,13 +148,14 @@ Authorization: Bearer <firebase-id-token>
 
 ### 4.2 Wallet & Payments
 
+| POST | `/api/wallet/send` | Firebase Bearer + server-verified Safe PIN | `{ recipientWalletId, amountMinor, pin, note?, idempotencyKey }` | `{ success, status, reference, transactionId, recipientTransactionId }` | Firestore atomic P2P ledger mutation; XAF only; fee currently zero |
 | Method | Endpoint | Auth | Body/Query | Response | Notes |
 |--------|----------|------|------------|----------|-------|
 | GET | `/api/v1/wallet/balance` | Firebase Bearer | — | `{ balance, currency }` | |
 | POST | `/api/v1/wallet/pay` | Firebase Bearer | `{ amount, payeeId, idempotencyKey }` | `{ success, transactionId }` | Idempotency required |
 | GET | `/api/v1/wallet/transactions` | Firebase Bearer | — | `{ transactions: [...] }` | |
 | POST | `/api/payments/maviance/deposit` | Firebase Bearer | `{ phone, amountMinor, operator, country?, callbackUrl?, reference?, metadata? }` | `{ transactionId, ptn, status, redirectUrl, amountMinor }` | Cash-in |
-| POST | `/api/payments/maviance/withdraw` | Firebase Bearer + KYC verified + PIN | `{ phone, amountMinor, operator, country?, callbackUrl?, reference?, metadata?, pin }` | `{ transactionId, ptn, status, amountMinor }` | KYC required (403 otherwise) |
+| POST | `/api/payments/maviance/withdraw` | Firebase Bearer + KYC verified + server-verified PIN | `{ phone, amountMinor, operator, country?, callbackUrl?, reference?, metadata?, pin }` | `{ transactionId, ptn, status, amountMinor }` | KYC required (403 otherwise) |
 | POST | `/api/payments/maviance/verify` | Firebase Bearer | `{ country, operator, phone, direction }` | subscriber verification result | direction: 'deposit' \| 'withdrawal' |
 | GET | `/api/payments/maviance/status` | Firebase Bearer | `?transactionId=` or `?ptn=` | `{ transactionId, ptn, status, amountMinor, feeMinor, netAmountMinor }` | |
 | GET | `/api/payments/maviance/countries` | Public | — | `{ countries, defaultCountry: 'CM', baseCurrency: 'XAF' }` | |
@@ -239,7 +243,7 @@ Authorization: Bearer <firebase-id-token>
 
 **Auth:** Automatically attaches Firebase ID token (`Authorization: Bearer <token>`) from `auth.currentUser.getIdToken()` on every request.
 
-**Retry logic:** Up to 3 attempts with exponential backoff (400ms, 800ms, 1600ms) for transport failures only.
+**Retry logic:** GET requests may retry transient transport failures. POST/PUT/PATCH/DELETE mutations are never blindly replayed; financial mutations require server-side idempotency and reconciliation.
 
 **Error class:** `ApiError` with `code`, `message`, `status` properties.
 
@@ -274,7 +278,7 @@ Authorization: Bearer <firebase-id-token>
 | `servicesApi.assign` | POST | `/api/services/assign` | Assign provider |
 | `walletApi.getWallet` | GET | `/api/data/wallet` | Get wallet balance |
 | `walletApi.getHistory` | GET | `/api/ledger/history` | Transaction history |
-| `walletApi.send` | POST | `/api/wallet/send` | P2P send money |
+| `walletApi.send` | POST | `/api/wallet/send` | Firebase-only P2P transfer with server PIN verification and idempotency |
 | `walletApi.convert` | POST | `/api/fx/quote` | FX quote |
 | `walletApi.executeConversion` | POST | `/api/fx/execute` | Execute FX conversion |
 | `walletApi.getRates` | GET | `/api/fx/rates` | FX rates |
@@ -446,3 +450,14 @@ This document must be updated when:
 - Firestore collections are added/removed.
 - Client API wrappers change in `mobile/shared/api.ts`.
 - Dependencies in `mobile/customer/package.json` change.
+
+
+## 8. Current integration notes (2026-12-21)
+
+- Login and registration now mirror the Firebase REST session into Firebase JS SDK Auth so root auth listeners and Firestore listeners can observe the same user. Legacy REST auth remains present for compatibility and still requires consolidation.
+- The customer tab's Bus entry redirects to the canonical live bus route. The legacy hardcoded seat-map/demo booking tab is no longer used.
+- Bus origin filtering now requests foreground location only inside the Bus flow and reverse-geocodes a suggested city; users can enter the departure city manually.
+- The wallet screen reads balance and ledger history from backend endpoints. P2P send now has a Firebase Firestore ledger route with an idempotency key and server PIN check.
+- A remaining bus architecture mismatch exists between the `trips` collection used by the customer seat/booking screens and `bus_trips` used by `/api/public/trips`. Booking settlement still requires a separate end-to-end rewrite and verification.
+- PostHog mobile event capture is implemented through its ingestion endpoint. Native crash SDK integration and device crash validation are still outstanding.
+- EAS project linkage and native Firebase config files must be provisioned by the Expo/Firebase account owner using `BUILD_CONFIG.md`; no project ID or credential is fabricated here.
