@@ -11,7 +11,8 @@ export class ApiError extends Error {
   constructor(
     public readonly code: string | undefined,
     message: string,
-    public readonly status: number
+    public readonly status: number,
+    public readonly details?: unknown
   ) {
     super(message);
     this.name = 'ApiError';
@@ -72,7 +73,7 @@ async function request<T>(
           err?.message ||
           code ||
           `HTTP ${res.status}`;
-        throw new ApiError(code, message, res.status);
+        throw new ApiError(code, message, res.status, err);
       }
       return res.json() as Promise<T>;
     } catch (e) {
