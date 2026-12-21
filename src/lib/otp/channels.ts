@@ -78,50 +78,9 @@ export class WhatsAppChannel implements OtpChannel {
       // Fall through to Meta Cloud API
     }
 
-    // 2. Fallback: Meta WhatsApp Cloud API (auth template)
-    const knobs = await loadOtpKnobs();
-    const template = lang === 'fr' ? knobs.templateFr : knobs.templateEn;
-    const { sendTemplateMessage, isWhatsAppConfigured } = await import('@/lib/whatsapp/sendMessage');
-    if (isWhatsAppConfigured()) {
-      // Auth-template binding: code in the body text param AND the copy-code
-      // button URL param, per Meta's OTP spec (see WHATSAPP-OTP.md §2).
-      const components: Array<{ type: 'body' | 'button'; parameters: Array<{ type: 'text'; text: string }>; sub_type?: 'url' | 'quick_reply'; index?: number }> = [
-        { type: 'body', parameters: [{ type: 'text', text: code }] },
-        { type: 'button', sub_type: 'url', index: 0, parameters: [{ type: 'text', text: code }] },
-      ];
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          const res = await sendTemplateMessage({
-            to,
-            templateName: template,
-            languageCode: lang === 'fr' ? 'fr' : 'en_US',
-            components,
-          });
-          if (res.success && res.wamid) return { ok: true, providerMessageId: res.wamid, providerUsed: 'meta' };
-          const cls = classifyMetaError(0, res.error ?? '');
-          // Retry TRANSIENT only, same code — a retry never mints a new code.
-          if (cls === 'TRANSIENT' && attempt < 2) {
-            await sleep(500 * 2 ** attempt);
-            continue;
-          }
-          return {
-            ok: false,
-            providerMessageId: null,
-            errorClass: cls,
-            error: res.error ?? 'Send failed.',
-            fallbackOffered: cls === 'NOT_ON_WHATSAPP' || cls === 'TEMPLATE_PAUSED' || cls === 'QUOTA',
-          };
-        } catch (err) {
-          if (attempt < 2) {
-            await sleep(500 * 2 ** attempt);
-            continue;
-          }
-          return { ok: false, providerMessageId: null, errorClass: 'TRANSIENT', error: (err as Error)?.message };
-        }
-      }
-    }
-
-    // 3. SMS failover: SMSPro on +237 (Cameroon) when both WhatsApp providers fail
+    // Reawap is the primary WhatsApp provider. On any failed or timed-out
+    // Reawap attempt, the same OTP code falls through to SMSPro below.
+    // 2. SMS failover: SMSPro on +237 (Cameroon) when Reawap fails
     const e164 = to.startsWith('+') ? to : `+${to}`;
     if (e164.startsWith('+237')) {
       const { sendSmsPro, isSmsProConfigured } = await import('@/lib/messaging/smspro');
@@ -144,10 +103,7 @@ export class WhatsAppChannel implements OtpChannel {
       }
     }
 
-    if (!isWhatsAppConfigured()) {
-      return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'WhatsApp sender not configured.', fallbackOffered: true };
-    }
-    return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'All WhatsApp providers failed.', fallbackOffered: true };
+    return { ok: false, providerMessageId: null, errorClass: 'FATAL', error: 'Reawap and SMSPro delivery are unavailable or not configured.', fallbackOffered: true };
   }
 }
 
