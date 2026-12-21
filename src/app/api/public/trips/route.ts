@@ -30,7 +30,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     if (isAdminConfigured()) {
       const db = getAdminFirestore();
       if (db) {
-        const colName = mode === 'flights' ? 'flight_trips' : 'bus_trips';
+        const colName = mode === 'flights' ? 'flight_trips' : 'trips';
         const snap = await db.collection(colName).limit(40).get();
         snap.forEach((doc) => {
           const d = doc.data() || {};
@@ -48,10 +48,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
           if (qDate && depDate && !depDate.startsWith(qDate)) return;
 
           const totalSeats = Number(d.totalSeats || d.capacity || 30);
-          const bookedSeats = Array.isArray(d.bookedSeats)
-            ? d.bookedSeats.length
-            : Number(d.bookedCount || 0);
-          const seatsLeft = Math.max(0, Number(d.seatsAvailable ?? totalSeats - bookedSeats));
+          const bookedSeats = Array.isArray(d.bookedSeats) ? d.bookedSeats.length : Number(d.bookedCount || 0);
+          const pendingSeats = Array.isArray(d.pendingSeats) ? d.pendingSeats.length : 0;
+          const seatsLeft = Math.max(0, Number(d.seatsAvailable ?? totalSeats - bookedSeats - pendingSeats));
 
           results.push({
             id: doc.id,
