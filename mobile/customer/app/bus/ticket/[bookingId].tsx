@@ -170,11 +170,17 @@ export default function BusTicket() {
           <View style={styles.divider} />
 
           <View style={styles.qrWrap}>
-            <View style={[styles.qrBox, checkedIn && { opacity: 0.4 }]}>
-              <QRCode value={qrPayload} size={180} backgroundColor="#fff" color="#000" />
-            </View>
+            {isPaid ? (
+              <View style={[styles.qrBox, checkedIn && { opacity: 0.4 }]}>
+                <QRCode value={qrPayload} size={180} backgroundColor="#fff" color="#000" />
+              </View>
+            ) : (
+              <View style={styles.qrPending}>
+                <Text style={styles.qrCaption}>Your ticket QR will appear after payment is confirmed.</Text>
+              </View>
+            )}
             <Text style={styles.qrCaption}>
-              {checkedIn ? 'This ticket has already been used' : 'Show this code at boarding'}
+              {checkedIn ? 'This ticket has already been used' : isPaid ? 'Show this code at boarding' : 'Payment confirmation pending'}
             </Text>
             {ticket.ticketCode ? (
               <Text style={styles.codeText}>{ticket.ticketCode}</Text>
@@ -183,7 +189,7 @@ export default function BusTicket() {
         </View>
 
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.shareBtn} onPress={onShare}>
+          <TouchableOpacity style={[styles.shareBtn, !isPaid && { opacity: 0.45 }]} onPress={onShare} disabled={!isPaid}>
             <Text style={styles.shareText}>Share ticket</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.homeBtn} onPress={() => router.replace('/(tabs)/' as any)}>
