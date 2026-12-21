@@ -63,6 +63,7 @@ export interface RequestInput {
   ip: string | null;
   deviceId: string | null;
   lang: 'en' | 'fr';
+  channel?: 'whatsapp' | 'sms';
   turnstileToken?: string;
   attestation?: { platform: 'android' | 'ios'; token: string; nonce: string };
 }
@@ -144,7 +145,7 @@ export async function requestCode(sender: OtpSender, input: RequestInput): Promi
   }
 
   const code = randomCode(knobs.length);
-  const sent = await sender.send({ to: `+${phoneDigits}`, code, lang, purpose, country });
+  const sent = await sender.send({ to: `+${phoneDigits}`, code, lang, purpose, country, channel: input.channel });
   if (!sent.providerMessageId) {
     throw new OtpFlowError('SEND_FAILED', 'Could not deliver the code. Try another channel.', 502);
   }
