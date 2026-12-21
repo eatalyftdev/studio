@@ -172,13 +172,6 @@ export default function FintechRegisterScreen() {
         status: 'active',
       });
 
-      const idToken = session.idToken;
-      const apiBase = getApiBaseUrl();
-      fetch(`${apiBase}/api/auth/session`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken, platform: Platform.OS === 'web' ? 'web' : 'mobile', isNewRegistration: true }),
-      }).catch(() => {});
 
       const okTitle = 'Account Created!';
       const okBody = 'Welcome to EataLyft! Set your Safe PIN to protect your wallet.';
