@@ -59,7 +59,7 @@ export default function WalletSendScreen() {
       }
       const res = await walletApi.send({
         recipientWalletId: toVal.trim().toUpperCase(),
-        amountMinor: amtVal * 100,
+        amountMinor: amtVal,
         note: noteVal.trim() || undefined,
         pin: verifiedPin || '',
         idempotencyKey: idempotencyKeyRef.current,
