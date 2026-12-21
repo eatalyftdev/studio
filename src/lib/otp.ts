@@ -14,12 +14,12 @@ export type OtpResult =
   | {ok:true;verified?:boolean;signupToken?:string;loginHint?:boolean;masked?:string;retryAfterSec?:number}
   | {ok:false;error:string;status:number};
 
-export async function requestOtp(phone:string,ip:string|null=null):Promise<OtpResult>{
+export async function requestOtp(phone:string,ip:string|null=null,channel:'whatsapp'|'sms'='whatsapp'):Promise<OtpResult>{
   try{
     const parsed=await parsePhone(phone,'CM');
     const result=await requestCode(otpChannelSender,{
       phoneDigits:parsed.digits,country:parsed.country||'CM',callingCode:parsed.callingCode,
-      ip,deviceId:null,lang:'fr',
+      ip,deviceId:null,lang:'fr',channel,
     });
     return {ok:true,masked:result.masked,retryAfterSec:result.retryAfterSec};
   }catch(error){
