@@ -75,7 +75,7 @@ export class WhatsAppChannel implements OtpChannel {
       if (rw.ok && rw.messageId) {
         return { ok: true, providerMessageId: rw.messageId, providerUsed: 'reawap' };
       }
-      // Fall through to Meta Cloud API
+      // Fall through to SMSPro using the same OTP code.
     }
 
     // Reawap is the primary WhatsApp provider. On any failed or timed-out
@@ -210,9 +210,9 @@ export interface SendOutcome {
 export const otpChannelSender: {
   send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string; channel?: 'whatsapp' | 'sms' }) => Promise<{ providerMessageId: string | null; channel?: string; providerUsed?: OtpProvider; error?: string }>;
 } = {
-  send: async ({ to, code, lang, country }) => {
+  send: async ({ to, code, lang, country, channel }) => {
     try {
-      const out = await sendOtpViaChannels({ to, code, lang, purpose: 'signup', country });
+      const out = await sendOtpViaChannels({ to, code, lang, purpose: 'signup', country, channel });
       return { providerMessageId: out.providerMessageId, channel: out.channel, providerUsed: out.providerUsed };
     } catch (err) {
       const e = err as Error & { fallbackOffered?: boolean };
@@ -257,10 +257,8 @@ export async function sendOtpViaChannels(args: {
     lastError = res.error ?? lastError;
     fallbackOffered = fallbackOffered || !!res.fallbackOffered;
     if (res.providerUsed) chosenProvider = res.providerUsed;
-    // Only continue past channel-level failures (unconfigured/stub); a
-    // provider-level send on WhatsApp is terminal for this code to avoid
-    // multi-channel duplicate deliveries of different payloads.
-    // Continue to next channel (SMSPro SMS) when WhatsApp delivery fails
+    // Explicit WhatsApp requests fall through to SMSPro inside WhatsAppChannel.
+    // Explicit SMS requests use SMSPro directly.
   }
   const err = new Error(lastError) as Error & { code: string; status: number; fallbackOffered: boolean };
   err.code = 'SEND_FAILED';
