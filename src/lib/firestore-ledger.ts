@@ -477,18 +477,28 @@ export async function p2pTransfer(
       };
     }
 
-    const treasuryRef = db.collection('platform_treasury').doc('XAF');
-    const [fromWalletDoc, toWalletDoc, treasuryDoc] = await Promise.all([
+    const financeConfigRef = db.collection('platform_config').doc('finance');
+    const [fromWalletDoc, toWalletDoc, financeConfigDoc] = await Promise.all([
       txn.get(fromWalletRef),
       txn.get(toWalletRef),
-      feeAmount > 0 ? txn.get(treasuryRef) : Promise.resolve(null),
+      feeAmount > 0 ? txn.get(financeConfigRef) : Promise.resolve(null),
     ]);
     if (!fromWalletDoc.exists || !toWalletDoc.exists) throw new Error('WALLET_NOT_FOUND');
-    if (feeAmount > 0 && !treasuryDoc?.exists) throw new Error('PLATFORM_TREASURY_NOT_PROVISIONED');
+    if (feeAmount > 0 && !financeConfigDoc?.exists) throw new Error('PLATFORM_FINANCE_NOT_CONFIGURED');
+    const superAdminUid = String(financeConfigDoc?.data()?.superAdminUid || '');
+    const superAdminRef = feeAmount > 0 ? db.collection('wallets').doc(superAdminUid) : null;
+    const superAdminRoleRef = feeAmount > 0 ? db.collection('admins').doc(superAdminUid) : null;
+    const [superAdminDoc, superAdminRoleDoc] = feeAmount > 0
+      ? await Promise.all([txn.get(superAdminRef!), txn.get(superAdminRoleRef!)])
+      : [null, null];
+    if (feeAmount > 0 && (!superAdminUid || !superAdminDoc?.exists || !superAdminRoleDoc?.exists ||
+      !['super_admin','superadmin'].includes(String(superAdminRoleDoc.data()?.role)))) {
+      throw new Error('SUPER_ADMIN_WALLET_INVALID');
+    }
 
     const fromWallet = fromWalletDoc.data() as WalletData;
     const toWallet = toWalletDoc.data() as WalletData;
-    const treasury = treasuryDoc?.data() as Record<string, unknown> | undefined;
+    const superAdminWallet = superAdminDoc?.data() as Record<string, unknown> | undefined;
     const fromBalance = Number(fromWallet.balanceMinor ?? 0);
     const fromAvailable = Number(fromWallet.availableBalanceMinor ?? fromBalance);
     const toBalance = Number(toWallet.balanceMinor ?? 0);
@@ -510,10 +520,11 @@ export async function p2pTransfer(
       lastTransactionAt: at,
       updatedAt: at,
     });
-    if (feeAmount > 0 && treasuryRef && treasury) {
-      const treasuryBalance = Number(treasury.balanceMinor ?? 0);
-      if (!Number.isSafeInteger(treasuryBalance)) throw new Error('INVALID_TREASURY_BALANCE');
-      txn.update(treasuryRef, { balanceMinor: treasuryBalance + feeAmount, updatedAt: at });
+    if (feeAmount > 0 && superAdminRef && superAdminWallet) {
+      const treasuryBalance = Number(superAdminWallet.balanceMinor ?? 0);
+      const treasuryAvailable = Number(superAdminWallet.availableBalanceMinor ?? treasuryBalance);
+      if (![treasuryBalance, treasuryAvailable].every(Number.isSafeInteger)) throw new Error('INVALID_SUPER_ADMIN_BALANCE');
+      txn.update(superAdminRef, { balanceMinor: treasuryBalance + feeAmount, availableBalanceMinor: treasuryAvailable + feeAmount, totalEarnedMinor: Number(superAdminWallet.totalEarnedMinor ?? 0) + feeAmount, updatedAt: at });
       txn.set(db.collection('wallet_ledger').doc(`fee_${fromTxnId}`), {
         id: `fee_${fromTxnId}`, uid: fromUid, type: 'p2p_transfer_fee', status: 'completed',
         currency: 'XAF', amountMinor: feeAmount, feeMinor: 0, netAmountMinor: feeAmount,
