@@ -20,7 +20,15 @@ export default function SeatPicker() {
   useEffect(() => {
     if (!tripId) return;
     const unsub = onSnapshot(doc(db, 'trips', tripId), snap => {
-      setTrip(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+      const next = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+      setTrip(next);
+      if (next) {
+        const unavailable = new Set([...(next.bookedSeats || []), ...(next.pendingSeats || [])]);
+        setSelected(prev => prev.filter(seat => !unavailable.has(seat)));
+      }
+      setLoading(false);
+    }, error => {
+      console.warn('[Bus/Seats] live trip subscription failed', error);
       setLoading(false);
     });
     return () => unsub();
@@ -67,6 +75,7 @@ export default function SeatPicker() {
         <View style={styles.legendRow}>
           <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: Colors.surface, borderColor: Colors.border }]} /><Text style={styles.legendText}>Available</Text></View>
           <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: Colors.primary }]} /><Text style={styles.legendText}>Selected</Text></View>
+          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#D97706' }]} /><Text style={styles.legendText}>Pending</Text></View>
           <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: Colors.error + '55' }]} /><Text style={styles.legendText}>Booked</Text></View>
         </View>
 
@@ -74,7 +83,9 @@ export default function SeatPicker() {
 
         <View style={styles.grid}>
           {seats.map(s => {
-            const isBooked = booked.includes(s) || pending.includes(s);
+            const isBooked = booked.includes(s);
+            const isPending = pending.includes(s);
+            const isUnavailable = isBooked || isPending;
             const isSelected = selected.includes(s);
             return (
               <TouchableOpacity
@@ -82,13 +93,14 @@ export default function SeatPicker() {
                 style={[
                   styles.seat,
                   isBooked && styles.seatBooked,
+                  isPending && styles.seatPending,
                   isSelected && styles.seatSelected,
                 ]}
                 onPress={() => toggle(s)}
-                disabled={isBooked}
+                disabled={isUnavailable}
                 activeOpacity={0.7}
               >
-                <Text style={[styles.seatLabel, isSelected && { color: Colors.white }, isBooked && { color: Colors.textMuted }]}>{s}</Text>
+                <Text style={[styles.seatLabel, isSelected && { color: Colors.white }, isUnavailable && { color: Colors.textMuted }]}>{s}</Text>
               </TouchableOpacity>
             );
           })}
@@ -131,6 +143,7 @@ const styles = StyleSheet.create({
   },
   seatSelected: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   seatBooked: { backgroundColor: Colors.error + '22', borderColor: Colors.error + '55' },
+  seatPending: { backgroundColor: '#D9770622', borderColor: '#D97706' },
   seatLabel: { ...Fonts.semibold, fontSize: 12, color: Colors.white },
   footer: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
