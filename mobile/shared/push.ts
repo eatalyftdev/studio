@@ -12,6 +12,7 @@
  * login (Phase 2); driver/vendor/agent/realtor adopt the same two calls.
  */
 import { Platform } from 'react-native';
+import { auth } from './firebase';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
@@ -62,11 +63,15 @@ export function configureForegroundHandler(): void {
 }
 
 async function postToken(app: PushApp, token: string, platform: 'ios' | 'android'): Promise<void> {
-  await fetch(`${API_URL}/api/notifications/tokens`, {
+  const user = auth.currentUser;
+  if (!user) throw new Error('A signed-in Firebase user is required to register a push token.');
+  const idToken = await user.getIdToken();
+  const response = await fetch(`${API_URL}/api/notifications/tokens`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
     body: JSON.stringify({ platform, kind: 'expo', token, app }),
-  }).catch(() => {});
+  });
+  if (!response.ok) throw new Error(`Push token registration failed (${response.status}).`);
 }
 
 /**
@@ -114,9 +119,13 @@ export function onNotificationTap(router: { push: (href: string) => void }): { r
 }
 
 export async function revokePushToken(token: string): Promise<void> {
-  await fetch(`${API_URL}/api/notifications/tokens`, {
+  const user = auth.currentUser;
+  if (!user) return;
+  const idToken = await user.getIdToken();
+  const response = await fetch(`${API_URL}/api/notifications/tokens`, {
     method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
     body: JSON.stringify({ token }),
-  }).catch(() => {});
+  });
+  if (!response.ok) throw new Error(`Push token revocation failed (${response.status}).`);
 }
