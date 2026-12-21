@@ -39,7 +39,7 @@ export default function WalletScreen() {
         walletApi.getHistory({ limit: 8 }),
       ]);
       setWallet(walletResult.wallet || null);
-      setTransactions(historyResult.items || []);
+      setTransactions(historyResult.transactions || []);
     } catch (err: any) {
       setError(err?.message || 'Wallet information could not be loaded.');
     } finally {
