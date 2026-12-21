@@ -245,6 +245,9 @@ service cloud.firestore {
 
     // 5. Public Catalogs (Bus Routes, Agencies, eSIM Plans, Gift Card Brands, Boxo Mini Apps)
     match /routes/{docId} { allow read: if true; allow write: if isAdmin(); }
+    // Public trip catalog is read-only to customers; booking/payment mutations use Admin SDK APIs.
+    match /trips/{tripId} { allow read: if true; allow write: if isAdmin(); }
+    match /flight_trips/{tripId} { allow read: if true; allow write: if isAdmin(); }
     match /agencies/{docId} { allow read: if true; allow write: if isAdmin(); }
     match /esim_plans/{docId} { allow read: if true; allow write: if isAdmin(); }
     match /gift_card_brands/{docId} { allow read: if true; allow write: if isAdmin(); }
