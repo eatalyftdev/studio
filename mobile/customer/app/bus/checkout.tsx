@@ -31,6 +31,7 @@ export default function BusCheckout() {
   const [name, setName] = useState(user?.displayName || '');
   const [phone, setPhone] = useState((user as any)?.phoneNumber || '');
   const [payment, setPayment] = useState('wallet');
+  const [pin, setPin] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Live-subscribe to the central pricing config so changes made in
@@ -78,7 +79,11 @@ export default function BusCheckout() {
       return;
     }
     const method = PAYMENT_METHODS.find(m => m.id === payment);
-    if (!method) return;
+    if (!method || method.api !== 'wallet') return;
+    if (!/^\\d{4,6}$/.test(pin)) {
+      Alert.alert('Safe PIN required', 'Enter your 4–6 digit Safe PIN to authorize this booking.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -88,6 +93,7 @@ export default function BusCheckout() {
         passengerName: name,
         passengerPhone: phone,
         paymentMethod: method.api,
+        pin,
       });
       router.replace(`/bus/ticket/${res.bookingId}` as any);
     } catch (e: any) {
@@ -114,15 +120,33 @@ export default function BusCheckout() {
           <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="+237 6XX XXX XXX" placeholderTextColor={Colors.textMuted} keyboardType="phone-pad" />
         </View>
 
+        <Text style={styles.section}>Authorize payment</Text>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>EataLyft Safe PIN (verified securely by the server)</Text>
+          <TextInput
+            style={styles.input}
+            value={pin}
+            onChangeText={(value) => setPin(value.replace(/\\D/g, '').slice(0, 6))}
+            placeholder="Enter your Safe PIN"
+            placeholderTextColor={Colors.textMuted}
+            keyboardType="number-pad"
+            secureTextEntry
+            maxLength={6}
+            accessibilityLabel="Safe PIN"
+          />
+        </View>
+
         <Text style={styles.section}>Payment method</Text>
         {PAYMENT_METHODS.map(m => (
           <TouchableOpacity
             key={m.id}
             style={[styles.payOption, payment === m.id && styles.payOptionActive]}
             onPress={() => setPayment(m.id)}
+            disabled={m.api === 'momopay'}
+            accessibilityState={{ disabled: m.api === 'momopay', selected: payment === m.id }}
           >
             <Text style={styles.payIcon}>{m.icon}</Text>
-            <Text style={styles.payLabel}>{m.label}</Text>
+            <Text style={[styles.payLabel, m.api === 'momopay' && { opacity: 0.45 }]}>{m.label}{m.api === 'momopay' ? ' · Coming soon' : ''}</Text>
             <View style={[styles.radio, payment === m.id && styles.radioActive]} />
           </TouchableOpacity>
         ))}
