@@ -94,14 +94,41 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
   const [agencyVersions, setAgencyVersions] = React.useState<SavedVersion[]>([]);
   const [agencyLoading, setAgencyLoading] = React.useState(false);
 
+  const [membershipScope, setMembershipScope] = React.useState<{ role: string; branchId: string | null; terminalIds: string[] } | null>(null);
+
   React.useEffect(() => {
     if (!user || !firestore) return;
-    // Station sub-agents are provisioned in users; agency managers use sub_agents.
-    const profileCollection = scope === 'station' ? 'users' : 'sub_agents';
-    getDoc(doc(firestore, profileCollection, user.uid)).then((snap) => {
-      const profile = snap.exists() ? snap.data() : {};
-      setAgencyId(profile.managedAgencyId || profile.agencyId || user.uid);
-    }).catch(() => setAgencyId(user.uid));
+    let active = true;
+    (async () => {
+      try {
+        const membershipSnap = await getDoc(doc(firestore, 'agency_memberships', user.uid));
+        if (membershipSnap.exists()) {
+          const membership = membershipSnap.data();
+          if (active && membership.status !== 'inactive' && membership.status !== 'suspended') {
+            setAgencyId(String(membership.agencyId || ''));
+            setMembershipScope({
+              role: String(membership.role || ''),
+              branchId: typeof membership.branchId === 'string' ? membership.branchId : null,
+              terminalIds: Array.isArray(membership.terminalIds) ? membership.terminalIds.filter((v: unknown): v is string => typeof v === 'string') : [],
+            });
+            return;
+          }
+        }
+        const profileCollection = scope === 'station' ? 'users' : 'sub_agents';
+        const snap = await getDoc(doc(firestore, profileCollection, user.uid));
+        const profile = snap.exists() ? snap.data() : {};
+        if (active) {
+          setAgencyId(String(profile.managedAgencyId || profile.agencyId || user.uid));
+          setMembershipScope(null);
+        }
+      } catch {
+        if (active) {
+          setAgencyId(user.uid);
+          setMembershipScope(null);
+        }
+      }
+    })();
+    return () => { active = false; };
   }, [user, firestore, scope]);
 
   React.useEffect(() => {
@@ -122,7 +149,16 @@ export function ManifestsPage({ scope }: { scope: 'agency' | 'station' }) {
   }, [firestore, agencyId]);
 
   const { data: tripsRaw, isLoading } = useCollection<TripRow>(tripsQuery);
-  const trips = (tripsRaw ?? []).filter((x) => x.id !== '_init');
+  const trips = (tripsRaw ?? []).filter((x) => {
+    if (x.id === '_init') return false;
+    if (!membershipScope) return true;
+    if (membershipScope.role === 'branch_manager') return !!membershipScope.branchId && x.branchId === membershipScope.branchId;
+    if (membershipScope.role === 'terminal_agent') {
+      const terminalId = String((x as any).terminalId || (x as any).stationId || '');
+      return !!terminalId && membershipScope.terminalIds.includes(terminalId);
+    }
+    return true;
+  });
 
   const filtered = trips.filter((x) => {
     if (filterStatus !== 'all' && x.status !== filterStatus) return false;

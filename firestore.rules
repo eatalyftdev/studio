@@ -459,9 +459,30 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.agencyId == agencyId
         && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.status == 'active';
     }
-    function agencyCanWithdraw(agencyId) {
+    function agencyMemberRole(agencyId, roles) {
       return agencyMembership(agencyId)
-        && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.role in ['agency_owner', 'branch_manager'];
+        && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.role in roles;
+    }
+    function agencyOwner(agencyId) {
+      return isSignedIn() && (
+        request.auth.uid == agencyId ||
+        (exists(/databases/$(database)/documents/agencies/$(agencyId))
+          && (get(/databases/$(database)/documents/agencies/$(agencyId)).data.ownerId == request.auth.uid || get(/databases/$(database)/documents/agencies/$(agencyId)).data.managerId == request.auth.uid)) ||
+        agencyMemberRole(agencyId, ['agency_owner'])
+      );
+    }
+    function agencyBranchAccess(agencyId, branchId) {
+      return agencyOwner(agencyId) ||
+        (agencyMemberRole(agencyId, ['branch_manager'])
+          && get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.branchId == branchId);
+    }
+    function agencyTerminalAccess(agencyId, terminalId) {
+      return agencyOwner(agencyId) ||
+        (agencyMemberRole(agencyId, ['terminal_agent'])
+          && terminalId in get(/databases/$(database)/documents/agency_memberships/$(request.auth.uid)).data.terminalIds);
+    }
+    function agencyCanWithdraw(agencyId) {
+      return agencyMemberRole(agencyId, ['agency_owner', 'branch_manager']);
     }
 
     // Agencies and customers subscribe to the same canonical trips collection.
@@ -479,7 +500,9 @@ service cloud.firestore {
         resource.data.userId == request.auth.uid ||
         resource.data.bookedBy == request.auth.uid ||
         isAdmin() ||
-        agencyMembership(resource.data.agencyId)
+        agencyOwner(resource.data.agencyId) ||
+        (resource.data.branchId != null && agencyBranchAccess(resource.data.agencyId, resource.data.branchId)) ||
+        (resource.data.terminalId != null && agencyTerminalAccess(resource.data.agencyId, resource.data.terminalId))
       );
       allow create, update, delete: if false;
     }
@@ -494,19 +517,28 @@ service cloud.firestore {
     // Agents can read live balances/transactions; only owner/branch manager
     // withdrawal APIs may initiate withdrawals after server-side authorization.
     match /agency_wallets/{agencyId} {
-      allow read: if isAdmin() || agencyMembership(agencyId);
+      // Consolidated balance is visible only to the agency owner and platform staff.
+      // Branch managers receive branch-scoped financial summaries through APIs.
+      allow read: if isAdmin() || agencyOwner(agencyId);
       allow write: if false;
     }
     match /agency_wallet_ledger/{entryId} {
-      allow read: if isSignedIn() && (
-        resource.data.agencyId != null && agencyMembership(resource.data.agencyId)
-      ) || isAdmin();
+      allow read: if isAdmin() || (
+        isSignedIn() && resource.data.agencyId != null && (
+          agencyOwner(resource.data.agencyId) ||
+          (resource.data.branchId != null && agencyBranchAccess(resource.data.agencyId, resource.data.branchId)) ||
+          (resource.data.terminalId != null && agencyTerminalAccess(resource.data.agencyId, resource.data.terminalId))
+        )
+      );
       allow write: if false;
     }
     match /agency_withdrawals/{withdrawalId} {
-      allow read: if isSignedIn() && (
-        resource.data.agencyId != null && agencyMembership(resource.data.agencyId)
-      ) || isAdmin();
+      allow read: if isAdmin() || (
+        isSignedIn() && resource.data.agencyId != null && (
+          agencyOwner(resource.data.agencyId) ||
+          (resource.data.branchId != null && agencyBranchAccess(resource.data.agencyId, resource.data.branchId))
+        )
+      );
       allow write: if false;
     }
 

@@ -3,6 +3,7 @@ import { withAuth } from '@/lib/api-auth';
 import { manifestsEnabled, manifestsAllowedForAgency } from '@/lib/manifests/flag';
 import { authorizeManifestAccess } from '@/lib/manifests/policy';
 import { listAgencyManifests, listTripManifests } from '@/lib/manifests/store';
+import { getAdminFirestore } from '@/lib/firebase-admin';
 import { manifestRef } from '@/lib/manifests/server';
 import { isValidId } from '@/lib/manifests/validate';
 
@@ -34,7 +35,26 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
       if (auth.role === 'none') {
         return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
       }
-      const versions = await listAgencyManifests(agencyId);
+      let versions;
+      if (auth.role === 'manager' || auth.role === 'admin') {
+        versions = await listAgencyManifests(agencyId);
+      } else {
+        // Branch managers and terminal agents must never receive the agency-wide
+        // manifest list. Build their saved list only from trips inside their scope.
+        const db = getAdminFirestore();
+        if (!db) throw new Error('MANIFEST_DB_OFFLINE');
+        let tripsQuery = db.collection('trips').where('agencyId', '==', agencyId);
+        if (auth.role === 'branch_manager' && auth.branchId) {
+          tripsQuery = tripsQuery.where('branchId', '==', auth.branchId);
+        } else if (auth.role === 'terminal_agent' && auth.terminalIds?.length) {
+          tripsQuery = tripsQuery.where('terminalId', 'in', auth.terminalIds.slice(0, 30));
+        } else {
+          return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
+        }
+        const tripSnap = await tripsQuery.limit(50).get();
+        const scoped = await Promise.all(tripSnap.docs.map((tripDoc) => listTripManifests(tripDoc.id)));
+        versions = scoped.flat().sort((a, b) => String(b.generated_at || '').localeCompare(String(a.generated_at || ''))).slice(0, 100);
+      }
       return NextResponse.json({ versions, role: auth.role }, { headers: noStore });
     } catch (err) {
       const referenceId = manifestRef();
@@ -57,6 +77,8 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId, {
       stationId: trip.stationId,
       stationName: trip.stationName,
+      branchId: trip.branchId,
+      terminalId: trip.terminalId,
     });
     if (auth.role === 'none') {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });

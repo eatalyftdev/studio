@@ -36,6 +36,8 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     const auth = await authorizeManifestAccess(decoded.uid, manifest.agency_id, {
       stationId: trip?.stationId ?? null,
       stationName: trip?.stationName ?? null,
+      branchId: trip?.branchId ?? null,
+      terminalId: trip?.terminalId ?? null,
     });
     if (auth.role === 'none') {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });

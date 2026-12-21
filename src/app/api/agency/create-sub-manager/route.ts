@@ -103,13 +103,8 @@ export async function POST(request: NextRequest) {
       createdAt: FieldValue.serverTimestamp(),
     });
 
-    // 3. Create wallet
-    await db.collection('wallets').doc(uid).set({
-      balance: 0,
-      points: 0,
-      currency: 'XAF',
-      createdAt: FieldValue.serverTimestamp(),
-    });
+    // Agency staff share the agency's consolidated agency_wallets/{agencyId}.
+    // Never provision a personal wallets/{uid} wallet for agency operations.
 
     // 4. Create station entry under agencies/{agencyId}/stations/ (or update if name matches)
     const stationsRef = db.collection('agencies').doc(agencyId).collection('stations');
@@ -134,6 +129,23 @@ export async function POST(request: NextRequest) {
         createdAt: FieldValue.serverTimestamp(),
       });
     }
+
+    // Canonical membership is the authority for new agency staff. The
+    // legacy sub_agents record above remains temporarily for older screens.
+    await db.collection('agency_memberships').doc(uid).set({
+      uid,
+      agencyId,
+      role: 'terminal_agent',
+      branchId: null,
+      terminalIds: [stationId],
+      status: 'active',
+      name,
+      email,
+      phoneNumber: phoneNumber || '',
+      createdByUid: callerUid,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
 
     // 5. Mark/create an agencyInvites record as accepted (for UI consistency)
     await db.collection('agencyInvites').add({
