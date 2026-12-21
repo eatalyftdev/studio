@@ -444,19 +444,21 @@ export async function p2pTransfer(
   note: string,
   idempotencyKey?: string
 ): Promise<{ fromTxn: LedgerTransaction; toTxn: LedgerTransaction }> {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new Error('INVALID_AMOUNT');
+  if (!Number.isSafeInteger(feeAmount) || feeAmount < 0) throw new Error('INVALID_FEE');
+  if (fromUid === toUid) throw new Error('SELF_TRANSFER_NOT_ALLOWED');
+
   const claimKey = idempotencyKey ?? `p2p_transfer_${fromUid}_${toUid}_${amountMinor}_${generateTransactionId()}`;
   const db = getDb();
   const fromWalletRef = walletRef(fromUid);
   const toWalletRef = walletRef(toUid);
-  const fromTxRef = userTransactionsRef(fromUid).doc();
-  const toTxRef = userTransactionsRef(toUid).doc();
-  const fromTxnId = fromTxRef.id;
-  const toTxnId = toTxRef.id;
-  const now = nowTimestamp();
-   
-  const netAmount = amountMinor - feeAmount;
-  
-  const result = await db.runTransaction(async (txn) => {
+  const fromTxnId = generateTransactionId();
+  const toTxnId = generateTransactionId();
+  const reference = `P2P-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+  const at = nowTimestamp();
+  const debitTotal = amountMinor + feeAmount;
+
+  return db.runTransaction(async (txn) => {
     const priorClaim = await readIdempotencyClaim(txn, claimKey);
     if (priorClaim) {
       return {
@@ -464,86 +466,76 @@ export async function p2pTransfer(
         toTxn: priorClaim.toTxn as LedgerTransaction,
       };
     }
-    // Read both wallets
+
     const [fromWalletDoc, toWalletDoc] = await Promise.all([
       txn.get(fromWalletRef),
       txn.get(toWalletRef),
     ]);
-    
-    if (!fromWalletDoc.exists || !toWalletDoc.exists) {
-      throw new Error('One or both wallets not found');
-    }
-    
+    if (!fromWalletDoc.exists || !toWalletDoc.exists) throw new Error('WALLET_NOT_FOUND');
+
     const fromWallet = fromWalletDoc.data() as WalletData;
     const toWallet = toWalletDoc.data() as WalletData;
-    
-    // Check sufficient balance
-    if (fromWallet.availableBalanceMinor < amountMinor) {
-      throw new Error('Insufficient balance');
-    }
-    
-    // Check wallet statuses
-    if (fromWallet.status !== 'active' || toWallet.status !== 'active') {
-      throw new Error('Wallet not active');
-    }
-    
-    // Update balances
+    const fromBalance = Number(fromWallet.balanceMinor ?? 0);
+    const fromAvailable = Number(fromWallet.availableBalanceMinor ?? fromBalance);
+    const toBalance = Number(toWallet.balanceMinor ?? 0);
+    const toAvailable = Number(toWallet.availableBalanceMinor ?? toBalance);
+
+    if (fromWallet.status && fromWallet.status !== 'active') throw new Error('WALLET_NOT_ACTIVE');
+    if (toWallet.status && toWallet.status !== 'active') throw new Error('RECIPIENT_WALLET_NOT_ACTIVE');
+    if (fromAvailable < debitTotal) throw new Error('INSUFFICIENT_FUNDS');
+
     txn.update(fromWalletRef, {
-      balanceMinor: fromWallet.balanceMinor - amountMinor,
-      availableBalanceMinor: fromWallet.availableBalanceMinor - amountMinor,
-      lastTransactionAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
+      balanceMinor: fromBalance - debitTotal,
+      availableBalanceMinor: fromAvailable - debitTotal,
+      lastTransactionAt: at,
+      updatedAt: at,
     });
-    
     txn.update(toWalletRef, {
-      balanceMinor: toWallet.balanceMinor + amountMinor,
-      availableBalanceMinor: toWallet.availableBalanceMinor + amountMinor,
-      lastTransactionAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
+      balanceMinor: toBalance + amountMinor,
+      availableBalanceMinor: toAvailable + amountMinor,
+      lastTransactionAt: at,
+      updatedAt: at,
     });
-    
-    // Create sender transaction
+
     const fromTxnData: LedgerTransaction = {
       id: fromTxnId,
       uid: fromUid,
       type: 'p2p_transfer_out',
       status: 'completed',
       currency: 'XAF',
-      amountMinor: amountMinor,
-      feeMinor: 0,
+      amountMinor,
+      feeMinor: feeAmount,
       netAmountMinor: amountMinor,
-      description: `P2P transfer to ${toUid}`,
-      reference: `p2p-${Date.now()}`,
+      description: note?.trim() || `Transfer to ${toUid}`,
+      reference,
       entryType: 'p2p_transfer_out',
-      metadata: { recipientUid: toUid },
-      createdAt: nowTimestamp(),
-      completedAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
+      metadata: { recipientUid: toUid, idempotencyKey: claimKey },
+      createdAt: at,
+      completedAt: at,
+      updatedAt: at,
     };
-    
-    // Create recipient transaction
-    const toTxnId = generateTransactionId();
     const toTxnData: LedgerTransaction = {
       id: toTxnId,
       uid: toUid,
       type: 'p2p_transfer_in',
       status: 'completed',
       currency: 'XAF',
-      amountMinor: amountMinor,
+      amountMinor,
       feeMinor: 0,
       netAmountMinor: amountMinor,
-      description: `P2P transfer from ${fromUid}`,
-      reference: `p2p-${Date.now()}`,
+      description: note?.trim() || `Transfer from ${fromUid}`,
+      reference,
       entryType: 'p2p_transfer_in',
-      metadata: { senderUid: fromUid },
-      createdAt: nowTimestamp(),
-      completedAt: nowTimestamp(),
-      updatedAt: nowTimestamp(),
+      metadata: { senderUid: fromUid, idempotencyKey: claimKey },
+      createdAt: at,
+      completedAt: at,
+      updatedAt: at,
     };
-    
-    // Write transactions
-    txn.set(userTransactionsRef(fromUid).doc(fromTxnId), { ...fromTxnData, id: fromTxnId, uid: fromUid });
-    txn.set(userTransactionsRef(toUid).doc(toTxnId), { ...toTxnData, id: toTxnId, uid: toUid });
+
+    txn.set(userTransactionsRef(fromUid).doc(fromTxnId), fromTxnData);
+    txn.set(userTransactionsRef(toUid).doc(toTxnId), toTxnData);
+    txn.set(db.collection('wallet_ledger').doc(fromTxnId), fromTxnData);
+    txn.set(db.collection('wallet_ledger').doc(toTxnId), toTxnData);
 
     const claim: LedgerIdempotencyClaim = {
       idempotencyKey: claimKey,
@@ -551,20 +543,17 @@ export async function p2pTransfer(
       type: 'p2p_transfer',
       txId: fromTxnId,
       status: 'completed',
-      amountMinor,
-      balanceAfterMinor: fromWallet.balanceMinor - amountMinor,
-      availableAfterMinor: fromWallet.availableBalanceMinor - amountMinor,
-      reference: `p2p-${fromTxnId}`,
+      amountMinor: debitTotal,
+      balanceAfterMinor: fromBalance - debitTotal,
+      availableAfterMinor: fromAvailable - debitTotal,
+      reference,
       createdAt: new Date().toISOString(),
       fromTxn: fromTxnData,
       toTxn: toTxnData,
     };
     writeIdempotencyClaim(txn, claim);
-
     return { fromTxn: fromTxnData, toTxn: toTxnData };
   });
-  
-  return result;
 }
 
 /**
