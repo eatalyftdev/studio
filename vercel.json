@@ -1,9 +1,11 @@
 {
   "framework": "nextjs",
   "buildCommand": "NODE_OPTIONS=--max-old-space-size=4096 NODE_ENV=production node build-with-timing.mjs",
-  "ignoreCommand": "test \"$VERCEL_GIT_COMMIT_REF\" != \"main\" && test \"$VERCEL_GIT_COMMIT_REF\" != \"feat/bus-trip-manifests\" && test \"$VERCEL_GIT_COMMIT_REF\" != \"security/interim-admin-guards\"",
+  "ignoreCommand": "test \"$VERCEL_GIT_COMMIT_REF\" != \"main\" && test \"$VERCEL_GIT_COMMIT_REF\" != \"feat/bus-trip-manifests\" && test \"$VERCEL_GIT_COMMIT_REF\" != \"security/interim-admin-guards\" && test \"$VERCEL_GIT_COMMIT_REF\" != \"fix/manifests-trip-branch-type\"",
   "outputDirectory": ".next",
-  "regions": ["cpt1"],
+  "regions": [
+    "cpt1"
+  ],
   "crons": [
     {
       "path": "/api/fx/refresh",
