@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
-import { postBusTicketBookingSettlement } from '@/lib/payments/mariadb-ledger';
+import { settleBusWalletBooking } from '@/lib/payments/firestore-bus-settlement';
 import { verifyToken, corsHeaders, handleCors } from '@/lib/api-auth';
 import { triggerBusTicketBooked } from '@/lib/mail/triggers';
 
@@ -270,40 +270,20 @@ export async function POST(request: NextRequest) {
     });
 
     if (paymentMethod === 'wallet') {
-      let settlement;
       try {
-        settlement = await postBusTicketBookingSettlement({
+        const settlement = await settleBusWalletBooking({
           bookingId: result.bookingId,
           passengerUid: bookingUserId,
           agencyUid: result.agencyId,
           tripId,
-          tickets: result.ticketIds.map((ticketId, index) => ({
-            ticketId,
-            ticketFareMinor: Math.round(result.pricePerSeat * 100),
-            seatNumber: seatNumbers[index],
-          })),
-          idempotencyKey: `bus-booking-payment:${result.bookingId}`,
+          ticketIds: result.ticketIds,
+          seatNumbers,
+          farePerSeatMinor: Math.round(result.pricePerSeat * 100),
         });
-        if (settlement.totalPaidMinor !== Math.round(result.totalCharge * 100)) {
-          throw new Error('BUS_SETTLEMENT_TOTAL_MISMATCH');
-        }
         result.totalFare = settlement.ticketFareMinor / 100;
         result.bookingFee = settlement.platformFeeMinor / 100;
         result.totalCharge = settlement.totalPaidMinor / 100;
         (result as any).ledgerTransactionId = settlement.transactionId;
-        (result as any).ticketSettlements = settlement.tickets;
-        try {
-          await Promise.all(result.ticketIds.map((ticketId:string,index:number)=>db.collection('bus').doc(ticketId).set({
-            paymentStatus:'paid',bookingStatus:'confirmed',status:'booked',
-            ticketFareMinor:Math.round(result.pricePerSeat*100),platformFeeMinor:20000,
-            totalPaidMinor:Math.round((result.pricePerSeat+200)*100),
-            amount:result.pricePerSeat,bookingFee:200,totalCharge:result.pricePerSeat+200,
-            ledgerTransactionId:settlement.transactionId,updatedAt:Timestamp.now(),
-          },{merge:true})));
-        } catch (projectionError) {
-          // MariaDB outbox retries this projection; financial settlement remains committed.
-          console.warn('[Bus/Book] Ticket status projection deferred to outbox',projectionError);
-        }
       } catch (settlementError) {
         const reason = settlementError instanceof Error ? settlementError.message : 'BUS_SETTLEMENT_FAILED';
         try {
@@ -319,11 +299,11 @@ export async function POST(request: NextRequest) {
               });
             }
           });
-          await Promise.all(result.ticketIds.map((ticketId:string)=>db.collection('bus').doc(ticketId).delete()));
+          await Promise.all(result.ticketIds.map(ticketId => db.collection('bus').doc(ticketId).delete()));
         } catch (compensationError) {
           console.error('[Bus/Book] Reservation compensation failed', compensationError);
         }
-        return NextResponse.json({error:reason},{status:402,headers:cors});
+        return NextResponse.json({ error: reason }, { status: 402, headers: cors });
       }
     }
 
