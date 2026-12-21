@@ -26,23 +26,20 @@
                  "ios":  {
                              "supportsTablet":  false,
                              "bundleIdentifier":  "cm.eatalyft.customer",
-                             "googleServicesFile":  "./GoogleService-Info.plist",
-                             "infoPlist":  {
-                                               "NSLocationAlwaysUsageDescription":  "EataLyft needs your location for ride tracking.",
+                                         "infoPlist":  {
                                                "NSPhotoLibraryUsageDescription":  "EataLyft needs access to your photos for profile.",
                                                "NSCameraUsageDescription":  "Allow EataLyft to use your camera for Face ID security and QR ticket scanning.",
                                                "NSContactsUsageDescription":  "Allow EataLyft to access contacts so you can send money and split bills easily.",
-                                               "NSLocationWhenInUseUsageDescription":  "Allow EataLyft to access your location to find nearby bus terminals and partner agencies.",
+                                               "NSLocationWhenInUseUsageDescription":  "Allow EataLyft to detect your departure city and find bus trips leaving nearby.",
                                                "NSFaceIDUsageDescription":  "Allow EataLyft to use Face ID to unlock your wallet and approve transfers."
                                            }
                          },
                  "android":  {
                                  "adaptiveIcon":  {
                                                       "foregroundImage":  "./assets/adaptive-icon.png",
-                                                      "backgroundColor":  "#DC2626"
+                                                      "backgroundColor":  "#005C55"
                                                   },
                                  "package":  "cm.eatalyft.customer",
-                                 "googleServicesFile":  "./google-services.json",
                                  "permissions":  [
                                                      "android.permission.CAMERA",
                                                      "android.permission.READ_CONTACTS",
@@ -65,13 +62,13 @@
                                      "expo-notifications",
                                      {
                                          "icon":  "./assets/notification-icon.png",
-                                         "color":  "#DC2626"
+                                         "color":  "#005C55"
                                      }
                                  ],
                                  [
                                      "expo-location",
                                      {
-                                         "locationAlwaysAndWhenInUsePermission":  "EataLyft needs your location to connect you with drivers."
+                                         "locationWhenInUsePermission":  "Allow EataLyft to detect your departure city and find bus trips leaving nearby."
                                      }
                                  ],
                                  [
@@ -87,13 +84,11 @@
                              ],
                  "scheme":  "eatalyft",
                  "extra":  {
-                               "eas":  {
-                                           "projectId":  "YOUR_EAS_PROJECT_ID"
-                                       }
+                               "eas":  {}
                            },
                  "notification":  {
                                       "icon":  "./assets/icon.png",
-                                      "color":  "#E31E24"
+                                      "color":  "#005C55"
                                   }
              }
 }
