@@ -461,8 +461,18 @@ export async function p2pTransfer(
   return db.runTransaction(async (txn) => {
     const priorClaim = await readIdempotencyClaim(txn, claimKey);
     if (priorClaim) {
+      const priorFromTxn = priorClaim.fromTxn as LedgerTransaction | undefined;
+      const priorRecipientUid = priorFromTxn?.metadata?.recipientUid;
+      if (
+        priorClaim.uid !== fromUid ||
+        Number(priorClaim.amountMinor) !== amountMinor ||
+        priorRecipientUid !== toUid ||
+        !priorClaim.toTxn
+      ) {
+        throw new Error('IDEMPOTENCY_KEY_CONFLICT');
+      }
       return {
-        fromTxn: priorClaim.fromTxn as LedgerTransaction,
+        fromTxn: priorFromTxn as LedgerTransaction,
         toTxn: priorClaim.toTxn as LedgerTransaction,
       };
     }
