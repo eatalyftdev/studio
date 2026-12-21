@@ -8,7 +8,8 @@ import { useAuthStore } from '@shared/store';
 import { useRouter } from 'expo-router';
 
 function money(amountMinor: number | undefined, currency = 'XAF'): string {
-  const amount = Number(amountMinor || 0) / 100;
+  const raw = Number(amountMinor || 0);
+  const amount = currency === 'XAF' ? raw : raw / 100;
   return `${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}`;
 }
 
