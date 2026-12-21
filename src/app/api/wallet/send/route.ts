@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   if (preflight) return preflight;
   const auth = await verifyToken(request);
   if ('error' in auth) return auth.error;
-  const uid = auth.decoded.uid;
+  const uid = auth.uid;
 
   let body: unknown;
   try { body = await request.json(); } catch {
@@ -38,11 +38,11 @@ export async function POST(request: NextRequest) {
   const directory = await db.collection('wallet_directory').doc(input.recipientWalletId.toUpperCase()).get();
   if (!directory.exists) return NextResponse.json({ error: 'RECIPIENT_NOT_FOUND' }, { status: 404 });
   const recipientUid = String(directory.data()?.uid || '');
-  if (!recipientUid || recipientUid === decoded.uid) {
+  if (!recipientUid || recipientUid === uid) {
     return NextResponse.json({ error: 'INVALID_RECIPIENT' }, { status: 400 });
   }
 
-  const pinRef = db.doc(`users/${decoded.uid}/security/credentials`);
+  const pinRef = db.doc(`users/${uid}/security/credentials`);
   const now = Date.now();
   const pinResult = await db.runTransaction(async (tx) => {
     const snap = await tx.get(pinRef);
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await p2pTransfer(
-      decoded.uid,
+      uid,
       recipientUid,
       input.amountMinor,
       transferFee(input.amountMinor),
