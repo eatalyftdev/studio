@@ -93,7 +93,7 @@ export default function WalletSendScreen() {
     setErrorMsg(null);
     setSuccessMsg(null);
     if (!recipient.trim()) {
-      setErrorMsg('Enter a valid recipient Wallet ID or phone number.');
+      setErrorMsg('Enter a valid recipient Wallet ID.');
       return;
     }
     if (amountNum <= 0) {
