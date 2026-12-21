@@ -56,10 +56,10 @@ export function initMobileAnalytics(): void {
 
 export function identifyMobileUser(uid: string, role?: string): void {
   if (!uid) return;
-  void send('$identify', {
-    $anon_distinct_id: undefined,
+  void getDistinctId().then((anonymousId) => send('$identify', {
+    $anon_distinct_id: anonymousId,
     $set: { user_role: role || 'customer', app: 'customer' },
-  }, uid);
+  }, uid));
 }
 
 export function captureMobileEvent(event: string, properties: Record<string, unknown> = {}): void {
@@ -70,8 +70,7 @@ export function captureMobileException(error: unknown, context: Record<string, u
   const value = error instanceof Error ? error : new Error(String(error));
   void send('mobile_app_exception', {
     error_name: value.name,
-    error_message: value.message.slice(0, 500),
-    error_stack: value.stack?.slice(0, 3000),
+    error_message: value.message.slice(0, 300),
     ...context,
   });
 }
