@@ -80,3 +80,24 @@ test('mobile i18n has no FR gaps and falls back to EN', () => {
   assert.equal(translate('fr', 'no.such.key'), 'no.such.key');
   assert.equal(translate('en', 'kyc_tier_locked', { tier: 2 }), 'Requires identity tier 2');
 });
+
+import { existsSync, readFileSync } from 'node:fs';
+
+test('mobile P2P wallet contract has a matching Firebase backend route', () => {
+  const mobileApi = readFileSync('mobile/shared/api.ts', 'utf8');
+  assert.match(mobileApi, /'\\/api\\/wallet\\/send'/);
+  assert.equal(existsSync('src/app/api/wallet/send/route.ts'), true);
+});
+
+test('customer Safe PIN verification is server-backed', () => {
+  const secureAuth = readFileSync('mobile/customer/hooks/useSecureAuth.ts', 'utf8');
+  const setup = readFileSync('mobile/customer/app/signup/pin.tsx', 'utf8');
+  assert.match(secureAuth, /\\/api\\/user\\/security\\/pin/);
+  assert.match(setup, /action: 'set'/);
+  assert.doesNotMatch(secureAuth, /getItemAsync\\(['"]eatalyft_pin/);
+});
+
+test('mutating mobile API requests are not automatically replayed', () => {
+  const mobileApi = readFileSync('mobile/shared/api.ts', 'utf8');
+  assert.match(mobileApi, /const retryable = \\(options\\.method \\|\\| 'GET'\\)\\.toUpperCase\\(\\) === 'GET'/);
+});
