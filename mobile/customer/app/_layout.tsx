@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthListener, useNotifications } from '@shared/hooks';
 import { useAuthStore } from '@shared/store';
-import { onNotificationTap } from '@shared/push';
+import { onNotificationTap, configureForegroundHandler } from '@shared/push';
 import { ensurePushWithPrePrompt } from '@shared/permissions';
 import { useRef } from 'react';
 import { initMobileAnalytics, identifyMobileUser } from '@shared/analytics';
@@ -39,6 +39,7 @@ function RootNavigator() {
   }, [initCurrency, initLocale]);
 
   useEffect(() => {
+    configureForegroundHandler();
     initMobileAnalytics();
   }, []);
 
