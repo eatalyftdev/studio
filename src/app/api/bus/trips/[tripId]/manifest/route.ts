@@ -10,7 +10,6 @@ import { isValidId } from '@/lib/manifests/validate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-// PDF generation (pdf-lib + QR) plus a logo fetch needs headroom on serverless.
 export const maxDuration = 60;
 
 const noStore = { 'Cache-Control': 'no-store' };
@@ -23,10 +22,15 @@ function slug(s: string): string {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'na';
 }
 
-/**
- * GET /api/bus/trips/[tripId]/manifest — JSON preview (grouping + totals).
- * Auth per C2 (server-checked). Sub-agents get scoped amounts.
- */
+function tripScope(trip: Awaited<ReturnType<typeof loadTripContext>>) {
+  return {
+    stationId: trip?.stationId ?? null,
+    stationName: trip?.stationName ?? null,
+    branchId: trip?.branchId ?? null,
+    terminalId: trip?.terminalId ?? null,
+  };
+}
+
 export const GET = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
   if (!manifestsEnabled()) {
     return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
@@ -41,10 +45,7 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
     if (!manifestsAllowedForAgency(trip.agencyId)) {
       return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
     }
-    const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId, {
-      stationId: trip.stationId,
-      stationName: trip.stationName,
-    });
+    const auth = await authorizeManifestAccess(decoded.uid, trip.agencyId, tripScope(trip));
     if (auth.role === 'none') {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
     }
@@ -100,6 +101,9 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
         origin: trip.origin, destination: trip.destination,
         departure: formatDouala(trip.departureAtMs),
         busId: trip.busId, plate: trip.plate, capacity: trip.capacity,
+        fareXaf: trip.fareXaf, busType: trip.busType,
+        availableSeats: trip.availableSeats, branchId: trip.branchId,
+        terminalId: trip.terminalId, terminalName: trip.terminalName,
       },
       groups: built.groups,
       totals: built.totals,
@@ -119,11 +123,6 @@ export const GET = withAuth(async (request: NextRequest, decoded: { uid: string 
   }
 }, { rateLimitConfig: { max: 30, windowMs: 60_000 } });
 
-/**
- * POST /api/bus/trips/[tripId]/manifest — generate + save a snapshot.
- * Idempotent: same data hash returns the existing version (double clicks
- * collapse). Stores items + PDF, returns the manifest id.
- */
 export const POST = withAuth(async (request: NextRequest, decoded: { uid: string }) => {
   if (!manifestsEnabled()) {
     return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
@@ -138,16 +137,11 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     if (!manifestsAllowedForAgency(trip.agencyId)) {
       return NextResponse.json({ error: 'MANIFESTS_DISABLED' }, { status: 403, headers: noStore });
     }
-    const authPost = await authorizeManifestAccess(decoded.uid, trip.agencyId, {
-      stationId: trip.stationId,
-      stationName: trip.stationName,
-    });
-    // Only managers and admins mint snapshots; sub-agents preview/download.
-    if (authPost.role !== 'manager' && authPost.role !== 'admin') {
+    const authPost = await authorizeManifestAccess(decoded.uid, trip.agencyId, tripScope(trip));
+    if (!['manager', 'branch_manager', 'admin'].includes(authPost.role)) {
       return NextResponse.json({ error: 'MANIFEST_FORBIDDEN' }, { status: 403, headers: noStore });
     }
     const tickets = await loadTripTickets(tripId);
-    // Snapshots always store the FULL manifest (scoping is a read concern).
     const built = buildManifest(tickets, trip.agencyId);
     const occ = occupancy(built.sold, trip.capacity);
 
@@ -162,16 +156,19 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
         departure: formatDouala(trip.departureAtMs),
         busId: trip.busId, plate: trip.plate, capacity: trip.capacity,
         agencyName: trip.agencyName, excludedCount: built.excludedCount,
+        branchId: trip.branchId, terminalId: trip.terminalId,
+        terminalName: trip.terminalName, busType: trip.busType,
+        fareXaf: trip.fareXaf,
       },
       totals: { ...built.totals, sold: built.sold, free: occ.free, occupancyPct: occ.pct },
       items: built.groups.flatMap((g) => g.tickets.map((r) => ({
         ticketId: r.ticketId, seat: r.seat, name: r.name, phone: r.phone,
         reference: r.reference, method: r.method, amountXaf: r.amountXaf,
         soldByUserId: r.soldByUserId, soldByName: r.soldByName, source: r.source,
+        branchId: r.branchId ?? trip.branchId, terminalId: r.terminalId ?? trip.terminalId,
       }))),
     });
 
-    // PDF (reused when this exact version already has one).
     if (!manifest.pdf_path) {
       const agencyLogo = await loadAgencyLogoBytes(trip.agencyLogoUrl);
       const bytes = await buildManifestPdf({
@@ -189,7 +186,7 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
         manifestId: manifest.id,
         version: manifest.version,
         hash: built.hash,
-        generatedBy: `${decoded.uid} (manager)`,
+        generatedBy: `${decoded.uid} (${authPost.role})`,
         generatedAt: new Date().toISOString(),
         verifyUrl: `${appUrl()}/verify/manifest/${manifest.id}`,
         excludedCount: built.excludedCount,
@@ -221,5 +218,3 @@ export const POST = withAuth(async (request: NextRequest, decoded: { uid: string
     return NextResponse.json({ error: 'MANIFEST_FAILED', referenceId }, { status: 500, headers: noStore });
   }
 }, { rateLimitConfig: { max: 10, windowMs: 60_000 } });
-
-
