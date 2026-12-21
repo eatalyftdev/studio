@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
       input.amountMinor,
       0,
       input.note || '',
-      input.idempotencyKey,
+      `${uid}:${input.idempotencyKey}`,
     );
     return NextResponse.json({
       success: true,
