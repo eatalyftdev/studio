@@ -13,6 +13,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Colors, Fonts, Spacing, BorderRadius } from './theme';
 import { logger } from './logger';
 import { reportError } from './sentry';
+import { captureMobileException } from './analytics';
 
 interface Props {
   children: React.ReactNode;
@@ -33,6 +34,7 @@ class ErrorBoundaryImpl extends React.Component<Props, State> {
   componentDidCatch(error: Error): void {
     logger.error('ui', 'render-crash', { message: error.message });
     reportError(error, { app: this.props.appName ?? 'mobile' });
+    captureMobileException(error, { app: this.props.appName ?? 'mobile', boundary: 'react-render' });
   }
 
   render(): React.ReactNode {
