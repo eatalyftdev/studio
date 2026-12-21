@@ -1,4 +1,4 @@
-name: customer-android-validation
+name: customer-cross-platform-validation
 
 on:
   push:
@@ -7,6 +7,12 @@ on:
     paths:
       - 'mobile/customer/**'
       - 'mobile/shared/**'
+      - 'src/app/api/wallet/**'
+      - 'src/app/api/user/security/**'
+      - 'src/lib/firestore-ledger.ts'
+      - 'src/lib/security/**'
+      - 'tests/**'
+      - 'firestore.rules'
       - '.github/workflows/customer-android-validation.yml'
   workflow_dispatch:
 
@@ -14,13 +20,38 @@ permissions:
   contents: read
 
 concurrency:
-  group: customer-android-validation-${{ github.ref }}
+  group: customer-cross-platform-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  validate-and-bundle:
+  backend-contracts:
+    name: Backend typecheck and contract tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: TypeScript validation
+        run: npm run typecheck
+
+      - name: Run unit and contract tests
+        run: npm test
+
+  mobile-android-ios:
+    name: Expo Android and iOS validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile/customer
@@ -44,8 +75,20 @@ jobs:
       - name: Run Expo Doctor
         run: npx expo-doctor
 
+      - name: Validate resolved Expo configuration
+        run: npx expo config --type public
+
       - name: TypeScript validation
         run: npx tsc --noEmit
 
       - name: Export Android JavaScript bundle
         run: npx expo export --platform android --output-dir dist-android
+
+      - name: Export iOS JavaScript bundle
+        run: npx expo export --platform ios --output-dir dist-ios
+
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Generate iOS native project
+        run: npx expo prebuild --platform ios --no-install
