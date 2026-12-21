@@ -54,10 +54,34 @@ export function subscribeTripSeats(
   tripId: string,
   callback: (trip: BusTrip) => void
 ): Unsubscribe {
-  return onSnapshot(doc(db, 'busTrips', tripId), (snap) => {
-    if (snap.exists()) {
-      callback({ ...(snap.data() as Omit<BusTrip, 'id'>), id: snap.id });
-    }
+  // The booking API and agency desk write to the canonical `trips`
+  // collection. Subscribe to that same document so web seats reflect agency
+  // sales and online reservations from the same Firestore stream.
+  return onSnapshot(doc(db, 'trips', tripId), (snap) => {
+    if (!snap.exists()) return;
+    const raw = snap.data() as Record<string, any>;
+    const booked = new Set<string>(Array.isArray(raw.bookedSeats) ? raw.bookedSeats : []);
+    const pending = new Set<string>(Array.isArray(raw.pendingSeats) ? raw.pendingSeats : []);
+    const configuredSeats = Array.isArray(raw.seats) ? raw.seats : [];
+    const totalSeats = Number(raw.totalSeats ?? configuredSeats.length ?? 0);
+    const generatedSeats = configuredSeats.length ? configuredSeats : Array.from({ length: totalSeats }, (_, i) => ({
+      seatNumber: `S${i + 1}`, seatType: 'standard', deck: 'lower', row: Math.floor(i / 4), position: i % 4,
+    }));
+    const seats = generatedSeats.map((seat: any) => ({
+      ...seat,
+      status: booked.has(String(seat.seatNumber)) ? 'booked'
+        : pending.has(String(seat.seatNumber)) ? 'reserved'
+        : seat.status === 'blocked' ? 'blocked' : 'available',
+    }));
+    callback({
+      ...raw,
+      id: snap.id,
+      seats,
+      baseFare: Number(raw.price ?? raw.baseFare ?? 0),
+      availableSeats: Math.max(0, totalSeats - booked.size - pending.size),
+      from: raw.origin ?? raw.from ?? '',
+      to: raw.destination ?? raw.to ?? '',
+    } as BusTrip);
   });
 }
 
