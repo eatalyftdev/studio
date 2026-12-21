@@ -3,6 +3,8 @@ import { verifyToken } from '@/lib/api-auth';
 import { initiateMavianceWithdrawal, normalizeCameroonPhone } from '@/lib/payments/maviance';
 import { processMavianceWithdrawal } from '@/lib/firestore-ledger';
 import crypto from 'crypto';
+import { getAdminFirestore } from '@/lib/firebase-admin';
+import { verifySafePinHash, SAFE_PIN_LOCKOUT_MS } from '@/lib/security/safe-pin';
 
 /**
  * POST /api/payments/maviance/withdraw
@@ -140,16 +142,29 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// Placeholder for Safe PIN verification
-// In production, this would verify against stored PBKDF2/AES-256-GCM encrypted PIN
+// Safe PIN verification is server-side only. The stored verifier is one-way;
+// plaintext PINs are never persisted or returned to the client.
 async function verifySafePin(userId: string, pin: string): Promise<boolean> {
-  // TODO: Implement actual PIN verification against encrypted store
-  // For now, return true for development
-  if (process.env.NODE_ENV === 'development') return true;
-  
-  // TODO: Implement actual verification
-  // const storedHash = await getUserPinHash(userId);
-  // return verifyPinHash(pin, storedHash);
-  
-  return false; // Secure default: reject in production
+  const db = getAdminFirestore();
+  if (!db) return false;
+  const ref = db.doc(`users/${userId}/security/credentials`);
+  const now = Date.now();
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return false;
+    const data = snap.data() || {};
+    if (Number(data.lockoutUntil || 0) > now) return false;
+    const valid = verifySafePinHash(pin, String(data.pinSalt || ''), String(data.pinHash || ''));
+    if (!valid) {
+      const attempts = Number(data.failedAttempts || 0) + 1;
+      tx.set(ref, {
+        failedAttempts: attempts >= 3 ? 0 : attempts,
+        lockoutUntil: attempts >= 3 ? now + SAFE_PIN_LOCKOUT_MS : 0,
+        updatedAt: new Date().toISOString(),
+      }, { merge: true });
+      return false;
+    }
+    tx.set(ref, { failedAttempts: 0, lockoutUntil: 0, lastVerifiedAt: new Date().toISOString() }, { merge: true });
+    return true;
+  });
 }
