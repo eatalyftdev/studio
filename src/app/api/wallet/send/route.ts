@@ -4,6 +4,7 @@ import { verifyToken, handleCors } from '@/lib/api-auth';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { p2pTransfer } from '@/lib/firestore-ledger';
 import { verifySafePinHash, SAFE_PIN_LOCKOUT_MS } from '@/lib/security/safe-pin';
+import { transferFee } from '@/lib/wallet/fees';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
       decoded.uid,
       recipientUid,
       input.amountMinor,
-      0,
+      transferFee(input.amountMinor),
       input.note || '',
       `${uid}:${input.idempotencyKey}`,
     );
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
       transactionId: result.fromTxn.id,
       recipientTransactionId: result.toTxn.id,
       amountMinor: input.amountMinor,
-      feeMinor: 0,
+      feeMinor: transferFee(input.amountMinor),
       currency: 'XAF',
     });
   } catch (error) {
