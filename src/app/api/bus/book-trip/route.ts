@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
-import { dbQuery } from '@/lib/db/mysql';
-import type { RowDataPacket } from 'mysql2/promise';
 import { postBusTicketBookingSettlement } from '@/lib/payments/mariadb-ledger';
 import { verifyToken, corsHeaders, handleCors } from '@/lib/api-auth';
 import { triggerBusTicketBooked } from '@/lib/mail/triggers';
@@ -102,17 +100,17 @@ export async function POST(request: NextRequest) {
   });
   if (!pinCheck.valid) return NextResponse.json(pinCheck, { status: pinCheck.status, headers: cors });
 
-  // Resolve the authenticated profile and assigned role from MariaDB.
-  const bookingUserRows = await dbQuery<(RowDataPacket & {role_slug:string;full_name:string;email:string|null})[]>(
-    `SELECT r.slug AS role_slug,u.full_name,u.email FROM users u
-     INNER JOIN user_roles ur ON ur.uid=u.uid AND ur.status='active'
-     INNER JOIN roles r ON r.id=ur.role_id
-     WHERE u.uid=? AND u.status='active' ORDER BY ur.is_primary DESC LIMIT 1`,
-    [bookingUserId],
-  );
-  if (!bookingUserRows[0]) return NextResponse.json({error:'USER_PROFILE_NOT_FOUND'},{status:403,headers:cors});
-  const bookingUserRole: string = bookingUserRows[0].role_slug;
-  const subAgentName: string = bookingUserRows[0].full_name || bookingUserRows[0].email || '';
+  // Firebase profile is the source of truth for mobile customer identity and role.
+  const bookingUserSnap = await db.collection('users').doc(bookingUserId).get();
+  if (!bookingUserSnap.exists) {
+    return NextResponse.json({ error: 'USER_PROFILE_NOT_FOUND' }, { status: 403, headers: cors });
+  }
+  const bookingUserProfile = bookingUserSnap.data() || {};
+  if (bookingUserProfile.status === 'disabled' || bookingUserProfile.status === 'suspended') {
+    return NextResponse.json({ error: 'USER_ACCOUNT_INACTIVE' }, { status: 403, headers: cors });
+  }
+  const bookingUserRole = String(bookingUserProfile.role || 'customer');
+  const subAgentName = String(bookingUserProfile.displayName || bookingUserProfile.fullName || bookingUserProfile.email || '');
 
   try {
     const result = await db.runTransaction(async (tx) => {
