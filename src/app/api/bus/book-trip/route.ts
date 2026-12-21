@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
       message: 'Mobile Money bus checkout is not yet connected to a confirmed provider payment flow. No seat has been booked.',
     }, { status: 501, headers: cors });
   }
-  if (!/^\\d{4,6}$/.test(String(body.pin || ''))) {
+  if (!/^\d{4,6}$/.test(String(body.pin || ''))) {
     return NextResponse.json({ error: 'A valid Safe PIN is required.' }, { status: 400, headers: cors });
   }
 
