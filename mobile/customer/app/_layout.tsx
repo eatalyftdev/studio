@@ -6,7 +6,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthListener, useNotifications } from '@shared/hooks';
 import { useAuthStore } from '@shared/store';
-import { registerForPushNotifications, onNotificationTap } from '@shared/push';
+import { onNotificationTap } from '@shared/push';
+import { ensurePushWithPrePrompt } from '@shared/permissions';
+import { useRef } from 'react';
 import { useCurrencyStore } from '@shared/fx';
 import { useLocaleStore } from '@shared/locale';
 import { ErrorBoundary } from '@shared/ErrorBoundary';
@@ -34,12 +36,19 @@ function RootNavigator() {
     initLocale().catch(() => {});
   }, [initCurrency, initLocale]);
 
-  // Register a device token only after Firebase has restored an authenticated
-  // customer and the user has already granted notification permission.
+  // Ask contextually after sign-in, never during cold app startup. The
+  // helper respects "Not now" and registers only after OS permission is granted.
+  const pushPromptedRef = useRef(false);
   useEffect(() => {
-    if (!user?.uid) return;
-    registerForPushNotifications('customer').catch((error) => {
-      console.warn('[push] customer token registration failed:', error);
+    if (!user?.uid || pushPromptedRef.current) return;
+    pushPromptedRef.current = true;
+    ensurePushWithPrePrompt('customer', {
+      title: 'Stay updated with EataLyft',
+      body: 'Receive bus ticket updates, payment confirmations and important account alerts.',
+      allowLabel: 'Enable notifications',
+      laterLabel: 'Not now',
+    }).catch((error) => {
+      console.warn('[push] customer notification setup failed:', error);
     });
   }, [user?.uid]);
 
