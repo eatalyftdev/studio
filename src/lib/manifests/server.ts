@@ -1,7 +1,6 @@
 /**
- * Manifest server helpers — Firestore reads, trip context, ticket mapping.
- * Authorization lives in policy.ts; storage writes go through supabase.ts
- * (service role). No payment logic here.
+ * Manifest server helpers — Firestore reads, trip context and ticket mapping.
+ * Firebase Storage/Firestore are authoritative; no Supabase dependency.
  */
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { sniffImageType } from './logo';
@@ -11,7 +10,6 @@ export interface TripContext {
   tripId: string;
   agencyId: string;
   agencyName: string;
-  /** Public URL of the agency logo (shown in the on-screen + PDF header). */
   agencyLogoUrl: string | null;
   origin: string;
   destination: string;
@@ -19,8 +17,14 @@ export interface TripContext {
   busId: string;
   plate: string;
   capacity: number;
-  stationId?: string | null;
-  stationName?: string | null;
+  fareXaf: number | null;
+  busType: string | null;
+  availableSeats: number | null;
+  branchId: string | null;
+  terminalId: string | null;
+  terminalName: string | null;
+  stationId: string | null;
+  stationName: string | null;
 }
 
 function msOf(v: unknown): number | null {
@@ -55,7 +59,7 @@ export async function loadTripContext(tripId: string): Promise<TripContext | nul
   const snap = await db.collection('trips').doc(tripId).get();
   if (!snap.exists) return null;
   const t = snap.data()!;
-  const capacity = Number(t.totalSeats ?? 0);
+  const capacity = Number(t.totalSeats ?? t.seatCapacity ?? 0);
   let agencyName = String(t.agencyName ?? 'Agency');
   let agencyLogoUrl: string | null = null;
   try {
@@ -64,27 +68,35 @@ export async function loadTripContext(tripId: string): Promise<TripContext | nul
       if (aSnap.exists) {
         const a = aSnap.data()!;
         agencyName = String(a.businessName ?? a.name ?? agencyName);
-        // The uploaded agency picture may live under any of these fields
-        // (profile editor writes `logoUrl`); use the first https one.
-        const url =
-          a.logoUrl ?? a.logo ?? a.avatarUrl ?? a.photoURL ?? a.profilePictureUrl ?? a.imageUrl;
+        const url = a.logoUrl ?? a.logo ?? a.avatarUrl ?? a.photoURL ?? a.profilePictureUrl ?? a.imageUrl;
         if (typeof url === 'string' && /^https?:\/\//i.test(url)) agencyLogoUrl = url;
       }
     }
   } catch { /* name/logo fallback stands */ }
+
+  const availableRaw = t.availableSeats;
+  const availableSeats = Number.isFinite(Number(availableRaw)) ? Number(availableRaw) : null;
+  const terminalId = t.terminalId ? String(t.terminalId) : (t.stationId ? String(t.stationId) : null);
+  const terminalName = t.terminalName ? String(t.terminalName) : (t.stationName ? String(t.stationName) : null);
   return {
     tripId,
     agencyId: String(t.agencyId ?? ''),
     agencyName,
     agencyLogoUrl,
-    origin: String(t.origin ?? 'Unknown'),
-    destination: String(t.destination ?? 'Unknown'),
+    origin: String(t.origin ?? t.departureCity ?? 'Unknown'),
+    destination: String(t.destination ?? t.destinationCity ?? 'Unknown'),
     departureAtMs: msOf(t.departureAt ?? t.departureDate),
-    busId: String(t.busNumber ?? '—'),
+    busId: String(t.busNumber ?? t.busId ?? '—'),
     plate: String(t.plateNumber ?? t.licensePlate ?? '—'),
     capacity: Number.isFinite(capacity) ? capacity : 0,
-    stationId: t.stationId ? String(t.stationId) : null,
-    stationName: t.stationName ? String(t.stationName) : null,
+    fareXaf: Number.isFinite(Number(t.fare ?? t.price ?? t.amount)) ? Number(t.fare ?? t.price ?? t.amount) : null,
+    busType: t.busType ? String(t.busType) : (t.vehicleType ? String(t.vehicleType) : null),
+    availableSeats,
+    branchId: t.branchId ? String(t.branchId) : null,
+    terminalId,
+    terminalName,
+    stationId: terminalId,
+    stationName: terminalName,
   };
 }
 
@@ -97,29 +109,27 @@ export async function loadTripTickets(tripId: string): Promise<ManifestTicketInp
     return {
       id: d.id,
       seatNumber: String(t.seatNumber ?? ''),
-      customerName: String(t.customerName ?? 'Anonymous'),
-      customerPhone: String(t.customerPhone ?? t.phone ?? ''),
+      customerName: String(t.customerName ?? t.passengerName ?? 'Anonymous'),
+      customerPhone: String(t.customerPhone ?? t.phone ?? t.passengerPhone ?? ''),
       ticketCode: String(t.ticketCode ?? d.id),
       paymentMethod: String(t.paymentMethod ?? 'cash'),
       amountXaf: Number(t.totalCharge ?? t.price ?? t.amount ?? 0),
       paymentStatus: String(t.paymentStatus ?? 'pending'),
       bookingStatus: t.bookingStatus ? String(t.bookingStatus) : undefined,
       status: t.status ? String(t.status) : undefined,
-      subAgentId: t.subAgentId ? String(t.subAgentId) : null,
-      subAgentName: t.subAgentName ? String(t.subAgentName) : null,
+      subAgentId: t.sellingAgentUid ? String(t.sellingAgentUid) : (t.subAgentId ? String(t.subAgentId) : null),
+      subAgentName: t.sellingAgentName ? String(t.sellingAgentName) : (t.subAgentName ? String(t.subAgentName) : null),
       bookedBy: t.bookedBy ? String(t.bookedBy) : undefined,
       bookedByRole: t.bookedByRole ? String(t.bookedByRole) : undefined,
-      stationName: t.stationName ? String(t.stationName) : undefined,
+      stationName: t.terminalName ? String(t.terminalName) : (t.stationName ? String(t.stationName) : undefined),
       agencyId: t.agencyId ? String(t.agencyId) : undefined,
+      branchId: t.branchId ? String(t.branchId) : undefined,
+      terminalId: t.terminalId ? String(t.terminalId) : (t.stationId ? String(t.stationId) : undefined),
     };
   });
 }
 
-/**
- * Fetch logo bytes for the PDF header. Best-effort: any failure (timeout,
- * non-image, >1 MB) returns null and the PDF falls back to an initials badge.
- * Never trusted as an arbitrary URL fetch target beyond http(s) + size cap.
- */
+/** Fetch validated PNG/JPEG agency logo bytes for the PDF header. */
 export async function loadAgencyLogoBytes(url: string | null): Promise<Uint8Array | null> {
   if (!url || !/^https?:\/\//i.test(url)) return null;
   const controller = new AbortController();
@@ -131,9 +141,6 @@ export async function loadAgencyLogoBytes(url: string | null): Promise<Uint8Arra
     if (len > 1_048_576) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.byteLength === 0 || buf.byteLength > 1_048_576) return null;
-    // Defense-in-depth: the manifest header/PDF only ever renders a real
-    // PNG or JPEG. If the stored logoUrl points at an SVG (or anything else,
-    // e.g. via a legacy unvalidated upload), fall back to the initials badge.
     const kind = sniffImageType(buf);
     if (kind !== 'png' && kind !== 'jpeg') return null;
     return buf;
@@ -144,7 +151,6 @@ export async function loadAgencyLogoBytes(url: string | null): Promise<Uint8Arra
   }
 }
 
-/** Short opaque reference id for server errors (PII-free). */
 export function manifestRef(): string {
   return `MNF-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 0xffff).toString(16).toUpperCase().padStart(4, '0')}`;
 }
