@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import * as ExpoLinking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -8,7 +8,6 @@ import { useAuthListener, useNotifications } from '@shared/hooks';
 import { useAuthStore } from '@shared/store';
 import { onNotificationTap, configureForegroundHandler } from '@shared/push';
 import { ensurePushWithPrePrompt } from '@shared/permissions';
-import { useRef } from 'react';
 import { initMobileAnalytics, identifyMobileUser } from '@shared/analytics';
 import { useCurrencyStore } from '@shared/fx';
 import { useLocaleStore } from '@shared/locale';
@@ -19,19 +18,28 @@ import { EataThemeProvider, useEataTheme } from '../theme/provider';
 SplashScreen.preventAutoHideAsync();
 
 initSentry(process.env.EXPO_PUBLIC_SENTRY_DSN);
+
 export default function RootLayout() {
-  return <EataThemeProvider><RootNavigator /></EataThemeProvider>;
+  return (
+    <EataThemeProvider>
+      <RootNavigator />
+    </EataThemeProvider>
+  );
 }
 
 function RootNavigator() {
   useAuthListener(['users']);
   useNotifications();
+
   const { mode } = useEataTheme();
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
   const { isLoading, user } = useAuthStore();
-  const initCurrency = useCurrencyStore((s) => s.init);
-  const initLocale = useLocaleStore((s) => s.init);
+  const initCurrency = useCurrencyStore((state) => state.init);
+  const initLocale = useLocaleStore((state) => state.init);
+  const pendingProtectedRoute = useRef<string | null>(null);
+  const pushPromptedRef = useRef(false);
 
   useEffect(() => {
     initCurrency().catch(() => {});
@@ -47,9 +55,7 @@ function RootNavigator() {
     if (user?.uid) identifyMobileUser(user.uid, user.role);
   }, [user?.uid, user?.role]);
 
-  // Ask contextually after sign-in, never during cold app startup. The
-  // helper respects "Not now" and registers only after OS permission is granted.
-  const pushPromptedRef = useRef(false);
+  // Ask contextually after sign-in, never during cold app startup.
   useEffect(() => {
     if (!user?.uid || pushPromptedRef.current) return;
     pushPromptedRef.current = true;
@@ -63,7 +69,6 @@ function RootNavigator() {
     });
   }, [user?.uid]);
 
-  // Notification deep links are registered once at the navigation root.
   useEffect(() => {
     const subscription = onNotificationTap({
       push: (href: string) => router.push(href as never),
@@ -71,10 +76,9 @@ function RootNavigator() {
     return () => subscription.remove();
   }, [router]);
 
-  // Deep-link resume: eatalyft://signup → restart at the phone step
-  // (server owns the real state; the client never trusts the link).
+  // Signup deep links restart the server-controlled phone verification flow.
   useEffect(() => {
-    const sub = ExpoLinking.addEventListener('url', ({ url }) => {
+    const subscription = ExpoLinking.addEventListener('url', ({ url }) => {
       if (url.startsWith('eatalyft://signup')) {
         // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require
         const { useSignupStore } = require('@shared/signup') as typeof import('@shared/signup');
@@ -82,23 +86,34 @@ function RootNavigator() {
         router.push('/signup/phone' as never);
       }
     });
-    return () => sub.remove();
+    return () => subscription.remove();
   }, [router]);
 
-  // Guard protected customer routes using the canonical Firebase SDK session.
-  // Keep onboarding/signup available before authentication and PIN setup after signup.
+  // Keep the originally requested protected route while the user signs in.
+  // The Firebase auth state, not this navigation guard, remains authoritative.
   useEffect(() => {
     if (isLoading) return;
+
     const root = String(segments[0] || '');
-    if (!user && root !== '(auth)' && root !== 'signup' && root !== 'onboarding') {
+    const isPublicRoute = root === '(auth)' || root === 'signup' || root === 'onboarding';
+
+    if (!user && !isPublicRoute) {
+      if (pathname && pathname !== '/') {
+        pendingProtectedRoute.current = pathname;
+      }
       router.replace('/(auth)/login' as never);
-    } else if (user && root === '(auth)') {
-      router.replace('/(tabs)' as never);
+      return;
     }
-  }, [isLoading, user?.uid, segments, router]);
+
+    if (user && root === '(auth)') {
+      const destination = pendingProtectedRoute.current;
+      pendingProtectedRoute.current = null;
+      router.replace((destination || '/(tabs)') as never);
+    }
+  }, [isLoading, user?.uid, segments, pathname, router]);
 
   useEffect(() => {
-    if (!isLoading) SplashScreen.hideAsync();
+    if (!isLoading) void SplashScreen.hideAsync();
   }, [isLoading]);
 
   if (isLoading) return null;
@@ -106,7 +121,7 @@ function RootNavigator() {
   return (
     <ErrorBoundary appName="customer">
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style={mode === "light" ? "dark" : "light"} />
+        <StatusBar style={mode === 'light' ? 'dark' : 'light'} />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="(tabs)" />
