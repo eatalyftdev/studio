@@ -12,7 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '@shared/firebase';
 import { firebaseRestSignIn, firestoreRestUpsertDoc } from '@shared/restAuth';
 
@@ -107,7 +107,7 @@ export default function FintechLoginScreen() {
       // auth listener, Firestore subscriptions and API client share one user.
       const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
       if (credential.user.uid !== session.uid) {
-        await auth.signOut();
+        await signOut(auth);
         throw new Error('Firebase authentication identity mismatch. Please sign in again.');
       }
 
