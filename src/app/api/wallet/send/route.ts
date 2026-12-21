@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { FieldValue } from 'firebase-admin/firestore';
 import { withAuth, handleCors } from '@/lib/api-auth';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { p2pTransfer } from '@/lib/firestore-ledger';
