@@ -1,4 +1,3 @@
-import { requestEssentialFintechPermissions } from '@components/ui/FintechPermissions';
 import { useEffect } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import * as ExpoLinking from 'expo-linking';
@@ -7,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthListener, useNotifications } from '@shared/hooks';
 import { useAuthStore } from '@shared/store';
+import { registerForPushNotifications, onNotificationTap } from '@shared/push';
 import { useCurrencyStore } from '@shared/fx';
 import { useLocaleStore } from '@shared/locale';
 import { ErrorBoundary } from '@shared/ErrorBoundary';
@@ -21,12 +21,11 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  useEffect(() => { requestEssentialFintechPermissions(); }, []);
   useAuthListener(['users']);
   useNotifications();
   const { mode } = useEataTheme();
   const router = useRouter();
-  const { isLoading } = useAuthStore();
+  const { isLoading, user } = useAuthStore();
   const initCurrency = useCurrencyStore((s) => s.init);
   const initLocale = useLocaleStore((s) => s.init);
 
@@ -34,6 +33,23 @@ function RootNavigator() {
     initCurrency().catch(() => {});
     initLocale().catch(() => {});
   }, [initCurrency, initLocale]);
+
+  // Register a device token only after Firebase has restored an authenticated
+  // customer and the user has already granted notification permission.
+  useEffect(() => {
+    if (!user?.uid) return;
+    registerForPushNotifications('customer').catch((error) => {
+      console.warn('[push] customer token registration failed:', error);
+    });
+  }, [user?.uid]);
+
+  // Notification deep links are registered once at the navigation root.
+  useEffect(() => {
+    const subscription = onNotificationTap({
+      push: (href: string) => router.push(href as never),
+    });
+    return () => subscription.remove();
+  }, [router]);
 
   // Deep-link resume: eatalyft://signup → restart at the phone step
   // (server owns the real state; the client never trusts the link).
