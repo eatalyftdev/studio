@@ -53,7 +53,7 @@ export class OtpFlowError extends Error {
 
 /** Channel sender, injected (Meta adapter lands in Phase 2, fakes in tests). */
 export interface OtpSender {
-  send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string }) => Promise<{ providerMessageId: string | null; channel?: string; providerUsed?: string; error?: string }>;
+  send: (args: { to: string; code: string; lang: 'en' | 'fr'; purpose: string; country: string; channel?: 'whatsapp' | 'sms' }) => Promise<{ providerMessageId: string | null; channel?: string; providerUsed?: string; error?: string }>;
 }
 
 export interface RequestInput {
