@@ -18,53 +18,85 @@ import { triggerMobileAlertFeedback } from './alert-feedback';
 // wrong table. First collection that contains a doc for the UID "wins".
 export function useAuthListener(profileCollections: string[] = ['users']) {
   const { setUser, setLoading } = useAuthStore();
+  const collectionsKey = profileCollections.join('|');
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
+    let disposed = false;
+    let authGeneration = 0;
+    let profileUnsub: (() => void) | null = null;
+
+    const unsubAuth = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
+      authGeneration += 1;
+      const generation = authGeneration;
+      profileUnsub?.();
+      profileUnsub = null;
+      setLoading(true);
+
       if (!firebaseUser) {
         setUser(null);
         return;
       }
-      // Determine which collection holds this user's profile
-      let targetCollection = profileCollections[0];
-      for (const col of profileCollections) {
-        try {
-          const snap = await getDoc(doc(db, col, firebaseUser.uid));
-          if (snap.exists()) { targetCollection = col; break; }
-        } catch { /* network error — fall through to first collection */ }
-      }
+
+      let targetCollection = profileCollections[0] || 'users';
       try {
-        // Subscribe to the profile doc for real-time updates (balance, status…)
-        const ref = doc(db, targetCollection, firebaseUser.uid);
-        const docUnsub = onSnapshot(ref, (snap) => {
-          const userDoc = snap.data();
+        for (const collectionName of profileCollections) {
+          const snap = await getDoc(doc(db, collectionName, firebaseUser.uid));
+          if (disposed || generation !== authGeneration) return;
+          if (snap.exists()) {
+            targetCollection = collectionName;
+            break;
+          }
+        }
+
+        const profileRef = doc(db, targetCollection, firebaseUser.uid);
+        profileUnsub = onSnapshot(
+          profileRef,
+          (snap) => {
+            if (disposed || generation !== authGeneration) return;
+            const userDoc = snap.data() || {};
+            setUser({
+              uid: firebaseUser.uid,
+              email: firebaseUser.email || '',
+              displayName: firebaseUser.displayName || userDoc.displayName || '',
+              phoneNumber: userDoc.phoneNumber,
+              photoURL: firebaseUser.photoURL || userDoc.photoURL,
+              role: userDoc.role || 'customer',
+              fcmTokens: userDoc.fcmTokens,
+              walletBalance: userDoc.walletBalance,
+            });
+          },
+          (error) => {
+            console.warn('[auth] profile subscription failed:', error.message);
+            if (!disposed && generation === authGeneration) {
+              setUser({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email || '',
+                displayName: firebaseUser.displayName || '',
+                role: 'customer',
+              });
+            }
+          },
+        );
+      } catch (error) {
+        if (!disposed && generation === authGeneration) {
+          console.warn('[auth] profile lookup failed:', error);
           setUser({
             uid: firebaseUser.uid,
             email: firebaseUser.email || '',
-            displayName: firebaseUser.displayName || userDoc?.displayName || '',
-            phoneNumber: userDoc?.phoneNumber,
-            photoURL: firebaseUser.photoURL || userDoc?.photoURL,
-            role: userDoc?.role || 'user',
-            fcmTokens: userDoc?.fcmTokens,
-            walletBalance: userDoc?.walletBalance,
+            displayName: firebaseUser.displayName || '',
+            role: 'customer',
           });
-        });
-        // Return the Firestore unsub as cleanup for this auth state — the outer
-        // onAuthStateChanged unsub is returned separately below.
-        return docUnsub;
-      } catch {
-        // Network or Firestore error — still keep the user logged in with basic
-        // Firebase Auth profile rather than kicking them to the auth screen.
-        setUser({
-          uid: firebaseUser.uid,
-          email: firebaseUser.email || '',
-          displayName: firebaseUser.displayName || '',
-          role: 'user',
-        });
+        }
       }
     });
-    return () => unsub();
-  }, []);
+
+    return () => {
+      disposed = true;
+      authGeneration += 1;
+      profileUnsub?.();
+      unsubAuth();
+    };
+  }, [collectionsKey, setLoading, setUser]);
 }
 
 // ── Realtime doc listener ─────────────────────────────────────────────────────
