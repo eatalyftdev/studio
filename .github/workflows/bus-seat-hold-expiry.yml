@@ -1,0 +1,42 @@
+name: bus-seat-hold-expiry
+
+on:
+  schedule:
+    # GitHub Actions is the external scheduler for Vercel Hobby.
+    # The endpoint scans all expired holds on each run, so delayed ticks are
+    # caught up by subsequent runs rather than depending on one job per seat.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bus-seat-hold-expiry
+  cancel-in-progress: false
+
+jobs:
+  expire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify scheduler secret is configured
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::GitHub Actions secret CRON_SECRET is not configured. Set it to the same value as Vercel's production CRON_SECRET before enabling this workflow."
+            exit 1
+          fi
+
+      - name: Expire unpaid bus seat holds
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 5 --max-time 90 \
+            --request GET \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            --header "Accept: application/json" \
+            "https://eatalyft-eatalyft-devs-projects.vercel.app/api/cron/bus-seat-hold-expiry"
