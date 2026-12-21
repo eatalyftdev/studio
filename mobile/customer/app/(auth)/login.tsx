@@ -117,13 +117,6 @@ export default function FintechLoginScreen() {
         lastLoginAt: new Date().toISOString(),
       });
 
-      const idToken = session.idToken;
-      const apiBase = getApiBaseUrl();
-      fetch(`${apiBase}/api/auth/session`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken, platform: Platform.OS === 'web' ? 'web' : 'mobile' }),
-      }).catch(() => {});
 
       router.replace('/(tabs)');
     } catch (err: any) {
