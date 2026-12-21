@@ -1,9 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator,
-  RefreshControl,
+  RefreshControl, TextInput,
 } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
+import * as Location from 'expo-location';
+import { withLocationPrePrompt } from '@shared/permissions';
 import {
   collection, query, where, orderBy, limit, onSnapshot, Timestamp,
 } from 'firebase/firestore';
@@ -32,6 +34,43 @@ export default function BusListing() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [originCity, setOriginCity] = useState('');
+  const [locationMessage, setLocationMessage] = useState('Detect your departure city or enter it manually.');
+
+  // Location is requested only inside the Bus experience, where it is used
+  // to suggest the departure city. Manual origin entry remains available.
+  useEffect(() => {
+    let active = true;
+    void withLocationPrePrompt(
+      {
+        title: 'Find buses leaving near you',
+        body: 'Allow location access to suggest your current city as the departure point. You can also enter a city manually.',
+        allowLabel: 'Detect my city',
+        laterLabel: 'Enter manually',
+      },
+      async () => {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (permission.status !== 'granted') return false;
+        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const places = await Location.reverseGeocodeAsync({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        const place = places[0];
+        const city = place?.city || place?.subregion || place?.district || place?.region || '';
+        if (active && city) {
+          setOriginCity(city);
+          setLocationMessage(`Showing trips departing from ${city}.`);
+        } else if (active) {
+          setLocationMessage('Location detected, but the city could not be identified. Enter your departure city.');
+        }
+        return true;
+      },
+    ).then((granted) => {
+      if (active && !granted) setLocationMessage('Location is optional. Enter your departure city to filter trips.');
+    });
+    return () => { active = false; };
+  }, []);
 
   // Live subscription to all upcoming trips on the system.
   useEffect(() => {
@@ -63,7 +102,10 @@ export default function BusListing() {
     return () => unsub();
   }, []);
 
-  const onRefresh = useCallback(() => setRefreshing(true), []);
+  const onRefresh = useCallback(() => { setRefreshing(true); setTimeout(() => setRefreshing(false), 350); }, []);
+  const visibleTrips = originCity.trim()
+    ? trips.filter((trip) => String(trip.origin || '').toLowerCase().includes(originCity.trim().toLowerCase()))
+    : trips;
 
   return (
     <View style={styles.container}>
@@ -76,10 +118,24 @@ export default function BusListing() {
       />
 
       <View style={styles.heroBlock}>
-        <Text style={styles.heroTitle}>All available trips</Text>
+        <Text style={styles.heroTitle}>Trips from your city</Text>
         <Text style={styles.heroSub}>
-          Pick a trip, choose your seat and pay. Your e-ticket works at the station scanner.
+          {locationMessage}
         </Text>
+        <TextInput
+          value={originCity}
+          onChangeText={setOriginCity}
+          placeholder="Departure city (e.g. Bamenda)"
+          placeholderTextColor={Colors.textMuted}
+          autoCapitalize="words"
+          style={styles.originInput}
+          accessibilityLabel="Departure city"
+        />
+        {originCity ? (
+          <TouchableOpacity onPress={() => setOriginCity('')} accessibilityRole="button">
+            <Text style={styles.clearOrigin}>Clear departure city filter</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {loading ? (
@@ -89,7 +145,7 @@ export default function BusListing() {
           contentContainerStyle={{ padding: Spacing.md, gap: Spacing.sm, paddingBottom: 80 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
         >
-          {trips.length === 0 ? (
+          {visibleTrips.length === 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyIcon}>🚌</Text>
               <Text style={styles.emptyText}>No trips available right now</Text>
@@ -98,7 +154,7 @@ export default function BusListing() {
               </Text>
             </View>
           ) : (
-            trips.map(trip => {
+            visibleTrips.map(trip => {
               const booked = (trip.bookedSeats?.length ?? 0) + (trip.pendingSeats?.length ?? 0);
               const available = Math.max(0, (trip.totalSeats || 0) - booked);
               const dt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
@@ -152,6 +208,8 @@ const styles = StyleSheet.create({
   },
   heroTitle: { ...Fonts.bold, fontSize: 20, color: Colors.white },
   heroSub: { ...Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 4 },
+  originInput: { marginTop: 12, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: BorderRadius.md, paddingHorizontal: 14, paddingVertical: 12, color: Colors.white, fontSize: 14 },
+  clearOrigin: { ...Fonts.semibold, color: Colors.primary, fontSize: 11, marginTop: 8 },
   card: {
     backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
     padding: Spacing.md, gap: 6, borderWidth: 1, borderColor: Colors.border,
