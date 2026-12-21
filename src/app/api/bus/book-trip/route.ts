@@ -11,6 +11,7 @@ import { notifyBusBookingConfirmed } from '@/lib/whatsapp/triggers/bus';
 import { getAdminFirestore } from '@/lib/firebase-admin';
 import { runInBackground } from '@/lib/background';
 import { maskEmail } from '@/lib/log-redact';
+import { verifySafePinHash, SAFE_PIN_LOCKOUT_MS } from '@/lib/security/safe-pin';
 
 // Named `eatalyft` database — shares the shared singleton so every writer
 // targets the same DB and there is only one app instance.
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest) {
     passengerPhone: string;
     paymentMethod: 'wallet' | 'momopay';
     bookingFee?: number;
+    pin: string;
   };
 
   try {
@@ -58,11 +60,47 @@ export async function POST(request: NextRequest) {
 
   const { tripId, seatNumbers, passengerName, passengerPhone, paymentMethod } = body;
 
-  if (!tripId || !seatNumbers?.length || !passengerName || !passengerPhone) {
-    return NextResponse.json({ error: 'Missing required fields: tripId, seatNumbers, passengerName, passengerPhone' }, { status: 400, headers: cors });
+  if (!tripId || !Array.isArray(seatNumbers) || seatNumbers.length < 1 || seatNumbers.length > 5 || !passengerName || !passengerPhone) {
+    return NextResponse.json({ error: 'Provide tripId, 1–5 seats, passenger name and phone.' }, { status: 400, headers: cors });
+  }
+  if (new Set(seatNumbers).size !== seatNumbers.length || seatNumbers.some((seat) => typeof seat !== 'string' || !/^[A-Z0-9-]{1,8}$/i.test(seat))) {
+    return NextResponse.json({ error: 'Invalid or duplicate seat selection.' }, { status: 400, headers: cors });
+  }
+  if (paymentMethod !== 'wallet' && paymentMethod !== 'momopay') {
+    return NextResponse.json({ error: 'Unsupported payment method.' }, { status: 400, headers: cors });
+  }
+  if (paymentMethod === 'momopay') {
+    return NextResponse.json({
+      error: 'MOBILE_MONEY_CHECKOUT_NOT_CONFIGURED',
+      message: 'Mobile Money bus checkout is not yet connected to a confirmed provider payment flow. No seat has been booked.',
+    }, { status: 501, headers: cors });
+  }
+  if (!/^\\d{4,6}$/.test(String(body.pin || ''))) {
+    return NextResponse.json({ error: 'A valid Safe PIN is required.' }, { status: 400, headers: cors });
   }
 
   const db = getAdminDb();
+  const pinRef = db.doc(`users/${bookingUserId}/security/credentials`);
+  const pinNow = Date.now();
+  const pinCheck = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(pinRef);
+    if (!snap.exists) return { valid: false as const, status: 403, error: 'PIN_NOT_CONFIGURED' };
+    const data = snap.data() || {};
+    const lockoutUntil = Number(data.lockoutUntil || 0);
+    if (lockoutUntil > pinNow) {
+      return { valid: false as const, status: 429, error: 'PIN_LOCKED', retryAfterSeconds: Math.ceil((lockoutUntil - pinNow) / 1000) };
+    }
+    const valid = verifySafePinHash(String(body.pin), String(data.pinSalt || ''), String(data.pinHash || ''));
+    if (!valid) {
+      const attempts = Number(data.failedAttempts || 0) + 1;
+      const lockedUntil = attempts >= 3 ? pinNow + SAFE_PIN_LOCKOUT_MS : 0;
+      tx.set(pinRef, { failedAttempts: attempts >= 3 ? 0 : attempts, lockoutUntil: lockedUntil, updatedAt: new Date().toISOString() }, { merge: true });
+      return { valid: false as const, status: 401, error: 'INVALID_PIN', ...(lockedUntil ? { retryAfterSeconds: SAFE_PIN_LOCKOUT_MS / 1000 } : {}) };
+    }
+    tx.set(pinRef, { failedAttempts: 0, lockoutUntil: 0, lastVerifiedAt: new Date().toISOString() }, { merge: true });
+    return { valid: true as const };
+  });
+  if (!pinCheck.valid) return NextResponse.json(pinCheck, { status: pinCheck.status, headers: cors });
 
   // Resolve the authenticated profile and assigned role from MariaDB.
   const bookingUserRows = await dbQuery<(RowDataPacket & {role_slug:string;full_name:string;email:string|null})[]>(
