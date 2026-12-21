@@ -42,7 +42,7 @@ export async function ensureAndroidChannels(): Promise<void> {
       name: c.name,
       importance: c.importance,
       vibrationPattern: c.vibrationPattern,
-      lightColor: '#DC2626',
+      lightColor: '#005C55',
     }).catch(() => {});
   }
 }
