@@ -348,6 +348,23 @@ export const walletApi = {
       `/api/ledger/history?${new URLSearchParams(params as any).toString()}`
     ),
 
+  send: (body: {
+    recipientWalletId: string;
+    amountMinor: number;
+    pin: string;
+    note?: string;
+    idempotencyKey: string;
+  }) => api.post<{
+    success: true;
+    status: 'completed';
+    reference: string;
+    transactionId: string;
+    recipientTransactionId: string;
+    amountMinor: number;
+    feeMinor: number;
+    currency: string;
+  }>('/api/wallet/send', body),
+
   // No customer P2P mutation is exposed until a Firebase-only, server-settled
   // transfer endpoint is implemented. Never route a customer transfer through
   // the JARVIS-only /api/v1/wallet/pay stub.
