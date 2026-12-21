@@ -68,6 +68,34 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, hasSafePin: true, pinStorage: 'salted-one-way-verifier' });
   }
 
+  if (action === 'change') {
+    const currentPin = String(body?.currentPin || '').trim();
+    const newPin = String(body?.newPin || '').trim();
+    if (!/^\\d{4,6}$/.test(currentPin) || !/^\\d{4,6}$/.test(newPin)) {
+      return NextResponse.json({ error: 'INVALID_PIN_FORMAT' }, { status: 400 });
+    }
+    if (currentPin === newPin) return NextResponse.json({ error: 'NEW_PIN_MUST_DIFFER' }, { status: 400 });
+    const salt = crypto.randomBytes(16).toString('hex');
+    const pinHash = hashSafePin(newPin, salt);
+    const result = await db.runTransaction(async tx => {
+      const snap = await tx.get(secRef);
+      if (!snap.exists || !snap.data()?.hasPin) return { ok: false as const, status: 404, error: 'PIN_NOT_CONFIGURED' };
+      const data = snap.data() || {};
+      const lockoutUntil = Number(data.lockoutUntil || 0);
+      if (lockoutUntil > now) return { ok: false as const, status: 429, error: 'PIN_LOCKED', retryAfterSeconds: Math.ceil((lockoutUntil - now) / 1000) };
+      if (!verifySafePinHash(currentPin, String(data.pinSalt || ''), String(data.pinHash || ''))) {
+        const attempts = Number(data.failedAttempts || 0) + 1;
+        const lockedUntil = attempts >= SAFE_PIN_MAX_ATTEMPTS ? now + SAFE_PIN_LOCKOUT_MS : 0;
+        tx.set(secRef, { failedAttempts: attempts >= SAFE_PIN_MAX_ATTEMPTS ? 0 : attempts, lockoutUntil: lockedUntil, updatedAt: new Date().toISOString() }, { merge: true });
+        return { ok: false as const, status: 401, error: 'INVALID_PIN', ...(lockedUntil ? { retryAfterSeconds: SAFE_PIN_LOCKOUT_MS / 1000 } : {}) };
+      }
+      tx.set(secRef, { pinAlgorithm: 'PBKDF2-SHA256', pinIterations: 210000, pinSalt: salt, pinHash, failedAttempts: 0, lockoutUntil: 0, pinChangedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, { merge: true });
+      return { ok: true as const };
+    });
+    if (!result.ok) return NextResponse.json(result, { status: result.status });
+    return NextResponse.json({ ok: true, pinStorage: 'salted-one-way-verifier' });
+  }
+
   if (action === 'toggle_biometric') {
     const enabled = Boolean(body?.biometricEnabled);
     const biometricType = String(body?.biometricType || (enabled ? 'face_or_fingerprint' : 'none'));
